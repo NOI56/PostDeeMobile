@@ -81,7 +81,7 @@ String clipGroupActivityText(
       ClipGroupSubmissionActivity.uploadingCover =>
         clipGroupText(context, 'กำลังอัปโหลดหน้าปก', 'Uploading cover'),
       ClipGroupSubmissionActivity.creatingPost => clipGroupText(
-          context, 'กำลังสร้างคิวโพสต์', 'Creating post'),
+          context, 'กำลังสร้างโพสต์', 'Creating post'),
       ClipGroupSubmissionActivity.finalizing => clipGroupText(
           context, 'กำลังยืนยันรายการ', 'Finalizing post'),
       _ => progress.stage == ClipGroupSubmissionStage.accepted
@@ -284,7 +284,6 @@ const _existingValidationMessages = {
   'เวลาตั้งโพสต์ต้องเป็นเวลาในอนาคต',
   'วิดีโอมีสัดส่วนกว้างหรือสูงเกินไป จึงปรับขนาดให้ TikTok รับไม่ได้ กรุณาเลือกวิดีโอใหม่',
   'ยังไม่แน่ใจว่าโพสต์นี้ส่งไปแล้วหรือยัง ดูรายการโพสต์ก่อนลองใหม่ จะได้ไม่โพสต์ซ้ำ',
-  'การตั้งเวลาโพสต์ต้องใช้แพ็กเกจ Starter 199 หรือ Pro 299',
   'ตรวจสอบแพ็กเกจไม่สำเร็จ กรุณาลองใหม่ก่อนตั้งเวลา',
   'YouTube Shorts ต้องใช้คลิปยาวไม่เกิน 3 นาที',
   'Instagram Reels ต้องใช้คลิปยาวตั้งแต่ 3 วินาทีถึง 15 นาที',

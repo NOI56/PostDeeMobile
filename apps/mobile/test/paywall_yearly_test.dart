@@ -102,8 +102,12 @@ class _Billing extends StoreSubscriptionService {
 
   @override
   bool get supportsYearlySubscriptions => yearlySupported;
+  /// The store can replace a subscription; follows [yearlySupported] unless
+  /// a test sets it.
+  bool? changeSupported;
+
   @override
-  bool get supportsInAppDowngrade => yearlySupported;
+  bool get supportsInAppDowngrade => changeSupported ?? yearlySupported;
   @override
   bool get supportsBusinessSubscriptions => businessSupported;
 
@@ -336,13 +340,41 @@ void main() {
         expect(fixture.billing.yearlyReads, 1);
         expect(_key('paywall-period-yearly'), findsNothing);
         expect(find.textContaining('/ปี'), findsNothing);
-        // Labels and notes stay exactly as on the monthly-only page.
-        await _expectButton(tester, 'starter', 'สมัคร Starter');
+        // Labels and notes stay exactly as on the monthly-only page: a paid
+        // member changes plan, and the note says when a change applies
+        // (launch audit 2026-12-08, C12).
+        await _expectButton(tester, 'starter', 'เปลี่ยนเป็น Starter');
         await _expectCurrent(tester, 'pro', current: true);
-        expect(_key('paywall-change-timing-note'), findsNothing);
+        await _reveal(tester, _key('paywall-change-timing-note'));
+        expect(
+            find.text(
+                'เปลี่ยนเป็นแพ็กเกจที่เล็กลงจะเริ่มเมื่อรอบที่จ่ายแล้วหมด อัปเกรดมีผลทันที'),
+            findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }
+
+    testWidgets('a paid member on the monthly-only page changes plan',
+        (tester) async {
+      final fixture = _member('STARTER', _starterMonthly, business: true)
+        ..billing.yearlySupported = false;
+      // The change-capable store stays; only yearly is off.
+      fixture.billing.changeSupported = true;
+      addTearDown(fixture.dispose);
+      await tester.pumpWidget(fixture.app());
+      await tester.pumpAndSettle();
+      expect(_key('paywall-period-yearly'), findsNothing);
+      await _expectCurrent(tester, 'starter', current: true);
+      await _expectButton(tester, 'pro', 'อัปเกรดเป็น Pro');
+      await _expectButton(tester, 'business', 'อัปเกรดเป็น Business');
+      await _reveal(tester, _key('paywall-change-timing-note'));
+      expect(
+          find.text(
+              'เปลี่ยนเป็นแพ็กเกจที่เล็กลงจะเริ่มเมื่อรอบที่จ่ายแล้วหมด อัปเกรดมีผลทันที'),
+          findsOneWidget);
+      expect(find.text('สมัคร Pro'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('yearly prices', () {

@@ -18,7 +18,7 @@ export const createLinkInBioStoreFromConfig = ({
   // Older injected Prisma mocks remain compatible. A real deployment must
   // generate the new client and apply the migration; never lose data in memory.
   const unavailable = async (): Promise<never> => {
-    throw new LinkInBioError(503, 'LINK_IN_BIO_UNAVAILABLE', 'ระบบหน้าเว็บร้านค้ายังไม่พร้อม กรุณาลองใหม่ภายหลัง');
+    throw new LinkInBioError(503, 'LINK_IN_BIO_UNAVAILABLE', 'ระบบลิงก์ร้านยังไม่พร้อม กรุณาลองใหม่ภายหลัง');
   };
   return { getForUser: unavailable, getPublishedBySlug: unavailable, publish: unavailable, unpublish: unavailable };
 };

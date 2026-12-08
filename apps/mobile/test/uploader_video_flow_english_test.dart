@@ -59,8 +59,12 @@ Future<void> _mountVideoFlow(
 }
 
 Future<void> _dialogAction(WidgetTester tester, String label) async {
+  // Confirms use either a dialog or the standard status card.
   final action = find.descendant(
-      of: find.byType(AlertDialog), matching: find.text(label));
+      of: find.byWidgetPredicate((widget) =>
+          widget is AlertDialog ||
+          widget.key == const ValueKey('postdee-system-status-sheet')),
+      matching: find.text(label));
   await tester.ensureVisible(action);
   await tester.tap(action);
   await tester.pumpAndSettle();
@@ -106,7 +110,7 @@ void main() {
     tester.state<ScrollableState>(videoEnglishMainScroll).position.jumpTo(0);
     await tester.pumpAndSettle();
     expect(
-        find.text('Draft saved on this phone · Not posted, no post credits used'),
+        find.text('Draft saved on this phone. Not posted, and no post credits used.'),
         findsOneWidget);
     expect(tester.takeException(), isNull);
   });

@@ -190,18 +190,13 @@ class ClipGroupSplitSummary extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(children: [
-            Icon(Icons.content_cut_rounded,
-                color: AppTheme.accentCyanInk, size: 20),
-            const SizedBox(width: AppTheme.spaceSm),
-            Expanded(
-              child: PostDeeBalancedWrap(child: Text(
-                clipGroupText(context, 'เตรียมคลิปแล้ว $count คลิป',
-                    'Prepared $count ${count == 1 ? 'clip' : 'clips'}'),
-                style: Theme.of(context).textTheme.titleSmall,
-              )),
-            ),
-          ]),
+          // No decorative icon before the heading (owner decision
+          // 2026-12-01; launch audit C3).
+          PostDeeBalancedWrap(child: Text(
+            clipGroupText(context, 'เตรียมคลิปแล้ว $count คลิป',
+                'Prepared $count ${count == 1 ? 'clip' : 'clips'}'),
+            style: Theme.of(context).textTheme.titleSmall,
+          )),
           const SizedBox(height: AppTheme.spaceSm),
           PostDeeBalancedWrap(child: Text(group.title,
               maxLines: 2,

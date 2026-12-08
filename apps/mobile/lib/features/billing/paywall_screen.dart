@@ -671,8 +671,12 @@ class _PaywallScreenState extends State<PaywallScreen> {
   String _subscribeLabel(
       String planId, String name, SubscriptionBillingPeriod period) {
     final yearly = period == SubscriptionBillingPeriod.yearly;
-    final billed = _showsPeriodSwitch ? _billedPlanId : null;
-    if (billed == null) {
+    // A member paying for a plan changes it in place (the store replaces
+    // the subscription), so their cards say "change", never "subscribe".
+    final billed = _service.supportsInAppDowngrade ? _billedPlanId : null;
+    // Without the Monthly / Yearly switch the member's own plan has no
+    // period to switch to; it keeps the plain label.
+    if (billed == null || (planId == billed && !_showsPeriodSwitch)) {
       return yearly
           ? _paywallText(context, 'สมัคร $name รายปี', 'Subscribe $name yearly')
           : _paywallText(context, 'สมัคร $name', 'Subscribe $name');
@@ -940,7 +944,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
               case final platforms?)
             _PlanFeature(_paywallText(context, 'โพสต์ได้เฉพาะ $platforms',
                 'Posts to $platforms only')),
-          const _PlanFeature('หน้าลิงก์ร้าน: ใส่ได้ 2 ลิงก์'),
+          const _PlanFeature('ลิงก์ร้าน: ใส่ได้ 2 ลิงก์'),
           const _PlanFeature('ไม่มีการตั้งเวลา', included: false),
         ],
       ),
@@ -955,7 +959,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
             _PlanFeature(_paywallText(context,
                 'โพสต์ได้ทุกช่องทาง รวม $platforms',
                 'Posts to every channel, including $platforms')),
-          const _PlanFeature('หน้าลิงก์ร้าน: ใส่ได้ 7 ลิงก์'),
+          const _PlanFeature('ลิงก์ร้าน: ใส่ได้ 7 ลิงก์'),
           const _PlanFeature('ตั้งเวลาล่วงหน้า 14 วัน'),
           const _PlanFeature('AI แคปชั่น 50 เครดิต/เดือน'),
           if (_subscription?.postStats.enabled == true)
@@ -970,7 +974,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
         isRecommended: true,
         features: [
           const _PlanFeature('โพสต์ 250 เครดิต/เดือน'),
-          const _PlanFeature('หน้าลิงก์ร้าน: ใส่ได้ 20 ลิงก์'),
+          const _PlanFeature('ลิงก์ร้าน: ใส่ได้ 20 ลิงก์'),
           const _PlanFeature('รวมฟีเจอร์ใน Starter'),
           const _PlanFeature('ตั้งเวลาล่วงหน้า 30 วัน'),
           const _PlanFeature('AI แคปชั่น 120 เครดิต/เดือน'),
@@ -986,7 +990,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
           footnote: 'บัญชีโซเชียลแต่ละบัญชีโพสต์ได้วันละไม่เกิน 15 โพสต์',
           features: [
             const _PlanFeature('โพสต์ไม่จำกัด'),
-            const _PlanFeature('หน้าลิงก์ร้าน: ใส่ได้ 50 ลิงก์'),
+            const _PlanFeature('ลิงก์ร้าน: ใส่ได้ 50 ลิงก์'),
             const _PlanFeature('รวมฟีเจอร์ใน Pro'),
             const _PlanFeature('ตั้งเวลาล่วงหน้า 30 วัน'),
             const _PlanFeature('AI แคปชั่น 220 เครดิต/เดือน'),
@@ -1209,7 +1213,10 @@ class _PaywallScreenState extends State<PaywallScreen> {
             size: _successMarkSize),
         title: _PaywallText(title),
         content: PostDeeBalancedWrap(child: Text(
-            _paywallText(context, 'คืนสิทธิ์แพ็กเกจ ${plan.toUpperCase()} เรียบร้อยแล้ว', '${plan.toUpperCase()} plan access has been restored.'),
+            _paywallText(
+                context,
+                'คืนสิทธิ์แพ็กเกจ ${_planDisplayName(plan)} เรียบร้อยแล้ว',
+                '${_planDisplayName(plan)} plan access has been restored.'),
             textAlign: TextAlign.center)),
         actions: [
           TextButton(
@@ -1337,6 +1344,19 @@ class _PaywallScreenState extends State<PaywallScreen> {
                       const SizedBox(height: AppTheme.spaceSm),
                       _PaywallText(
                         'สลับรายเดือน/รายปีหรือเปลี่ยนเป็นแพ็กเกจที่เล็กลงจะเริ่มเมื่อรอบที่จ่ายแล้วหมด อัปเกรดมีผลทันที',
+                        key: const ValueKey('paywall-change-timing-note'),
+                        textAlign: TextAlign.center,
+                        style: footerNoteStyle,
+                      ),
+                    ] else if (PostDeeLayout.canBuyPlans &&
+                        _service.supportsInAppDowngrade &&
+                        _billedPlanId != null) ...[
+                      // Monthly only: an upgrade is charged and applies now
+                      // (Google Play charges the prorated difference); a
+                      // lower plan is scheduled for the next renewal.
+                      const SizedBox(height: AppTheme.spaceSm),
+                      _PaywallText(
+                        'เปลี่ยนเป็นแพ็กเกจที่เล็กลงจะเริ่มเมื่อรอบที่จ่ายแล้วหมด อัปเกรดมีผลทันที',
                         key: const ValueKey('paywall-change-timing-note'),
                         textAlign: TextAlign.center,
                         style: footerNoteStyle,
@@ -1990,7 +2010,7 @@ class _PlanCard extends StatelessWidget {
             plan.price,
             key: ValueKey('paywall-price-${plan.id}'),
             style: TextStyle(
-              fontSize: 21,
+              fontSize: AppTheme.fontTitle,
               fontWeight: FontWeight.w700,
               color: plan.id == 'basic'
                   ? AppTheme.textSecondary
@@ -2324,6 +2344,16 @@ class _PaywallText extends StatelessWidget {
 String _paywallText(BuildContext context, String thai, String english) =>
     postDeeText(context, thai, english);
 
+/// A plan's usual name ("Starter") for an API plan id such as "STARTER".
+String _planDisplayName(String plan) =>
+    switch (plan.trim().toUpperCase()) {
+      'BASIC' => 'Basic',
+      'STARTER' => 'Starter',
+      'PRO' => 'Pro',
+      'BUSINESS' => 'Business',
+      _ => plan,
+    };
+
 String _platformLabel(String apiValue) {
   for (final platform in SocialPlatform.values) {
     if (platform.apiValue == apiValue) return platform.label;
@@ -2423,7 +2453,7 @@ const _englishPaywallMessages = <String, String>{
   'โพสต์ไม่จำกัด': 'Unlimited posts',
   'บัญชีโซเชียลแต่ละบัญชีโพสต์ได้วันละไม่เกิน 15 โพสต์':
       'Each social account can post up to 15 times a day',
-  'หน้าลิงก์ร้าน: ใส่ได้ 50 ลิงก์': 'Store link page: up to 50 links',
+  'ลิงก์ร้าน: ใส่ได้ 50 ลิงก์': 'Store link: up to 50 links',
   'รวมฟีเจอร์ใน Pro': 'Includes Pro features',
   'AI แคปชั่น 220 เครดิต/เดือน':
       'AI captions: 220 credits/month',
@@ -2456,6 +2486,8 @@ const _englishPaywallMessages = <String, String>{
       'Renews automatically every year until you cancel. Monthly credits still reset every month.',
   'สลับรายเดือน/รายปีหรือเปลี่ยนเป็นแพ็กเกจที่เล็กลงจะเริ่มเมื่อรอบที่จ่ายแล้วหมด อัปเกรดมีผลทันที':
       'Switching between monthly and yearly, or to a lower plan, starts when your paid period ends. Upgrades apply at once.',
+  'เปลี่ยนเป็นแพ็กเกจที่เล็กลงจะเริ่มเมื่อรอบที่จ่ายแล้วหมด อัปเกรดมีผลทันที':
+      'A lower plan starts when your paid period ends. Upgrades apply at once.',
   'ตั้งเปลี่ยนแพ็กเกจแล้ว': 'Plan change scheduled',
   'แพ็กเกจใหม่จะเริ่มเมื่อรอบที่จ่ายแล้วหมด ระหว่างนี้ใช้แพ็กเกจเดิมได้ตามปกติ':
       'Your new plan starts when your current paid period ends. Until then, your current plan stays active.',
@@ -2465,10 +2497,10 @@ const _englishPaywallMessages = <String, String>{
       'You are already on this plan.',
   'ยังโหลดราคาแพ็กเกจนี้ไม่ได้ กรุณาลองใหม่':
       'Could not load the price of this plan. Please try again.',
-  'หน้าลิงก์ร้าน: ใส่ได้ 2 ลิงก์': 'Store link page: up to 2 links',
+  'ลิงก์ร้าน: ใส่ได้ 2 ลิงก์': 'Store link: up to 2 links',
   'ไม่มีการตั้งเวลา': 'No scheduling',
   'โพสต์ 120 เครดิต/เดือน': '120 post credits/month',
-  'หน้าลิงก์ร้าน: ใส่ได้ 7 ลิงก์': 'Store link page: up to 7 links',
+  'ลิงก์ร้าน: ใส่ได้ 7 ลิงก์': 'Store link: up to 7 links',
   'ตั้งเวลาล่วงหน้า 14 วัน': 'Schedule up to 14 days ahead',
   'AI แคปชั่น 50 เครดิต/เดือน':
       'AI captions: 50 credits/month',
@@ -2477,7 +2509,7 @@ const _englishPaywallMessages = <String, String>{
   'ธีมลิงก์ร้าน: 3D การ์ตูน และพรีเมียม':
       'Store link themes: 3D, Cartoon and Premium',
   'โพสต์ 250 เครดิต/เดือน': '250 post credits/month',
-  'หน้าลิงก์ร้าน: ใส่ได้ 20 ลิงก์': 'Store link page: up to 20 links',
+  'ลิงก์ร้าน: ใส่ได้ 20 ลิงก์': 'Store link: up to 20 links',
   'รวมฟีเจอร์ใน Starter': 'Includes Starter features',
   'ตั้งเวลาล่วงหน้า 30 วัน': 'Schedule up to 30 days ahead',
   'AI แคปชั่น 120 เครดิต/เดือน':

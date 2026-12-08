@@ -22,16 +22,16 @@ const publish = (app: ReturnType<typeof createApp>, userId = 'owner') =>
   request(app).post('/link-in-bio/publish').set('x-postdee-user-id', userId).send(page);
 
 describe('short public store links', () => {
-  it('shows the PostDee website at the short-link root with public legal and support links', async () => {
+  // The short-link root sends visitors to the website (2026-12-08); it used to
+  // serve a Thai-only page of its own. Legal pages stay on this host.
+  it('sends the short-link root to the PostDee website and keeps the legal pages', async () => {
     const app = shortLinkApp();
-    const home = await request(app).get('/').set('Host', 'postdee.link').expect(200);
-    expect(home.headers['content-type']).toMatch(/^text\/html/);
-    expect(home.headers['content-security-policy']).toContain("script-src 'none'");
-    expect(home.text).toContain('<h1 id="brand-heading">PostDee</h1>');
-    expect(home.text).toContain('href="/privacy"');
-    expect(home.text).toContain('href="/terms"');
-    expect(home.text).toContain('href="mailto:postdee.support@gmail.com"');
-    await request(app).head('/').set('Host', 'PostDee.Link:443').expect(200);
+    const home = await request(app).get('/').set('Host', 'postdee.link').expect(301);
+    expect(home.headers.location).toBe('https://postdee.app/');
+    expect(home.headers['cache-control']).toBe('public, max-age=3600');
+    expect(home.headers['content-security-policy']).toContain("default-src 'none'");
+    const head = await request(app).head('/').set('Host', 'PostDee.Link:443').expect(301);
+    expect(head.headers.location).toBe('https://postdee.app/');
     await request(app).get('/').set('Host', 'postdee.link.evil.example')
       .set('X-Forwarded-Host', 'postdee.link').expect(404);
     await request(app).get('/').expect(404);

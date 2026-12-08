@@ -34,13 +34,13 @@ const expectLanguage = (html: string, language: 'th' | 'en') => {
   expect(html).toContain(`<html lang="${language}">`);
   if (language === 'th') {
     expect(html).toContain('<p class="description">เลือกช่องทางที่ต้องการได้เลย</p>');
-    expect(html).toMatch(/<footer>สร้างหน้าเว็บร้านค้าด้วย PostDee<a id="report-link" href="mailto:[^"]+">แจ้งเนื้อหาไม่เหมาะสม<\/a><\/footer>/);
+    expect(html).toMatch(/<footer><a id="postdee-link" href="https:\/\/postdee\.app\/" target="_blank" rel="noopener">สร้างลิงก์ร้านด้วย PostDee<\/a><a id="report-link" href="mailto:[^"]+">แจ้งเนื้อหาไม่เหมาะสม<\/a><\/footer>/);
     expect(html).toContain('<span class="link-cta">เปิดลิงก์</span>');
     expect(html).toContain('alt="ภาพปกของ ร้านชา &amp; Tea"');
     expect(html).toContain('alt="โลโก้ ร้านชา &amp; Tea"');
   } else {
     expect(html).toContain('<p class="description">Choose a channel below</p>');
-    expect(html).toMatch(/<footer>Create your store page with PostDee<a id="report-link" href="mailto:[^"]+">Report inappropriate content<\/a><\/footer>/);
+    expect(html).toMatch(/<footer><a id="postdee-link" href="https:\/\/postdee\.app\/" target="_blank" rel="noopener">Create your Store link with PostDee<\/a><a id="report-link" href="mailto:[^"]+">Report inappropriate content<\/a><\/footer>/);
     expect(html).toContain('<span class="link-cta">Open link</span>');
     expect(html).toContain('alt="Cover image for ร้านชา &amp; Tea"');
     expect(html).toContain('alt="Logo for ร้านชา &amp; Tea"');
@@ -49,21 +49,21 @@ const expectLanguage = (html: string, language: 'th' | 'en') => {
 
 describe('public store page language', () => {
   it.each([
-    ['vi; q=0.0, *; q=1.0, en; q=0.8, th; q=0.7', 'tl', 'Hindi nakita ang pahina ng tindahan'],
-    ['VI; q=0.0, *; q=1.0, en; q=0.8, th; q=0.7', 'tl', 'Hindi nakita ang pahina ng tindahan'],
-    ['vi ; q=0.2, en ; q=0.9', 'en', 'Store page not found'],
-    ['en ; q=0.2, vi ; q=0.9', 'vi', 'Không tìm thấy trang cửa hàng'],
-    ['en-US ; q=0.2, vi-VN ; q=0.9', 'vi', 'Không tìm thấy trang cửa hàng'],
-    ['vi ; q=0.8, en ; q=0.8', 'vi', 'Không tìm thấy trang cửa hàng'],
-    ['en ; q=0.8, vi ; q=0.8', 'en', 'Store page not found'],
-    ['EN ; Q=0.2, VI ; Q=0.9', 'vi', 'Không tìm thấy trang cửa hàng'],
-    ['en;\tq\t=\t0.2,vi;\tq\t=\t0.9', 'vi', 'Không tìm thấy trang cửa hàng'],
-    ['fil-PH ; q=0.0,tl ; q=0.0,* ; q=1.0,en ; q=0.8,th ; q=0.7,vi ; q=0.6', 'en', 'Store page not found'],
-    ['* ; q=0.2, vi ; q=0.8, en ; q=0.5', 'vi', 'Không tìm thấy trang cửa hàng'],
-    ['ja-JP, en ; q=0.5', 'ja', 'ショップページが見つかりません'],
-    ['th ; q=0.1, ja ; q=0.9', 'ja', 'ショップページが見つかりません'],
-    ['es-MX, en ; q=0.5', 'es', 'No se encontró la página de la tienda'],
-    ['pt-BR, es ; q=0.5', 'pt', 'Página da loja não encontrada'],
+    ['vi; q=0.0, *; q=1.0, en; q=0.8, th; q=0.7', 'tl', 'Hindi nakita ang Store link na ito'],
+    ['VI; q=0.0, *; q=1.0, en; q=0.8, th; q=0.7', 'tl', 'Hindi nakita ang Store link na ito'],
+    ['vi ; q=0.2, en ; q=0.9', 'en', 'Store link not found'],
+    ['en ; q=0.2, vi ; q=0.9', 'vi', 'Không tìm thấy Link cửa hàng này'],
+    ['en-US ; q=0.2, vi-VN ; q=0.9', 'vi', 'Không tìm thấy Link cửa hàng này'],
+    ['vi ; q=0.8, en ; q=0.8', 'vi', 'Không tìm thấy Link cửa hàng này'],
+    ['en ; q=0.8, vi ; q=0.8', 'en', 'Store link not found'],
+    ['EN ; Q=0.2, VI ; Q=0.9', 'vi', 'Không tìm thấy Link cửa hàng này'],
+    ['en;\tq\t=\t0.2,vi;\tq\t=\t0.9', 'vi', 'Không tìm thấy Link cửa hàng này'],
+    ['fil-PH ; q=0.0,tl ; q=0.0,* ; q=1.0,en ; q=0.8,th ; q=0.7,vi ; q=0.6', 'en', 'Store link not found'],
+    ['* ; q=0.2, vi ; q=0.8, en ; q=0.5', 'vi', 'Không tìm thấy Link cửa hàng này'],
+    ['ja-JP, en ; q=0.5', 'ja', 'ストアリンクが見つかりません'],
+    ['th ; q=0.1, ja ; q=0.9', 'ja', 'ストアリンクが見つかりません'],
+    ['es-MX, en ; q=0.5', 'es', 'No se encontró este Store link'],
+    ['pt-BR, es ; q=0.5', 'pt', 'Store link não encontrado'],
   ])('honors quality weights with optional header whitespace: %s', async (header, language, notFound) => {
     const { app, store } = await fixture();
     const result = await request(app).get('/p/tea-shop').set('Accept-Language', header).expect(200);
@@ -110,14 +110,14 @@ describe('public store page language', () => {
     expect(result.text).toContain(`<html lang="${language}">`);
     const missing = await request(app).get('/p/missing').set('Accept-Language', header).expect(404);
     expect(missing.text).toBe(language === 'tl'
-      ? 'Hindi nakita ang pahina ng tindahan' : 'Store page not found');
+      ? 'Hindi nakita ang Store link na ito' : 'Store link not found');
   });
 
   it.each([
-    ['vi-VN,en;q=0.8', 'vi', 'Chọn một kênh bên dưới', 'Không tìm thấy trang cửa hàng'],
-    ['fil-PH,en;q=0.8', 'tl', 'Pumili ng channel sa ibaba', 'Hindi nakita ang pahina ng tindahan'],
-    ['tl-PH,vi;q=0.8', 'tl', 'Pumili ng channel sa ibaba', 'Hindi nakita ang pahina ng tindahan'],
-    ['en;q=0.7,vi-VN;q=0.9', 'vi', 'Chọn một kênh bên dưới', 'Không tìm thấy trang cửa hàng']
+    ['vi-VN,en;q=0.8', 'vi', 'Chọn một kênh bên dưới', 'Không tìm thấy Link cửa hàng này'],
+    ['fil-PH,en;q=0.8', 'tl', 'Pumili ng channel sa ibaba', 'Hindi nakita ang Store link na ito'],
+    ['tl-PH,vi;q=0.8', 'tl', 'Pumili ng channel sa ibaba', 'Hindi nakita ang Store link na ito'],
+    ['en;q=0.7,vi-VN;q=0.9', 'vi', 'Chọn một kênh bên dưới', 'Không tìm thấy Link cửa hàng này']
   ])('localizes Vietnamese/Filipino public pages for %s without changing owner content', async (header, language, description, notFound) => {
     const { app, store } = await fixture();
     const result = await request(app).get('/p/tea-shop').set('Accept-Language', header).expect(200);
@@ -189,13 +189,13 @@ describe('public store page language', () => {
   });
 
   it.each([
-    ['th', 'ไม่พบหน้าเว็บร้านค้า'], ['en', 'Store page not found'],
-    [undefined, 'Store page not found'], ['ko-KR', 'Store page not found'],
-    ['ja-JP', 'ショップページが見つかりません'],
-    ['es-419', 'No se encontró la página de la tienda'], ['pt-BR', 'Página da loja não encontrada'],
-    ['th;q=0.2,en;q=0.8', 'Store page not found'],
-    ['en-US,th;q=0.9,en;q=0.8', 'Store page not found'],
-    ['th-TH,en;q=0.9,th;q=0.8', 'ไม่พบหน้าเว็บร้านค้า']
+    ['th', 'ไม่พบลิงก์ร้านนี้'], ['en', 'Store link not found'],
+    [undefined, 'Store link not found'], ['ko-KR', 'Store link not found'],
+    ['ja-JP', 'ストアリンクが見つかりません'],
+    ['es-419', 'No se encontró este Store link'], ['pt-BR', 'Store link não encontrado'],
+    ['th;q=0.2,en;q=0.8', 'Store link not found'],
+    ['en-US,th;q=0.9,en;q=0.8', 'Store link not found'],
+    ['th-TH,en;q=0.9,th;q=0.8', 'ไม่พบลิงก์ร้านนี้']
   ] as const)('localizes absent, hidden and invalid pages for %s', async (header, message) => {
     const { app, store } = await fixture();
     await store.unpublish('owner');

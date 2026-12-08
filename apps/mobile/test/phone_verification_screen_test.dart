@@ -131,7 +131,7 @@ void main() {
     )));
     final field = find.byKey(const ValueKey('phone-verification-phone-field'));
     expect(find.text('+66'), findsOneWidget);
-    expect(find.text('ไทย · แตะรหัสประเทศเพื่อเปลี่ยน'), findsOneWidget);
+    expect(find.text('ไทย แตะรหัสประเทศเพื่อเปลี่ยน'), findsOneWidget);
     expect(tester.widget<TextField>(field).decoration!.hintText, '0812345678');
 
     await tester.tap(find.byKey(const ValueKey('phone-verification-country')));
@@ -157,7 +157,7 @@ void main() {
     expect(find.byKey(const ValueKey('phone-verification-country-sheet')),
         findsNothing);
     expect(find.text('+60'), findsOneWidget);
-    expect(find.text('มาเลเซีย · แตะรหัสประเทศเพื่อเปลี่ยน'), findsOneWidget);
+    expect(find.text('มาเลเซีย แตะรหัสประเทศเพื่อเปลี่ยน'), findsOneWidget);
     expect(tester.widget<TextField>(field).decoration!.hintText, '0123456789');
 
     await tester.enterText(field, '012-345 6789');

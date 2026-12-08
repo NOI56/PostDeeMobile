@@ -247,18 +247,18 @@ void _readable(WidgetTester tester, Finder text) {
 const _features = {
   'Basic': [
     'Free: 5 posts + 5 AI captions for 30 days after phone verification',
-    'Store link page: up to 2 links',
+    'Store link: up to 2 links',
     'No scheduling',
   ],
   'Starter': [
     '120 post credits/month',
-    'Store link page: up to 7 links',
+    'Store link: up to 7 links',
     'Schedule up to 14 days ahead',
     'AI captions: 50 credits/month',
   ],
   'Pro': [
     '250 post credits/month',
-    'Store link page: up to 20 links',
+    'Store link: up to 20 links',
     'Includes Starter features',
     'Schedule up to 30 days ahead',
     'AI captions: 120 credits/month',

@@ -188,7 +188,7 @@ void main() {
           find.descendant(
               of: notice,
               matching: find.text(
-                  'โพสต์คลิปแนวนอนได้ · สำหรับ Facebook และ YouTube จะเติมแถบดำบนล่างให้อัตโนมัติ')),
+                  'โพสต์คลิปแนวนอนได้ Facebook และ YouTube จะเติมแถบดำบนล่างให้อัตโนมัติ')),
           findsOneWidget);
       expect(tester.widget<PostDeeNotice>(notice).subtle, isTrue);
       expect(find.textContaining('โพสต์ไม่ได้'), findsNothing);
@@ -247,7 +247,7 @@ void main() {
           find.descendant(
               of: notice,
               matching: find
-                  .text('คลิปนี้ไม่ใช่ 9:16 · สำหรับ Facebook จะเติมแถบดำให้อัตโนมัติ')),
+                  .text('คลิปนี้ไม่ใช่ 9:16 Facebook จะเติมแถบดำให้อัตโนมัติ')),
           findsOneWidget);
     });
 

@@ -337,7 +337,7 @@ void main() {
     expect(step('prepare').properties.value, 'Done');
     expect(step('upload').properties.label, 'Upload');
     expect(step('upload').properties.value, 'Done');
-    expect(step('queue').properties.label, 'Queue');
+    expect(step('queue').properties.label, 'Create post');
     expect(step('queue').properties.value, 'In progress');
     final rail = tester.widget<Semantics>(find
         .ancestor(
@@ -431,7 +431,7 @@ void main() {
         '18%',
         'Prepare',
         'Upload',
-        'Queue',
+        'Create post',
         'Keep this screen open while your post is prepared and sent. This step cannot be cancelled.'
       ]) {
         await readable(tester, value);

@@ -74,7 +74,7 @@ void main() {
       expect(find.text('TikTok ส่งคลิปช้ากว่าปกติ'), findsOneWidget);
       expect(find.text('โพสต์ที่ตั้งเวลาไว้จะส่งต่ออัตโนมัติ ไม่ต้องส่งซ้ำ'),
           findsOneWidget);
-      expect(find.text('พบสาเหตุแล้ว · กำลังแก้ไข'), findsOneWidget);
+      expect(find.text('พบสาเหตุแล้ว กำลังแก้ไข'), findsOneWidget);
       expect(find.text('กระทบ TikTok · อัปเดต 14:05'), findsOneWidget);
       final bannerTop = tester
           .getTopLeft(find.byKey(const ValueKey('service-incident-incident-1')))

@@ -89,8 +89,8 @@ void main() {
         'เตรียมคลิปสำหรับ AI ไม่สำเร็จ ลองเลือกคลิปที่สั้นลงแล้วลองใหม่'),
         'Could not prepare the video for AI. Choose a shorter video and try again.');
     expect(localizeCaptionMessage(context,
-        'AI ยังจับเนื้อหาคลิปได้ไม่พอ ลองใช้คลิปที่มีเสียงพูดหรือภาพชัดเจนขึ้น ข้อความเดิมยังอยู่ · ไม่ใช้เครดิต AI'),
-        'AI could not identify enough content. Try a video with clearer speech or visuals. Your original text is unchanged. · No AI credits used');
+        'AI ยังจับเนื้อหาคลิปได้ไม่พอ ลองใช้คลิปที่มีเสียงพูดหรือภาพชัดเจนขึ้น ข้อความเดิมยังอยู่ ไม่ใช้เครดิต AI'),
+        'AI could not identify enough content. Try a video with clearer speech or visuals. Your original text is unchanged. No AI credits used.');
     expect(localizeCaptionMessage(context,
         'AI ใช้เวลานานเกินไป ข้อความเดิมยังอยู่ ลองใหม่อีกครั้ง'),
         'AI took too long. Your original text is unchanged. Please try again.');
@@ -484,10 +484,10 @@ void main() {
     const raw = 'AI วิเคราะห์คลิปไม่สำเร็จ กรุณาตรวจข้อความ 2 ช่องทางก่อนใช้';
     expect(localizeCaptionMessage(context, raw),
         'AI could not analyze the video. Review the text for 2 channels before use.');
-    expect(localizeCaptionMessage(context, '$raw · ไม่ใช้เครดิต AI'),
-        'AI could not analyze the video. Review the text for 2 channels before use. · No AI credits used');
-    expect(localizeCaptionMessage(context, 'unknown · ไม่ใช้เครดิต AI'),
-        'unknown · ไม่ใช้เครดิต AI');
+    expect(localizeCaptionMessage(context, '$raw ไม่ใช้เครดิต AI'),
+        'AI could not analyze the video. Review the text for 2 channels before use. No AI credits used.');
+    expect(localizeCaptionMessage(context, 'unknown ไม่ใช้เครดิต AI'),
+        'unknown ไม่ใช้เครดิต AI');
   });
 
   testWidgets(
@@ -503,8 +503,8 @@ void main() {
           'AI did not return captions for all selected channels. Please try again later.',
       'AI เขียนแคปชั่นไม่สำเร็จ กรุณาลองใหม่อีกครั้ง':
           'AI could not write a caption. Please try again.',
-      'AI ดูคลิปไม่สำเร็จ แคปชั่นนี้เขียนโดยไม่ได้ดูคลิป อาจไม่ตรงกับคลิป ตรวจและแก้ก่อนใช้ · ไม่ใช้เครดิต AI':
-          'AI could not watch the video. This caption was written without it and may not match. Check and edit it before use. · No AI credits used',
+      'AI ดูคลิปไม่สำเร็จ แคปชั่นนี้เขียนโดยไม่ได้ดูคลิป อาจไม่ตรงกับคลิป ตรวจและแก้ก่อนใช้ ไม่ใช้เครดิต AI':
+          'AI could not watch the video. This caption was written without it and may not match. Check and edit it before use. No AI credits used.',
     }.entries) {
       expect(localizeCaptionMessage(context, entry.key), entry.value);
     }

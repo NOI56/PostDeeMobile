@@ -219,14 +219,14 @@ Gói dịch vụ và thanh toán
 - Hoàn tiền, thuế, kỳ thanh toán và giao dịch thu phí thất bại tuân theo quy định của cửa hàng và pháp luật áp dụng.
 - Xóa tài khoản PostDee không hủy đăng ký trong cửa hàng. Hãy hủy đăng ký trước khi xóa tài khoản nếu không muốn gia hạn.
 - Nếu giao dịch mua thành công nhưng gói chưa được cập nhật, dùng khôi phục giao dịch mua hoặc liên hệ hỗ trợ.
-- Mỗi gói có thể giới hạn lượt đăng, chú thích AI, lên lịch và số liên kết trên trang cửa hàng. Lượt đăng được tính theo từng nền tảng khi bạn xác nhận bài đăng. Với mọi gói, kể cả gói đăng không giới hạn, mỗi tài khoản đã kết nối đăng được tối đa 15 bài mỗi ngày trên mỗi nền tảng, và TikTok nhận tối đa 5 bản nháp mỗi tài khoản mỗi ngày.
+- Mỗi gói có thể giới hạn lượt đăng, chú thích AI, lên lịch và số liên kết trên Link cửa hàng. Lượt đăng được tính theo từng nền tảng khi bạn xác nhận bài đăng. Với mọi gói, kể cả gói đăng không giới hạn, mỗi tài khoản đã kết nối đăng được tối đa 15 bài mỗi ngày trên mỗi nền tảng, và TikTok nhận tối đa 5 bản nháp mỗi tài khoản mỗi ngày.
 
 Nội dung và trách nhiệm
 - Bạn vẫn sở hữu quyền đối với nội dung tải lên và cho phép dịch vụ tạo bản sao tạm thời, chuyển đổi định dạng và gửi nội dung đến nhà cung cấp AI, nhà cung cấp kết nối mạng xã hội và các nền tảng bạn chọn, chỉ trong phạm vi cần thiết để thực hiện yêu cầu của bạn.
 - Bạn xác nhận có quyền sử dụng và đăng nội dung, nội dung không vi phạm bản quyền, nhãn hiệu, quyền riêng tư hoặc quyền của người khác, và đã có sự đồng ý đối với dữ liệu cá nhân của người khác trong nội dung.
 - Bạn chịu trách nhiệm về nội dung và hoạt động từ tài khoản trong phạm vi pháp luật cho phép.
 - Không dùng ứng dụng để gửi nội dung rác, lừa đảo, quấy rối hoặc hoạt động trái pháp luật; không can thiệp hệ thống, vượt hạn mức hay biện pháp bảo mật, hoặc sử dụng thông tin đăng nhập hay tài khoản đã kết nối của người khác.
-- Trang cửa hàng ở chế độ công khai. Không đưa nội dung hoặc liên kết khiêu dâm, bạo lực, thù ghét, gây hiểu lầm hay trái pháp luật lên trang. Mỗi trang có liên kết "Báo cáo nội dung không phù hợp" và PostDee có thể gỡ ngay trang vi phạm các quy định này.
+- Link cửa hàng ở chế độ công khai. Không đưa nội dung hoặc liên kết khiêu dâm, bạo lực, thù ghét, gây hiểu lầm hay trái pháp luật lên trang. Mỗi trang có liên kết "Báo cáo nội dung không phù hợp" và PostDee có thể gỡ ngay trang vi phạm các quy định này.
 - Nếu cho rằng nội dung vi phạm bản quyền hoặc quyền sở hữu trí tuệ khác, hãy gửi thông tin về tác phẩm và vị trí nội dung đến postdee.support@gmail.com.
 
 Khả năng cung cấp dịch vụ và xóa tài khoản
@@ -288,14 +288,14 @@ Mga plan at pagbabayad
 - Ang refund, buwis, panahon ng pagsingil, at hindi nagtagumpay na singil ay sumusunod sa mga patakaran ng store at sa naaangkop na batas.
 - Hindi kinakansela ng pagbura ng PostDee account ang subscription sa store. Kanselahin muna ito bago burahin ang account kung ayaw mong mag-renew.
 - Kung matagumpay ang pagbili pero hindi pa na-update ang plan, gamitin ang restore purchases o kumontak sa support.
-- Maaaring limitahan ng bawat plan ang post credit, AI caption, pag-schedule, at dami ng link sa pahina ng tindahan. Binibilang ang post credit sa bawat platform kapag kinumpirma mo ang post. Sa bawat plan, kahit walang limitasyon sa pag-post, makakapag-post ang bawat nakakonektang account nang hanggang 15 beses bawat araw sa bawat platform, at hanggang 5 draft bawat account bawat araw lang ang tinatanggap ng TikTok.
+- Maaaring limitahan ng bawat plan ang post credit, AI caption, pag-schedule, at dami ng link sa Store link. Binibilang ang post credit sa bawat platform kapag kinumpirma mo ang post. Sa bawat plan, kahit walang limitasyon sa pag-post, makakapag-post ang bawat nakakonektang account nang hanggang 15 beses bawat araw sa bawat platform, at hanggang 5 draft bawat account bawat araw lang ang tinatanggap ng TikTok.
 
 Content at pananagutan
 - Sa iyo pa rin ang mga karapatan sa content na ina-upload mo, at pinapayagan mo ang serbisyo na gumawa ng pansamantalang kopya, mag-convert ng format, at magpadala ng content sa mga AI provider, provider ng social connection, at mga platform na pinili mo, hanggang sa kailangan lamang para sa utos mo.
 - Kinukumpirma mong may karapatan kang gamitin at i-publish ang content, na hindi ito lumalabag sa copyright, trademark, privacy, o mga karapatan ng iba, at may pahintulot ka para sa personal na data ng ibang tao na kasama rito.
 - Ikaw ang responsable sa content at aktibidad mula sa account mo, sa loob ng mga hangganang pinapayagan ng batas.
 - Huwag gamitin ang app sa spam, scam, panliligalig, o ilegal na gawain, panghimasukan ang system, lampasan ang quota o mga hakbang sa seguridad, o gamitin ang sign-in details o nakakonektang account ng ibang tao.
-- Pampubliko ang mga pahina ng tindahan. Huwag maglagay ng sekswal, marahas, mapoot, mapanlinlang o ilegal na nilalaman o link sa mga ito. May link na "Iulat ang hindi angkop na nilalaman" ang bawat pahina, at maaaring agad alisin ng PostDee ang pahinang lumalabag sa mga patakarang ito.
+- Pampubliko ang mga Store link page. Huwag maglagay ng sekswal, marahas, mapoot, mapanlinlang o ilegal na nilalaman o link sa mga ito. May link na "Iulat ang hindi angkop na nilalaman" ang bawat pahina, at maaaring agad alisin ng PostDee ang pahinang lumalabag sa mga patakarang ito.
 - Kung sa tingin mo ay lumalabag ang anumang content sa copyright o ibang karapatan sa intelektuwal na ari-arian, sabihin sa postdee.support@gmail.com ang detalye ng gawa at kung saan makikita ang content.
 
 Availability at pagbura ng account

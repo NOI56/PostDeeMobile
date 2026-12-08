@@ -90,9 +90,9 @@ String? _aggregatePostDeliveryOutcomeLabel(
     return postDeliveryOutcomeLabel(outcomes.single,
         compact: compact, languageCode: languageCode);
   }
-  return isThai
-      ? (compact ? 'ส่งสำเร็จ' : 'การมองเห็นต่างกัน')
-      : (compact ? 'Delivered' : 'Visibility differs');
+  // Channels that landed differently (public on one, private or a draft on
+  // another) read as plainly delivered; each channel's row shows how it landed.
+  return isThai ? 'ส่งสำเร็จ' : 'Delivered';
 }
 
 bool isProviderDraftOutcome(String? value) =>

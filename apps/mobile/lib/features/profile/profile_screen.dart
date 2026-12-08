@@ -39,7 +39,9 @@ import '../shared/postdee_undo_toast.dart';
 import '../support/support_chat_screen.dart';
 import '../web/web_page_header.dart';
 import 'account_deletion_identity_check.dart';
+import 'app_version_line.dart';
 import 'edit_profile_screen.dart';
+import 'japan_seller_notice_visibility.dart';
 import 'postdee_store_listing.dart';
 import 'profile_draft_store.dart';
 import 'profile_ui_motion.dart';
@@ -80,6 +82,8 @@ class ProfileScreen extends StatefulWidget {
     this.webLayout = false,
     this.loadAiCaptionQuota,
     this.accountDeletionReauthenticator,
+    this.readVerifiedPhoneNumber,
+    this.readAppVersion,
     super.key,
   });
 
@@ -126,6 +130,15 @@ class ProfileScreen extends StatefulWidget {
   /// fake.
   final AccountDeletionReauthenticator? accountDeletionReauthenticator;
 
+  /// The verified phone number of the signed-in member, read on this device;
+  /// defaults to the sign-in SDK's copy. It only decides whether the Japan
+  /// seller notice row shows. Tests pass their own.
+  final String? Function()? readVerifiedPhoneNumber;
+
+  /// Reads the installed app version for the line at the bottom; defaults
+  /// to the device's own record. Tests pass their own.
+  final Future<InstalledAppVersion?> Function()? readAppVersion;
+
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
@@ -134,6 +147,26 @@ class _ProfileScreenState extends State<ProfileScreen>
     with WidgetsBindingObserver {
   late final PostDeeApiClient _apiClient =
       widget.apiClient ?? PostDeeApiClient();
+
+  /// The Japan seller notice row shows only in Japanese or for a member
+  /// whose verified phone is Japanese (+81).
+  bool get _showsJapanSellerNotice => showsJapanSellerNotice(
+        languageCode: postDeeLanguageCode(context),
+        verifiedPhoneNumber:
+            (widget.readVerifiedPhoneNumber ?? signedInVerifiedPhoneNumber)(),
+      );
+
+  InstalledAppVersion? _appVersion;
+
+  /// "PostDee 1.0.0 (2018)" for the bottom of the screen, or null.
+  String? get _appVersionText =>
+      appVersionLineText(_appVersion, web: PostDeeLayout.isWeb);
+
+  Future<void> _loadAppVersion() async {
+    final installed =
+        await (widget.readAppVersion ?? readInstalledAppVersion)();
+    if (mounted && installed != null) setState(() => _appVersion = installed);
+  }
 
   int? _connectedCount;
   // The channels the count is out of (Threads only where the API lists it).
@@ -214,6 +247,7 @@ class _ProfileScreenState extends State<ProfileScreen>
     _loadProfileDraft();
     _loadAiCaptionConsent();
     unawaited(PostDeeSounds.load());
+    unawaited(_loadAppVersion());
   }
 
   @override
@@ -1091,10 +1125,12 @@ class _ProfileScreenState extends State<ProfileScreen>
                               PostDeeLegalDocuments.termsOfService,
                             ),
                           ),
-                          _ProfileMenuRow(
-                            label: japanSellerNoticeLabel(context),
-                            onTap: () => openJapanSellerNotice(context),
-                          ),
+                          if (_showsJapanSellerNotice)
+                            _ProfileMenuRow(
+                              key: const ValueKey('profile-japan-seller-row'),
+                              label: japanSellerNoticeLabel(context),
+                              onTap: () => openJapanSellerNotice(context),
+                            ),
                         ],
                       );
                     },
@@ -1124,6 +1160,10 @@ class _ProfileScreenState extends State<ProfileScreen>
                         ? _subscription
                         : null,
               ),
+              if (_appVersionText case final versionText?) ...[
+                const SizedBox(height: 16),
+                AppVersionLine(text: versionText),
+              ],
             ],
           ),
         ),
@@ -1778,8 +1818,12 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
                   const SizedBox(height: 8),
                   PostDeeRollingCount(
                     value: headlineUnits,
-                    text: (units) => _profileText(context,
-                        'เหลือ $units เครดิตโพสต์', '$units post credits left'),
+                    text: (units) => _profileText(
+                        context,
+                        'เหลือ $units เครดิตโพสต์',
+                        units == 1
+                            ? '$units post credit left'
+                            : '$units post credits left'),
                     textKey: const ValueKey('profile-plan-credits-headline'),
                     style: TextStyle(
                       fontSize: AppTheme.fontBody,

@@ -4443,7 +4443,7 @@ void main() {
     expect(pushGateway.initializeCalls, 1);
     expect(preparationCalls, 1);
     expect(find.text('Post scheduled'), findsOneWidget);
-    expect(find.text('จัดคิวส่งตามเวลาแล้ว'), findsNothing);
+    expect(find.text('ตั้งเวลาโพสต์แล้ว'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('publish-flow-finish')));
     await tester.pumpAndSettle();
     await tester.tap(_referenceNavButton('Calendar'));

@@ -567,9 +567,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ? null
         : localizeText('โหลดโพสต์ล่าสุดไม่สำเร็จ', 'Could not load latest posts');
     final name = widget.userName?.trim();
+    // Without a name the avatar shows a person icon, not a made-up letter.
     final avatarInitial = (name != null && name.isNotEmpty)
         ? name.characters.first.toUpperCase()
-        : 'P';
+        : null;
 
     // No page fill of its own: the shell paints AppTheme.screenBackground
     // behind every tab, so Home sits on the same page as the other tabs.
@@ -713,7 +714,9 @@ class _HomeHeader extends StatelessWidget {
 
   final bool isActive;
   final String title;
-  final String avatarInitial;
+
+  /// The first letter of the member's name; null shows a person icon.
+  final String? avatarInitial;
   final String notificationsLabel;
   final String accountLabel;
   final VoidCallback? onNotificationsPressed;
@@ -757,14 +760,19 @@ class _HomeHeader extends StatelessWidget {
                       width: 36,
                       height: 36,
                       child: Center(
-                        child: PostDeeBalancedWrap(child: Text(
-                          avatarInitial,
-                          style: TextStyle(
-                            fontSize: AppTheme.fontBody,
-                            fontWeight: FontWeight.w700,
-                            color: AppTheme.accentCyanInk,
-                          ),
-                        )),
+                        child: avatarInitial == null
+                            ? Icon(Icons.person_rounded,
+                                key: const ValueKey('home-avatar-person'),
+                                size: 22,
+                                color: AppTheme.accentCyanInk)
+                            : PostDeeBalancedWrap(child: Text(
+                                avatarInitial!,
+                                style: TextStyle(
+                                  fontSize: AppTheme.fontBody,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.accentCyanInk,
+                                ),
+                              )),
                       ),
                     ),
                   ),
@@ -1341,8 +1349,12 @@ class _PlanSummaryCard extends StatelessWidget {
       return freeWelcomePostsLeftText(
           l10n.locale.languageCode, available, welcome.expiresAt);
     }
-    return postDeeTextForLocale(l10n.locale.languageCode,
-        'เหลือ $available เครดิตโพสต์', '$available post credits left');
+    return postDeeTextForLocale(
+        l10n.locale.languageCode,
+        'เหลือ $available เครดิตโพสต์',
+        available == 1
+            ? '$available post credit left'
+            : '$available post credits left');
   }
 
   @override
@@ -1615,15 +1627,16 @@ class _LatestPostsErrorState extends StatelessWidget {
                   ),
             )),
             const SizedBox(height: 8),
+            // Every "try again" button is plain text, without a refresh icon.
             PostDeePressFeedback(
-                child: TextButton.icon(
+                child: TextButton(
               onPressed: onRetry,
-              icon: const Icon(Icons.refresh_rounded),
-              label: PostDeeBalancedWrap(child: Text(localizeText('ลองใหม่', 'Try again'))),
               style: TextButton.styleFrom(
                 foregroundColor: colors.onErrorContainer,
                 minimumSize: const Size(48, 48),
               ),
+              child: PostDeeBalancedWrap(
+                  child: Text(localizeText('ลองใหม่', 'Try again'))),
             )),
           ],
         ),

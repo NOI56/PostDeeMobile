@@ -512,7 +512,8 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
               label: const _PhoneVerificationText('เบอร์โทร', softWrap: true),
               hintText: country.example,
               helper: Text(
-                '$countryName · ${_phoneVerificationText(context, 'แตะรหัสประเทศเพื่อเปลี่ยน', 'Tap the country code to change it')}',
+                // Thai joins the two parts with a space, never a middle dot.
+                '$countryName${_phoneVerificationUsesThai(context) ? ' ' : ' · '}${_phoneVerificationText(context, 'แตะรหัสประเทศเพื่อเปลี่ยน', 'Tap the country code to change it')}',
                 style: Theme.of(context).inputDecorationTheme.helperStyle ??
                     Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -718,11 +719,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
           _PhoneVerificationText(
             'ยืนยันเบอร์เรียบร้อย',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 19,
-              fontWeight: FontWeight.w700,
-              color: AppTheme.textPrimary,
-            ),
+            style: AppTheme.sectionTitle,
           ),
           if (_welcomeResultText(context) case final welcomeText?) ...[
             const SizedBox(height: 8),

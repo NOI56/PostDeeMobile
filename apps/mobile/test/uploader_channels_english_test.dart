@@ -424,7 +424,7 @@ void main() {
   for (final status in const {
     SocialPublishingState.ready: 'Ready to post · checked',
     SocialPublishingState.connected:
-        "Connected · can't confirm posting yet",
+        "Connected, but can't confirm posting yet",
     SocialPublishingState.reconnectRequired:
         'Reconnect this account before posting',
     SocialPublishingState.permissionMissing:
@@ -474,7 +474,7 @@ void main() {
       ..readinessError = const ApiException('old route', statusCode: 404);
     addTearDown(fixture.dispose);
     await fixture.mount(tester);
-    expect(find.text("Connected · can't confirm posting yet"),
+    expect(find.text("Connected, but can't confirm posting yet"),
         findsOneWidget);
     expect(find.text('Ready to post · checked'), findsNothing);
     expect(fixture.connectionReads, 1);

@@ -142,11 +142,10 @@ extension _UploaderActionBar on _UploaderScreenState {
             ),
           ),
           if (_requiresNewSubmissionAttempt)
-            PostDeePressFeedback(child: OutlinedButton.icon(
+            PostDeePressFeedback(child: OutlinedButton(
                 key: const ValueKey('uploader-start-new-publish-attempt'),
                 onPressed: _formBusy ? null : _startNewSubmissionAttempt,
-                icon: const Icon(Icons.add_circle_outline_rounded),
-                label: const UploaderText('ส่งโพสต์นี้อีกครั้ง'))),
+                child: const UploaderText('ส่งโพสต์นี้อีกครั้ง'))),
           LayoutBuilder(builder: (context, constraints) {
             final stackActions = previousStep != null &&
                 constraints.maxWidth < 400 &&

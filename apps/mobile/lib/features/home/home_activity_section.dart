@@ -129,6 +129,15 @@ class HomeActivitySectionState extends State<HomeActivitySection>
   bool get _showsStatsCard =>
       widget.postStats.enabled && widget.postStats.included;
 
+  /// A member with no usable channel and no saved draft (a new member): the
+  /// real first step is connecting a channel, so that button is the filled
+  /// one and "create a post" steps back to an outlined button (launch audit
+  /// 2026-12-08, C16).
+  bool get _connectFirst =>
+      _hasLoadedConnections &&
+      _connectedPlatforms.isEmpty &&
+      _latestDraft == null;
+
   /// Counts the times Home has been opened (the section turning active). The
   /// first-post art plays its beat once per visit: on the visit's change of
   /// this value when the card is already showing, or when the card first
@@ -578,16 +587,32 @@ class HomeActivitySectionState extends State<HomeActivitySection>
       );
 
   Widget _retry(String message, String key, VoidCallback onRetry) =>
-      Row(children: [
-        Expanded(
-            child:
-                PostDeeBalancedWrap(child: Text(message, style: TextStyle(color: AppTheme.textSecondary)))),
-        const SizedBox(width: 8),
-        TextButton(
+      LayoutBuilder(builder: (context, constraints) {
+        final text = PostDeeBalancedWrap(child: Text(message,
+            style: TextStyle(color: AppTheme.textSecondary)));
+        final button = TextButton(
             key: ValueKey(key),
             onPressed: onRetry,
-            child: PostDeeBalancedWrap(child: Text(_text('ลองใหม่', 'Retry')))),
-      ]);
+            child: PostDeeBalancedWrap(
+                child: Text(_text('ลองใหม่', 'Try again'))));
+        // Large text or a narrow card: the button moves under the message
+        // instead of squeezing it (as on the channel warning bar).
+        final stack = constraints.maxWidth < 300 ||
+            MediaQuery.textScalerOf(context).scale(14) > 18;
+        if (stack) {
+          return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                text,
+                Align(alignment: AlignmentDirectional.centerEnd, child: button),
+              ]);
+        }
+        return Row(children: [
+          Expanded(child: text),
+          const SizedBox(width: 8),
+          button,
+        ]);
+      });
 
   Widget _buildHero() {
     if (_loadingDrafts && !_hasLoadedDrafts) {
@@ -684,14 +709,31 @@ class HomeActivitySectionState extends State<HomeActivitySection>
         padding: const EdgeInsets.symmetric(horizontal: 10),
       );
 
-  Widget _createNewPostButton({String? label}) => PostDeePressFeedback(
-      enabled: !_openingComposer,
-      child: FilledButton(
-        key: const ValueKey('home-create-post'),
-        onPressed: _openingComposer ? null : () => unawaited(_openComposer()),
-        style: _primaryButtonStyle,
-        child: PostDeeBalancedWrap(child: Text(label ?? _text('สร้างโพสต์ใหม่', 'Create a new post'))),
-      ));
+  Widget _createNewPostButton({String? label}) {
+    final onPressed =
+        _openingComposer ? null : () => unawaited(_openComposer());
+    final child = PostDeeBalancedWrap(
+        child: Text(label ?? _text('สร้างโพสต์ใหม่', 'Create a new post')));
+    return PostDeePressFeedback(
+        enabled: !_openingComposer,
+        // Connecting a channel is the filled action until one is connected.
+        child: _connectFirst
+            ? OutlinedButton(
+                key: const ValueKey('home-create-post'),
+                onPressed: onPressed,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, AppTheme.buttonMinHeight),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                ),
+                child: child,
+              )
+            : FilledButton(
+                key: const ValueKey('home-create-post'),
+                onPressed: onPressed,
+                style: _primaryButtonStyle,
+                child: child,
+              ));
+  }
 
   Widget _savedDraftBody(PublishDraft draft) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -855,13 +897,23 @@ class HomeActivitySectionState extends State<HomeActivitySection>
         const SizedBox(width: 4),
         PostDeePressFeedback(
             enabled: widget.onOpenConnections != null,
-            child: TextButton(
-                key: const ValueKey('home-manage-connections'),
-                onPressed: widget.onOpenConnections,
-                child: PostDeeBalancedWrap(child: Text(_connectedPlatforms.isEmpty && !_connectionsError
-                    // "เชื่อมต่อ" overflows this row at 320 dp, 2x text.
-                    ? _text('เชื่อม', 'Connect')
-                    : _text('จัดการ', 'Manage'))))),
+            child: () {
+              final label = PostDeeBalancedWrap(child: Text(
+                  _connectedPlatforms.isEmpty && !_connectionsError
+                      // "เชื่อมต่อ" overflows this row at 320 dp, 2x text.
+                      ? _text('เชื่อม', 'Connect')
+                      : _text('จัดการ', 'Manage')));
+              // A new member's first step is the one filled button.
+              return _connectFirst && !_connectionsError
+                  ? FilledButton(
+                      key: const ValueKey('home-manage-connections'),
+                      onPressed: widget.onOpenConnections,
+                      child: label)
+                  : TextButton(
+                      key: const ValueKey('home-manage-connections'),
+                      onPressed: widget.onOpenConnections,
+                      child: label);
+            }()),
       ])
     ]));
   }
@@ -878,6 +930,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
           warning: warning,
           onOpenConnections: widget.onOpenConnections,
           onRetry: checkFailed ? () => unawaited(_loadConnections()) : null,
+          primaryAction: _connectFirst,
         ),
         const SizedBox(height: 12),
       ],
@@ -951,10 +1004,8 @@ class HomeActivitySectionState extends State<HomeActivitySection>
             'home-retry-upcoming', () => unawaited(_loadUpcoming())),
         const SizedBox(height: 8),
       ],
+      // Owner decision 2026-12-01: no decorative icon before the title.
       Row(children: [
-        Icon(Icons.calendar_today_outlined,
-            color: AppTheme.accentCyanInk, size: 21),
-        const SizedBox(width: 9),
         Expanded(
             child: PostDeeBalancedWrap(child: Text(_text('โพสต์ที่จะส่งถัดไป', 'Next scheduled post'),
                 style: TextStyle(

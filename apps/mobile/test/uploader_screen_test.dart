@@ -2524,7 +2524,7 @@ final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
     await tester.tap(postButtonFinder);
     await _settlePublishSubmission(tester);
 
-    expect(find.text('เชื่อมต่อ PostDee API ไม่ได้'), findsOneWidget);
+    expect(find.text('เชื่อมต่อ PostDee ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่'), findsOneWidget);
     expect(find.textContaining('SocketException'), findsNothing);
   });
 
@@ -3159,7 +3159,7 @@ final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
         await tester.pumpAndSettle();
         expect(
           find.text(
-            'บันทึกร่างในเครื่องแล้ว · ยังไม่โพสต์และไม่ใช้เครดิตโพสต์',
+            'บันทึกร่างในเครื่องแล้ว ยังไม่โพสต์และไม่ใช้เครดิตโพสต์',
           ),
           findsOneWidget,
         );

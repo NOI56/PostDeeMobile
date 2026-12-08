@@ -56,7 +56,7 @@ String _localizePublishFlowMessage(BuildContext context, String message) {
     final replayBody =
         _resultBody(message.substring(replayPrefix.length));
     if (replayBody != null) {
-      return 'This post was already sent earlier · ${translatePostDeeEnglish(postDeeLanguageCode(context), replayBody)}';
+      return 'This post was already sent earlier. ${translatePostDeeEnglish(postDeeLanguageCode(context), replayBody)}';
     }
   }
   final platform = _whole(_platformOutcomePattern, message);
@@ -65,22 +65,28 @@ String _localizePublishFlowMessage(BuildContext context, String message) {
   }
   final retryNote = _whole(_separateRetryNotePattern, message);
   if (retryNote != null) {
-    return 'Received by PostDee: ${retryNote[1]} of ${retryNote[2]} channels · Trying again sends only the remaining channels';
+    return 'Received by PostDee: ${retryNote[1]} of ${retryNote[2]} channels. Trying again sends only the remaining channels.';
   }
   return message;
 }
 
 /// Thai copy for [publishSeparateRetryNote]; only the two counts vary.
 final _separateRetryNotePattern = RegExp(
-    r'^(?:PostDee รับแล้ว|รับรายการแล้ว) ([0-9]+) จาก ([0-9]+) ช่องทาง · ลองอีกครั้งจะส่งเฉพาะช่องทางที่เหลือ$');
+    r'^(?:PostDee รับแล้ว|รับรายการแล้ว) ([0-9]+) จาก ([0-9]+) ช่องทาง ลองอีกครั้งจะส่งเฉพาะช่องทางที่เหลือ$');
 
 /// The publishing screen's error note when separate channel posts failed
 /// after some were accepted: Retry sends only the rest.
 String publishSeparateRetryNote(int done, int total) =>
-    'PostDee รับแล้ว $done จาก $total ช่องทาง · ลองอีกครั้งจะส่งเฉพาะช่องทางที่เหลือ';
+    'PostDee รับแล้ว $done จาก $total ช่องทาง ลองอีกครั้งจะส่งเฉพาะช่องทางที่เหลือ';
+
+/// Draft clean-up warnings a send receipt may end with, on their own line.
+const publishDraftListRefreshWarning =
+    '\nลบร่างแล้ว แต่รีเฟรชรายการร่างไม่สำเร็จ';
+const publishDraftDeleteWarning =
+    '\nโพสต์เข้าคิวแล้ว แต่ลบร่างในเครื่องไม่สำเร็จ';
 
 /// Put before the done view's body when the server already had this post.
-const publishReplayPrefix = 'โพสต์นี้ส่งไปก่อนแล้ว · ';
+const publishReplayPrefix = 'โพสต์นี้ส่งไปก่อนแล้ว ';
 
 /// The done view's note when a file of the send was made without the
 /// HDR-to-SDR colour conversion, so the post may look paler than the clip.
@@ -212,13 +218,13 @@ const _messages = <String, String>{
   'กำลังอัปโหลดวิดีโอ': 'Uploading video',
   'กำลังเชื่อมต่ออัปโหลดใหม่': 'Reconnecting upload',
   'กำลังอัปโหลดหน้าปก': 'Uploading cover',
-  'กำลังสร้างคิวโพสต์': 'Creating post',
+  'กำลังสร้างโพสต์': 'Creating post',
   'กำลังยืนยันรายการ': 'Finalizing post',
   publishProgressBySteps: 'Step progress',
   publishProgressByBytes: 'Progress by data sent',
   'เตรียมข้อมูล': 'Prepare',
   'อัปโหลด': 'Upload',
-  'สร้างคิว': 'Queue',
+  'สร้างโพสต์': 'Create post',
   'เสร็จแล้ว': 'Done',
   'กำลังทำ': 'In progress',
   'รอขั้นตอน': 'Waiting',
@@ -257,7 +263,7 @@ const _messages = <String, String>{
   'กำลังส่ง': 'Sending post',
   'ส่งสำเร็จ': 'Post sent',
   'ส่งไม่สำเร็จ': 'Post not sent',
-  'จัดคิวส่งตามเวลาแล้ว': 'Post scheduled',
+  'ตั้งเวลาโพสต์แล้ว': 'Post scheduled',
   'PostDee รับโพสต์แล้ว': 'PostDee has your post',
   publishHdrToneMapSkippedNote:
       'The colors of this HDR video could not be adjusted, so the post may look paler than the original clip.',

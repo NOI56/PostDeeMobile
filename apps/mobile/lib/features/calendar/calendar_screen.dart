@@ -27,6 +27,7 @@ import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_publishing_motion.dart';
 import '../shared/postdee_sheet.dart';
 import '../shared/postdee_skeleton.dart';
+import '../shared/postdee_status_sheet.dart';
 import '../shared/postdee_time_picker.dart';
 import '../shared/postdee_toast.dart';
 import '../shared/publishing_availability.dart';
@@ -1158,29 +1159,24 @@ class _CalendarScreenState extends State<CalendarScreen>
     final generation = _ownerGeneration;
     final ownerUserId = PostDeeAuthSessionStore.instance.session.stableUserId;
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppTheme.charcoal,
-        title: PostDeeBalancedWrap(child: Text(
-            _calendarText(context, 'ยกเลิกโพสต์นี้?', 'Cancel this post?'))),
-        content: PostDeeBalancedWrap(child: Text(_calendarText(
-            context,
-            'โพสต์นี้จะไม่ถูกส่ง และจะหายจากปฏิทิน',
-            'This post will not be sent and will leave your calendar.'))),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: PostDeeBalancedWrap(child: Text(_calendarText(context, 'ไม่ยกเลิก', 'Keep post'))),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: PostDeeBalancedWrap(child: Text(_calendarText(context, 'ยกเลิกโพสต์', 'Cancel post'),
-                style: TextStyle(color: AppTheme.danger))),
-          ),
-        ],
-      ),
-    );
+    // The app's one confirm look: the floating status card, with the
+    // destructive action in the error colour.
+    PostDeeStatusSheetData sheet(BuildContext context) => PostDeeStatusSheetData(
+          icon: Icons.event_busy_rounded,
+          iconColor: AppTheme.danger,
+          iconTint: AppTheme.statusProblemBackground,
+          title: _calendarText(context, 'ยกเลิกโพสต์นี้?', 'Cancel this post?'),
+          body: _calendarText(
+              context,
+              'โพสต์นี้จะไม่ถูกส่ง และจะหายจากปฏิทิน',
+              'This post will not be sent and will leave your calendar.'),
+          primaryLabel: _calendarText(context, 'ยกเลิกโพสต์', 'Cancel post'),
+          secondaryLabel: _calendarText(context, 'ไม่ยกเลิก', 'Keep post'),
+          destructive: true,
+        );
+    final confirmed = await showPostDeeStatusSheet(context,
+        data: sheet(context),
+        localizeData: (sheetContext, _) => sheet(sheetContext));
 
     if (confirmed != true ||
         !mounted ||

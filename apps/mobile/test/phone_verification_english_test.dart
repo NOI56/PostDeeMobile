@@ -544,7 +544,7 @@ void main() {
     expect(find.text('ส่งรหัส OTP'), findsOneWidget);
     await _request(tester, '081234');
     expect(find.text(phoneVerificationNumberMessage), findsOneWidget);
-    expect(find.text('ไทย · แตะรหัสประเทศเพื่อเปลี่ยน'), findsOneWidget);
+    expect(find.text('ไทย แตะรหัสประเทศเพื่อเปลี่ยน'), findsOneWidget);
     expect(fixture.sentTo, isEmpty);
     expect(tester.takeException(), isNull);
   });

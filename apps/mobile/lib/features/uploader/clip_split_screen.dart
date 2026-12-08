@@ -626,7 +626,7 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
               PostDeeBalancedWrap(child: Text(
                 keepWordsTogether(clipSplitText(
                     context,
-                    'ต้นฉบับยังอยู่ครบ · ยังไม่โพสต์จนกว่าคุณจะยืนยัน',
+                    'ต้นฉบับยังอยู่ครบ และยังไม่โพสต์จนกว่าคุณจะยืนยัน',
                     'Your original is kept · Nothing posts until you confirm')),
                 style: AppTheme.captionText
                     .copyWith(color: AppTheme.textSecondary),

@@ -299,7 +299,7 @@ void main() {
     expect(find.text('Each social account can post up to 15 times a day'),
         findsOneWidget);
     expect(find.text('400 multi-channel post units/month'), findsNothing);
-    expect(find.text('Store link page: up to 50 links'), findsOneWidget);
+    expect(find.text('Store link: up to 50 links'), findsOneWidget);
     expect(find.text('AI captions: 220 credits/month'),
         findsOneWidget);
     expect(find.text('€10,99/month'), findsOneWidget);
@@ -526,14 +526,14 @@ void main() {
                 'Business',
                 'โพสต์ไม่จำกัด',
                 'บัญชีโซเชียลแต่ละบัญชีโพสต์ได้วันละไม่เกิน 15 โพสต์',
-                'หน้าลิงก์ร้าน: ใส่ได้ 50 ลิงก์',
+                'ลิงก์ร้าน: ใส่ได้ 50 ลิงก์',
                 'AI แคปชั่น 220 เครดิต/เดือน'
               ]
             : [
                 'Business',
                 'Unlimited posts',
                 'Each social account can post up to 15 times a day',
-                'Store link page: up to 50 links',
+                'Store link: up to 50 links',
                 'AI captions: 220 credits/month'
               ]) {
           await _reveal(tester, find.text(label));

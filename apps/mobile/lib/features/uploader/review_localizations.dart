@@ -225,8 +225,8 @@ const _messages = <String, String>{
   'ดูคลิป': 'Watch video',
   'ดูหน้าปก': 'View cover',
   'หน้าปกที่เลือกใน PostDee': 'Cover selected in PostDee',
-  'ภาพตัวอย่างก่อนส่ง · หน้าตาจริงอาจต่างตามแพลตฟอร์ม':
-      'Preview before sending · Appearance may vary by platform.',
+  'ภาพตัวอย่างก่อนส่ง หน้าตาจริงอาจต่างตามแพลตฟอร์ม':
+      'Preview before sending. Appearance may vary by platform.',
   'ย่อแคปชั่น': 'Collapse caption',
   'ดูแคปชั่นทั้งหมด': 'Show full caption',
   'เสียงจากคลิป': 'Video audio',

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
+import 'package:postdee_mobile/features/uploader/publish_flow_localizations.dart';
 import 'package:postdee_mobile/features/uploader/publish_submission_localizations.dart';
 
 Future<BuildContext> _context(WidgetTester tester, String? language) async {
@@ -33,7 +34,7 @@ void main() {
       final context = await _context(tester, language);
       for (final raw in [
         'อัปโหลดหรือส่งโพสต์ไม่สำเร็จ',
-        'โพสต์นี้ส่งไปก่อนแล้ว · PostDee รับโพสต์สำหรับ 1 ช่องทางแล้ว กำลังส่ง: raw-id',
+        'โพสต์นี้ส่งไปก่อนแล้ว PostDee รับโพสต์สำหรับ 1 ช่องทางแล้ว กำลังส่ง',
       ]) {
         expect(localizePublishSubmissionMessage(context, raw), raw);
       }
@@ -183,13 +184,13 @@ void main() {
     });
   }
 
-  testWidgets('English queued receipt preserves the exact raw post ID',
+  testWidgets('English queued receipt shows no post ID',
       (tester) async {
     final context = await _context(tester, 'en');
     expect(
       localizePublishSubmissionMessage(context,
-          'โพสต์นี้ส่งไปก่อนแล้ว · PostDee รับโพสต์สำหรับ 1 ช่องทางแล้ว กำลังส่ง: fake: ส่งสำเร็จ'),
-      'This post was already sent earlier · Received by PostDee for 1 channel · Sending now: fake: ส่งสำเร็จ',
+          'โพสต์นี้ส่งไปก่อนแล้ว PostDee รับโพสต์สำหรับ 1 ช่องทางแล้ว กำลังส่ง'),
+      'This post was already sent earlier. PostDee has your post for 1 channel and is sending it now.',
     );
     const raw = 'provider message: PostDee รับโพสต์สำหรับ 1 ช่องทางแล้ว กำลังส่ง';
     expect(localizePublishSubmissionMessage(context, raw), raw);
@@ -219,7 +220,7 @@ void main() {
   });
 
   testWidgets(
-      'receipt status, count, prefixes and cleanup warnings preserve IDs',
+      'receipt status, count, prefixes and cleanup warnings are localized',
       (tester) async {
     final context = await _context(tester, 'en');
     final statuses = <String, String>{
@@ -228,31 +229,26 @@ void main() {
       'ส่งสำเร็จเพียงบางช่องทาง': 'Partly delivered',
       for (var count = 0; count <= 6; count++)
         'PostDee รับโพสต์สำหรับ $count ช่องทางแล้ว กำลังส่ง':
-            'Received by PostDee for $count ${count == 1 ? 'channel' : 'channels'} · Sending now',
+            'PostDee has your post for $count ${count == 1 ? 'channel' : 'channels'} and is sending it now.',
     };
     for (final prefix in const {
       '': '',
-      'โพสต์นี้ส่งไปก่อนแล้ว · ': 'This post was already sent earlier · ',
+      publishReplayPrefix: 'This post was already sent earlier. ',
     }.entries) {
       for (final status in statuses.entries) {
         for (final warning in const {
           '': '',
-          ' · ลบร่างแล้ว แต่รีเฟรชรายการร่างไม่สำเร็จ':
-              ' · Draft deleted, but the draft list could not be refreshed.',
-          ' · โพสต์เข้าคิวแล้ว แต่ลบร่างในเครื่องไม่สำเร็จ':
-              ' · The post was queued, but the draft on this device could not be deleted.',
+          publishDraftListRefreshWarning:
+              '\nDraft deleted, but the draft list could not be refreshed.',
+          publishDraftDeleteWarning:
+              '\nThe post was queued, but the draft on this device could not be deleted.',
         }.entries) {
-          for (final rawId in const [
-            'post-123',
-            'fake: ส่งสำเร็จ · provider suffix',
-            ' โพสต์นี้ส่งไปก่อนแล้ว · ID\nunchanged ',
-          ]) {
-            expect(
-              localizePublishSubmissionMessage(
-                  context, '${prefix.key}${status.key}: $rawId${warning.key}'),
-              '${prefix.value}${status.value}: $rawId${warning.value}',
-            );
-          }
+          // The post ID is never part of a receipt (launch audit C9).
+          expect(
+            localizePublishSubmissionMessage(
+                context, '${prefix.key}${status.key}${warning.key}'),
+            '${prefix.value}${status.value}${warning.value}',
+          );
         }
       }
     }
@@ -277,6 +273,10 @@ void main() {
       'โพสต์นี้ส่งไปก่อนแล้ว · โพสต์นี้ส่งไปก่อนแล้ว · ส่งสำเร็จ: post',
       'โพสต์นี้ส่งไปก่อนแล้ว · ใส่ลายน้ำแล้ว · ส่งสำเร็จ: post',
       'ส่งสำเร็จ: post · ลบร่างแล้ว แต่รีเฟรชรายการร่างไม่สำเร็จ · โพสต์เข้าคิวแล้ว แต่ลบร่างในเครื่องไม่สำเร็จ',
+      // Receipts that once carried a post ID are no longer recognized.
+      'ส่งสำเร็จ: post-1',
+      'โพสต์นี้ส่งไปก่อนแล้ว โพสต์นี้ส่งไปก่อนแล้ว ส่งสำเร็จ',
+      'ส่งสำเร็จ\nลบร่างแล้ว แต่รีเฟรชรายการร่างไม่สำเร็จ\nโพสต์เข้าคิวแล้ว แต่ลบร่างในเครื่องไม่สำเร็จ',
       'provider: ส่งสำเร็จ: raw-id',
       'custom filename ส่งสำเร็จ.mp4',
       'raw provider message\nระบบรับงานโพสต์ยังไม่เปิดใช้งานในขณะนี้',
@@ -284,10 +284,8 @@ void main() {
     ]) {
       expect(localizePublishSubmissionMessage(context, raw), raw);
     }
-    expect(
-        localizePublishSubmissionMessage(context,
-            'ส่งสำเร็จ: post · ลบร่างแล้ว แต่รีเฟรชรายการร่างไม่สำเร็จ!'),
-        'Post sent: post · ลบร่างแล้ว แต่รีเฟรชรายการร่างไม่สำเร็จ!');
+    const nearWarning = 'ส่งสำเร็จ\nลบร่างแล้ว แต่รีเฟรชรายการร่างไม่สำเร็จ!';
+    expect(localizePublishSubmissionMessage(context, nearWarning), nearWarning);
   });
 
   testWidgets(
@@ -295,7 +293,7 @@ void main() {
       (tester) async {
     final locale = ValueNotifier(const Locale('th'));
     addTearDown(locale.dispose);
-    const stored = 'PostDee รับโพสต์สำหรับ 1 ช่องทางแล้ว กำลังส่ง: raw: ส่งสำเร็จ';
+    const stored = 'โพสต์นี้ส่งไปก่อนแล้ว PostDee รับโพสต์สำหรับ 1 ช่องทางแล้ว กำลังส่ง';
     var renders = 0;
     await tester.pumpWidget(ValueListenableBuilder<Locale>(
       valueListenable: locale,
@@ -324,7 +322,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
           find.text(
-              'Received by PostDee for 1 channel · Sending now: raw: ส่งสำเร็จ'),
+              'This post was already sent earlier. PostDee has your post for 1 channel and is sending it now.'),
           findsOneWidget);
       expect(find.text(stored), findsOneWidget);
     }
@@ -489,7 +487,8 @@ const _knownMessages = <String, String>{
       'The earlier post failed. The draft is still on this device. Check your channels before sending again.',
   'ร่างนี้เปลี่ยนไปจากที่เคยส่ง ร่างยังอยู่ในเครื่อง ตรวจช่องทางก่อนส่งอีกครั้ง':
       'This draft changed since the earlier send. The draft is still on this device. Check your channels before sending again.',
-  'เชื่อมต่อ PostDee API ไม่ได้': 'Could not connect to PostDee.',
+  'เชื่อมต่อ PostDee ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่':
+      'Cannot connect to PostDee. Check your internet connection and try again.',
   'เกิดข้อผิดพลาดระหว่างสร้างโพสต์':
       'An error occurred while creating the post.',
   'ล้างไฟล์วิดีโอชั่วคราวไม่สำเร็จ กรุณาตรวจพื้นที่ว่างในเครื่อง':

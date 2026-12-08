@@ -235,10 +235,7 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const CoverEditorText(
-          'เลือกหน้าปก',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-        ),
+        title: const CoverEditorText('เลือกหน้าปก'),
       ),
       body: DecoratedBox(
         decoration: AppTheme.screenBackground,
@@ -252,11 +249,7 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
               CoverEditorText(
                 'เลื่อนเลือกภาพจากคลิป',
                 key: const ValueKey('cover-frame-instruction'),
-                style: TextStyle(
-                  color: AppTheme.textPrimary,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
-                ),
+                style: AppTheme.bodyStrong,
               ),
               const SizedBox(height: 8),
               ReviewVideoTimeline(
@@ -293,10 +286,8 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
                   ),
                   child: CoverEditorText(
                     _errorMessage!,
-                    style: TextStyle(
-                      color: AppTheme.warning,
-                      fontSize: 12,
-                    ),
+                    style:
+                        AppTheme.captionText.copyWith(color: AppTheme.warning),
                   ),
                 ),
               ],
@@ -315,22 +306,27 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             child: SizedBox(
               height: 52,
-              child: PostDeePressFeedback(child: FilledButton.icon(
+              child: PostDeePressFeedback(child: FilledButton(
                 key: const ValueKey('cover-save-button'),
                 onPressed: _isSaving ? null : _save,
-                icon: _isSaving
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          color: Colors.white,
-                        ),
+                child: _isSaving
+                    ? const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              color: Colors.white,
+                            ),
+                          ),
+                          SizedBox(width: AppTheme.spaceSm),
+                          Flexible(
+                              child: CoverEditorText('กำลังสร้างหน้าปก...')),
+                        ],
                       )
-                    : const Icon(Icons.check_rounded),
-                label: CoverEditorText(
-                  _isSaving ? 'กำลังสร้างหน้าปก...' : 'ใช้หน้าปกนี้',
-                ),
+                    : const CoverEditorText('ใช้หน้าปกนี้'),
               )),
             ),
           ),
@@ -399,7 +395,7 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
                           ),
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 11,
+                            fontSize: AppTheme.fontMicro,
                             fontWeight: FontWeight.w700,
                           ),
                         )),
@@ -458,12 +454,11 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
               color: Colors.white54,
             ),
             const SizedBox(height: 8),
-            TextButton.icon(
+            TextButton(
               key: const ValueKey('cover-preview-retry'),
               style: TextButton.styleFrom(foregroundColor: Colors.white),
               onPressed: _retryVideo,
-              icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const CoverEditorText('ลองใหม่'),
+              child: const CoverEditorText('ลองใหม่'),
             ),
           ],
         ),

@@ -205,19 +205,31 @@ class HomeStatsCardState extends State<HomeStatsCard> {
     ]);
   }
 
-  Widget _retryRow() => Row(children: [
-        Expanded(
-          child: PostDeeBalancedWrap(child: Text(
-              _text('โหลดสถิติโพสต์ไม่สำเร็จ', 'Could not load post stats'),
-              style: TextStyle(color: AppTheme.textSecondary))),
-        ),
-        const SizedBox(width: AppTheme.spaceSm),
-        TextButton(
+  Widget _retryRow() => LayoutBuilder(builder: (context, constraints) {
+        final text = PostDeeBalancedWrap(child: Text(
+            _text('โหลดสถิติโพสต์ไม่สำเร็จ', 'Could not load post stats'),
+            style: TextStyle(color: AppTheme.textSecondary)));
+        final button = TextButton(
           key: const ValueKey('home-stats-retry'),
           onPressed: () => unawaited(refresh()),
-          child: PostDeeBalancedWrap(child: Text(_text('ลองใหม่', 'Retry'))),
-        ),
-      ]);
+          child: PostDeeBalancedWrap(child: Text(_text('ลองใหม่', 'Try again'))),
+        );
+        // Large text or a narrow card: the button moves under the message.
+        if (constraints.maxWidth < 300 ||
+            MediaQuery.textScalerOf(context).scale(14) > 18) {
+          return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                text,
+                Align(alignment: AlignmentDirectional.centerEnd, child: button),
+              ]);
+        }
+        return Row(children: [
+          Expanded(child: text),
+          const SizedBox(width: AppTheme.spaceSm),
+          button,
+        ]);
+      });
 
   Widget _card({required String key, required List<Widget> children}) =>
       Container(
@@ -369,9 +381,12 @@ class HomeStatsTeaser extends StatelessWidget {
           Expanded(child: _MaskedTile(metric: PostStatsMetric.likes)),
         ]),
         const SizedBox(height: AppTheme.spaceMd),
+        // Seeing plans is a side step on Home, never its main action: the
+        // filled button is creating a post or, for a new member, connecting
+        // a channel (launch audit 2026-12-08, C16).
         PostDeePressFeedback(
           enabled: onOpenPaywall != null,
-          child: FilledButton(
+          child: OutlinedButton(
             key: const ValueKey('home-stats-teaser-plans'),
             onPressed: onOpenPaywall,
             child: PostDeeBalancedWrap(child: Text(text('ดูแพ็กเกจ', 'See plans'))),

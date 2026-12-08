@@ -145,7 +145,7 @@ void main() {
     await tester.tap(copy);
     await tester.pump();
     expect(copied, 'https://api.example.com/p/mina-shop');
-    expect(find.text('คัดลอกลิงก์แล้ว วางในแชตหรือโปรไฟล์โซเชียลได้เลย'),
+    expect(find.text('คัดลอกลิงก์แล้ว วางในแชทหรือโปรไฟล์โซเชียลได้เลย'),
         findsOneWidget);
     expect(_mark, findsNothing);
     await tester.pumpAndSettle();

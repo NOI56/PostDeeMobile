@@ -761,15 +761,21 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     }
   }
 
-  Future<void> _copyPostLink(SocialPlatform platform, String value) async {
+  /// Copies a post link, or with [isLink] false the platform's own post
+  /// number (kept for support, never printed as text).
+  Future<void> _copyPostLink(SocialPlatform platform, String value,
+      {bool isLink = true}) async {
     if (!_ownerStillCurrent) return;
     try {
       await Clipboard.setData(ClipboardData(text: value));
     } catch (_) {
       if (mounted && _ownerStillCurrent) {
         ScaffoldMessenger.of(context).showSnackBar(postDeeToast(
-            Text(_text('คัดลอกลิงก์ไม่สำเร็จ กรุณาลองใหม่',
-                'Could not copy the link. Please try again.')),
+            Text(isLink
+                ? _text('คัดลอกลิงก์ไม่สำเร็จ กรุณาลองใหม่',
+                    'Could not copy the link. Please try again.')
+                : _text('คัดลอกรหัสโพสต์ไม่สำเร็จ กรุณาลองใหม่',
+                    'Could not copy the post ID. Please try again.')),
             tone: PostDeeToastTone.error));
       }
       return;
@@ -949,29 +955,28 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                   const SizedBox(height: 2),
                   _buildPostLinkActions(platform, externalReference),
                 ] else if (hasReference) ...[
-                  const SizedBox(height: 4),
-                  InkWell(
-                    onTap: referenceIsLink
-                        ? () => _openPostLink(externalReference)
-                        : null,
-                    borderRadius: BorderRadius.circular(4),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2),
-                      child: PostDeeBalancedWrap(child: Text(
-                        referenceIsLink
-                            ? '${_text('ลิงก์โพสต์', 'Post link')}: $externalReference'
-                            : '${_text('รหัสโพสต์', 'Post ID')}: $externalReference',
-                        style: TextStyle(
-                          fontSize: AppTheme.fontCaption,
-                          height: 1.35,
-                          color: referenceIsLink
-                              ? AppTheme.accentCyanInk
-                              : AppTheme.textMuted,
-                          decoration: referenceIsLink
-                              ? TextDecoration.underline
-                              : TextDecoration.none,
-                        ),
-                      )),
+                  // The platform's own post number means nothing to a
+                  // seller, so it is not printed; support can still ask for
+                  // it (launch audit 2026-12-08, C9).
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton(
+                      key: ValueKey('post-detail-copy-id-${platform.apiValue}'),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        foregroundColor: AppTheme.textSecondary,
+                      ),
+                      onPressed: () => _copyPostLink(
+                          platform, externalReference,
+                          isLink: false),
+                      child: PostDeeCopyLabel(
+                        copied: _copiedLinkPlatform == platform.apiValue,
+                        label: PostDeeBalancedWrap(child: Text(
+                            _text('คัดลอกรหัสโพสต์', 'Copy post ID'))),
+                        copiedLabel: PostDeeBalancedWrap(
+                            child: Text(_text('คัดลอกแล้ว', 'Copied'))),
+                      ),
                     ),
                   ),
                 ],

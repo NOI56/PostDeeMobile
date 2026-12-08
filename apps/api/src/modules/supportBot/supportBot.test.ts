@@ -34,11 +34,11 @@ describe('Dot data protection', () => {
   });
   it('states plan facts from the enforced limits and never the retired editor', () => {
     const faq = supportBotFaq.join('\n');
-    expect(faq).toContain('Monthly post units on paid plans: Starter 120, Pro 250');
+    expect(faq).toContain('Monthly post credits on paid plans: Starter 120, Pro 250');
     // Basic: the one-time welcome grant, never a monthly allowance (2026-12-07).
-    expect(faq).toContain('5 post units and 5 AI caption credits once, usable for 30 days');
+    expect(faq).toContain('5 post credits and 5 AI caption credits once, usable for 30 days');
     expect(faq).toContain('Each phone number can receive them only once');
-    expect(faq).not.toMatch(/(post units|AI captions)[^.]*Basic \d/);
+    expect(faq).not.toMatch(/(post credits|AI captions)[^.]*Basic \d/);
     expect(faq).toContain('Business unlimited');
     expect(faq).toContain('at most 15 posts per platform in any 24 hours');
     expect(faq).toContain('at most 5 inbox drafts');
@@ -47,8 +47,19 @@ describe('Dot data protection', () => {
     expect(faq).toContain('Business 50');
     expect(faq).toContain('Business up to 30 days');
     expect(faq).toContain('Starter up to 14 days');
-    expect(faq).toContain('Starter, Pro and Business can be paid monthly or yearly');
-    expect(faq).toContain('still reset every calendar month');
+    // Paid plans are monthly only at launch; yearly is not sold (2026-12-08).
+    expect(faq).toContain('Starter, Pro and Business are paid monthly');
+    expect(faq).toContain('there is no yearly plan');
+    expect(faq).not.toMatch(/monthly or yearly|yearly option/i);
+    expect(faq).toContain('reset every calendar month');
+    // Threads is the fifth channel, on paid plans only.
+    expect(faq).toContain('Facebook Page Reels and Threads');
+    expect(faq).toContain('Basic) posts to TikTok and YouTube Shorts only');
+    expect(faq).toContain('Facebook Reels and Threads)');
+    // The feature's one name: never "Shop link" or "link in bio".
+    expect(faq).toContain('Store link (in Thai: ลิงก์ร้าน)');
+    expect(faq).not.toMatch(/shop link|link in bio/i);
+    expect(faq).not.toMatch(/post units?\b/i);
     expect(faq).not.toMatch(/THB|฿|\d[\d,]*\s*baht|revenuecat/i);
     expect(faq).not.toMatch(/\bedit(or|ing)?\b|ตัดต่อ|subtitle/i);
     // Any clip shape can be posted; the facts must not say only 9:16 works.

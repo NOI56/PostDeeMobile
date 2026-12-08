@@ -609,10 +609,21 @@ void main() {
     // The sheet still closes on the action and the action still runs.
     await tester.tap(find.text('Cancel post'));
     await tester.pumpAndSettle();
-    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.byKey(const ValueKey('calendar-post-actions-sheet')),
+        findsNothing);
+    // The cancel confirm is the standard status card.
+    expect(find.byKey(const ValueKey('postdee-system-status-sheet')),
+        findsOneWidget);
     expect(find.text('Cancel this post?'), findsOneWidget);
+    // Cancelling a post is destructive, so its button takes the error colour.
+    final confirm = tester.widget<FilledButton>(find.descendant(
+        of: find.byKey(const ValueKey('postdee-system-status-sheet')),
+        matching: find.byType(FilledButton)));
+    expect(confirm.style?.backgroundColor?.resolve(const <WidgetState>{}),
+        AppTheme.dangerFill);
     await tester.tap(find.text('Keep post'));
     await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
     expect(cancels, 0);
     _expectEnglish(tester);
     await tester.pumpWidget(const SizedBox.shrink());

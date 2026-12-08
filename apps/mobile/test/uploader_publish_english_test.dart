@@ -177,7 +177,7 @@ void main() {
     expect(fixture.posts, hasLength(1));
   });
 
-  testWidgets('English fake queued receipt preserves the original post ID',
+  testWidgets('English fake queued receipt shows no post ID',
       (tester) async {
     final fixture = await _review(tester);
     await tapVideoEnglishControl(tester, 'publish-review-confirm');
@@ -185,9 +185,10 @@ void main() {
     expect(fixture.posts, hasLength(1));
     await tapVideoEnglishControl(tester, 'publish-flow-finish');
     expect(
-        find.text('Received by PostDee for 1 channel · Sending now: '
-            'fake-review-post'),
+        find.text(
+            'PostDee has your post for 1 channel and is sending it now.'),
         findsOneWidget);
+    expect(find.textContaining('fake-review-post'), findsNothing);
     expect(fixture.posts, hasLength(1));
     expect(fixture.posts.single.caption, 'แคปชั่นลูกค้าต้องคงเดิม #สินค้า');
     expect(fixture.uploads, hasLength(1));

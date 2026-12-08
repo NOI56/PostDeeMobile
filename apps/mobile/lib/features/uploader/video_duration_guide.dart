@@ -337,7 +337,7 @@ class VideoDurationGuide extends StatelessWidget {
                           onPressed:
                               isLoadingTikTokLimit ? null : onRetryTikTokLimit,
                           child:
-                              PostDeeBalancedWrap(child: Text(uploaderText(context, 'ลองใหม่', 'Retry'))),
+                              PostDeeBalancedWrap(child: Text(uploaderText(context, 'ลองใหม่', 'Try again'))),
                         )),
                   ],
                 ],
@@ -411,7 +411,9 @@ class VideoDurationGuide extends StatelessWidget {
                 ? uploaderText(
                     context,
                     'คลิปนี้ยาว $displayedSeconds วินาที',
-                    'This clip: $displayedSeconds seconds')
+                    displayedSeconds == '1'
+                        ? 'This clip: 1 second'
+                        : 'This clip: $displayedSeconds seconds')
                 : uploaderText(context, 'เงื่อนไขการส่งผ่าน PostDee',
                     'Limits when sending through PostDee'),
             style: Theme.of(context)

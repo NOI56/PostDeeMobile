@@ -210,13 +210,13 @@ void main() {
     await f.mount(tester);
     _expectEnglishChrome(tester);
     expect(find.text(_loadFallback), findsOneWidget);
-    expect(find.text('Retry'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
     expect(find.textContaining('private load details'), findsNothing);
     expect(
         tester.widget<IconButton>(_key('support-chat-send')).onPressed, isNull);
     f.chat.loadError = null;
     f.chat.message('TEAM', 'ทีมงานตอบกลับตามเดิม');
-    await tester.tap(find.text('Retry'));
+    await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
     expect(f.chat.loadCursors, [null, null]);
     expect(find.text(_loadFallback), findsNothing);
@@ -261,10 +261,10 @@ void main() {
       await f.mount(tester);
       _expectEnglishChrome(tester);
       expect(find.text(failure.message), findsOneWidget);
-      expect(find.text('Retry'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
       expect(find.textContaining('private '), findsNothing);
       f.chat.loadError = null;
-      await tester.tap(find.text('Retry'));
+      await tester.tap(find.text('Try again'));
       await tester.pumpAndSettle();
       expect(find.text('Have a problem or question? Ask here.'),
           findsOneWidget);
@@ -353,7 +353,7 @@ void main() {
     expect(find.textContaining('AI can be wrong'), findsOneWidget);
     await f.locale(tester, 'th');
     expect(find.text('ผู้ช่วย AI'), findsOneWidget);
-    expect(find.text('พบสาเหตุแล้ว · กำลังแก้ไข'), findsOneWidget);
+    expect(find.text('พบสาเหตุแล้ว กำลังแก้ไข'), findsOneWidget);
     expect(find.text('ระบบ TikTok ยังมีปัญหา'), findsOneWidget);
     expect(find.text('ขอคุยกับทีมงาน'), findsWidgets);
     await f.locale(tester, 'en');
@@ -576,7 +576,7 @@ void main() {
           limited
               ? 'วันนี้ส่งข้อความครบจำนวนแล้ว รอทีมงานตอบกลับก่อน'
               : 'ส่งข้อความไม่สำเร็จ แตะข้อความเพื่อส่งอีกครั้ง');
-      expect(find.text('ส่งไม่สำเร็จ · แตะเพื่อส่งอีกครั้ง'), findsOneWidget);
+      expect(find.text('ส่งไม่สำเร็จ แตะเพื่อส่งอีกครั้ง'), findsOneWidget);
       expect(find.byTooltip('ลบข้อความนี้'), findsOneWidget);
       expect(_composer(tester), same(controller));
       expect(controller.text, 'ร่างใหม่ยังไม่ส่ง');
@@ -714,7 +714,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(find.text('ข้อความเดิม'), findsOneWidget);
-    expect(find.text('Retry'), findsNothing);
+    expect(find.text('Try again'), findsNothing);
     expect(find.text(_loadFallback), findsNothing);
     f.chat.loadError = null;
     f.chat.message('TEAM', 'กลับมาตอบแล้ว');

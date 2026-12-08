@@ -468,8 +468,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
         }
         _dirty = false;
         if (feedback) {
-          _message = _text('เก็บทั้งชุดเป็นฉบับร่างแล้ว · ยังไม่ใช้เครดิตโพสต์',
-              'The entire set is saved as a draft · No post credits used');
+          _message = _text('เก็บทั้งชุดเป็นฉบับร่างแล้ว ยังไม่ใช้เครดิตโพสต์',
+              'The entire set is saved as a draft. No post credits used.');
         }
       });
       return true;
@@ -1416,8 +1416,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
       else if (draft == null)
         _notice(_text('ไม่พบคลิปในเครื่อง', 'Local clip unavailable'))
       else if (_hasReceipt(item))
-        _notice(_text('เคยเริ่มส่งแล้ว · จะเช็กก่อนว่าส่งไปหรือยัง เพื่อไม่ส่งซ้ำ',
-            'Sending started before · We check first so it is not sent twice'))
+        _notice(_text('เคยเริ่มส่งแล้ว จะเช็กก่อนว่าส่งไปหรือยัง เพื่อไม่ส่งซ้ำ',
+            'Sending started before. We check first so it is not sent twice.'))
       else
         PostDeeBalancedWrap(child: Text(
             item.usesSharedCaption
@@ -1638,8 +1638,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
     }
     final (note, tone) = item.isAccepted
         ? (
-            _text('PostDee รับแล้ว · ไม่ต้องส่งอีก',
-                'Received by PostDee · No need to send again'),
+            _text('PostDee รับแล้ว ไม่ต้องส่งอีก',
+                'Received by PostDee. No need to send again.'),
             ClipGroupPartNoteTone.accepted
           )
         : draft == null
@@ -1891,8 +1891,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                         : null,
                     child: PostDeeBalancedWrap(child: Text(_text('หน้าปก', 'Cover'))))),
             if (item.isAccepted)
-              PostDeeBalancedWrap(child: Text(_text('PostDee รับแล้ว · ไม่ต้องส่งอีก',
-                  'Received by PostDee · No need to send again'))),
+              PostDeeBalancedWrap(child: Text(_text('PostDee รับแล้ว ไม่ต้องส่งอีก',
+                  'Received by PostDee. No need to send again.'))),
             if (_hasReceipt(item))
               PostDeeBalancedWrap(child: Text(_text('จะเช็กก่อนว่าส่งไปหรือยัง เพื่อไม่ส่งซ้ำ',
                   'We check first so it is not sent twice.'))),
@@ -2088,7 +2088,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
       ],
       if (item.isAccepted)
         PostDeeBalancedWrap(child: Text(_text(
-            'PostDee รับแล้ว · ไม่ต้องส่งอีก', 'Received by PostDee · No need to send again'))),
+            'PostDee รับแล้ว ไม่ต้องส่งอีก', 'Received by PostDee. No need to send again.'))),
       if (_hasReceipt(item))
         PostDeeBalancedWrap(child: Text(_text('จะเช็กก่อนว่าส่งไปหรือยัง เพื่อไม่ส่งซ้ำ',
             'We check first so it is not sent twice.'))),
@@ -2144,8 +2144,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                                 'View status and next steps'))),
                           ),
                         ])
-                  : PostDeeBalancedWrap(child: Text(_text('PostDee ยังไม่ได้รับ · ดูรายการโพสต์ก่อนลองใหม่',
-                      'Not received by PostDee yet · Check your post list before trying again')))),
+                  : PostDeeBalancedWrap(child: Text(_text('PostDee ยังไม่ได้รับ ดูรายการโพสต์ก่อนลองใหม่',
+                      'Not received by PostDee yet. Check your post list before trying again.')))),
         ],
       ];
 
@@ -2256,7 +2256,9 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                           _quota!.unlimitedPosts
                               ? _text('โพสต์ไม่จำกัด', 'Unlimited posts')
                               : _text('คงเหลือ ${_available(_quota!)} เครดิตโพสต์',
-                                  '${_available(_quota!)} post credits left'),
+                                  _available(_quota!) == 1
+                                      ? '1 post credit left'
+                                      : '${_available(_quota!)} post credits left'),
                           style: TextStyle(color: AppTheme.textSecondary)))
                     else if (_quotaFailed && _pending.isNotEmpty)
                       TextButton(

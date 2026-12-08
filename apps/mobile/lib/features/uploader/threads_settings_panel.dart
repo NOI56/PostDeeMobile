@@ -59,8 +59,8 @@ class _ThreadsSettingsPanelState extends State<ThreadsSettingsPanel> {
       PlatformSettingsSection(
         title: _text('หัวข้อ Threads', 'Threads topic'),
         description: _text(
-            'ไม่บังคับ · ใส่ได้ 1 หัวข้อ ไม่ต้องมี # และห้ามมี . หรือ & · แก้หลังโพสต์ไม่ได้',
-            'Optional · One topic, without # and without . or & · It cannot be changed after posting'),
+            'ไม่บังคับ ใส่ได้ 1 หัวข้อ ไม่ต้องมี # และห้ามมี . หรือ &\nแก้หลังโพสต์ไม่ได้',
+            'Optional. One topic, without # and without . or &\nIt cannot be changed after posting.'),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           TextField(
             key: ValueKey('${widget.keyPrefix}-topic'),
@@ -97,8 +97,8 @@ class _ThreadsSettingsPanelState extends State<ThreadsSettingsPanel> {
         description: _text(
             'Threads เลือกหน้าปกจากคลิปเอง', 'Threads picks the cover from the video'),
         child: Text(
-            _text('คลิปยาวได้ไม่เกิน 5 นาที · แคปชั่นไม่เกิน 500 ตัวอักษร',
-                'Videos up to 5 minutes · Captions up to 500 characters'),
+            _text('คลิปยาวได้ไม่เกิน 5 นาที แคปชั่นไม่เกิน 500 ตัวอักษร',
+                'Videos up to 5 minutes. Captions up to 500 characters.'),
             key: ValueKey('${widget.keyPrefix}-limits'),
             style: quiet),
       ),

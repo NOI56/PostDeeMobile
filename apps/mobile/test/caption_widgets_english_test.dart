@@ -486,7 +486,7 @@ void main() {
                 : 'AI captions for ${count == 4 ? 'all 4 channels' : '1 channel'}';
             _readable(tester, find.text(title));
             final body = fallback
-                ? 'AI could not analyze the video. Review the text for $count ${count == 1 ? 'channel' : 'channels'} before use.${charged ? '' : ' · No AI credits used'}'
+                ? 'AI could not analyze the video. Review the text for $count ${count == 1 ? 'channel' : 'channels'} before use.${charged ? '' : ' No AI credits used.'}'
                 : 'You can still edit after you tap Use. Your original text stays until then.';
             _readable(tester, find.text(body));
             final captionArea = find.descendant(

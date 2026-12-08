@@ -11,6 +11,8 @@ const render = (url: string, icon?: string) => renderLinkInBioPage({
   ...page, links: [{ ...page.links[0]!, url, ...(icon ? { icon } : {}) }],
   isPublished: true, publishedAt: '2026-10-06T16:00:00Z', updatedAt: '2026-10-06T16:00:00Z', publicPath: '/p/contact-shop'
 } as LinkInBioProfile, 'test-nonce');
+// The seller's links, without the page footer.
+const sellerLinks = (html: string) => html.slice(0, html.indexOf('<footer>'));
 
 describe('profile contact destinations', () => {
   it.each([
@@ -36,7 +38,8 @@ describe('profile contact destinations', () => {
     expect(html).toContain(`data-icon="${icon}"`);
     expect(html).toContain('<svg');
     expect(html).toContain(`href="${url}"`);
-    if (icon !== 'website') expect(html).not.toContain('target="_blank"');
+    // Mail and phone links stay in the same tab; only the footer's PostDee link opens a new one.
+    if (icon !== 'website') expect(sellerLinks(html)).not.toContain('target="_blank"');
     expect(html).not.toContain('/profile-platforms/undefined');
     expect(render(url)).toContain(`data-icon="${icon}"`);
   });
@@ -74,7 +77,7 @@ describe('profile contact destinations', () => {
     expect(published.body.profile.links[0].url).toBe(normalized);
     const html = (await request(app).get('/p/contact-shop').expect(200)).text;
     expect(html).toContain(`href="${normalized}"`);
-    expect(html).not.toContain('target="_blank"');
+    expect(sellerLinks(html)).not.toContain('target="_blank"');
     expect(html).not.toContain('<img');
   });
 

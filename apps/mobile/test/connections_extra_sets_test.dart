@@ -499,7 +499,7 @@ void main() {
     expect(findDisplayText('ซื้อบัญชีเพิ่มเพื่อใช้บัญชีนี้'), findsOneWidget);
     expect(
         findDisplayText(
-            'ซื้อบัญชีเพิ่มเพื่อเชื่อม TikTok, YouTube, Instagram และ Facebook อีกบัญชี'),
+            'ซื้อบัญชีเพิ่มเพื่อเชื่อม TikTok, YouTube, Instagram, Facebook และ Threads อีกบัญชี'),
         findsOneWidget);
     expect(tester.widget(_key('profile-account-set-locked-add')),
         isA<OutlinedButton>());
@@ -544,7 +544,7 @@ void main() {
     }
     // At the most accounts there is nothing to buy.
     expect(_key('profile-account-set-add'), findsNothing);
-    expect(findDisplayText('ครบ 10 บัญชีแล้ว · จัดการการซื้อ'), findsOneWidget);
+    expect(findDisplayText('ครบ 10 บัญชีแล้ว จัดการการซื้อ'), findsOneWidget);
     await _tap(tester, _key('profile-account-set-10'));
     expect(find.text('@shop_10'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -732,7 +732,7 @@ void main() {
       ),
       ('ใช้อยู่ 2 จาก 3 บัญชี', 'Using 2 of 3 accounts'),
       ('ซื้อบัญชีเพิ่ม', 'Buy more accounts'),
-      ('ครบ 10 บัญชีแล้ว · จัดการการซื้อ', 'You have all 10 accounts · Manage purchase'),
+      ('ครบ 10 บัญชีแล้ว จัดการการซื้อ', 'You have all 10 accounts · Manage purchase'),
       (
         'สมัคร Starter ขึ้นไปเพื่อซื้อบัญชีเพิ่ม',
         'Subscribe to Starter or higher to buy more accounts'
@@ -752,12 +752,12 @@ void main() {
         'Its channels stay connected, but they cannot post and scheduled posts will not be sent until you use this account instead of another.'
       ),
       (
-        'ซื้อบัญชีเพิ่มเพื่อเชื่อม TikTok, YouTube, Instagram และ Facebook อีกบัญชี',
-        'Buy another account to connect another TikTok, YouTube, Instagram and Facebook.'
+        'ซื้อบัญชีเพิ่มเพื่อเชื่อม TikTok, YouTube, Instagram, Facebook และ Threads อีกบัญชี',
+        'Buy another account to connect another TikTok, YouTube, Instagram, Facebook and Threads.'
       ),
       (
-        'บัญชีเพิ่มซื้อได้ในแพ็กเกจที่ชำระเงิน แต่ละบัญชีเชื่อม TikTok, YouTube, Instagram และ Facebook',
-        'More accounts can be bought on a paid plan. Each account connects TikTok, YouTube, Instagram and Facebook.'
+        'บัญชีเพิ่มซื้อได้ในแพ็กเกจที่ชำระเงิน แต่ละบัญชีเชื่อม TikTok, YouTube, Instagram, Facebook และ Threads',
+        'More accounts can be bought on a paid plan. Each account connects TikTok, YouTube, Instagram, Facebook and Threads.'
       ),
       ('ใช้บัญชีนี้แทน', 'Use this account instead'),
       (
@@ -819,8 +819,8 @@ void main() {
         'Could not open subscription management. Open it from your app store settings.'
       ),
       (
-        'แต่ละบัญชีมีช่องทาง TikTok, YouTube, Instagram และ Facebook ได้อย่างละ 1 ช่องทาง',
-        'Each account holds one TikTok, one YouTube, one Instagram and one Facebook channel.'
+        'แต่ละบัญชีมีช่องทาง TikTok, YouTube, Instagram, Facebook และ Threads ได้อย่างละ 1 ช่องทาง',
+        'Each account holds one TikTok, one YouTube, one Instagram, one Facebook and one Threads channel.'
       ),
       (
         'โหลดข้อมูลบัญชีไม่สำเร็จ กรุณาลองใหม่',

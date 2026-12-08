@@ -6,6 +6,7 @@ import '../../core/theme/app_theme.dart';
 import '../platforms/connections_screen.dart' show connectablePlatforms;
 import '../platforms/social_platform.dart';
 import '../shared/postdee_line_breaks.dart';
+import '../shared/postdee_press_feedback.dart';
 
 /// Why Home asks the member to look at Connect channels. Shown only while
 /// post stats replace the always-visible connections card (2026-12-01).
@@ -56,11 +57,16 @@ class HomeChannelWarningBar extends StatelessWidget {
     this.warning,
     this.onOpenConnections,
     this.onRetry,
+    this.primaryAction = false,
   }) : assert(warning != null || onRetry != null);
 
   final HomeChannelWarning? warning;
   final VoidCallback? onOpenConnections;
   final VoidCallback? onRetry;
+
+  /// The member has no usable channel yet, so connecting one is the first
+  /// step on Home: its button is filled instead of a text button.
+  final bool primaryAction;
 
   @override
   Widget build(BuildContext context) {
@@ -100,18 +106,15 @@ class HomeChannelWarningBar extends StatelessWidget {
         ? TextButton(
             key: const ValueKey('home-channel-warning-retry'),
             onPressed: retry,
-            child: PostDeeBalancedWrap(child: Text(text('ลองใหม่', 'Retry'))))
-        : TextButton(
-            key: const ValueKey('home-channel-warning-open'),
-            onPressed: onOpenConnections,
-            child: PostDeeBalancedWrap(child: Text(switch (warning!.kind) {
-              HomeChannelWarningKind.reconnect =>
-                text('เชื่อมต่อใหม่', 'Reconnect'),
-              HomeChannelWarningKind.cleanup => text('จัดการ', 'Manage'),
-              // "เชื่อมต่อ" overflows a narrow row with large text.
-              HomeChannelWarningKind.nothingConnected =>
-                text('เชื่อม', 'Connect'),
-            })));
+            child: PostDeeBalancedWrap(child: Text(text('ลองใหม่', 'Try again'))))
+        : _openButton(PostDeeBalancedWrap(child: Text(switch (warning!.kind) {
+            HomeChannelWarningKind.reconnect =>
+              text('เชื่อมต่อใหม่', 'Reconnect'),
+            HomeChannelWarningKind.cleanup => text('จัดการ', 'Manage'),
+            // "เชื่อมต่อ" overflows a narrow row with large text.
+            HomeChannelWarningKind.nothingConnected =>
+              text('เชื่อม', 'Connect'),
+          })));
     return Container(
       key: ValueKey(retry != null
           ? 'home-channel-warning-error'
@@ -156,4 +159,16 @@ class HomeChannelWarningBar extends StatelessWidget {
       }),
     );
   }
+
+  Widget _openButton(Widget label) => primaryAction
+      ? PostDeePressFeedback(
+          enabled: onOpenConnections != null,
+          child: FilledButton(
+              key: const ValueKey('home-channel-warning-open'),
+              onPressed: onOpenConnections,
+              child: label))
+      : TextButton(
+          key: const ValueKey('home-channel-warning-open'),
+          onPressed: onOpenConnections,
+          child: label);
 }

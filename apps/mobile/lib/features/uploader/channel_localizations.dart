@@ -149,8 +149,8 @@ const _privacy = {
 };
 const _readiness = {
   'พร้อมโพสต์ · ตรวจแล้ว': 'Ready to post · checked',
-  'เชื่อมต่อแล้ว · ยังตรวจไม่ได้ว่าโพสต์ได้':
-      "Connected · can't confirm posting yet",
+  'เชื่อมต่อแล้ว แต่ยังตรวจไม่ได้ว่าโพสต์ได้':
+      "Connected, but can't confirm posting yet",
   'ต้องเชื่อมบัญชีนี้อีกครั้งก่อนโพสต์': 'Reconnect this account before posting',
   'บัญชีนี้ยังไม่อนุญาตให้ PostDee โพสต์ กรุณาเชื่อมบัญชีนี้อีกครั้ง':
       "This account hasn't allowed PostDee to post. Connect it again.",
@@ -257,13 +257,13 @@ const _messages = <String, String>{
   'ตั้งค่า Instagram ให้ครบก่อนโพสต์':
       'Complete Instagram settings before posting.',
   'ช่องทางนี้ยังไม่พร้อมให้โพสต์': 'This channel is not ready for posting yet.',
-  'จำได้เฉพาะวิธีส่ง · ใครดูได้ การโต้ตอบ และการยืนยัน ต้องเลือกทุกคลิปตามกฎของ TikTok':
+  'จำได้เฉพาะวิธีส่ง ส่วนใครดูได้ การโต้ตอบ และการยืนยัน ต้องเลือกทุกคลิปตามกฎของ TikTok':
       "Only the sending method is remembered. TikTok's rules require choosing who can view, interactions and confirmations for every clip.",
-  'บันทึกแล้วเครื่องนี้จะจำใครดูได้ คำตอบเรื่องเนื้อหาสำหรับเด็ก และคำตอบเรื่อง AI ของช่องนี้ · เช็กคำตอบเรื่อง AI ทุกคลิป':
+  'บันทึกแล้วเครื่องนี้จะจำใครดูได้ คำตอบเรื่องเนื้อหาสำหรับเด็ก และคำตอบเรื่อง AI ของช่องนี้ แต่ต้องเช็กคำตอบเรื่อง AI ทุกคลิป':
       'This device remembers who can view, the made-for-kids answer and the AI answer for this channel. Check the AI answer for every clip.',
-  'บันทึกแล้วเครื่องนี้จะจำการแชร์ไปยังฟีดและคำตอบเรื่อง AI ของบัญชีนี้ · เช็กคำตอบเรื่อง AI ทุกคลิป':
+  'บันทึกแล้วเครื่องนี้จะจำการแชร์ไปยังฟีดและคำตอบเรื่อง AI ของบัญชีนี้ แต่ต้องเช็กคำตอบเรื่อง AI ทุกคลิป':
       'This device remembers sharing to feed and the AI answer for this account. Check the AI answer for every clip.',
-  'บันทึกแล้วเครื่องนี้จะจำวิธีเผยแพร่และคำตอบเรื่อง AI ของเพจนี้ · เช็กคำตอบเรื่อง AI ทุกคลิป':
+  'บันทึกแล้วเครื่องนี้จะจำวิธีเผยแพร่และคำตอบเรื่อง AI ของเพจนี้ แต่ต้องเช็กคำตอบเรื่อง AI ทุกคลิป':
       'This device remembers the publishing method and the AI answer for this Page. Check the AI answer for every clip.',
   'บัญชีหรือโพสต์นี้เปลี่ยนแล้ว กรุณาปิดแล้วเปิดการตั้งค่า TikTok อีกครั้ง':
       'The account or this post has changed. Close and reopen TikTok settings.',
@@ -367,7 +367,7 @@ const _messages = <String, String>{
   'หมายถึงภาพหรือเสียงที่ AI สร้างหรือดัดแปลงให้ดูเหมือนจริง ใช้ AI ช่วยเขียนแคปชั่นอย่างเดียวไม่นับ':
       "Images or audio that AI created or changed to look real. Using AI only to write the caption doesn't count.",
   'การเผยแพร่ Reels': 'Reels publishing',
-  'โพสต์ไปยังบัญชีที่แสดงด้านบน · ตั้งให้เป็นส่วนตัวเฉพาะคลิปนี้ไม่ได้ คนที่เห็นบัญชีนี้จะเห็นคลิป':
+  'โพสต์ไปยังบัญชีที่แสดงด้านบน ตั้งให้เป็นส่วนตัวเฉพาะคลิปนี้ไม่ได้ คนที่เห็นบัญชีนี้จะเห็นคลิป':
       'Publishes to the account shown above. This Reel cannot be made private on its own: anyone who can see the account will see it.',
   'แชร์ Reels ไปยังฟีด': 'Share Reels to feed',
   'ปิดเพื่อแสดงเฉพาะใน Reels': 'Turn off to show only in Reels.',
@@ -376,7 +376,7 @@ const _messages = <String, String>{
       'Send as Facebook Reels to the Page shown above.',
   'เผยแพร่บนเพจ': 'Publish to Page',
   'เก็บเป็นร่างบนเพจ': 'Save as Page draft',
-  'คลิปจะถูกส่งไปเพจ Facebook จริง และใช้เครดิตโพสต์ · เปิด Facebook เพื่อเผยแพร่ต่อ · ไม่ใช่ฉบับร่างใน PostDee':
+  'คลิปจะถูกส่งไปเพจ Facebook จริง และใช้เครดิตโพสต์ เปิด Facebook เพื่อเผยแพร่ต่อ ร่างนี้ไม่ได้อยู่ใน PostDee':
       'The video is sent to your Facebook Page and uses a post credit. Open Facebook to publish it. This is not a PostDee draft.',
   'ช่องทางนี้ยังไม่รองรับการโพสต์':
       'Posting is not supported for this channel yet.',
@@ -390,8 +390,8 @@ const _messages = <String, String>{
   'หน้าปก': 'Cover',
   'เปลี่ยนหน้าปกได้ในขั้นตอน “เลือกคลิป”':
       'Change the cover in the “Choose video” step.',
-  'ยังไม่ได้เลือกหน้าปก · ช่องทางนี้จะเลือกภาพจากคลิปให้เอง':
-      'No cover selected · This channel will pick a picture from the video.',
+  'ยังไม่ได้เลือกหน้าปก ช่องทางนี้จะเลือกภาพจากคลิปให้เอง':
+      'No cover selected. This channel will pick a picture from the video.',
   'ใช้หน้าปกที่เลือกไว้': 'Using your selected cover',
   'ใช่': 'Yes',
   'ไม่ใช่': 'No',

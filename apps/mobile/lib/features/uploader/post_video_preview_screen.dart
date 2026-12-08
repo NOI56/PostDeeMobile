@@ -516,14 +516,13 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
               const SizedBox(height: 16),
               if (!_accessRevoked)
                 PostDeePressFeedback(
-                    child: OutlinedButton.icon(
+                    child: OutlinedButton(
                   key: const ValueKey('post-video-preview-retry'),
                   onPressed: _restartInitialization,
                   // Sits on the black immersive preview.
                   style: OutlinedButton.styleFrom(
                       backgroundColor: Colors.transparent),
-                  icon: const Icon(Icons.refresh),
-                  label: const VideoPreviewText('ลองอีกครั้ง'),
+                  child: const VideoPreviewText('ลองอีกครั้ง'),
                 )),
             ],
           ),

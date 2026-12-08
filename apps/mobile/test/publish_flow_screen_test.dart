@@ -338,7 +338,7 @@ void main() {
       status: 'SCHEDULED',
     ));
     await tester.pumpAndSettle();
-    expect(find.text('จัดคิวส่งตามเวลาแล้ว'), findsOneWidget);
+    expect(find.text('ตั้งเวลาโพสต์แล้ว'), findsOneWidget);
   });
 
   for (final outcome in ['done', 'error']) {
@@ -761,7 +761,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(testCase.title), findsOneWidget);
-      expect(find.text('โพสต์นี้ส่งไปก่อนแล้ว · ${testCase.body}'), findsOneWidget);
+      expect(find.text('โพสต์นี้ส่งไปก่อนแล้ว ${testCase.body}'), findsOneWidget);
       expect(find.text('ส่งเข้าคิวแล้ว'), findsNothing);
     });
   }
@@ -874,6 +874,89 @@ void main() {
     expect(find.text('ส่งสำเร็จ'), findsNothing);
     expect(_successMark, findsNothing,
         reason: 'An unconfirmed result must not land like a success.');
+  });
+
+  testWidgets('a partial result shows the warning mark, not the success check',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PublishFlowScreen(
+          platforms: const [
+            SocialPlatform.tiktok,
+            SocialPlatform.youtubeShorts,
+          ],
+          isScheduled: false,
+          publish: (_) async => const QueuedPostResult(
+            id: 'post-partial-mark',
+            videoS3Key: 'uploads/video.mp4',
+            platforms: ['TIKTOK', 'YOUTUBE_SHORTS'],
+            status: 'PARTIAL_PUBLISHED',
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(find.text('ส่งสำเร็จบางช่องทาง'), findsOneWidget);
+    expect(find.byKey(const ValueKey('publish-flow-partial-mark')),
+        findsOneWidget);
+    expect(_successMark, findsNothing,
+        reason: 'Some channels were not sent, so it must not look done.');
+  });
+
+  testWidgets('a scheduled post shows when it will go out in local time',
+      (tester) async {
+    final at = DateTime.utc(2026, 11, 12, 10, 44);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PublishFlowScreen(
+          platforms: const [SocialPlatform.tiktok],
+          isScheduled: true,
+          scheduledAt: at,
+          publish: (_) async => const QueuedPostResult(
+            id: 'post-scheduled-at',
+            videoS3Key: 'uploads/video.mp4',
+            platforms: ['TIKTOK'],
+            status: 'SCHEDULED',
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(find.text('ตั้งเวลาโพสต์แล้ว'), findsOneWidget);
+    final when = postDeeDateTime(at.toLocal(), languageCode: 'th');
+    final line = find.byKey(const ValueKey('publish-flow-scheduled-at'));
+    expect(line, findsOneWidget);
+    expect(tester.widget<Text>(line).data, 'จะโพสต์ $when');
+    expect(find.byKey(const ValueKey('publish-flow-partial-mark')),
+        findsNothing);
+  });
+
+  testWidgets('a scheduled post without a known time shows no time line',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PublishFlowScreen(
+          platforms: const [SocialPlatform.tiktok],
+          isScheduled: true,
+          publish: (_) async => const QueuedPostResult(
+            id: 'post-scheduled-no-time',
+            videoS3Key: 'uploads/video.mp4',
+            platforms: ['TIKTOK'],
+            status: 'SCHEDULED',
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(find.text('ตั้งเวลาโพสต์แล้ว'), findsOneWidget);
+    expect(find.byKey(const ValueKey('publish-flow-scheduled-at')),
+        findsNothing);
   });
 
   testWidgets('an accepted post lands its check instead of snapping in',
@@ -1026,7 +1109,7 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('กำลังสร้างคิวโพสต์'), findsOneWidget);
+    expect(find.text('กำลังสร้างโพสต์'), findsOneWidget);
     expect(find.text('90%'), findsOneWidget);
 
     operation.complete(
@@ -1308,7 +1391,7 @@ void main() {
 
   group('error note', () {
     const note =
-        'PostDee รับแล้ว 1 จาก 3 ช่องทาง · ลองอีกครั้งจะส่งเฉพาะช่องทางที่เหลือ';
+        'PostDee รับแล้ว 1 จาก 3 ช่องทาง ลองอีกครั้งจะส่งเฉพาะช่องทางที่เหลือ';
     const noteKey = ValueKey('publish-flow-error-note');
 
     Future<void> pumpFailure(WidgetTester tester,

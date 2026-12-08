@@ -821,7 +821,7 @@ void main() {
         find.byKey(const ValueKey('publish-flow-error')),
         findsOneWidget,
       );
-      expect(find.text('เชื่อมต่อ PostDee API ไม่ได้'), findsOneWidget);
+      expect(find.text('เชื่อมต่อ PostDee ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่'), findsOneWidget);
       expect(find.byKey(const ValueKey('publish-flow-retry')), findsOneWidget);
       expect(requests, hasLength(1));
       expect(await store.loadDraft('draft-ready'), isNotNull);
@@ -1340,7 +1340,7 @@ void main() {
     videoUploaded.complete();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 40));
-    expect(find.text('กำลังสร้างคิวโพสต์'), findsOneWidget);
+    expect(find.text('กำลังสร้างโพสต์'), findsOneWidget);
     expect(find.text('93%'), findsOneWidget);
     expect(screenCalls, [true]);
 

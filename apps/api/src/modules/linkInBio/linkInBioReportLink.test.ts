@@ -52,9 +52,19 @@ describe('store page report link', () => {
         '#report-link:focus-visible{outline:2px solid currentColor;outline-offset:2px}'), name).toBe(true);
       expect(styleSheet(html)).toContain('#report-link{all:unset;display:block;');
       expect(styleSheet(html)).toContain('#report-link::before,#report-link::after{content:none}');
-      // Only the report link uses an id selector, so no theme rule outranks it.
+      // The footer's PostDee link (2026-12-08) is reset the same way.
+      expect(styleSheet(html)).toContain('#postdee-link{all:unset;display:block;');
+      expect(styleSheet(html)).toContain('#postdee-link::before,#postdee-link::after{content:none}');
+      // Only the two footer links use id selectors, so no theme rule outranks them.
       const idSelectors = styleSheet(html).replace(/#[0-9a-fA-F]{3,8}\b/g, '').match(/#[a-z][\w-]*/g) ?? [];
-      expect(new Set(idSelectors), name).toEqual(new Set(['#report-link']));
+      expect(new Set(idSelectors), name).toEqual(new Set(['#postdee-link', '#report-link']));
     }
+  });
+
+  // The footer line leads to the PostDee website in a new tab (2026-12-08).
+  it('links the footer line to the PostDee website', () => {
+    const html = renderLinkInBioPage(profile(createDefaultLinkInBioAppearance()), 'nonce', 'th');
+    expect(html).toContain('<footer><a id="postdee-link" href="https://postdee.app/" target="_blank" rel="noopener">'
+      + 'สร้างลิงก์ร้านด้วย PostDee</a><a id="report-link"');
   });
 });

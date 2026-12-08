@@ -312,7 +312,7 @@ void main() {
       await _sendText(tester, 'ส่งไม่ออก');
       await tester.pumpAndSettle();
       const pending = 'support-pending-client-0';
-      expect(find.text('ส่งไม่สำเร็จ · แตะเพื่อส่งอีกครั้ง'), findsOneWidget);
+      expect(find.text('ส่งไม่สำเร็จ แตะเพื่อส่งอีกครั้ง'), findsOneWidget);
       expect(_entrance(tester, pending), (opacity: 1.0, dy: 0.0));
 
       chat

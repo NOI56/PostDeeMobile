@@ -616,7 +616,6 @@ void main() {
       await tester.ensureVisible(edit);
       await tester.tap(edit);
       expect(platformEdits, 1);
-      expect(find.byType(PublishReviewScreen), findsNothing);
       expect(
           find.byKey(const ValueKey('publish-review-confirm')), findsNothing);
     } finally {
@@ -691,74 +690,77 @@ void main() {
     expect(platformEdits, 1);
   });
 
-  testWidgets('standalone review still returns explicit confirmation',
-      (tester) async {
-    bool? confirmed;
+  /// The review summary as the final wizard step shows it, with the shared
+  /// gate that decides whether the post can be confirmed. Returns that gate.
+  /// (The unused standalone review screen was removed in launch audit C21;
+  /// these checks moved here unchanged.)
+  Future<bool> pumpReview(
+    WidgetTester tester, {
+    required List<SocialPlatform> platforms,
+    PlatformPublishSettings platformSettings = const PlatformPublishSettings(),
+    Map<SocialPlatform, String> connectionDisplayNames = const {},
+    DateTime? scheduledAt,
+    double textScale = 1,
+    String videoName = 'seller-clip.mp4',
+    String caption = 'แคปชั่นขายสินค้า',
+  }) async {
+    final resolved = platformSettings.resolvedForCaption(caption);
     await tester.pumpWidget(
       MaterialApp(
         home: Builder(
-          builder: (context) => Scaffold(
-            body: TextButton(
-              onPressed: () async {
-                confirmed = await Navigator.of(context).push<bool>(
-                  MaterialPageRoute<bool>(
-                    builder: (_) => const PublishReviewScreen(
-                      videoName: 'seller-clip.mp4',
-                      caption: 'แคปชั่นขายสินค้า',
-                      platforms: [SocialPlatform.tiktok],
-                      connectionDisplayNames: {
-                        SocialPlatform.tiktok: '@seller',
-                      },
-                      scheduledAt: null,
-                    ),
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(textScale),
+            ),
+            child: Scaffold(
+              body: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  PublishReviewSummary(
+                    videoName: videoName,
+                    caption: caption,
+                    platforms: platforms,
+                    scheduledAt: scheduledAt,
+                    platformSettings: resolved,
+                    connectionDisplayNames: connectionDisplayNames,
                   ),
-                );
-              },
-              child: const Text('เปิดตรวจทาน'),
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
-    await tester.tap(find.text('เปิดตรวจทาน'));
-    await tester.pumpAndSettle();
-    expect(confirmed, isNull);
-    await tester.tap(find.byKey(const ValueKey('publish-review-confirm')));
-    await tester.pumpAndSettle();
-
-    expect(confirmed, isTrue);
-    expect(find.byType(PublishReviewScreen), findsNothing);
-    expect(find.text('เปิดตรวจทาน'), findsOneWidget);
-  });
+    return publishReviewCanConfirm(
+      platforms: platforms,
+      platformSettings: resolved,
+      connectionDisplayNames: connectionDisplayNames,
+      scheduledAt: scheduledAt,
+    );
+  }
 
   testWidgets('shows the current publish outcome for all four destinations',
       (tester) async {
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: PublishReviewScreen(
-          videoName: 'seller-clip.mp4',
-          caption: 'แคปชั่นขายสินค้า',
-          platforms: [
-            SocialPlatform.tiktok,
-            SocialPlatform.youtubeShorts,
-            SocialPlatform.instagramReels,
-            SocialPlatform.facebookReels,
-          ],
-          platformSettings: PlatformPublishSettings(
-            youtubeTitle: 'คลิปขายสินค้า',
-            youtubeMadeForKids: false,
-            youtubeContainsSyntheticMedia: false,
-            facebookPublishMode: FacebookPublishMode.pageDraft,
-          ),
-          connectionDisplayNames: {
-            SocialPlatform.tiktok: '@seller',
-            SocialPlatform.youtubeShorts: 'PostDee Channel',
-            SocialPlatform.instagramReels: '@postdee.shop',
-            SocialPlatform.facebookReels: 'PostDee Page',
-          },
-          scheduledAt: null,
-        ),
+    final canConfirm = await pumpReview(
+      tester,
+      platforms: const [
+        SocialPlatform.tiktok,
+        SocialPlatform.youtubeShorts,
+        SocialPlatform.instagramReels,
+        SocialPlatform.facebookReels,
+      ],
+      platformSettings: const PlatformPublishSettings(
+        youtubeTitle: 'คลิปขายสินค้า',
+        youtubeMadeForKids: false,
+        youtubeContainsSyntheticMedia: false,
+        facebookPublishMode: FacebookPublishMode.pageDraft,
       ),
+      connectionDisplayNames: const {
+        SocialPlatform.tiktok: '@seller',
+        SocialPlatform.youtubeShorts: 'PostDee Channel',
+        SocialPlatform.instagramReels: '@postdee.shop',
+        SocialPlatform.facebookReels: 'PostDee Page',
+      },
     );
 
     expect(
@@ -772,37 +774,27 @@ void main() {
     expect(find.text('@seller'), findsOneWidget);
     expect(find.text('PostDee Channel'), findsOneWidget);
     expect(find.textContaining('เก็บเป็นร่างบนเพจ'), findsOneWidget);
-
-    final confirm = tester.widget<FilledButton>(
-      find.byKey(const ValueKey('publish-review-confirm')),
-    );
-    expect(confirm.onPressed, isNotNull);
+    expect(canConfirm, isTrue);
   });
 
   testWidgets('shows the exact YouTube and Facebook choices', (tester) async {
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: PublishReviewScreen(
-          videoName: 'seller-clip.mp4',
-          caption: 'แคปชั่นขายสินค้า',
-          platforms: [
-            SocialPlatform.youtubeShorts,
-            SocialPlatform.facebookReels,
-          ],
-          platformSettings: PlatformPublishSettings(
-            youtubeTitle: 'คลิปขายสินค้า',
-            youtubeVisibility: YouTubeVisibility.unlisted,
-            youtubeMadeForKids: false,
-            youtubeContainsSyntheticMedia: true,
-            facebookPublishMode: FacebookPublishMode.publish,
-          ),
-          connectionDisplayNames: {
-            SocialPlatform.youtubeShorts: 'PostDee Channel',
-            SocialPlatform.facebookReels: 'PostDee Page',
-          },
-          scheduledAt: null,
-        ),
+    await pumpReview(
+      tester,
+      platforms: const [
+        SocialPlatform.youtubeShorts,
+        SocialPlatform.facebookReels,
+      ],
+      platformSettings: const PlatformPublishSettings(
+        youtubeTitle: 'คลิปขายสินค้า',
+        youtubeVisibility: YouTubeVisibility.unlisted,
+        youtubeMadeForKids: false,
+        youtubeContainsSyntheticMedia: true,
+        facebookPublishMode: FacebookPublishMode.publish,
       ),
+      connectionDisplayNames: const {
+        SocialPlatform.youtubeShorts: 'PostDee Channel',
+        SocialPlatform.facebookReels: 'PostDee Page',
+      },
     );
 
     expect(find.text('ไม่เป็นสาธารณะ (Unlisted)'), findsOneWidget);
@@ -813,66 +805,43 @@ void main() {
   });
 
   testWidgets('blocks unsupported TikTok direct mode', (tester) async {
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: PublishReviewScreen(
-          videoName: 'seller-clip.mp4',
-          caption: 'แคปชั่นขายสินค้า',
-          platforms: [SocialPlatform.tiktok],
-          platformSettings: PlatformPublishSettings(
-            tiktokPublishMode: TikTokPublishMode.directPost,
-          ),
-          connectionDisplayNames: {
-            SocialPlatform.tiktok: '@seller',
-          },
-          scheduledAt: null,
-        ),
+    final canConfirm = await pumpReview(
+      tester,
+      platforms: const [SocialPlatform.tiktok],
+      platformSettings: const PlatformPublishSettings(
+        tiktokPublishMode: TikTokPublishMode.directPost,
       ),
+      connectionDisplayNames: const {
+        SocialPlatform.tiktok: '@seller',
+      },
     );
 
     expect(find.text('ตั้งค่า TikTok ยังไม่ครบ'), findsOneWidget);
-    final confirm = tester.widget<FilledButton>(
-      find.byKey(const ValueKey('publish-review-confirm')),
-    );
-    expect(confirm.onPressed, isNull);
+    expect(canConfirm, isFalse);
   });
 
   testWidgets('blocks incomplete YouTube compliance answers', (tester) async {
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: PublishReviewScreen(
-          videoName: 'seller-clip.mp4',
-          caption: 'แคปชั่นขายสินค้า',
-          platforms: [SocialPlatform.youtubeShorts],
-          connectionDisplayNames: {
-            SocialPlatform.youtubeShorts: 'PostDee Channel',
-          },
-          scheduledAt: null,
-        ),
-      ),
+    final canConfirm = await pumpReview(
+      tester,
+      platforms: const [SocialPlatform.youtubeShorts],
+      connectionDisplayNames: const {
+        SocialPlatform.youtubeShorts: 'PostDee Channel',
+      },
     );
 
     expect(find.text('ตั้งค่า YouTube ยังไม่ครบ'), findsOneWidget);
-    final confirm = tester.widget<FilledButton>(
-      find.byKey(const ValueKey('publish-review-confirm')),
-    );
-    expect(confirm.onPressed, isNull);
+    expect(canConfirm, isFalse);
   });
 
   testWidgets('uses send-to-draft wording for a scheduled provider draft',
       (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: PublishReviewScreen(
-          videoName: 'seller-clip.mp4',
-          caption: 'แคปชั่นขายสินค้า',
-          platforms: const [SocialPlatform.tiktok],
-          connectionDisplayNames: const {
-            SocialPlatform.tiktok: '@seller',
-          },
-          scheduledAt: DateTime(2026, 8, 15, 18, 30),
-        ),
-      ),
+    await pumpReview(
+      tester,
+      platforms: const [SocialPlatform.tiktok],
+      connectionDisplayNames: const {
+        SocialPlatform.tiktok: '@seller',
+      },
+      scheduledAt: DateTime(2026, 8, 15, 18, 30),
     );
 
     expect(find.textContaining('ส่งเข้าร่าง TikTok เวลา'), findsOneWidget);
@@ -881,18 +850,12 @@ void main() {
 
   testWidgets('blocks confirmation when a destination has no known outcome',
       (tester) async {
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: PublishReviewScreen(
-          videoName: 'seller-clip.mp4',
-          caption: 'แคปชั่นขายสินค้า',
-          platforms: [SocialPlatform.shopeeVideo],
-          connectionDisplayNames: {
-            SocialPlatform.shopeeVideo: 'seller-1',
-          },
-          scheduledAt: null,
-        ),
-      ),
+    final canConfirm = await pumpReview(
+      tester,
+      platforms: const [SocialPlatform.shopeeVideo],
+      connectionDisplayNames: const {
+        SocialPlatform.shopeeVideo: 'seller-1',
+      },
     );
 
     expect(find.text('ยังไม่ทราบรูปแบบเผยแพร่'), findsOneWidget);
@@ -902,32 +865,19 @@ void main() {
       ),
       findsOneWidget,
     );
-
-    final confirm = tester.widget<FilledButton>(
-      find.byKey(const ValueKey('publish-review-confirm')),
-    );
-    expect(confirm.onPressed, isNull);
+    expect(canConfirm, isFalse);
   });
 
   testWidgets('blocks confirmation when target account identity is missing',
       (tester) async {
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: PublishReviewScreen(
-          videoName: 'seller-clip.mp4',
-          caption: 'แคปชั่นขายสินค้า',
-          platforms: [SocialPlatform.tiktok],
-          scheduledAt: null,
-        ),
-      ),
+    final canConfirm = await pumpReview(
+      tester,
+      platforms: const [SocialPlatform.tiktok],
     );
 
     expect(find.text('ยังตรวจบัญชีของช่องทางนี้ไม่ได้'), findsOneWidget);
     expect(find.textContaining('รีเฟรชหรือเชื่อมต่ออีกครั้ง'), findsOneWidget);
-    final confirm = tester.widget<FilledButton>(
-      find.byKey(const ValueKey('publish-review-confirm')),
-    );
-    expect(confirm.onPressed, isNull);
+    expect(canConfirm, isFalse);
   });
 
   testWidgets('summary remains readable on a narrow phone with large text',
@@ -937,23 +887,16 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: MediaQuery(
-          data: MediaQueryData.fromView(tester.view).copyWith(
-            textScaler: const TextScaler.linear(2),
-          ),
-          child: PublishReviewScreen(
-            videoName: 'seller-clip-with-a-very-long-name.mp4',
-            caption: 'แคปชั่นขายสินค้าที่ยาวเพื่อทดสอบหน้าจอขนาดเล็ก',
-            platforms: const [SocialPlatform.tiktok],
-            connectionDisplayNames: const {
-              SocialPlatform.tiktok: '@postdee-long-seller-account',
-            },
-            scheduledAt: DateTime(2026, 8, 15, 18, 30),
-          ),
-        ),
-      ),
+    await pumpReview(
+      tester,
+      platforms: const [SocialPlatform.tiktok],
+      connectionDisplayNames: const {
+        SocialPlatform.tiktok: '@postdee-long-seller-account',
+      },
+      scheduledAt: DateTime(2026, 8, 15, 18, 30),
+      textScale: 2,
+      videoName: 'seller-clip-with-a-very-long-name.mp4',
+      caption: 'แคปชั่นขายสินค้าที่ยาวเพื่อทดสอบหน้าจอขนาดเล็ก',
     );
     await tester.pumpAndSettle();
 
@@ -967,8 +910,6 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('ตั้งเวลา'), findsOneWidget);
     expect(find.text('ลายน้ำร้าน'), findsNothing);
-    expect(
-        find.byKey(const ValueKey('publish-review-confirm')), findsOneWidget);
   });
 
   group('per-channel times', () {

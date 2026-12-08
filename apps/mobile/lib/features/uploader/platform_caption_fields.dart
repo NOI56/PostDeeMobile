@@ -309,8 +309,8 @@ class _PlatformCaptionFieldsState extends State<PlatformCaptionFields> {
 String _generatedCaptionCredits(BuildContext context, int credits) => captionText(
     context,
     credits > 0
-        ? 'ใช้ไป $credits เครดิตตอนสร้างผลแล้ว · เปิดดูและเลือกใช้ไม่หักเพิ่ม'
-        : 'ผลนี้ไม่หักเครดิต · เปิดดูและเลือกใช้ไม่หักเพิ่ม',
+        ? 'ใช้ไป $credits เครดิตตอนสร้างผลแล้ว เปิดดูและเลือกใช้ก็ไม่หักเพิ่ม'
+        : 'ผลนี้ไม่หักเครดิต เปิดดูและเลือกใช้ก็ไม่หักเพิ่ม',
     credits > 0
         ? '$credits ${credits == 1 ? 'credit was' : 'credits were'} used to generate these results. Viewing or applying them costs no more.'
         : 'No credits were used for these results. Viewing or applying them costs no more.');
@@ -417,13 +417,12 @@ class _CaptionOptionsPreviewSheetState
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-              child: PostDeePressFeedback(child: FilledButton.icon(
+              child: PostDeePressFeedback(child: FilledButton(
                 key: const ValueKey('uploader-shared-ai-apply'),
                 onPressed: widget.captions.isEmpty
                     ? null
                     : () => Navigator.pop(context, widget.captions[_selected]),
-                icon: const Icon(Icons.check),
-                label: const CaptionText('ใช้แคปชั่นนี้'),
+                child: const CaptionText('ใช้แคปชั่นนี้'),
               )),
             ),
           ),
@@ -477,7 +476,7 @@ class PlatformCaptionPreviewSheet extends StatelessWidget {
                       child: CaptionText(
                           isFallback
                               ? 'AI วิเคราะห์คลิปไม่สำเร็จ กรุณาตรวจข้อความ $count ช่องทางก่อนใช้'
-                                  '${charged ? '' : ' · ไม่ใช้เครดิต AI'}'
+                                  '${charged ? '' : ' ไม่ใช้เครดิต AI'}'
                               : 'เลือกใช้แล้วแก้ต่อได้ ข้อความเดิมจะยังอยู่จนกดใช้',
                           style: TextStyle(color: AppTheme.textSecondary)),
                     ),
@@ -515,12 +514,11 @@ class PlatformCaptionPreviewSheet extends StatelessWidget {
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-              child: PostDeePressFeedback(child: FilledButton.icon(
+              child: PostDeePressFeedback(child: FilledButton(
                 key: const ValueKey('uploader-platform-ai-apply'),
                 onPressed:
                     count > 0 ? () => Navigator.pop(context, true) : null,
-                icon: const Icon(Icons.check),
-                label: CaptionText(
+                child: CaptionText(
                     count == 4 ? 'ใช้ทั้ง 4 แคปชั่น' : 'ใช้ $count แคปชั่น'),
               )),
             ),

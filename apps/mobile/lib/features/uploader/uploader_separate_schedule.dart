@@ -24,7 +24,7 @@ String _separatePastTimeMessage(SocialPlatform platform) =>
     'เวลาของ ${platform.label} ผ่านไปแล้ว เลือกเวลาใหม่หรือเลือกโพสต์เลย';
 
 String _separatePartialPrefix(int done, int total) =>
-    'PostDee รับแล้ว $done จาก $total ช่องทาง · ช่องทางที่เหลือยังไม่ได้ส่ง';
+    'PostDee รับแล้ว $done จาก $total ช่องทาง ช่องทางที่เหลือยังไม่ได้ส่ง';
 
 /// "Schedule each channel separately" for the single-clip flow: one post per
 /// channel, sharing one upload. Clip sets schedule per clip elsewhere and
@@ -341,7 +341,7 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
     final counts = _separateAcceptedCounts;
     return counts == null
         ? message
-        : '${_separatePartialPrefix(counts.done, counts.total)} · $message';
+        : '${_separatePartialPrefix(counts.done, counts.total)}\n$message';
   }
 
   /// The publishing screen's note next to Retry, which sends only the rest.
@@ -632,7 +632,7 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
       if (unaccepted) _blockedSubmissionDraftIds.add(draft.id);
       _recoveredPost =
           (postId: recovered.id, draftId: draft.id, session: session);
-      _successMessage = 'ส่งไปก่อนแล้ว $found จาก ${parts.length} ช่องทาง · '
+      _successMessage = 'ส่งไปก่อนแล้ว $found จาก ${parts.length} ช่องทาง '
           'จึงไม่ส่งซ้ำ ร่างยังอยู่ในเครื่อง';
     });
   }

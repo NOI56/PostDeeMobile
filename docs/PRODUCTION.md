@@ -4,6 +4,25 @@
 แผนการตั้งค่าสำหรับการทดสอบแบบปิดบน Google Play อยู่ที่
 `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`
 
+## อัปเดต Production API และเว็บไซต์ `postdee.app` เป็น main `5fde7649` (โพสต์ที่แยกส่งทีละช่องทางในการกดส่งครั้งเดียวแสดงเป็นแถวเดียว, มี migration) — 8 ธันวาคม 2026
+
+- **ที่มา:** หลังขึ้น Staging งานรวมแถวโพสต์ที่ส่งพร้อมกัน (PR #563, `docs/STAGING.md` 8 ธ.ค., PR #564) เจ้าของตอบคำถาม "จะให้ผมขึ้น Production ทั้งเซิร์ฟเวอร์และเว็บ `postdee.app` เลยไหมครับ?" ว่า "ขึ้นเลย" ไม่รวมการสร้างแอปหรือส่ง Google Play
+- **Production API:**
+  - จุดย้อนกลับ: `dep-dcbu844ipgvc738aqrqg` (`b0ff0b31`, กลุ่ม B ข้อ B6–B24)
+  - deploy [`dep-dcc2uqa9lscs73d3mc7g`](https://dashboard.render.com/web/srv-d8uf2sbtqb8s73b6ptmg/deploys/dep-dcc2uqa9lscs73d3mc7g) จาก main `5fde7649be5cbb73f080b00ce6633dc111daa6ed` (Merge PR #564) ด้วย `trigger_deploy` หลังยืนยันด้วย `git ls-remote origin refs/heads/main` ว่าปลาย `main` คือ commit นี้ Live 8 ธ.ค. 23:27:16 น. (16:27:16 UTC) commit ที่ Live ตรงกับที่อนุมัติ
+  - โค้ด API ที่ต่างจาก `b0ff0b31` มาจาก PR #563 อย่างเดียว (PR #558–#562 และ #564 แก้แต่เอกสาร): `POST /posts` รับ `sendGroupId` (ไม่บังคับ, ใช้แสดงผลอย่างเดียว ไม่นับเป็นส่วนของคำขอโพสต์ ไม่เปลี่ยนการโพสต์ การหักเครดิต หรือโควตา) เก็บใน `Post.sendGroupId` และส่งกลับในทุกการอ่านโพสต์ ค่าผิดรูปแบบตอบ `400 INVALID_SEND_GROUP_ID`
+  - migration: `20261208180000_post_send_group` (เพิ่มคอลัมน์ว่างได้ `sendGroupId` ในตาราง `Post` ไม่แตะข้อมูลเดิม จึงไม่ได้ export ฐานข้อมูลก่อน) รันโดย `preDeployCommand`; ถ้าย้อนกลับไปรุ่นก่อน คอลัมน์จะค้างอยู่แต่ไม่มีผล environment: `env.ts`, `render.yaml` และ `docs/RENDER_ENVIRONMENT_KEYS.md` ไม่เปลี่ยน ไม่ได้แก้ environment
+  - CI: GitHub Actions ยังเริ่มไม่ได้ หลักฐานคือทุกขั้นของ `ci.yml` ในเครื่องบน head `fc1affcf` ของ PR #563 (มี main `2c69833d`, API 6,705 ข้อ, Flutter 9,948 ข้อ และ migration กับฐานข้อมูลทดสอบชั่วคราว) และบน head `9d1de015` ของ PR #564 (main `75de6fd5`) ผ่านครบ ความเห็นใน PR ทั้งสอง
+  - Staging รันโค้ดเดียวกันก่อน (`dep-dcc2e8e7bikc739aggs0`, Live 22:51 น., migration เดียวกันผ่าน)
+- **ผลตรวจหลัง deploy:** log "64 migrations found", "Applying migration `20261208180000_post_send_group`", "All migrations have been successfully applied.", `Social publishing startup: mode=enabled; publisher=postproxy; emptyBacklogGuard=not-enforced`, `Free plan publisher: postpeer`, `PostDee API listening on port 10000`, `In-process publish scheduler started (PUBLISH_QUEUE=memory)`, `Proxy chain shape` มี `resolved` 2 เท่ากับตำแหน่ง `cf-connecting-ip` 2; ไม่มี log ระดับ error หรือ warn ตั้งแต่เริ่ม deploy; `/health` 200; `/ready` 200 (`database: ok`, `queue: ok`, `Cache-Control: no-store`); `/posts` และ `/publishing/readiness` ที่ไม่มี token ตอบ 401; `POST /ai-edits/prepare` ตอบ 410; `/privacy`, `/terms`, `/account-deletion`, `/admin` ตอบ 200 HTML
+- **เว็บไซต์ Production:**
+  - จุดย้อนกลับ: Cloudflare Pages `postdee-web` deployment `b8f7f34b` (`main.dart.js` `87705a8d3fc87dc6…`, build จาก main `b0ff0b31`)
+  - build จาก main `5fde7649` (โค้ดแอปเท่ากับ `75de6fd5` ที่ขึ้น Staging) ใน `E:/PostDeeWork/post-send-group` ด้วย `production.local.json`, `SENTRY_DSN` ว่าง ไม่ใส่ `POSTDEE_STAGING_BUILD` ใน `main.dart.js` มี API แค่ `postdee-api.onrender.com` ไม่มีคำว่า STAGING
+  - upload deployment `e74d0499` ราว 23:29 น. พร้อม `_headers` ชุดเดิม ติดป้าย commit `5fde7649` หลัง Production API Live แล้ว
+  - `postdee.app`, `app.postdee.link`, `postdee-web.pages.dev` และ `e74d0499.postdee-web.pages.dev` เสิร์ฟ `main.dart.js` SHA-256 ขึ้นต้น `157b31e1c9bd2b83` ตรงกับที่ build (`postdee.app` เปลี่ยนตามหลังราว 20 วินาที); `/` และ `main.dart.js` มี `cache-control: no-cache`, `x-robots-tag: noindex, nofollow`, `x-frame-options: DENY`; `/tokushoho` 200
+  - เบราว์เซอร์: หน้าแรกตัวเลือกภาษามีไทย อังกฤษ เวียดนาม ฟิลิปปินส์ ญี่ปุ่น (ไม่มีสเปนกับโปรตุเกส) ไม่มี error ใน console; `/app/` แสดงหน้าเข้าสู่ระบบ แท็บเขียนว่า "เข้าสู่ระบบ | PostDee" ไม่มีแถบ STAGING ไม่มี error ใน console; `/#/calendar` ย้ายไป `/app/#/calendar`
+- **ยังไม่ได้ทำ / ยังไม่พิสูจน์:** ยังไม่มีใครล็อกอินดูรายการโพสต์บนเว็บ Production และยังไม่มีโพสต์บน Production ที่ส่งพร้อม `sendGroupId` (โพสต์เก่ายังแยกแถวตามที่ตั้งใจ) แอปมือถือที่รวมแถวยังไม่อยู่ใน build ร้านค้าใด (รุ่น 2019 บน Alpha ไม่มี; แอปรุ่นเก่าไม่ส่งและไม่อ่าน `sendGroupId` จึงแสดงเหมือนเดิม) ไม่ได้แตะ Firebase, R2, DNS, Cloudflare zone, environment หรือ Google Play
+
 ## แก้ข้อความแนะนำสำหรับผู้ตรวจของ Google (รายละเอียดการลงชื่อเข้าใช้) และส่งตรวจ — 8 ธันวาคม 2026
 
 - **ที่มา:** ตอนร่างคำตอบสำหรับสมัครเวอร์ชันที่ใช้งานจริง พบว่าข้อความแนะนำผู้ตรวจที่กรอกไว้เมื่อ 24 พ.ย. ยังเขียนว่าระบบโพสต์ปิดอยู่ระหว่างการทดสอบแบบปิด ซึ่งไม่จริงตั้งแต่ 1 ธ.ค. เจ้าของสั่ง "ทำให้หน่อย" ผมถามก่อนส่ง เจ้าของตอบ "ส่งตรวจเลย"

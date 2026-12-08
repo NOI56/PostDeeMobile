@@ -1,5 +1,29 @@
 # PostDee Mobile
 
+## Calendar day counts and summary in Japanese (2026-12-08)
+
+Branch `claude/calendar-japanese-day-counts`. While making the Japanese Play
+screenshots, the Calendar's week strip drew "1件の投稿2件の投稿" when
+neighbouring days had posts, and the week summary read "今週 4件の投稿, 送信待ち
+4" with an ASCII comma.
+
+- The count under each date (`features/calendar/calendar_day_count.dart`)
+  shows the full words only when they fit the day column at full size with 2
+  dp to spare; otherwise the language's short form
+  (`calendarShortDayCountByLanguage`: Japanese "2件", Vietnamese "2 bài"),
+  otherwise the number alone. The words no longer shrink to fill the column.
+  Thai, English, Filipino and Portuguese keep their words on phones wider
+  than 360 dp; Spanish shows the number; phones of 360 dp or less and large
+  text sizes still show the number in every language.
+- The period summary and the day cells' screen-reader labels join their
+  phrases with `postDeeJoinPhrases` (`core/localization/postdee_phrase_join.dart`):
+  "、" in Japanese ("今週 4件の投稿、送信待ち 4"), ", " in every other
+  language. The Japanese label of today also says "今日" instead of "Today".
+- Tests: `test/calendar_day_count_test.dart` (Japanese at 360-412 dp, every
+  language apart and unshrunk, summary and labels) and
+  `test/calendar_day_count_app_font_test.dart` (the app font: which words
+  each other language shows).
+
 ## One row for a send split per channel (2026-12-08)
 
 Branch `claude/post-send-group`. The owner saw a trimmed send to TikTok and

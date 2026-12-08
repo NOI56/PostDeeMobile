@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/auth/auth_session.dart';
 import '../../core/localization/postdee_localizations.dart';
+import '../../core/localization/postdee_phrase_join.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/network/api_error_message.dart';
@@ -33,6 +34,7 @@ import '../shared/postdee_time_picker.dart';
 import '../shared/postdee_toast.dart';
 import '../shared/publishing_availability.dart';
 import 'calendar_cover_preview_cache.dart';
+import 'calendar_day_count.dart';
 import 'calendar_layout_view.dart';
 import 'calendar_send_rows.dart';
 
@@ -1708,9 +1710,10 @@ class _CalendarScreenState extends State<CalendarScreen>
 
   String _dayLabel(DateTime date, int count) {
     final today = _isSameDay(date, _now().toLocal());
-    return _text(
-        '${_formatDate(date)}${today ? ' วันนี้' : ''} มี $count โพสต์',
-        '${_formatDate(date)}${today ? ' Today' : ''}, ${_postCount(count)}');
+    final day =
+        '${_formatDate(date)}${today ? ' ${_text('วันนี้', 'Today')}' : ''}';
+    return _text('$day มี $count โพสต์',
+        postDeeJoinPhrases([day, _postCount(count)], _languageCode));
   }
 
   /// The state [CalendarScreen.layoutBuilder] draws. Covers are kept for the
@@ -1823,20 +1826,18 @@ class _CalendarScreenState extends State<CalendarScreen>
               ))),
               Expanded(
                   child: Center(
-                      child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                    count == 0
-                        ? ''
-                        : shortCount
-                            ? '$count'
-                            : _postCount(count),
-                    style: TextStyle(
-                        fontSize: AppTheme.fontMicro,
-                        color: selected
-                            ? AppTheme.accentCyanInk
-                            : AppTheme.textMuted)),
-              ))),
+                      child: count == 0
+                          ? const SizedBox.shrink()
+                          : CalendarDayCount(
+                              count: count,
+                              fullLabel: _postCount(count),
+                              languageCode: _languageCode,
+                              numberOnly: shortCount,
+                              style: TextStyle(
+                                  fontSize: AppTheme.fontMicro,
+                                  color: selected
+                                      ? AppTheme.accentCyanInk
+                                      : AppTheme.textMuted)))),
             ]),
           ),
         )),
@@ -1852,7 +1853,8 @@ class _CalendarScreenState extends State<CalendarScreen>
         style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)));
   }
 
-  /// "เดือนนี้ 3 โพสต์, รอส่ง 1", or null while the period is not covered.
+  /// "เดือนนี้ 3 โพสต์, รอส่ง 1" ("今月 3件の投稿、送信待ち 1"), or null while
+  /// the period is not covered.
   String? get _periodSummaryText {
     if (!_periodCovered) return null;
     final period = _visibleRows.shown.where((post) {
@@ -1881,7 +1883,11 @@ class _CalendarScreenState extends State<CalendarScreen>
         : (current
             ? _text('เดือนนี้', 'This month')
             : _text('เดือนที่เลือก', 'Selected month'));
-    return '$label ${_postCount(period.length)}, ${_text('รอส่ง', 'Waiting to send')} $queued${review > 0 ? ', ${_text('ต้องตรวจสอบ', 'Needs review')} $review' : ''}';
+    return postDeeJoinPhrases([
+      '$label ${_postCount(period.length)}',
+      '${_text('รอส่ง', 'Waiting to send')} $queued',
+      if (review > 0) '${_text('ต้องตรวจสอบ', 'Needs review')} $review',
+    ], _languageCode);
   }
 
   Widget _buildPlatformFilter() {

@@ -118,6 +118,13 @@ it hidden.
      back to the system font, so check line breaks and button widths at 320
      dp and 2x text.
    - A right-to-left language (Arabic) needs a separate layout review.
+   - Calendar day counts: if "{count} posts" in the language is wider than a
+     Calendar day column (about 44 dp; the count is 11 dp text), add a short
+     form to `calendarShortDayCountByLanguage` in
+     `features/calendar/calendar_day_count.dart`, or the number shows alone.
+   - Phrase separator: a language that does not separate phrases with ", "
+     (Japanese uses "、") needs an entry in `postDeePhraseSeparatorByLanguage`
+     in `core/localization/postdee_phrase_join.dart`.
 10. **Tests:** widget tests for the main flows in the new language, as
     `test/*_english_test.dart` and `test/vietnamese_filipino_core_test.dart`
     do. `test/ui_language_registry_test.dart` fails if a selectable language

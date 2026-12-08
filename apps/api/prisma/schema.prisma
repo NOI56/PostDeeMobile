@@ -259,6 +259,10 @@ model ServiceIncident {
   id         String     @id
   title      String
   message    String
+  // Optional English version for members whose app is not in Thai
+  // (2026-12-08). Both or neither (a check constraint in the migration).
+  titleEn    String?
+  messageEn  String?
   platforms  Platform[]
   stage      String
   version    Int

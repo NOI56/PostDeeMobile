@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import type { Request, RequestHandler, Response, Router } from 'express';
 
@@ -9,8 +8,8 @@ import type { SubscriptionPlan } from '../subscriptions/subscriptionStore.js';
 import { LinkInBioError, type LinkInBioLink, type LinkInBioProfile, type LinkInBioStore } from './linkInBioStore.js';
 import { linkInBioFonts, linkInBioIcons, normalizeStoredLinkInBioAppearance, readLinkInBioAppearance, readLinkInBioColor, type LinkInBioAppearance, type LinkInBioFont, type LinkInBioIcon } from './linkInBioAppearance.js';
 import { renderLinkInBioPage } from './linkInBioRenderer.js';
-import { linkInBioLocalizations, type LinkInBioLanguage } from './linkInBioLocalizations.js';
-import { APP_LANGUAGE_ALIASES, canonicalAppLanguage } from '../shared/appLanguage.js';
+import { createLinkInBioPageNonce, linkInBioPageContentSecurityPolicy, sendLinkInBioNotFoundPage } from './linkInBioNotFoundPage.js';
+import { readPublicPageLanguage } from './linkInBioPageLanguage.js';
 import { linkInBioPlatformLogoFiles } from './linkInBioPlatformLogos.js';
 import { readLinkInBioUrl } from './linkInBioDestinations.js';
 import { publicStoreLinkUrl } from './linkInBioPublicHost.js';
@@ -37,54 +36,16 @@ export type LinkInBioRouteOptions = {
 };
 
 const slugPattern = /^(?=.{3,40}$)[a-z0-9]+(?:-[a-z0-9]+)*$/;
-// A wildcard range falls back only to the languages the store page offered
-// before Japanese; a visitor sees Japanese only after naming it.
-const wildcardPageLanguages: readonly LinkInBioLanguage[] = ['en', 'th', 'vi', 'tl'];
-const readPublicPageLanguage = (request: Request): LinkInBioLanguage => {
-  const languageHeader = request.get('Accept-Language');
-  let negotiationRequest = request;
-  if (languageHeader !== undefined) {
-    // The existing negotiator requires a bare `q` parameter name. Normalize
-    // optional whitespace on a separate view, preserving the original headers.
-    negotiationRequest = Object.create(request) as Request;
-    negotiationRequest.headers = {
-      ...request.headers,
-      'accept-language': languageHeader.replace(/;\s*q\s*=\s*/gi, ';q=')
-    };
-  }
-  // Fold explicit exclusions before negotiation as well as positive ranges.
-  // Otherwise a wildcard or optional whitespace can restore an excluded alias.
-  const qualities = new Map<string, number[]>();
-  for (const range of (languageHeader ?? '').split(',')) {
-    const [tag, ...parameters] = range.trim().toLowerCase().split(';');
-    const language = canonicalAppLanguage(tag.trim().split('-')[0]);
-    if (language === null) continue;
-    const weight = parameters.find(value => /^\s*q\s*=/.test(value));
-    const quality = weight === undefined ? 1 : Number(weight.split('=')[1].trim());
-    qualities.set(language, [...(qualities.get(language) ?? []), quality]);
-  }
-  const excluded = new Set([...qualities]
-    .filter(([, values]) => values.includes(0) && !values.some(value => value > 0))
-    .map(([language]) => language));
-  // Rank ranges before folding regional tags: a lower-q exact tag must not
-  // override a higher-q regional preference for the same supported language.
-  const preferences = negotiationRequest.acceptsLanguages();
-  for (const preference of preferences) {
-    const language = canonicalAppLanguage(preference.split('-')[0]);
-    if (language !== null) {
-      if (!excluded.has(language)) return language;
-      continue;
-    }
-    // Keep the existing wildcard fallback, including explicit q=0 exclusions.
-    if (preference === '*') {
-      const candidates = [...wildcardPageLanguages, ...APP_LANGUAGE_ALIASES.keys()]
-        .filter(value => !excluded.has(canonicalAppLanguage(value) ?? value));
-      if (candidates.length === 0) return 'en';
-      const fallback = negotiationRequest.acceptsLanguages(...candidates);
-      return typeof fallback === 'string' ? canonicalAppLanguage(fallback) ?? 'en' : 'en';
-    }
-  }
-  return 'en';
+// Slugs are saved in lowercase. A store page address typed or shared with
+// capitals (postdee.link/MinaShop) is accepted and redirected (2026-12-08).
+const slugPatternIgnoringCase = /^(?=.{3,40}$)[a-z0-9]+(?:-[a-z0-9]+)*$/i;
+// The lowercase address of the same page: the short-link form /<slug> or the
+// API host form /p/<slug>, as the visitor asked for it, with the query kept.
+const lowercaseStorePageLocation = (request: Request, slug: string) => {
+  const queryStart = request.originalUrl.indexOf('?');
+  const path = queryStart === -1 ? request.originalUrl : request.originalUrl.slice(0, queryStart);
+  const query = queryStart === -1 ? '' : request.originalUrl.slice(queryStart);
+  return `${/^\/p\//i.test(path) ? '/p/' : '/'}${slug}${query}`;
 };
 const readText = (value: unknown, maximum: number) => {
   if (typeof value !== 'string') return undefined;
@@ -346,14 +307,17 @@ export const registerLinkInBioRoutes = (
   router.get('/p/:slug', async (request, response) => {
     response.set('Cache-Control', 'no-store');
     response.vary('Accept-Language');
-    const language = readPublicPageLanguage(request);
-    const text = linkInBioLocalizations[language];
-    const slug = request.params.slug;
-    if (typeof slug !== 'string' || !slugPattern.test(slug)) { response.status(404).type('text').send(text.notFound); return; }
+    const requested = request.params.slug;
+    // Missing, unpublished and invalid names get the same styled page.
+    if (typeof requested !== 'string' || !slugPatternIgnoringCase.test(requested)) { sendLinkInBioNotFoundPage(request, response); return; }
+    const slug = requested.toLowerCase();
     try {
       const snapshot = store.getPublishedWithOwnerBySlug ? await store.getPublishedWithOwnerBySlug(slug) : undefined;
       const profile = store.getPublishedWithOwnerBySlug ? snapshot?.profile ?? null : await store.getPublishedBySlug(slug);
-      if (!profile) { response.status(404).type('text').send(text.notFound); return; }
+      if (!profile) { sendLinkInBioNotFoundPage(request, response); return; }
+      // Only a store that exists is redirected, so a capitalized guess at a
+      // missing store answers 404 at once.
+      if (slug !== requested) { response.redirect(301, lowercaseStorePageLocation(request, slug)); return; }
       let rendered = profile;
       if (profileThemeRequiresMembership(profile.appearance)) {
         const themePlan = snapshot?.userId ? await readPageOwnerThemePlan(snapshot.userId) : undefined;
@@ -362,9 +326,12 @@ export const registerLinkInBioRoutes = (
             normalizeStoredLinkInBioAppearance(profile.appearance, profile.links)) };
         }
       }
-      const nonce = randomBytes(18).toString('base64');
-      response.set('Content-Security-Policy', `default-src 'none'; script-src 'none'; style-src 'nonce-${nonce}'; img-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`);
-      response.type('html').send(renderLinkInBioPage(rendered, nonce, language));
+      const nonce = createLinkInBioPageNonce();
+      response.set('Content-Security-Policy', linkInBioPageContentSecurityPolicy(nonce));
+      // Link previews (LINE, Facebook) need absolute addresses, which exist
+      // only with the short-link host configured.
+      response.type('html').send(renderLinkInBioPage(rendered, nonce, readPublicPageLanguage(request),
+        { publicBaseUrl: options.publicStoreLinkBaseUrl }));
     } catch (error) { respondError(response, error); }
   });
 };

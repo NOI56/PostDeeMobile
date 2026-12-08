@@ -54,9 +54,45 @@ void main() {
       expect(incidents.single.platforms, ['TIKTOK']);
       expect(incidents.single.updatedAt,
           DateTime.utc(2026, 10, 28, 7, 30).toLocal());
+      expect(incidents.single.hasEnglish, isFalse);
+      expect(incidents.single.titleFor('en'), 'TikTok ส่งช้า');
     } finally {
       await server.close(force: true);
       await serverTask;
+    }
+  });
+
+  // The optional English version (2026-12-08) is read only as a pair.
+  test('ServiceIncidentResult reads the optional English version as a pair',
+      () {
+    Map<String, Object?> notice(Map<String, Object?> english) => {
+          'id': 'incident-1',
+          'title': 'TikTok ส่งช้า',
+          'message': 'กำลังตรวจสอบ',
+          'platforms': <Object?>['TIKTOK'],
+          'stage': 'INVESTIGATING',
+          'updatedAt': '2026-10-28T07:30:00.000Z',
+          ...english,
+        };
+    final both = ServiceIncidentResult.tryParse(notice({
+      'titleEn': '  TikTok posts are slow ',
+      'messageEn': 'We are checking.',
+    }))!;
+    expect(both.hasEnglish, isTrue);
+    expect(both.titleFor('en'), 'TikTok posts are slow');
+    expect(both.messageFor('vi'), 'We are checking.');
+    expect(both.titleFor('th'), 'TikTok ส่งช้า');
+    expect(both.messageFor('th'), 'กำลังตรวจสอบ');
+
+    for (final english in [
+      {'titleEn': 'TikTok posts are slow'},
+      {'titleEn': 'TikTok posts are slow', 'messageEn': '  '},
+      {'titleEn': 7, 'messageEn': 'We are checking.'},
+    ]) {
+      final half = ServiceIncidentResult.tryParse(notice(english))!;
+      expect(half.hasEnglish, isFalse, reason: '$english');
+      expect(half.titleFor('en'), 'TikTok ส่งช้า');
+      expect(half.messageFor('en'), 'กำลังตรวจสอบ');
     }
   });
 

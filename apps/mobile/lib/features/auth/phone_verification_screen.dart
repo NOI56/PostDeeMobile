@@ -697,6 +697,22 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
             onPressed: _isLoading ? null : _changePhone,
             child: const _PhoneVerificationText('เปลี่ยนเบอร์'),
           ),
+          // Resend and change number were the only ways out when the SMS
+          // never came (launch audit 2026-12-08, B23).
+          TextButton(
+            key: const ValueKey('phone-verification-sms-help'),
+            onPressed: () => showPostDeeSheet<void>(
+              context: context,
+              builder: (_) => const _SmsHelpSheet(),
+            ),
+            style: TextButton.styleFrom(
+              foregroundColor: AppTheme.textSecondary,
+              textStyle: AppTheme.uiFont(fontSize: AppTheme.fontLabel),
+            ),
+            child: PostDeeBalancedWrap(
+                child: Text(_phoneVerificationText(
+                    context, 'ไม่ได้รับ SMS?', "Didn't get the SMS?"))),
+          ),
         ],
       ),
     );
@@ -854,6 +870,58 @@ class _PhoneCountrySheet extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// What to check when the code never arrives, short enough to read at once.
+class _SmsHelpSheet extends StatelessWidget {
+  const _SmsHelpSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    String text(String thai, String english) =>
+        _phoneVerificationText(context, thai, english);
+    final steps = [
+      text('ตรวจเบอร์โทรและรหัสประเทศให้ถูกต้อง',
+          'Check the phone number and the country code'),
+      text('รอ 1–2 นาที บางครั้ง SMS มาช้า',
+          'Wait 1–2 minutes. An SMS can be late'),
+      text('ดูว่าเครื่องไม่ได้บล็อก SMS หรือกรองไว้เป็นสแปม',
+          'Make sure your phone does not block the SMS or filter it as spam'),
+      text('ถ้ายังไม่ได้ ลองใหม่ภายหลัง', 'If it still does not come, try again later'),
+      text('ติดต่อทีมงานที่ postdee.support@gmail.com',
+          'Contact us at postdee.support@gmail.com'),
+    ];
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        key: const ValueKey('phone-verification-sms-help-sheet'),
+        padding: const EdgeInsets.only(bottom: AppTheme.spaceLg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PostDeeSheetHeader(
+              title: text('ไม่ได้รับ SMS?', "Didn't get the SMS?"),
+              titleMaxLines: null,
+              closeKey: const ValueKey('phone-verification-sms-help-close'),
+            ),
+            for (final (index, step) in steps.indexed)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(AppTheme.spaceLg,
+                    AppTheme.spaceXs, AppTheme.spaceLg, AppTheme.spaceXs),
+                child: PostDeeBalancedWrap(
+                  child: Text(
+                    keepWordsTogether('${index + 1}. $step'),
+                    key: ValueKey('phone-verification-sms-help-step-${index + 1}'),
+                    style: AppTheme.bodyText,
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

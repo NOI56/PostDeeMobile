@@ -929,8 +929,13 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
   }
 }
 
-String _postDateLabel(DateTime value, {String languageCode = 'th'}) =>
-    postDeeDateTime(value, languageCode: languageCode);
+/// The time a row shows: when the post was delivered, else when it is
+/// scheduled, else when it was made, as the website's table and Home do. A
+/// week of scheduled posts made at once shows each post's own time (launch
+/// audit 2026-12-08, B14).
+String _postDateLabel(PostSummaryResult post, {String languageCode = 'th'}) =>
+    postDeeDateTime(post.publishedAt ?? post.scheduledAt ?? post.createdAt,
+        languageCode: languageCode);
 
 /// The All posts list before its first rows arrive: the count line and one
 /// group of rows shaped like [_AllPostRow], so the list settles in place.
@@ -1079,7 +1084,7 @@ class _AllPostRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: AppTheme.bodyStrong)),
               const SizedBox(height: AppTheme.spaceXs),
-              PostDeeBalancedWrap(child: Text(_postDateLabel(post.createdAt, languageCode: languageCode),
+              PostDeeBalancedWrap(child: Text(_postDateLabel(post, languageCode: languageCode),
                   style: AppTheme.captionText)),
               const SizedBox(height: AppTheme.spaceXs),
               Row(children: [

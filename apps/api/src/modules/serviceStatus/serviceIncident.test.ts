@@ -19,6 +19,20 @@ describe('service incident drafts', () => {
       expect(() => readServiceIncidentDraft(body as Record<string, unknown>)).toThrow('ADMIN_INCIDENT_INVALID');
     }
   });
+  // English text (2026-12-08) is optional, both or neither, with the same limits.
+  it('reads an optional English version and treats blank fields as not given', () => {
+    const english = { titleEn: '  TikTok posts are slow  ', messageEn: 'We are checking.\nScheduled posts will still go out.' };
+    expect(readServiceIncidentDraft({ ...draft, ...english })).toEqual({ ...draft,
+      titleEn: 'TikTok posts are slow', messageEn: 'We are checking.\nScheduled posts will still go out.' });
+    for (const blank of [{}, { titleEn: '', messageEn: '  ' }, { titleEn: null, messageEn: null }]) {
+      expect(readServiceIncidentDraft({ ...draft, ...blank })).toEqual(draft);
+    }
+    for (const body of [{ ...draft, titleEn: 'Only a title' }, { ...draft, messageEn: 'Only a message' },
+      { ...draft, ...english, titleEn: 'ab' }, { ...draft, ...english, titleEn: 'two\nlines' },
+      { ...draft, ...english, messageEn: 'x'.repeat(501) }, { ...draft, ...english, titleEn: 7 }]) {
+      expect(() => readServiceIncidentDraft(body as Record<string, unknown>)).toThrow('ADMIN_INCIDENT_INVALID');
+    }
+  });
 });
 
 describe('memory service incident store', () => {
@@ -52,6 +66,19 @@ describe('memory service incident store', () => {
     expect(resolved.resolvedAt).toBe('2026-10-28T04:00:00.000Z');
     expect(await store.active()).toEqual([]);
     await expect(store.update({ id: ids[0], actorId: 'owner', expectedVersion: 3, draft })).rejects.toThrow('ADMIN_INCIDENT_RESOLVED');
+  });
+  it('stores the English version, compares it on replay, and clears it when an update leaves it out', async () => {
+    const store = createMemoryServiceIncidentStore({ now: () => new Date('2026-10-28T03:00:00Z') });
+    const english = { ...draft, titleEn: 'TikTok posts are slow', messageEn: 'We are checking.' };
+    const created = await store.create({ id: ids[0], actorId: 'owner', draft: english });
+    expect(created).toMatchObject({ titleEn: 'TikTok posts are slow', messageEn: 'We are checking.' });
+    expect(await store.create({ id: ids[0], actorId: 'owner', draft: english })).toEqual(created);
+    await expect(store.create({ id: ids[0], actorId: 'owner', draft })).rejects.toThrow('ADMIN_REQUEST_CONFLICT');
+    const plain = await store.create({ id: ids[1], actorId: 'owner', draft });
+    expect(plain).toMatchObject({ titleEn: null, messageEn: null });
+    const cleared = await store.update({ id: ids[0], actorId: 'owner', expectedVersion: 1, draft });
+    expect(cleared).toMatchObject({ version: 2, titleEn: null, messageEn: null });
+    expect(await store.update({ id: ids[0], actorId: 'owner', expectedVersion: 1, draft })).toEqual(cleared);
   });
   it('lists newest first with a validated cursor', async () => {
     let minute = 0;

@@ -13,6 +13,8 @@ import android.os.SystemClock
 import android.os.ext.SdkExtensions
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.system.ErrnoException
+import android.system.OsConstants
 import android.util.Log
 import android.util.Size
 import io.flutter.plugin.common.MethodCall
@@ -214,6 +216,11 @@ class ClipPicker(
                 if (cancelled.get()) throw CopyCancelledException()
                 directory.mkdirs()
                 val total = sizeOf(uri)
+                // Stop at once when the clip clearly cannot fit, rather than
+                // after copying most of it. 0 means the space is unknown.
+                if (total != null && directory.usableSpace in 1 until total) {
+                    throw NoSpaceException()
+                }
                 val input = activity.contentResolver.openInputStream(uri)
                     ?: throw IOException("The picked clip could not be opened")
                 var copied = 0L
@@ -247,18 +254,43 @@ class ClipPicker(
             } catch (error: Exception) {
                 clipCopies.discard(directory)
                 val wasCancelled = error is CopyCancelledException || cancelled.get()
+                val noSpace = !wasCancelled && isOutOfSpace(error)
                 if (!wasCancelled) Log.w(TAG, "Copying the picked clip failed", error)
                 mainHandler.post {
-                    if (wasCancelled) {
-                        result.error("cancelled", "The copy was cancelled", null)
-                    } else {
-                        result.error("copy_failed", "The picked clip could not be copied", null)
+                    when {
+                        wasCancelled ->
+                            result.error("cancelled", "The copy was cancelled", null)
+                        // Its own code, so Flutter can say the phone is full
+                        // instead of "try again".
+                        noSpace ->
+                            result.error("no_space", "The phone has no space left for the clip", null)
+                        else ->
+                            result.error("copy_failed", "The picked clip could not be copied", null)
                     }
                 }
             } finally {
                 cancelledCopies.remove(id)
             }
         }
+    }
+
+    /** True when [error] or one of its causes is the storage running out (ENOSPC). */
+    private fun isOutOfSpace(error: Throwable): Boolean {
+        var current: Throwable? = error
+        var depth = 0
+        while (current != null && depth < 8) {
+            if (current is NoSpaceException) return true
+            if (current is ErrnoException && current.errno == OsConstants.ENOSPC) return true
+            val message = current.message.orEmpty()
+            if (message.contains("ENOSPC") ||
+                message.contains("No space left on device", ignoreCase = true)
+            ) {
+                return true
+            }
+            current = current.cause
+            depth++
+        }
+        return false
     }
 
     private fun sizeOf(uri: Uri): Long? = try {
@@ -347,4 +379,6 @@ class ClipPicker(
     }
 
     private class CopyCancelledException : Exception()
+
+    private class NoSpaceException : IOException("No space left on device")
 }

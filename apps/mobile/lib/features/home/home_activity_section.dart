@@ -26,6 +26,7 @@ import '../uploader/publish_draft_label.dart';
 import '../uploader/publish_draft_store_factory.dart';
 import 'home_channel_warning_bar.dart';
 import 'home_draft_thumbnail.dart';
+import 'home_load_health.dart';
 import 'home_stats_card.dart';
 
 typedef HomeDraftsLoader = Future<List<PublishDraft>> Function();
@@ -53,12 +54,15 @@ class HomeActivitySection extends StatefulWidget {
     required this.onResumeDraft,
     this.onOpenConnections,
     this.onOpenCalendar,
+    this.onOpenPost,
     this.now,
     this.createDraftThumbnailController,
     this.postStats = PostStatsAccess.off,
     this.loadPostStatsSummary,
     this.loadPostStatsPosts,
     this.onOpenPaywall,
+    this.quietErrors = false,
+    this.onLoadResult,
   });
 
   final bool isActive;
@@ -79,6 +83,10 @@ class HomeActivitySection extends StatefulWidget {
   final Future<void> Function(PublishDraft draft) onResumeDraft;
   final VoidCallback? onOpenConnections;
   final VoidCallback? onOpenCalendar;
+
+  /// Opens a post's details; the "next scheduled post" card is tappable
+  /// only with it (launch audit 2026-12-08, B13).
+  final ValueChanged<PostSummaryResult>? onOpenPost;
   final DateTime Function()? now;
   final HomeDraftThumbnailControllerFactory? createDraftThumbnailController;
 
@@ -89,6 +97,17 @@ class HomeActivitySection extends StatefulWidget {
   final PostStatsSummaryLoader? loadPostStatsSummary;
   final PostStatsPostsLoader? loadPostStatsPosts;
   final VoidCallback? onOpenPaywall;
+
+  /// Home already shows one "could not connect" notice for every card, so
+  /// the server-read cards (channels, stats, the next scheduled post) hide
+  /// their own errors and retry buttons: a card with data keeps it, a card
+  /// without hides (launch audit 2026-12-08, B15). Saved drafts are read on
+  /// the phone and keep their own retry.
+  final bool quietErrors;
+
+  /// How each server read ended, so Home can tell a lone failure from
+  /// everything failing together.
+  final HomeLoadResultCallback? onLoadResult;
 
   @override
   State<HomeActivitySection> createState() => HomeActivitySectionState();
@@ -437,8 +456,9 @@ class HomeActivitySectionState extends State<HomeActivitySection>
         _loadingConnections = false;
         _hasLoadedConnections = true;
       });
+      widget.onLoadResult?.call(HomeLoadSource.connections, null);
       return true;
-    } catch (_) {
+    } catch (error) {
       if (!_stillOwned(owner, ownerGeneration) ||
           generation != _connectionsGeneration) {
         return false;
@@ -447,6 +467,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
         _connectionsError = true;
         _loadingConnections = false;
       });
+      widget.onLoadResult?.call(HomeLoadSource.connections, error);
       return false;
     }
   }
@@ -499,8 +520,9 @@ class HomeActivitySectionState extends State<HomeActivitySection>
         _hasLoadedUpcoming = true;
       });
       _syncUpcomingTimer();
+      widget.onLoadResult?.call(HomeLoadSource.scheduledPosts, null);
       return true;
-    } catch (_) {
+    } catch (error) {
       if (!_stillOwned(owner, ownerGeneration) ||
           generation != _upcomingGeneration) {
         return false;
@@ -509,6 +531,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
         _upcomingError = true;
         _loadingUpcoming = false;
       });
+      widget.onLoadResult?.call(HomeLoadSource.scheduledPosts, error);
       return false;
     }
   }
@@ -852,13 +875,16 @@ class HomeActivitySectionState extends State<HomeActivitySection>
     return _text('ตรวจทาน', 'Review');
   }
 
-  Widget _buildConnections() {
+  /// Null while Home's one "could not connect" notice stands in for a
+  /// channels card that never loaded.
+  Widget? _buildConnections() {
     if (_loadingConnections && !_hasLoadedConnections) {
       return _card(
           child: _loading(
               _text('กำลังตรวจสอบช่องทาง...', 'Checking channels...')));
     }
     if (_connectionsError && !_hasLoadedConnections) {
+      if (widget.quietErrors) return null;
       return _card(
           child: _retry(
               _text('ตรวจสอบช่องทางไม่ได้', 'Could not check channels'),
@@ -868,7 +894,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
     return _card(
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (_connectionsError) ...[
+      if (_connectionsError && !widget.quietErrors) ...[
         _retry(_text('ตรวจสอบช่องทางไม่ได้', 'Could not check channels'),
             'home-retry-connections', () => unawaited(_loadConnections())),
         const SizedBox(height: 8),
@@ -921,7 +947,8 @@ class HomeActivitySectionState extends State<HomeActivitySection>
   /// Post stats in the connections card's place: the warning bar only when
   /// a channel needs attention, then the stats card or the free teaser.
   List<Widget> _buildStatsArea() {
-    final checkFailed = _connectionsError && !_hasLoadedConnections;
+    final checkFailed =
+        _connectionsError && !_hasLoadedConnections && !widget.quietErrors;
     final warning =
         _hasLoadedConnections ? homeChannelWarningFor(_connections) : null;
     return [
@@ -941,6 +968,9 @@ class HomeActivitySectionState extends State<HomeActivitySection>
           loadSummary: widget.loadPostStatsSummary,
           loadPosts: widget.loadPostStatsPosts,
           onOpenPaywall: widget.onOpenPaywall,
+          now: widget.now,
+          quietErrors: widget.quietErrors,
+          onLoadResult: widget.onLoadResult,
         )
       else
         HomeStatsTeaser(onOpenPaywall: widget.onOpenPaywall),
@@ -997,9 +1027,9 @@ class HomeActivitySectionState extends State<HomeActivitySection>
     }
     final post = _upcomingPost;
     if (post == null) return const SizedBox.shrink();
-    return _card(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      if (_upcomingError) ...[
+    final content =
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (_upcomingError && !widget.quietErrors) ...[
         _retry(_text('โหลดโพสต์ที่ตั้งเวลาไว้ไม่สำเร็จ', 'Could not load scheduled posts'),
             'home-retry-upcoming', () => unawaited(_loadUpcoming())),
         const SizedBox(height: 8),
@@ -1046,7 +1076,27 @@ class HomeActivitySectionState extends State<HomeActivitySection>
                   value)
               .join(' · '),
           style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary))),
-    ]));
+    ]);
+    final openPost = widget.onOpenPost;
+    if (openPost == null) return _card(child: content);
+    // The whole card opens the post's details: its clip and caption, caption
+    // edits and posting now (launch audit 2026-12-08, B13). The calendar
+    // button inside keeps its own tap.
+    return PostDeePressFeedback(
+      child: Material(
+        key: const ValueKey('home-upcoming-post'),
+        color: AppTheme.glass,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+          side: BorderSide(color: AppTheme.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => openPost(post),
+          child: Padding(padding: const EdgeInsets.all(16), child: content),
+        ),
+      ),
+    );
   }
 
   @override
@@ -1070,10 +1120,15 @@ class HomeActivitySectionState extends State<HomeActivitySection>
           child: _buildHero(),
         ),
       ),
-      const SizedBox(height: 12),
-      if (widget.postStats.enabled) ..._buildStatsArea() else _buildConnections(),
+      if (widget.postStats.enabled) ...[
+        const SizedBox(height: 12),
+        ..._buildStatsArea(),
+      ] else if (_buildConnections() case final connections?) ...[
+        const SizedBox(height: 12),
+        connections,
+      ],
       if ((!_hasLoadedUpcoming && _loadingUpcoming) ||
-          _upcomingError ||
+          (_upcomingError && !widget.quietErrors) ||
           _upcomingPost != null) ...[
         const SizedBox(height: 12),
         _buildUpcoming(),

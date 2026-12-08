@@ -1,4 +1,4 @@
-import { linkInBioFonts, normalizeStoredLinkInBioAppearance, readLinkInBioColor, type LinkInBioFont, type LinkInBioTextStyle } from './linkInBioAppearance.js';
+import { linkInBioFonts, normalizeStoredLinkInBioAppearance, readLinkInBioColor, type LinkInBioAppearance, type LinkInBioFont, type LinkInBioTextStyle } from './linkInBioAppearance.js';
 import type { LinkInBioProfile } from './linkInBioStore.js';
 import { getLinkInBioPlatformLogoGeometry, linkInBioPlatformLogoFiles, type LinkInBioBrandIcon } from './linkInBioPlatformLogos.js';
 import { readLinkInBioUrl, resolveLinkInBioIcon } from './linkInBioDestinations.js';
@@ -64,7 +64,45 @@ What is wrong with this page:
   return `<a id="report-link" href="mailto:${supportEmail}?subject=${subject}&amp;body=${body}">${escapeHtml(label)}</a>`;
 };
 
-export const renderLinkInBioPage = (profile: LinkInBioProfile, nonce: string, language: LinkInBioLanguage = 'en') => {
+export type LinkInBioPageOptions = {
+  // Origin of the short store links (PUBLIC_STORE_LINK_BASE_URL). Link
+  // previews need absolute addresses, so og:url and og:image need it.
+  publicBaseUrl?: string;
+};
+
+// Open Graph and Twitter card tags, so a store link shared in LINE, Facebook
+// or X shows the store name, its description and its picture (2026-12-08).
+// The picture is the page's own public cover (else logo) address, never a
+// storage key, and only when the page shows that picture.
+const renderShareMeta = (profile: LinkInBioProfile, appearance: LinkInBioAppearance,
+  text: (typeof linkInBioLocalizations)[LinkInBioLanguage], publicBaseUrl: string | undefined) => {
+  const description = (appearance.description || text.defaultDescription).replace(/\s+/g, ' ').trim();
+  const pageUrl = publicBaseUrl ? `${publicBaseUrl}/${encodeURIComponent(profile.slug)}` : undefined;
+  const slot = appearance.coverKey ? 'cover' : appearance.logoKey ? 'logo' : undefined;
+  const image = publicBaseUrl && slot ? {
+    url: `${publicBaseUrl}/p/${encodeURIComponent(profile.slug)}/images/${slot}`,
+    alt: slot === 'cover' ? text.coverAlt(profile.storeName) : text.logoAlt(profile.storeName)
+  } : undefined;
+  const meta = (attribute: 'name' | 'property', key: string, value: string) =>
+    `<meta ${attribute}="${key}" content="${escapeHtml(value)}">`;
+  return [
+    meta('name', 'description', description),
+    meta('property', 'og:type', 'website'),
+    meta('property', 'og:site_name', 'PostDee'),
+    meta('property', 'og:title', profile.storeName),
+    meta('property', 'og:description', description),
+    ...(pageUrl ? [meta('property', 'og:url', pageUrl), `<link rel="canonical" href="${escapeHtml(pageUrl)}">`] : []),
+    ...(image ? [meta('property', 'og:image', image.url), meta('property', 'og:image:type', 'image/png'),
+      meta('property', 'og:image:alt', image.alt)] : []),
+    meta('name', 'twitter:card', slot === 'cover' && image ? 'summary_large_image' : 'summary'),
+    meta('name', 'twitter:title', profile.storeName),
+    meta('name', 'twitter:description', description),
+    ...(image ? [meta('name', 'twitter:image', image.url), meta('name', 'twitter:image:alt', image.alt)] : [])
+  ].join('\n');
+};
+
+export const renderLinkInBioPage = (profile: LinkInBioProfile, nonce: string, language: LinkInBioLanguage = 'en',
+  options: LinkInBioPageOptions = {}) => {
   const text = linkInBioLocalizations[language];
   const appearance = normalizeStoredLinkInBioAppearance(profile.appearance, profile.links);
   const template = getProfileTemplate(appearance.templateId);
@@ -155,6 +193,7 @@ export const renderLinkInBioPage = (profile: LinkInBioProfile, nonce: string, la
   return `<!doctype html>
 <html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer"><title>${escapeHtml(profile.storeName)} | PostDee</title>
+${renderShareMeta(profile, appearance, text, options.publicBaseUrl)}
 <style nonce="${nonce}">
 @font-face{font-family:Anuphan;font-style:normal;font-weight:400;font-display:swap;src:url('/profile-fonts/anuphan-regular.ttf') format('truetype')}
 @font-face{font-family:Anuphan;font-style:normal;font-weight:600;font-display:swap;src:url('/profile-fonts/anuphan-semibold.ttf') format('truetype')}

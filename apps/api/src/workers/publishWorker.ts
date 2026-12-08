@@ -8,7 +8,8 @@ import {
 } from '../modules/posts/postStore.js';
 import {
   type PublishNotifier,
-  createNoopPublishNotifier
+  createNoopPublishNotifier,
+  readDraftPlatforms
 } from '../modules/notifications/publishNotifier.js';
 import {
   type DeliveryOutcome,
@@ -116,17 +117,25 @@ export class RetryablePublishError extends Error {
 
 /**
  * Why the provider refused a publish without creating anything: PostDee's
- * provider credits are used up, too many requests, or publishing is
- * unavailable for now. None of these is the member's fault.
+ * provider credits are used up, PostDee's API key was refused, too many
+ * requests, or publishing is unavailable for now. None of these is the
+ * member's fault.
  */
-export type ProviderRefusalReason = 'NO_CREDITS' | 'RATE_LIMITED' | 'UNAVAILABLE';
+export type ProviderRefusalReason = 'NO_CREDITS' | 'UNAUTHORIZED' | 'RATE_LIMITED' | 'UNAVAILABLE';
+
+// Refusals only PostDee's owner can fix (buy provider credits, replace the
+// API key): they do not pass within seconds, so they are never retried in
+// place.
+export const accountLevelProviderRefusals: ReadonlySet<ProviderRefusalReason> =
+  new Set<ProviderRefusalReason>(['NO_CREDITS', 'UNAUTHORIZED']);
 
 /**
  * The provider answered that it did not create the post (documented for
  * PostPeer: 402 "Not enough credits", 503 "Publishing or scheduling
- * unavailable"; 429 is a standard refusal). Trying again later cannot
- * duplicate the post. Short refusals are retried in place; a post whose every
- * platform was refused can go back to the queue (see deferProviderRefusals).
+ * unavailable"; 401 (key refused) and 429 are standard refusals). Trying
+ * again later cannot duplicate the post. Short refusals are retried in place;
+ * a post whose every platform was refused can go back to the queue (see
+ * deferProviderRefusals).
  */
 export class ProviderRefusedPublishError extends RetryablePublishError {
   readonly reason: ProviderRefusalReason;
@@ -144,7 +153,7 @@ export type ProviderRefusal = { reason: ProviderRefusalReason; retryAfterMs?: nu
 
 // The most severe refusal decides how long publishing pauses.
 const providerRefusalSeverity: Record<ProviderRefusalReason, number> = {
-  RATE_LIMITED: 1, UNAVAILABLE: 2, NO_CREDITS: 3
+  RATE_LIMITED: 1, UNAVAILABLE: 2, NO_CREDITS: 3, UNAUTHORIZED: 4
 };
 
 const summarizeProviderRefusals = (refusals: ProviderRefusal[]): ProviderRefusal | undefined =>
@@ -481,9 +490,9 @@ export const processPublishJob = async ({
             return undefined;
           }
           const refused = error instanceof ProviderRefusedPublishError ? error : undefined;
-          // Used-up provider credits do not come back within seconds.
+          // Used-up provider credits or a refused key do not come back within seconds.
           if (error instanceof RetryablePublishError && attempt < attemptLimit &&
-              refused?.reason !== 'NO_CREDITS') {
+              !(refused && accountLevelProviderRefusals.has(refused.reason))) {
             const backoffMs = retryBackoffMs * 2 ** (attempt - 1);
             await sleep(refused?.retryAfterMs !== undefined
               ? Math.min(Math.max(backoffMs, refused.retryAfterMs), maxRefusalRetryWaitMs)
@@ -737,14 +746,18 @@ export const processPublishJobForPost = async ({
     // Best-effort push: never let a notification failure affect publishing.
     // `failedPlatforms` lets the push name them; a whole-post failure (plan
     // ended, thrown error) keeps the generic text.
-    const notify = async (outcome: PostStatus, failedPlatforms: Platform[] = [], unconfirmedPlatforms: Platform[] = []) => {
+    const notify = async (
+      outcome: PostStatus, failedPlatforms: Platform[] = [], unconfirmedPlatforms: Platform[] = [],
+      draftPlatforms: Platform[] = []
+    ) => {
       try {
         await notifier.notifyPublishResult({
           userId: jobData.userId,
           postId: jobData.postId,
           outcome: outcome as 'PUBLISHED' | 'PARTIAL_PUBLISHED' | 'FAILED',
           ...(failedPlatforms.length > 0 ? { failedPlatforms } : {}),
-          ...(unconfirmedPlatforms.length > 0 ? { unconfirmedPlatforms } : {})
+          ...(unconfirmedPlatforms.length > 0 ? { unconfirmedPlatforms } : {}),
+          ...(draftPlatforms.length > 0 ? { draftPlatforms } : {})
         });
       } catch {
         // Swallow: the post status is already persisted; push is non-critical.
@@ -857,7 +870,8 @@ export const processPublishJobForPost = async ({
 
       await notify(postStatus, result.platformResults
         .filter((platformResult) => platformResult.status === 'FAILED')
-        .map((platformResult) => platformResult.platform), result.unconfirmedPlatforms);
+        .map((platformResult) => platformResult.platform), result.unconfirmedPlatforms,
+        readDraftPlatforms(result.platformResults));
 
       return result;
     } catch (error) {

@@ -221,6 +221,22 @@ class _ConnectGuideSheetState extends State<ConnectGuideSheet>
                   subtle: true,
                 ),
               ),
+            // TikTok's permission page may name the partner company that
+            // connects PostDee instead of PostDee, which can look like a
+            // scam (launch audit 2026-12-08, B17). Never name the partner.
+            if (platform == SocialPlatform.tiktok)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(AppTheme.spaceLg,
+                    AppTheme.spaceXs, AppTheme.spaceLg, 0),
+                child: PostDeeNotice(
+                  key: const ValueKey('connect-guide-tiktok-partner-note'),
+                  message: keepWordsTogether(_text(
+                      context,
+                      'หน้าขออนุญาตของ TikTok อาจแสดงชื่อบริษัทพาร์ตเนอร์ที่เชื่อม PostDee ให้ เป็นเรื่องปกติ',
+                      "TikTok's permission page may show the name of a partner company that connects PostDee. This is expected.")),
+                  subtle: true,
+                ),
+              ),
             const SizedBox(height: AppTheme.spaceMd),
             Padding(
               padding:

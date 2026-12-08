@@ -1,8 +1,12 @@
 import type { Router } from 'express';
 import type { ServiceIncident, ServiceIncidentStore } from './serviceIncident.js';
 
+// titleEn/messageEn appear only on a notice that has an English version
+// (2026-12-08); installed apps ignore them and show title/message.
 const publicIncident = (incident: ServiceIncident) => ({ id: incident.id, title: incident.title,
-  message: incident.message, platforms: incident.platforms, stage: incident.stage,
+  message: incident.message,
+  ...(incident.titleEn && incident.messageEn ? { titleEn: incident.titleEn, messageEn: incident.messageEn } : {}),
+  platforms: incident.platforms, stage: incident.stage,
   startedAt: incident.startedAt, updatedAt: incident.updatedAt });
 
 /**

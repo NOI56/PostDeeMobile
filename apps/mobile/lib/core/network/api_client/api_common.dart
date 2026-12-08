@@ -287,6 +287,8 @@ class ServiceIncidentResult {
     required this.platforms,
     required this.stage,
     required this.updatedAt,
+    this.titleEn,
+    this.messageEn,
   });
 
   static const openStages = {'INVESTIGATING', 'IDENTIFIED', 'MONITORING'};
@@ -306,6 +308,21 @@ class ServiceIncidentResult {
   final List<String> platforms;
   final String stage;
   final DateTime updatedAt;
+
+  /// Optional English version (2026-12-08), present only when the
+  /// administrator wrote both; null on older notices and older servers.
+  final String? titleEn;
+  final String? messageEn;
+
+  bool get hasEnglish => titleEn != null && messageEn != null;
+
+  /// What the notice says in [languageCode]: the text as written for a Thai
+  /// app, the English version for any other language when there is one.
+  String titleFor(String languageCode) =>
+      languageCode != 'th' && hasEnglish ? titleEn! : title;
+
+  String messageFor(String languageCode) =>
+      languageCode != 'th' && hasEnglish ? messageEn! : message;
 
   /// Returns null for a malformed or closed notice so one bad entry cannot
   /// hide the others.
@@ -328,10 +345,18 @@ class ServiceIncidentResult {
         updatedAt == null) {
       return null;
     }
+    // The English pair is used only when both parts are there.
+    final titleEn = json['titleEn'];
+    final messageEn = json['messageEn'];
+    final englishTitle = titleEn is String ? titleEn.trim() : '';
+    final englishMessage = messageEn is String ? messageEn.trim() : '';
+    final english = englishTitle.isNotEmpty && englishMessage.isNotEmpty;
     return ServiceIncidentResult(
       id: id,
       title: title.trim(),
       message: message.trim(),
+      titleEn: english ? englishTitle : null,
+      messageEn: english ? englishMessage : null,
       platforms: platforms
           .whereType<String>()
           .where(knownPlatforms.contains)

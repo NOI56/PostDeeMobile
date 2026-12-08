@@ -347,6 +347,43 @@ void main() {
     }
   });
 
+  // Launch audit 2026-12-08, B24: the page sends visitors to the mobile app
+  // in several places, so "get the app" links wait hidden for the Google
+  // Play address, kept in one place, empty until the listing is public.
+  test('the Google Play links wait hidden for one Play address', () {
+    final constant = RegExp(r"var PLAY_STORE_URL = '([^']*)';")
+        .allMatches(siteJs)
+        .toList();
+    expect(constant, hasLength(1), reason: 'one place holds the address');
+    final address = constant.single.group(1)!;
+    expect(address.isEmpty || address.startsWith('https://play.google.com/'),
+        isTrue,
+        reason: address);
+    final links = RegExp(r'<a [^>]*js-get-app[^>]*>')
+        .allMatches(indexHtml)
+        .map((match) => match.group(0)!)
+        .toList();
+    expect(links.length, greaterThanOrEqualTo(2));
+    for (final link in links) {
+      expect(link, contains(' hidden>'), reason: link);
+      expect(link, contains('data-i18n="getApp"'), reason: link);
+      expect(link, isNot(contains('href=')),
+          reason: 'site.js sets the address with the link');
+    }
+    // `.btn` sets a display, so the page needs its own hidden rule.
+    expect(siteCss, contains('#site [hidden] { display: none !important; }'));
+    // Only a Google Play address shows the links.
+    expect(siteJs,
+        contains(r"if (/^https:\/\/play\.google\.com\//.test(PLAY_STORE_URL))"));
+    expect(siteJs, contains("link.setAttribute('href', PLAY_STORE_URL);"));
+    expect(siteJs, contains("link.removeAttribute('hidden');"));
+    final copy = readCopy();
+    for (final entry in copy.entries) {
+      expect(entry.value['getApp'], contains('Google Play'), reason: entry.key);
+    }
+    expect(copy['th']!['getApp'], startsWith('ดาวน์โหลดแอป'));
+  });
+
   test('the page only uses images and fonts the web build ships', () {
     final pubspec = File('pubspec.yaml').readAsStringSync();
     final paths = {

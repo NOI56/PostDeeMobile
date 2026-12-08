@@ -1,5 +1,5 @@
 import type { RunWithActiveOwner } from '../account/ownerOperationQueue.js';
-import type { PublishNotifier } from '../notifications/publishNotifier.js';
+import { type PublishNotifier, readDraftPlatforms } from '../notifications/publishNotifier.js';
 import type {
   PlatformPublishStore,
   ProviderPublishOutcome,
@@ -152,6 +152,10 @@ export const postProxyWebhookPurgeIntervalMs = 24 * 60 * 60_000;
 export const postProxyWebhookRetentionMs = 30 * 24 * 60 * 60_000;
 // A scheduled time closer than this is sent as "publish now".
 const minScheduleLeadMs = 30_000;
+// A scheduled post's video and Instagram cover URLs stay valid this long past
+// its time (PostProxy may retry a publish), within the 7-day limit of a
+// signed URL.
+export const postProxyScheduledMediaUrlMarginMs = 24 * 60 * 60_000;
 // An owner being deleted is not tried again sooner than this.
 const ownerUnavailableRetryMs = 60_000;
 
@@ -361,8 +365,11 @@ export const createPostProxyPostSettler = ({
     const failed = finalResults.filter((record) => record.status === 'FAILED');
     const failedPlatforms = failed.every((record) => record.errorMessage === paidPlanRequiredPublishError)
       ? [] : failed.map((record) => record.platform);
+    // A TikTok inbox draft: the push says to finish it in TikTok.
+    const draftPlatforms = readDraftPlatforms(finalResults);
     await bestEffort(() => notifier.notifyPublishResult({
-      userId, postId, outcome: status, ...(failedPlatforms.length > 0 ? { failedPlatforms } : {})
+      userId, postId, outcome: status, ...(failedPlatforms.length > 0 ? { failedPlatforms } : {}),
+      ...(draftPlatforms.length > 0 ? { draftPlatforms } : {})
     }));
     await bestEffort(async () => { await onPostSettled?.(postId); });
   };
@@ -395,9 +402,14 @@ export const createPostProxyPublishing = ({
   postStore: PostStore;
   platformPublishStore: PlatformPublishStore;
   socialConnectionStore: Pick<SocialConnectionStore, 'listConnections' | 'listAccountSets' | 'listPostProxyGroups'>;
-  // A signed download URL valid for at least an hour (PostProxy copies the
-  // media into its own storage when it accepts the post).
-  resolveMediaUrl: (storageKey: string) => Promise<string>;
+  // A signed download URL valid for at least an hour, or at least
+  // `minExpiresInSeconds` when asked (capped at 7 days by the storage).
+  // PostProxy's support said (2026-11-20) it copies the video into its own
+  // storage when it accepts the post, which a long-scheduled real post has
+  // not proven yet, and when it reads an Instagram `cover_url` is not known.
+  // So a scheduled post's video and cover URLs both last until its time plus
+  // a margin, as a safety net.
+  resolveMediaUrl: (storageKey: string, options?: { minExpiresInSeconds?: number }) => Promise<string>;
   notifier: PublishNotifier;
   assertOwnerActive: (ownerId: string) => Promise<void>;
   runWithOwnerLifetime: RunWithActiveOwner;
@@ -636,9 +648,9 @@ export const createPostProxyPublishing = ({
     return { connection, groupId: group.groupId };
   };
 
-  const signMedia = async (storageKey: string) => {
+  const signMedia = async (storageKey: string, options?: { minExpiresInSeconds?: number }) => {
     try {
-      return await resolveMediaUrl(storageKey);
+      return await (options ? resolveMediaUrl(storageKey, options) : resolveMediaUrl(storageKey));
     } catch {
       throw new RetryLaterError('media URL unavailable');
     }
@@ -658,9 +670,17 @@ export const createPostProxyPublishing = ({
     const captionIssue = readPlatformCaptionIssue(caption, [platform]);
     if (captionIssue) throw new PlatformCaptionValidationError(captionIssue);
     const { connection, groupId } = await resolveTarget(post, platform, plan);
-    const videoUrl = await signMedia(resolvePlatformVideoKey(post, platform));
+    const scheduledAt = post.scheduledAt && Date.parse(post.scheduledAt) - nowMs() > minScheduleLeadMs
+      ? post.scheduledAt
+      : undefined;
+    // A scheduled post's video and cover URLs last until its time plus a
+    // margin (the storage caps them at 7 days); a post sent now keeps the hour.
+    const urlLifetime = scheduledAt ? {
+      minExpiresInSeconds: Math.ceil((Date.parse(scheduledAt) - nowMs() + postProxyScheduledMediaUrlMarginMs) / 1000)
+    } : undefined;
+    const videoUrl = await signMedia(resolvePlatformVideoKey(post, platform), urlLifetime);
     const coverUrl = platform === 'INSTAGRAM_REELS' && post.coverImageS3Key
-      ? await signMedia(post.coverImageS3Key)
+      ? await signMedia(post.coverImageS3Key, urlLifetime)
       : undefined;
     const parameters = buildPostProxyPlatformParameters({
       platform, caption, settings, tikTokDirectPostEnabled, tikTokPrivateOnly,
@@ -668,9 +688,6 @@ export const createPostProxyPublishing = ({
       ...(post.coverFrameTimeMs !== undefined ? { coverFrameTimeMs: post.coverFrameTimeMs } : {}),
       ...(connection.providerPlacementId ? { facebookPageId: connection.providerPlacementId } : {})
     });
-    const scheduledAt = post.scheduledAt && Date.parse(post.scheduledAt) - nowMs() > minScheduleLeadMs
-      ? post.scheduledAt
-      : undefined;
     return {
       groupId,
       body: caption,

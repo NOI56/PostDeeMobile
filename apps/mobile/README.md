@@ -1,5 +1,52 @@
 # PostDee Mobile
 
+## Launch audit fixes, group B items B6–B24 (2026-12-08)
+
+Branch `claude/launch-audit-group-b2`. The rest of group B of the pre-launch
+check (report: `output/launch-audit-2026-12-08/README.md`, not in git); the
+owner said "เริ่มเลย". B19's real-account long-schedule test stays with the
+owner.
+
+- B6: when PostDee notifications are blocked, the Notifications screen shows a
+  card with "Turn on in Settings" (Android `openNotificationSettings` on the
+  existing method channel, iOS `app-settings:`), rechecked when the app comes
+  back; the push token registers as soon as notifications are allowed.
+- B7: Account shows when a store-bought plan renews, ends (renewal off), when
+  a store trial ends, or that a payment failed and until when the plan stays,
+  with a button to fix payment in the store. Read from the phone's store
+  record; the website and admin trials show no date yet.
+- B8: a pay-later purchase shows a calm "waiting for the store" row with
+  "ตรวจสอบอีกครั้ง" instead of a red warning; plan buttons stay off for that
+  account until the payment arrives or the app restarts.
+- B9 and B10: running out of post credits, or scheduling on the free plan,
+  shows a status card with "ดูแพ็กเกจ" (plans only, no top-ups); the send
+  screen no longer opens and closes, the page no longer jumps. The clip-set
+  review screen offers the same button.
+- B11: a full phone gives "พื้นที่ในมือถือไม่พอ ลบไฟล์ที่ไม่ใช้ แล้วลองอีกครั้ง"
+  when picking or adding a clip and when the clip editor's file copy fails
+  (`ClipPicker.kt` returns `no_space`).
+- B12: the clip editor keeps the screen on while it makes the new file.
+- B13: the calendar's scheduled-post sheet has "ดูรายละเอียดโพสต์", and Home's
+  next scheduled post card opens the post's details.
+- B14: All posts shows the published time, else the scheduled time, else the
+  created time.
+- B15: when two or more Home reads fail because PostDee cannot be reached, Home
+  shows one notice with one "ลองใหม่" and hides the cards' own errors
+  (`features/home/home_load_health.dart`).
+- B17: the TikTok connect guide says TikTok may show a partner company's name.
+- B21: the stats chart's newest bar follows the phone's own day.
+- B22: service notices show their English text in every app language other
+  than Thai when the owner wrote one.
+- B23: phone verification has "ไม่ได้รับ SMS?" with five steps.
+- B24: the website has hidden "ดาวน์โหลดแอปจาก Google Play" links that appear
+  once `PLAY_STORE_URL` in `web/site/site.js` holds the Play address.
+- B16, B18, B19, B20 and B22's server side are API changes; see
+  `docs/history/API-history.md`.
+- 25 new English messages have Vietnamese, Filipino, Japanese, Spanish and
+  Portuguese text in `core/localization/postdee_copy_catalog_gaps.dart`.
+- Not checked on a device; `MainActivity.kt` and `ClipPicker.kt` still need an
+  APK build to prove they compile in the app.
+
 ## Launch audit fixes, group C (2026-12-08)
 
 Branch `claude/launch-audit-group-c`. Items C1–C22 of the pre-launch check

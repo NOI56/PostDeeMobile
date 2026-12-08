@@ -8,9 +8,13 @@ export const serviceIncidentPlatforms = ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_
 export type ServiceIncidentPlatform = typeof serviceIncidentPlatforms[number];
 export const maxActiveServiceIncidents = 5;
 
+// titleEn/messageEn (2026-12-08) are an optional English version for members
+// whose app is not in Thai. Both or neither; older notices have neither.
 export type ServiceIncidentDraft = { title: string; message: string;
+  titleEn?: string | null; messageEn?: string | null;
   platforms: ServiceIncidentPlatform[]; stage: ServiceIncidentStage };
-export type ServiceIncident = ServiceIncidentDraft & { id: string; version: number; createdBy: string;
+export type ServiceIncident = ServiceIncidentDraft & { titleEn: string | null; messageEn: string | null;
+  id: string; version: number; createdBy: string;
   updatedBy: string; startedAt: string; updatedAt: string; resolvedAt: string | null };
 export type CreateServiceIncident = { id: string; actorId: string; draft: ServiceIncidentDraft };
 export type UpdateServiceIncident = CreateServiceIncident & { expectedVersion: number };
@@ -32,17 +36,29 @@ const readText = (value: unknown, max: number, allowNewlines: boolean) => {
   if (text.length < 3 || text.length > max || control.test(text)) throw invalid();
   return text;
 };
+// A missing, null or blank optional field means "not given".
+const readOptionalText = (value: unknown, max: number, allowNewlines: boolean) =>
+  value === undefined || value === null || (typeof value === 'string' && value.trim() === '')
+    ? null : readText(value, max, allowNewlines);
 export const readServiceIncidentDraft = (body: Record<string, unknown>): ServiceIncidentDraft => {
   const platforms = body.platforms;
   if (!Array.isArray(platforms) || platforms.length > serviceIncidentPlatforms.length ||
       new Set(platforms).size !== platforms.length ||
       !platforms.every(p => serviceIncidentPlatforms.includes(p as ServiceIncidentPlatform)) ||
       !serviceIncidentStages.includes(body.stage as ServiceIncidentStage)) throw invalid();
+  const titleEn = readOptionalText(body.titleEn, 80, false);
+  const messageEn = readOptionalText(body.messageEn, 500, true);
+  if ((titleEn === null) !== (messageEn === null)) throw invalid();
   return { title: readText(body.title, 80, false), message: readText(body.message, 500, true),
+    ...(titleEn !== null ? { titleEn, messageEn } : {}),
     platforms: serviceIncidentPlatforms.filter(p => platforms.includes(p)), stage: body.stage as ServiceIncidentStage };
 };
+// The stored form of the optional English fields: null when not given.
+export const serviceIncidentEnglish = (draft: ServiceIncidentDraft) =>
+  ({ titleEn: draft.titleEn ?? null, messageEn: draft.messageEn ?? null });
 export const sameServiceIncidentDraft = (incident: ServiceIncidentDraft, draft: ServiceIncidentDraft) =>
   incident.title === draft.title && incident.message === draft.message && incident.stage === draft.stage &&
+  (incident.titleEn ?? null) === (draft.titleEn ?? null) && (incident.messageEn ?? null) === (draft.messageEn ?? null) &&
   incident.platforms.join() === draft.platforms.join();
 // A retried create returns the incident it already made; a reused id with other content is a conflict.
 export const replayServiceIncidentCreate = (existing: ServiceIncident, command: CreateServiceIncident) => {
@@ -96,7 +112,7 @@ export const createMemoryServiceIncidentStore = ({ now = () => new Date() }: { n
       if (existing) return structuredClone(replayServiceIncidentCreate(existing, command));
       assertServiceIncidentCreatable(command, active().length);
       const time = now().toISOString();
-      const incident: ServiceIncident = { ...command.draft, id: command.id, version: 1, createdBy: command.actorId,
+      const incident: ServiceIncident = { ...command.draft, ...serviceIncidentEnglish(command.draft), id: command.id, version: 1, createdBy: command.actorId,
         updatedBy: command.actorId, startedAt: time, updatedAt: time, resolvedAt: null };
       rows.set(command.id, incident);
       return structuredClone(incident);
@@ -106,7 +122,7 @@ export const createMemoryServiceIncidentStore = ({ now = () => new Date() }: { n
       const replay = checkServiceIncidentUpdate(current, command);
       if (replay) return structuredClone(replay);
       const time = now().toISOString();
-      const incident: ServiceIncident = { ...current!, ...command.draft, version: current!.version + 1,
+      const incident: ServiceIncident = { ...current!, ...command.draft, ...serviceIncidentEnglish(command.draft), version: current!.version + 1,
         updatedBy: command.actorId, updatedAt: time, resolvedAt: command.draft.stage === 'RESOLVED' ? time : null };
       rows.set(command.id, incident);
       return structuredClone(incident);

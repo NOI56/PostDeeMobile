@@ -601,6 +601,31 @@ describe('administrator service notice actions', () => {
     expect(ui.document.app.textContent).toContain('ปิดประกาศแล้ว');
   });
 
+  // The optional English version (2026-12-08): both fields or neither, shown
+  // in the review, and sent only when filled in.
+  it('publishes a notice with its optional English version after review', async () => {
+    const ui = await notices();
+    await ui.button('สร้างประกาศใหม่').click();
+    const drawer = ui.document.app.querySelector('.drawer')!;
+    const type = async (label: string, value: string) => {
+      const field = drawer.querySelector(`[aria-label="${label}"]`)!; field.value = value; await field.emit('input');
+    };
+    await type('หัวข้อ', 'TikTok ส่งช้า'); await type('ข้อความถึงลูกค้า', 'ทีมงานกำลังตรวจสอบ');
+    await type('หัวข้อภาษาอังกฤษ', 'TikTok posts are slow');
+    expect(drawerButton(ui, 'ตรวจสอบก่อนบันทึก').disabled).toBe(true);
+    await type('ข้อความภาษาอังกฤษ', 'We are checking.');
+    expect(drawerButton(ui, 'ตรวจสอบก่อนบันทึก').disabled).toBe(false);
+    await drawerButton(ui, 'ตรวจสอบก่อนบันทึก').click();
+    const review = ui.document.app.querySelector('.drawer')!;
+    expect(review.textContent).toContain('ลูกค้าที่ใช้แอปภาษาอื่นเห็นภาษาอังกฤษนี้');
+    expect(review.textContent).toContain('TikTok posts are slow');
+    await drawerButton(ui, 'ประกาศถึงลูกค้า').click(); await flush();
+    expect(ui.requests.filter(request => request.path === 'incidents').map(request => request.body)).toEqual([
+      expect.objectContaining({ action: 'CREATE', title: 'TikTok ส่งช้า', message: 'ทีมงานกำลังตรวจสอบ',
+        titleEn: 'TikTok posts are slow', messageEn: 'We are checking.', platforms: [], stage: 'INVESTIGATING' })
+    ]);
+  });
+
   it('cancels a direct close without a request and keeps editing in its own form', async () => {
     const ui = await notices();
     await ui.button('ปิดประกาศ').click();

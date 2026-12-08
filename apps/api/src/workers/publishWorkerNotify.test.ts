@@ -78,4 +78,29 @@ describe('processPublishJobForPost notifications', () => {
 
     expect(result.status).toBe('PUBLISHED');
   });
+
+  it('tells the notifier which destinations got a draft the member must finish', async () => {
+    const notifyPublishResult = vi.fn(async () => undefined);
+    const publisher: PlatformPublisher = {
+      publish: async ({ platform }) => ({
+        platform, status: 'PUBLISHED', deliveryOutcome: platform === 'TIKTOK' ? 'DRAFT' : 'LIVE',
+        publishedAt: '2026-06-26T00:00:00.000Z'
+      })
+    };
+    const postStore = {
+      ...createPostStoreStub(),
+      findOwned: vi.fn(async () => ({
+        id: 'p1', userId: 'u1', status: 'PUBLISHING', caption: '', platforms: ['TIKTOK', 'YOUTUBE_SHORTS']
+      }))
+    } as unknown as PostStore;
+
+    await processPublishJobForPost({
+      jobData: { ...baseJob, platforms: ['TIKTOK', 'YOUTUBE_SHORTS'] },
+      postStore, publisher, notifier: { notifyPublishResult }
+    });
+
+    expect(notifyPublishResult).toHaveBeenCalledExactlyOnceWith({
+      userId: 'u1', postId: 'p1', outcome: 'PUBLISHED', draftPlatforms: ['TIKTOK']
+    });
+  });
 });

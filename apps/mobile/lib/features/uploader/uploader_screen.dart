@@ -70,6 +70,8 @@ import 'clip_split_plan.dart';
 import 'clip_split_progress.dart';
 import 'clip_split_screen.dart';
 import 'caption_credit_shortage.dart';
+import 'device_storage_full.dart';
+import 'plan_prompt_copy.dart';
 import 'caption_quota_strip.dart';
 import 'caption_settings_guide_layer.dart';
 import 'caption_localizations.dart';
@@ -134,6 +136,7 @@ part 'uploader_channel_presets.dart';
 part 'uploader_channel_trim.dart';
 part 'uploader_trim_send.dart';
 part 'uploader_plan_lock.dart';
+part 'uploader_plan_prompts.dart';
 part 'uploader_trim_flow.dart';
 part 'uploader_long_clip.dart';
 part 'uploader_publish_files.dart';
@@ -4335,14 +4338,10 @@ class _UploaderScreenState extends State<UploaderScreen>
     try {
       final subscription = await _loadSubscription();
       if (!mounted || generation != _draftLoadGeneration) return null;
-      if (!subscription.canSchedule ||
-          postScheduleLimitForPlan(subscription.plan) == null) {
-        setState(() {
-          _scheduleSubscription = null;
-          _errorMessage = schedulePaidPlanMessage;
-          _successMessage = null;
-        });
-        if (_formScrollController.hasClients) _formScrollController.jumpTo(0);
+      if (!_planCanSchedule(subscription)) {
+        // A plans card where the member is; the page stays put (B10).
+        setState(() => _scheduleSubscription = null);
+        unawaited(_showPlansSheet(_scheduleNeedsPlanSheet()));
         return null;
       }
       setState(() {
@@ -5805,6 +5804,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         PlatformException(code: 'photo_access_denied' ||
             'photo_access_restricted' || 'photo_access_limited') =>
           'กรุณาอนุญาตให้ PostDee เข้าถึงรูปภาพและวิดีโอในการตั้งค่า แล้วลองใหม่',
+        _ when isDeviceStorageFull(error) => deviceStorageFullMessage,
         _ => 'เลือกวิดีโอไม่ได้ กรุณาลองใหม่อีกครั้ง',
       };
       _successMessage = null;
@@ -6689,6 +6689,10 @@ class _UploaderScreenState extends State<UploaderScreen>
       _revealFormError();
       return;
     }
+    // Out of credits or no scheduling: a plans card, no send screen (B9).
+    if (await _stopBeforeSendForPlan(separatePlan, scheduledAt) || !mounted) {
+      return;
+    }
 
     final selectedPlatforms = separatePlan == null
         ? SocialPlatform.values.where(_selectedPlatforms.contains).toList()
@@ -7169,13 +7173,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       if (scheduledAt != null) {
         if (!subscription.canSchedule ||
             postScheduleLimitForPlan(subscription.plan) == null) {
-          if (!mounted) {
-            return null;
-          }
-
-          setState(() {
-            _errorMessage = schedulePaidPlanMessage;
-          });
+          if (mounted) _stopSendForSchedulePlan();
           return null;
         }
         if (!scheduledAt.isAfter(widget.now())) {
@@ -7219,19 +7217,12 @@ class _UploaderScreenState extends State<UploaderScreen>
       // are saved: a lost response may already have been accepted and charged,
       // and the server must answer that retry from the original request.
       // Business has no monthly post limit, so it is never stopped here.
+      // The card with the plans shows once the send screen closes (B9).
       if (!subscription.unlimitedPosts &&
           submittedDraft.uploadedMedia == null &&
-          _activeDraftUploadedMedia == null) {
-        final available = subscription.availablePostUnits ??
-            (subscription.remainingPostsThisMonth == null
-                ? null
-                : subscription.remainingPostsThisMonth! +
-                    (subscription.isPaid ? subscription.addonPostUnits : 0));
-        if (available != null && available < submittedPlatforms.length) {
-          if (!mounted) return null;
-          setState(() => _errorMessage = freeWelcomePostBlockedMessage(subscription) ?? postCreditShortageMessage);
-          return null;
-        }
+          _activeDraftUploadedMedia == null &&
+          _stopSendForPostCredits(subscription, submittedPlatforms.length)) {
+        return null;
       }
 
       // One post per channel: check every channel still to be sent before
@@ -7926,6 +7917,8 @@ class _UploaderScreenState extends State<UploaderScreen>
         unawaited(_loadConnections());
       } else if (isPlanPlatformNotIncluded(error) || isFreeWelcomeRefusal(error)) {
         _setPlanPlatformRefusedStatus(error);
+      } else if (error.code == postLimitReachedCode) {
+        _setPostCreditsRefusedStatus();
       } else if (_isDraftRefusal(error)) {
         await _handleDraftRefusal(error,
             draftId: submittedDraftId, stillOwned: submissionStillOwned);
@@ -7978,7 +7971,9 @@ class _UploaderScreenState extends State<UploaderScreen>
         _errorMessage = null;
         _successMessage = null;
       });
-      _setUploadStatus('เกิดข้อผิดพลาดระหว่างสร้างโพสต์');
+      _setUploadStatus(isDeviceStorageFull(error)
+          ? deviceStorageFullMessage
+          : 'เกิดข้อผิดพลาดระหว่างสร้างโพสต์');
       return null;
     } finally {
       // Files made before the attempt failed, and not all uploaded yet, are
@@ -8130,6 +8125,8 @@ class _UploaderScreenState extends State<UploaderScreen>
         secondaryLabel: data.secondaryLabel == null
             ? null
             : localizeUploaderMessage(context, data.secondaryLabel!),
+        primaryKey: data.primaryKey,
+        secondaryKey: data.secondaryKey,
       );
 
   Future<void> _showPendingStatus() async {

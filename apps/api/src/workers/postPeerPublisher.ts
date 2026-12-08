@@ -44,10 +44,12 @@ type FetchResponse = {
 
 // Statuses for which PostPeer did not create the post, so a later try cannot
 // duplicate it: 402 "Not enough credits" and 503 "Publishing or scheduling
-// unavailable" are documented for POST /v1/posts; 429 is the standard
-// "too many requests" refusal.
+// unavailable" are documented for POST /v1/posts; 401 (PostDee's API key
+// refused before anything is read) and 429 "too many requests" are the
+// standard refusals. 403 stays a failure of the post itself.
 const readPostPeerRefusal = (status: number | undefined): ProviderRefusalReason | undefined =>
-  status === 402 ? 'NO_CREDITS' : status === 429 ? 'RATE_LIMITED' : status === 503 ? 'UNAVAILABLE' : undefined;
+  status === 402 ? 'NO_CREDITS' : status === 401 ? 'UNAUTHORIZED'
+    : status === 429 ? 'RATE_LIMITED' : status === 503 ? 'UNAVAILABLE' : undefined;
 
 // Gateway answers to the create call (bad gateway, gateway timeout): the
 // gateway could not reach PostPeer or gave up waiting, which does not prove

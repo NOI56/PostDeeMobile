@@ -10,7 +10,9 @@ export const linkInBioLocalizations = {
     openLink: 'เปิดลิงก์',
     coverAlt: (storeName: string) => `ภาพปกของ ${storeName}`,
     logoAlt: (storeName: string) => `โลโก้ ${storeName}`,
-    notFound: 'ไม่พบลิงก์ร้านนี้'
+    notFound: 'ไม่พบลิงก์ร้านนี้',
+    notFoundHint: 'ลิงก์อาจพิมพ์ผิด หรือร้านปิดหน้านี้แล้ว',
+    notFoundAction: 'ไปที่เว็บไซต์ PostDee'
   },
   vi: {
     defaultDescription: 'Chọn một kênh bên dưới',
@@ -19,7 +21,9 @@ export const linkInBioLocalizations = {
     openLink: 'Mở liên kết',
     coverAlt: (storeName: string) => `Ảnh bìa của ${storeName}`,
     logoAlt: (storeName: string) => `Logo của ${storeName}`,
-    notFound: 'Không tìm thấy Link cửa hàng này'
+    notFound: 'Không tìm thấy Link cửa hàng này',
+    notFoundHint: 'Có thể liên kết bị gõ sai, hoặc cửa hàng đã gỡ trang này.',
+    notFoundAction: 'Truy cập PostDee'
   },
   tl: {
     defaultDescription: 'Pumili ng channel sa ibaba',
@@ -28,7 +32,9 @@ export const linkInBioLocalizations = {
     openLink: 'Buksan ang link',
     coverAlt: (storeName: string) => `Cover image para sa ${storeName}`,
     logoAlt: (storeName: string) => `Logo para sa ${storeName}`,
-    notFound: 'Hindi nakita ang Store link na ito'
+    notFound: 'Hindi nakita ang Store link na ito',
+    notFoundHint: 'Maaaring mali ang pagkaka-type ng link, o inalis na ng tindahan ang page na ito.',
+    notFoundAction: 'Bisitahin ang PostDee'
   },
   en: {
     defaultDescription: 'Choose a channel below',
@@ -37,7 +43,9 @@ export const linkInBioLocalizations = {
     openLink: 'Open link',
     coverAlt: (storeName: string) => `Cover image for ${storeName}`,
     logoAlt: (storeName: string) => `Logo for ${storeName}`,
-    notFound: 'Store link not found'
+    notFound: 'Store link not found',
+    notFoundHint: 'The link may be mistyped, or the store has removed this page.',
+    notFoundAction: 'Visit PostDee'
   },
   ja: {
     defaultDescription: '下のチャンネルから選んでください',
@@ -46,7 +54,9 @@ export const linkInBioLocalizations = {
     openLink: 'リンクを開く',
     coverAlt: (storeName: string) => `${storeName}のカバー画像`,
     logoAlt: (storeName: string) => `${storeName}のロゴ`,
-    notFound: 'ストアリンクが見つかりません'
+    notFound: 'ストアリンクが見つかりません',
+    notFoundHint: 'リンクが間違っているか、ストアがこのページを削除した可能性があります。',
+    notFoundAction: 'PostDeeのサイトへ'
   },
   es: {
     defaultDescription: 'Elige un canal abajo',
@@ -55,7 +65,9 @@ export const linkInBioLocalizations = {
     openLink: 'Abrir enlace',
     coverAlt: (storeName: string) => `Imagen de portada de ${storeName}`,
     logoAlt: (storeName: string) => `Logo de ${storeName}`,
-    notFound: 'No se encontró este Store link'
+    notFound: 'No se encontró este Store link',
+    notFoundHint: 'Puede que el enlace esté mal escrito o que la tienda haya quitado esta página.',
+    notFoundAction: 'Visita PostDee'
   },
   pt: {
     defaultDescription: 'Escolha um canal abaixo',
@@ -64,6 +76,8 @@ export const linkInBioLocalizations = {
     openLink: 'Abrir link',
     coverAlt: (storeName: string) => `Imagem de capa de ${storeName}`,
     logoAlt: (storeName: string) => `Logo de ${storeName}`,
-    notFound: 'Store link não encontrado'
+    notFound: 'Store link não encontrado',
+    notFoundHint: 'O link pode estar digitado errado, ou a loja removeu esta página.',
+    notFoundAction: 'Visite a PostDee'
   }
 } as const;

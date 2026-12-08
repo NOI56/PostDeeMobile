@@ -4,10 +4,12 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
+import 'package:postdee_mobile/core/platform/postdee_screen_awake.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/uploader/channel_trim.dart';
 import 'package:postdee_mobile/features/uploader/clip_crop_screen.dart';
@@ -15,6 +17,7 @@ import 'package:postdee_mobile/features/uploader/clip_edit_export.dart';
 import 'package:postdee_mobile/features/uploader/clip_edit_project.dart';
 import 'package:postdee_mobile/features/uploader/clip_edit_style.dart';
 import 'package:postdee_mobile/features/uploader/clip_editor_screen.dart';
+import 'package:postdee_mobile/features/uploader/device_storage_full.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 // Reuses video_player's existing platform fake; no native player is started.
 // ignore: depend_on_referenced_packages
@@ -52,6 +55,7 @@ class _Harness {
     ..duration = const Duration(seconds: 60);
   ClipEditCrop? cropAnswer;
   PickedVideoFile? pickAnswer;
+  Object? pickError;
   Object? exportError;
   Completer<void>? exportGate;
   int picks = 0;
@@ -110,6 +114,8 @@ class _Harness {
                     pickVideo: canAdd
                         ? () async {
                             picks++;
+                            final error = pickError;
+                            if (error != null) throw error;
                             return pickAnswer;
                           }
                         : null,
@@ -591,6 +597,115 @@ void main() {
     await harness.tap('clip-editor-export-retry');
     expect(harness.exports, hasLength(2));
     expect(harness.results.single!.edited, isTrue);
+  });
+
+  group('screen stays on while the new file is made (launch audit B12)', () {
+    late List<bool> screenCalls;
+    setUp(() {
+      final setter = PostDeeScreenAwake.setter;
+      screenCalls = [];
+      PostDeeScreenAwake.resetHoldsForTest();
+      PostDeeScreenAwake.setter = (keepOn) async => screenCalls.add(keepOn);
+      addTearDown(() {
+        PostDeeScreenAwake.setter = setter;
+        PostDeeScreenAwake.resetHoldsForTest();
+      });
+    });
+
+    Future<_Harness> splitClip(WidgetTester tester,
+        {Object? exportError, Completer<void>? gate}) async {
+      final harness = _Harness(tester)
+        ..exportError = exportError
+        ..exportGate = gate;
+      await harness.open();
+      await harness.slide(-120);
+      await harness.tapPieceUnderLine();
+      await harness.tap('clip-editor-tool-split');
+      await tester.pump(const Duration(seconds: 2));
+      expect(PostDeeScreenAwake.activeHolds, 0);
+      return harness;
+    }
+
+    testWidgets('held during the export and released when it is done',
+        (tester) async {
+      final gate = Completer<void>();
+      final harness = await splitClip(tester, gate: gate);
+      await tester.tap(harness.key('clip-editor-done'));
+      await tester.pump();
+      expect(find.text('กำลังเตรียมคลิป 50%'), findsOneWidget);
+      expect(PostDeeScreenAwake.activeHolds, 1);
+      expect(screenCalls, [true]);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(harness.results.single!.edited, isTrue);
+      expect(PostDeeScreenAwake.activeHolds, 0);
+      expect(screenCalls, [true, false]);
+    });
+
+    testWidgets('released after a failure and after a retry', (tester) async {
+      final harness = await splitClip(tester,
+          exportError: const ClipEditExportException('failed'));
+      await harness.tap('clip-editor-done');
+      expect(harness.key('clip-editor-export-failed'), findsOneWidget);
+      expect(PostDeeScreenAwake.activeHolds, 0);
+
+      harness.exportError = null;
+      await harness.tap('clip-editor-export-retry');
+      expect(harness.results.single!.edited, isTrue);
+      expect(PostDeeScreenAwake.activeHolds, 0);
+      expect(screenCalls, [true, false, true, false]);
+    });
+
+    testWidgets('released after a cancel', (tester) async {
+      final gate = Completer<void>();
+      final harness = await splitClip(tester, gate: gate);
+      await tester.tap(harness.key('clip-editor-done'));
+      await tester.pump();
+      expect(PostDeeScreenAwake.activeHolds, 1);
+      await tester.tap(harness.key('clip-editor-export-cancel'));
+      await tester.pump();
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(harness.results, isEmpty);
+      expect(PostDeeScreenAwake.activeHolds, 0);
+    });
+  });
+
+  testWidgets('a full phone asks to free space instead of trying again',
+      (tester) async {
+    // Launch audit B11.
+    final harness = _Harness(tester);
+    harness.exportError = const ClipEditExportException(
+        deviceStorageFullMessage,
+        isStorageFull: true);
+    await harness.open();
+    await harness.slide(-120);
+    await harness.tapPieceUnderLine();
+    await harness.tap('clip-editor-tool-split');
+    await tester.pump(const Duration(seconds: 2));
+
+    await harness.tap('clip-editor-done');
+    expect(harness.key('clip-editor-export-failed'), findsOneWidget);
+    expect(find.text(deviceStorageFullMessage), findsOneWidget);
+    expect(find.text('เตรียมคลิปไม่สำเร็จ กรุณาลองใหม่'), findsNothing);
+
+    // A later failure of another kind goes back to the plain message.
+    harness.exportError = const ClipEditExportException('failed');
+    await harness.tap('clip-editor-export-retry');
+    expect(find.text(deviceStorageFullMessage), findsNothing);
+    expect(find.text('เตรียมคลิปไม่สำเร็จ กรุณาลองใหม่'), findsOneWidget);
+  });
+
+  testWidgets('adding a clip on a full phone says the phone is full',
+      (tester) async {
+    final harness = _Harness(tester)
+      ..pickError = PlatformException(code: clipPickerNoSpaceCode);
+    await harness.open();
+    await harness.tap('clip-editor-tool-add');
+    expect(harness.picks, 1);
+    expect(find.text(deviceStorageFullMessage), findsOneWidget);
+    expect(find.text('เพิ่มคลิปไม่สำเร็จ ลองเลือกคลิปอื่น'), findsNothing);
   });
 
   testWidgets('an export can be cancelled', (tester) async {

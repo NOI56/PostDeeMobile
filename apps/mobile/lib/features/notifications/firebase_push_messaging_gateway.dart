@@ -6,6 +6,7 @@ import '../../core/auth/auth_session.dart';
 import '../../core/auth/firebase_bootstrap.dart';
 import '../../core/config/app_config.dart';
 import '../shared/postdee_sounds.dart';
+import 'notification_permission_state.dart';
 import 'push_messaging_gateway.dart';
 import 'push_notification.dart';
 
@@ -99,6 +100,7 @@ class FirebasePushMessagingGateway
     void Function(PushNotificationMessage message)? onForegroundPostResult,
     void Function()? playSuccessSound,
     void Function()? playFailureSound,
+    PostDeeNotificationPermission? permission,
     Duration operationTimeout = const Duration(seconds: 5),
     Duration initializeTimeout = const Duration(seconds: 10),
     Duration permissionPromptTimeout = const Duration(minutes: 2),
@@ -120,6 +122,7 @@ class FirebasePushMessagingGateway
         _onForegroundPostResult = onForegroundPostResult,
         _playSuccessSound = playSuccessSound ?? PostDeeSounds.success,
         _playFailureSound = playFailureSound ?? PostDeeSounds.failure,
+        _permission = permission ?? PostDeeNotificationPermission.instance,
         _operationTimeout = operationTimeout,
         _initializeTimeout = initializeTimeout,
         _permissionPromptTimeout = permissionPromptTimeout,
@@ -147,6 +150,9 @@ class FirebasePushMessagingGateway
   final void Function(PushNotificationMessage message)? _onForegroundPostResult;
   final void Function() _playSuccessSound;
   final void Function() _playFailureSound;
+
+  /// Where the Notifications screen reads whether notifications are blocked.
+  final PostDeeNotificationPermission _permission;
   final Duration _operationTimeout;
   final Duration _initializeTimeout;
   final Duration _permissionPromptTimeout;
@@ -190,8 +196,16 @@ class FirebasePushMessagingGateway
       // Recheck permission on an explicit bell tap, including a previously
       // denied permission that the user later enabled in system settings.
       work.stop();
-      final granted =
-          await _client.requestPermission().timeout(_permissionPromptTimeout);
+      // The Notifications screen keeps its "blocked" card hidden while the
+      // prompt is open, and shows it if the member says no.
+      bool? granted;
+      _permission.promptStarted();
+      try {
+        granted =
+            await _client.requestPermission().timeout(_permissionPromptTimeout);
+      } finally {
+        _permission.promptFinished(granted);
+      }
       work.start();
       if (_disposed || !binding.isCurrent) return;
       _permissionGranted = granted;
@@ -218,6 +232,8 @@ class FirebasePushMessagingGateway
     _openedSubscription = _client.onMessageOpenedApp.listen(
       (message) => _handleMessage(message, opened: true),
     );
+    _permission.attach(
+        read: _readPermission, onAllowedOnRecheck: _handleAllowedOnRecheck);
     _tokenSubscription = _client.onTokenRefresh.listen((_) {
       // A refresh event may have been queued before a logout or rotation. Read
       // the SDK's current token rather than trusting that event's old value.
@@ -228,6 +244,7 @@ class FirebasePushMessagingGateway
     try {
       _permissionGranted =
           await _client.hasPermission().timeout(_operationTimeout);
+      _permission.report(_permissionGranted);
       final initial =
           await _client.getInitialMessage().timeout(_operationTimeout);
       if (!_disposed && initial != null) {
@@ -238,6 +255,17 @@ class FirebasePushMessagingGateway
       // Push is optional; unavailable platform services do not block the shell.
     }
     await _scheduleSync();
+  }
+
+  Future<bool> _readPermission() =>
+      _client.hasPermission().timeout(_operationTimeout);
+
+  /// The member turned notifications on in Settings and came back: register
+  /// this device now instead of waiting for the next bell tap.
+  void _handleAllowedOnRecheck() {
+    if (_disposed || _permissionGranted) return;
+    _permissionGranted = true;
+    unawaited(_scheduleSync());
   }
 
   void _handleSessionChanged() {
@@ -485,6 +513,7 @@ class FirebasePushMessagingGateway
     _disposed = true;
     _center.clear();
     _sessionStore.removeListener(_handleSessionChanged);
+    _permission.detach(_readPermission);
     await _foregroundSubscription?.cancel();
     await _openedSubscription?.cancel();
     await _tokenSubscription?.cancel();

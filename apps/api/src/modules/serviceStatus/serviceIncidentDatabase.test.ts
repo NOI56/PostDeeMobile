@@ -61,6 +61,18 @@ describe.skipIf(!databaseUrl)('service incidents in PostgreSQL', () => {
     expect(resolved).toMatchObject({ version: 3, resolvedAt: time.toISOString(), platforms: ['TIKTOK', 'FACEBOOK_REELS'] });
     await expect(store.update({ id: created.id, actorId: 'owner-a', expectedVersion: 3, draft })).rejects.toThrow('ADMIN_INCIDENT_RESOLVED');
   });
+  it('stores the optional English version, clears it on an update without it, and refuses half of it', async () => {
+    await resolveAll();
+    const english = { ...draft, titleEn: 'TikTok posts are slow', messageEn: 'We are checking.' };
+    const created = await store.create({ id: id(), actorId: 'fixture-owner', draft: english });
+    expect(created).toMatchObject({ titleEn: 'TikTok posts are slow', messageEn: 'We are checking.' });
+    expect(await store.create({ id: created.id, actorId: 'fixture-owner', draft: english })).toEqual(created);
+    const cleared = await store.update({ id: created.id, actorId: 'fixture-owner', expectedVersion: 1, draft });
+    expect(cleared).toMatchObject({ version: 2, titleEn: null, messageEn: null });
+    await expect(prisma.serviceIncident.create({ data: { ...draft, titleEn: 'Title only', id: id(), version: 1,
+      createdBy: 'fixture-owner', updatedBy: 'fixture-owner', startedAt: time, updatedAt: time } })).rejects.toThrow();
+    await resolveAll();
+  });
   it('enforces stage and resolution consistency in the database', async () => {
     await expect(prisma.serviceIncident.create({ data: { ...draft, id: id(), stage: 'RESOLVED', version: 1,
       createdBy: 'fixture-owner', updatedBy: 'fixture-owner', startedAt: time, updatedAt: time } })).rejects.toThrow();

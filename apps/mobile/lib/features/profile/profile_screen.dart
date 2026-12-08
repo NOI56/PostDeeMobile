@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/auth/auth_session.dart';
+import '../../core/config/app_config.dart';
 import '../../core/layout/postdee_layout.dart';
 import '../../core/localization/language_controller.dart';
 import '../../core/localization/postdee_localizations.dart';
@@ -18,6 +19,12 @@ import '../auth/phone_verification_screen.dart';
 import '../auth/phone_verification_service.dart' show BoundPhoneAuthOperation;
 import '../billing/free_welcome_copy.dart';
 import '../billing/paywall_screen.dart';
+import '../billing/store_subscription_service.dart'
+    show
+        StorePlanRenewal,
+        StorePlanRenewalKind,
+        StorePlanRenewalLoading,
+        StoreSubscriptionSessionCache;
 import '../captions/ai_caption_consent.dart';
 import '../legal/help_screen.dart';
 import '../legal/japan_seller_notice.dart';
@@ -47,6 +54,7 @@ import 'profile_draft_store.dart';
 import 'profile_ui_motion.dart';
 
 part 'profile_free_welcome.dart';
+part 'profile_plan_renewal.dart';
 part 'profile_web_layout.dart';
 
 /// Gap between the "Profile saved" toast and the tab bar below it.
@@ -84,6 +92,7 @@ class ProfileScreen extends StatefulWidget {
     this.accountDeletionReauthenticator,
     this.readVerifiedPhoneNumber,
     this.readAppVersion,
+    this.loadPlanRenewal,
     super.key,
   });
 
@@ -139,6 +148,11 @@ class ProfileScreen extends StatefulWidget {
   /// to the device's own record. Tests pass their own.
   final Future<InstalledAppVersion?> Function()? readAppVersion;
 
+  /// The store's next date for the bought plan (renews, ends, trial ends or
+  /// a failed payment) on the plan card; defaults to this phone's store
+  /// where plans are bought through it. Tests pass their own.
+  final Future<StorePlanRenewal?> Function()? loadPlanRenewal;
+
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
@@ -176,6 +190,9 @@ class _ProfileScreenState extends State<ProfileScreen>
   SubscriptionStatusResult? _subscription;
   var _isSubscriptionLoading = true;
   Object? _subscriptionLoadError;
+  // The store's next date for the bought plan; null while unknown.
+  StorePlanRenewal? _planRenewal;
+  var _planRenewalLoadGeneration = 0;
   ProfileDraft? _profileDraft;
   var _connectedCountLoadGeneration = 0;
   var _subscriptionLoadGeneration = 0;
@@ -301,11 +318,13 @@ class _ProfileScreenState extends State<ProfileScreen>
       _profileDraftLoadGeneration += 1;
       _connectedCountLoadGeneration += 1;
       _subscriptionLoadGeneration += 1;
+      _planRenewalLoadGeneration += 1;
       _aiCaptionConsentLoadGeneration += 1;
       _aiQuotaLoadGeneration += 1;
       setState(() {
         _profileDraft = null;
         _subscription = null;
+        _planRenewal = null;
         _connectedCount = null;
         _isEmailActionBusy = false;
         _aiCaptionConsent = null;
@@ -574,6 +593,7 @@ class _ProfileScreenState extends State<ProfileScreen>
         _isSubscriptionLoading = false;
         _subscriptionLoadError = null;
       });
+      unawaited(_loadPlanRenewal(subscription));
       if (widget.webLayout && subscription.canUseAiCaptions) {
         unawaited(_loadAiCaptionQuota());
       }
@@ -590,6 +610,36 @@ class _ProfileScreenState extends State<ProfileScreen>
         _subscriptionLoadError = error;
       });
     }
+  }
+
+  /// Reads the store's next date for [subscription]'s plan (launch audit
+  /// 2026-12-08, B7). Only a plan bought in the store has one: a plan given
+  /// on top of it (an admin trial) shows another plan, so it shows no date.
+  /// A failure only leaves the date line out.
+  Future<void> _loadPlanRenewal(SubscriptionStatusResult subscription) async {
+    final generation = ++_planRenewalLoadGeneration;
+    final plan = subscription.plan.toUpperCase();
+    final bought =
+        (subscription.purchasedPlan ?? subscription.plan).toUpperCase();
+    final hasStoreDates = subscription.isPaid &&
+        subscription.status.toUpperCase() == 'ACTIVE' &&
+        bought == plan;
+    final loader = !hasStoreDates
+        ? null
+        : widget.loadPlanRenewal ??
+            (PostDeeLayout.canBuyPlans && AppConfig.enableRevenueCatBilling
+                ? StoreSubscriptionSessionCache.instance.service.loadPlanRenewal
+                : null);
+    StorePlanRenewal? renewal;
+    if (loader != null) {
+      try {
+        renewal = await loader();
+      } catch (_) {
+        renewal = null;
+      }
+    }
+    if (!mounted || generation != _planRenewalLoadGeneration) return;
+    if (renewal != _planRenewal) setState(() => _planRenewal = renewal);
   }
 
   /// Reads the AI credit balance for the website's plan card. A failure
@@ -1000,6 +1050,9 @@ class _ProfileScreenState extends State<ProfileScreen>
                       key: ValueKey(
                           'profile-plan-${_currentTierId ?? 'unknown'}'),
                       subscription: _subscription!,
+                      renewal: _planRenewal,
+                      onFixPayment: widget.onManageSubscription ??
+                          _openSubscriptionManagement,
                     ),
                   const SizedBox(height: 10),
                   _ProfileMenuCard(
@@ -1635,9 +1688,20 @@ String _profilePlanStatus(
     };
 
 class _CurrentPlanCard extends StatefulWidget {
-  const _CurrentPlanCard({required this.subscription, super.key});
+  const _CurrentPlanCard({
+    required this.subscription,
+    this.renewal,
+    this.onFixPayment,
+    super.key,
+  });
 
   final SubscriptionStatusResult subscription;
+
+  /// The store's next date for the plan, or null when unknown.
+  final StorePlanRenewal? renewal;
+
+  /// Opens the store's subscription page for a failed payment.
+  final Future<void> Function()? onFixPayment;
 
   @override
   State<_CurrentPlanCard> createState() => _CurrentPlanCardState();
@@ -1784,6 +1848,12 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
                       ),
                   ],
                 ),
+                // When the plan renews or ends, or a failed payment (B7).
+                if (widget.renewal case final renewal?) ...[
+                  const SizedBox(height: 6),
+                  _ProfilePlanRenewalLine(
+                      renewal: renewal, onFixPayment: widget.onFixPayment),
+                ],
                 if (phoneGate) ...[
                   const SizedBox(height: 8),
                   PostDeeBalancedWrap(child: Text(

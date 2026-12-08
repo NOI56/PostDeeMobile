@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'clip_edit_media3.dart';
 import 'clip_edit_project.dart';
 import 'clip_segmenter.dart';
+import 'device_storage_full.dart';
 import 'fast_clip_segmenter.dart';
 import 'media3_render_check.dart';
 import 'publish_video_plan.dart';
@@ -83,12 +84,16 @@ class ClipEditExportResult {
 }
 
 class ClipEditExportException implements Exception {
-  const ClipEditExportException(this.message, {this.isCancelled = false});
+  const ClipEditExportException(this.message,
+      {this.isCancelled = false, this.isStorageFull = false});
 
   final String message;
 
   /// Stopped by [ClipEditExportRequest.isCancelled], not by a failure.
   final bool isCancelled;
+
+  /// The phone ran out of space while making the file (launch audit B11).
+  final bool isStorageFull;
 
   @override
   String toString() => message;
@@ -99,6 +104,8 @@ typedef ClipEditExporter = Future<ClipEditExportResult> Function(
 
 const _failed =
     ClipEditExportException('เตรียมคลิปที่ตัดต่อไม่สำเร็จ กรุณาลองใหม่');
+const _storageFull =
+    ClipEditExportException(deviceStorageFullMessage, isStorageFull: true);
 const _cancelled =
     ClipEditExportException('หยุดเตรียมคลิปแล้ว', isCancelled: true);
 
@@ -489,9 +496,9 @@ class FfmpegClipEditExporter {
       return await _render(request, progress);
     } on ClipEditExportException {
       rethrow;
-    } catch (_) {
+    } catch (error) {
       // Callers only ever see this exporter's own error.
-      throw _failed;
+      throw isDeviceStorageFull(error) ? _storageFull : _failed;
     }
   }
 

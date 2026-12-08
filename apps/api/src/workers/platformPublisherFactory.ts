@@ -11,7 +11,7 @@ import {
 import { readSocialAccountSetLimit } from '../modules/subscriptions/subscriptionEntitlements.js';
 import type { ReadOwnerPlan } from './scheduledPublishPlan.js';
 import type { ReadOwnerSocialAccountSetLimit } from '../modules/subscriptions/socialAccountSetLimit.js';
-import type { VideoStorage } from '../modules/storage/videoStorage.js';
+import type { DownloadAccessOptions, VideoStorage } from '../modules/storage/videoStorage.js';
 import { createPostPeerTikTokClient } from '../modules/socialConnections/postPeerTikTokClient.js';
 import { createPostPeerPublisher } from './postPeerPublisher.js';
 import {
@@ -20,11 +20,12 @@ import {
   createMockPlatformPublisher
 } from './publishWorker.js';
 
-// Signed download URLs (valid at least an hour) for the provider to fetch
-// the media. Shared by PostPeer and PostProxy publishing.
+// Signed download URLs (valid at least an hour, longer when `options` asks)
+// for the provider to fetch the media. Shared by PostPeer and PostProxy
+// publishing.
 export const createSignedVideoUrlResolver =
-  (videoStorage: VideoStorage) => async (videoS3Key: string) => {
-    const access = await videoStorage.createDownloadAccess(videoS3Key);
+  (videoStorage: VideoStorage) => async (videoS3Key: string, options?: DownloadAccessOptions) => {
+    const access = await videoStorage.createDownloadAccess(videoS3Key, options);
 
     if (access.accessType !== 'signed-url' || !access.downloadUrl) {
       throw new Error('Signed video download access is required for social publishing');

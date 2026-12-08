@@ -12,11 +12,15 @@ ServiceIncidentResult _incident({
   String id = 'incident-1',
   String stage = 'IDENTIFIED',
   List<String> platforms = const ['TIKTOK'],
+  String? titleEn,
+  String? messageEn,
 }) =>
     ServiceIncidentResult(
       id: id,
       title: 'TikTok ส่งคลิปช้ากว่าปกติ',
       message: 'โพสต์ที่ตั้งเวลาไว้จะส่งต่ออัตโนมัติ ไม่ต้องส่งซ้ำ',
+      titleEn: titleEn,
+      messageEn: messageEn,
       platforms: platforms,
       stage: stage,
       updatedAt: DateTime(2026, 10, 28, 14, 5),
@@ -145,6 +149,59 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Fixed · monitoring'), findsOneWidget);
       expect(find.text('Whole app · updated 28 Oct · 14:05'), findsOneWidget);
+    });
+
+    // Notices can carry an English version (2026-12-08): a Thai app shows the
+    // text as written, every other language the English one when it exists.
+    for (final (languageCode, showsEnglish) in [
+      ('th', false),
+      ('en', true),
+      ('vi', true),
+      ('tl', true),
+      ('ja', true),
+    ]) {
+      testWidgets('picks the notice text for a $languageCode app',
+          (tester) async {
+        await tester.pumpWidget(_app(
+          HomeServiceStatusBanner(
+            isActive: true,
+            now: () => DateTime(2026, 10, 28, 15),
+            loadStatus: () async => [
+              _incident(
+                titleEn: 'TikTok posts are slower than usual',
+                messageEn: 'Scheduled posts will still go out. No need to resend.',
+              ),
+            ],
+          ),
+          locale: Locale(languageCode),
+        ));
+        await tester.pumpAndSettle();
+        expect(find.text('TikTok posts are slower than usual'),
+            showsEnglish ? findsOneWidget : findsNothing);
+        expect(
+            find.text('Scheduled posts will still go out. No need to resend.'),
+            showsEnglish ? findsOneWidget : findsNothing);
+        expect(find.text('TikTok ส่งคลิปช้ากว่าปกติ'),
+            showsEnglish ? findsNothing : findsOneWidget);
+        expect(find.text('โพสต์ที่ตั้งเวลาไว้จะส่งต่ออัตโนมัติ ไม่ต้องส่งซ้ำ'),
+            showsEnglish ? findsNothing : findsOneWidget);
+      });
+    }
+
+    testWidgets('keeps the text as written when a notice has no English',
+        (tester) async {
+      await tester.pumpWidget(_app(
+        HomeServiceStatusBanner(
+          isActive: true,
+          now: () => DateTime(2026, 10, 28, 15),
+          loadStatus: () async => [_incident()],
+        ),
+        locale: const Locale('en'),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('TikTok ส่งคลิปช้ากว่าปกติ'), findsOneWidget);
+      expect(find.text('โพสต์ที่ตั้งเวลาไว้จะส่งต่ออัตโนมัติ ไม่ต้องส่งซ้ำ'),
+          findsOneWidget);
     });
   });
 }

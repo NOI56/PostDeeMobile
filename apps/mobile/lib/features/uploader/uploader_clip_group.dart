@@ -249,6 +249,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
                       authHeaders:
                           PostDeeApiAuthHeaders(sessionBinding: session))
                   .loadCurrentSubscription,
+          onOpenPlans: _openPaywallForPlanLockedChannel,
           onSaveGroup: saveGroup,
           onSaveCaption: saveCaption,
           onReloadGroup: reload,

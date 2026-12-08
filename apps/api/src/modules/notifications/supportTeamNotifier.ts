@@ -83,6 +83,134 @@ export const createPublishingPausedTeamNotifier = ({
   };
 };
 
+/** Why the in-process publisher refuses posts (workers/providerRefusalAlerts.ts). */
+export type PublisherRefusingReason = 'NO_CREDITS' | 'UNAUTHORIZED' | 'UNAVAILABLE' | 'RATE_LIMITED';
+/** FREE_PLAN: it sends only the free plan's posts; ALL: every member's (after a rollback). */
+export type PublisherRefusingScope = 'FREE_PLAN' | 'ALL';
+
+type PublisherRefusingCopy = {
+  title: Record<PublisherRefusingScope, string>;
+  reason: Record<PublisherRefusingReason, (minutes: string) => string>;
+  waiting: string;
+  separator: string;
+};
+
+// Plain words for the team: what the posting service answers and what
+// happens to the waiting posts. Posting is named by plan, never by the
+// publishing service behind it.
+const publisherRefusingCopy: Record<AppLanguage, PublisherRefusingCopy> = {
+  en: {
+    title: { FREE_PLAN: 'Free plan posts cannot be sent', ALL: 'PostDee posts cannot be sent' },
+    reason: {
+      NO_CREDITS: () => 'The posting service is out of credits.',
+      UNAUTHORIZED: () => 'The posting service refused PostDee\'s key.',
+      UNAVAILABLE: m => `The posting service has been down for ${m} minutes.`,
+      RATE_LIMITED: m => `The posting service has been limiting requests for ${m} minutes.`
+    },
+    waiting: 'Waiting posts are tried again and fail 24 hours after their time.', separator: ' '
+  },
+  th: {
+    title: { FREE_PLAN: 'แพ็กเกจฟรีส่งโพสต์ไม่ได้', ALL: 'PostDee ส่งโพสต์ไม่ได้' },
+    reason: {
+      NO_CREDITS: () => 'เครดิตของระบบส่งโพสต์หมด',
+      UNAUTHORIZED: () => 'ระบบส่งโพสต์ไม่รับคีย์ของ PostDee',
+      UNAVAILABLE: m => `ระบบส่งโพสต์ใช้งานไม่ได้มา ${m} นาทีแล้ว`,
+      RATE_LIMITED: m => `ระบบส่งโพสต์จำกัดคำขอมา ${m} นาทีแล้ว`
+    },
+    waiting: 'โพสต์ที่รออยู่จะลองส่งใหม่ และจะล้มเมื่อเลยเวลาโพสต์ 24 ชั่วโมง', separator: ' '
+  },
+  vi: {
+    title: { FREE_PLAN: 'Gói miễn phí không gửi được bài', ALL: 'PostDee không gửi được bài' },
+    reason: {
+      NO_CREDITS: () => 'Dịch vụ đăng bài đã hết tín dụng.',
+      UNAUTHORIZED: () => 'Dịch vụ đăng bài từ chối khóa của PostDee.',
+      UNAVAILABLE: m => `Dịch vụ đăng bài đã ngừng hoạt động ${m} phút.`,
+      RATE_LIMITED: m => `Dịch vụ đăng bài đã giới hạn yêu cầu trong ${m} phút.`
+    },
+    waiting: 'Bài đang chờ sẽ được thử lại và thất bại sau 24 giờ kể từ giờ đăng.', separator: ' '
+  },
+  tl: {
+    title: { FREE_PLAN: 'Hindi maipadala ang mga post ng libreng plan', ALL: 'Hindi maipadala ang mga post ng PostDee' },
+    reason: {
+      NO_CREDITS: () => 'Ubos na ang credits ng posting service.',
+      UNAUTHORIZED: () => 'Tinanggihan ng posting service ang key ng PostDee.',
+      UNAVAILABLE: m => `${m} minuto nang hindi gumagana ang posting service.`,
+      RATE_LIMITED: m => `${m} minuto nang nililimitahan ng posting service ang mga request.`
+    },
+    waiting: 'Susubukan ulit ang mga naghihintay na post, at papalya ang mga ito 24 oras pagkalipas ng oras nila.',
+    separator: ' '
+  },
+  ja: {
+    title: { FREE_PLAN: '無料プランの投稿を送信できません', ALL: 'PostDeeの投稿を送信できません' },
+    reason: {
+      NO_CREDITS: () => '投稿サービスのクレジットがなくなりました。',
+      UNAUTHORIZED: () => '投稿サービスがPostDeeのキーを拒否しました。',
+      UNAVAILABLE: m => `投稿サービスが${m}分間利用できません。`,
+      RATE_LIMITED: m => `投稿サービスが${m}分間リクエストを制限しています。`
+    },
+    waiting: '待機中の投稿は再試行され、予定時刻の24時間後に失敗になります。', separator: ''
+  },
+  es: {
+    title: { FREE_PLAN: 'No se pueden enviar las publicaciones del plan gratuito', ALL: 'No se pueden enviar las publicaciones de PostDee' },
+    reason: {
+      NO_CREDITS: () => 'El servicio de publicación se quedó sin créditos.',
+      UNAUTHORIZED: () => 'El servicio de publicación rechazó la clave de PostDee.',
+      UNAVAILABLE: m => `El servicio de publicación lleva ${m} minutos sin funcionar.`,
+      RATE_LIMITED: m => `El servicio de publicación lleva ${m} minutos limitando las solicitudes.`
+    },
+    waiting: 'Las publicaciones en espera se reintentan y fallan 24 horas después de su hora.', separator: ' '
+  },
+  pt: {
+    title: { FREE_PLAN: 'Os posts do plano gratuito não podem ser enviados', ALL: 'Os posts da PostDee não podem ser enviados' },
+    reason: {
+      NO_CREDITS: () => 'O serviço de publicação ficou sem créditos.',
+      UNAUTHORIZED: () => 'O serviço de publicação recusou a chave da PostDee.',
+      UNAVAILABLE: m => `O serviço de publicação está fora do ar há ${m} minutos.`,
+      RATE_LIMITED: m => `O serviço de publicação está limitando as solicitações há ${m} minutos.`
+    },
+    waiting: 'Os posts em espera são tentados de novo e falham 24 horas depois do horário.', separator: ' '
+  }
+};
+
+export const publisherRefusingMessage = (
+  language: AppLanguage,
+  { reason, refusingForMinutes, scope }: { reason: PublisherRefusingReason; refusingForMinutes: number; scope: PublisherRefusingScope }
+) => {
+  const copy = publisherRefusingCopy[language];
+  const minutes = new Intl.NumberFormat(numberLocales[language]).format(Math.max(0, Math.floor(refusingForMinutes)));
+  return { title: copy.title[scope], body: `${copy.reason[reason](minutes)}${copy.separator}${copy.waiting}` };
+};
+
+/**
+ * Tells allowlisted administrators that the in-process publisher (the free
+ * plan's posting service) refuses posts, and why: used-up credits, a refused
+ * key, or a service down or rate limiting for a while. The scheduler decides
+ * when (providerRefusalAlerts.ts: at most once an hour per reason, never for
+ * one post's own problem); this only sends. No member or post appears; best
+ * effort. Same push type as the PostProxy pause alert.
+ */
+export const createPublisherRefusingTeamNotifier = ({
+  deviceTokenStore,
+  adminUserIds,
+  scope,
+  pushSender = createMockPushSender()
+}: {
+  deviceTokenStore: DeviceTokenStore;
+  adminUserIds: string[];
+  scope: PublisherRefusingScope;
+  pushSender?: PushSender;
+}) => async ({ reason, refusingForMinutes }: { reason: PublisherRefusingReason; refusingForMinutes: number }) => {
+  await Promise.allSettled([...new Set(adminUserIds)].map(async userId => {
+    await sendLocalizedPush({
+      userId,
+      deviceTokenStore,
+      pushSender,
+      messageForLanguage: language => publisherRefusingMessage(language, { reason, refusingForMinutes, scope }),
+      data: { userId, type: 'team_publishing_paused', reason, publisher: scope }
+    });
+  }));
+};
+
 /** One capacity check that crossed a level (capacity/capacityReport.ts). */
 export type CapacityAlertPush = Pick<CapacityCheck,
   'id' | 'kind' | 'platform' | 'provider' | 'plan' | 'value' | 'attempts' | 'watchAt' | 'problemAt'> & { level: 'WATCH' | 'PROBLEM' };

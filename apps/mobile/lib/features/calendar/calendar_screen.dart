@@ -825,16 +825,21 @@ class _CalendarScreenState extends State<CalendarScreen>
       return () => _showPostActions(post);
     }
 
-    if (_canOpenPostDetail(post)) {
-      if (widget.onOpenCalendarPostDetail != null) {
-        return () => widget.onOpenCalendarPostDetail!(post);
-      }
-      final scheduledPost = post.toScheduledPost();
-      if (scheduledPost != null && widget.onOpenPostDetail != null) {
-        return () => widget.onOpenPostDetail!(scheduledPost);
-      }
-    }
+    if (_canOpenPostDetail(post)) return _detailOpener(post);
 
+    return null;
+  }
+
+  /// Opens [post]'s details through the host, or null when the host offers
+  /// no details page.
+  VoidCallback? _detailOpener(CalendarPostResult post) {
+    final openCalendarPost = widget.onOpenCalendarPostDetail;
+    if (openCalendarPost != null) return () => openCalendarPost(post);
+    final openScheduledPost = widget.onOpenPostDetail;
+    final scheduledPost = post.toScheduledPost();
+    if (scheduledPost != null && openScheduledPost != null) {
+      return () => openScheduledPost(scheduledPost);
+    }
     return null;
   }
 
@@ -863,6 +868,9 @@ class _CalendarScreenState extends State<CalendarScreen>
     final owner = PostDeeAuthSessionStore.instance.session.stableUserId;
     final canReschedule = _canReschedule(post);
     final canCancel = _canCancel(post);
+    // Post details show the clip and caption, edit the caption and post now
+    // (launch audit 2026-12-08, B13); the time and cancel stay here.
+    final openDetail = _detailOpener(post);
 
     await showPostDeeSheet<void>(
       context: context,
@@ -872,6 +880,19 @@ class _CalendarScreenState extends State<CalendarScreen>
           key: const ValueKey('calendar-post-actions-sheet'),
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (openDetail != null)
+              PostDeePressFeedback(child: ListTile(
+                key: const ValueKey('calendar-action-details'),
+                leading: Icon(Icons.article_outlined,
+                    color: AppTheme.accentCyanInk),
+                title: PostDeeBalancedWrap(child: Text(_calendarText(
+                    context, 'ดูรายละเอียดโพสต์', 'View post details'))),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  if (!_loadStillOwned(generation, owner)) return;
+                  openDetail();
+                },
+              )),
             PostDeePressFeedback(child: ListTile(
               key: const ValueKey('calendar-action-reschedule'),
               enabled: canReschedule,

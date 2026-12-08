@@ -453,6 +453,9 @@ class _ProfileWebLayoutState extends State<_ProfileWebLayout> {
           onRetryAiQuota: s._loadAiCaptionQuota,
           sideBySide:
               constraints.maxWidth >= _webAccountPlanColumnsMinWidth,
+          renewal: s._planRenewal,
+          onFixPayment:
+              s.widget.onManageSubscription ?? s._openSubscriptionManagement,
         ),
       );
     }
@@ -1102,9 +1105,16 @@ class _WebPlanColumns extends StatelessWidget {
     required this.aiQuotaFailed,
     required this.onRetryAiQuota,
     required this.sideBySide,
+    this.renewal,
+    this.onFixPayment,
   });
 
   final SubscriptionStatusResult subscription;
+
+  /// The plan's next date, as on the phone's plan card. The website has no
+  /// store of its own, so this stays null until the server reports it.
+  final StorePlanRenewal? renewal;
+  final Future<void> Function()? onFixPayment;
   final CaptionQuotaResult? aiQuota;
   final bool aiQuotaLoading;
   final bool aiQuotaFailed;
@@ -1188,6 +1198,10 @@ class _WebPlanColumns extends StatelessWidget {
               ),
           ],
         ),
+        if (renewal case final renewal?) ...[
+          const SizedBox(height: AppTheme.spaceXs),
+          _ProfilePlanRenewalLine(renewal: renewal, onFixPayment: onFixPayment),
+        ],
         const SizedBox(height: AppTheme.spaceXs),
         PostDeeBalancedWrap(child: Text(
           keepWordsTogether(_profileText(context, 'จัดการแพ็กเกจในแอปมือถือ',

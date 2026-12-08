@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../core/auth/auth_session.dart';
+import '../../core/platform/postdee_screen_awake.dart';
 import '../../core/theme/app_theme.dart';
 import '../calendar/calendar_legacy_cover_frame.dart';
 import '../shared/postdee_line_breaks.dart';
@@ -22,6 +23,7 @@ import 'clip_edit_seek.dart';
 import 'clip_edit_stage.dart';
 import 'clip_edit_style.dart';
 import 'clip_editor_part.dart';
+import 'device_storage_full.dart';
 import 'video_picker_service.dart';
 import 'video_trim_localizations.dart';
 import 'video_trim_screen.dart' show VideoTrimFrameSource;
@@ -269,6 +271,9 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
   // result from an earlier export is ignored.
   bool _exporting = false;
   bool _exportFailed = false;
+
+  /// The failed export ran out of phone space (launch audit B11).
+  bool _exportStorageFull = false;
   double _exportProgress = 0;
   int _exportGeneration = 0;
 
@@ -859,11 +864,14 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     PickedVideoFile? video;
     try {
       video = await pick();
-    } catch (_) {
+    } catch (error) {
       video = null;
       if (mounted && _current) {
-        _showToast(clipEditText(context, 'เพิ่มคลิปไม่สำเร็จ ลองเลือกคลิปอื่น',
-            'Could not add the clip. Try another clip.'));
+        _showToast(isDeviceStorageFull(error)
+            ? clipEditText(context, deviceStorageFullMessage,
+                deviceStorageFullEnglishMessage)
+            : clipEditText(context, 'เพิ่มคลิปไม่สำเร็จ ลองเลือกคลิปอื่น',
+                'Could not add the clip. Try another clip.'));
       }
     }
     if (!mounted || !_current) return;
@@ -1089,9 +1097,13 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     setState(() {
       _exporting = true;
       _exportFailed = false;
+      _exportStorageFull = false;
       _exportProgress = 0;
     });
     final export = _request.exportClip ?? FfmpegClipEditExporter().call;
+    // Making the new file can take minutes. A screen that turns off sends
+    // the app to the background, where some phones stop the render (B12).
+    final screenHold = PostDeeScreenAwake.hold();
     try {
       final result = await export(ClipEditExportRequest(
         project: project,
@@ -1121,11 +1133,17 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
       if (stale() || !mounted) return;
       setState(() {
         _exportFailed = !error.isCancelled;
+        _exportStorageFull = error.isStorageFull;
         _exporting = _exportFailed;
       });
-    } catch (_) {
+    } catch (error) {
       if (stale() || !mounted) return;
-      setState(() => _exportFailed = true);
+      setState(() {
+        _exportFailed = true;
+        _exportStorageFull = isDeviceStorageFull(error);
+      });
+    } finally {
+      screenHold.release();
     }
   }
 
@@ -2144,8 +2162,13 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
                 children: [
                   if (_exportFailed) ...[
                     PostDeeBalancedWrap(child: Text(
-                      clipEditText(context, 'เตรียมคลิปไม่สำเร็จ กรุณาลองใหม่',
-                          'Could not prepare the clip. Please try again.'),
+                      _exportStorageFull
+                          ? clipEditText(context, deviceStorageFullMessage,
+                              deviceStorageFullEnglishMessage)
+                          : clipEditText(
+                              context,
+                              'เตรียมคลิปไม่สำเร็จ กรุณาลองใหม่',
+                              'Could not prepare the clip. Please try again.'),
                       key: const ValueKey('clip-editor-export-failed'),
                       textAlign: TextAlign.center,
                       style: AppTheme.bodyStrong

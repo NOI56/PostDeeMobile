@@ -8,7 +8,7 @@ const messages = { ADMIN_ACCESS_DENIED:'บัญชีนี้ยังไม�
   ACCOUNT_DELETION_UNAVAILABLE:'ระบบลบบัญชียังปิดอยู่บนเซิร์ฟเวอร์นี้ ยังไม่มีข้อมูลใดถูกลบ', ACCOUNT_DELETION_AUTHORIZATION_UNAVAILABLE:'บันทึกการยืนยันการลบไม่สำเร็จ ยังไม่มีข้อมูลใดถูกลบ ลองอีกครั้งด้วยคำขอเดิม', ACCOUNT_WRITE_DRAIN_FAILED:'บัญชีนี้มีงานที่ยังทำไม่เสร็จ รอสักครู่แล้วลองอีกครั้งด้วยคำขอเดิม', ACCOUNT_DELETION_NEEDS_REVIEW:'บัญชีนี้มีงานค้างนานเกิน 2 ชั่วโมง ยังไม่มีข้อมูลใดถูกลบ ให้ผู้พัฒนาตรวจงานค้างด้วยสคริปต์ owner-operations ก่อน แล้วลองอีกครั้งด้วยคำขอเดิม', ACCOUNT_UPLOADS_DRAINING:'มีวิดีโอกำลังอัปโหลดเสร็จ รอสักครู่แล้วลองอีกครั้งด้วยคำขอเดิม',
   ACCOUNT_MEDIA_CLEANUP_UNAVAILABLE:'ระบบลบวิดีโอยังไม่พร้อม ยังไม่มีข้อมูลใดถูกลบ', ACCOUNT_SOCIAL_CLEANUP_UNAVAILABLE:'ระบบถอดการเชื่อมต่อโซเชียลยังไม่พร้อม ยังไม่มีข้อมูลใดถูกลบ', ACCOUNT_SOCIAL_CLEANUP_FAILED:'ถอดการเชื่อมต่อโซเชียลยังไม่ครบ ข้อมูลบัญชียังอยู่ ลองอีกครั้งด้วยคำขอเดิม', ACCOUNT_PUBLISH_CLEANUP_FAILED:'ยกเลิกโพสต์ที่รอส่งยังไม่ครบ ลองอีกครั้งด้วยคำขอเดิม',
   ACCOUNT_MEDIA_CLEANUP_FAILED:'ลบวิดีโอยังไม่ครบ ลองอีกครั้งด้วยคำขอเดิม', ACCOUNT_IDENTITY_DELETE_FAILED:'ลบข้อมูลแล้ว แต่ยังลบการเข้าสู่ระบบไม่สำเร็จ ลองอีกครั้งด้วยคำขอเดิม', ACCOUNT_UPLOAD_STATE_CLEANUP_FAILED:'ลบเกือบเสร็จแล้ว ลองอีกครั้งด้วยคำขอเดิม',
-  ADMIN_INCIDENT_INVALID:'กรุณาใส่หัวข้อ 3–80 ตัวอักษร (บรรทัดเดียว) ข้อความถึงลูกค้า 3–500 ตัวอักษร และเลือกสถานะ', ADMIN_INCIDENT_LIMIT:'มีประกาศที่ยังเปิดอยู่ครบ 5 เรื่องแล้ว ปิดเรื่องที่แก้แล้วก่อนสร้างใหม่', ADMIN_INCIDENT_CHANGED:'ประกาศนี้ถูกแก้ไขโดยผู้ดูแลคนอื่นแล้ว ปิดหน้าต่างแล้วโหลดข้อมูลล่าสุดก่อน', ADMIN_INCIDENT_RESOLVED:'ประกาศนี้ปิดแล้ว หากปัญหากลับมาให้สร้างประกาศใหม่', ADMIN_INCIDENT_NOT_FOUND:'ไม่พบประกาศนี้แล้ว', ADMIN_INCIDENT_UNAVAILABLE:'ยังยืนยันการบันทึกประกาศไม่ได้ กดบันทึกอีกครั้ง ระบบจะไม่สร้างประกาศซ้ำ',
+  ADMIN_INCIDENT_INVALID:'กรุณาใส่หัวข้อ 3–80 ตัวอักษร (บรรทัดเดียว) ข้อความถึงลูกค้า 3–500 ตัวอักษร และเลือกสถานะ ภาษาอังกฤษให้ใส่ทั้งหัวข้อและข้อความ หรือเว้นว่างทั้งคู่', ADMIN_INCIDENT_LIMIT:'มีประกาศที่ยังเปิดอยู่ครบ 5 เรื่องแล้ว ปิดเรื่องที่แก้แล้วก่อนสร้างใหม่', ADMIN_INCIDENT_CHANGED:'ประกาศนี้ถูกแก้ไขโดยผู้ดูแลคนอื่นแล้ว ปิดหน้าต่างแล้วโหลดข้อมูลล่าสุดก่อน', ADMIN_INCIDENT_RESOLVED:'ประกาศนี้ปิดแล้ว หากปัญหากลับมาให้สร้างประกาศใหม่', ADMIN_INCIDENT_NOT_FOUND:'ไม่พบประกาศนี้แล้ว', ADMIN_INCIDENT_UNAVAILABLE:'ยังยืนยันการบันทึกประกาศไม่ได้ กดบันทึกอีกครั้ง ระบบจะไม่สร้างประกาศซ้ำ',
   ADMIN_SUPPORT_THREAD_NOT_FOUND:'ไม่พบแชทนี้แล้ว บัญชีอาจถูกลบ', ADMIN_SUPPORT_THREAD_CHANGED:'ลูกค้าส่งข้อความใหม่ระหว่างนั้น อ่านข้อความล่าสุดก่อนปิดเรื่อง', ADMIN_SUPPORT_UNAVAILABLE:'ยังส่งหรือโหลดแชทไม่ได้ กดส่งอีกครั้ง ระบบจะไม่ส่งซ้ำ', ADMIN_SUPPORT_MEMBER_DELETING:'บัญชีนี้กำลังถูกลบ ตอบแชทไม่ได้แล้ว', SUPPORT_MESSAGE_INVALID:'พิมพ์คำตอบ 1–1,000 ตัวอักษร', SUPPORT_MESSAGE_CONFLICT:'คำตอบนี้ถูกแก้หลังส่งไม่สำเร็จ กดส่งอีกครั้งเพื่อส่งเป็นข้อความใหม่', ADMIN_SUPPORT_BOT_UNCONFIGURED:'เซิร์ฟเวอร์ยังไม่ได้ตั้งค่า SUPPORT_BOT_PROVIDER และ OpenAI จึงเปิด Dot ไม่ได้' };
 const incidentPlatforms = ['TIKTOK','YOUTUBE_SHORTS','INSTAGRAM_REELS','FACEBOOK_REELS','THREADS'];
 const platformsText = list => list?.length ? list.map(translate).join(', ') : 'ทั้งแอป';
@@ -183,7 +183,7 @@ function table() {
    if(key==='lastPreview')return h('span',{class:'pre-line'},row.lastPreview);
    if(key==='supportAction')return button('เปิดแชท',()=>openChat(row.userId),row.status==='WAITING_TEAM'?'primary':'');
    if(view==='support'&&key==='status')return h('span',{},translate(row.status),row.teamRequested?h('div',{class:'team-flag'},'ลูกค้าขอคุยกับทีมงาน'):null);
-   if(view==='incidents'&&(key==='title'||key==='message'))return h('span',{class:'pre-line'},row[key]);
+   if(view==='incidents'&&(key==='title'||key==='message'))return h('div',{},h('span',{class:'pre-line'},row[key]),row[`${key}En`]?h('p',{class:'muted pre-line',lang:'en'},row[`${key}En`]):null);
    if(key==='platforms')return platformsText(row.platforms); if(key==='resolvedAt'&&!row.resolvedAt)return 'ยังเปิดอยู่';
    if(key==='incidentAction')return row.resolvedAt?'—':h('div',{class:'incident-actions'},button('ปิดประกาศ',()=>openIncident(row,null,true),'danger'),button('แก้ไข',()=>openIncident(row)));
    if(key==='trial')return trialText(row.trial); if(key==='estimatedUsd')return row[key]==null?'ยังไม่ได้ตั้งอัตรา':Number(row[key]).toFixed(4);
@@ -315,17 +315,23 @@ function signalsPanel(snapshot) {
 }
 // `resolve` opens straight on the close confirmation, keeping the notice text as it is.
 function openIncident(row, draft, resolve=false) { if(busy||csvBusy||pending||editing||session.role!=='OWNER')return;
- editing=row?{action:'UPDATE',id:row.id,expectedVersion:row.version,title:row.title,message:row.message,platforms:[...row.platforms],stage:resolve?'RESOLVED':row.stage,closing:resolve}
-   :{action:'CREATE',id:crypto.randomUUID(),title:draft?.title??'',message:'',platforms:draft?.platforms??[],stage:'INVESTIGATING'};
+ editing=row?{action:'UPDATE',id:row.id,expectedVersion:row.version,title:row.title,message:row.message,titleEn:row.titleEn??'',messageEn:row.messageEn??'',platforms:[...row.platforms],stage:resolve?'RESOLVED':row.stage,closing:resolve}
+   :{action:'CREATE',id:crypto.randomUUID(),title:draft?.title??'',message:'',titleEn:'',messageEn:'',platforms:draft?.platforms??[],stage:'INVESTIGATING'};
  reviewing=!!(row&&resolve);error='';success='';render(); }
 function closeIncident() { if(busy)return; editing=null;reviewing=false;error='';render(); }
-const incidentReady = () => { const t=editing.title.trim(),m=editing.message.trim(); return t.length>=3&&t.length<=80&&!/[\r\n]/.test(t)&&m.length>=3&&m.length<=500; };
+const incidentTextReady = (title, message) => { const t=title.trim(),m=message.trim(); return t.length>=3&&t.length<=80&&!/[\r\n]/.test(t)&&m.length>=3&&m.length<=500; };
+// The English version (2026-12-08) is optional: both fields or neither.
+const incidentHasEnglish = () => !!(editing.titleEn.trim()||editing.messageEn.trim());
+const incidentReady = () => incidentTextReady(editing.title,editing.message)&&(!incidentHasEnglish()||incidentTextReady(editing.titleEn,editing.messageEn));
 function renderIncidentDrawer() { const creating=editing.action==='CREATE';
  const title=reviewing?(creating?'ตรวจสอบก่อนประกาศ':editing.stage==='RESOLVED'?'ยืนยันการปิดประกาศ':'ตรวจสอบการเปลี่ยนแปลง'):creating?'สร้างประกาศใหม่':'อัปเดตประกาศ';
  const drawer=h('section',{class:'drawer',role:'dialog','aria-modal':'true','aria-label':title},h('header',{},h('h2',{},title),button('×',closeIncident,'close',{'aria-label':'ปิดหน้าต่างประกาศ',disabled:busy})));
  if(reviewing){drawer.append(h('span',{class:'label'},'ตัวอย่างที่ลูกค้าจะเห็นบนหน้าแรกของแอป'),
      h('div',{class:'review incident-preview'},h('p',{class:'muted'},translate(editing.stage)),h('p',{class:'incident-title'},editing.title.trim()),
        h('p',{class:'pre-line'},editing.message.trim()),h('p',{class:'muted'},`ช่องทางที่กระทบ: ${platformsText(editing.platforms)}`)));
+   drawer.append(...(incidentHasEnglish()?[h('span',{class:'label'},'ลูกค้าที่ใช้แอปภาษาอื่นเห็นภาษาอังกฤษนี้'),
+     h('div',{class:'review incident-preview',lang:'en'},h('p',{class:'incident-title'},editing.titleEn.trim()),h('p',{class:'pre-line'},editing.messageEn.trim()))]
+     :[h('p',{class:'muted'},'ไม่มีภาษาอังกฤษ ลูกค้าทุกภาษาเห็นข้อความภาษาไทยด้านบน')]));
    if(editing.stage==='RESOLVED')drawer.append(h('p',{class:'notice'},'เมื่อปิดประกาศ แถบแจ้งจะหายจากแอปของลูกค้า และแก้ไขประกาศนี้อีกไม่ได้'));
    if(error)drawer.append(h('p',{class:'error',role:'alert'},error));
    drawer.append(h('div',{class:'drawer-actions'},editing.closing?button('ยกเลิก',closeIncident,'',{disabled:busy})
@@ -338,7 +344,12 @@ function renderIncidentDrawer() { const creating=editing.action==='CREATE';
    const stage=fieldSelect('สถานะ',(creating?['INVESTIGATING','IDENTIFIED','MONITORING']:['INVESTIGATING','IDENTIFIED','MONITORING','RESOLVED']).map(id=>[id,translate(id)]),editing.stage,v=>{editing.stage=v;});stage.className='stack';
    const platforms=h('fieldset',{},h('legend',{},'ช่องทางที่กระทบ (ไม่เลือก = ทั้งแอป)'),h('div',{class:'platform-options'},incidentPlatforms.map(id=>h('label',{class:'duration'},
      h('input',{type:'checkbox',value:id,checked:editing.platforms.includes(id),onchange:e=>{editing.platforms=e.target.checked?[...editing.platforms,id]:editing.platforms.filter(p=>p!==id);}}),translate(id)))));
-   drawer.append(h('div',{class:'stack'},h('label',{},h('span',{class:'label'},'หัวข้อ (บรรทัดเดียว 3–80 ตัวอักษร)'),titleInput),h('label',{},h('span',{class:'label'},'ข้อความถึงลูกค้า (3–500 ตัวอักษร)'),messageInput),stage,platforms),
+   const titleEnInput=h('input',{type:'text',lang:'en',value:editing.titleEn,maxlength:80,autocomplete:'off',placeholder:'e.g. TikTok posts are slower than usual','aria-label':'หัวข้อภาษาอังกฤษ',oninput:e=>{editing.titleEn=e.target.value;sync();}});
+   const messageEnInput=h('textarea',{lang:'en',maxlength:500,placeholder:'What happened, what it affects, and what customers should do','aria-label':'ข้อความภาษาอังกฤษ',oninput:e=>{editing.messageEn=e.target.value;sync();}},editing.messageEn);
+   const english=h('fieldset',{},h('legend',{},'ภาษาอังกฤษ (ไม่บังคับ)'),
+     h('p',{class:'muted'},'ลูกค้าที่ใช้แอปภาษาอื่นที่ไม่ใช่ไทยจะเห็นภาษาอังกฤษ ใส่ทั้งหัวข้อและข้อความ หรือเว้นว่างทั้งคู่ ถ้าเว้นว่าง ทุกคนเห็นภาษาไทย'),
+     h('div',{class:'stack'},h('label',{},h('span',{class:'label'},'หัวข้อภาษาอังกฤษ (บรรทัดเดียว 3–80 ตัวอักษร)'),titleEnInput),h('label',{},h('span',{class:'label'},'ข้อความภาษาอังกฤษ (3–500 ตัวอักษร)'),messageEnInput)));
+   drawer.append(h('div',{class:'stack'},h('label',{},h('span',{class:'label'},'หัวข้อ (บรรทัดเดียว 3–80 ตัวอักษร)'),titleInput),h('label',{},h('span',{class:'label'},'ข้อความถึงลูกค้า (3–500 ตัวอักษร)'),messageInput),english,stage,platforms),
      h('p',{class:'notice'},'ลูกค้าทุกคนเห็นข้อความนี้ ห้ามใส่อีเมล ชื่อ หรือข้อมูลของลูกค้า'));
    if(error)drawer.append(h('p',{class:'error',role:'alert'},error));
    drawer.append(h('div',{class:'drawer-actions'},button('ยกเลิก',closeIncident),review));}
@@ -346,9 +357,9 @@ function renderIncidentDrawer() { const creating=editing.action==='CREATE';
  drawer.querySelector('input:not(:disabled),button:not(:disabled)')?.focus();
  drawer.addEventListener('keydown',e=>{if(e.key==='Escape')closeIncident();if(e.key==='Tab'){const focusable=[...drawer.querySelectorAll('button,input,select,textarea')].filter(n=>!n.disabled);const first=focusable[0],last=focusable.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}});
 }
-async function submitIncident(){ if(busy||csvBusy||!editing||session.role!=='OWNER')return;const generation=epoch;const {action,id,expectedVersion,title,message,platforms,stage}=editing;
+async function submitIncident(){ if(busy||csvBusy||!editing||session.role!=='OWNER')return;const generation=epoch;const {action,id,expectedVersion,title,message,titleEn,messageEn,platforms,stage}=editing;
  busy=true;error='';render();
- try{await api('incidents',{action,id,...(action==='UPDATE'?{expectedVersion}:{}),title:title.trim(),message:message.trim(),platforms,stage});if(generation!==epoch)return;
+ try{await api('incidents',{action,id,...(action==='UPDATE'?{expectedVersion}:{}),title:title.trim(),message:message.trim(),...(titleEn.trim()||messageEn.trim()?{titleEn:titleEn.trim(),messageEn:messageEn.trim()}:{}),platforms,stage});if(generation!==epoch)return;
    success=action==='CREATE'?'ประกาศแล้ว · ลูกค้าจะเห็นแถบแจ้งเมื่อเปิดหรือรีเฟรชหน้าแรกของแอป':stage==='RESOLVED'?'ปิดประกาศแล้ว · แถบแจ้งจะหายจากแอปของลูกค้า':'บันทึกการเปลี่ยนแปลงแล้ว';
    editing=null;reviewing=false;busy=false;await load();}
  catch(e){if(generation!==epoch)return;error=e.message;busy=false;render();}}

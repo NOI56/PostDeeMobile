@@ -254,6 +254,49 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  // Launch audit 2026-12-08, B14: a week of posts scheduled at once showed
+  // the one time they were made on every row.
+  testWidgets('rows show the scheduled or delivered time, else the made time',
+      (tester) async {
+    final made = DateTime(2026, 10, 9, 10, 5);
+    await tester.pumpWidget(MaterialApp(
+        home: PostsScreen(
+            loadPosts: () async => [
+                  PostSummaryResult(
+                      id: 'later',
+                      caption: 'Scheduled clip',
+                      videoS3Key: 'uploads/later.mp4',
+                      platforms: const ['TIKTOK'],
+                      status: 'QUEUED',
+                      createdAt: made,
+                      scheduledAt: DateTime(2026, 10, 15, 18, 30)),
+                  PostSummaryResult(
+                      id: 'sent',
+                      caption: 'Delivered clip',
+                      videoS3Key: 'uploads/sent.mp4',
+                      platforms: const ['TIKTOK'],
+                      status: 'PUBLISHED',
+                      createdAt: made,
+                      scheduledAt: DateTime(2026, 10, 12, 8),
+                      publishedAt: DateTime(2026, 10, 12, 8, 2)),
+                  PostSummaryResult(
+                      id: 'now',
+                      caption: 'Failed clip',
+                      videoS3Key: 'uploads/now.mp4',
+                      platforms: const ['TIKTOK'],
+                      status: 'FAILED',
+                      createdAt: made),
+                ])));
+    await tester.pumpAndSettle();
+    Finder timeIn(String id, String time) => find.descendant(
+        of: find.byKey(ValueKey('all-post-$id')),
+        matching: find.textContaining(time));
+    expect(timeIn('later', '18:30'), findsOneWidget);
+    expect(timeIn('later', '10:05'), findsNothing);
+    expect(timeIn('sent', '08:02'), findsOneWidget);
+    expect(timeIn('now', '10:05'), findsOneWidget);
+  });
+
   testWidgets('all posts row with a status icon fits 320dp at 2x text',
       (tester) async {
     tester.view.physicalSize = const Size(320, 900);

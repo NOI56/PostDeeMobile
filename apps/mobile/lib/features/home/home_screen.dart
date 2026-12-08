@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../../core/localization/postdee_text.dart';
 import '../../core/auth/auth_session.dart';
@@ -28,6 +29,7 @@ import '../shared/post_thumbnail_store.dart';
 import '../shared/post_video_thumbnail.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_motion.dart';
+import '../shared/postdee_notice.dart';
 import '../shared/postdee_shared_clip.dart';
 import '../shared/postdee_skeleton.dart';
 import '../shared/postdee_press_feedback.dart';
@@ -39,6 +41,7 @@ import '../uploader/publish_draft.dart';
 import '../uploader/uploader_screen.dart';
 import 'home_activity_section.dart';
 import 'home_draft_thumbnail.dart';
+import 'home_load_health.dart';
 import 'home_service_status_banner.dart';
 import 'home_stats_card.dart' show PostStatsPostsLoader, PostStatsSummaryLoader;
 
@@ -149,6 +152,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   // A post result arrived (or a timer came due) while Home could not read:
   // read the latest posts once Home is on screen again.
   bool _refreshPostsWhenVisible = false;
+  // Which server reads could not reach PostDee; two or more show one notice.
+  final _loadHealth = HomeLoadHealth();
 
   DateTime _now() => (widget.now ?? DateTime.now)();
 
@@ -232,6 +237,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _subscriptionLoadFuture = null;
     _dashboardRefreshFuture = null;
     setState(() {
+      _loadHealth.clear();
       _subscription = null;
       _recentPosts = const [];
       _hasLoadedPosts = false;
@@ -337,13 +343,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           _hasLoadedPosts = true;
           _postsLoadFailed = false;
         });
+        _recordLoad(HomeLoadSource.latestPosts, null);
         return true;
       }
-    } catch (_) {
+    } catch (error) {
       if (mounted && ownerGeneration == _ownerGeneration) {
         setState(() {
           _postsLoadFailed = true;
         });
+        _recordLoad(HomeLoadSource.latestPosts, error);
       }
     } finally {
       if (mounted && ownerGeneration == _ownerGeneration) {
@@ -391,6 +399,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       setState(() {
         _subscription = subscription;
       });
+      _recordLoad(HomeLoadSource.plan, null);
       return true;
     } catch (error) {
       if (!mounted || loadGeneration != _subscriptionLoadGeneration) {
@@ -400,6 +409,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       setState(() {
         _subscriptionError = error;
       });
+      _recordLoad(HomeLoadSource.plan, error);
     } finally {
       if (mounted && loadGeneration == _subscriptionLoadGeneration) {
         setState(() {
@@ -408,6 +418,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       }
     }
     return false;
+  }
+
+  /// Notes how a server read ended. Cards report from their own loads, which
+  /// can end while Home builds (a card's first read), so the rebuild then
+  /// waits for the frame.
+  void _recordLoad(HomeLoadSource source, Object? error) {
+    if (!mounted || !_loadHealth.record(source, error)) return;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+    } else {
+      setState(() {});
+    }
   }
 
   Future<void> _refreshDashboard() {
@@ -471,7 +496,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _openPostDetail(PostSummaryResult post) async {
+  /// [fromLatestPosts] is false for the "next scheduled post" card, which
+  /// has no thumbnail for the clip to grow from.
+  Future<void> _openPostDetail(PostSummaryResult post,
+      {bool fromLatestPosts = true}) async {
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
         builder: (context) =>
@@ -480,10 +508,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 onPostAgain: widget.onPostAgain,
                 createVideoThumbnailController:
                     widget.createVideoThumbnailController,
-                sharedClipTag: homeLatestPostClipTag(post.id)),
+                sharedClipTag:
+                    fromLatestPosts ? homeLatestPostClipTag(post.id) : null),
       ),
     );
 
+    if (!fromLatestPosts && changed != true && mounted) {
+      // A caption edit returns nothing; read the next post again.
+      setState(() => _activityRefreshToken++);
+    }
     // A publish-now or cancel changed the post list, so reload it.
     if (changed == true && mounted) {
       setState(() => _activityRefreshToken++);
@@ -566,6 +599,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final postsErrorMessage = !_postsLoadFailed
         ? null
         : localizeText('โหลดโพสต์ล่าสุดไม่สำเร็จ', 'Could not load latest posts');
+    // Offline or PostDee down: one notice with one "Try again" stands in for
+    // every card's error (launch audit 2026-12-08, B15).
+    final failedTogether = _loadHealth.failedTogether;
+    final showPlan = !failedTogether ||
+        _subscription != null ||
+        _isLoadingSubscription;
+    final showLatestPosts = !failedTogether ||
+        _recentPosts.isNotEmpty ||
+        _isLoadingPosts ||
+        !_postsLoadFailed;
     final name = widget.userName?.trim();
     // Without a name the avatar shows a person icon, not a made-up letter.
     final avatarInitial = (name != null && name.isNotEmpty)
@@ -602,18 +645,34 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       loadStatus: widget.loadServiceStatus,
                       now: widget.now,
                     ),
-                    const SizedBox(height: 14),
-                    _PlanSummaryCard(
-                      subscription: _subscription,
-                      isLoading: _isLoadingSubscription,
-                      errorMessage: subscriptionErrorMessage,
-                      onTap: _openPaywall,
-                      onRetry: _loadSubscription,
-                      animateSkeleton: widget.isActive && _ownerUserId != null,
-                    ),
+                    if (failedTogether) ...[
+                      const SizedBox(height: 14),
+                      PostDeeNotice(
+                        key: const ValueKey('home-offline-notice'),
+                        icon: Icons.cloud_off_rounded,
+                        message: localizeText(
+                            'เชื่อมต่อ PostDee ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่',
+                            'Cannot connect to PostDee. Check your internet connection and try again.'),
+                        actionLabel: localizeText('ลองใหม่', 'Try again'),
+                        onAction: () => unawaited(_refreshDashboard()),
+                      ),
+                    ],
+                    if (showPlan) ...[
+                      const SizedBox(height: 14),
+                      _PlanSummaryCard(
+                        subscription: _subscription,
+                        isLoading: _isLoadingSubscription,
+                        errorMessage:
+                            failedTogether ? null : subscriptionErrorMessage,
+                        onTap: _openPaywall,
+                        onRetry: _loadSubscription,
+                        animateSkeleton:
+                            widget.isActive && _ownerUserId != null,
+                      ),
+                    ],
                     // Only a failed refresh says something (owner decision
                     // 2026-12-01: no "up to date" line when nothing is wrong).
-                    if (_refreshSucceeded == false) ...[
+                    if (_refreshSucceeded == false && !failedTogether) ...[
                       const SizedBox(height: 8),
                       PostDeeBalancedWrap(child: Text(
                         localizeText('อัปเดตข้อมูลยังไม่ครบ ลองใหม่ในส่วนที่มีปัญหา', 'Some updates failed. Retry the affected section'),
@@ -639,6 +698,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       onResumeDraft: _resumeDraft,
                       onOpenConnections: widget.onOpenConnections,
                       onOpenCalendar: widget.onOpenCalendar,
+                      onOpenPost: (post) => unawaited(
+                          _openPostDetail(post, fromLatestPosts: false)),
                       now: widget.now,
                       createDraftThumbnailController:
                           widget.createDraftThumbnailController,
@@ -647,54 +708,60 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       loadPostStatsSummary: widget.loadPostStatsSummary,
                       loadPostStatsPosts: widget.loadPostStatsPosts,
                       onOpenPaywall: () => unawaited(_openPaywall()),
+                      quietErrors: failedTogether,
+                      onLoadResult: _recordLoad,
                     ),
-                    const SizedBox(height: 20),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: PostDeeBalancedWrap(child: Text(
-                            isThai ? 'โพสต์ล่าสุด' : l10n.homeLatestPostStatus,
-                            style: TextStyle(
-                              fontSize: AppTheme.fontHeading,
-                              fontWeight: FontWeight.w700,
-                              color: AppTheme.textPrimary,
-                            ),
-                          )),
-                        ),
-                        if (_recentPosts.isNotEmpty)
-                          PostDeePressFeedback(
-                              child: TextButton(
-                            onPressed: _openAllPosts,
+                    if (showLatestPosts) ...[
+                      const SizedBox(height: 20),
+                      Row(
+                        children: [
+                          Expanded(
                             child: PostDeeBalancedWrap(child: Text(
-                              isThai ? 'ดูทั้งหมด' : l10n.homeViewAll,
+                              isThai ? 'โพสต์ล่าสุด' : l10n.homeLatestPostStatus,
                               style: TextStyle(
-                                fontSize: AppTheme.fontCaption,
-                                fontWeight: FontWeight.w600,
-                                color: AppTheme.accentCyanInk,
+                                fontSize: AppTheme.fontHeading,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.textPrimary,
                               ),
                             )),
-                          )),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    _LatestPostList(
-                      posts: _recentPosts,
-                      isLoading: _isLoadingPosts,
-                      errorMessage: postsErrorMessage,
-                      onRetry: _loadRecentPosts,
-                      onOpenPost: _openPostDetail,
-                      isActive: widget.isActive,
-                      createVideoThumbnailController:
-                          widget.createVideoThumbnailController,
-                      onCreatePost: _openingComposer ? null : _createPost,
-                      now: widget.now,
-                    ),
+                          ),
+                          if (_recentPosts.isNotEmpty)
+                            PostDeePressFeedback(
+                                child: TextButton(
+                              onPressed: _openAllPosts,
+                              child: PostDeeBalancedWrap(child: Text(
+                                isThai ? 'ดูทั้งหมด' : l10n.homeViewAll,
+                                style: TextStyle(
+                                  fontSize: AppTheme.fontCaption,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppTheme.accentCyanInk,
+                                ),
+                              )),
+                            )),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      _LatestPostList(
+                        posts: _recentPosts,
+                        isLoading: _isLoadingPosts,
+                        errorMessage: failedTogether ? null : postsErrorMessage,
+                        onRetry: _loadRecentPosts,
+                        onOpenPost: _openPostDetail,
+                        isActive: widget.isActive,
+                        createVideoThumbnailController:
+                            widget.createVideoThumbnailController,
+                        onCreatePost: _openingComposer ? null : _createPost,
+                        now: widget.now,
+                      ),
+                    ],
                     const SizedBox(height: 16),
                     _LinkInBioShortcutCard(
                       key: _shopKey,
                       isActive: widget.isActive,
                       loadProfile: widget.loadLinkProfile,
                       onOpen: widget.onOpenLinkInBio,
+                      quietErrors: failedTogether,
+                      onLoadResult: _recordLoad,
                     ),
                   ]),
             )));
@@ -984,11 +1051,18 @@ class _LinkInBioShortcutCard extends StatefulWidget {
     this.onOpen,
     required this.isActive,
     this.loadProfile,
+    this.quietErrors = false,
+    this.onLoadResult,
   });
 
   final VoidCallback? onOpen;
   final bool isActive;
   final HomeLinkProfileLoader? loadProfile;
+
+  /// Home's one "could not connect" notice stands in for this tile's
+  /// failure line and retry button; the tile still opens Store link.
+  final bool quietErrors;
+  final HomeLoadResultCallback? onLoadResult;
 
   @override
   State<_LinkInBioShortcutCard> createState() => _LinkInBioShortcutCardState();
@@ -1086,8 +1160,9 @@ class _LinkInBioShortcutCardState extends State<_LinkInBioShortcutCard>
         _loading = false;
         _hasLoaded = true;
       });
+      widget.onLoadResult?.call(HomeLoadSource.storeLink, null);
       return true;
-    } catch (_) {
+    } catch (error) {
       if (!mounted || generation != _generation || owner != _owner) {
         return false;
       }
@@ -1095,6 +1170,7 @@ class _LinkInBioShortcutCardState extends State<_LinkInBioShortcutCard>
         _failed = true;
         _loading = false;
       });
+      widget.onLoadResult?.call(HomeLoadSource.storeLink, error);
       return false;
     }
   }
@@ -1121,6 +1197,7 @@ class _LinkInBioShortcutCardState extends State<_LinkInBioShortcutCard>
         _profile?.isPublished == true && _profile?.publicUrl != null;
     final publication = linkInBioPublicationStatus(_profile,
         confirmed: _hasLoaded && !_loading && !_failed && _owner != null);
+    final quietFailure = widget.quietErrors && _failed;
     final subtitle = _loading
         ? (localizeText('กำลังตรวจสอบลิงก์ร้าน', 'Checking store link'))
         : _failed
@@ -1173,39 +1250,41 @@ class _LinkInBioShortcutCardState extends State<_LinkInBioShortcutCard>
                               color: AppTheme.textPrimary,
                             ),
                           )),
-                          const SizedBox(height: 2),
-                          Row(children: [
-                            LinkInBioPublicationDot(published: publication),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: _loading && !_hasLoaded
-                                  ? Semantics(
-                                      label: subtitle,
-                                      child: PostDeeSkeleton(
-                                        key: const ValueKey(
-                                            'home-shop-skeleton'),
-                                        width: 130,
-                                        height: 11,
-                                        animate:
-                                            widget.isActive && _owner != null,
+                          if (!quietFailure) ...[
+                            const SizedBox(height: 2),
+                            Row(children: [
+                              LinkInBioPublicationDot(published: publication),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: _loading && !_hasLoaded
+                                    ? Semantics(
+                                        label: subtitle,
+                                        child: PostDeeSkeleton(
+                                          key: const ValueKey(
+                                              'home-shop-skeleton'),
+                                          width: 130,
+                                          height: 11,
+                                          animate:
+                                              widget.isActive && _owner != null,
+                                        ),
+                                      )
+                                    : Text(
+                                        subtitle,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: AppTheme.fontMicro,
+                                          color: AppTheme.textMuted,
+                                        ),
                                       ),
-                                    )
-                                  : Text(
-                                      subtitle,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: AppTheme.fontMicro,
-                                        color: AppTheme.textMuted,
-                                      ),
-                                    ),
-                            ),
-                          ]),
+                              ),
+                            ]),
+                          ],
                         ],
                       ),
                     ),
                     const SizedBox(width: AppTheme.spaceSm),
-                    if (_failed) ...[
+                    if (_failed && !quietFailure) ...[
                       IconButton(
                         key: const ValueKey('home-shop-retry'),
                         tooltip:

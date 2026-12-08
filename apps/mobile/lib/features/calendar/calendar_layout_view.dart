@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../core/network/postdee_api_client.dart';
+import '../shared/post_send_groups.dart';
 
 /// What [CalendarScreen.layoutBuilder] draws: the Calendar's state for the
 /// period on screen and the actions its phone layout uses.
@@ -22,6 +23,7 @@ class CalendarLayoutView {
     required this.hasLoaded,
     required this.periodCovered,
     required this.posts,
+    this.rowOf,
     required this.displayTimeOf,
     required this.dayLabel,
     required this.periodSummary,
@@ -70,8 +72,18 @@ class CalendarLayoutView {
   final bool periodCovered;
 
   /// Posts of the account set on screen that pass the channel filter, in
-  /// display order.
+  /// display order, one per row: posts sent together at the same time are
+  /// one post here that carries every channel (`post_send_groups.dart`).
   final List<CalendarPostResult> posts;
+
+  /// The posts a row of [posts] stands for; null treats each post as its
+  /// own row. Read it through [rowFor].
+  final PostSendGroup<CalendarPostResult> Function(CalendarPostResult shown)?
+      rowOf;
+
+  /// The posts [shown] stands for: itself, or every channel sent together.
+  PostSendGroup<CalendarPostResult> rowFor(CalendarPostResult shown) =>
+      rowOf?.call(shown) ?? PostSendGroup<CalendarPostResult>([shown]);
 
   /// When a post sits on the calendar (published time for finished posts,
   /// else the scheduled time), in the display time zone.

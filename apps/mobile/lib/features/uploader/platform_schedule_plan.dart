@@ -255,3 +255,8 @@ String separateScheduleRequestId(
   SocialPlatform platform,
 ) =>
     '$baseRequestId:${platform.apiValue}';
+
+/// The group the server keeps on every per-channel post of one send, so post
+/// lists can show the channels sent at the same time as one row. It is the
+/// draft's own request id, so a retry or recovery of the same send keeps it.
+String separateSendGroupId(String baseRequestId) => baseRequestId;

@@ -460,4 +460,10 @@ const postUiTranslations = <String, (String, String)>{
     'Hindi pa naka-publish ang Store link mo'
   ),
   'Edit store link': ('Sửa Link cửa hàng', 'I-edit ang Store link'),
+  // A row of posts sent together asks which channel to open (2026-12-08).
+  'Choose a channel': ('Chọn kênh', 'Pumili ng channel'),
+  'Each channel is its own post. Tap one to see its details.': (
+    'Mỗi kênh là một bài đăng riêng. Chạm vào một kênh để xem chi tiết.',
+    'Hiwalay na post ang bawat channel. I-tap ang isa para makita ang detalye nito.'
+  ),
 };

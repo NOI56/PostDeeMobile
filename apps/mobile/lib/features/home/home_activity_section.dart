@@ -11,6 +11,8 @@ import '../platforms/connections_screen.dart'
     show connectablePlatforms, listedConnectablePlatforms;
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
+import '../shared/post_send_group_sheet.dart';
+import '../shared/post_send_groups.dart';
 import '../shared/post_status_recheck.dart';
 import '../shared/postdee_clip_art.dart';
 import '../shared/postdee_date_format.dart';
@@ -507,6 +509,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
                   publishedAt: post.publishedAt,
                   platformResults: post.platformResults,
                   changeRules: post.changeRules,
+                  sendGroupId: post.sendGroupId,
                 ))
             .toList();
       }
@@ -536,7 +539,11 @@ class HomeActivitySectionState extends State<HomeActivitySection>
     }
   }
 
-  PostSummaryResult? get _upcomingPost {
+  PostSummaryResult? get _upcomingPost => _upcomingRow?.display;
+
+  /// The next waiting post, with the other channels of its send that go at
+  /// the same time (`post_send_groups.dart`), so the card names them all.
+  PostSendGroup<PostSummaryResult>? get _upcomingRow {
     final now = (widget.now ?? DateTime.now)();
     final upcoming = _scheduledPosts
         .where((post) =>
@@ -545,7 +552,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
             post.scheduledAt!.isAfter(now))
         .toList()
       ..sort((left, right) => left.scheduledAt!.compareTo(right.scheduledAt!));
-    return upcoming.isEmpty ? null : upcoming.first;
+    return groupPostsBySend(upcoming).firstOrNull;
   }
 
   Future<void> _openComposer({PublishDraft? draft}) async {
@@ -1025,8 +1032,9 @@ class HomeActivitySectionState extends State<HomeActivitySection>
               'home-retry-upcoming',
               () => unawaited(_loadUpcoming())));
     }
-    final post = _upcomingPost;
-    if (post == null) return const SizedBox.shrink();
+    final row = _upcomingRow;
+    if (row == null) return const SizedBox.shrink();
+    final post = row.display;
     final content =
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       if (_upcomingError && !widget.quietErrors) ...[
@@ -1092,7 +1100,11 @@ class HomeActivitySectionState extends State<HomeActivitySection>
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => openPost(post),
+          // Posts sent together ask which channel to open first.
+          onTap: () async {
+            final chosen = await pickPostFromSendGroup(context, row);
+            if (chosen != null && mounted) openPost(chosen);
+          },
           child: Padding(padding: const EdgeInsets.all(16), child: content),
         ),
       ),

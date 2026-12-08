@@ -169,6 +169,25 @@ const readOptionalClientRequestId = (value: unknown) => {
     : { ok: false as const, value: undefined };
 };
 
+// The app's id for the posts of one send that goes as one post per channel.
+// Same characters as clientRequestId; display only.
+const readOptionalSendGroupId = (value: unknown) => {
+  if (value === undefined || value === null) {
+    return { ok: true as const, value: undefined };
+  }
+
+  return typeof value === 'string' && clientRequestIdPattern.test(value)
+    ? { ok: true as const, value }
+    : { ok: false as const, value: undefined };
+};
+
+const invalidSendGroupIdResponse = {
+  status: 'error',
+  code: 'INVALID_SEND_GROUP_ID',
+  message:
+    'sendGroupId must be 1-128 ASCII letters, numbers, dots, underscores, colons, or hyphens'
+} as const;
+
 const invalidClientRequestIdResponse = {
   status: 'error',
   code: 'INVALID_CLIENT_REQUEST_ID',
@@ -1296,6 +1315,9 @@ export const registerPostRoutes = (
     const thumbnailKeyResult = readOptionalCoverImageKey(request.body?.thumbnailS3Key);
     const subscriptionPlanOverride = readSubscriptionPlanOverride(request.body?.subscriptionPlan);
     const accountSetResult = readOptionalAccountSet(request.body?.accountSet, options.socialAccountSetMax);
+    // Display only and not part of the publishing intent: a replay answers
+    // with the accepted post and its own group.
+    const sendGroupIdResult = readOptionalSendGroupId(request.body?.sendGroupId);
 
     if (!authUser) {
       response.status(401).json({
@@ -1518,7 +1540,13 @@ export const registerPostRoutes = (
       return;
     }
 
+    if (!sendGroupIdResult.ok) {
+      response.status(400).json(invalidSendGroupIdResponse);
+      return;
+    }
+
     const accountSet = accountSetResult.value;
+    const sendGroupId = sendGroupIdResult.value;
     const coverImageS3Key = coverImageKeyResult.value;
     const coverFrameTimeMs = coverFrameTimeResult.value;
     const thumbnailS3Key = thumbnailKeyResult.value;
@@ -1767,6 +1795,7 @@ export const registerPostRoutes = (
       platforms,
       platformSettings,
       ...(platformTargets ? { platformTargets } : {}),
+      ...(sendGroupId ? { sendGroupId } : {}),
       scheduledAt,
       ...(publishProvider ? { publishProvider } : {}),
       ...(isTikTokDirectDelivery({

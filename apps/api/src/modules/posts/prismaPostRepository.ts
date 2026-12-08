@@ -62,6 +62,7 @@ type PrismaPost = {
   platformSettings?: unknown | null;
   platformTargets?: unknown | null;
   accountSet?: number | null;
+  sendGroupId?: string | null;
   scheduledAt: Date | null;
   status: PrismaPostStatus;
   publishedAt: Date | null;
@@ -147,6 +148,7 @@ type PostDelegate = {
       platformSettings?: unknown;
       platformTargets?: unknown;
       accountSet?: number;
+      sendGroupId?: string;
       scheduledAt?: Date;
       status: 'QUEUED';
       addonPostUnits?: number;
@@ -246,6 +248,7 @@ const mapPost = (post: PrismaPost): QueuedPost => {
       : {}),
     ...(platformTargets ? { platformTargets } : {}),
     ...(post.accountSet !== null && post.accountSet !== undefined ? { accountSet: post.accountSet } : {}),
+    ...(post.sendGroupId ? { sendGroupId: post.sendGroupId } : {}),
     scheduledAt: post.scheduledAt?.toISOString(),
     status: toPostStatus(post.status),
     publishedAt: post.publishedAt?.toISOString(),
@@ -330,6 +333,7 @@ const createPost = async (
           }
         : {}),
       ...(input.accountSet !== undefined ? { accountSet: input.accountSet } : {}),
+      ...(input.sendGroupId ? { sendGroupId: input.sendGroupId } : {}),
       scheduledAt: input.scheduledAt ? new Date(input.scheduledAt) : undefined,
       status: 'QUEUED' as const,
       ...(addonPostUnits > 0 ? { addonPostUnits } : {}),

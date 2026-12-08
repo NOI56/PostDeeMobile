@@ -14,6 +14,23 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## One row for a send split per channel (2026-12-08, local candidate)
+
+- Owner decision 2026-12-08: a send that goes as one post per channel (a clip
+  trimmed for some channels, or channels given their own times) shows as one
+  row in post lists when the channels go at the same time, instead of one
+  row per channel. Channels with their own times stay separate rows.
+- The app sends `sendGroupId` (the draft's request id) on every per-channel
+  post; the API stores it (migration `20261208180000_post_send_group`) and
+  returns it on every post read. Display only: nothing about posting,
+  charging or counting changes.
+- Home, All posts (phone and website table), the website Home and Calendar
+  (phone and website) show such posts as one row with every channel's logo
+  and one combined status ("ส่งบางส่วน" when one channel failed). A tap asks
+  "เลือกช่องทาง" and opens the chosen channel's own post. Home reads up to 15
+  posts so its three rows stay full.
+- Posts sent before the change have no group and stay separate rows.
+
 ## Free plan welcome credits (2026-12-07, local candidate)
 
 - Owner decision 2026-12-07: the free plan (Basic) no longer gets 3 post units

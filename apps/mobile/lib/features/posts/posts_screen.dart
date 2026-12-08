@@ -17,6 +17,8 @@ import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_motion.dart';
 import '../shared/post_status_pill.dart';
 import '../shared/postdee_notice.dart';
+import '../shared/post_send_group_sheet.dart';
+import '../shared/post_send_groups.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_skeleton.dart';
 import 'post_detail_screen.dart';
@@ -50,6 +52,7 @@ class PostsListView {
   const PostsListView({
     required this.posts,
     required this.visiblePosts,
+    required this.visibleRows,
     required this.loading,
     required this.errorMessage,
     required this.ownerInvalidated,
@@ -81,6 +84,11 @@ class PostsListView {
 
   /// [posts] after the search and filters.
   final List<PostSummaryResult> visiblePosts;
+
+  /// [visiblePosts] as list rows: posts sent together at the same time share
+  /// one row (`post_send_groups.dart`). Open a row through
+  /// `pickPostFromSendGroup`.
+  final List<PostSendGroup<PostSummaryResult>> visibleRows;
 
   /// The first read has not answered yet.
   final bool loading;
@@ -557,6 +565,13 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
         onChanged: onChanged,
       );
 
+  /// A row of posts sent together asks which channel to open first.
+  Future<void> _openRow(PostSendGroup<PostSummaryResult> row) async {
+    final post = await pickPostFromSendGroup(context, row);
+    if (post == null || !mounted) return;
+    await _open(post);
+  }
+
   Future<void> _open(PostSummaryResult post) async {
     final owner = _sessions.session.stableUserId;
     await Navigator.of(context)
@@ -638,9 +653,14 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
       ? _text('$count+ โพสต์', '$count+ posts')
       : _text('$count โพสต์', '$count post${count == 1 ? '' : 's'}');
 
-  PostsListView _listView(List<PostSummaryResult> visible) => PostsListView(
+  PostsListView _listView(
+    List<PostSummaryResult> visible,
+    List<PostSendGroup<PostSummaryResult>> rows,
+  ) =>
+      PostsListView(
         posts: _posts,
         visiblePosts: visible,
+        visibleRows: rows,
         loading: _loading && _posts.isEmpty,
         errorMessage: _errorMessage,
         ownerInvalidated: _ownerInvalidated,
@@ -648,7 +668,7 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
         loadingMore: _loadingMore,
         loadMoreFailed: _loadMoreFailed,
         searchingOlder: _searchingOlder,
-        countLabel: _countLabel(visible.length,
+        countLabel: _countLabel(rows.length,
             more: _paged && _nextCursor != null),
         search: _search,
         status: _status,
@@ -791,11 +811,16 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final visible = _filteredPosts;
+    // Posts sent together at the same time share one row; the count counts
+    // rows, as the seller sees them.
+    final rows = groupPostsBySend(visible);
     final wideLayout = widget.wideLayoutBuilder;
-    if (wideLayout != null) return wideLayout(context, _listView(visible));
+    if (wideLayout != null) {
+      return wideLayout(context, _listView(visible, rows));
+    }
     final searchingOlder = _searchingOlder;
     final more = _paged && _nextCursor != null;
-    final count = visible.length;
+    final count = rows.length;
     return Scaffold(
       appBar: AppBar(title: Text(_text('โพสต์ทั้งหมด', 'All posts'))),
       body: RefreshIndicator(
@@ -859,7 +884,7 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
                     sliver: PostDeeSliverContentFade(
                       trigger: (_status, _platform, _dateRange),
                       sliver: SliverList.separated(
-                      itemCount: visible.length,
+                      itemCount: rows.length,
                       separatorBuilder: (context, index) => Divider(
                         height: 1,
                         thickness: 1,
@@ -868,13 +893,13 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
                         color: AppTheme.borderSoft,
                       ),
                       itemBuilder: (context, index) {
-                        final post = visible[index];
+                        final row = rows[index];
                         return _AllPostRow(
-                          key: ValueKey('all-post-${post.id}'),
-                          post: post,
+                          key: ValueKey('all-post-${row.lead.id}'),
+                          post: row.display,
                           languageCode: _languageCode,
                           fallbackTitle: _text('โพสต์ (ไม่มีแคปชั่น)', 'Post (no caption)'),
-                          onTap: () => _open(post),
+                          onTap: () => _openRow(row),
                         );
                       },
                     ),

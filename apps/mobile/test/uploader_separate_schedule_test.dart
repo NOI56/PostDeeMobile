@@ -683,6 +683,9 @@ void main() {
     for (var i = 0; i < 3; i++) {
       final request = harness.posts[i];
       expect(request.clientRequestId, '$base:${platforms[i].apiValue}');
+      // One send: every channel carries the same group for post lists.
+      expect(request.sendGroupId, base);
+      expect(request.toJson()['sendGroupId'], base);
       expect(request.scheduledAt, times[i]);
       expect(request.platformSettings, _apiSettings({platforms[i]}));
       expect(request.caption, _caption);
@@ -1121,6 +1124,9 @@ void main() {
     expect(harness.posts, hasLength(1));
     final request = harness.posts.single;
     expect(request.clientRequestId, base);
+    // One combined post needs no group.
+    expect(request.sendGroupId, isNull);
+    expect(request.toJson().containsKey('sendGroupId'), isFalse);
     expect(request.platforms.toSet(), _three);
     expect(request.scheduledAt, _evening.toUtc());
     expect(request.platformSettings, _apiSettings({_tiktok, _instagram, _facebook}));

@@ -15,6 +15,28 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Post send groups (2026-12-08, local candidate)
+
+Branch `claude/post-send-group`. Owner decision 2026-12-08: a send that the
+app splits into one post per channel (a clip trimmed for some channels, or
+channels with their own times) shows as one row in post lists when the
+channels go at the same time.
+
+- `POST /posts` accepts optional `sendGroupId` (same characters as
+  `clientRequestId`, 1-128). The post keeps it in the new nullable
+  `Post.sendGroupId` column and every post read returns it. It is display
+  only and not part of the publishing intent: a replay with another or no
+  group answers with the accepted post and its own group.
+- New error `400 INVALID_SEND_GROUP_ID` for a malformed value; nothing is
+  created. `null` or a missing field means no group.
+- Migration `20261208180000_post_send_group` adds one nullable `TEXT` column.
+  Existing posts keep `NULL` and read without the field; nothing is
+  backfilled, so posts sent before this change stay separate rows.
+- Compatibility and deploy order: API first, then the app. Older apps never
+  send the field and ignore it in responses. A new app talking to an older API
+  sends the field, which the older API ignores, so lists simply show separate
+  rows as before.
+
 ## Free-plan refusal alerts, TikTok draft push, scheduled media URLs, Store link page fixes and English service notices (2026-12-08, local candidate)
 
 Pre-launch audit group B, items B16-B22, on branch `claude/launch-audit-group-b2`.

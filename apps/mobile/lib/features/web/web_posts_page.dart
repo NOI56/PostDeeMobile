@@ -9,6 +9,8 @@ import '../../core/localization/postdee_text.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../posts/posts_screen.dart';
+import '../shared/post_send_group_sheet.dart';
+import '../shared/post_send_groups.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
@@ -295,6 +297,13 @@ class _PostsTableArea extends StatelessWidget {
   String _text(BuildContext context, String thai, String english) =>
       postDeeText(context, thai, english);
 
+  /// A row of posts sent together asks which channel to open first.
+  Future<void> _openRow(
+      BuildContext context, PostSendGroup<PostSummaryResult> row) async {
+    final post = await pickPostFromSendGroup(context, row);
+    if (post != null && context.mounted) onSelect(post);
+  }
+
   bool _onScroll(ScrollNotification notification) {
     // Same rule as the phone list: read older pages near the end.
     if (notification.metrics.axis == Axis.vertical &&
@@ -309,7 +318,8 @@ class _PostsTableArea extends StatelessWidget {
   Widget build(BuildContext context) {
     final scope = WebShellScope.of(context);
     final isActive = scope.isActive(WebDestination.posts);
-    final visible = view.visiblePosts;
+    // Posts sent together at the same time share one row, as on the phone.
+    final visible = view.visibleRows;
     final padding = EdgeInsetsDirectional.only(
         start: PostDeeWebMetrics.pageSidePadding, end: endPadding);
     final clock = (now ?? DateTime.now)();
@@ -405,18 +415,19 @@ class _PostsTableArea extends StatelessWidget {
                                 return WebPostTableHeader(
                                   columns: columns, roundTop: true);
                               }
-                              final post = visible[index - 1];
+                              final row = visible[index - 1];
                               return WebPostTableRow(
-                                key: ValueKey('web-posts-row-${post.id}'),
-                                post: post,
+                                key: ValueKey('web-posts-row-${row.lead.id}'),
+                                post: row.display,
                                 columns: columns,
                                 now: clock,
                                 isActive: isActive,
-                                selected: post.id == selectedId,
-                                showId: true,
+                                selected: row.posts
+                                    .any((post) => post.id == selectedId),
+                                showId: !row.isGroup,
                                 showDivider: index < visible.length,
                                 roundBottom: index == visible.length,
-                                onTap: () => onSelect(post),
+                                onTap: () => unawaited(_openRow(context, row)),
                               );
                             },
                           ),

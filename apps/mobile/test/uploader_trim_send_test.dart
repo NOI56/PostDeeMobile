@@ -521,6 +521,7 @@ void main() {
     expect(harness.posts, hasLength(1));
     final post = harness.posts.single;
     expect(post.clientRequestId, base);
+    expect(post.sendGroupId, isNull);
     expect(post.platforms, ['TIKTOK', 'FACEBOOK_REELS']);
     expect(post.videoS3Key, 'uploads/trim-1.mp4');
     expect(post.mediaContentFingerprint, fingerprint);
@@ -594,6 +595,9 @@ void main() {
     final facebook = harness.postFor(_facebook);
     expect(harness.posts.map((request) => request.clientRequestId),
         ['$base:TIKTOK', '$base:FACEBOOK_REELS']);
+    // Post lists show the trimmed send as one row.
+    expect(harness.posts.map((request) => request.sendGroupId),
+        everyElement(base));
     expect(tiktok.platforms, ['TIKTOK']);
     expect(tiktok.mediaContentFingerprint, fingerprint);
     expect(harness.fileOf(tiktok.videoS3Key), endsWith('.tiktok.mp4'));

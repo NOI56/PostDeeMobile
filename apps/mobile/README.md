@@ -1,5 +1,27 @@
 # PostDee Mobile
 
+## One row for a send split per channel (2026-12-08)
+
+Branch `claude/post-send-group`. The owner saw a trimmed send to TikTok and
+YouTube Shorts as two rows in Home's latest posts and decided such a send
+should read as one row.
+
+- Every per-channel post of one send carries `sendGroupId`, the draft's
+  request id (`separateSendGroupId`), on `CreatePostRequest`; the API keeps it
+  and `PostSummaryResult` / `CalendarPostResult` read it.
+- `features/shared/post_send_groups.dart` joins posts that share the group and
+  the same scheduled time into one row (`groupPostsBySend`) and builds the
+  row's post with every channel, every channel result and one combined status
+  (`combinePostsForDisplay`, `combinedPostSendStatus`).
+- Home (reads 15 posts for its three rows), All posts and the website's table,
+  the website Home and Calendar (`calendar_send_rows.dart`, phone and website)
+  draw one row per group and count rows. A tap on a joined row opens
+  `pickPostFromSendGroup` ("เลือกช่องทาง", in all seven catalogs) and then the
+  chosen channel's own post; a single post opens straight away. Filters apply
+  to posts first.
+- Tests: `test/post_send_groups_test.dart`, plus the group checks in
+  `uploader_separate_schedule_test.dart` and `uploader_trim_send_test.dart`.
+
 ## Launch audit fixes, group B items B6–B24 (2026-12-08)
 
 Branch `claude/launch-audit-group-b2`. The rest of group B of the pre-launch

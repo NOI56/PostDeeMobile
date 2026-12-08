@@ -2166,7 +2166,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       return (
         footer: AccountSetSheetFooter(
           key: const ValueKey('profile-account-set-manage'),
-          label: _text('ครบ $max บัญชีแล้ว · จัดการการซื้อ',
+          label: _text('ครบ $max บัญชีแล้ว จัดการการซื้อ',
               'You have all $max accounts · Manage purchase'),
         ),
         action: () async {
@@ -2311,11 +2311,11 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
                 'Its channels stay connected, but they cannot post and scheduled posts will not be sent until you use this account instead of another.')
         : canAdd
             ? _text(
-                'ซื้อบัญชีเพิ่มเพื่อเชื่อม TikTok, YouTube, Instagram และ Facebook อีกบัญชี',
-                'Buy another account to connect another TikTok, YouTube, Instagram and Facebook.')
+                'ซื้อบัญชีเพิ่มเพื่อเชื่อม TikTok, YouTube, Instagram, Facebook และ Threads อีกบัญชี',
+                'Buy another account to connect another TikTok, YouTube, Instagram, Facebook and Threads.')
             : _text(
-                'บัญชีเพิ่มซื้อได้ในแพ็กเกจที่ชำระเงิน แต่ละบัญชีเชื่อม TikTok, YouTube, Instagram และ Facebook',
-                'More accounts can be bought on a paid plan. Each account connects TikTok, YouTube, Instagram and Facebook.');
+                'บัญชีเพิ่มซื้อได้ในแพ็กเกจที่ชำระเงิน แต่ละบัญชีเชื่อม TikTok, YouTube, Instagram, Facebook และ Threads',
+                'More accounts can be bought on a paid plan. Each account connects TikTok, YouTube, Instagram, Facebook and Threads.');
     const plansKey = ValueKey('profile-account-set-plans');
     final onPlans = _busyPlatform != null ? null : _openPlans;
     final plansLabel = Text(_text('ดูแพ็กเกจ', 'See plans'));
@@ -2664,11 +2664,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
           const SizedBox(height: AppTheme.spaceSm),
           Align(
             alignment: Alignment.centerRight,
-            child: TextButton.icon(
+            child: TextButton(
               key: const ValueKey('profile-platforms-retry'),
               onPressed: _loadConnections,
-              icon: const Icon(Icons.refresh),
-              label: PostDeeBalancedWrap(child: Text(_text('ลองใหม่', 'Try again'))),
+              child: PostDeeBalancedWrap(child: Text(_text('ลองใหม่', 'Try again'))),
             ),
           ),
         ],

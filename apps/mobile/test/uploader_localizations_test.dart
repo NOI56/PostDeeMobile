@@ -85,14 +85,13 @@ void main() {
   });
 
   testWidgets(
-      'recovery translates known status while preserving the original post ID',
+      'recovery translates its known status and shows no post ID',
       (tester) async {
     final context = await _context(tester, 'en');
-    const id = 'post-ร่างของฉัน-007';
     expect(
         localizeUploaderMessage(context,
-            'โพสต์นี้ส่งไปก่อนแล้ว: $id · ส่งสำเร็จ · จึงไม่ส่งซ้ำ ร่างยังอยู่ในเครื่อง'),
-        'This post was already sent earlier: $id · Sent · So it was not sent again. The draft is still on this device.');
+            'โพสต์นี้ส่งไปก่อนแล้ว จึงไม่ส่งซ้ำ ร่างยังอยู่ในเครื่อง\nส่งสำเร็จ'),
+        'This post was already sent earlier, so it was not sent again. The draft is still on this device.\nSent');
   });
 
   testWidgets(
@@ -106,7 +105,7 @@ void main() {
       'ขั้นตอนที่ 1 จาก 5 · เลือกคลิป',
       'ขั้นตอนที่ 1 จาก 4 · ตรวจทาน',
       'ฉบับร่าง (name)',
-      'โพสต์นี้ส่งไปก่อนแล้ว: post-1 · unknown-status · จึงไม่ส่งซ้ำ ร่างยังอยู่ในเครื่อง'
+      'โพสต์นี้ส่งไปก่อนแล้ว จึงไม่ส่งซ้ำ ร่างยังอยู่ในเครื่อง\nunknown-status'
     ]) {
       expect(localizeUploaderMessage(context, raw), raw);
     }
@@ -261,10 +260,9 @@ void main() {
   });
 
   testWidgets(
-      'all recovery statuses preserve opaque IDs and avoid public-publish claims',
+      'all recovery statuses are translated and avoid public-publish claims',
       (tester) async {
     final context = await _context(tester, 'en');
-    const id = 'opaque · prefix\nโพสต์คงเหลือ-007';
     for (final entry in const {
       'PostDee รับแล้ว กำลังรอส่ง': 'Received by PostDee, waiting to send',
       'กำลังส่ง': 'Sending',
@@ -274,11 +272,9 @@ void main() {
           'Failed. Check the post details',
       'กรุณาตรวจสถานะในรายการโพสต์': 'Check the status in your posts',
     }.entries) {
-      final raw =
-          'โพสต์นี้ส่งไปก่อนแล้ว: $id · ${entry.key} · จึงไม่ส่งซ้ำ ร่างยังอยู่ในเครื่อง';
+      final raw = 'โพสต์นี้ส่งไปก่อนแล้ว จึงไม่ส่งซ้ำ ร่างยังอยู่ในเครื่อง\n${entry.key}';
       final translated = localizeUploaderMessage(context, raw);
-      expect(translated,
-          'This post was already sent earlier: $id · ${entry.value} · So it was not sent again. The draft is still on this device.');
+      expect(translated, 'This post was already sent earlier, so it was not sent again. The draft is still on this device.\n${entry.value}');
       expect(translated.contains('Published'), isFalse);
     }
   });

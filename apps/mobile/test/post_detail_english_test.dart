@@ -370,12 +370,13 @@ void main() {
                   const ValueKey('post-detail-copy-link-YOUTUBE_SHORTS')),
               findsOneWidget);
         } else {
-          final referenceText = find.text('Post ID: $reference');
-          expect(referenceText, findsOneWidget);
-          final link = tester.widget<InkWell>(find
-              .ancestor(of: referenceText, matching: find.byType(InkWell))
-              .first);
-          expect(link.onTap, isNull);
+          // The platform's own post number is not printed (launch audit
+          // 2026-12-08, C9); a small button copies it for support.
+          expect(find.textContaining(reference), findsNothing);
+          expect(
+              find.byKey(const ValueKey('post-detail-copy-id-YOUTUBE_SHORTS')),
+              findsOneWidget);
+          expect(find.text('Copy post ID'), findsOneWidget);
           expect(find.text('Open in YouTube Shorts'), findsNothing);
         }
       }
@@ -1192,6 +1193,46 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
     expect(tester.widget<IconButton>(copy).tooltip, 'Copy link');
+    _expectEnglish(tester);
+  });
+
+  testWidgets('a platform post number is copied, never printed',
+      (tester) async {
+    final copied = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied.add((call.arguments as Map)['text'] as String);
+      }
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null));
+    const reference = 'provider-post-7421';
+    final post = _post(platforms: const [
+      'TIKTOK'
+    ], results: const [
+      PostPlatformResult(
+          postId: _id,
+          platform: 'TIKTOK',
+          status: 'PUBLISHED',
+          deliveryOutcome: 'DRAFT',
+          externalPostId: reference),
+    ]);
+    await tester.pumpWidget(_app(_detail(post)));
+    await tester.pumpAndSettle();
+    expect(find.textContaining(reference), findsNothing);
+    final copy = find.byKey(const ValueKey('post-detail-copy-id-TIKTOK'));
+    await tester.ensureVisible(copy);
+    await tester.pumpAndSettle();
+    await tester.tap(copy);
+    await tester.pumpAndSettle();
+    expect(copied, [reference]);
+    final copiedLabel = find.byKey(const ValueKey('postdee-copied-label'));
+    expect(tester.widget<Opacity>(copiedLabel).opacity, 1);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Opacity>(copiedLabel).opacity, 0);
     _expectEnglish(tester);
   });
 

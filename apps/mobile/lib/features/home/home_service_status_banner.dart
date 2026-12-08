@@ -122,9 +122,9 @@ class _ServiceIncidentCard extends StatelessWidget {
     String localizeText(String thai, String english) => postDeeTextForLocale(PostDeeLocalizations.of(context).locale.languageCode, thai, english);
     final stage = switch (incident.stage) {
       'IDENTIFIED' =>
-        localizeText('พบสาเหตุแล้ว · กำลังแก้ไข', 'Cause found · fixing'),
+        localizeText('พบสาเหตุแล้ว กำลังแก้ไข', 'Cause found · fixing'),
       'MONITORING' =>
-        localizeText('แก้แล้ว · กำลังติดตามผล', 'Fixed · monitoring'),
+        localizeText('แก้แล้ว กำลังติดตามผล', 'Fixed · monitoring'),
       _ => localizeText('กำลังตรวจสอบปัญหา', 'Investigating'),
     };
     final names = [

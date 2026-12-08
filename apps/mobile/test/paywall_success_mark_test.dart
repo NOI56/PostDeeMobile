@@ -140,7 +140,7 @@ void main() {
     await _showResult(tester);
     await _expectLandsAndCloses(tester, _restoreMark,
         title: 'กู้คืนการซื้อสำเร็จ',
-        body: 'คืนสิทธิ์แพ็กเกจ PRO เรียบร้อยแล้ว');
+        body: 'คืนสิทธิ์แพ็กเกจ Pro เรียบร้อยแล้ว');
   });
 
   testWidgets('a confirmed pending purchase lands the restore mark',
@@ -151,7 +151,7 @@ void main() {
     await _showResult(tester);
     await _expectLandsAndCloses(tester, _restoreMark,
         title: 'ยืนยันการซื้อสำเร็จ',
-        body: 'คืนสิทธิ์แพ็กเกจ PRO เรียบร้อยแล้ว');
+        body: 'คืนสิทธิ์แพ็กเกจ Pro เรียบร้อยแล้ว');
   });
 
   testWidgets('a confirmed pending top-up lands the success mark',

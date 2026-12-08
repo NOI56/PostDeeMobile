@@ -123,11 +123,11 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('support-chat-picture')));
     await tester.pumpAndSettle();
     expect(chat.pictureIds, ['client-0']);
-    expect(find.text('ส่งไม่สำเร็จ · แตะเพื่อส่งอีกครั้ง'), findsOneWidget);
-    await tester.tap(find.text('ส่งไม่สำเร็จ · แตะเพื่อส่งอีกครั้ง'));
+    expect(find.text('ส่งไม่สำเร็จ แตะเพื่อส่งอีกครั้ง'), findsOneWidget);
+    await tester.tap(find.text('ส่งไม่สำเร็จ แตะเพื่อส่งอีกครั้ง'));
     await tester.pumpAndSettle();
     expect(chat.pictureIds, ['client-0', 'client-0']);
-    expect(find.text('ส่งไม่สำเร็จ · แตะเพื่อส่งอีกครั้ง'), findsNothing);
+    expect(find.text('ส่งไม่สำเร็จ แตะเพื่อส่งอีกครั้ง'), findsNothing);
     expect(chat.pictureLoads, ['picture-client-0']);
   });
 

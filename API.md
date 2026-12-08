@@ -127,6 +127,9 @@ same nonce-only, script-free Content Security Policy as `/account-deletion`.
 The pages also answer on the short-link host (for example
 `https://postdee.link/privacy`, the address given to the stores); `privacy` and
 `terms` are reserved store names, so no store page can take those paths.
+Each page has a small header whose "PostDee" name links to
+`https://postdee.app/`, and a "back to the PostDee home page" link under the
+document (2026-12-08).
 
 The HTML is generated from `docs/PRIVACY_POLICY*.md` and
 `docs/TERMS_OF_SERVICE*.md` into
@@ -137,12 +140,14 @@ A test fails while the generated file and the Markdown disagree.
 
 #### Short store links
 
-On the configured short-link host, `GET /` and `HEAD /` serve the public
-PostDee website. The page explains the app and links directly to `/privacy`,
-`/terms`, and `/account-deletion` without signing in. It uses the same
-script-free, nonce-only style policy and five-minute cache as the legal
-pages. The API host keeps its existing root behavior. No database migration
-or mobile build is needed.
+On the configured short-link host, `GET /` and `HEAD /` answer a permanent
+redirect (`301`) to the PostDee website, `https://postdee.app/`, with
+`Cache-Control: public, max-age=3600` (2026-12-08; it used to serve an older
+Thai-only page). The address is a constant in
+`apps/api/src/modules/legal/officialWebsite.ts`, not a setting. Store pages,
+the legal pages and `/account-deletion` keep answering on that host. The API
+host keeps its existing root behavior. No database migration or mobile build is
+needed.
 
 `PUBLIC_STORE_LINK_BASE_URL` (optional, off by default) names the origin of the
 short links members paste into their social bios, for example
@@ -197,6 +202,9 @@ content" `mailto:` link to the support address, with the slug in the subject
 (App Store guideline 1.2). Its style rule resets every inherited link property
 and is the last rule in the page, so no theme can turn it into a button.
 Owners take a reported page offline with `POST /admin/api/store-pages/unpublish`.
+Since 2026-12-08 the footer's "Create your Store link with PostDee" line is a
+link to `https://postdee.app/` that opens in a new tab (`rel="noopener"`), with
+the same style reset as the report link.
 
 Slug conflicts return HTTP 409 with `LINK_IN_BIO_SLUG_TAKEN`. Since 2026-10-24
 the same response also covers:

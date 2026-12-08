@@ -1,5 +1,68 @@
 # PostDee Mobile
 
+## Launch audit fixes, group C (2026-12-08)
+
+Branch `claude/launch-audit-group-c`. Items C1–C22 of the pre-launch check
+(report: `output/launch-audit-2026-12-08/README.md`, not in git), polish so the
+app looks finished; the owner said "เริ่มทำเลย" and chose the feature name
+"ลิงก์ร้าน" in Thai and "Store link" in every other language (Vietnamese and
+Japanese keep their app-tab names, "Link cửa hàng" and "ストアリンク").
+
+- C1: one name for Store link across the paywall, Store link screens and their
+  preview footer ("สร้างลิงก์ร้านด้วย PostDee" / "Create your Store link with
+  PostDee"), the in-app legal summaries, the website and the server pages.
+- C2: Thai sentences are no longer chained with " · " (create post, drafts,
+  Threads, receipts, support chat, status banner, connections, phone
+  verification). " · " stays only between short data values.
+- C3: icons removed from buttons whose label says it all and from one-line
+  hints; every "ลองใหม่" button is plain text.
+- C4: clip sets no longer show "พร้อมโพสต์ · ตรวจแล้ว" on every channel.
+- C5: confirm dialogs (cancel a scheduled post, discard clip edits, delete a
+  draft, delete a channel set, stop sending) use the shared status card
+  (`features/shared/postdee_status_sheet.dart`, new optional `destructive`
+  flag with a red confirm button); its text scrolls and its buttons stack on
+  narrow screens with large text.
+- C6: notification rows get a meaning: sent (check), needs a look (info),
+  failed (error), other (bell). Rows still cannot name the post: the saved
+  notification keeps only title, body, time and ids.
+- C7: the send-result titles, cover editor, phone-verified title and paywall
+  price use theme text styles; the design guard's raw font-size ceiling is 7.
+- C8: Account shows "PostDee <version> (<build>)" at the bottom (web: version
+  only), read with `package_info_plus`, now a direct dependency (it was
+  already built in through `sentry_flutter`).
+- C9: no raw post ids in customer text; post details has a "คัดลอกรหัสโพสต์"
+  button instead of printing the id.
+- C10: "สร้างคิว" is "สร้างโพสต์"; a connection failure asks the seller to
+  check the internet and try again.
+- C11: a partly sent post shows an amber warning mark instead of the green
+  check, and the scheduled result says when the post will go out in local
+  time.
+- C12: a paying member sees "อัปเกรดเป็น <plan>" or "เปลี่ยนเป็น <plan>" and a
+  line saying a lower plan starts when the paid period ends; the restore
+  message says "Starter", not "STARTER".
+- C13: extra account sets name Threads as the fifth channel.
+- C14: the Japan seller notice row shows only for the Japanese interface or a
+  +81 verified phone, on the phone and the website.
+- C15: a post whose channels landed differently reads "ส่งสำเร็จ" /
+  "Delivered" instead of "การมองเห็นต่างกัน".
+- C16: a new member without a connected channel sees connecting as the main
+  Home action; "ดูแพ็กเกจ" is always an outlined button.
+- C17: the Home avatar shows a person icon instead of "P" when there is no
+  name.
+- C18: the website keeps its loading mark until the app paints, instead of a
+  blank white page for 2–3 seconds.
+- C20: the app and website write "แชท" (legal text keeps "แชต"); English
+  retry buttons say "Try again"; "1 second", "1 post credit".
+- C21: the unreachable `AiToolsScreen`, `CaptionAssistantScreen`,
+  `AuthStatusBar` and `PublishReviewScreen` were deleted with their tests;
+  the hard-coded "Starter 199 / Pro 299" text is gone.
+- C19 and C22 are server changes (postdee.link front page, legal page header,
+  Store link footer link, support helper facts); see
+  `docs/history/API-history.md`.
+- 31 new English messages have Vietnamese, Filipino, Japanese, Spanish and
+  Portuguese text in `core/localization/postdee_copy_catalog_gaps.dart`.
+- Not checked on a device; no APK yet.
+
 ## Launch audit fixes, group B (2026-12-08)
 
 Branch `claude/launch-audit-group-b`. Items B1–B5 of the pre-launch check

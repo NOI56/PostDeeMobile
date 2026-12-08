@@ -71,10 +71,8 @@ void main() {
       expect(localizePublishFlowMessage(context, 'TikTok · เผยแพร่แล้ว'),
           code == 'vi' ? 'TikTok · Đã đăng' : 'TikTok · Na-publish na');
       expect(
-          localizePublishSubmissionMessage(context, 'ส่งสำเร็จ: รหัสฉัน: 55'),
-          code == 'vi'
-              ? 'Đã gửi bài: รหัสฉัน: 55'
-              : 'Naipadala ang post: รหัสฉัน: 55');
+          localizePublishSubmissionMessage(context, 'ส่งสำเร็จ'),
+          code == 'vi' ? 'Đã gửi bài' : 'Naipadala ang post');
       expect(
           clipSplitCuttingText(context, 2, 5, 37),
           code == 'vi'

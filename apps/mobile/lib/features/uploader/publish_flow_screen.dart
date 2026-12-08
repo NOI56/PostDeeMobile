@@ -76,7 +76,7 @@ class PublishFlowProgress {
         PublishFlowStage.uploadingVideo => 'กำลังอัปโหลดวิดีโอ',
         PublishFlowStage.retryingUpload => 'กำลังเชื่อมต่ออัปโหลดใหม่',
         PublishFlowStage.uploadingCover => 'กำลังอัปโหลดหน้าปก',
-        PublishFlowStage.creatingPost => 'กำลังสร้างคิวโพสต์',
+        PublishFlowStage.creatingPost => 'กำลังสร้างโพสต์',
         PublishFlowStage.finalizing => 'กำลังยืนยันรายการ',
       };
 }
@@ -146,11 +146,17 @@ class PublishFlowScreen extends StatefulWidget {
     this.readSetResult,
     this.describeError,
     this.tiktokCaption,
+    this.scheduledAt,
   });
 
   final List<SocialPlatform> platforms;
   final bool isScheduled;
   final PublishOperation publish;
+
+  /// When a scheduled post goes out, for the done view to name it in the
+  /// seller's local time. Null for a post sent now, separate per-channel
+  /// times (their rows show each time) or a clip set (its rows do).
+  final DateTime? scheduledAt;
 
   /// The caption sent to TikTok, offered for copying when TikTok confirms a
   /// draft (the draft may arrive without it). Null offers no copy button.
@@ -356,6 +362,7 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
               'ระบบจะหยุดก่อนสร้างโพสต์ ร่างยังอยู่ในเครื่อง ส่งใหม่ได้ภายหลัง'),
           primaryLabel: localizePublishFlowMessage(context, 'ยกเลิกการส่ง'),
           secondaryLabel: localizePublishFlowMessage(context, 'ส่งโพสต์ต่อ'),
+          destructive: true,
         ),
       );
     } finally {
@@ -456,6 +463,7 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
                       note: widget.readDoneNote?.call(),
                       setResult: widget.readSetResult?.call(),
                       tiktokCaption: widget.tiktokCaption,
+                      scheduledAt: widget.scheduledAt,
                     )
                   : _publishError != null
                       ? _PublishErrorView(
@@ -765,7 +773,7 @@ class _PublishingViewState extends State<_PublishingView>
     const steps = [
       (id: 'prepare', label: 'เตรียมข้อมูล'),
       (id: 'upload', label: 'อัปโหลด'),
-      (id: 'queue', label: 'สร้างคิว'),
+      (id: 'queue', label: 'สร้างโพสต์'),
     ];
     final current = _currentStep;
     return Row(
@@ -1002,11 +1010,7 @@ class _PublishErrorView extends StatelessWidget {
             PublishFlowText(
               'ส่งโพสต์ไม่สำเร็จ',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-                color: AppTheme.textPrimary,
-              ),
+              style: AppTheme.screenTitle,
             ),
             const SizedBox(height: 8),
             if (note case final note? when note.trim().isNotEmpty) ...[
@@ -1080,12 +1084,16 @@ class _PublishDoneView extends StatelessWidget {
     this.note,
     this.setResult,
     this.tiktokCaption,
+    this.scheduledAt,
   });
 
   final List<SocialPlatform> platforms;
   final bool isScheduled;
   final QueuedPostResult post;
   final String? tiktokCaption;
+
+  /// When the scheduled post goes out; see [PublishFlowScreen.scheduledAt].
+  final DateTime? scheduledAt;
 
   /// A clip set's own title, body and part rows; null for one post.
   final PublishFlowSetResult? setResult;
@@ -1137,7 +1145,7 @@ class _PublishDoneView extends StatelessWidget {
         'PUBLISHED' => 'ส่งสำเร็จ',
         'PARTIAL_PUBLISHED' => 'ส่งสำเร็จบางช่องทาง',
         'FAILED' => 'ส่งไม่สำเร็จ',
-        _ => isScheduled ? 'จัดคิวส่งตามเวลาแล้ว' : 'PostDee รับโพสต์แล้ว',
+        _ => isScheduled ? 'ตั้งเวลาโพสต์แล้ว' : 'PostDee รับโพสต์แล้ว',
       };
 
   String get _body {
@@ -1173,11 +1181,35 @@ class _PublishDoneView extends StatelessWidget {
   }
 
   /// The done view's title, for one post and for a clip set alike.
-  TextStyle get _titleStyle => TextStyle(
-        fontSize: 22,
-        fontWeight: FontWeight.w700,
-        color: AppTheme.textPrimary,
-      );
+  TextStyle get _titleStyle => AppTheme.screenTitle;
+
+  /// Only some channels went out: the result gets the warning look instead
+  /// of the success check (launch audit C11).
+  bool get _someChannelsMissed => setResult == null && _hasPartialResults;
+
+  /// "จะโพสต์ 12 พ.ย. 2026 · 17:44" in the seller's local time, for one
+  /// scheduled post that is still waiting to go out.
+  String? _scheduledLine(BuildContext context) {
+    final at = scheduledAt;
+    // Same rule as the title: only while no channel has a result yet.
+    const sentStatuses = {
+      'PUBLISHING',
+      'PUBLISHED',
+      'PARTIAL_PUBLISHED',
+      'FAILED',
+    };
+    if (at == null ||
+        !isScheduled ||
+        setResult != null ||
+        separateSchedule != null ||
+        _deliveryLabel != null ||
+        sentStatuses.contains(post.status.toUpperCase())) {
+      return null;
+    }
+    final when = postDeeDateTime(at.toLocal(),
+        languageCode: postDeeLanguageCode(context));
+    return publishFlowText(context, 'จะโพสต์ $when', 'Will post on $when');
+  }
 
   String? _outcomeFor(SocialPlatform platform) {
     for (final result in post.platformResults) {
@@ -1201,7 +1233,22 @@ class _PublishDoneView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (_failed || _hasUnconfirmedOutcome)
+            if (_someChannelsMissed && !_failed)
+              Container(
+                key: const ValueKey('publish-flow-partial-mark'),
+                width: 96,
+                height: 96,
+                decoration: BoxDecoration(
+                  color: AppTheme.statusWaitingBackground,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.warning_amber_rounded,
+                  size: 54,
+                  color: AppTheme.warning,
+                ),
+              )
+            else if (_failed || _hasUnconfirmedOutcome)
               Container(
                 width: 96,
                 height: 96,
@@ -1264,6 +1311,15 @@ class _PublishDoneView extends StatelessWidget {
                   color: AppTheme.textMuted,
                 ),
               ),
+              if (_scheduledLine(context) case final line?) ...[
+                const SizedBox(height: 4),
+                PostDeeBalancedWrap(child: Text(
+                  line,
+                  key: const ValueKey('publish-flow-scheduled-at'),
+                  textAlign: TextAlign.center,
+                  style: AppTheme.bodyStrong,
+                )),
+              ],
             ],
             const SizedBox(height: 16),
             if (note case final note? when note.trim().isNotEmpty) ...[

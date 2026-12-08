@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import type { Router } from 'express';
 
 import { legalDocumentPages, type LegalDocumentPage } from './legalDocuments.generated.js';
+import { postDeeWebsiteUrl } from './officialWebsite.js';
 
 // Public Privacy Policy and Terms of Service pages. Google Play and the App
 // Store need an HTTPS address that opens without signing in; the app links
@@ -20,6 +21,12 @@ const languageSwitch = (page: LegalDocumentPage) =>
   page.lang === 'th'
     ? `<a href="${counterpartPath(page)}" hreflang="en" lang="en">English</a>`
     : `<a href="${counterpartPath(page)}" hreflang="th" lang="th">ภาษาไทย</a>`;
+
+// A visitor who opened a document from a store listing or a shared link has
+// no way back to PostDee otherwise: the name in the header and the line under
+// the document both lead to the website.
+const homeLink = (page: LegalDocumentPage) =>
+  page.lang === 'th' ? 'กลับไปหน้าแรกของ PostDee' : 'Back to the PostDee home page';
 
 const escapeHtml = (text: string) =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -42,9 +49,12 @@ export const renderLegalPage = (page: LegalDocumentPage, nonce: string): string 
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text);
   font: 16px/1.7 system-ui, -apple-system, "Segoe UI", "Noto Sans Thai", sans-serif; }
-nav { max-width: 820px; margin: 0 auto; padding: 16px 16px 0; text-align: right; }
-main { max-width: 820px; margin: 0 auto 48px; padding: 24px 20px; background: var(--card);
+header { max-width: 820px; margin: 0 auto; padding: 16px 16px 12px; display: flex; flex-wrap: wrap;
+  align-items: center; justify-content: space-between; gap: 8px 16px; }
+.brand { font-size: 1.25rem; font-weight: 700; text-decoration: none; }
+main { max-width: 820px; margin: 0 auto 16px; padding: 24px 20px; background: var(--card);
   border: 1px solid var(--line); border-radius: 16px; }
+footer { max-width: 820px; margin: 0 auto 48px; padding: 0 20px; }
 h1 { font-size: 1.75rem; line-height: 1.3; margin: 0 0 16px; }
 h2 { font-size: 1.25rem; line-height: 1.4; margin: 32px 0 12px; padding-top: 16px; border-top: 1px solid var(--line); }
 h3 { font-size: 1.05rem; margin: 24px 0 8px; }
@@ -60,9 +70,10 @@ th { background: var(--head); }
 </style>
 </head>
 <body>
-<nav>${languageSwitch(page)}</nav>
+<header><a class="brand" href="${postDeeWebsiteUrl}">PostDee</a><nav>${languageSwitch(page)}</nav></header>
 <main>
 ${page.html}</main>
+<footer><a href="${postDeeWebsiteUrl}">${homeLink(page)}</a></footer>
 </body>
 </html>
 `;

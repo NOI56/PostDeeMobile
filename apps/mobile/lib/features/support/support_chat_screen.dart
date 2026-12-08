@@ -522,16 +522,37 @@ class _SupportChatScreenState extends State<SupportChatScreen>
       );
     }
     if (_loadError != null) {
+      final message = translatePostDeeEnglish(
+          postDeeLanguageCode(context), _loadError!.message(isThai));
+      final retryLabel = _text('ลองใหม่', 'Try again');
+      // Large text: the button moves under the message instead of squeezing
+      // it into a narrow column beside the button.
+      final stackAction = MediaQuery.textScalerOf(context).scale(14) > 18;
       return SingleChildScrollView(
         child: Padding(
           padding: const EdgeInsets.all(AppTheme.spaceLg),
           child: Align(
             alignment: Alignment.topCenter,
-            child: PostDeeNotice(
-              message: translatePostDeeEnglish(postDeeLanguageCode(context), _loadError!.message(isThai)),
-              actionLabel: _text('ลองใหม่', 'Retry'),
-              onAction: _initialLoad,
-            ),
+            child: stackAction
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      PostDeeNotice(message: message),
+                      const SizedBox(height: AppTheme.spaceXs),
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: TextButton(
+                          onPressed: _initialLoad,
+                          child: PostDeeBalancedWrap(child: Text(retryLabel)),
+                        ),
+                      ),
+                    ],
+                  )
+                : PostDeeNotice(
+                    message: message,
+                    actionLabel: retryLabel,
+                    onAction: _initialLoad,
+                  ),
           ),
         ),
       );
@@ -550,11 +571,12 @@ class _SupportChatScreenState extends State<SupportChatScreen>
         PostDeeBalancedWrap(child: Text(
           key: const ValueKey('support-chat-intro'),
           _botActive
-              ? _text('ผู้ช่วย AI ตอบทันที (AI อาจตอบผิดได้) · '
-                      'อยากคุยกับคน กด "ขอคุยกับทีมงาน" · ห้ามส่งรหัสผ่าน รหัส OTP หรือข้อมูลบัตร'
+              ? _text('ผู้ช่วย AI ตอบทันที (AI อาจตอบผิดได้)\n'
+                      'อยากคุยกับคน กด "ขอคุยกับทีมงาน"\n'
+                      'ห้ามส่งรหัสผ่าน รหัส OTP หรือข้อมูลบัตร'
                   , 'The AI helper answers right away (AI can be wrong). '
                       'Tap "Talk to the team" for a person. Never send passwords, OTP codes or card details.')
-              : _text('ทีมงาน PostDee จะตอบกลับในแชทนี้ และแจ้งเตือนเมื่อมีคำตอบ · '
+              : _text('ทีมงาน PostDee จะตอบกลับในแชทนี้ และแจ้งเตือนเมื่อมีคำตอบ\n'
                       'ห้ามส่งรหัสผ่าน รหัส OTP หรือข้อมูลบัตร'
                   , 'The PostDee team replies here and notifies you. '
                       'Never send passwords, OTP codes or card details.'),
@@ -610,7 +632,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
               fromTeam: false,
               teamLabel: '',
               meta: pending.failed
-                  ? (_text('ส่งไม่สำเร็จ · แตะเพื่อส่งอีกครั้ง', 'Not sent · tap to retry'))
+                  ? (_text('ส่งไม่สำเร็จ แตะเพื่อส่งอีกครั้ง', 'Not sent · tap to retry'))
                   : (_text('กำลังส่ง…', 'Sending…')),
               failed: pending.failed,
               onRetry: pending.failed ? () => _deliver(pending) : null,

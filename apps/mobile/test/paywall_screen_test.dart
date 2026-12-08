@@ -209,7 +209,7 @@ void main() {
     )));
     await tester.pumpAndSettle();
     for (final entry in {'Basic': 2, 'Starter': 7, 'Pro': 20}.entries) {
-      final allowance = find.text('หน้าลิงก์ร้าน: ใส่ได้ ${entry.value} ลิงก์');
+      final allowance = find.text('ลิงก์ร้าน: ใส่ได้ ${entry.value} ลิงก์');
       await tester.scrollUntilVisible(allowance, 250,
         scrollable: find.byType(Scrollable).first);
       final card = find.ancestor(of: allowance, matching: find.byWidgetPredicate(

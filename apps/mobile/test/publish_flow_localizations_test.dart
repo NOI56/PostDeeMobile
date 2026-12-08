@@ -66,9 +66,9 @@ void main() {
         '50% · Step progress');
     expect(
         localizePublishFlowMessage(
-            context, 'โพสต์นี้ส่งไปก่อนแล้ว · PostDee รับโพสต์สำหรับ 1 ช่องทางแล้ว กำลังส่ง'),
-        'This post was already sent earlier · PostDee has your post for 1 channel and is sending it now.');
-    const raw = 'โพสต์นี้ส่งไปก่อนแล้ว · provider data';
+            context, 'โพสต์นี้ส่งไปก่อนแล้ว PostDee รับโพสต์สำหรับ 1 ช่องทางแล้ว กำลังส่ง'),
+        'This post was already sent earlier. PostDee has your post for 1 channel and is sending it now.');
+    const raw = 'โพสต์นี้ส่งไปก่อนแล้ว provider data';
     expect(localizePublishFlowMessage(context, raw), raw);
   });
 
@@ -108,13 +108,13 @@ void main() {
       'กำลังตรวจสอบแพ็กเกจ': 'Checking plan',
       'กำลังเชื่อมต่ออัปโหลดใหม่': 'Reconnecting upload',
       'กำลังอัปโหลดหน้าปก': 'Uploading cover',
-      'กำลังสร้างคิวโพสต์': 'Creating post',
+      'กำลังสร้างโพสต์': 'Creating post',
       'กำลังยืนยันรายการ': 'Finalizing post',
       'ความคืบหน้าตามขั้นตอน': 'Step progress',
       'ความคืบหน้าตามข้อมูลที่ส่ง': 'Progress by data sent',
       'เตรียมข้อมูล': 'Prepare',
       'อัปโหลด': 'Upload',
-      'สร้างคิว': 'Queue',
+      'สร้างโพสต์': 'Create post',
       'เสร็จแล้ว': 'Done',
       'กำลังทำ': 'In progress',
       'รอขั้นตอน': 'Waiting',
@@ -142,7 +142,7 @@ void main() {
       'กำลังส่ง': 'Sending post',
       'ส่งสำเร็จ': 'Post sent',
       'ส่งไม่สำเร็จ': 'Post not sent',
-      'จัดคิวส่งตามเวลาแล้ว': 'Post scheduled',
+      'ตั้งเวลาโพสต์แล้ว': 'Post scheduled',
       'ส่งสำเร็จบางช่องทาง เปิดรายละเอียดเพื่อดูว่าช่องทางไหนไม่สำเร็จ':
           'Only some channels succeeded. Open the post details to check the channels that failed.',
       'รายการนี้ส่งไม่สำเร็จ เปิดรายละเอียดเพื่อดูสิ่งที่ต้องแก้':
@@ -181,8 +181,8 @@ void main() {
         expect(localizePublishFlowMessage(context, message.key), message.value);
         expect(
             localizePublishFlowMessage(
-                context, 'โพสต์นี้ส่งไปก่อนแล้ว · ${message.key}'),
-            'This post was already sent earlier · ${message.value}');
+                context, 'โพสต์นี้ส่งไปก่อนแล้ว ${message.key}'),
+            'This post was already sent earlier. ${message.value}');
       }
     }
     for (final body in const {
@@ -191,8 +191,8 @@ void main() {
       'รายการนี้ส่งไม่สำเร็จ เปิดรายละเอียดเพื่อดูสิ่งที่ต้องแก้':
           'This post was not sent. Open the details to see what needs fixing.',
     }.entries) {
-      expect(localizePublishFlowMessage(context, 'โพสต์นี้ส่งไปก่อนแล้ว · ${body.key}'),
-          'This post was already sent earlier · ${body.value}');
+      expect(localizePublishFlowMessage(context, 'โพสต์นี้ส่งไปก่อนแล้ว ${body.key}'),
+          'This post was already sent earlier. ${body.value}');
     }
   });
 
@@ -248,9 +248,9 @@ void main() {
       'ส่งสำเร็จ filename.mp4',
       'provider detail\nส่งไม่สำเร็จ',
       'PostDee รับโพสต์สำหรับ 2 ช่องทางแล้ว กำลังส่ง\n',
-      'โพสต์นี้ส่งไปก่อนแล้ว · ลองใหม่',
-      'โพสต์นี้ส่งไปก่อนแล้ว · ส่งสำเร็จ',
-      'โพสต์นี้ส่งไปก่อนแล้ว · โพสต์นี้ส่งไปก่อนแล้ว · PostDee รับโพสต์สำหรับ 2 ช่องทางแล้ว กำลังส่ง'
+      'โพสต์นี้ส่งไปก่อนแล้ว ลองใหม่',
+      'โพสต์นี้ส่งไปก่อนแล้ว ส่งสำเร็จ',
+      'โพสต์นี้ส่งไปก่อนแล้ว โพสต์นี้ส่งไปก่อนแล้ว PostDee รับโพสต์สำหรับ 2 ช่องทางแล้ว กำลังส่ง'
     ]) {
       expect(localizePublishFlowMessage(context, raw), raw);
     }

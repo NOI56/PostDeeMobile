@@ -306,7 +306,7 @@ void main() {
     await openSettings(tester);
     expect(
         find.text('บันทึกแล้วเครื่องนี้จะจำใครดูได้ คำตอบเรื่องเนื้อหาสำหรับเด็ก '
-            'และคำตอบเรื่อง AI ของช่องนี้ · เช็กคำตอบเรื่อง AI ทุกคลิป'),
+            'และคำตอบเรื่อง AI ของช่องนี้ แต่ต้องเช็กคำตอบเรื่อง AI ทุกคลิป'),
         findsOneWidget);
     await chooseVisibility(tester, YouTubeVisibility.unlisted);
     await tapKey(tester, const ValueKey('uploader-youtube-title-edit'));
@@ -436,9 +436,9 @@ void main() {
       expect(
           find.text(instagram
               ? 'บันทึกแล้วเครื่องนี้จะจำการแชร์ไปยังฟีดและคำตอบเรื่อง AI '
-                  'ของบัญชีนี้ · เช็กคำตอบเรื่อง AI ทุกคลิป'
+                  'ของบัญชีนี้ แต่ต้องเช็กคำตอบเรื่อง AI ทุกคลิป'
               : 'บันทึกแล้วเครื่องนี้จะจำวิธีเผยแพร่และคำตอบเรื่อง AI '
-                  'ของเพจนี้ · เช็กคำตอบเรื่อง AI ทุกคลิป'),
+                  'ของเพจนี้ แต่ต้องเช็กคำตอบเรื่อง AI ทุกคลิป'),
           findsOneWidget);
       await tapKey(
           tester,

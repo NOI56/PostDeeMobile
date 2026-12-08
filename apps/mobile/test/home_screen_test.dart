@@ -204,6 +204,26 @@ void _resumeThumbnailLifecycle(TestWidgetsFlutterBinding binding) {
 }
 
 void main() {
+  testWidgets('the avatar shows a person icon, not a letter, without a name',
+      (tester) async {
+    await tester.pumpWidget(_homeTestApp(HomeScreen(
+      loadSubscription: _previewSubscription,
+      loadRecentPosts: () async => const [],
+    )));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('home-avatar-person')), findsOneWidget);
+    expect(find.text('P'), findsNothing);
+
+    await tester.pumpWidget(_homeTestApp(HomeScreen(
+      userName: 'mina',
+      loadSubscription: _previewSubscription,
+      loadRecentPosts: () async => const [],
+    )));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('home-avatar-person')), findsNothing);
+    expect(find.text('M'), findsOneWidget);
+  });
+
   for (final pending in [false, true]) {
     testWidgets(
         'motion audit background disposes ${pending ? 'pending' : 'ready'} latest video frame',

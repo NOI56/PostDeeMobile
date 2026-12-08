@@ -257,7 +257,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
       _updateClipGroupState(() {
         _savedFormSnapshot = _formSnapshot;
         _successMessage = showSavedMessage
-            ? 'บันทึกร่างในเครื่องแล้ว · ยังไม่โพสต์และไม่ใช้เครดิตโพสต์'
+            ? 'บันทึกร่างในเครื่องแล้ว ยังไม่โพสต์และไม่ใช้เครดิตโพสต์'
             : null;
       });
       return c.source;
@@ -324,7 +324,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
         _clipGroupRecords = {..._clipGroupRecords, c.group.id: c.group};
         _savedFormSnapshot = _formSnapshot;
         _successMessage = showSavedMessage
-            ? 'บันทึกร่างในเครื่องแล้ว · ยังไม่โพสต์และไม่ใช้เครดิตโพสต์'
+            ? 'บันทึกร่างในเครื่องแล้ว ยังไม่โพสต์และไม่ใช้เครดิตโพสต์'
             : null;
       });
       await _loadDrafts();
@@ -1092,11 +1092,17 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
               connectionDisplayNames: _reviewIdentities,
               accountSetSelector: _buildAccountSetSelector(context),
               accountSetHints: _accountSetUnavailableHints(context),
+              // A channel that is ready says nothing; only one that needs
+              // attention gets a line, as in the single-post composer
+              // (owner decision 2026-12-01; launch audit C4).
               readinessLabels: {
                 for (final platform in _connectedPlatforms)
-                  platform: _channelReadinessError ??
-                      _channelReadinessLabel(_channelReadiness[platform],
-                          legacy: !_channelReadinessSupported),
+                  if (_channelReadinessError != null ||
+                      _channelReadiness[platform]?.state !=
+                          SocialPublishingState.ready)
+                    platform: _channelReadinessError ??
+                        _channelReadinessLabel(_channelReadiness[platform],
+                            legacy: !_channelReadinessSupported),
               },
               platformSettings: _resolvedPlatformSettings,
               blockedReasons: warnings,

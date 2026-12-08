@@ -308,7 +308,7 @@ void main() {
                               completed: parts ~/ 2, fraction: .45)),
                       const SizedBox(height: AppTheme.spaceSm),
                       const Text(
-                          'เก็บต้นฉบับเป็นฉบับร่างแล้ว · ยังไม่อัปโหลด ไม่โพสต์ และไม่ใช้เครดิตโพสต์'),
+                          'เก็บต้นฉบับเป็นฉบับร่างแล้ว ยังไม่อัปโหลด ไม่โพสต์ และไม่ใช้เครดิตโพสต์'),
                       const SizedBox(height: AppTheme.spaceMd),
                       OutlinedButton(
                           onPressed: () {},

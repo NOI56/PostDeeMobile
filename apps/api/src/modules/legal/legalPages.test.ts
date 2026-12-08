@@ -41,6 +41,10 @@ describe('public legal pages', () => {
       expect(response.text, page.path).toContain(`<title>${page.title}</title>`);
       expect(response.text, page.path).toContain(`<h1>${page.title}</h1>`);
       expect(response.text, page.path).toContain(`<nav><a href="${page.switchTo}"`);
+      // The PostDee name and a line under the document lead to the website.
+      expect(response.text, page.path).toContain('<header><a class="brand" href="https://postdee.app/">PostDee</a><nav>');
+      expect(response.text, page.path).toContain(`<footer><a href="https://postdee.app/">${page.lang === 'th'
+        ? 'กลับไปหน้าแรกของ PostDee' : 'Back to the PostDee home page'}</a></footer>`);
       expect(response.text, page.path).toContain('postdee.support@gmail.com');
       expect(response.text, page.path).not.toMatch(/PLACEHOLDER|TODO|\.md"/);
     }

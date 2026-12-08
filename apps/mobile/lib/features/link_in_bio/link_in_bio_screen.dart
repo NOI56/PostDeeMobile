@@ -465,7 +465,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
       _addingLink = false;
       _noticeMessage = null;
       _noticeSuccess = false;
-      _errorMessage = 'คุณสลับบัญชี PostDee แล้ว กรุณาเปิดหน้าลิงก์ร้านอีกครั้ง';
+      _errorMessage = 'คุณสลับบัญชี PostDee แล้ว กรุณาเปิดลิงก์ร้านอีกครั้ง';
     });
   }
 
@@ -1147,7 +1147,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
           (text) =>
               Clipboard.setData(ClipboardData(text: text)))(url.toString());
       _showLinkCopied();
-      _message('คัดลอกลิงก์แล้ว วางในแชตหรือโปรไฟล์โซเชียลได้เลย');
+      _message('คัดลอกลิงก์แล้ว วางในแชทหรือโปรไฟล์โซเชียลได้เลย');
     } catch (_) {
       _message('คัดลอกลิงก์ไม่สำเร็จ กรุณาลองใหม่');
     }

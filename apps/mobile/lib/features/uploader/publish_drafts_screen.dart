@@ -10,6 +10,7 @@ import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_motion.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_spring_motion.dart';
+import '../shared/postdee_status_sheet.dart';
 import '../shared/postdee_toast.dart';
 import 'clip_group_draft_list.dart';
 import 'draft_storage_disclosure.dart';
@@ -241,48 +242,37 @@ class _PublishDraftsScreenState extends State<PublishDraftsScreen>
         _entries.where((entry) => _selected.contains(_entryId(entry))).toList();
     if (chosen.isEmpty || _deleting) return;
     final hasClipSet = chosen.any((entry) => entry.isGroup);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        key: const ValueKey('publish-drafts-delete-dialog'),
-        scrollable: true,
-        title: PostDeeBalancedWrap(child: Text(chosen.length == 1
-            ? uploaderText(dialogContext, 'ลบฉบับร่างนี้?', 'Delete this draft?')
-            : uploaderText(dialogContext, 'ลบ ${chosen.length} ฉบับร่าง?',
-                'Delete ${chosen.length} drafts?'))),
-        content: PostDeeBalancedWrap(child: Text([
-          uploaderText(
-              dialogContext,
-              'ร่างที่เลือกจะถูกลบ รวมถึงสำเนาวิดีโอและหน้าปกที่ PostDee เก็บไว้ กู้คืนไม่ได้ · คลิปในแกลเลอรีของคุณยังอยู่',
-              'The selected drafts will be deleted, with the video copies and covers PostDee keeps for them. This cannot be undone. The clips in your gallery stay.'),
-          if (hasClipSet)
+    // Built from the sheet's own context too, so its copy follows a live
+    // language change while it is open.
+    PostDeeStatusSheetData sheet(BuildContext context) => PostDeeStatusSheetData(
+          icon: Icons.delete_outline_rounded,
+          iconColor: AppTheme.danger,
+          iconTint: AppTheme.statusProblemBackground,
+          title: chosen.length == 1
+              ? uploaderText(context, 'ลบฉบับร่างนี้?', 'Delete this draft?')
+              : uploaderText(context, 'ลบ ${chosen.length} ฉบับร่าง?',
+                  'Delete ${chosen.length} drafts?'),
+          body: [
             uploaderText(
-                dialogContext,
-                'ชุดคลิปจะถูกลบทั้งชุด โพสต์ที่ส่งแล้วจะยังอยู่',
-                'Clip sets are deleted as a whole. Submitted posts remain.'),
-        ].join('\n\n'))),
-        actions: [
-          TextButton(
-            key: const ValueKey('publish-drafts-delete-cancel'),
-            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: PostDeeBalancedWrap(child: Text(uploaderText(dialogContext, 'ยกเลิก', 'Cancel'))),
-          ),
-          PostDeePressFeedback(
-            child: FilledButton(
-              key: const ValueKey('publish-drafts-delete-confirm'),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                backgroundColor: AppTheme.danger,
-                foregroundColor: Colors.white,
-              ),
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: PostDeeBalancedWrap(child: Text(uploaderText(dialogContext, 'ลบ', 'Delete'))),
-            ),
-          ),
-        ],
-      ),
-    );
+                context,
+                'ร่างที่เลือกจะถูกลบ รวมถึงสำเนาวิดีโอและหน้าปกที่ PostDee เก็บไว้ และกู้คืนไม่ได้ ส่วนคลิปในแกลเลอรีของคุณยังอยู่',
+                'The selected drafts will be deleted, with the video copies and covers PostDee keeps for them. This cannot be undone. The clips in your gallery stay.'),
+            if (hasClipSet)
+              uploaderText(
+                  context,
+                  'ชุดคลิปจะถูกลบทั้งชุด โพสต์ที่ส่งแล้วจะยังอยู่',
+                  'Clip sets are deleted as a whole. Submitted posts remain.'),
+          ].join('\n\n'),
+          primaryLabel: uploaderText(context, 'ลบ', 'Delete'),
+          secondaryLabel: uploaderText(context, 'ยกเลิก', 'Cancel'),
+          destructive: true,
+          sheetKey: const ValueKey('publish-drafts-delete-dialog'),
+          primaryKey: const ValueKey('publish-drafts-delete-confirm'),
+          secondaryKey: const ValueKey('publish-drafts-delete-cancel'),
+        );
+    final confirmed = await showPostDeeStatusSheet(context,
+        data: sheet(context),
+        localizeData: (sheetContext, _) => sheet(sheetContext));
     if (confirmed != true || !mounted) return;
     setState(() => _deleting = true);
     PublishDraftsDeleteResult? result;

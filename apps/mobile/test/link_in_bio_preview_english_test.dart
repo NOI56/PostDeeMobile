@@ -59,7 +59,7 @@ void main() {
       expect(find.text('Choose a channel below'), findsOneWidget);
       expect(find.text('Add a link to see a preview'), findsOneWidget);
       if (entry.key != 'template') {
-        expect(find.text('Create a store page with PostDee'), findsOneWidget);
+        expect(find.text('Create your Store link with PostDee'), findsOneWidget);
       }
       expect(tester.takeException(), isNull);
     });
@@ -73,7 +73,7 @@ void main() {
       expect(find.text('เลือกช่องทางที่ต้องการได้เลย'), findsOneWidget);
       expect(find.text('เพิ่มลิงก์เพื่อแสดงตัวอย่าง'), findsOneWidget);
       if (entry.key != 'template') {
-        expect(find.text('สร้างหน้าเว็บร้านค้าด้วย PostDee'), findsOneWidget);
+        expect(find.text('สร้างลิงก์ร้านด้วย PostDee'), findsOneWidget);
       }
       expect(tester.takeException(), isNull);
     });
@@ -92,7 +92,7 @@ void main() {
       final appearance = entry.value.copyWith(
           description: 'เลือกช่องทางที่ต้องการได้เลย',
           featuredLinkId: rawLink.id,
-          featuredLabel: 'สร้างหน้าเว็บร้านค้าด้วย PostDee');
+          featuredLabel: 'สร้างลิงก์ร้านด้วย PostDee');
       final beforeAppearance = appearance.toJson();
       final beforeLink = rawLink.toJson();
       final page = _preview(appearance, name: 'ร้านของคุณ', links: [rawLink]);
@@ -122,7 +122,7 @@ void main() {
               language.languageCode == 'en' ? findsOneWidget : findsNothing);
         }
         expect(
-            find.text('สร้างหน้าเว็บร้านค้าด้วย PostDee'),
+            find.text('สร้างลิงก์ร้านด้วย PostDee'),
             language.languageCode == 'th' && entry.key != 'template'
                 ? findsNWidgets(2)
                 : findsOneWidget);
@@ -147,7 +147,7 @@ void main() {
           'Your store',
           'Choose a channel below',
           'Add a link to see a preview',
-          if (entry.key != 'template') 'Create a store page with PostDee'
+          if (entry.key != 'template') 'Create your Store link with PostDee'
         ]) {
           final finder = find.text(text);
           expect(finder, findsOneWidget);

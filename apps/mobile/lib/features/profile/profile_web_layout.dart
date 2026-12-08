@@ -233,6 +233,10 @@ class _ProfileWebLayoutState extends State<_ProfileWebLayout> {
             child: card,
           ),
         ],
+        if (_s._appVersionText case final versionText?) ...[
+          const SizedBox(height: AppTheme.spaceLg),
+          AppVersionLine(text: versionText),
+        ],
       ],
     );
   }
@@ -633,12 +637,13 @@ class _ProfileWebLayoutState extends State<_ProfileWebLayout> {
           onTap: () =>
               _openLegal(context, PostDeeLegalDocuments.termsOfService),
         ),
-        _WebAccountLinkRow(
-          key: const ValueKey('web-account-japan-seller'),
-          icon: Icons.storefront_outlined,
-          label: japanSellerNoticeLabel(context),
-          onTap: () => openJapanSellerNotice(context),
-        ),
+        if (s._showsJapanSellerNotice)
+          _WebAccountLinkRow(
+            key: const ValueKey('web-account-japan-seller'),
+            icon: Icons.storefront_outlined,
+            label: japanSellerNoticeLabel(context),
+            onTap: () => openJapanSellerNotice(context),
+          ),
         _WebAccountLinkRow(
           key: const ValueKey('profile-ai-consent-row'),
           icon: Icons.fact_check_outlined,

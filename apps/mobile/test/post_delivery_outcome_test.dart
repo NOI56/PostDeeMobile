@@ -147,7 +147,7 @@ void main() {
     );
     expect(
       aggregatePostDeliveryOutcomeLabel(mixed, languageCode: 'en'),
-      'Visibility differs',
+      'Delivered',
     );
   });
 

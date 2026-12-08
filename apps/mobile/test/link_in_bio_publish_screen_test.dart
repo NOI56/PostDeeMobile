@@ -192,7 +192,7 @@ void main() {
     _expectPublicationDot(tester, AppTheme.textMuted);
     expect(find.text('ยังไม่ได้เผยแพร่'), findsNothing);
     expect(find.text('เผยแพร่แล้ว'), findsNothing);
-    expect(find.text('คุณสลับบัญชี PostDee แล้ว กรุณาเปิดหน้าลิงก์ร้านอีกครั้ง'),
+    expect(find.text('คุณสลับบัญชี PostDee แล้ว กรุณาเปิดลิงก์ร้านอีกครั้ง'),
         findsOneWidget);
   });
 

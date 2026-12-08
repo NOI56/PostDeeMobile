@@ -15,6 +15,30 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## postdee.link front page, legal page header, Store link footer and support helper facts (2026-12-08, local candidate)
+
+Pre-launch audit polish (group C) on branch `claude/launch-audit-group-c`.
+
+- C19: on the short-link host, `GET /` and `HEAD /` now answer `301` to
+  `https://postdee.app/` (`Cache-Control: public, max-age=3600`) instead of the
+  older Thai-only page (`apps/api/src/modules/legal/officialWebsite.ts`). Store
+  pages, the legal pages and `/account-deletion` are unchanged there. The
+  legal pages get a header whose "PostDee" name links to postdee.app and a
+  "back to the PostDee home page" link. The Store link page footer line
+  ("Create your Store link with PostDee", seven languages) links to
+  postdee.app in a new tab; the Store link browser checks passed (910).
+- C1: customer text on the server says "ลิงก์ร้าน" / "Store link": the account
+  deletion page, the Store link page footer and not-found text, the
+  `LINK_IN_BIO_UNAVAILABLE` message ("ระบบลิงก์ร้านยังไม่พร้อม…") and the
+  admin console's account-deletion summary. The Privacy Policy and Terms
+  changed only the feature name, so they stay version 1.1, effective
+  8 December 2026; `legalDocuments.generated.ts` was regenerated.
+- C22: the support helper's knowledge (Dot, still off by default) now says
+  paid plans are monthly only, Threads is the fifth channel on paid plans
+  (500-character captions, videos up to 5 minutes), extra credits are not
+  sold, and the free plan posts to TikTok and YouTube Shorts only.
+- No migration, no new environment variable, no new route or error code.
+
 ## Free-plan posts no longer stuck "sending" or wrongly failed (2026-12-08, local candidate)
 
 Pre-launch audit fixes B2 and B3 on branch `claude/launch-audit-group-b`.

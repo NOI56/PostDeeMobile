@@ -155,7 +155,7 @@ const _englishMessages = <String, String>{
       "Could not save your draft's images yet. Please try again later.",
   'บันทึกร่างไม่สำเร็จ กรุณาลองใหม่':
       'Could not save the draft. Please try again.',
-  'คุณสลับบัญชี PostDee แล้ว กรุณาเปิดหน้าลิงก์ร้านอีกครั้ง':
+  'คุณสลับบัญชี PostDee แล้ว กรุณาเปิดลิงก์ร้านอีกครั้ง':
       'You switched PostDee accounts. Please reopen Store link.',
   'โหลดรูปตัวอย่างไม่สำเร็จ เปิดเมนูแล้วกด “ตรวจสถานะหน้าเว็บ” เพื่อลองใหม่':
       'Could not load the preview image. Open the menu and tap “Check website status” to try again.',
@@ -199,7 +199,7 @@ const _englishMessages = <String, String>{
       'Website unpublished. Your draft has been kept.',
   'ยังไม่ทราบผลการหยุดเผยแพร่ กรุณาตรวจสถานะก่อนลองอีกครั้ง':
       'The unpublishing result is unknown. Check website status before trying again.',
-  'คัดลอกลิงก์แล้ว วางในแชตหรือโปรไฟล์โซเชียลได้เลย':
+  'คัดลอกลิงก์แล้ว วางในแชทหรือโปรไฟล์โซเชียลได้เลย':
       'Link copied. You can paste it in a chat or social profile.',
   'คัดลอกลิงก์ไม่สำเร็จ กรุณาลองใหม่':
       'Could not copy the link. Please try again.',

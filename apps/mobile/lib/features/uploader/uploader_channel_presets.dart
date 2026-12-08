@@ -344,6 +344,7 @@ extension _UploaderChannelPresets on _UploaderScreenState {
                 'Your connected channels and posts stay as they are.'),
             primaryLabel: _channelPresetText('ลบ', 'Delete'),
             secondaryLabel: _channelPresetText('ยกเลิก', 'Cancel'),
+            destructive: true,
           ),
         );
         if (confirmed != true || !mounted) return;

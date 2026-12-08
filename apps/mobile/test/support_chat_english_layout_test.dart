@@ -266,7 +266,7 @@ void main() {
         expect(find.text('Chat with the team'), findsOneWidget);
         expect(find.text(_loadFailure), findsOneWidget);
         _readable(tester, find.text(_loadFailure));
-        _action(tester, find.widgetWithText(TextButton, 'Retry'));
+        _action(tester, find.widgetWithText(TextButton, 'Try again'));
         _action(tester, find.byType(BackButton));
         await f.capture(
             tester, 'support-error-${dark ? 'dark' : 'light'}-${scale}x');
@@ -288,13 +288,13 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.getRect(find.text(_loadFailure)).bottom,
             lessThanOrEqualTo(tester.getRect(errorViewport).bottom));
-        _action(tester, find.widgetWithText(TextButton, 'Retry'));
+        _action(tester, find.widgetWithText(TextButton, 'Try again'));
         await f.capture(tester,
             'support-error-bottom-${dark ? 'dark' : 'light'}-${scale}x');
 
         f.loadError = null;
         f.addHistory();
-        await tester.tap(find.text('Retry'));
+        await tester.tap(find.text('Try again'));
         await tester.pumpAndSettle();
         for (final text in [
           _memberBody,
@@ -416,10 +416,10 @@ void main() {
       await f.open(tester);
       expect(find.bySemanticsLabel('Chat with the team'), findsOneWidget);
       expect(find.bySemanticsLabel(_loadFailure), findsOneWidget);
-      expect(find.bySemanticsLabel('Retry').hitTestable(), findsOneWidget);
+      expect(find.bySemanticsLabel('Try again').hitTestable(), findsOneWidget);
       expect(find.bySemanticsLabel('Back').hitTestable(), findsOneWidget);
       f.loadError = null;
-      await tester.tap(find.bySemanticsLabel('Retry'));
+      await tester.tap(find.bySemanticsLabel('Try again'));
       await tester.pumpAndSettle();
       expect(find.bySemanticsLabel('Type a message'), findsOneWidget);
       expect(tester.widget<IconButton>(_key('support-chat-send')).onPressed,

@@ -124,7 +124,7 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('support-chat-send')));
       await tester.pumpAndSettle();
-      expect(find.text('ส่งไม่สำเร็จ · แตะเพื่อส่งอีกครั้ง'), findsOneWidget);
+      expect(find.text('ส่งไม่สำเร็จ แตะเพื่อส่งอีกครั้ง'), findsOneWidget);
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
       await _capture(tester, 'support-chat-${dark ? 'dark-large' : 'light'}');

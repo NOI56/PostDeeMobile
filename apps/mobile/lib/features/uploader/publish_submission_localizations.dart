@@ -60,7 +60,11 @@ String _localizePublishSubmissionMessage(BuildContext context, String message) {
       : localizePublishFlowMessage(context, message);
 }
 
+/// A send receipt: an optional "already sent" prefix, the post's status and
+/// at most one draft clean-up warning on its own line. The post ID is never
+/// part of it (2026-12-08 launch audit C9: customers saw raw IDs).
 String? _receipt(BuildContext context, String message) {
+  final code = postDeeLanguageCode(context);
   var body = message;
   var prefix = '';
   final replay = [publishReplayPrefix, 'พบรายการเดิม · ']
@@ -68,36 +72,27 @@ String? _receipt(BuildContext context, String message) {
       .firstOrNull;
   if (replay != null) {
     body = body.substring(replay.length);
-    prefix += translatePostDeeEnglish(
-        postDeeLanguageCode(context), 'This post was already sent earlier · ');
+    prefix = translatePostDeeEnglish(code, 'This post was already sent earlier. ');
+  }
+  var warning = '';
+  // The producer appends at most one of these exact terminal warnings.
+  for (final entry in _cleanupWarnings.entries) {
+    if (body.endsWith(entry.key)) {
+      body = body.substring(0, body.length - entry.key.length);
+      warning = '\n${translatePostDeeEnglish(code, entry.value)}';
+      break;
+    }
   }
   final match = _receiptPattern.firstMatch(body);
   if (match == null || match.start != 0 || match.end != body.length) {
     return null;
   }
-  var postId = match[3]!;
-  var warning = '';
-  // The producer appends at most one of these exact terminal warnings. Do not
-  // replace strings within the ID, which can itself contain Thai and colons.
-  for (final entry in _cleanupWarnings.entries) {
-    if (postId.endsWith(entry.key)) {
-      postId = postId.substring(0, postId.length - entry.key.length);
-      warning =
-          translatePostDeeEnglish(postDeeLanguageCode(context), entry.value);
-      break;
-    }
-  }
-  if (postId.isEmpty || _cleanupWarnings.keys.any(postId.endsWith)) return null;
-  final count = match[2];
-  final status = count != null
-      ? translatePostDeeEnglish(postDeeLanguageCode(context),
-          'Received by PostDee for $count ${count == '1' ? 'channel' : 'channels'} · Sending now')
-      : localizePublishFlowMessage(
-          context,
-          match[1] == 'ส่งสำเร็จเพียงบางช่องทาง'
-              ? 'ส่งสำเร็จบางช่องทาง'
-              : match[1]!);
-  return '$prefix$status: $postId$warning';
+  final status = localizePublishFlowMessage(
+      context,
+      match[1] == 'ส่งสำเร็จเพียงบางช่องทาง'
+          ? 'ส่งสำเร็จบางช่องทาง'
+          : match[1]!);
+  return '$prefix$status$warning';
 }
 
 // "กำลังเตรียมวิดีโอสำหรับ Facebook และ YouTube... 45% · ขั้นที่ 2/3 ·
@@ -116,12 +111,12 @@ final _platformVideoProgress = RegExp(
     r'^กำลัง(เตรียม|อัปโหลด)วิดีโอสำหรับ ((?:TikTok|YouTube|Instagram|Facebook|Threads)'
     r'(?:(?:, | และ )(?:TikTok|YouTube|Instagram|Facebook|Threads))*)\.\.\.$');
 final _receiptPattern = RegExp(
-    r'^(กำลังส่ง|ส่งสำเร็จ|ส่งสำเร็จเพียงบางช่องทาง|(?:PostDee รับโพสต์สำหรับ|รับรายการ) ([0-6]) ช่องทางแล้ว กำลังส่ง): ([\s\S]+)$');
+    r'^(กำลังส่ง|ส่งสำเร็จ|ส่งสำเร็จเพียงบางช่องทาง|PostDee รับโพสต์สำหรับ [0-6] ช่องทางแล้ว กำลังส่ง)$');
 const _cleanupWarnings = <String, String>{
-  ' · ลบร่างแล้ว แต่รีเฟรชรายการร่างไม่สำเร็จ':
-      ' · Draft deleted, but the draft list could not be refreshed.',
-  ' · โพสต์เข้าคิวแล้ว แต่ลบร่างในเครื่องไม่สำเร็จ':
-      ' · The post was queued, but the draft on this device could not be deleted.',
+  publishDraftListRefreshWarning:
+      'Draft deleted, but the draft list could not be refreshed.',
+  publishDraftDeleteWarning:
+      'The post was queued, but the draft on this device could not be deleted.',
 };
 const _unavailableTitle = 'ระบบรับงานโพสต์ยังไม่เปิดใช้งานในขณะนี้';
 const _unavailableBefore = 'วิดีโอยังไม่ได้อัปโหลด กรุณาลองใหม่ภายหลัง';
@@ -200,7 +195,8 @@ const _messages = <String, String>{
       'The earlier post failed. The draft is still on this device. Check your channels before sending again.',
   'ร่างนี้เปลี่ยนไปจากที่เคยส่ง ร่างยังอยู่ในเครื่อง ตรวจช่องทางก่อนส่งอีกครั้ง':
       'This draft changed since the earlier send. The draft is still on this device. Check your channels before sending again.',
-  'เชื่อมต่อ PostDee API ไม่ได้': 'Could not connect to PostDee.',
+  'เชื่อมต่อ PostDee ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่':
+      'Cannot connect to PostDee. Check your internet connection and try again.',
   'เกิดข้อผิดพลาดระหว่างสร้างโพสต์':
       'An error occurred while creating the post.',
   'ล้างไฟล์วิดีโอชั่วคราวไม่สำเร็จ กรุณาตรวจพื้นที่ว่างในเครื่อง':

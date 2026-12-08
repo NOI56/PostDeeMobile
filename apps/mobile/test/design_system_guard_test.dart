@@ -17,7 +17,7 @@ final _excluded = RegExp(
   r'post_video_preview_screen|postdee_publishing_motion|profile_.*generated)',
 );
 
-const _maxRawFontSizes = 11;
+const _maxRawFontSizes = 7;
 const _maxRawRadii = 7;
 
 Map<String, String> _chromeSources() {

@@ -161,6 +161,163 @@ const catalogGapUiTranslations = <String, (String, String)>{
     'Để bảo mật, hãy xác minh danh tính lại. Nhấn Xóa tài khoản lần nữa và làm theo các bước.',
     'Para sa seguridad, kumpirmahin muli ang pagkakakilanlan mo. I-tap muli ang I-delete ang account at sundin ang mga hakbang.'
   ),
+  // Launch polish, group C (2026-12-08).
+  'Store link: up to {count} links':
+      (
+    'Link cửa hàng: tối đa {count} liên kết',
+    'Store link: hanggang {count} link'
+  ),
+  'A lower plan starts when your paid period ends. Upgrades apply at once.':
+      (
+    'Chuyển xuống gói thấp hơn sẽ bắt đầu khi kỳ đã thanh toán kết thúc. Nâng cấp có hiệu lực ngay.',
+    'Ang paglipat sa mas mababang plan ay magsisimula kapag natapos ang nabayaran mong billing period. Agad na epektibo ang pag-upgrade.'
+  ),
+  'Each account holds one TikTok, one YouTube, one Instagram, one Facebook and one Threads channel.':
+      (
+    'Mỗi tài khoản gồm một kênh TikTok, một YouTube, một Instagram, một Facebook và một Threads.',
+    'Bawat account ay may tig-isang TikTok, YouTube, Instagram, Facebook at Threads na channel.'
+  ),
+  'Buy another account to connect another TikTok, YouTube, Instagram, Facebook and Threads.':
+      (
+    'Mua thêm tài khoản để kết nối thêm TikTok, YouTube, Instagram, Facebook và Threads.',
+    'Bumili ng isa pang account para makapagkonekta ng isa pang TikTok, YouTube, Instagram, Facebook at Threads.'
+  ),
+  'More accounts can be bought on a paid plan. Each account connects TikTok, YouTube, Instagram, Facebook and Threads.':
+      (
+    'Có thể mua thêm tài khoản khi dùng gói trả phí. Mỗi tài khoản kết nối TikTok, YouTube, Instagram, Facebook và Threads.',
+    'Puwedeng bumili ng dagdag na account sa bayad na plan. Bawat account ay nakakapagkonekta ng TikTok, YouTube, Instagram, Facebook at Threads.'
+  ),
+  'Copy post ID':
+      (
+    'Sao chép mã bài đăng',
+    'Kopyahin ang post ID'
+  ),
+  'Could not copy the post ID. Please try again.':
+      (
+    'Không sao chép được mã bài đăng. Vui lòng thử lại.',
+    'Hindi makopya ang post ID. Subukan muli.'
+  ),
+  'Create your Store link with PostDee':
+      (
+    'Tạo Link cửa hàng với PostDee',
+    'Gumawa ng Store link gamit ang PostDee'
+  ),
+  // Launch polish, group C: create post and publishing (2026-12-08).
+  ' No AI credits used.':
+      (
+    ' Không bị trừ lượt AI.',
+    ' Walang nagamit na AI credit.'
+  ),
+  'No cover selected. This channel will pick a picture from the video.':
+      (
+    'Chưa chọn ảnh bìa. Kênh này sẽ tự chọn một hình trong video.',
+    'Walang napiling cover. Ang channel na ito ang pipili ng larawan mula sa video.'
+  ),
+  'Connected, but can\'t confirm posting yet':
+      (
+    'Đã kết nối nhưng chưa kiểm tra được việc đăng',
+    'Nakakonekta pero hindi pa matiyak kung makakapag-post'
+  ),
+  'The entire set is saved as a draft. No post credits used.':
+      (
+    'Đã lưu cả bộ thành bản nháp. Chưa dùng lượt đăng.',
+    'Na-save bilang draft ang buong set. Walang post credit na nagamit.'
+  ),
+  'Sending started before. We check first so it is not sent twice.':
+      (
+    'Đã bắt đầu gửi trước đó. Sẽ kiểm tra trước để không gửi trùng.',
+    'Nasimulan nang ipadala. Titingnan muna para hindi madoble.'
+  ),
+  'Received by PostDee. No need to send again.':
+      (
+    'PostDee đã nhận. Không cần gửi lại.',
+    'Natanggap ng PostDee. Hindi na kailangang ipadala ulit.'
+  ),
+  'Not received by PostDee yet. Check your post list before trying again.':
+      (
+    'PostDee chưa nhận. Xem danh sách bài đăng trước khi thử lại.',
+    'Hindi pa natatanggap ng PostDee. Tingnan muna ang mga post bago ulitin.'
+  ),
+  'Preview before sending. Appearance may vary by platform.':
+      (
+    'Xem trước khi gửi. Giao diện có thể khác theo nền tảng.',
+    'Preview bago ipadala. Maaaring mag-iba ang hitsura sa bawat platform.'
+  ),
+  'Received by PostDee: {done} of {total} channels. Trying again sends only the remaining channels.':
+      (
+    'PostDee đã nhận {done}/{total} kênh. Thử lại sẽ chỉ gửi các kênh còn lại.',
+    'Natanggap ng PostDee ang {done} sa {total} channel. Sa muling pagsubok, ang natitirang mga channel lang ang ipapadala.'
+  ),
+  'Received by PostDee: {done} of {total} channels. The other channels were not sent.':
+      (
+    'PostDee đã nhận {done}/{total} kênh. Các kênh còn lại chưa được gửi.',
+    'Natanggap ng PostDee ang {done} sa {total} channel. Hindi pa naipapadala ang iba.'
+  ),
+  'Already sent earlier for {found} of {total} channels, so it was not sent again. The draft is still on this device.':
+      (
+    'Đã gửi trước đó cho {found}/{total} kênh nên không gửi lại. Bản nháp vẫn trên thiết bị này.',
+    'Naipadala na dati sa {found} sa {total} channel kaya hindi na ipinadala ulit. Nasa device pa ang draft.'
+  ),
+  'This post was already sent earlier. ':
+      (
+    'Bài này đã được gửi trước đó. ',
+    'Naipadala na dati ang post na ito. '
+  ),
+  'This post was already sent earlier. {result}':
+      (
+    'Bài này đã được gửi trước đó. {result}',
+    'Naipadala na dati ang post na ito. {result}'
+  ),
+  'This post was already sent earlier, so it was not sent again. The draft is still on this device.':
+      (
+    'Bài này đã được gửi trước đó nên không gửi lại. Bản nháp vẫn trên thiết bị này.',
+    'Naipadala na dati ang post na ito kaya hindi na ipinadala ulit. Nasa device pa ang draft.'
+  ),
+  'Draft deleted, but the draft list could not be refreshed.':
+      (
+    'Đã xóa bản nháp nhưng chưa làm mới được danh sách.',
+    'Nabura ang draft pero hindi ma-refresh ang listahan.'
+  ),
+  'The post was queued, but the draft on this device could not be deleted.':
+      (
+    'Bài đăng đã được đưa vào hàng đợi nhưng không xóa được bản nháp trên thiết bị.',
+    'Naisama sa pila ang post pero hindi mabura ang draft sa device.'
+  ),
+  'Optional. One topic, without # and without . or &\nIt cannot be changed after posting.':
+      (
+    'Không bắt buộc. Một chủ đề, không có # và không có . hoặc &\nKhông thể đổi sau khi đăng.',
+    'Opsyonal. Isang paksa, walang # at walang . o &\nHindi na ito mababago pagkatapos mag-post.'
+  ),
+  'Videos up to 5 minutes. Captions up to 500 characters.':
+      (
+    'Video tối đa 5 phút. Chú thích tối đa 500 ký tự.',
+    'Video hanggang 5 minuto. Caption hanggang 500 character.'
+  ),
+  'Draft saved on this phone. Not posted, and no post credits used.':
+      (
+    'Đã lưu bản nháp trên điện thoại. Chưa đăng và chưa dùng lượt đăng.',
+    'Na-save ang draft sa phone. Hindi pa na-post at walang nagamit na post credit.'
+  ),
+  'Saving the original as a draft. Nothing is uploaded or posted, and no post credits are used.':
+      (
+    'Đang lưu bản gốc thành bản nháp. Chưa tải lên, chưa đăng và chưa dùng lượt đăng.',
+    'Sine-save ang orihinal bilang draft. Walang na-upload o na-post, at walang nagamit na post credit.'
+  ),
+  'Original saved as a draft. Nothing is uploaded or posted, and no post credits are used.':
+      (
+    'Đã lưu bản gốc thành bản nháp. Chưa tải lên, chưa đăng và chưa dùng lượt đăng.',
+    'Na-save ang orihinal bilang draft. Walang na-upload o na-post, at walang nagamit na post credit.'
+  ),
+  'Will post on {when}':
+      (
+    'Sẽ đăng lúc {when}',
+    'Ipo-post sa {when}'
+  ),
+  'This clip: 1 second':
+      (
+    'Clip này: 1 giây',
+    'Clip na ito: 1 segundo'
+  ),
 };
 
 /// Japanese for the keys of [catalogGapUiTranslations].
@@ -234,6 +391,68 @@ const catalogGapJapaneseTranslations = <String, String>{
   'Account deletion is not finished': 'アカウントの削除が完了していません',
   'For your safety, confirm your identity again. Tap Delete account again and follow the steps.':
       '安全のため、もう一度本人確認が必要です。「アカウントを削除」をもう一度タップして、手順に従ってください。',
+  'Store link: up to {count} links':
+      'ストアリンク：最大{count}件のリンク',
+  'A lower plan starts when your paid period ends. Upgrades apply at once.':
+      '下位プランへの変更は、支払い済み期間の終了時に適用されます。アップグレードはすぐに適用されます。',
+  'Each account holds one TikTok, one YouTube, one Instagram, one Facebook and one Threads channel.':
+      '各アカウントにTikTok、YouTube、Instagram、Facebook、Threadsのチャンネルを1つずつ連携できます。',
+  'Buy another account to connect another TikTok, YouTube, Instagram, Facebook and Threads.':
+      'アカウントを追加購入すると、別のTikTok、YouTube、Instagram、Facebook、Threadsを連携できます。',
+  'More accounts can be bought on a paid plan. Each account connects TikTok, YouTube, Instagram, Facebook and Threads.':
+      '有料プランではアカウントを追加購入できます。各アカウントでTikTok、YouTube、Instagram、Facebook、Threadsを連携できます。',
+  'Copy post ID':
+      '投稿IDをコピー',
+  'Could not copy the post ID. Please try again.':
+      '投稿IDをコピーできませんでした。もう一度お試しください。',
+  'Create your Store link with PostDee':
+      'PostDeeでストアリンクを作成',
+  ' No AI credits used.':
+      ' AIクレジットは使用されていません。',
+  'No cover selected. This channel will pick a picture from the video.':
+      'カバー未選択です。このチャンネルが動画から画像を選びます。',
+  'Connected, but can\'t confirm posting yet':
+      '連携済みですが、投稿できるかまだ確認できません',
+  'The entire set is saved as a draft. No post credits used.':
+      'セット全体を下書きとして保存しました。投稿クレジットは使用されていません。',
+  'Sending started before. We check first so it is not sent twice.':
+      '以前に送信を開始済みです。二重送信を防ぐため先に確認します。',
+  'Received by PostDee. No need to send again.':
+      'PostDee受付済みです。再送信は不要です。',
+  'Not received by PostDee yet. Check your post list before trying again.':
+      'PostDeeはまだ受け付けていません。もう一度試す前に投稿一覧を確認してください。',
+  'Preview before sending. Appearance may vary by platform.':
+      '送信前のプレビューです。表示はプラットフォームによって異なる場合があります。',
+  'Received by PostDee: {done} of {total} channels. Trying again sends only the remaining channels.':
+      'PostDee受付済み：{done} / {total}チャンネル。もう一度試すと、残りのチャンネルにのみ送信されます。',
+  'Received by PostDee: {done} of {total} channels. The other channels were not sent.':
+      'PostDee受付済み：{done} / {total}チャンネル。残りのチャンネルは送信されていません。',
+  'Already sent earlier for {found} of {total} channels, so it was not sent again. The draft is still on this device.':
+      '{found} / {total}チャンネルは以前に送信済みのため、再送信していません。下書きはこの端末に残っています。',
+  'This post was already sent earlier. ':
+      'この投稿は以前に送信済みです。',
+  'This post was already sent earlier. {result}':
+      'この投稿は以前に送信済みです。{result}',
+  'This post was already sent earlier, so it was not sent again. The draft is still on this device.':
+      'この投稿は以前に送信済みのため、再送信していません。下書きはこの端末に残っています。',
+  'Draft deleted, but the draft list could not be refreshed.':
+      '下書きは削除しましたが、下書き一覧を更新できませんでした。',
+  'The post was queued, but the draft on this device could not be deleted.':
+      '投稿は送信待ちに追加されましたが、この端末の下書きを削除できませんでした。',
+  'Optional. One topic, without # and without . or &\nIt cannot be changed after posting.':
+      '任意です。トピックは1つ、#は不要で、.や&は使えません\n投稿後は変更できません。',
+  'Videos up to 5 minutes. Captions up to 500 characters.':
+      '動画は最長5分、キャプションは500文字までです。',
+  'Draft saved on this phone. Not posted, and no post credits used.':
+      '下書きをこの端末に保存しました。未投稿で、投稿クレジットは使っていません。',
+  'Saving the original as a draft. Nothing is uploaded or posted, and no post credits are used.':
+      '元の動画を下書きとして保存中です。アップロードや投稿はされず、投稿クレジットも使用されません。',
+  'Original saved as a draft. Nothing is uploaded or posted, and no post credits are used.':
+      '元の動画を下書きとして保存しました。アップロードや投稿はされず、投稿クレジットも使用されません。',
+  'Will post on {when}':
+      '{when}に投稿されます',
+  'This clip: 1 second':
+      'このクリップ：1秒',
 };
 
 /// Latin-American Spanish for the keys of [catalogGapUiTranslations].
@@ -310,6 +529,68 @@ const catalogGapSpanishTranslations = <String, String>{
   'Account deletion is not finished': 'La eliminación de la cuenta no terminó',
   'For your safety, confirm your identity again. Tap Delete account again and follow the steps.':
       'Por tu seguridad, confirma tu identidad de nuevo. Toca Eliminar cuenta otra vez y sigue los pasos.',
+  'Store link: up to {count} links':
+      'Store link: hasta {count} enlaces',
+  'A lower plan starts when your paid period ends. Upgrades apply at once.':
+      'El cambio a un plan inferior empieza cuando termina tu periodo pagado. Las mejoras se aplican de inmediato.',
+  'Each account holds one TikTok, one YouTube, one Instagram, one Facebook and one Threads channel.':
+      'Cada cuenta incluye un canal de TikTok, uno de YouTube, uno de Instagram, uno de Facebook y uno de Threads.',
+  'Buy another account to connect another TikTok, YouTube, Instagram, Facebook and Threads.':
+      'Compra otra cuenta para conectar otro TikTok, YouTube, Instagram, Facebook y Threads.',
+  'More accounts can be bought on a paid plan. Each account connects TikTok, YouTube, Instagram, Facebook and Threads.':
+      'Puedes comprar más cuentas con un plan de pago. Cada cuenta conecta TikTok, YouTube, Instagram, Facebook y Threads.',
+  'Copy post ID':
+      'Copiar ID de la publicación',
+  'Could not copy the post ID. Please try again.':
+      'No se pudo copiar el ID de la publicación. Intenta de nuevo.',
+  'Create your Store link with PostDee':
+      'Crea tu Store link con PostDee',
+  ' No AI credits used.':
+      ' No se usaron créditos de IA.',
+  'No cover selected. This channel will pick a picture from the video.':
+      'No hay portada seleccionada. Este canal elegirá una imagen del video.',
+  'Connected, but can\'t confirm posting yet':
+      'Conectado, pero aún no se pudo confirmar el permiso para publicar',
+  'The entire set is saved as a draft. No post credits used.':
+      'Todo el conjunto se guardó como borrador. No se usaron créditos de publicación.',
+  'Sending started before. We check first so it is not sent twice.':
+      'El envío ya había empezado. Revisamos primero para que no se envíe dos veces.',
+  'Received by PostDee. No need to send again.':
+      'Recibido por PostDee. No hace falta enviarlo de nuevo.',
+  'Not received by PostDee yet. Check your post list before trying again.':
+      'Aún no recibido por PostDee. Revisa tu lista de publicaciones antes de volver a intentarlo.',
+  'Preview before sending. Appearance may vary by platform.':
+      'Vista previa antes de enviar. El aspecto puede variar según la plataforma.',
+  'Received by PostDee: {done} of {total} channels. Trying again sends only the remaining channels.':
+      'Recibido por PostDee: {done} de {total} canales. Al reintentar se envían solo los canales restantes.',
+  'Received by PostDee: {done} of {total} channels. The other channels were not sent.':
+      'Recibido por PostDee: {done} de {total} canales. Los demás canales no se enviaron.',
+  'Already sent earlier for {found} of {total} channels, so it was not sent again. The draft is still on this device.':
+      'Ya se envió antes a {found} de {total} canales, así que no se envió de nuevo. El borrador sigue en este dispositivo.',
+  'This post was already sent earlier. ':
+      'Esta publicación ya se envió antes. ',
+  'This post was already sent earlier. {result}':
+      'Esta publicación ya se envió antes. {result}',
+  'This post was already sent earlier, so it was not sent again. The draft is still on this device.':
+      'Esta publicación ya se envió antes, así que no se envió de nuevo. El borrador sigue en este dispositivo.',
+  'Draft deleted, but the draft list could not be refreshed.':
+      'Borrador eliminado, pero no se pudo actualizar la lista de borradores.',
+  'The post was queued, but the draft on this device could not be deleted.':
+      'La publicación quedó en cola, pero no se pudo eliminar el borrador de este dispositivo.',
+  'Optional. One topic, without # and without . or &\nIt cannot be changed after posting.':
+      'Opcional. Un tema, sin # y sin . ni &\nNo se puede cambiar después de publicar.',
+  'Videos up to 5 minutes. Captions up to 500 characters.':
+      'Videos de hasta 5 minutos. Descripciones de hasta 500 caracteres.',
+  'Draft saved on this phone. Not posted, and no post credits used.':
+      'Borrador guardado en este celular. No se publicó ni se usaron créditos de publicación.',
+  'Saving the original as a draft. Nothing is uploaded or posted, and no post credits are used.':
+      'Guardando el original como borrador. No se sube ni se publica nada, y no se usan créditos de publicación.',
+  'Original saved as a draft. Nothing is uploaded or posted, and no post credits are used.':
+      'Original guardado como borrador. No se sube ni se publica nada, y no se usan créditos de publicación.',
+  'Will post on {when}':
+      'Se publicará el {when}',
+  'This clip: 1 second':
+      'Este clip: 1 segundo',
 };
 
 /// Brazilian Portuguese for the keys of [catalogGapUiTranslations].
@@ -384,4 +665,66 @@ const catalogGapPortugueseTranslations = <String, String>{
   'Account deletion is not finished': 'A exclusão da conta não terminou',
   'For your safety, confirm your identity again. Tap Delete account again and follow the steps.':
       'Para sua segurança, confirme sua identidade de novo. Toque em Excluir conta outra vez e siga as etapas.',
+  'Store link: up to {count} links':
+      'Store link: até {count} links',
+  'A lower plan starts when your paid period ends. Upgrades apply at once.':
+      'A troca para um plano inferior começa quando o período pago termina. Os upgrades valem na hora.',
+  'Each account holds one TikTok, one YouTube, one Instagram, one Facebook and one Threads channel.':
+      'Cada conta tem um canal do TikTok, um do YouTube, um do Instagram, um do Facebook e um do Threads.',
+  'Buy another account to connect another TikTok, YouTube, Instagram, Facebook and Threads.':
+      'Compre outra conta para conectar outro TikTok, YouTube, Instagram, Facebook e Threads.',
+  'More accounts can be bought on a paid plan. Each account connects TikTok, YouTube, Instagram, Facebook and Threads.':
+      'É possível comprar mais contas em um plano pago. Cada conta conecta TikTok, YouTube, Instagram, Facebook e Threads.',
+  'Copy post ID':
+      'Copiar ID do post',
+  'Could not copy the post ID. Please try again.':
+      'Não foi possível copiar o ID do post. Tente de novo.',
+  'Create your Store link with PostDee':
+      'Crie seu Store link com a PostDee',
+  ' No AI credits used.':
+      ' Nenhum crédito de IA usado.',
+  'No cover selected. This channel will pick a picture from the video.':
+      'Nenhuma capa selecionada. Este canal vai escolher uma imagem do vídeo.',
+  'Connected, but can\'t confirm posting yet':
+      'Conectado, mas a permissão para postar ainda não foi confirmada',
+  'The entire set is saved as a draft. No post credits used.':
+      'O conjunto inteiro foi salvo como rascunho. Nenhum crédito de post usado.',
+  'Sending started before. We check first so it is not sent twice.':
+      'O envio já tinha começado. Conferimos primeiro para não enviar duas vezes.',
+  'Received by PostDee. No need to send again.':
+      'Recebido pela PostDee. Não precisa enviar de novo.',
+  'Not received by PostDee yet. Check your post list before trying again.':
+      'Ainda não recebido pela PostDee. Confira sua lista de posts antes de tentar de novo.',
+  'Preview before sending. Appearance may vary by platform.':
+      'Prévia antes de enviar. A aparência pode variar conforme a plataforma.',
+  'Received by PostDee: {done} of {total} channels. Trying again sends only the remaining channels.':
+      'Recebido pela PostDee: {done} de {total} canais. Ao tentar de novo, só os canais restantes são enviados.',
+  'Received by PostDee: {done} of {total} channels. The other channels were not sent.':
+      'Recebido pela PostDee: {done} de {total} canais. Os outros canais não foram enviados.',
+  'Already sent earlier for {found} of {total} channels, so it was not sent again. The draft is still on this device.':
+      'Já enviado antes para {found} de {total} canais, por isso não foi enviado de novo. O rascunho continua neste dispositivo.',
+  'This post was already sent earlier. ':
+      'Este post já foi enviado antes. ',
+  'This post was already sent earlier. {result}':
+      'Este post já foi enviado antes. {result}',
+  'This post was already sent earlier, so it was not sent again. The draft is still on this device.':
+      'Este post já foi enviado antes, por isso não foi enviado de novo. O rascunho continua neste dispositivo.',
+  'Draft deleted, but the draft list could not be refreshed.':
+      'Rascunho excluído, mas não foi possível atualizar a lista de rascunhos.',
+  'The post was queued, but the draft on this device could not be deleted.':
+      'O post entrou na fila, mas não foi possível excluir o rascunho deste dispositivo.',
+  'Optional. One topic, without # and without . or &\nIt cannot be changed after posting.':
+      'Opcional. Um tópico, sem # e sem . ou &\nNão pode ser alterado depois de postar.',
+  'Videos up to 5 minutes. Captions up to 500 characters.':
+      'Vídeos de até 5 minutos. Legendas de até 500 caracteres.',
+  'Draft saved on this phone. Not posted, and no post credits used.':
+      'Rascunho salvo neste celular. Não foi postado e nenhum crédito de post foi usado.',
+  'Saving the original as a draft. Nothing is uploaded or posted, and no post credits are used.':
+      'Salvando o original como rascunho. Nada é enviado nem postado, e nenhum crédito de post é usado.',
+  'Original saved as a draft. Nothing is uploaded or posted, and no post credits are used.':
+      'Original salvo como rascunho. Nada é enviado nem postado, e nenhum crédito de post é usado.',
+  'Will post on {when}':
+      'Será postado em {when}',
+  'This clip: 1 second':
+      'Este clipe: 1 segundo',
 };

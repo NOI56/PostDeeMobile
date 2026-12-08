@@ -109,7 +109,7 @@ String _localizeCaptionMessage(BuildContext context, String message) {
         : 'Use $count ${count == '1' ? 'caption' : 'captions'}';
   }
 
-  const noCharge = ' · ไม่ใช้เครดิต AI';
+  const noCharge = ' ไม่ใช้เครดิต AI';
   final uncharged = message.endsWith(noCharge);
   final fallbackBase = uncharged
       ? message.substring(0, message.length - noCharge.length)
@@ -122,7 +122,7 @@ String _localizeCaptionMessage(BuildContext context, String message) {
   if (fallback != null || review != null) {
     final text = fallback ??
         'AI could not analyze the video. Review the text for ${review![1]} ${review[1] == '1' ? 'channel' : 'channels'} before use.';
-    return '${translatePostDeeEnglish(postDeeLanguageCode(context), text)}${uncharged ? translatePostDeeEnglish(postDeeLanguageCode(context), ' · No AI credits used') : ''}';
+    return '${translatePostDeeEnglish(postDeeLanguageCode(context), text)}${uncharged ? translatePostDeeEnglish(postDeeLanguageCode(context), ' No AI credits used.') : ''}';
   }
   return message;
 }
@@ -372,6 +372,8 @@ const _englishMessages = <String, String>{
       'This video is too long for AI captions. Try a shorter video.',
   'กำลังลองอัปโหลดอีกครั้ง...': 'Retrying the upload...',
   'เชื่อมต่อ PostDee ไม่ได้': 'Could not connect to PostDee.',
+  'เชื่อมต่อ PostDee ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่':
+      'Cannot connect to PostDee. Check your internet connection and try again.',
   'ดูแพ็กเกจเพื่อใช้ AI': 'See plans to use AI',
   'ดูแพ็กเกจ': 'See plans',
   // AI caption modes (Standard / Smart) and time limits.

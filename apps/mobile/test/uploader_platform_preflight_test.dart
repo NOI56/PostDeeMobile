@@ -552,7 +552,8 @@ void main() {
     expect(recovered?.platformSettings, {
       'YOUTUBE_SHORTS': {'visibility': 'private'}
     });
-    expect(find.textContaining('already-accepted'), findsWidgets);
+    // The receipt never shows the raw post ID (launch audit C9).
+    expect(find.textContaining('already-accepted'), findsNothing);
     expect(find.textContaining('ส่งสำเร็จ'), findsWidgets);
     expect(posts, isEmpty);
     expect(effects, isEmpty);

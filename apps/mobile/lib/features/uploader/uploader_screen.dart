@@ -449,7 +449,7 @@ String _channelReadinessLabel(SocialPublishingConnectionReadiness? readiness,
     switch (readiness?.state) {
       SocialPublishingState.ready => 'พร้อมโพสต์ · ตรวจแล้ว',
       SocialPublishingState.connected =>
-        'เชื่อมต่อแล้ว · ยังตรวจไม่ได้ว่าโพสต์ได้',
+        'เชื่อมต่อแล้ว แต่ยังตรวจไม่ได้ว่าโพสต์ได้',
       SocialPublishingState.reconnectRequired => 'ต้องเชื่อมบัญชีนี้อีกครั้งก่อนโพสต์',
       SocialPublishingState.permissionMissing =>
         'บัญชีนี้ยังไม่อนุญาตให้ PostDee โพสต์ กรุณาเชื่อมบัญชีนี้อีกครั้ง',
@@ -457,7 +457,7 @@ String _channelReadinessLabel(SocialPublishingConnectionReadiness? readiness,
         'ช่องทางนี้ไม่ได้เชื่อมต่อ กรุณาเชื่อมอีกครั้ง',
       SocialPublishingState.unavailable => 'ยังตรวจไม่ได้ว่าโพสต์ได้ไหม กรุณาลองใหม่',
       null => legacy
-          ? 'เชื่อมต่อแล้ว · ยังตรวจไม่ได้ว่าโพสต์ได้'
+          ? 'เชื่อมต่อแล้ว แต่ยังตรวจไม่ได้ว่าโพสต์ได้'
           : 'ยังตรวจไม่ได้ว่าโพสต์ได้ไหม กด “ตรวจอีกครั้ง”',
     };
 typedef UploaderTikTokOptionsLoader = Future<TikTokPublishingOptionsResult>
@@ -2486,12 +2486,12 @@ class _UploaderScreenState extends State<UploaderScreen>
                   PostDeeBalancedWrap(child: Text(value.savingSource
                       ? uploaderText(
                           dialogContext,
-                          'กำลังเก็บต้นฉบับเป็นฉบับร่าง · ยังไม่อัปโหลด ไม่โพสต์ และไม่ใช้เครดิตโพสต์',
-                          'Saving the original as a draft · Nothing uploaded or posted, no post credits used')
+                          'กำลังเก็บต้นฉบับเป็นฉบับร่าง ยังไม่อัปโหลด ไม่โพสต์ และไม่ใช้เครดิตโพสต์',
+                          'Saving the original as a draft. Nothing is uploaded or posted, and no post credits are used.')
                       : uploaderText(
                           dialogContext,
-                          'เก็บต้นฉบับเป็นฉบับร่างแล้ว · ยังไม่อัปโหลด ไม่โพสต์ และไม่ใช้เครดิตโพสต์',
-                          'Original saved as a draft · Nothing uploaded or posted, no post credits used'))),
+                          'เก็บต้นฉบับเป็นฉบับร่างแล้ว ยังไม่อัปโหลด ไม่โพสต์ และไม่ใช้เครดิตโพสต์',
+                          'Original saved as a draft. Nothing is uploaded or posted, and no post credits are used.'))),
                   const SizedBox(height: AppTheme.spaceMd),
                   PostDeePressFeedback(child: OutlinedButton(
                     key: const ValueKey('uploader-clip-split-cancel'),
@@ -3873,11 +3873,11 @@ class _UploaderScreenState extends State<UploaderScreen>
         message: width > height
             ? uploaderText(
                 context,
-                'โพสต์คลิปแนวนอนได้ · สำหรับ Facebook และ YouTube จะเติมแถบดำบนล่างให้อัตโนมัติ',
+                'โพสต์คลิปแนวนอนได้ Facebook และ YouTube จะเติมแถบดำบนล่างให้อัตโนมัติ',
                 'Landscape videos can be posted. Facebook and YouTube get black bars above and below automatically.')
             : uploaderText(
                 context,
-                'คลิปนี้ไม่ใช่ 9:16 · สำหรับ Facebook จะเติมแถบดำให้อัตโนมัติ',
+                'คลิปนี้ไม่ใช่ 9:16 Facebook จะเติมแถบดำให้อัตโนมัติ',
                 'This video is not 9:16. Facebook gets black bars added automatically.'),
         icon: Icons.info_outline_rounded,
         subtle: true,
@@ -4869,7 +4869,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     final message = caption.fallbackReason == 'INSUFFICIENT_EVIDENCE'
         ? 'AI ยังจับเนื้อหาคลิปได้ไม่พอ ลองใช้คลิปที่มีเสียงพูดหรือภาพชัดเจนขึ้น ข้อความเดิมยังอยู่'
         : 'AI วิเคราะห์คลิปไม่สำเร็จ ข้อความเดิมยังอยู่ ลองใหม่ได้ภายหลัง';
-    return '$message${caption.quota.charged ? '' : ' · ไม่ใช้เครดิต AI'}';
+    return '$message${caption.quota.charged ? '' : ' ไม่ใช้เครดิต AI'}';
   }
 
   String _formatRealClipCaption(RealClipCaptionResult result) {
@@ -5468,7 +5468,8 @@ class _UploaderScreenState extends State<UploaderScreen>
       }
       prepareAgain = true;
       setState(() {
-        _aiCaptionErrorMessage = 'เชื่อมต่อ PostDee ไม่ได้';
+        _aiCaptionErrorMessage =
+            'เชื่อมต่อ PostDee ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่';
       });
     } on _CaptionTimeLimitException {
       // Preparing, uploading or the AI ran past the mode's limit. Nothing was
@@ -6097,7 +6098,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         _coverResult = persistedCover;
         _drafts = projectClipGroupDrafts(drafts, _clipGroupRecords.values);
         _successMessage = showSavedMessage
-            ? 'บันทึกร่างในเครื่องแล้ว · ยังไม่โพสต์และไม่ใช้เครดิตโพสต์'
+            ? 'บันทึกร่างในเครื่องแล้ว ยังไม่โพสต์และไม่ใช้เครดิตโพสต์'
             : null;
         _savedFormSnapshot = _formSnapshot;
         // A managed copy has the same media intent; its local path may change.
@@ -6720,6 +6721,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           tiktokCaption: _selectedPlatforms.contains(SocialPlatform.tiktok)
               ? _effectiveCaption(SocialPlatform.tiktok)
               : null,
+          scheduledAt: separatePlan == null ? _readScheduledAt() : null,
         ),
       ),
     );
@@ -6895,8 +6897,8 @@ class _UploaderScreenState extends State<UploaderScreen>
         _blockedSubmissionDraftIds.add(draftId);
         _recoveredPost = (postId: post.id, draftId: draftId,
             session: recoverySession);
-        _successMessage = 'โพสต์นี้ส่งไปก่อนแล้ว: ${post.id} · $status · จึงไม่ส่งซ้ำ '
-            'ร่างยังอยู่ในเครื่อง';
+        // The post ID stays out of customer text (launch audit C9).
+        _successMessage = 'โพสต์นี้ส่งไปก่อนแล้ว จึงไม่ส่งซ้ำ ร่างยังอยู่ในเครื่อง\n$status';
       });
     } catch (error) {
       if (!isCurrent()) return;
@@ -7812,11 +7814,10 @@ class _UploaderScreenState extends State<UploaderScreen>
                   projectClipGroupDrafts(drafts, _clipGroupRecords.values));
             }
           } catch (_) {
-            draftCleanupWarning = ' · ลบร่างแล้ว แต่รีเฟรชรายการร่างไม่สำเร็จ';
+            draftCleanupWarning = publishDraftListRefreshWarning;
           }
         } else {
-          draftCleanupWarning =
-              ' · โพสต์เข้าคิวแล้ว แต่ลบร่างในเครื่องไม่สำเร็จ';
+          draftCleanupWarning = publishDraftDeleteWarning;
         }
       }
 
@@ -7852,8 +7853,8 @@ class _UploaderScreenState extends State<UploaderScreen>
           'PARTIAL_PUBLISHED' => 'ส่งสำเร็จเพียงบางช่องทาง',
           _ => 'PostDee รับโพสต์สำหรับ $sentChannels ช่องทางแล้ว กำลังส่ง',
         };
-        _successMessage =
-            '$replayText$statusText: ${post.id}$draftCleanupWarning';
+        // The post ID stays out of customer text (launch audit C9).
+        _successMessage = '$replayText$statusText$draftCleanupWarning';
       });
       return post;
     } on _PublishOwnerChangedException {
@@ -7962,7 +7963,8 @@ class _UploaderScreenState extends State<UploaderScreen>
         _errorMessage = null;
         _successMessage = null;
       });
-      const message = 'เชื่อมต่อ PostDee API ไม่ได้';
+      const message =
+          'เชื่อมต่อ PostDee ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่';
       _setUploadStatus(message);
       throw const ApiException(message, code: 'NETWORK_UNAVAILABLE');
     } catch (error) {
@@ -10973,7 +10975,7 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
           children: [
             PlatformSettingsSection(
                 title: 'การเผยแพร่ Reels',
-                description: 'โพสต์ไปยังบัญชีที่แสดงด้านบน · ตั้งให้เป็นส่วนตัวเฉพาะคลิปนี้ไม่ได้ '
+                description: 'โพสต์ไปยังบัญชีที่แสดงด้านบน ตั้งให้เป็นส่วนตัวเฉพาะคลิปนี้ไม่ได้ '
                     'คนที่เห็นบัญชีนี้จะเห็นคลิป',
                 child: SwitchListTile(
                   key: const ValueKey('uploader-instagram-share-to-feed'),
@@ -11020,8 +11022,8 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
                         _SettingsChoiceButton(
                           key: const ValueKey('uploader-facebook-page-draft'),
                           label: 'เก็บเป็นร่างบนเพจ',
-                          subtitle: 'คลิปจะถูกส่งไปเพจ Facebook จริง และใช้เครดิตโพสต์ · '
-                              'เปิด Facebook เพื่อเผยแพร่ต่อ · ไม่ใช่ฉบับร่างใน PostDee',
+                          subtitle: 'คลิปจะถูกส่งไปเพจ Facebook จริง และใช้เครดิตโพสต์ '
+                              'เปิด Facebook เพื่อเผยแพร่ต่อ ร่างนี้ไม่ได้อยู่ใน PostDee',
                           isSelected: current.facebookPublishMode ==
                               FacebookPublishMode.pageDraft,
                           onPressed: () => setState(
@@ -11104,7 +11106,7 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
       description: 'เปลี่ยนหน้าปกได้ในขั้นตอน “เลือกคลิป”',
       child: cover == null
           ? const ChannelText(
-              'ยังไม่ได้เลือกหน้าปก · ช่องทางนี้จะเลือกภาพจากคลิปให้เอง')
+              'ยังไม่ได้เลือกหน้าปก ช่องทางนี้จะเลือกภาพจากคลิปให้เอง')
           : Row(children: [
               ClipRRect(
                   borderRadius: BorderRadius.circular(AppTheme.radiusSm),

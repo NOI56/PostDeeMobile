@@ -424,8 +424,8 @@ class _ExtraAccountSetsSheetState extends State<ExtraAccountSetsSheet> {
             PostDeeSheetHeader(
               title: _text('ซื้อบัญชีเพิ่ม (รายเดือน)', 'Buy more accounts (monthly)'),
               subtitle: keepWordsTogether(_text(
-                  'แต่ละบัญชีมีช่องทาง TikTok, YouTube, Instagram และ Facebook ได้อย่างละ 1 ช่องทาง',
-                  'Each account holds one TikTok, one YouTube, one Instagram and one Facebook channel.')),
+                  'แต่ละบัญชีมีช่องทาง TikTok, YouTube, Instagram, Facebook และ Threads ได้อย่างละ 1 ช่องทาง',
+                  'Each account holds one TikTok, one YouTube, one Instagram, one Facebook and one Threads channel.')),
               titleMaxLines: null,
               subtitleMaxLines: null,
               closeKey: const ValueKey('extra-account-sets-close'),

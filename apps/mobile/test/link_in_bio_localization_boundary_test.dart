@@ -173,7 +173,7 @@ void main() {
           category: 'ข้อมูลร้าน', icon: 'phone'),
       ],
       appearance: LinkInBioAppearance(
-        description: 'สร้างหน้าเว็บร้านค้าด้วย PostDee',
+        description: 'สร้างลิงก์ร้านด้วย PostDee',
         featuredLinkId: 'email', featuredLabel: 'โปรวันนี้'),
     );
     await store.saveDraft(draft);

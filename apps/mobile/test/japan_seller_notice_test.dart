@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/legal/japan_seller_notice.dart';
+import 'package:postdee_mobile/features/profile/japan_seller_notice_visibility.dart';
 
 /// The Japan seller notice (特定商取引法に基づく表記, owner 2026-12-03): the
 /// link the paywall and Account show in every language, and the page the
@@ -81,5 +82,20 @@ void main() {
     for (final name in const ['PostProxy', 'PostPeer', 'RevenueCat']) {
       expect(page, isNot(contains(name)), reason: name);
     }
+  });
+
+  test('Account lists the notice only in Japanese or for a +81 phone', () {
+    expect(showsJapanSellerNotice(languageCode: 'ja'), isTrue);
+    expect(
+        showsJapanSellerNotice(
+            languageCode: 'th', verifiedPhoneNumber: '+819012345678'),
+        isTrue);
+    expect(
+        showsJapanSellerNotice(
+            languageCode: 'en', verifiedPhoneNumber: '+66812345678'),
+        isFalse);
+    expect(showsJapanSellerNotice(languageCode: 'th'), isFalse);
+    // Without Firebase (tests, mock sign-in) no phone is known.
+    expect(signedInVerifiedPhoneNumber(), isNull);
   });
 }

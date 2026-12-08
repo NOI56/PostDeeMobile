@@ -309,6 +309,42 @@ void main() {
       expect(head.indexOf("viewport.name = 'viewport';"), greaterThan(appReturn));
       expect(head, contains("lang = lang || 'en';"));
     });
+
+    // 2026-12-08 audit: the mark went away when the app's view joined the
+    // page, seconds before the app painted, leaving an empty page. The see-
+    // through view sits above the mark, so the mark stays until the first
+    // frame.
+    test('the loading mark stays until the app paints its first frame', () {
+      expect(indexHtml,
+          contains("window.addEventListener('flutter-first-frame', hideLoading);"));
+      expect(indexHtml, isNot(contains("querySelector('flutter-view')")));
+      final body = indexHtml.substring(indexHtml.indexOf('<body>'));
+      expect(body.indexOf('<div id="postdee-loading"'),
+          lessThan(body.indexOf("load('flutter_bootstrap.js')")),
+          reason: 'the app view is added after the mark, so it covers it');
+    });
+  });
+
+  // One name for the feature (2026-12-08): ลิงก์ร้าน in Thai, Store link in
+  // every other language on this page; the website writes แชท, not แชต.
+  test('the store link feature has one name per language', () {
+    final copy = readCopy();
+    for (final key in ['menu.storeLink', 'mock.storeLink', 'f3.eyebrow']) {
+      expect(copy['th']![key], 'ลิงก์ร้าน', reason: key);
+      for (final lang in copy.keys.where((lang) => lang != 'th')) {
+        expect(copy[lang]![key], 'Store link', reason: '$lang $key');
+      }
+    }
+    for (final text in copy['th']!.values) {
+      expect(text, isNot(matches(RegExp('Store link|แชต|หน้าลิงก์ร้าน'))),
+          reason: text);
+    }
+    for (final entry in copy.entries) {
+      for (final text in entry.value.values) {
+        expect(text.toLowerCase(), isNot(contains('shop link')),
+            reason: '${entry.key}: $text');
+      }
+    }
   });
 
   test('the page only uses images and fonts the web build ships', () {

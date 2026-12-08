@@ -69,7 +69,7 @@ bool _passesChild(String code, int open, {String argument = 'child'}) {
 /// pickers (Store link logo, caption language), the time wheel, and the
 /// logo crop, cover text drag, video play surface and preview barrier.
 /// Lower it when one goes; never raise it.
-const _maxTintOnlyTappables = 12;
+const _maxTintOnlyTappables = 11;
 
 /// Blanks comments and string contents (keeping line breaks), so only code
 /// remains for the scan.

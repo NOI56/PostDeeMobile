@@ -8,6 +8,7 @@ import { linkInBioTemplateStyles } from './linkInBioTemplateStyles.js';
 import { fillsLastLinkRow, hasCustomProfileTemplateBackground, isDefaultPortraitSecondaryLink, profileTemplateLinkFill } from './linkInBioCompositionStyles.js';
 import { linkInBioLocalizations, type LinkInBioLanguage } from './linkInBioLocalizations.js';
 import { accountDeletionSupportEmail as supportEmail } from '../account/accountDeletionPage.js';
+import { postDeeWebsiteUrl } from '../legal/officialWebsite.js';
 
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -47,6 +48,14 @@ const outboundArrow = '<svg width="20" height="20" viewBox="0 0 24 24" fill="non
 const reportLinkStyles = '#report-link{all:unset;display:block;margin-top:6px;color:inherit;font:inherit;'
   + 'text-decoration:underline;cursor:pointer}#report-link::before,#report-link::after{content:none}'
   + '#report-link:focus-visible{outline:2px solid currentColor;outline-offset:2px}';
+// The footer line names PostDee and opens the website in a new tab, so the
+// shopper keeps the seller's page (2026-12-08). It is reset like the report
+// link, and its padding keeps the two small links far enough apart to tap.
+const postDeeLinkStyles = '#postdee-link{all:unset;display:block;padding:4px 0;color:inherit;font:inherit;'
+  + 'text-decoration:underline;cursor:pointer}#postdee-link::before,#postdee-link::after{content:none}'
+  + '#postdee-link:focus-visible{outline:2px solid currentColor;outline-offset:2px}';
+const postDeeLink = (label: string) =>
+  `<a id="postdee-link" href="${postDeeWebsiteUrl}" target="_blank" rel="noopener">${escapeHtml(label)}</a>`;
 const reportLink = (slug: string, label: string) => {
   const subject = encodeURIComponent(`PostDee store page report: ${slug}`);
   const body = encodeURIComponent(`Page: /p/${slug}
@@ -163,8 +172,9 @@ ${linkStyles}
 ${linkInBioThemeStyles(appearance)}
 ${linkInBioTemplateStyles(appearance)}
 .background-motion{${background}}
+${postDeeLinkStyles}
 ${reportLinkStyles}
 </style></head><body data-theme="${appearance.themeId}"${templateAttributes}>${effects.background ? '<div class="background-motion"></div>' : ''}${renderLinkInBioDecorations(effects.stickers)}<main>${arch || dimensional || cartoon || premium ? '' : cover}<header class="profile-header">${template ? '' : '<div class="brand">PostDee</div>'}${profileAvatar}${template ? '<div class="profile-copy">' : ''}<h1>${escapeHtml(profile.storeName)}</h1>
 <p class="description">${escapeText(appearance.description || text.defaultDescription)}</p>${template ? '</div>' : ''}</header><ul>${links}</ul>
-<footer>${text.footer}${reportLink(profile.slug, text.report)}</footer></main></body></html>`;
+<footer>${postDeeLink(text.footer)}${reportLink(profile.slug, text.report)}</footer></main></body></html>`;
 };

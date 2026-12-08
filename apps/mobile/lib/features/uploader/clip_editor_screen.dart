@@ -12,6 +12,7 @@ import '../../core/theme/app_theme.dart';
 import '../calendar/calendar_legacy_cover_frame.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
+import '../shared/postdee_status_sheet.dart';
 import '../shared/postdee_system_bars.dart';
 import 'channel_trim.dart';
 import 'clip_crop_screen.dart';
@@ -1021,27 +1022,24 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
         history.changed &&
         (_section != null || !history.current.isOriginal);
     if (changed) {
-      final discard = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: PostDeeBalancedWrap(child: Text(clipEditText(
-              context, 'ทิ้งการตัดต่อนี้ไหม', 'Discard these edits?'))),
-          content: PostDeeBalancedWrap(child: Text(clipEditText(
-              context, 'คลิปจะกลับเป็นแบบเดิม', 'The clip stays as it was.'))),
-          actions: [
-            TextButton(
-              key: const ValueKey('clip-editor-keep-editing'),
-              onPressed: () => Navigator.of(context).pop(false),
-              child: PostDeeBalancedWrap(child: Text(clipEditText(context, 'ตัดต่อต่อ', 'Keep editing'))),
-            ),
-            TextButton(
-              key: const ValueKey('clip-editor-discard'),
-              onPressed: () => Navigator.of(context).pop(true),
-              child: PostDeeBalancedWrap(child: Text(clipEditText(context, 'ทิ้ง', 'Discard'))),
-            ),
-          ],
-        ),
-      );
+      PostDeeStatusSheetData sheet(BuildContext context) =>
+          PostDeeStatusSheetData(
+            icon: Icons.delete_outline_rounded,
+            iconColor: AppTheme.danger,
+            iconTint: AppTheme.statusProblemBackground,
+            title: clipEditText(
+                context, 'ทิ้งการตัดต่อนี้ไหม', 'Discard these edits?'),
+            body: clipEditText(
+                context, 'คลิปจะกลับเป็นแบบเดิม', 'The clip stays as it was.'),
+            primaryLabel: clipEditText(context, 'ทิ้ง', 'Discard'),
+            secondaryLabel: clipEditText(context, 'ตัดต่อต่อ', 'Keep editing'),
+            destructive: true,
+            primaryKey: const ValueKey('clip-editor-discard'),
+            secondaryKey: const ValueKey('clip-editor-keep-editing'),
+          );
+      final discard = await showPostDeeStatusSheet(context,
+          data: sheet(context),
+          localizeData: (sheetContext, _) => sheet(sheetContext));
       if (discard != true || !_current) return;
     }
     if (mounted) Navigator.of(context).pop();
@@ -1179,30 +1177,26 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
   /// every channel, not only the section's channels.
   Future<bool> _agreeToEveryChannel(ClipEditorSection section) async {
     final channels = joinTrimChannelNames(section.channels);
-    final agreed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: PostDeeBalancedWrap(child: Text(clipEditText(context, 'ใช้คลิปนี้กับทุกช่องทางไหม',
-            'Use this clip on every channel?'))),
-        content: PostDeeBalancedWrap(child: Text(keepWordsTogether(clipEditText(
-            context,
-            'การแยก ลบ ครอบตัด หรือเพิ่มคลิปจะได้คลิปใหม่ ซึ่งจะแทนคลิปเดิมในทุกช่องทางของโพสต์นี้ ไม่ใช่เฉพาะ $channels',
-            'Splitting, deleting, cropping or adding clips makes a new clip. It replaces the original on every channel in this post, not only $channels.')))),
-        actions: [
-          TextButton(
-            key: const ValueKey('clip-editor-every-channel-cancel'),
-            onPressed: () => Navigator.of(context).pop(false),
-            child: PostDeeBalancedWrap(child: Text(clipEditText(context, 'ตัดต่อต่อ', 'Keep editing'))),
-          ),
-          TextButton(
-            key: const ValueKey('clip-editor-every-channel-confirm'),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: PostDeeBalancedWrap(child: Text(clipEditText(
-                context, 'ใช้กับทุกช่องทาง', 'Use on every channel'))),
-          ),
-        ],
-      ),
-    );
+    PostDeeStatusSheetData sheet(BuildContext context) =>
+        PostDeeStatusSheetData(
+          icon: Icons.content_cut_rounded,
+          iconColor: AppTheme.accentCyanInk,
+          iconTint: AppTheme.mint,
+          title: clipEditText(context, 'ใช้คลิปนี้กับทุกช่องทางไหม',
+              'Use this clip on every channel?'),
+          body: keepWordsTogether(clipEditText(
+              context,
+              'การแยก ลบ ครอบตัด หรือเพิ่มคลิปจะได้คลิปใหม่ ซึ่งจะแทนคลิปเดิมในทุกช่องทางของโพสต์นี้ ไม่ใช่เฉพาะ $channels',
+              'Splitting, deleting, cropping or adding clips makes a new clip. It replaces the original on every channel in this post, not only $channels.')),
+          primaryLabel:
+              clipEditText(context, 'ใช้กับทุกช่องทาง', 'Use on every channel'),
+          secondaryLabel: clipEditText(context, 'ตัดต่อต่อ', 'Keep editing'),
+          primaryKey: const ValueKey('clip-editor-every-channel-confirm'),
+          secondaryKey: const ValueKey('clip-editor-every-channel-cancel'),
+        );
+    final agreed = await showPostDeeStatusSheet(context,
+        data: sheet(context),
+        localizeData: (sheetContext, _) => sheet(sheetContext));
     return agreed == true;
   }
 

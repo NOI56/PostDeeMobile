@@ -280,7 +280,7 @@ function renderDrawer() { const active=trialActive(selected.trial); const viewer
    const sync=()=>{review.disabled=!deletionReady();};
    const confirm=h('input',{type:'text',value:deleteConfirm,autocomplete:'off',spellcheck:'false','data-focus':'delete-confirm','aria-label':`พิมพ์ ${expected} เพื่อยืนยัน`,oninput:e=>{deleteConfirm=e.target.value;sync();}});
    const reasonInput=h('textarea',{maxlength:500,minlength:3,required:true,placeholder:'เช่น คำขอทางอีเมลวันที่ 26 ต.ค. (ห้ามใส่อีเมลหรือชื่อลูกค้า)','aria-label':'เหตุผล',oninput:e=>{reason=e.target.value;sync();}},reason);
-   drawer.append(h('p',{class:'error'},'ลบบัญชีถาวร ย้อนกลับไม่ได้'),h('p',{class:'notice'},'ลบโพสต์ เทมเพลต วิดีโอ หน้าเว็บร้านค้า การเชื่อมต่อโซเชียล และการเข้าสู่ระบบของสมาชิก · ไม่ยกเลิกแพ็กเกจใน Google Play / App Store'),
+   drawer.append(h('p',{class:'error'},'ลบบัญชีถาวร ย้อนกลับไม่ได้'),h('p',{class:'notice'},'ลบโพสต์ เทมเพลต วิดีโอ ลิงก์ร้าน การเชื่อมต่อโซเชียล และการเข้าสู่ระบบของสมาชิก · ไม่ยกเลิกแพ็กเกจใน Google Play / App Store'),
      h('div',{class:'stack'},h('label',{},h('span',{class:'label'},`พิมพ์ ${expected} เพื่อยืนยัน`),confirm),h('label',{},h('span',{class:'label'},'เหตุผล (ห้ามมีอีเมล)'),reasonInput)));
    if(error)drawer.append(h('p',{class:'error',role:'alert'},error));
    drawer.append(h('div',{class:'drawer-actions'},button('กลับไปข้อมูลสมาชิก',memberDetails),review));}

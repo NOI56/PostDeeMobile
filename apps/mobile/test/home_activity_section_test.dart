@@ -421,6 +421,34 @@ void main() {
     });
   }
 
+  testWidgets('a new member without a channel connects one first (C16)',
+      (tester) async {
+    await tester.pumpWidget(
+        _app(_section(hasPosts: false, onOpenConnections: () {})));
+    await tester.pumpAndSettle();
+    expect(tester.widget(find.byKey(const ValueKey('home-manage-connections'))),
+        isA<FilledButton>());
+    expect(tester.widget(find.byKey(const ValueKey('home-create-post'))),
+        isA<OutlinedButton>());
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('with a channel connected, creating a post is the filled action',
+      (tester) async {
+    await tester.pumpWidget(_app(_section(
+      hasPosts: false,
+      loadConnections: () async => const [
+        SocialConnectionResult(platform: 'TIKTOK', connected: true),
+      ],
+      onOpenConnections: () {},
+    )));
+    await tester.pumpAndSettle();
+    expect(tester.widget(find.byKey(const ValueKey('home-create-post'))),
+        isA<FilledButton>());
+    expect(tester.widget(find.byKey(const ValueKey('home-manage-connections'))),
+        isA<TextButton>());
+  });
+
   testWidgets('connected channel logos share one row under the count',
       (tester) async {
     await tester.pumpWidget(_app(_section(

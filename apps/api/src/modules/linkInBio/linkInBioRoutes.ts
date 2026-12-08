@@ -140,7 +140,7 @@ const respondError = (response: Response, error: unknown) => {
   response.status(known ? error.statusCode : 503).json({
     status: 'error',
     code: known ? error.code : 'LINK_IN_BIO_UNAVAILABLE',
-    message: known ? error.message : 'ระบบหน้าเว็บร้านค้ายังไม่พร้อม กรุณาลองใหม่ภายหลัง'
+    message: known ? error.message : 'ระบบลิงก์ร้านยังไม่พร้อม กรุณาลองใหม่ภายหลัง'
   });
 };
 

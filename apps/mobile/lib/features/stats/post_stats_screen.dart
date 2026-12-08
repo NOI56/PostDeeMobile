@@ -321,7 +321,7 @@ class _PostStatsScreenState extends State<PostStatsScreen> {
         PostDeeNotice(
           key: const ValueKey('post-stats-error'),
           message: _text('โหลดสถิติโพสต์ไม่สำเร็จ', 'Could not load post stats'),
-          actionLabel: _text('ลองใหม่', 'Retry'),
+          actionLabel: _text('ลองใหม่', 'Try again'),
           onAction: () => unawaited(_load()),
         ),
       ];
@@ -351,7 +351,7 @@ class _PostStatsScreenState extends State<PostStatsScreen> {
       if (_failed) ...[
         PostDeeNotice(
           message: _text('โหลดสถิติโพสต์ไม่สำเร็จ', 'Could not load post stats'),
-          actionLabel: _text('ลองใหม่', 'Retry'),
+          actionLabel: _text('ลองใหม่', 'Try again'),
           onAction: () => unawaited(_load()),
         ),
         const SizedBox(height: AppTheme.spaceMd),

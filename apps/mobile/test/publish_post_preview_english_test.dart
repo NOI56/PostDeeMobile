@@ -67,7 +67,7 @@ void main() {
         video: const ColoredBox(color: Colors.blue))));
     await tester.pumpAndSettle();
     expect(
-        find.text('Preview before sending · Appearance may vary by platform.'),
+        find.text('Preview before sending. Appearance may vary by platform.'),
         findsOneWidget);
     expect(find.text('The watermark will be added when the post is sent.'),
         findsNothing);
@@ -286,7 +286,7 @@ void main() {
             readableReviewText(
                 tester,
                 find.text(
-                    'Preview before sending · Appearance may vary by platform.'));
+                    'Preview before sending. Appearance may vary by platform.'));
             for (final platform in [
               SocialPlatform.tiktok,
               SocialPlatform.youtubeShorts,

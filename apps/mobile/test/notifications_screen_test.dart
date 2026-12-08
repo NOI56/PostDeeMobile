@@ -240,4 +240,59 @@ void main() {
     expect(find.text('คลิปมาแรง'), findsOneWidget);
     expect(find.text('ไม่มีการแจ้งเตือน'), findsNothing);
   });
+
+  group('rows read as sent, needs a look, failed or news (C6)', () {
+    PostDeeNotification push(String title,
+            {String body = 'Tap for details.', String? type}) =>
+        PostDeeNotification(
+            title: title,
+            body: body,
+            receivedAt: DateTime.now(),
+            postId: type == null ? 'post-1' : null,
+            type: type ?? 'publish_result');
+
+    test('post results follow their title in any language', () {
+      expect(notificationToneFor(push('ส่งคลิปสำเร็จ')),
+          NotificationTone.success);
+      expect(notificationToneFor(push('Video delivered')),
+          NotificationTone.success);
+      expect(notificationToneFor(push('Đã gửi video')),
+          NotificationTone.success);
+      expect(notificationToneFor(push('ส่งคลิปสำเร็จบางช่องทาง')),
+          NotificationTone.attention);
+      expect(notificationToneFor(push('ยังยืนยันผลโพสต์ไม่ได้')),
+          NotificationTone.attention);
+      expect(notificationToneFor(push('Video delivery failed')),
+          NotificationTone.failure);
+      expect(notificationToneFor(push('動画の配信に失敗しました')),
+          NotificationTone.failure);
+      expect(notificationToneFor(push('Something new')),
+          NotificationTone.info);
+    });
+
+    test('other kinds follow their type', () {
+      expect(
+          notificationToneFor(
+              push('The PostDee team replied', type: supportReplyPushType)),
+          NotificationTone.info);
+      expect(
+          notificationToneFor(push('Accounts will be removed',
+              type: socialAccountSetCleanupPushType)),
+          NotificationTone.attention);
+    });
+
+    testWidgets('each row shows its own icon, without a tinted tile',
+        (tester) async {
+      final center = PostDeeNotificationCenter()
+        ..add(push('ส่งคลิปไม่สำเร็จ'))
+        ..add(push('ส่งคลิปสำเร็จ'));
+      await tester.pumpWidget(MaterialApp(
+          home: NotificationsScreen(center: center, onOpenPost: (_) {})));
+      expect(find.byIcon(Icons.error_outline), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle_outline), findsOneWidget);
+      expect(find.byIcon(Icons.notifications_none), findsNothing);
+      // The 30-day hint is text only.
+      expect(find.byIcon(Icons.phone_android_rounded), findsNothing);
+    });
+  });
 }

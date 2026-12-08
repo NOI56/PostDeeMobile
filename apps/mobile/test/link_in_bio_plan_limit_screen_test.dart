@@ -370,7 +370,7 @@ void main() {
         .signIn(const AuthSession(userId: 'seller-b', idToken: 'other'));
     pending.complete(_subscription('PRO'));
     await tester.pumpAndSettle();
-    expect(find.text('คุณสลับบัญชี PostDee แล้ว กรุณาเปิดหน้าลิงก์ร้านอีกครั้ง'),
+    expect(find.text('คุณสลับบัญชี PostDee แล้ว กรุณาเปิดลิงก์ร้านอีกครั้ง'),
         findsOneWidget);
     expect(find.text('2/20'), findsNothing);
     final add = tester

@@ -110,12 +110,14 @@ String _localizeUploaderMessage(BuildContext context, String message) {
   if (frame != null) return 'Selected frame at ${frame[1]}';
   final duration = _durationMessage(message, postDeeLanguageCode(context));
   if (duration != null) return duration;
+  // The post ID is not part of this copy (launch audit C9).
   final recovered = _wholeMatch(
       RegExp(
-          r'^(?:โพสต์นี้ส่งไปก่อนแล้ว|พบรายการเดิม): ([\s\S]+) · (PostDee รับแล้ว กำลังรอส่ง|รับรายการแล้ว กำลังรอส่ง|กำลังส่ง|ส่งสำเร็จ|ส่งสำเร็จเพียงบางช่องทาง|ส่งไม่สำเร็จ กรุณาตรวจรายละเอียดในรายการโพสต์|กรุณาตรวจสถานะในรายการโพสต์) · (?:จึงไม่ส่งซ้ำ|ไม่ได้ส่งซ้ำ) ร่างยังอยู่ในเครื่อง$'),
+          r'^โพสต์นี้ส่งไปก่อนแล้ว จึงไม่ส่งซ้ำ ร่างยังอยู่ในเครื่อง\n(PostDee รับแล้ว กำลังรอส่ง|รับรายการแล้ว กำลังรอส่ง|กำลังส่ง|ส่งสำเร็จ|ส่งสำเร็จเพียงบางช่องทาง|ส่งไม่สำเร็จ กรุณาตรวจรายละเอียดในรายการโพสต์|กรุณาตรวจสถานะในรายการโพสต์)$'),
       message);
   if (recovered != null) {
-    return 'This post was already sent earlier: ${recovered[1]} · ${translatePostDeeEnglish(postDeeLanguageCode(context), _recoveryStatuses[recovered[2]]!)} · So it was not sent again. The draft is still on this device.';
+    final code = postDeeLanguageCode(context);
+    return '${translatePostDeeEnglish(code, 'This post was already sent earlier, so it was not sent again. The draft is still on this device.')}\n${translatePostDeeEnglish(code, _recoveryStatuses[recovered[1]]!)}';
   }
   final separate = _separateScheduleMessage(context, message);
   if (separate != null) return separate;
@@ -133,9 +135,9 @@ final _channelLabels =
 final _separatePastTime = RegExp(
     '^เวลาของ ($_channelLabels) ผ่านไปแล้ว เลือกเวลาใหม่หรือเลือกโพสต์เลย\$');
 final _separatePartial = RegExp(
-    r'^(?:PostDee รับแล้ว|รับรายการแล้ว) (\d+) จาก (\d+) ช่องทาง · ช่องทางที่เหลือยังไม่ได้ส่ง · ([\s\S]+)$');
+    r'^(?:PostDee รับแล้ว|รับรายการแล้ว) (\d+) จาก (\d+) ช่องทาง ช่องทางที่เหลือยังไม่ได้ส่ง\n([\s\S]+)$');
 final _separateRecovered = RegExp(
-    r'^(?:ส่งไปก่อนแล้ว|พบรายการเดิม) (\d+) จาก (\d+) ช่องทาง · (?:จึงไม่ส่งซ้ำ|ไม่ได้ส่งซ้ำ) ร่างยังอยู่ในเครื่อง$');
+    r'^(?:ส่งไปก่อนแล้ว|พบรายการเดิม) (\d+) จาก (\d+) ช่องทาง (?:จึงไม่ส่งซ้ำ|ไม่ได้ส่งซ้ำ) ร่างยังอยู่ในเครื่อง$');
 
 /// Separate per-channel posting copy. Only known channel names and counts are
 /// accepted as values; the failure cause after the partial prefix is itself
@@ -147,7 +149,7 @@ String? _separateScheduleMessage(BuildContext context, String message) {
   }
   final recovered = _wholeMatch(_separateRecovered, message);
   if (recovered != null) {
-    return 'Already sent earlier for ${recovered[1]} of ${recovered[2]} channels · So it was not sent again. The draft is still on this device.';
+    return 'Already sent earlier for ${recovered[1]} of ${recovered[2]} channels, so it was not sent again. The draft is still on this device.';
   }
   final partial = _wholeMatch(_separatePartial, message);
   if (partial == null) return null;
@@ -158,8 +160,8 @@ String? _separateScheduleMessage(BuildContext context, String message) {
         'Something went wrong while sending your post. Check your internet and try again.');
   }
   final prefix = translatePostDeeEnglish(languageCode,
-      'Received by PostDee: ${partial[1]} of ${partial[2]} channels · The other channels were not sent');
-  return '$prefix · $cause';
+      'Received by PostDee: ${partial[1]} of ${partial[2]} channels. The other channels were not sent.');
+  return '$prefix\n$cause';
 }
 
 RegExpMatch? _wholeMatch(RegExp pattern, String message) {
@@ -350,8 +352,8 @@ const _englishMessages = <String, String>{
       'Choose a video from this device before saving a draft.',
   'เวลาโพสต์ไม่ถูกต้อง กรุณาเลือกใหม่':
       'The posting time is invalid. Please choose it again.',
-  'บันทึกร่างในเครื่องแล้ว · ยังไม่โพสต์และไม่ใช้เครดิตโพสต์':
-      'Draft saved on this phone · Not posted, no post credits used',
+  'บันทึกร่างในเครื่องแล้ว ยังไม่โพสต์และไม่ใช้เครดิตโพสต์':
+      'Draft saved on this phone. Not posted, and no post credits used.',
   'คุณเข้าสู่ระบบ PostDee ด้วยบัญชีอื่นแล้ว กรุณาปิดแล้วเปิดรายการฉบับร่างอีกครั้ง':
       "You're signed in to a different PostDee account now. Please reopen Drafts.",
   'ไม่พบวิดีโอของฉบับร่างนี้ในเครื่อง':

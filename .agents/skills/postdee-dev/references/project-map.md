@@ -30,7 +30,7 @@ Paths are relative to the repository root. Confirm a path still exists before re
 | Device build helpers | `apps/mobile/tool/` (see `postdee-android-build`) |
 | Tests and CI | API tests sit next to the code (`*.test.ts`, `*.database.test.ts`); Mobile tests in `apps/mobile/test/`; CI in `.github/workflows/ci.yml` (runs on pull requests and by hand, not on pushes to `main`; skipped when only documentation changes; the "Flutter Mobile" job is skipped when a pull request changes only `apps/api/` and documentation, decided by `scripts/ci-changed-areas.mjs`) and the manually started iOS build `build_ios.yml` |
 
-Retired AI-editing code (`apps/api/src/modules/aiEdits`, `apps/mobile/lib/features/ai_editing`) is compatibility code that live features still use; see the table in `AGENTS.md` before touching it. AI Clip Review is fully removed; an empty `clipReviews` folder left in an older checkout is not tracked source. `apps/mobile/lib/features/ai/ai_tools_screen.dart` is unreachable: nothing in `lib/` opens `AiToolsScreen`; only `test/ai_tools_screen_test.dart` uses it.
+Retired AI-editing code (`apps/api/src/modules/aiEdits`, `apps/mobile/lib/features/ai_editing`) is compatibility code that live features still use; see the table in `AGENTS.md` before touching it. AI Clip Review is fully removed; an empty `clipReviews` folder left in an older checkout is not tracked source. The unreachable `AiToolsScreen`, `CaptionAssistantScreen` and `AuthStatusBar` were deleted on 2026-12-08 with their tests.
 
 ## Contracts with a non-obvious shape
 

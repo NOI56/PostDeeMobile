@@ -196,7 +196,7 @@ class _PublishPostPreviewPaneState extends State<PublishPostPreviewPane> {
         ],
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
-          child: ReviewText('ภาพตัวอย่างก่อนส่ง · หน้าตาจริงอาจต่างตามแพลตฟอร์ม',
+          child: ReviewText('ภาพตัวอย่างก่อนส่ง หน้าตาจริงอาจต่างตามแพลตฟอร์ม',
               style: Theme.of(context)
                   .textTheme
                   .bodySmall

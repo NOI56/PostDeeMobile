@@ -184,14 +184,14 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('support-chat-send')));
     await tester.pumpAndSettle();
-    expect(find.text('ส่งไม่สำเร็จ · แตะเพื่อส่งอีกครั้ง'), findsOneWidget);
+    expect(find.text('ส่งไม่สำเร็จ แตะเพื่อส่งอีกครั้ง'), findsOneWidget);
     expect(find.byKey(const ValueKey('support-chat-send-error')), findsOneWidget);
     expect(tester.widget<TextField>(find.byKey(const ValueKey('support-chat-input'))).controller!.text, isEmpty);
 
     await tester.tap(find.text('ช่วยดูโพสต์ให้หน่อย'));
     await tester.pumpAndSettle();
     expect(chat.sentIds, ['client-0', 'client-0']);
-    expect(find.text('ส่งไม่สำเร็จ · แตะเพื่อส่งอีกครั้ง'), findsNothing);
+    expect(find.text('ส่งไม่สำเร็จ แตะเพื่อส่งอีกครั้ง'), findsNothing);
     expect(find.byKey(const ValueKey('support-message-client-0')), findsOneWidget);
     expect(find.byKey(const ValueKey('support-chat-send-error')), findsNothing);
   });

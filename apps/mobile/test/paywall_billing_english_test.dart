@@ -326,7 +326,7 @@ void main() {
     result.complete(_verified('STARTER'));
     await tester.pumpAndSettle();
     expect(find.text('Purchases restored'), findsOneWidget);
-    expect(find.text('STARTER plan access has been restored.'), findsOneWidget);
+    expect(find.text('Starter plan access has been restored.'), findsOneWidget);
     expect(fixture.callbacks, ['starter']);
     expect(fixture.service.calls, ['restore']);
     expect(tester.takeException(), isNull);
@@ -567,7 +567,7 @@ void main() {
     confirmation.complete(_verified('PRO'));
     await tester.pumpAndSettle();
     expect(find.text('Purchase confirmed'), findsOneWidget);
-    expect(find.text('PRO plan access has been restored.'), findsOneWidget);
+    expect(find.text('Pro plan access has been restored.'), findsOneWidget);
     expect(fixture.service.calls, ['pro', 'retry']);
     expect(fixture.callbacks, ['pro']);
     expect(tester.takeException(), isNull);

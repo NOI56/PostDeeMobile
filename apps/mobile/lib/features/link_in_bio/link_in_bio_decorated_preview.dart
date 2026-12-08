@@ -277,8 +277,8 @@ class BioDecoratedPreview extends StatelessWidget {
                                         Text(
                                             linkInBioText(
                                                 context,
-                                                'สร้างหน้าเว็บร้านค้าด้วย PostDee',
-                                                'Create a store page with PostDee'),
+                                                'สร้างลิงก์ร้านด้วย PostDee',
+                                                'Create your Store link with PostDee'),
                                             textAlign: TextAlign.center,
                                             style: bioTextStyle(
                                                 appearance.brandStyle,

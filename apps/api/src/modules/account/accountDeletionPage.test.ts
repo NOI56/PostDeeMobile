@@ -69,8 +69,12 @@ describe('public account deletion page', () => {
     expect(thai).toContain('รหัสทางเดียวของเบอร์โทรที่ยืนยันแล้ว');
     expect(thai).toContain('เพื่อให้เบอร์หนึ่งรับเครดิตฟรีได้ครั้งเดียว');
     expect(english).toContain('a one-way code made from that number (not the number itself)');
-    expect(thai).toContain('หน้าลิงก์ร้าน (Store link)');
+    // One name per language (2026-12-08): ลิงก์ร้าน in Thai, Store link in English.
+    expect(thai).toContain('<li>ลิงก์ร้านและรูปภาพที่ใส่ไว้</li>');
+    expect(thai).toContain('ชื่อลิงก์ร้านเดิม');
+    expect(thai).not.toMatch(/หน้าลิงก์ร้าน|ลิงก์ร้านค้า|หน้าเว็บร้านค้า/);
     expect(english).toContain('Store link page and images');
+    expect(english).toContain('your old Store link name');
     expect(response.text).not.toContain('Link in Bio');
   });
 

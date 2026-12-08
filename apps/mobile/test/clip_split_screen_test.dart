@@ -218,7 +218,7 @@ void main() {
       expect(
           findDisplayText(english
               ? 'Your original is kept · Nothing posts until you confirm'
-              : 'ต้นฉบับยังอยู่ครบ · ยังไม่โพสต์จนกว่าคุณจะยืนยัน'),
+              : 'ต้นฉบับยังอยู่ครบ และยังไม่โพสต์จนกว่าคุณจะยืนยัน'),
           findsOneWidget);
       expect(find.text(english ? 'Split video' : 'แบ่งคลิป'), findsOneWidget);
       expect(

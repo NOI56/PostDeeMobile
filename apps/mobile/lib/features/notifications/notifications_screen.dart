@@ -33,6 +33,76 @@ class NotificationItem {
   final PostDeeNotification? sourceNotification;
 }
 
+/// How a notification row reads, so a sent post, one that needs a look, a
+/// failed one and plain news no longer all show the same green bell (launch
+/// audit 2026-12-08, C6). Icons and inks match the post status pills.
+enum NotificationTone {
+  success(Icons.check_circle_outline),
+  attention(Icons.info_outline),
+  failure(Icons.error_outline),
+  info(Icons.notifications_none);
+
+  const NotificationTone(this.icon);
+
+  final IconData icon;
+
+  Color get color => switch (this) {
+        NotificationTone.success => AppTheme.statusDoneInk,
+        NotificationTone.attention => AppTheme.statusWaitingInk,
+        NotificationTone.failure => AppTheme.statusProblemInk,
+        NotificationTone.info => AppTheme.statusNeutralInk,
+      };
+}
+
+/// The "post not confirmed" titles the API sends in each language
+/// (`publishNotifier.ts`, `unconfirmedTitles`). Matched only, never shown
+/// from here.
+const _unconfirmedPostTitles = {
+  'ยังยืนยันผลโพสต์ไม่ได้',
+  'Post not confirmed',
+  'Chưa xác nhận được bài đăng',
+  'Hindi pa makumpirma ang post',
+  '投稿を確認できませんでした',
+  'No pudimos confirmar la publicación',
+  'Não foi possível confirmar a publicação',
+};
+
+/// The tone of a stored notification. The saved push keeps its type and
+/// text but not the post's outcome, so a post result is read from its
+/// title in any interface language; an unknown title reads as plain news.
+@visibleForTesting
+NotificationTone notificationToneFor(PostDeeNotification notification) {
+  switch (notification.type) {
+    case supportReplyPushType:
+      return NotificationTone.info;
+    case socialAccountSetCleanupPushType:
+    case teamCapacityAlertPushType:
+      return NotificationTone.attention;
+  }
+  final title = notification.title.trim();
+  bool isTitle(String thai, String english) => postDeeUiLanguages.any(
+      (language) =>
+          postDeeTextForLocale(language.code, thai, english) == title);
+  if (isTitle('ส่งคลิปสำเร็จ', 'Video delivered')) {
+    return NotificationTone.success;
+  }
+  if (isTitle('ส่งคลิปสำเร็จบางช่องทาง', 'Video partially delivered') ||
+      _unconfirmedPostTitles.contains(title)) {
+    return NotificationTone.attention;
+  }
+  if (isTitle('ส่งคลิปไม่สำเร็จ', 'Video delivery failed')) {
+    return NotificationTone.failure;
+  }
+  // "Your account was connected to another PostDee account".
+  if (socialConnectionMovedCopy(
+          (title: notification.title, body: notification.body),
+          languageCode: 'en') !=
+      null) {
+    return NotificationTone.attention;
+  }
+  return NotificationTone.info;
+}
+
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen(
       {super.key,
@@ -114,9 +184,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   NotificationItem _toItem(PostDeeNotification notification) {
     final copy = _notificationMessageCopy(notification,
         languageCode: _notificationsLanguageCode(context));
+    final tone = notificationToneFor(notification);
     return NotificationItem(
-      icon: Icons.notifications_none,
-      color: AppTheme.accentCyanInk,
+      icon: tone.icon,
+      color: tone.color,
       title: copy.title,
       body: copy.body,
       time: _relativeTime(notification.receivedAt),
@@ -288,28 +359,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 class _NotificationSessionNotice extends StatelessWidget {
   const _NotificationSessionNotice();
 
+  // Owner decision 2026-12-01: a one-line hint is text only, without a
+  // small icon in front of it.
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(
-          Icons.phone_android_rounded,
-          size: 16,
-          color: AppTheme.textMuted,
-        ),
-        const SizedBox(width: 6),
-        Flexible(
-          child: PostDeeBalancedWrap(child: Text(
-            keepWordsTogether(_notificationsText(
-                context,
-                'แสดงแจ้งเตือนที่เครื่องนี้ได้รับในช่วง 30 วันล่าสุด',
-                'Notifications this phone received in the last 30 days')),
-            style: AppTheme.captionText,
-          )),
-        ),
-      ],
-    );
+    return PostDeeBalancedWrap(child: Text(
+      keepWordsTogether(_notificationsText(
+          context,
+          'แสดงแจ้งเตือนที่เครื่องนี้ได้รับในช่วง 30 วันล่าสุด',
+          'Notifications this phone received in the last 30 days')),
+      style: AppTheme.captionText,
+    ));
   }
 }
 
@@ -454,14 +514,15 @@ class _NotificationTileState extends State<_NotificationTile>
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: item.color.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-              ),
-              child: Icon(item.icon, color: item.color, size: 21),
+            // The icon says what kind of news this is (sent, needs a look,
+            // failed, or plain news), so it is drawn bare, without a tinted
+            // tile behind it.
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: Icon(item.icon,
+                  key: const ValueKey('notifications-row-icon'),
+                  color: item.color,
+                  size: 22),
             ),
             const SizedBox(width: 12),
             Expanded(

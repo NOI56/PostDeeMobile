@@ -80,6 +80,12 @@ Finder get _confirmCancel => find
         of: find.byType(AlertDialog), matching: find.byType(TextButton))
     .last;
 
+// The calendar's cancel confirm is the shared status card; its filled button
+// cancels.
+Finder get _confirmCalendarCancel => find.descendant(
+    of: find.byKey(const ValueKey('postdee-system-status-sheet')),
+    matching: find.byType(FilledButton));
+
 void main() {
   test('the answer has plain copy in every language, naming no provider', () {
     for (final language in _languages) {
@@ -171,7 +177,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('calendar-action-cancel')));
       await tester.pumpAndSettle();
-      await tester.tap(_confirmCancel);
+      await tester.tap(_confirmCalendarCancel);
       await tester.pumpAndSettle();
       return cancels;
     }

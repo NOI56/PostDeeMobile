@@ -222,7 +222,7 @@ class _WebPlatformSettingsSheetState extends State<WebPlatformSettingsSheet> {
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         PlatformSettingsSection(
             title: 'การเผยแพร่ Reels',
-            description: 'โพสต์ไปยังบัญชีที่แสดงด้านบน · ตั้งให้เป็นส่วนตัวเฉพาะคลิปนี้ไม่ได้ '
+            description: 'โพสต์ไปยังบัญชีที่แสดงด้านบน ตั้งให้เป็นส่วนตัวเฉพาะคลิปนี้ไม่ได้ '
                 'คนที่เห็นบัญชีนี้จะเห็นคลิป',
             child: SwitchListTile(
               key: const ValueKey('web-composer-instagram-share-to-feed'),

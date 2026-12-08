@@ -213,7 +213,7 @@ void main() {
                 deliveryOutcome: 'PRIVATE')
           ]);
     await fixture.mount(tester);
-    expect(find.text('Delivered'), findsOneWidget);
+    expect(find.text('Post sent'), findsOneWidget);
     expect(find.text('Visibility differs'), findsNothing);
     expect(
         find.text(

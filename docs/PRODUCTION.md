@@ -4,6 +4,25 @@
 แผนการตั้งค่าสำหรับการทดสอบแบบปิดบน Google Play อยู่ที่
 `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`
 
+## อัปเดต Production API และเว็บไซต์ `postdee.app` เป็น main `10e416d7` (ตรวจก่อนเปิดใช้จริงกลุ่ม C: ความเรียบร้อย ให้ดูเป็นมืออาชีพ) — 8 ธันวาคม 2026
+
+- **ที่มา:** หลังขึ้น Staging งานแก้กลุ่ม C ข้อ C1–C22 (PR #553, `docs/STAGING.md` 8 ธ.ค.) เจ้าของตอบคำถาม "ให้ขึ้นกลุ่ม C บน Production (เซิร์ฟเวอร์ + postdee.app) เลยไหม?" ว่า "ขึ้นเลย" ไม่รวมการสร้างแอปหรือส่ง Google Play
+- **Production API:**
+  - จุดย้อนกลับ: `dep-dcbh8hrm8hqs739ju0vg` (`9d455921`, กลุ่ม B)
+  - deploy [`dep-dcbro96tlv9c738ef1lg`](https://dashboard.render.com/web/srv-d8uf2sbtqb8s73b6ptmg/deploys/dep-dcbro96tlv9c738ef1lg) จาก main `10e416d79c1f698e099f231d7d1178d0e5efb1fb` (Merge PR #554) ด้วย `trigger_deploy` หลังยืนยันด้วย `git ls-remote origin refs/heads/main` ว่าปลาย `main` คือ commit นี้ Live 8 ธ.ค. 15:15:26 น. (08:15:26 UTC) commit ที่ Live ตรงกับที่อนุมัติ
+  - โค้ด API ที่ต่างจาก `9d455921` มาจาก PR #553 อย่างเดียว (PR #548–#552 และ #554 แก้แต่เอกสาร): `GET /` และ `HEAD /` บน `postdee.link` ตอบ `301` ไป `https://postdee.app/` (`Cache-Control: public, max-age=3600`) แทนหน้าเก่าภาษาไทยอย่างเดียว, หน้ากฎหมายมีหัวและลิงก์กลับ postdee.app, ท้ายหน้าลิงก์ร้านกดไป postdee.app ได้, ข้อความ "ลิงก์ร้าน" / "Store link" บนหน้าขอลบบัญชี หน้าลิงก์ร้าน ข้อความ `LINK_IN_BIO_UNAVAILABLE` และหน้าแอดมิน, นโยบายและข้อกำหนดเปลี่ยนแค่ชื่อฟีเจอร์ (ยังเป็นฉบับ 1.1), ความรู้ของผู้ช่วยแชท (ยังปิดอยู่)
+  - migration: ไม่มี; environment: `render.yaml`, Prisma และ package ไม่เปลี่ยน ไม่ได้แก้ environment
+  - CI: GitHub Actions ยังเริ่มไม่ได้ หลักฐานคือทุกขั้นของ `ci.yml` ในเครื่องบน head `5271e78a` ของ PR #553 (มี main `0c92d82c`, API 6,637 ข้อ, Flutter 9,838 ข้อ) และบน head `07c45d2c` ของ PR #554 ผ่านครบ ความเห็นใน PR ทั้งสอง
+  - Staging รันโค้ดเดียวกันก่อน (`dep-dcbr9glg1s2s73agcfe0`, Live 14:43 น.)
+- **ผลตรวจหลัง deploy:** log "62 migrations found", "No pending migrations to apply.", `Social publishing startup: mode=enabled; publisher=postproxy; emptyBacklogGuard=not-enforced`, `Free plan publisher: postpeer`, `PostDee API listening on port 10000`, `In-process publish scheduler started (PUBLISH_QUEUE=memory)`; ไม่มี log ระดับ error หรือ warn ตั้งแต่เริ่ม deploy; `/ready` 200; `https://postdee.link/` ตอบ `301` ไป `https://postdee.app/` (ก่อน deploy ตอบ 200 หน้าเก่า) และเบราว์เซอร์ไปจบที่หน้าแรก postdee.app; `postdee.link/privacy` 200 มีลิงก์ "PostDee" และ "กลับไปหน้าแรกของ PostDee" ไป `https://postdee.app/`; `postdee.link/account-deletion` 200
+- **เว็บไซต์ Production:**
+  - จุดย้อนกลับ: Cloudflare Pages `postdee-web` deployment `3e3997dd` (`main.dart.js` `b171cc248c9462f3…`, build จาก main `5457045a`)
+  - build จาก main `10e416d7` (โค้ดแอปเท่ากับ `00bfac06`) แบบ detached ใน `E:/PostDeeWork/launch-audit-b` ด้วย `production.local.json`, `SENTRY_DSN` ว่าง ไม่ใส่ `POSTDEE_STAGING_BUILD` ใน `main.dart.js` มี API แค่ `postdee-api.onrender.com` ไม่มีคำว่า STAGING
+  - upload deployment `21d0ae68` ราว 15:18 น. พร้อม `_headers` ชุดเดิม ติดป้าย commit `10e416d7`
+  - `postdee.app`, `app.postdee.link` และ `postdee-web.pages.dev` เสิร์ฟ `main.dart.js` SHA-256 ขึ้นต้น `a16079379dccaab2` ตรงกับที่ build; `/` มี `cache-control: no-cache`, `x-robots-tag: noindex, nofollow`, `x-frame-options: DENY`
+  - เบราว์เซอร์: หน้าแรกเมนูเป็น "ลิงก์ร้าน", `/app/` แสดงหน้าเข้าสู่ระบบ ไม่มี error ใน console (ระหว่างแอปเปิด เห็นโลโก้ P จาง ๆ ทับการ์ดเข้าสู่ระบบอยู่ช่วงสั้น แล้วหายไป)
+- **ยังไม่ได้ทำ / ยังไม่พิสูจน์:** ยังไม่ได้ดูหน้าที่ต้องล็อกอินบน Production (หน้าบัญชีพร้อมเลขเวอร์ชัน แจ้งเตือน หน้าแพ็กเกจ) ยังไม่ได้เปิดหน้าลิงก์ร้านที่เผยแพร่จริงเพื่อกดลิงก์ท้ายหน้า ส่วนแอปมือถือของกลุ่ม C ยังไม่อยู่ใน build ร้านค้าใด (2018 ที่รอตรวจมีกลุ่ม A และ B) ไม่ได้แตะ Firebase, R2, DNS, Cloudflare zone หรือ Google Play
+
 ## สร้างแอปรุ่น 2018 จาก main `e5ff81cd` (รุ่นรวมกลุ่ม A และ B, โค้ดแอปเท่ากับ `9d455921` ที่ Production API รัน) — 8 ธันวาคม 2026
 
 - **ที่มา:** เจ้าของถามว่าทำไมไม่แก้กลุ่ม B ให้เสร็จก่อนแล้วส่ง Google Play ทีเดียว จึงพักรุ่น 2017 ไว้ (ไม่อัปโหลด) หลังกลุ่ม B ขึ้น Production API และ `postdee.app` แล้ว ผมถามว่าจะเริ่มสร้างแอปรุ่นรวมเลยไหม เจ้าของตอบ "สร้างเลย" (สร้างอย่างเดียว การอัปโหลดและส่งตรวจต้องถามแยก)

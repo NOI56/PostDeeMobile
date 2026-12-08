@@ -186,10 +186,27 @@ describe('private administrator console', () => {
       signals: { configured: true, signals: [{ key: 'uploads', issues: [{ shortId: 'API-3' }] }] } });
     expect(view).not.toHaveBeenCalled();
   });
+  // The optional English version (2026-12-08) is stored with the notice and
+  // shown back to the console so an edit keeps it.
+  it('stores an optional English version of a service notice', async () => {
+    const { app, incidents } = setup();
+    const english = { titleEn: 'TikTok posts are slow', messageEn: 'We are checking.' };
+    const created = await postIncident(app, 'owner', { ...incident, ...english });
+    expect(created.status).toBe(200);
+    expect(created.body.incident).toMatchObject({ id: incident.id, version: 1, ...english });
+    expect((await incidents.active())[0]).toMatchObject(english);
+    const read = await request(app).post('/admin/api/view').set('Authorization', 'Bearer viewer')
+      .set('Origin', config.origin).set('X-PostDee-Admin', '1').send({ view: 'incidents' });
+    expect(read.body.rows[0]).toMatchObject({ id: incident.id, ...english });
+    const updated = await postIncident(app, 'owner', { ...incident, action: 'UPDATE', expectedVersion: 1, stage: 'IDENTIFIED',
+      titleEn: '', messageEn: '' });
+    expect(updated.body.incident).toMatchObject({ version: 2, titleEn: null, messageEn: null });
+  });
   it('validates service notice commands before writing', async () => {
     const { app, incidents } = setup();
     for (const body of [{ ...incident, id: 'not-a-uuid' }, { ...incident, action: 'DELETE' }, { ...incident, title: 'x' },
-      { ...incident, action: 'UPDATE' }, { ...incident, action: 'UPDATE', expectedVersion: -1 }, { ...incident, platforms: ['MYSPACE'] }]) {
+      { ...incident, action: 'UPDATE' }, { ...incident, action: 'UPDATE', expectedVersion: -1 }, { ...incident, platforms: ['MYSPACE'] },
+      { ...incident, titleEn: 'English title only' }, { ...incident, titleEn: 'x', messageEn: 'We are checking.' }]) {
       expect((await postIncident(app, 'owner', body)).status).toBe(400);
     }
     const csv = await request(app).post('/admin/api/view').set('Authorization', 'Bearer owner')

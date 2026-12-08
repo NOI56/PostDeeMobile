@@ -89,6 +89,76 @@ describe('publish scheduler after a provider refusal', () => {
       .toEqual([expect.objectContaining({ platform: 'TIKTOK', status: 'FAILED' })]);
   });
 
+  it('keeps a post refused for the API key queued, tries it once, and tells the team once', async () => {
+    const postStore = createPostStore();
+    const platformPublishStore = createInMemoryPlatformPublishStore();
+    const post = await postStore.create({
+      userId: 'seller-key', caption: 'Clip', videoS3Key: 'uploads/seller-key/clip.mp4', platforms: ['TIKTOK']
+    });
+    const publisher = {
+      publish: vi.fn(async () => { throw new ProviderRefusedPublishError('UNAUTHORIZED', 'key refused'); })
+    };
+    const onProviderRefusing = vi.fn();
+    const notifyPublishResult = vi.fn(async () => undefined);
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    let clock = Date.now();
+    const scheduler = createPublishScheduler({
+      postStore, platformPublishStore, publisher, notifier: { notifyPublishResult }, onProviderRefusing,
+      now: () => new Date(clock).toISOString()
+    });
+
+    await scheduler.runOnce();
+
+    // Not retried in place: a refused key does not come back within seconds.
+    expect(publisher.publish).toHaveBeenCalledOnce();
+    expect((await postStore.findOwned({ postId: post.id, userId: 'seller-key' }))?.status).toBe('QUEUED');
+    expect(notifyPublishResult).not.toHaveBeenCalled();
+    expect(errors).toHaveBeenCalledWith('Social publishing paused', {
+      code: 'PUBLISH_PROVIDER_UNAUTHORIZED', resumeInSeconds: 600
+    });
+    expect(onProviderRefusing).toHaveBeenCalledExactlyOnceWith({ reason: 'UNAUTHORIZED', refusingForMinutes: 0 });
+
+    // Tried again after the pause and refused again: no second alert within the hour.
+    clock += 11 * minute;
+    await scheduler.runOnce();
+    expect(publisher.publish).toHaveBeenCalledTimes(2);
+    expect(onProviderRefusing).toHaveBeenCalledOnce();
+  });
+
+  it('tells the team when the service stays unavailable for 30 minutes, not before', async () => {
+    vi.useFakeTimers();
+    const postStore = createPostStore();
+    const platformPublishStore = createInMemoryPlatformPublishStore();
+    await postStore.create({
+      userId: 'seller-down', caption: 'Clip', videoS3Key: 'uploads/seller-down/clip.mp4', platforms: ['YOUTUBE_SHORTS']
+    });
+    const onProviderRefusing = vi.fn();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    let clock = Date.now();
+    const scheduler = createPublishScheduler({
+      postStore, platformPublishStore, onProviderRefusing,
+      publisher: { publish: async () => { throw new ProviderRefusedPublishError('UNAVAILABLE', 'down'); } },
+      now: () => new Date(clock).toISOString()
+    });
+    // Each poll retries the refusal in place a few seconds before deferring the post.
+    const poll = async () => {
+      const run = scheduler.runOnce();
+      await vi.advanceTimersByTimeAsync(10_000);
+      await run;
+    };
+
+    for (let elapsed = 0; elapsed < 30 * minute; elapsed += 2 * minute) {
+      await poll();
+      clock += 2 * minute;
+    }
+    expect(onProviderRefusing).not.toHaveBeenCalled();
+
+    await poll();
+    expect(onProviderRefusing).toHaveBeenCalledExactlyOnceWith({ reason: 'UNAVAILABLE', refusingForMinutes: 30 });
+  });
+
   it('pauses for the provider Retry-After after a rate limit, within bounds', async () => {
     vi.useFakeTimers();
     const postStore = createPostStore();

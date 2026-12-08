@@ -81,11 +81,18 @@ export type MultipartVideoStorage = {
   listUploadsForOwner: (ownerId: string) => Promise<MultipartVideoUpload[]>;
 };
 
+export type DownloadAccessOptions = {
+  // The URL must stay valid at least this long (for example until a
+  // scheduled post's time). Capped at what a signed URL can live
+  // (maxDownloadExpiresSeconds); never shorter than the usual lifetime.
+  minExpiresInSeconds?: number;
+};
+
 export type VideoStorage = {
   supportsOwnerCleanup?: boolean;
   multipart?: MultipartVideoStorage;
   createUpload: (metadata: UploadMetadata, ownerId?: string) => Promise<VideoUpload>;
-  createDownloadAccess: (videoS3Key: string) => Promise<VideoDownloadAccess>;
+  createDownloadAccess: (videoS3Key: string, options?: DownloadAccessOptions) => Promise<VideoDownloadAccess>;
   deleteVideo: (videoS3Key: string) => Promise<void>;
   deleteAllVideosForOwner: (ownerId: string) => Promise<void>;
 };
@@ -198,6 +205,19 @@ export const createMockVideoStorage = (): VideoStorage => ({
 // (PostPeer) or an AI provider may fetch the media a while after we hand off the
 // signed URL, so downloads get at least an hour regardless of the upload expiry.
 const minimumDownloadExpiresSeconds = 3600;
+// The longest a SigV4 presigned URL can live on S3 and R2 (7 days).
+export const maxDownloadExpiresSeconds = 7 * 24 * 60 * 60;
+
+// The signed download lifetime: the usual one, longer when the caller needs
+// it (DownloadAccessOptions), never past what a signed URL can live.
+export const readDownloadExpiresSeconds = (uploadExpiresSeconds: number, options?: DownloadAccessOptions) => {
+  const requested = Math.ceil(options?.minExpiresInSeconds ?? 0);
+  return Math.max(
+    uploadExpiresSeconds,
+    minimumDownloadExpiresSeconds,
+    Number.isFinite(requested) ? Math.min(requested, maxDownloadExpiresSeconds) : 0
+  );
+};
 
 const createMultipartVideoStorage = ({
   bucket,
@@ -324,11 +344,8 @@ const createObjectVideoStorage = ({
       uploadExpiresAt: new Date(Date.now() + uploadExpiresSeconds * 1000).toISOString()
     };
   },
-  createDownloadAccess: async (videoS3Key) => {
-    const downloadExpiresSeconds = Math.max(
-      uploadExpiresSeconds,
-      minimumDownloadExpiresSeconds
-    );
+  createDownloadAccess: async (videoS3Key, options) => {
+    const downloadExpiresSeconds = readDownloadExpiresSeconds(uploadExpiresSeconds, options);
     const downloadUrl = await client.createPresignedDownloadUrl({
       bucket,
       key: videoS3Key,

@@ -71,6 +71,12 @@ html[lang="ja"] #site h3 { letter-spacing: 0; word-break: auto-phrase; }
 #site .btn-sm { min-height: 38px; padding: 0 14px; font-size: 14px; border-radius: 10px; }
 #site .btn-white { background: #FFFFFF; border-color: #FFFFFF; color: var(--green-dark); }
 #site .btn-white:hover { background: var(--mint); color: var(--green-dark); }
+/* "Get the app" links wait hidden until site.js knows the Google Play page;
+   .btn would otherwise show them. */
+#site [hidden] { display: none !important; }
+#site .duo-text .js-get-app { align-self: flex-start; }
+#site .get-app-row { text-align: center; }
+#site .get-app-row .btn { margin-top: 16px; }
 
 /* Top bar */
 #site .top { position: sticky; top: 0; z-index: 10; background: rgba(255, 255, 255, .96); border-bottom: 1px solid #E8EDE9; backdrop-filter: saturate(1.2) blur(8px); }

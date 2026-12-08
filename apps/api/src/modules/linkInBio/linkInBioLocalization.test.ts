@@ -46,6 +46,17 @@ const expectLanguage = (html: string, language: 'th' | 'en') => {
     expect(html).toContain('alt="Logo for ร้านชา &amp; Tea"');
   }
 };
+// Missing, hidden and invalid pages answer a styled page in the visitor's
+// language (2026-12-08); it used to be the message alone as plain text.
+const expectNotFoundPage = (result: { text: string; headers: Record<string, string> }, message: string) => {
+  expect(result.headers['content-type']).toMatch(/text\/html/);
+  expect(result.text).toContain(`<h1>${message}</h1>`);
+  expect(result.text).toContain('<a class="home" href="https://postdee.app/">');
+  const nonce = result.text.match(/<style nonce="([^"]+)"/)?.[1];
+  expect(nonce).toBeTruthy();
+  expect(result.headers['content-security-policy']).toContain(`style-src 'nonce-${nonce}'`);
+  expect(result.headers['content-security-policy']).toContain("script-src 'none'");
+};
 
 describe('public store page language', () => {
   it.each([
@@ -79,7 +90,8 @@ describe('public store page language', () => {
     await store.unpublish('owner');
     for (const path of ['/p/tea-shop', '/p/missing', '/p/-invalid']) {
       const hidden = await request(app).get(path).set('Accept-Language', header).expect(404);
-      expect(hidden.text).toBe(notFound);
+      expectNotFoundPage(hidden, notFound);
+      expect(hidden.text).toContain(`<html lang="${language}">`);
       expect(hidden.headers['cache-control']).toBe('no-store');
       expect(hidden.headers.vary).toContain('Accept-Language');
     }
@@ -109,7 +121,7 @@ describe('public store page language', () => {
     const result = await request(app).get('/p/tea-shop').set('Accept-Language', header).expect(200);
     expect(result.text).toContain(`<html lang="${language}">`);
     const missing = await request(app).get('/p/missing').set('Accept-Language', header).expect(404);
-    expect(missing.text).toBe(language === 'tl'
+    expectNotFoundPage(missing, language === 'tl'
       ? 'Hindi nakita ang Store link na ito' : 'Store link not found');
   });
 
@@ -131,7 +143,7 @@ describe('public store page language', () => {
     await store.unpublish('owner');
     for (const path of ['/p/tea-shop', '/p/missing', '/p/-invalid']) {
       const hidden = await request(app).get(path).set('Accept-Language', header).expect(404);
-      expect(hidden.text).toBe(notFound);
+      expectNotFoundPage(hidden, notFound);
     }
   });
 
@@ -202,8 +214,8 @@ describe('public store page language', () => {
     for (const path of ['/p/missing', '/p/tea-shop', '/p/-invalid']) {
       const visit = request(app).get(path);
       if (header !== undefined) visit.set('Accept-Language', header);
-      const result = await visit.expect(404).expect('Content-Type', /text\/plain/);
-      expect(result.text).toBe(message);
+      const result = await visit.expect(404).expect('Content-Type', /text\/html/);
+      expectNotFoundPage(result, message);
       expect(result.headers.vary.toLowerCase().split(/,\s*/)).toContain('accept-language');
       expect(result.headers['cache-control']).toBe('no-store');
     }

@@ -90,6 +90,8 @@ void main() {
     testWidgets('shows views, an up badge, seven bars and the other numbers',
         (tester) async {
       await tester.pumpWidget(_app(HomeStatsCard(
+          // The phone's own day is the server's newest day.
+          now: () => DateTime(2026, 12, 1, 12),
           loadSummary: (_, [__]) async => _summary())));
       await tester.pumpAndSettle();
 
@@ -569,4 +571,102 @@ void main() {
       expect(find.byKey(const ValueKey('home-stats-card')), findsOneWidget);
     });
   }
+  // Launch audit 2026-12-08, B21: the server counts UTC days, so between
+  // 00:00 and 07:00 in Thailand its newest day was the phone's yesterday and
+  // Home drew it as today. Today's bar now follows the phone's own day.
+  group('today follows the phone', () {
+    List<PostStatsDay> serverDays() => [
+          for (var i = 0; i < 7; i++)
+            PostStatsDay(
+                day: DateTime.parse('${_dayNames[i]}T00:00:00Z'),
+                totals: PostStatsTotals(views: (i + 1) * 100)),
+        ];
+    String dayName(PostStatsDay day) =>
+        day.day.toIso8601String().substring(0, 10);
+
+    test('east of UTC after midnight: today gets its own empty bar', () {
+      // 03:00 on Wednesday 2 Dec on the phone; the server's newest is 1 Dec.
+      final bars = homeStatsBarDays(serverDays(), DateTime(2026, 12, 2, 3));
+      expect(bars.map(dayName), [
+        '2026-11-26',
+        '2026-11-27',
+        '2026-11-28',
+        '2026-11-29',
+        '2026-11-30',
+        '2026-12-01',
+        '2026-12-02',
+      ]);
+      expect(bars[5].totals.views, 700, reason: 'yesterday keeps its views');
+      expect(bars.last.totals.views, 0);
+    });
+
+    test('west of UTC late in the evening: the next UTC day joins today', () {
+      // 21:00 on Monday 30 Nov on the phone; the server has started 1 Dec.
+      final bars = homeStatsBarDays(serverDays(), DateTime(2026, 11, 30, 21));
+      expect(bars.map(dayName), [
+        '2026-11-25',
+        '2026-11-26',
+        '2026-11-27',
+        '2026-11-28',
+        '2026-11-29',
+        '2026-11-30',
+      ], reason: 'no bar for a day the server did not send');
+      expect(bars.last.totals.views, 600 + 700);
+    });
+
+    test('the same day keeps the server days; a far-off clock too', () {
+      final days = serverDays();
+      expect(homeStatsBarDays(days, DateTime(2026, 12, 1, 12)).map(dayName),
+          days.map(dayName));
+      expect(homeStatsBarDays(days, DateTime(2027, 3, 1, 12)), same(days));
+      expect(homeStatsBarDays(const [], DateTime(2026, 12, 1)), isEmpty);
+    });
+
+    testWidgets('the darker bar is today on the phone', (tester) async {
+      await tester.pumpWidget(_app(HomeStatsCard(
+          now: () => DateTime(2026, 12, 2, 3),
+          loadSummary: (_, [__]) async => _summary())));
+      await tester.pumpAndSettle();
+      expect(_barColor(tester, 'home-stats-bar-today'),
+          AppTheme.actionBackground);
+      // Thursday 26 Nov to Wednesday 2 Dec, in Thai; today is in bold.
+      const weekdays = ['พฤ', 'ศ', 'ส', 'อา', 'จ', 'อ', 'พ'];
+      for (var i = 0; i < 7; i++) {
+        expect(
+            tester
+                .widget<Text>(find.byKey(ValueKey('home-stats-weekday-$i')))
+                .data,
+            weekdays[i]);
+      }
+      // The 7-day total is still the server's.
+      expect(find.text('12.4K'), findsOneWidget);
+    });
+  });
+
+  // Launch audit 2026-12-08, B15.
+  group('quiet errors', () {
+    testWidgets('without numbers the card hides; with numbers no retry row',
+        (tester) async {
+      var calls = 0;
+      final key = GlobalKey<HomeStatsCardState>();
+      await tester.pumpWidget(_app(HomeStatsCard(
+          key: key,
+          quietErrors: true,
+          loadSummary: (_, [__]) async {
+            calls++;
+            if (calls != 2) throw const ApiException('down', statusCode: 503);
+            return _summary();
+          })));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('home-stats-error')), findsNothing);
+      expect(find.text('โหลดสถิติโพสต์ไม่สำเร็จ'), findsNothing);
+      expect(await key.currentState!.refresh(), isTrue);
+      await tester.pumpAndSettle();
+      expect(find.text('12.4K'), findsOneWidget);
+      expect(await key.currentState!.refresh(), isFalse);
+      await tester.pumpAndSettle();
+      expect(find.text('12.4K'), findsOneWidget);
+      expect(find.byKey(const ValueKey('home-stats-retry')), findsNothing);
+    });
+  });
 }

@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../../core/layout/postdee_layout.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/localization/postdee_ui_languages.dart';
+import '../../core/platform/notification_settings.dart';
 import '../../core/theme/app_theme.dart';
 import '../posts/post_detail_screen.dart';
 import '../posts/posts_screen.dart';
@@ -9,6 +13,9 @@ import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_motion.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_spring_motion.dart';
+import '../shared/postdee_toast.dart';
+import 'notification_permission_card.dart';
+import 'notification_permission_state.dart';
 import 'push_notification.dart';
 
 class NotificationItem {
@@ -113,7 +120,9 @@ class NotificationsScreen extends StatefulWidget {
       this.onOpenConnectChannels,
       this.onOpenAdminConsole,
       this.onOpenAllPosts,
-      this.onPostAgain});
+      this.onPostAgain,
+      this.permission,
+      this.openNotificationSettings});
   final ValueChanged<String>? onOpenPost;
 
   /// Opens the support chat from a "the team replied" notification.
@@ -134,13 +143,24 @@ class NotificationsScreen extends StatefulWidget {
   /// Live notification store. Defaults to the shared app instance.
   final PostDeeNotificationCenter? center;
 
+  /// Whether the phone blocks notifications. Defaults to the shared app
+  /// instance the push gateway reports to.
+  final PostDeeNotificationPermission? permission;
+
+  /// Opens the phone's notification settings for PostDee; tests pass their
+  /// own.
+  final NotificationSettingsOpener? openNotificationSettings;
+
   @override
   State<NotificationsScreen> createState() => _NotificationsScreenState();
 }
 
-class _NotificationsScreenState extends State<NotificationsScreen> {
+class _NotificationsScreenState extends State<NotificationsScreen>
+    with WidgetsBindingObserver {
   late final PostDeeNotificationCenter _center =
       widget.center ?? PostDeeNotificationCenter.instance;
+  late final PostDeeNotificationPermission _permission =
+      widget.permission ?? PostDeeNotificationPermission.instance;
 
   bool get _usesLiveCenter => widget.items == null;
 
@@ -153,6 +173,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     if (_usesLiveCenter) {
       _center.addListener(_handleCenterChanged);
     }
+    _permission.addListener(_handleCenterChanged);
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_permission.refresh());
   }
 
   @override
@@ -160,7 +183,27 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     if (_usesLiveCenter) {
       _center.removeListener(_handleCenterChanged);
     }
+    _permission.removeListener(_handleCenterChanged);
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  // Back from Settings: notifications may be on (or off) now.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_permission.refresh());
+  }
+
+  Future<void> _openNotificationSettings() async {
+    final opened = await (widget.openNotificationSettings ??
+        PostDeeNotificationSettings.open)();
+    if (opened || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(postDeeToast(
+      Text(_text(
+          'เปิดการตั้งค่าไม่ได้ กรุณาเปิดการแจ้งเตือนของ PostDee ในการตั้งค่าของเครื่อง',
+          "Could not open Settings. Turn on PostDee notifications in your phone's settings.")),
+      tone: PostDeeToastTone.error,
+    ));
   }
 
   void _handleCenterChanged() {
@@ -277,6 +320,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final data = _resolveItems();
     final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.4;
     final canMarkAllRead = _hasUnread && _usesLiveCenter;
+    // The website has no phone notification setting to open.
+    final blockedCard = _permission.isBlocked && !PostDeeLayout.isWeb
+        ? NotificationsBlockedCard(onOpenSettings: _openNotificationSettings)
+        : null;
     final markAllRead = TextButton(
       onPressed: _center.markAllRead,
       style: TextButton.styleFrom(
@@ -335,17 +382,32 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 ),
               ),
               Expanded(
+                // The blocked card scrolls with the list, so large text on a
+                // small phone never pushes the list off the screen.
                 child: data.isEmpty
-                    ? const SingleChildScrollView(
-                        child: _NotificationsEmptyState())
+                    ? SingleChildScrollView(
+                        child: Column(children: [
+                        if (blockedCard != null)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                            child: blockedCard,
+                          ),
+                        const _NotificationsEmptyState(),
+                      ]))
                     : ListView.separated(
                         padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
-                        itemCount: data.length,
+                        itemCount: data.length + (blockedCard == null ? 0 : 1),
                         separatorBuilder: (_, __) => const SizedBox(height: 10),
-                        itemBuilder: (context, index) => _NotificationTile(
-                          item: data[index],
-                          onTap: _tapAction(data[index]),
-                        ),
+                        itemBuilder: (context, index) {
+                          if (blockedCard != null) {
+                            if (index == 0) return blockedCard;
+                            index -= 1;
+                          }
+                          return _NotificationTile(
+                            item: data[index],
+                            onTap: _tapAction(data[index]),
+                          );
+                        },
                       ),
               ),
             ],

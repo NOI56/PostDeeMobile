@@ -15,6 +15,34 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Free-plan refusal alerts, TikTok draft push, scheduled media URLs, Store link page fixes and English service notices (2026-12-08, local candidate)
+
+Pre-launch audit group B, items B16-B22, on branch `claude/launch-audit-group-b2`.
+
+- B16: a PostPeer `401` in the in-process scheduler is a provider refusal
+  (`PUBLISH_PROVIDER_UNAUTHORIZED`, 10-minute pause) instead of failing every
+  free post. Administrators get a `team_publishing_paused` push
+  (`publisher: FREE_PLAN | ALL`) when free-plan refusals stop posts: at once for
+  used-up credits or a refused key, after 30 minutes for `503`/`429`, at most
+  once per reason per hour (`workers/providerRefusalAlerts.ts`). Concurrency (4,
+  `PUBLISH_MAX_CONCURRENT`) unchanged.
+- B19: a scheduled PostProxy row's signed video URL and Instagram `cover_url`
+  live until its time plus 24 hours, capped at 7 days, as a safety net in case
+  PostProxy reads media late. Posts sent now keep 1 hour. A real post scheduled
+  hours or days ahead is still untested (owner-only).
+- B20: a `PUBLISHED` or `PARTIAL_PUBLISHED` push for a TikTok inbox draft tells
+  the member the video is in TikTok as a draft and to open TikTok to post it.
+- B18: Store link slugs with capitals answer `301` to the lowercase address;
+  missing pages are a styled `text/html` 404 in the visitor's language; published
+  pages carry Open Graph and Twitter preview tags (`og:url`/`og:image` only with
+  `PUBLIC_STORE_LINK_BASE_URL`). Store link browser checks: see the PR.
+- B22: `ServiceIncident` gains nullable `titleEn` and `messageEn` (migration
+  `20261208103000_service_incident_english`, both or neither); the admin form
+  takes them, `GET /support/status` returns them only as a pair, and the app
+  shows them to members whose app language is not Thai.
+- No new environment variable or route. Deploy the API (migration) before any
+  app build that reads the new fields; installed builds keep working.
+
 ## postdee.link front page, legal page header, Store link footer and support helper facts (2026-12-08, local candidate)
 
 Pre-launch audit polish (group C) on branch `claude/launch-audit-group-c`.

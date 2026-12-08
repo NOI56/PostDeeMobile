@@ -7,6 +7,8 @@ import '../platforms/social_platform.dart';
 import '../shared/postdee_line_breaks.dart';
 import 'caption_localizations.dart';
 import 'channel_localizations.dart';
+import 'device_storage_full.dart';
+import 'plan_prompt_copy.dart';
 import 'review_localizations.dart';
 import 'publish_submission_localizations.dart';
 import 'uploader_step_order.dart';
@@ -404,6 +406,12 @@ const _englishMessages = <String, String>{
   'เชื่อมต่อ': 'Connect',
   // The plans action of a channel the plan does not include.
   'ดูแพ็กเกจ': 'See plans',
+  // Plans cards of a send or a schedule the plan cannot make (B9, B10).
+  postCreditsOutTitle: postCreditsOutEnglishTitle,
+  postCreditsShortTitle: postCreditsShortEnglishTitle,
+  postCreditsOutPaidBody: postCreditsOutPaidEnglishBody,
+  scheduleNeedsPlanTitle: scheduleNeedsPlanEnglishTitle,
+  deviceStorageFullMessage: deviceStorageFullEnglishMessage,
 };
 
 class UploaderText extends StatelessWidget {

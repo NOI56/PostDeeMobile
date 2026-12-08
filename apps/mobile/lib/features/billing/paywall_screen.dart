@@ -27,6 +27,7 @@ import 'paid_plan_platforms.dart';
 import 'paywall_plan_sales.dart';
 import 'plan_change_reconnect.dart';
 import 'plan_sales_errors.dart';
+import 'store_payment_pending.dart';
 import 'store_subscription_service.dart';
 import 'store_addon_service.dart';
 
@@ -176,6 +177,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
   late final _sessionStore =
       widget.sessionStore ?? PostDeeAuthSessionStore.instance;
   late final _screenBinding = _sessionStore.captureSession();
+  late final String? _owner = _sessionStore.session.stableUserId;
   late final StoreSubscriptionService _service = widget.service ??
       (widget.sessionCache ?? StoreSubscriptionSessionCache.instance).service;
   late final _apiClient = PostDeeApiClient(sessionBinding: _screenBinding);
@@ -480,6 +482,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
         !_isBillingInProgress &&
         !_service.hasPendingConfirmation &&
         !_addonService.hasPendingPurchase &&
+        _pendingPaymentPlan == null &&
         _subscriptionLoadError == null &&
         _subscription != null &&
         _canChangeToPlan(planId) &&
@@ -709,6 +712,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
         return;
       }
 
+      _settlePendingPayment(subscription);
       setState(() {
         _subscription = subscription;
         _isSubscriptionLoading = false;
@@ -729,6 +733,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
 
   void _applyVerifiedSubscription(SubscriptionStatusResult subscription) {
     if (!_canUpdateScreen) return;
+    _settlePendingPayment(subscription);
     _subscriptionLoadGeneration += 1;
     setState(() {
       _subscription = subscription;
@@ -742,6 +747,26 @@ class _PaywallScreenState extends State<PaywallScreen> {
   }
 
   bool get _canUpdateScreen => mounted && _screenBinding.isCurrent;
+
+  /// The plan waiting for a pay-later payment on this account, or null
+  /// (launch audit 2026-12-08, B8).
+  String? get _pendingPaymentPlan => StorePaymentPendingNotes.planFor(_owner);
+
+  /// The payment arrived: the plan that was waiting is now the bought one.
+  void _settlePendingPayment(SubscriptionStatusResult subscription) {
+    if (subscription.status.toUpperCase() != 'ACTIVE') return;
+    StorePaymentPendingNotes.settleWith(
+        _owner, subscription.purchasedPlan ?? subscription.plan);
+  }
+
+  void _showPaymentStillPending() {
+    if (!_canUpdateScreen) return;
+    ScaffoldMessenger.of(context).showSnackBar(postDeeToast(
+      const _PaywallText(
+          'ร้านค้าแอปยังไม่ได้รับการชำระเงิน แพ็กเกจจะเริ่มเมื่อชำระเงินแล้ว'),
+      tone: PostDeeToastTone.info,
+    ));
+  }
 
   void _handleSessionChanged() {
     if (_screenBinding.isCurrent || !mounted) return;
@@ -1034,6 +1059,11 @@ class _PaywallScreenState extends State<PaywallScreen> {
       }
     } on StoreSubscriptionPurchaseCancelledException {
       // Closing the native payment sheet is a normal cancellation.
+    } on StoreSubscriptionPaymentPendingException {
+      // A pay-later payment (for example at a convenience store) waits for
+      // the store. It is not an error, even on a first purchase (B8).
+      StorePaymentPendingNotes.note(_owner, plan.id);
+      if (_canUpdateScreen) setState(() {});
     } on AuthSessionChangedException {
       _showBillingError('บัญชีที่เข้าสู่ระบบเปลี่ยนไปแล้ว กรุณาเปิดหน้าแพ็กเกจอีกครั้ง');
     } on StoreSubscriptionConfirmationPendingException {
@@ -1100,6 +1130,55 @@ class _PaywallScreenState extends State<PaywallScreen> {
     }
   }
 
+  /// "ตรวจสอบอีกครั้ง" on a pay-later payment: asks the store again through
+  /// the restore path. The plan starts once the store has the money.
+  Future<void> _recheckPendingPayment() async {
+    if (!_canUpdateScreen ||
+        _isBillingInProgress ||
+        _pendingPaymentPlan == null) {
+      return;
+    }
+    setState(() => _isBillingInProgress = true);
+    final progress = _showProgress('กำลังตรวจสอบการซื้อ...');
+    try {
+      final result = await _service.restoreSubscription();
+      if (!_canUpdateScreen) return;
+      final before = _subscription;
+      _applyVerifiedSubscription(result.subscription);
+      // Another plan came back (the one paid before): still waiting.
+      if (_pendingPaymentPlan != null) {
+        _showPaymentStillPending();
+        return;
+      }
+      widget.onSubscribed?.call(result.subscription.plan.toLowerCase());
+      if (_canUpdateScreen) {
+        _reconnectAfter(
+            _showRestoreSuccess(result.subscription.plan,
+                title: 'ยืนยันการซื้อสำเร็จ'),
+            before,
+            result.subscription);
+      }
+    } on StoreSubscriptionPaymentPendingException {
+      _showPaymentStillPending();
+    } on StoreSubscriptionPurchaseCancelledException {
+      // Nothing changed.
+    } on AuthSessionChangedException {
+      _showBillingError('บัญชีที่เข้าสู่ระบบเปลี่ยนไปแล้ว กรุณาเปิดหน้าแพ็กเกจอีกครั้ง');
+    } on StoreSubscriptionException catch (error) {
+      // Nothing to restore yet: the store is still waiting for the money.
+      if (error.message == 'ไม่พบการซื้อที่กู้คืนได้') {
+        _showPaymentStillPending();
+      } else {
+        _showBillingError(error.message);
+      }
+    } catch (_) {
+      _showBillingError('ตรวจสอบการซื้อไม่สำเร็จ ลองใหม่อีกครั้ง');
+    } finally {
+      _closeOwnedDialog(progress);
+      if (_canUpdateScreen) setState(() => _isBillingInProgress = false);
+    }
+  }
+
   Future<void> _restorePurchase() async {
     if (!_canUpdateScreen || _isBillingInProgress || _addonService.hasPendingPurchase) return;
     setState(() => _isBillingInProgress = true);
@@ -1118,6 +1197,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
       }
     } on StoreSubscriptionPurchaseCancelledException {
       // A canceled store flow has no error or confirmed entitlement to show.
+    } on StoreSubscriptionPaymentPendingException {
+      _showPaymentStillPending();
     } on AuthSessionChangedException {
       _showBillingError('บัญชีที่เข้าสู่ระบบเปลี่ยนไปแล้ว กรุณาเปิดหน้าแพ็กเกจอีกครั้ง');
     } on StoreSubscriptionException catch (error) {
@@ -1505,6 +1586,19 @@ class _PaywallScreenState extends State<PaywallScreen> {
           ),
           const SizedBox(height: 13),
         ],
+        // A pay-later payment: calm, not red, and no second purchase.
+        if (_screenBinding.isCurrent && _pendingPaymentPlan != null) ...[
+          _PaywallSubscriptionStatus(
+            key: const ValueKey('paywall-payment-pending'),
+            icon: Icons.schedule,
+            message:
+                'รอร้านค้าแอปยืนยันการชำระเงิน แพ็กเกจจะเริ่มเมื่อชำระเงินแล้ว ไม่ต้องซื้อซ้ำ',
+            onRetry: _isBillingInProgress ? null : _recheckPendingPayment,
+            retryKey: const ValueKey('paywall-recheck-payment'),
+            retryLabel: 'ตรวจสอบอีกครั้ง',
+          ),
+          const SizedBox(height: 13),
+        ],
         // A credit pack bought before packs were retired, still
         // waiting for confirmation: credit it without a new sale.
         if (_screenBinding.isCurrent &&
@@ -1846,9 +1940,11 @@ class _PaywallSubscriptionStatus extends StatelessWidget {
     this.retryKey = const ValueKey('paywall-retry-subscription'),
     this.retryLabel = 'ลองใหม่',
     this.trailing,
+    this.icon = Icons.cloud_off_outlined,
   });
 
   final String message;
+  final IconData icon;
   final bool isLoading;
   final VoidCallback? onRetry;
   final Key retryKey;
@@ -1876,7 +1972,7 @@ class _PaywallSubscriptionStatus extends StatelessWidget {
                 )
               else
                 Icon(
-                  Icons.cloud_off_outlined,
+                  icon,
                   size: 20,
                   color: AppTheme.textSecondary,
                 ),
@@ -2571,6 +2667,11 @@ const _englishPaywallMessages = <String, String>{
   'ยังไม่เริ่มชำระเงิน กรุณาโหลดแพ็กเติมแล้วลองใหม่':
       'Payment has not started. Reload the credit pack and try again.',
   'ไม่มีรายการซื้อที่รอยืนยัน': 'There is no purchase awaiting confirmation.',
+  'รอร้านค้าแอปยืนยันการชำระเงิน แพ็กเกจจะเริ่มเมื่อชำระเงินแล้ว ไม่ต้องซื้อซ้ำ':
+      'Waiting for the app store to confirm your payment. Your plan starts once it is paid. No need to buy again.',
+  'ร้านค้าแอปยังไม่ได้รับการชำระเงิน แพ็กเกจจะเริ่มเมื่อชำระเงินแล้ว':
+      'The app store has not received your payment yet. Your plan starts once it is paid.',
+  'ตรวจสอบอีกครั้ง': 'Check again',
   'ตอนนี้ยังซื้อแพ็กเกจในแอปไม่ได้ กรุณาลองใหม่ภายหลัง':
       'Plans cannot be bought in the app right now. Please try again later.',
   'ตอนนี้ยังกู้คืนการซื้อไม่ได้ กรุณาลองใหม่ภายหลัง':

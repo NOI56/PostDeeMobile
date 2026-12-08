@@ -11,6 +11,7 @@ import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/home/home_activity_section.dart';
 import 'package:postdee_mobile/features/home/home_draft_thumbnail.dart';
+import 'package:postdee_mobile/features/home/home_load_health.dart';
 import 'package:postdee_mobile/features/platforms/social_platform_logo.dart';
 import 'package:postdee_mobile/features/shared/postdee_date_format.dart';
 import 'package:postdee_mobile/features/shared/postdee_skeleton.dart';
@@ -115,7 +116,10 @@ HomeActivitySection _section({
   Future<void> Function(PublishDraft)? onResumeDraft,
   VoidCallback? onOpenConnections,
   VoidCallback? onOpenCalendar,
+  ValueChanged<PostSummaryResult>? onOpenPost,
   DateTime Function()? now,
+  bool quietErrors = false,
+  HomeLoadResultCallback? onLoadResult,
 }) =>
     HomeActivitySection(
       key: key,
@@ -130,8 +134,11 @@ HomeActivitySection _section({
       onResumeDraft: onResumeDraft ?? (_) async {},
       onOpenConnections: onOpenConnections,
       onOpenCalendar: onOpenCalendar,
+      onOpenPost: onOpenPost,
       now: now ?? () => _now,
       createDraftThumbnailController: (_) => _StillThumbnailController(),
+      quietErrors: quietErrors,
+      onLoadResult: onLoadResult,
     );
 
 class _StillThumbnailController extends VideoPlayerController {
@@ -915,6 +922,70 @@ void main() {
     await _tap(tester, 'home-retry-upcoming');
     await tester.pumpAndSettle();
     expect(find.text('โพสต์ recovered'), findsOneWidget);
+  });
+
+  // Launch audit 2026-12-08, B13: the next scheduled post opens its details.
+  testWidgets('the next scheduled post card opens the post', (tester) async {
+    PostSummaryResult? opened;
+    var calendarOpens = 0;
+    await tester.pumpWidget(_app(_section(
+      loadScheduledPosts: () async => [_post('next', 60)],
+      onOpenPost: (post) => opened = post,
+      onOpenCalendar: () => calendarOpens++,
+    )));
+    await tester.pumpAndSettle();
+    await _tap(tester, 'home-open-calendar');
+    await tester.pumpAndSettle();
+    expect(calendarOpens, 1);
+    expect(opened, isNull, reason: 'the calendar button keeps its own tap');
+    await tester.tap(find.text('โพสต์ next'));
+    await tester.pumpAndSettle();
+    expect(opened?.id, 'next');
+  });
+
+  // Launch audit 2026-12-08, B15: Home's one notice stands in for the cards'
+  // own errors when PostDee cannot be reached.
+  testWidgets('quiet errors hide the server cards but keep the drafts retry',
+      (tester) async {
+    final results = <HomeLoadSource, Object?>{};
+    await tester.pumpWidget(_app(_section(
+      quietErrors: true,
+      onLoadResult: (source, error) => results[source] = error,
+      loadDrafts: () async => throw StateError('storage'),
+      loadConnections: () async => throw const SocketException('offline'),
+      loadScheduledPosts: () async => throw const SocketException('offline'),
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text('ตรวจสอบช่องทางไม่ได้'), findsNothing);
+    expect(find.text('โหลดโพสต์ที่ตั้งเวลาไว้ไม่สำเร็จ'), findsNothing);
+    expect(find.byKey(const ValueKey('home-retry-connections')), findsNothing);
+    expect(find.byKey(const ValueKey('home-retry-upcoming')), findsNothing);
+    expect(find.text('เชื่อมต่อแล้ว 0/4 ช่องทาง'), findsNothing);
+    // Saved drafts are read on the phone, so their retry stays.
+    expect(find.byKey(const ValueKey('home-retry-drafts')), findsOneWidget);
+    expect(results.keys,
+        containsAll([HomeLoadSource.connections, HomeLoadSource.scheduledPosts]));
+    expect(results[HomeLoadSource.connections], isA<SocketException>());
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('quiet errors keep a loaded next post without its retry row',
+      (tester) async {
+    var calls = 0;
+    final key = GlobalKey<HomeActivitySectionState>();
+    await tester.pumpWidget(_app(_section(
+      key: key,
+      quietErrors: true,
+      loadScheduledPosts: () async {
+        if (++calls > 1) throw const SocketException('offline');
+        return [_post('kept', 60)];
+      },
+    )));
+    await tester.pumpAndSettle();
+    expect(await key.currentState!.refresh(), isFalse);
+    await tester.pumpAndSettle();
+    expect(find.text('โพสต์ kept'), findsOneWidget);
+    expect(find.text('โหลดโพสต์ที่ตั้งเวลาไว้ไม่สำเร็จ'), findsNothing);
   });
 
   testWidgets('does not load hidden home and refreshes on activation',

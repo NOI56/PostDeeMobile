@@ -318,6 +318,132 @@ const catalogGapUiTranslations = <String, (String, String)>{
     'Clip này: 1 giây',
     'Clip na ito: 1 segundo'
   ),
+  // Launch audit group B, items B6-B24 (2026-12-08).
+  'View post details':
+      (
+    'Xem chi tiết bài đăng',
+    'Tingnan ang detalye ng post'
+  ),
+  'You\'re out of post credits':
+      (
+    'Bạn đã hết lượt đăng',
+    'Ubos na ang post credits mo'
+  ),
+  'Not enough post credits':
+      (
+    'Không đủ lượt đăng',
+    'Kulang ang post credits'
+  ),
+  'Upgrade your plan to keep posting, or wait for next month\'s credits.':
+      (
+    'Hãy nâng cấp gói để tiếp tục đăng, hoặc chờ lượt đăng của tháng sau.',
+    'Mag-upgrade ng plan para makapag-post pa, o hintayin ang credits sa susunod na buwan.'
+  ),
+  'You can\'t schedule posts yet':
+      (
+    'Bạn chưa thể lên lịch bài đăng',
+    'Hindi ka pa makakapag-iskedyul ng post'
+  ),
+  'Your phone is out of space. Delete files you don\'t need, then try again.':
+      (
+    'Điện thoại đã hết dung lượng. Hãy xóa các tệp không cần rồi thử lại.',
+    'Puno na ang storage ng phone mo. Burahin ang mga file na hindi mo kailangan, saka subukang muli.'
+  ),
+  'Not enough post credits for the selected channels. Each channel uses 1 credit. Choose fewer channels or upgrade your plan.':
+      (
+    'Không đủ lượt đăng cho các kênh đã chọn. Mỗi kênh dùng 1 lượt. Hãy giảm số kênh hoặc nâng cấp gói.',
+    'Kulang ang post credits para sa mga napiling channel. Bawat channel ay gumagamit ng 1 credit. Bawasan ang mga channel o mag-upgrade ng plan.'
+  ),
+  'Didn\'t get the SMS?':
+      (
+    'Không nhận được SMS?',
+    'Hindi natanggap ang SMS?'
+  ),
+  'Check the phone number and the country code':
+      (
+    'Kiểm tra lại số điện thoại và mã quốc gia',
+    'Suriin ang numero ng telepono at ang country code'
+  ),
+  'Wait 1–2 minutes. An SMS can be late':
+      (
+    'Chờ 1–2 phút. SMS có thể đến chậm',
+    'Maghintay ng 1–2 minuto. Minsan nahuhuli ang SMS'
+  ),
+  'Make sure your phone does not block the SMS or filter it as spam':
+      (
+    'Kiểm tra điện thoại không chặn SMS hoặc lọc vào thư rác',
+    'Tiyaking hindi bina-block ng telepono mo ang SMS o hindi ito napupunta sa spam'
+  ),
+  'If it still does not come, try again later':
+      (
+    'Nếu vẫn chưa nhận được, hãy thử lại sau',
+    'Kung wala pa rin, subukan ulit mamaya'
+  ),
+  'Contact us at postdee.support@gmail.com':
+      (
+    'Liên hệ với chúng tôi qua postdee.support@gmail.com',
+    'Makipag-ugnayan sa amin sa postdee.support@gmail.com'
+  ),
+  'Waiting for the app store to confirm your payment. Your plan starts once it is paid. No need to buy again.':
+      (
+    'Đang chờ cửa hàng ứng dụng xác nhận thanh toán. Gói sẽ bắt đầu khi bạn thanh toán xong. Không cần mua lại.',
+    'Hinihintay ang kumpirmasyon ng app store sa bayad mo. Magsisimula ang plan kapag nabayaran na. Hindi na kailangang bumili ulit.'
+  ),
+  'The app store has not received your payment yet. Your plan starts once it is paid.':
+      (
+    'Cửa hàng ứng dụng chưa nhận được thanh toán của bạn. Gói sẽ bắt đầu khi bạn thanh toán xong.',
+    'Hindi pa natatanggap ng app store ang bayad mo. Magsisimula ang plan kapag nabayaran na.'
+  ),
+  'PostDee notifications are off':
+      (
+    'Thông báo của PostDee đang tắt',
+    'Naka-off ang mga notification ng PostDee'
+  ),
+  'Post results will not reach this phone until you turn them on.':
+      (
+    'Kết quả đăng bài sẽ không gửi đến điện thoại này cho đến khi bạn bật thông báo.',
+    'Hindi darating sa teleponong ito ang resulta ng mga post hangga\'t hindi mo ito ino-on.'
+  ),
+  'Turn on in Settings':
+      (
+    'Bật trong Cài đặt',
+    'I-on sa Settings'
+  ),
+  'Could not open Settings. Turn on PostDee notifications in your phone\'s settings.':
+      (
+    'Không mở được Cài đặt. Hãy bật thông báo của PostDee trong phần cài đặt của điện thoại.',
+    'Hindi mabuksan ang Settings. I-on ang mga notification ng PostDee sa settings ng telepono mo.'
+  ),
+  'TikTok\'s permission page may show the name of a partner company that connects PostDee. This is expected.':
+      (
+    'Trang cấp quyền của TikTok có thể hiển thị tên công ty đối tác kết nối PostDee. Điều này là bình thường.',
+    'Maaaring ipakita ng permission page ng TikTok ang pangalan ng partner company na nagkokonekta sa PostDee. Normal ito.'
+  ),
+  'Renews on {date}':
+      (
+    'Tự động gia hạn vào {date}',
+    'Magre-renew sa {date}'
+  ),
+  'Renewal is off. Your plan ends on {date}':
+      (
+    'Đã tắt gia hạn. Gói kết thúc vào {date}',
+    'Naka-off ang renewal. Matatapos ang plan mo sa {date}'
+  ),
+  'Trial ends on {date}':
+      (
+    'Dùng thử kết thúc vào {date}',
+    'Matatapos ang trial sa {date}'
+  ),
+  'Payment failed. Your plan stays until {date}':
+      (
+    'Thanh toán không thành công. Gói vẫn dùng được đến {date}',
+    'Hindi natuloy ang bayad. Magagamit pa ang plan mo hanggang {date}'
+  ),
+  'Update your payment in {store}':
+      (
+    'Cập nhật thanh toán trong {store}',
+    'I-update ang bayad mo sa {store}'
+  ),
 };
 
 /// Japanese for the keys of [catalogGapUiTranslations].
@@ -453,6 +579,56 @@ const catalogGapJapaneseTranslations = <String, String>{
       '{when}に投稿されます',
   'This clip: 1 second':
       'このクリップ：1秒',
+  'View post details':
+      '投稿の詳細を見る',
+  'You\'re out of post credits':
+      '投稿クレジットがなくなりました',
+  'Not enough post credits':
+      '投稿クレジットが足りません',
+  'Upgrade your plan to keep posting, or wait for next month\'s credits.':
+      '投稿を続けるにはプランをアップグレードするか、来月のクレジットをお待ちください。',
+  'You can\'t schedule posts yet':
+      'まだ予約投稿はできません',
+  'Your phone is out of space. Delete files you don\'t need, then try again.':
+      'スマートフォンの空き容量が足りません。不要なファイルを削除してから、もう一度お試しください。',
+  'Not enough post credits for the selected channels. Each channel uses 1 credit. Choose fewer channels or upgrade your plan.':
+      '選択したチャンネルに対して投稿クレジットが足りません。1チャンネルにつき1クレジットを使います。チャンネルを減らすか、プランをアップグレードしてください。',
+  'Didn\'t get the SMS?':
+      'SMSが届きませんか？',
+  'Check the phone number and the country code':
+      '電話番号と国番号を確認してください',
+  'Wait 1–2 minutes. An SMS can be late':
+      '1–2分お待ちください。SMSが遅れて届くことがあります',
+  'Make sure your phone does not block the SMS or filter it as spam':
+      'スマートフォンがSMSをブロックしたり、迷惑メッセージに振り分けたりしていないか確認してください',
+  'If it still does not come, try again later':
+      'それでも届かない場合は、しばらくしてからもう一度お試しください',
+  'Contact us at postdee.support@gmail.com':
+      'postdee.support@gmail.com までお問い合わせください',
+  'Waiting for the app store to confirm your payment. Your plan starts once it is paid. No need to buy again.':
+      'アプリストアでの支払い確認を待っています。支払いが完了するとプランが始まります。もう一度購入する必要はありません。',
+  'The app store has not received your payment yet. Your plan starts once it is paid.':
+      'アプリストアはまだ支払いを受け取っていません。支払いが完了するとプランが始まります。',
+  'PostDee notifications are off':
+      'PostDeeの通知がオフになっています',
+  'Post results will not reach this phone until you turn them on.':
+      '通知をオンにするまで、投稿の結果はこのスマートフォンに届きません。',
+  'Turn on in Settings':
+      '設定でオンにする',
+  'Could not open Settings. Turn on PostDee notifications in your phone\'s settings.':
+      '設定を開けませんでした。スマートフォンの設定でPostDeeの通知をオンにしてください。',
+  'TikTok\'s permission page may show the name of a partner company that connects PostDee. This is expected.':
+      'TikTokの許可画面に、PostDeeと連携するパートナー企業の名前が表示されることがあります。これは正常です。',
+  'Renews on {date}':
+      '{date}に自動更新',
+  'Renewal is off. Your plan ends on {date}':
+      '自動更新はオフです。プランは{date}に終了します',
+  'Trial ends on {date}':
+      '無料体験は{date}に終了します',
+  'Payment failed. Your plan stays until {date}':
+      '支払いに失敗しました。プランは{date}まで使えます',
+  'Update your payment in {store}':
+      '{store}で支払い方法を更新',
 };
 
 /// Latin-American Spanish for the keys of [catalogGapUiTranslations].
@@ -591,6 +767,56 @@ const catalogGapSpanishTranslations = <String, String>{
       'Se publicará el {when}',
   'This clip: 1 second':
       'Este clip: 1 segundo',
+  'View post details':
+      'Ver detalles de la publicación',
+  'You\'re out of post credits':
+      'Te quedaste sin créditos de publicación',
+  'Not enough post credits':
+      'No tienes suficientes créditos de publicación',
+  'Upgrade your plan to keep posting, or wait for next month\'s credits.':
+      'Mejora tu plan para seguir publicando o espera los créditos del próximo mes.',
+  'You can\'t schedule posts yet':
+      'Aún no puedes programar publicaciones',
+  'Your phone is out of space. Delete files you don\'t need, then try again.':
+      'Tu teléfono no tiene espacio. Borra los archivos que no necesites e intenta de nuevo.',
+  'Not enough post credits for the selected channels. Each channel uses 1 credit. Choose fewer channels or upgrade your plan.':
+      'No tienes suficientes créditos de publicación para los canales elegidos. Cada canal usa 1 crédito. Elige menos canales o mejora tu plan.',
+  'Didn\'t get the SMS?':
+      '¿No recibiste el SMS?',
+  'Check the phone number and the country code':
+      'Revisa el número de teléfono y el código de país',
+  'Wait 1–2 minutes. An SMS can be late':
+      'Espera 1–2 minutos. El SMS puede tardar',
+  'Make sure your phone does not block the SMS or filter it as spam':
+      'Asegúrate de que tu teléfono no bloquee el SMS ni lo mande a spam',
+  'If it still does not come, try again later':
+      'Si aún no llega, inténtalo más tarde',
+  'Contact us at postdee.support@gmail.com':
+      'Escríbenos a postdee.support@gmail.com',
+  'Waiting for the app store to confirm your payment. Your plan starts once it is paid. No need to buy again.':
+      'Esperando que la tienda de apps confirme tu pago. Tu plan empieza cuando se complete el pago. No hace falta comprar de nuevo.',
+  'The app store has not received your payment yet. Your plan starts once it is paid.':
+      'La tienda de apps aún no recibió tu pago. Tu plan empieza cuando se complete el pago.',
+  'PostDee notifications are off':
+      'Las notificaciones de PostDee están desactivadas',
+  'Post results will not reach this phone until you turn them on.':
+      'Los resultados de tus publicaciones no llegarán a este teléfono hasta que las actives.',
+  'Turn on in Settings':
+      'Activar en Ajustes',
+  'Could not open Settings. Turn on PostDee notifications in your phone\'s settings.':
+      'No se pudo abrir Ajustes. Activa las notificaciones de PostDee en los ajustes de tu teléfono.',
+  'TikTok\'s permission page may show the name of a partner company that connects PostDee. This is expected.':
+      'La página de permisos de TikTok puede mostrar el nombre de una empresa asociada que conecta PostDee. Es normal.',
+  'Renews on {date}':
+      'Se renueva el {date}',
+  'Renewal is off. Your plan ends on {date}':
+      'La renovación está desactivada. Tu plan termina el {date}',
+  'Trial ends on {date}':
+      'La prueba termina el {date}',
+  'Payment failed. Your plan stays until {date}':
+      'El pago no se completó. Tu plan sigue activo hasta el {date}',
+  'Update your payment in {store}':
+      'Actualiza tu pago en {store}',
 };
 
 /// Brazilian Portuguese for the keys of [catalogGapUiTranslations].
@@ -727,4 +953,54 @@ const catalogGapPortugueseTranslations = <String, String>{
       'Será postado em {when}',
   'This clip: 1 second':
       'Este clipe: 1 segundo',
+  'View post details':
+      'Ver detalhes do post',
+  'You\'re out of post credits':
+      'Seus créditos de post acabaram',
+  'Not enough post credits':
+      'Créditos de post insuficientes',
+  'Upgrade your plan to keep posting, or wait for next month\'s credits.':
+      'Faça upgrade do seu plano para continuar postando ou espere os créditos do próximo mês.',
+  'You can\'t schedule posts yet':
+      'Você ainda não pode agendar posts',
+  'Your phone is out of space. Delete files you don\'t need, then try again.':
+      'Seu celular está sem espaço. Apague os arquivos de que não precisa e tente de novo.',
+  'Not enough post credits for the selected channels. Each channel uses 1 credit. Choose fewer channels or upgrade your plan.':
+      'Créditos de post insuficientes para os canais selecionados. Cada canal usa 1 crédito. Escolha menos canais ou faça upgrade do seu plano.',
+  'Didn\'t get the SMS?':
+      'Não recebeu o SMS?',
+  'Check the phone number and the country code':
+      'Confira o número de telefone e o código do país',
+  'Wait 1–2 minutes. An SMS can be late':
+      'Aguarde 1–2 minutos. O SMS pode atrasar',
+  'Make sure your phone does not block the SMS or filter it as spam':
+      'Verifique se o celular não bloqueia o SMS nem o filtra como spam',
+  'If it still does not come, try again later':
+      'Se ainda não chegar, tente novamente mais tarde',
+  'Contact us at postdee.support@gmail.com':
+      'Fale com a gente em postdee.support@gmail.com',
+  'Waiting for the app store to confirm your payment. Your plan starts once it is paid. No need to buy again.':
+      'Aguardando a loja de apps confirmar seu pagamento. Seu plano começa quando o pagamento for concluído. Não precisa comprar de novo.',
+  'The app store has not received your payment yet. Your plan starts once it is paid.':
+      'A loja de apps ainda não recebeu seu pagamento. Seu plano começa quando o pagamento for concluído.',
+  'PostDee notifications are off':
+      'As notificações do PostDee estão desativadas',
+  'Post results will not reach this phone until you turn them on.':
+      'Os resultados das publicações não chegarão a este celular até você ativá-las.',
+  'Turn on in Settings':
+      'Ativar nos Ajustes',
+  'Could not open Settings. Turn on PostDee notifications in your phone\'s settings.':
+      'Não foi possível abrir os Ajustes. Ative as notificações do PostDee nas configurações do celular.',
+  'TikTok\'s permission page may show the name of a partner company that connects PostDee. This is expected.':
+      'A página de permissão do TikTok pode mostrar o nome de uma empresa parceira que conecta o PostDee. Isso é normal.',
+  'Renews on {date}':
+      'Renova em {date}',
+  'Renewal is off. Your plan ends on {date}':
+      'A renovação está desativada. Seu plano termina em {date}',
+  'Trial ends on {date}':
+      'O teste termina em {date}',
+  'Payment failed. Your plan stays until {date}':
+      'O pagamento falhou. Seu plano continua até {date}',
+  'Update your payment in {store}':
+      'Atualize seu pagamento em {store}',
 };

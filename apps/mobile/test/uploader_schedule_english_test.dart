@@ -482,6 +482,13 @@ void main() {
         find.byKey(const ValueKey('uploader-schedule-summary')), findsNothing);
     expect(find.text('Scheduling requires a paid plan (Starter or higher).'),
         findsOneWidget);
+    // Launch audit B10: a plans card, in English, instead of an error at
+    // the top of the page.
+    final card = find.byKey(const ValueKey('postdee-system-status-sheet'));
+    for (final text in ["You can't schedule posts yet", 'See plans', 'Close']) {
+      expect(find.descendant(of: card, matching: find.text(text)),
+          findsOneWidget);
+    }
     expect(fixture.posts, isEmpty);
     expect(fixture.uploads, 0);
     expect(tester.takeException(), isNull);

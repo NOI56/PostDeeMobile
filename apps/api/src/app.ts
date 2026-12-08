@@ -324,6 +324,7 @@ import { createSupportImageRetentionSweeper } from './modules/supportChat/suppor
 import { createSupportReplyNotifier } from './modules/notifications/supportReplyNotifier.js';
 import {
   createCapacityTeamNotifier,
+  createPublisherRefusingTeamNotifier,
   createPublishingPausedTeamNotifier,
   createSupportTeamNotifier
 } from './modules/notifications/supportTeamNotifier.js';
@@ -1496,6 +1497,15 @@ export const createApp = (options: AppOptions = {}) => {
     adminUserIds: [...config.adminConsole.ownerUids, ...config.adminConsole.viewerUids],
     ...(options.now ? { now: options.now } : {})
   }) : undefined;
+  // The same team push when the in-process publisher (the free plan on
+  // PostPeer, or everyone after a rollback) keeps refusing posts; the
+  // scheduler decides when (workers/providerRefusalAlerts.ts).
+  const notifyPublisherRefusing = config.adminConsole ? createPublisherRefusingTeamNotifier({
+    deviceTokenStore,
+    pushSender: { send: (message) => (teamAlertPushSender ??= createPushSenderFromConfig({ config })).send(message) },
+    adminUserIds: [...config.adminConsole.ownerUids, ...config.adminConsole.viewerUids],
+    scope: freePlanOnPostPeer ? 'FREE_PLAN' : 'ALL'
+  }) : undefined;
   // PostProxy's outbox, result webhooks, reconciler and owed deletes. With
   // SOCIAL_PUBLISHER=postproxy the scheduler runs it on every poll instead of
   // the due-post loop. After a rollback to another mode with the PostProxy
@@ -1928,6 +1938,7 @@ export const createApp = (options: AppOptions = {}) => {
         config.socialPublishRequireEmptyBacklog,
       maxConcurrentPublishes: config.publishMaxConcurrent,
       onPostSettled: (postId) => publishQueue.remove(postId),
+      ...(notifyPublisherRefusing ? { onProviderRefusing: notifyPublisherRefusing } : {}),
       // PostProxy holds the schedule: in postproxy mode the poll runs its
       // outbox and never the due-post loop (legacy queued posts fail with
       // reconnect required). After a rollback with the PostProxy key kept,

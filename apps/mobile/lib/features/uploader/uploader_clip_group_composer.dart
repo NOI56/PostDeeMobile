@@ -844,6 +844,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
           PostDeeApiClient(
                   authHeaders: PostDeeApiAuthHeaders(sessionBinding: c.session))
               .loadCurrentSubscription,
+      onOpenPlans: _openPaywallForPlanLockedChannel,
       onOpenPost: _openOriginalPost,
       onReloadGroup: () => _reloadComposerGroup(c),
       onSaveCaption: (draft, _) async => draft,

@@ -185,6 +185,25 @@ is answered by the same process.
   API over HTTPS, then ship Mobile. Old and new builds work in any order,
   because old builds ignore `publicUrl`.
 
+Since 2026-12-08 (pre-launch audit B18):
+- A slug with capitals (`/p/MinaShop`, or `/MinaShop` on the short-link host)
+  answers `301` to the lowercase address when that store exists, keeping the
+  path shape and the query string, with `Cache-Control: no-store`.
+- A missing or unpublished page is a styled `text/html` 404 (it was
+  `text/plain`) in the visitor's language, with a link to
+  `https://postdee.app/`, `noindex`, `no-store`, `Vary: Accept-Language` and
+  the store pages' nonce-only CSP. On the short-link host a single name that
+  can never be a store (`/ab`, `/my--shop`) gets the same page; file names
+  and deeper paths keep the empty 404.
+- Published pages carry link-preview tags: `description`, `og:type`,
+  `og:site_name`, `og:title` (the store name), `og:description` (the
+  seller's description, else the localized default) and the matching
+  `twitter:*` tags. Only when `PUBLIC_STORE_LINK_BASE_URL` is set they also
+  carry `og:url` and `<link rel="canonical">` (`<origin>/<slug>`), and
+  `og:image` / `twitter:image` pointing at the page's own public
+  `/p/<slug>/images/cover` (else `logo`) when the page shows that picture;
+  never a storage key.
+
 Public `GET /p/:slug` and its missing/unpublished-page 404 negotiate only the
 page chrome through `Accept-Language`: `th`, `en`, `vi`, `tl`, `ja`, `es` and `pt`
 (including regional forms such as `es-MX` and `pt-BR`, and the `fil` alias for
@@ -1229,7 +1248,7 @@ environment change.
 | `ADMIN_STORE_PAGE_NOT_FOUND` | 404 | `POST /admin/api/store-pages/unpublish`: no published page has that slug (it may already be offline) |
 | `ADMIN_STORE_PAGE_UNAVAILABLE` | 503 | `POST /admin/api/store-pages/unpublish`: the store page store is not wired, or an unexpected failure |
 | `ADMIN_DELETE_PROTECTED` | 409 | `POST /admin/api/account-deletions`: the target `userId` is a configured owner or viewer UID |
-| `ADMIN_INCIDENT_INVALID` | 400 | `POST /admin/api/incidents`: bad `id`, `action` or `expectedVersion`, a `title`/`message`/`platforms`/`stage` outside the rules, or `CREATE` with `RESOLVED` |
+| `ADMIN_INCIDENT_INVALID` | 400 | `POST /admin/api/incidents`: bad `id`, `action` or `expectedVersion`, a `title`/`message`/`titleEn`/`messageEn`/`platforms`/`stage` outside the rules (including only one of `titleEn` and `messageEn`), or `CREATE` with `RESOLVED` |
 | `ADMIN_INCIDENT_LIMIT` | 409 | `POST /admin/api/incidents` `CREATE` while 5 notices are open |
 | `ADMIN_INCIDENT_CHANGED` | 409 | `POST /admin/api/incidents` `UPDATE`: `expectedVersion` is not the stored version |
 | `ADMIN_INCIDENT_RESOLVED` | 409 | `POST /admin/api/incidents` `UPDATE` of a notice that is already resolved |
@@ -2331,7 +2350,19 @@ Worker behavior:
   `Retry-After`, 30 seconds to 10 minutes) and logs
   `Social publishing paused` with code `PUBLISH_PROVIDER_NO_CREDITS`,
   `PUBLISH_PROVIDER_UNAVAILABLE` or `PUBLISH_PROVIDER_RATE_LIMITED`; used-up
-  credits are also reported to error monitoring for the owner. A post refused
+  credits are also reported to error monitoring for the owner. Since
+  2026-12-08 a `401` (PostDee's PostPeer key refused, so nothing was created)
+  is a refusal too: never retried in place, a 10-minute pause, code
+  `PUBLISH_PROVIDER_UNAUTHORIZED`, reported to error monitoring; a `403`
+  still fails only that post. Also since 2026-12-08, administrators (admin
+  console owners and viewers) get a push when these refusals stop posts:
+  at once for used-up credits or a refused key, and for `503` or `429` only
+  after refusals have lasted 30 minutes with no post accepted (refusals more
+  than 15 minutes apart start a new count); at most one push per reason per
+  hour, never awaited by publishing. The title says free plan posts cannot
+  be sent ("PostDee posts…" when every post goes through PostPeer); `data` is
+  `type: team_publishing_paused`, `reason` and `publisher` (`FREE_PLAN` or
+  `ALL`). Members see nothing, and one post's own failure never alerts. A post refused
   more than 24 hours after it was due (its schedule, or its creation for post
   now) fails as before. If at least one platform was accepted, the refused ones
   get `FAILED` results and the post `PARTIAL_PUBLISHED`, so nothing is posted
@@ -2691,7 +2722,13 @@ destinations before posting again, without saying the post failed, for
 example "We could not confirm whether the post reached TikTok. Check TikTok
 before posting again." (it names only the unconfirmed destinations, one to three, otherwise "some
 channels"); a `PARTIAL_PUBLISHED` push keeps its title and uses the same
-text. PostProxy pushes are unchanged. Only social
+text. PostProxy pushes are unchanged. When TikTok received the post as an
+inbox draft (a `PUBLISHED` result with `deliveryOutcome: DRAFT`, 2026-12-08),
+a `PUBLISHED` push's text is only "Your video is in TikTok as a draft. Open
+TikTok to post it." (Thai "คลิปอยู่ใน TikTok เป็นร่างแล้ว เปิดแอป TikTok
+เพื่อกดโพสต์", every push language) and a `PARTIAL_PUBLISHED` push's text
+starts with that sentence; titles and `data` are unchanged, for posts sent
+through PostProxy and outside it. Only social
 platform names appear, never a publishing provider. `data` is unchanged, so a client must
 not parse the text; the app's notification list translates only the generic
 texts after a language change and shows a named text as it was received. Mobile clears its in-app list
@@ -3421,6 +3458,17 @@ run in this mode). Request shapes are unchanged; responses gain the additive
   posts set to publish now are not plan-checked). Up to 4 accounts at once;
   one account's rows are sent one after another inside its owner lifetime,
   and an account being deleted is skipped.
+  Media URLs handed to PostProxy are signed download URLs. For a post sent now
+  they are valid for 1 hour. For a scheduled post (2026-12-08), the video URL
+  and the Instagram `cover_url` are signed when the row is handed to PostProxy
+  and stay valid until the post's scheduled time plus 24 hours, capped at 7
+  days, the longest a signed S3/R2 URL can live. PostProxy's support said
+  (2026-11-20) that it copies the video into its own storage when it accepts
+  the post; a long-scheduled real post has not confirmed this yet, so the
+  longer lifetime is a safety net. If PostProxy only fetched media at the
+  scheduled time, a post scheduled more than about 6 days ahead could still
+  fail with `media.failed`: its platform fails with the "video could not be
+  processed" message and its unit is returned. Media retention is unchanged.
 - **Due time.** Each platform row has an internal due time: the post's time
   (or when it was created, for publish now), moved by a reschedule and set to
   the moment of a publish now, and PostProxy's publish time once accepted. The
@@ -4653,6 +4701,8 @@ itself fails. Covered by the API-wide rate limit and sent with
       "id": "0f7c2a51-3b8d-4e7a-9c1f-5d2e6b8a9c01",
       "title": "...",
       "message": "...",
+      "titleEn": "...",
+      "messageEn": "...",
       "platforms": ["TIKTOK"],
       "stage": "IDENTIFIED",
       "startedAt": "2026-10-28T07:00:00.000Z",
@@ -4665,7 +4715,10 @@ itself fails. Covered by the API-wide rate limit and sent with
 
 Only open notices are listed, newest first; at most 5 can be open. `stage` is
 `INVESTIGATING`, `IDENTIFIED` or `MONITORING`. An empty `platforms` list means
-the whole app. Administrator ids are never included. A store failure returns
+the whole app. `titleEn` and `messageEn` (since 2026-12-08) are an optional
+English version of the notice, present only as a pair; a response without
+them is unchanged. The app shows the Thai text in Thai and the English text
+in every other language when it exists, else the Thai text. Administrator ids are never included. A store failure returns
 `503 SERVICE_STATUS_UNAVAILABLE` with `no-store`. Administrators manage notices
 with `POST /admin/api/incidents`.
 
@@ -8032,7 +8085,7 @@ only. "Recent sign-in" means a Firebase `auth_time` at most 15 minutes old
 | `POST /admin/api/member` | Owner, viewer | `{ userId }` → `{ member, checkedAt }`: details, purchased plan, separate trial, current UTC-month usage and the latest automatic group cleanup warnings and removals (`groupCleanupEvents`) | `400 ADMIN_FILTER_INVALID`, `404 ADMIN_MEMBER_NOT_FOUND`, `503 ADMIN_DATA_UNAVAILABLE` |
 | `POST /admin/api/trials` | Owner, recent sign-in | Grants, extends or revokes a member's trial: `{ requestId (UUID), userId, expectedEmail, action: GRANT \| EXTEND \| REVOKE, plan: STARTER \| PRO \| BUSINESS, days: 7 \| 14 \| 30, expectedVersion (0 when there was no trial), reason (3-500 characters) }`. Runs inside the member's owner lifetime and commits the trial and its audit row together; replaying the same `requestId` returns the first result. Extensions keep the trial's plan and may reach at most 90 days ahead. Success: `{ status: "ok", trial: { userId, plan, startsAt, expiresAt, revokedAt, version } }` | `400 ADMIN_TRIAL_INVALID`, `404 ADMIN_MEMBER_NOT_FOUND`, `409 ADMIN_MEMBER_CHANGED`, `409 ADMIN_TRIAL_CHANGED`, `409 ADMIN_TRIAL_ALREADY_ACTIVE`, `409 ADMIN_TRIAL_NOT_ACTIVE`, `400 ADMIN_TRIAL_EXTENSION_LIMIT`, `409 ADMIN_REQUEST_CONFLICT`, `503 ADMIN_TRIAL_UNAVAILABLE` |
 | `POST /admin/api/account-deletions` | Owner, recent sign-in | Deletes a member on their verified request: `{ requestId (UUID), userId, expectedEmail, reason (3-500 characters, no control characters, no `@`) }`. Stores a `PENDING` audit record without the member's email, then runs the same saga as `DELETE /account` without the member's own recent-sign-in check; a failed saga returns its status and `code` and keeps the record for a retry with the same `requestId`. A completed request replays `{ status: "ok", deletion }` without running again | `400 ADMIN_DELETION_INVALID`, `404 ADMIN_MEMBER_NOT_FOUND`, `409 ADMIN_MEMBER_CHANGED`, `409 ADMIN_DELETE_PROTECTED`, `409 ADMIN_REQUEST_CONFLICT`, `503 ADMIN_ACCOUNT_DELETION_UNAVAILABLE`, saga codes such as `503 ACCOUNT_DELETION_UNAVAILABLE` |
-| `POST /admin/api/incidents` | Owner (no recent sign-in needed, so an owner can post during an outage) | Creates or updates a service notice: `{ action: CREATE \| UPDATE, id (UUID, made once per reviewed create and reused on retry), expectedVersion (UPDATE only, at least 1), title (3-80 characters, one line), message (3-500 characters, newlines allowed), platforms (unique subset of the four platforms; empty means the whole app), stage }`. `CREATE` takes an open stage (`INVESTIGATING`, `IDENTIFIED`, `MONITORING`); `UPDATE` may also send `RESOLVED`, which closes the notice for good. A retry that already landed returns the stored notice. Success: `{ status: "ok", incident }` | `400 ADMIN_INCIDENT_INVALID`, `409 ADMIN_REQUEST_CONFLICT`, `409 ADMIN_INCIDENT_LIMIT`, `409 ADMIN_INCIDENT_CHANGED`, `409 ADMIN_INCIDENT_RESOLVED`, `404 ADMIN_INCIDENT_NOT_FOUND`, `503 ADMIN_INCIDENT_UNAVAILABLE` |
+| `POST /admin/api/incidents` | Owner (no recent sign-in needed, so an owner can post during an outage) | Creates or updates a service notice: `{ action: CREATE \| UPDATE, id (UUID, made once per reviewed create and reused on retry), expectedVersion (UPDATE only, at least 1), title (3-80 characters, one line), message (3-500 characters, newlines allowed), titleEn and messageEn (optional English version, since 2026-12-08: same lengths, both or neither, blank counts as not given; an `UPDATE` without them clears them), platforms (unique subset of the four platforms; empty means the whole app), stage }`. `CREATE` takes an open stage (`INVESTIGATING`, `IDENTIFIED`, `MONITORING`); `UPDATE` may also send `RESOLVED`, which closes the notice for good. A retry that already landed returns the stored notice. Success: `{ status: "ok", incident }` | `400 ADMIN_INCIDENT_INVALID`, `409 ADMIN_REQUEST_CONFLICT`, `409 ADMIN_INCIDENT_LIMIT`, `409 ADMIN_INCIDENT_CHANGED`, `409 ADMIN_INCIDENT_RESOLVED`, `404 ADMIN_INCIDENT_NOT_FOUND`, `503 ADMIN_INCIDENT_UNAVAILABLE` |
 | `POST /admin/api/support/thread` | Owner, viewer | `{ userId }` → `{ thread, messages, hasEarlier, member, checkedAt }`: the latest 200 messages (`byYou` marks the caller's own replies) and the member's id, email, name and purchased plan. Each message carries `kind` (`TEXT`, `STICKER`, `IMAGE`), a sticker's `sticker` id and a picture's `image: { id, width, height, expired }`; `thread.memberTyping` is true while the member typed within the last 8 seconds | `400 ADMIN_FILTER_INVALID`, `404 ADMIN_SUPPORT_THREAD_NOT_FOUND`, `503 ADMIN_SUPPORT_UNAVAILABLE` |
 | `POST /admin/api/support/thread-state` | Owner, viewer | `{ userId, typing? }` → `{ thread: { lastMessageId, status, teamRequested, botEnabled }, memberTyping, checkedAt }`. The open chat calls it every 3 seconds and reloads the whole conversation only when `lastMessageId` or `status` changed; `typing: true` (sent while the reply box has text typed in the last 5 seconds) shows typing dots in the member's app for 8 seconds. Writes nothing else | `400 ADMIN_FILTER_INVALID`, `404 ADMIN_SUPPORT_THREAD_NOT_FOUND`, `503 ADMIN_SUPPORT_UNAVAILABLE` |
 | `GET /admin/api/support/images/:imageId?userId=` | Owner, viewer | The bytes of a member's picture in that member's conversation, with its stored `Content-Type`, `Cache-Control: private, no-store`, `nosniff` and a `default-src 'none'; sandbox` CSP. The page keeps it as a blob URL only while the chat is open | `400 ADMIN_FILTER_INVALID`, `404 ADMIN_SUPPORT_IMAGE_NOT_FOUND`, `410 ADMIN_SUPPORT_IMAGE_EXPIRED`, `503 ADMIN_SUPPORT_UNAVAILABLE` |

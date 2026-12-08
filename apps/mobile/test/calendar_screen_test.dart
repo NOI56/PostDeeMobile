@@ -1013,6 +1013,67 @@ void main() {
     expect(calls, 0);
   });
 
+  // Launch audit 2026-12-08, B13: a scheduled post's sheet also opens its
+  // details (clip, caption, caption edits, post now); time and cancel stay.
+  testWidgets('a scheduled post sheet opens the post details', (tester) async {
+    final now = DateTime(2026, 10, 8, 12);
+    final post = _queuedFixture(now);
+    CalendarPostResult? opened;
+    await tester.pumpWidget(_calendarApp(CalendarScreen(
+      now: () => now,
+      loadScheduledPosts: () async => [post],
+      onOpenCalendarPostDetail: (value) => opened = value,
+    )));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(post.caption));
+    await tester.tap(find.text(post.caption));
+    await tester.pumpAndSettle();
+    expect(find.text('ดูรายละเอียดโพสต์'), findsOneWidget);
+    expect(find.text('เลื่อนเวลา'), findsOneWidget);
+    expect(find.text('ยกเลิกโพสต์'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('calendar-action-details')));
+    await tester.pumpAndSettle();
+    expect(opened?.id, post.id);
+    expect(find.byKey(const ValueKey('calendar-post-actions-sheet')),
+        findsNothing);
+  });
+
+  testWidgets('the details action uses the scheduled-post opener too',
+      (tester) async {
+    final now = DateTime(2026, 10, 8, 12);
+    final post = _queuedFixture(now);
+    ScheduledPostResult? opened;
+    await tester.pumpWidget(_calendarApp(CalendarScreen(
+      now: () => now,
+      loadScheduledPosts: () async => [post],
+      onOpenPostDetail: (value) => opened = value,
+    )));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(post.caption));
+    await tester.tap(find.text(post.caption));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ดูรายละเอียดโพสต์'));
+    await tester.pumpAndSettle();
+    expect(opened?.id, post.id);
+  });
+
+  testWidgets('without a details page the sheet keeps time and cancel only',
+      (tester) async {
+    final now = DateTime(2026, 10, 8, 12);
+    final post = _queuedFixture(now);
+    await tester.pumpWidget(_calendarApp(CalendarScreen(
+      now: () => now,
+      loadScheduledPosts: () async => [post],
+    )));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(post.caption));
+    await tester.tap(find.text(post.caption));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('calendar-action-details')), findsNothing);
+    expect(find.text('เลื่อนเวลา'), findsOneWidget);
+    expect(find.text('ยกเลิกโพสต์'), findsOneWidget);
+  });
+
   testWidgets('cancelling the reschedule wheel keeps the queue without PATCH',
       (tester) async {
     final now = DateTime(2026, 10, 8, 12);

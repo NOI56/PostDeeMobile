@@ -223,6 +223,47 @@ describe('PostProxy outbox', () => {
     expect(harness.createPost).toHaveBeenCalledTimes(4);
   });
 
+  it('signs a scheduled post\'s video and Instagram cover until its time plus a day', async () => {
+    const resolveMediaUrl = vi.fn(async (key: string) => `https://r2.example/${key}?signature=1`);
+    const harness = await createHarness({ platforms: ['INSTAGRAM_REELS', 'TIKTOK'], resolveMediaUrl });
+    const coverImageS3Key = `uploads/${seller}/clip/cover.jpg`;
+    await harness.createPostProxyPost({ coverImageS3Key, scheduledAt: '2026-11-25T10:00:00.000Z' });
+
+    await harness.publishing.sendOutboxOnce();
+
+    // Three days to the post's time plus the one-day margin, for every URL.
+    const lifetime = { minExpiresInSeconds: 4 * 24 * 60 * 60 };
+    expect(resolveMediaUrl).toHaveBeenCalledWith(coverImageS3Key, lifetime);
+    expect(resolveMediaUrl.mock.calls.filter(([key]) => key === `uploads/${seller}/clip/video.mp4`))
+      .toEqual([[`uploads/${seller}/clip/video.mp4`, lifetime], [`uploads/${seller}/clip/video.mp4`, lifetime]]);
+    expect(resolveMediaUrl).toHaveBeenCalledTimes(3);
+  });
+
+  it('asks for more than the 7-day limit unchanged and lets the storage cap it', async () => {
+    const resolveMediaUrl = vi.fn(async (key: string) => `https://r2.example/${key}?signature=1`);
+    const harness = await createHarness({ platforms: ['YOUTUBE_SHORTS'], resolveMediaUrl });
+    await harness.createPostProxyPost({ scheduledAt: '2026-12-22T10:00:00.000Z' });
+
+    await harness.publishing.sendOutboxOnce();
+
+    // 30 days ahead plus a day; videoStorage caps the signature at 7 days.
+    expect(resolveMediaUrl).toHaveBeenCalledExactlyOnceWith(`uploads/${seller}/clip/video.mp4`, {
+      minExpiresInSeconds: 31 * 24 * 60 * 60
+    });
+  });
+
+  it('signs a post-now video and Instagram cover for the usual hour', async () => {
+    const resolveMediaUrl = vi.fn(async (key: string) => `https://r2.example/${key}?signature=1`);
+    const harness = await createHarness({ platforms: ['INSTAGRAM_REELS'], resolveMediaUrl });
+    const coverImageS3Key = `uploads/${seller}/clip/cover.jpg`;
+    await harness.createPostProxyPost({ coverImageS3Key });
+
+    await harness.publishing.sendOutboxOnce();
+
+    expect(resolveMediaUrl).toHaveBeenCalledWith(coverImageS3Key);
+    expect(resolveMediaUrl.mock.calls.every((call) => call.length === 1)).toBe(true);
+  });
+
   it('sends a future schedule as scheduled_at, a cover frame as thumb_offset, and legacy YouTube without uploader answers', async () => {
     const harness = await createHarness({ platforms: ['INSTAGRAM_REELS', 'YOUTUBE_SHORTS'] });
     const post = await harness.createPostProxyPost({
@@ -589,8 +630,9 @@ describe('PostProxy result webhooks', () => {
       status: 'PUBLISHED', externalPostId: 'reel-77', deliveryOutcome: 'LIVE'
     });
     await expect(harness.statusOf(post)).resolves.toBe('PUBLISHED');
+    // The push says the TikTok draft still has to be posted in TikTok.
     expect(harness.notifier.notifyPublishResult).toHaveBeenCalledExactlyOnceWith({
-      userId: seller, postId: post.id, outcome: 'PUBLISHED'
+      userId: seller, postId: post.id, outcome: 'PUBLISHED', draftPlatforms: ['TIKTOK']
     });
   });
 

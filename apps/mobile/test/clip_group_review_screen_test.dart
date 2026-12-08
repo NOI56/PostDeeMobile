@@ -158,6 +158,8 @@ void main() {
       bool dark = false,
       double scale = 1,
       Future<SubscriptionStatusResult> Function()? quota,
+      Future<SubscriptionStatusResult> Function()? subscription,
+      Future<void> Function()? openPlans,
       Future<ClipGroupDraft> Function(ClipGroupDraft)? saveGroup,
       Future<PublishDraft?> Function(PublishDraft, ClipGroupEditSection)? edit,
       ClipGroupSharedCaptionEditorBuilder? sharedEditor,
@@ -184,8 +186,9 @@ void main() {
         ownerSession: PostDeeAuthSessionStore.instance.captureSession(),
         now: () => _now,
         sharedCaptionEditorBuilder: sharedEditor,
-        loadSubscription: () => Future.value(_quota),
+        loadSubscription: subscription ?? () => Future.value(_quota),
         loadPostQuota: quota ?? () => Future.value(_quota),
+        onOpenPlans: openPlans,
         onSaveGroup: (group) async {
           saved++;
           if (saveGroup != null) return saveGroup(group);
@@ -866,6 +869,92 @@ void main() {
         findsNothing);
     await tap(tester, 'clip-group-confirm');
     expect(submitted, 1);
+  });
+  // Launch audit B9/B10: the two plan messages offer the plans page when the
+  // uploader passes one, and a purchase there clears them.
+  SubscriptionStatusResult planQuota(
+          {required String plan,
+          required int available,
+          required bool canSchedule}) =>
+      SubscriptionStatusResult(
+          userId: _owner,
+          plan: plan,
+          status: 'ACTIVE',
+          monthlyPostLimit: 250,
+          remainingPostsThisMonth: available,
+          usedPostsThisMonth: 250 - available,
+          availablePostUnits: available,
+          canSchedule: canSchedule,
+          canUseAiCaptions: true,
+          canUseAnalytics: false);
+  const seePlans = ValueKey('clip-group-see-plans');
+  // The notices sit at the end of the lazily built list.
+  Future<void> toBottom(WidgetTester tester) async {
+    await tester.fling(find.byKey(const ValueKey('clip-group-scroll')),
+        const Offset(0, -4000), 5000);
+    await tester.pumpAndSettle();
+  }
+  const creditsShort = 'เครดิตโพสต์ไม่พอสำหรับคลิปที่เหลือ';
+  const scheduleNeedsPlan =
+      'แพ็กเกจนี้ยังตั้งเวลาไม่ได้ เลือกส่งทันทีหรือดูแพ็กเกจ';
+  testWidgets('not enough credits offers the plans page', (tester) async {
+    var current = planQuota(plan: 'PRO', available: 0, canSchedule: true);
+    var opened = 0;
+    await mount(tester, quota: () async => current, openPlans: () async {
+      opened++;
+      current = planQuota(plan: 'PRO', available: 10, canSchedule: true);
+    });
+    await tap(tester, 'clip-group-next');
+    await tap(tester, 'clip-group-next');
+    await toBottom(tester);
+    expect(find.text(creditsShort, skipOffstage: false), findsOneWidget);
+    expect(find.byKey(seePlans, skipOffstage: false), findsOneWidget);
+    await tap(tester, 'clip-group-see-plans');
+    expect(opened, 1);
+    await toBottom(tester);
+    expect(find.text(creditsShort, skipOffstage: false), findsNothing);
+    expect(find.byKey(seePlans, skipOffstage: false), findsNothing);
+    await tap(tester, 'clip-group-confirm');
+    expect(submitted, 1);
+  });
+  testWidgets('scheduling on a plan without it offers the plans page',
+      (tester) async {
+    var current = planQuota(plan: 'BASIC', available: 10, canSchedule: false);
+    var opened = 0;
+    await mount(tester,
+        quota: () async => current,
+        subscription: () async => current, openPlans: () async {
+      opened++;
+      current = planQuota(plan: 'PRO', available: 10, canSchedule: true);
+    });
+    await tap(tester, 'clip-group-next');
+    await tap(tester, 'clip-group-mode-scheduled');
+    await toBottom(tester);
+    expect(find.text(scheduleNeedsPlan, skipOffstage: false), findsOneWidget);
+    await tap(tester, 'clip-group-see-plans');
+    expect(opened, 1);
+    await toBottom(tester);
+    expect(find.text(scheduleNeedsPlan, skipOffstage: false), findsNothing);
+    await tap(tester, 'clip-group-mode-scheduled');
+    await reveal(tester, 'clip-group-date-yt1');
+    await toBottom(tester);
+    expect(find.text(scheduleNeedsPlan, skipOffstage: false), findsNothing);
+  });
+  testWidgets('without a plans callback the plan messages stay plain text',
+      (tester) async {
+    final current =
+        planQuota(plan: 'BASIC', available: 0, canSchedule: false);
+    await mount(tester,
+        quota: () async => current, subscription: () async => current);
+    await tap(tester, 'clip-group-next');
+    await tap(tester, 'clip-group-mode-scheduled');
+    await toBottom(tester);
+    expect(find.text(scheduleNeedsPlan, skipOffstage: false), findsOneWidget);
+    expect(find.byKey(seePlans, skipOffstage: false), findsNothing);
+    await tap(tester, 'clip-group-next');
+    await toBottom(tester);
+    expect(find.text(creditsShort, skipOffstage: false), findsOneWidget);
+    expect(find.byKey(seePlans, skipOffstage: false), findsNothing);
   });
   testWidgets('a platform daily-limit refusal names the platform and limit',
       (tester) async {

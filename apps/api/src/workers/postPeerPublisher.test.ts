@@ -1041,6 +1041,7 @@ describe('createPostPeerPublisher', () => {
 
   it.each([
     [402, 'NO_CREDITS'],
+    [401, 'UNAUTHORIZED'],
     [429, 'RATE_LIMITED'],
     [503, 'UNAVAILABLE']
   ] as const)('reports a %i create answer as a refusal that created nothing (%s)', async (status, reason) => {
@@ -1060,6 +1061,21 @@ describe('createPostPeerPublisher', () => {
     expect(error).toBeInstanceOf(ProviderRefusedPublishError);
     expect(error).toMatchObject({ reason, retryAfterMs: 42_000 });
     expect((error as Error).message).not.toContain('pp-key');
+  });
+
+  it('keeps a 403 create answer a failure of the post itself, not a refusal', async () => {
+    const publisher = createPostPeerPublisher({
+      apiKey: 'pp-key',
+      baseUrl: 'https://api.postpeer.test',
+      accountIds: { YOUTUBE_SHORTS: 'postpeer-youtube' },
+      fetchImpl: async () => ({ ok: false, status: 403, json: async () => ({}) })
+    });
+
+    const error = await publisher.publish({ userId: 'seller-1', postId: 'post-1', platform: 'YOUTUBE_SHORTS' })
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toBeInstanceOf(ProviderRefusedPublishError);
   });
 
   it('ignores a Retry-After that is not a whole number of seconds', async () => {

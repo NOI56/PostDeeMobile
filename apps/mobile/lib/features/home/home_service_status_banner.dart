@@ -119,7 +119,12 @@ class _ServiceIncidentCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    String localizeText(String thai, String english) => postDeeTextForLocale(PostDeeLocalizations.of(context).locale.languageCode, thai, english);
+    final languageCode = PostDeeLocalizations.of(context).locale.languageCode;
+    String localizeText(String thai, String english) => postDeeTextForLocale(languageCode, thai, english);
+    // The administrator's own words: Thai apps show them as written, other
+    // languages show the English version when the notice has one.
+    final title = incident.titleFor(languageCode);
+    final message = incident.messageFor(languageCode);
     final stage = switch (incident.stage) {
       'IDENTIFIED' =>
         localizeText('พบสาเหตุแล้ว กำลังแก้ไข', 'Cause found · fixing'),
@@ -179,7 +184,7 @@ class _ServiceIncidentCard extends StatelessWidget {
                     )),
                     const SizedBox(height: 2),
                     PostDeeBalancedWrap(child: Text(
-                      incident.title,
+                      title,
                       style: TextStyle(
                         fontSize: AppTheme.fontBody,
                         fontWeight: FontWeight.w700,
@@ -187,10 +192,10 @@ class _ServiceIncidentCard extends StatelessWidget {
                         height: 1.3,
                       ),
                     )),
-                    if (incident.message.isNotEmpty) ...[
+                    if (message.isNotEmpty) ...[
                       const SizedBox(height: 4),
                       PostDeeBalancedWrap(child: Text(
-                        incident.message,
+                        message,
                         style: TextStyle(
                           fontSize: AppTheme.fontLabel,
                           color: AppTheme.textSecondary,

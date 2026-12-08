@@ -116,6 +116,7 @@ class ClipGroupReviewScreen extends StatefulWidget {
     this.embeddedInWizard = false,
     this.controller,
     this.showsSendProgress = true,
+    this.onOpenPlans,
   });
   final ClipGroupDraft initialGroup;
   final Map<String, PublishDraft> draftsById;
@@ -149,6 +150,11 @@ class ClipGroupReviewScreen extends StatefulWidget {
   /// progress or results view and stays as it was, with only a notice when
   /// some parts were not received.
   final bool showsSendProgress;
+
+  /// Opens the plans page. When given, "scheduling needs a plan" and "not
+  /// enough post credits for the remaining clips" get a "ดูแพ็กเกจ" button
+  /// (launch audit B9, B10); without it they stay plain text.
+  final Future<void> Function()? onOpenPlans;
   @override
   State<ClipGroupReviewScreen> createState() => _ClipGroupReviewScreenState();
 }
@@ -211,6 +217,42 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
   }
 
   String _text(String th, String en) => clipGroupText(context, th, en);
+
+  // The two notices a plan fixes; with [ClipGroupReviewScreen.onOpenPlans]
+  // each gets a "ดูแพ็กเกจ" button (launch audit B9, B10).
+  String get _scheduleNeedsPlanText => _text(
+      'แพ็กเกจนี้ยังตั้งเวลาไม่ได้ เลือกส่งทันทีหรือดูแพ็กเกจ',
+      'Scheduling is not available on this plan. Send now or see plans.');
+  String get _creditsShortText => _text('เครดิตโพสต์ไม่พอสำหรับคลิปที่เหลือ',
+      'Not enough post credits for the remaining clips.');
+
+  bool _offersPlans(String message) =>
+      widget.onOpenPlans != null &&
+      (message == _scheduleNeedsPlanText || message == _creditsShortText);
+
+  Widget _plansButton() => Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton(
+          key: const ValueKey('clip-group-see-plans'),
+          onPressed: _actionBusy || _navigating ? null : _openPlans,
+          child: PostDeeBalancedWrap(child: Text(_text('ดูแพ็กเกจ', 'See plans'))),
+        ),
+      );
+
+  /// Opens the plans, then reads the credits again; a schedule notice goes
+  /// once the plan can schedule.
+  Future<void> _openPlans() async {
+    final open = widget.onOpenPlans;
+    if (open == null || !_owned) return;
+    await open();
+    if (!mounted || !_owned) return;
+    await _loadQuota();
+    if (mounted && _quota?.canSchedule == true &&
+        _error == _scheduleNeedsPlanText) {
+      setState(() => _error = null);
+    }
+  }
+
   bool get _actionBusy => _busy || _sharedCaptionBusy;
   List<ClipGroupItem> get _pending =>
       _group.activeItems.where((item) => !item.isAccepted).toList();
@@ -635,9 +677,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
       if (subscription.userId != _group.ownerUserId ||
           !subscription.canSchedule ||
           postScheduleLimitForPlan(subscription.plan) == null) {
-        setState(() => _error = _text(
-            'แพ็กเกจนี้ยังตั้งเวลาไม่ได้ เลือกส่งทันทีหรือดูแพ็กเกจ',
-            'Scheduling is not available on this plan. Send now or see plans.'));
+        setState(() => _error = _scheduleNeedsPlanText);
         return false;
       }
       setState(() {
@@ -938,10 +978,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
             'Verify your phone before using free post credits.');
       }
       if (_welcomeStop(_quota!) case final stop?) return stop;
-      if (!_hasEnough(_quota!)) {
-        return _text('เครดิตโพสต์ไม่พอสำหรับคลิปที่เหลือ',
-            'Not enough post credits for the remaining clips.');
-      }
+      if (!_hasEnough(_quota!)) return _creditsShortText;
     }
     return null;
   }
@@ -1202,12 +1239,18 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                                       if (confirmation != null) ...[
                                         const SizedBox(
                                             height: AppTheme.spaceMd),
-                                        _notice(confirmation)
+                                        _notice(confirmation),
+                                        if (_offersPlans(confirmation))
+                                          _plansButton(),
                                       ],
                                     ],
                                     if (_error != null) ...[
                                       const SizedBox(height: AppTheme.spaceMd),
-                                      _notice(_error!)
+                                      _notice(_error!),
+                                      // Once per page when both say it.
+                                      if (_offersPlans(_error!) &&
+                                          _error != confirmation)
+                                        _plansButton(),
                                     ],
                                     if (_message != null) ...[
                                       const SizedBox(height: AppTheme.spaceMd),
@@ -1459,6 +1502,10 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (_error != null) PostDeeNotice(message: _error!),
+            // The credits notice below has its own button.
+            if (_error case final error?
+                when _offersPlans(error) && error != _confirmationError())
+              _plansButton(),
             if (_message != null) PostDeeNotice(message: _message!),
             if (_progress != null && _busy && widget.showsSendProgress)
               _submissionProgress(_progress!),
@@ -1488,8 +1535,10 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
               const SizedBox(height: AppTheme.spaceLg),
               if (_earlyReadinessNotice case final message?)
                 PostDeeNotice(message: message),
-              if (_confirmationError() case final message?)
+              if (_confirmationError() case final message?) ...[
                 PostDeeNotice(message: message),
+                if (_offersPlans(message)) _plansButton(),
+              ],
               if (_checking)
                 PostDeeBalancedWrap(child: Text(_text('กำลังตรวจเครดิตโพสต์...', 'Checking post credits...'))),
               if (_quotaFailed)
@@ -1787,6 +1836,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                         ),
                       ],
                     ),
+                    if (_offersPlans(message)) _plansButton(),
                     const SizedBox(height: AppTheme.spaceSm),
                   ],
                   PostDeePressFeedback(

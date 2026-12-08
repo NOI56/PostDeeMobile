@@ -19,12 +19,15 @@ import {
   processPublishJobForPost
 } from './publishWorker.js';
 import { returnUnsentPostUnits } from './unsentPostUnits.js';
+import { createProviderRefusalAlerts, type ProviderRefusingAlert } from './providerRefusalAlerts.js';
 
 // After the provider refuses a post without creating it, the scheduler stops
 // starting publishes for a while; refused posts stay QUEUED and are tried
-// again when it resumes. Used-up provider credits need the owner to buy more.
+// again when it resumes. Used-up provider credits need the owner to buy more,
+// and a refused API key needs the owner to replace it.
 export const providerRefusalPauseMs: Record<ProviderRefusalReason, number> = {
   NO_CREDITS: 10 * 60_000,
+  UNAUTHORIZED: 10 * 60_000,
   UNAVAILABLE: 60_000,
   RATE_LIMITED: 30_000
 };
@@ -36,8 +39,15 @@ export const providerRefusalMaxWaitMs = 24 * 60 * 60_000;
 
 const providerRefusalLogCodes: Record<ProviderRefusalReason, string> = {
   NO_CREDITS: 'PUBLISH_PROVIDER_NO_CREDITS',
+  UNAUTHORIZED: 'PUBLISH_PROVIDER_UNAUTHORIZED',
   UNAVAILABLE: 'PUBLISH_PROVIDER_UNAVAILABLE',
   RATE_LIMITED: 'PUBLISH_PROVIDER_RATE_LIMITED'
+};
+
+// Only the owner can fix these (buy provider credits, replace the API key).
+const monitoredProviderRefusals: Partial<Record<ProviderRefusalReason, string>> = {
+  NO_CREDITS: 'Publishing provider credits are used up',
+  UNAUTHORIZED: 'Publishing provider refused the API key'
 };
 
 export type PublishScheduler = {
@@ -91,7 +101,8 @@ export const createPublishScheduler = ({
   maxConcurrentPublishes = 4,
   onPostSettled,
   runDueWork,
-  runSideWork
+  runSideWork,
+  onProviderRefusing
 }: {
   postStore: PostStore;
   platformPublishStore: PlatformPublishStore;
@@ -130,6 +141,12 @@ export const createPublishScheduler = ({
   // itself. Its failures are reported and never change readiness. Without
   // it every poll is as before.
   runSideWork?: () => Promise<void>;
+  // A team alert while `publisher` refuses posts for a reason about
+  // PostDee's account (the free plan on PostPeer): at once for used-up
+  // credits or a refused key, after 30 minutes for an unavailable service
+  // or rate limiting; at most once an hour per reason, never for one post's
+  // own problem (providerRefusalAlerts.ts). Best effort, never awaited.
+  onProviderRefusing?: (alert: ProviderRefusingAlert) => void | Promise<void>;
 }): PublishScheduler => {
   let timer: ReturnType<typeof setInterval> | undefined;
   let sweepTimer: ReturnType<typeof setInterval> | undefined;
@@ -149,6 +166,10 @@ export const createPublishScheduler = ({
   // While the provider refuses posts, start no publishes until this time.
   let pausedUntilMs = 0;
   const isPaused = () => Date.parse(now()) < pausedUntilMs;
+  const refusalAlerts = createProviderRefusalAlerts({
+    ...(onProviderRefusing ? { onAlert: onProviderRefusing } : {}),
+    nowMs: () => Date.parse(now())
+  });
   // A publisher that can hand a post over before it is final (PostPeer):
   // such platforms are saved as waiting and finished in the background
   // (inProcessPublishResults.ts), as are publishes a restart interrupted.
@@ -178,9 +199,10 @@ export const createPublishScheduler = ({
       code: providerRefusalLogCodes[refusal.reason],
       resumeInSeconds: Math.round((pausedUntilMs - nowMs) / 1000)
     });
-    if (refusal.reason === 'NO_CREDITS') {
-      // Only the owner can fix this (buy provider credits): raise an alert.
-      reportMonitoringError(new Error('Publishing provider credits are used up'), {
+    const monitored = monitoredProviderRefusals[refusal.reason];
+    if (monitored) {
+      // Only the owner can fix this: raise an alert.
+      reportMonitoringError(new Error(monitored), {
         operation: 'scheduler.providerRefusal'
       });
     }
@@ -257,6 +279,11 @@ export const createPublishScheduler = ({
         });
         if (result.providerRefusal) {
           pauseForProviderRefusal(result.providerRefusal);
+          refusalAlerts.noteRefusal(result.providerRefusal);
+        } else if (result.status === 'PUBLISHED' || result.status === 'PARTIAL_FAILED' ||
+            result.status === 'PUBLISHING') {
+          // The provider took a post: whatever refused before has passed.
+          refusalAlerts.noteAccepted();
         }
         if (result.requiresReconciliation) {
           requiresReconciliation = true;

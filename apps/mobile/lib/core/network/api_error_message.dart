@@ -10,12 +10,14 @@ const apiTimeoutMessage = 'ระบบตอบกลับช้าเกิ�
 
 /// The API answers `402 POST_LIMIT_REACHED` when the selected channels need
 /// more post credits than the account has. Name the credits so a seller does
-/// not retry the upload thinking the internet failed.
+/// not retry the upload thinking the internet failed. The way out is fewer
+/// channels or a plan (credit packs are not sold); the composer shows this
+/// on a card with a plans button (launch audit B9).
 const postLimitReachedCode = 'POST_LIMIT_REACHED';
 const postCreditShortageMessage =
-    'เครดิตโพสต์ไม่พอสำหรับช่องทางที่เลือก 1 ช่องทางใช้ 1 เครดิต ลดช่องทาง หรือดูแพ็กเกจในหน้าบัญชี';
+    'เครดิตโพสต์ไม่พอสำหรับช่องทางที่เลือก 1 ช่องทางใช้ 1 เครดิต ลดช่องทาง หรืออัปเกรดแพ็กเกจ';
 const postCreditShortageEnglishMessage =
-    'Not enough post credits for the selected channels. Each channel uses 1 credit. Choose fewer channels or check your plan on the Account tab.';
+    'Not enough post credits for the selected channels. Each channel uses 1 credit. Choose fewer channels or upgrade your plan.';
 
 /// A post's account set is over the member's plan (409), the post named an
 /// account set the server could not read (400), or a selected channel has no

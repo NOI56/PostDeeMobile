@@ -2,13 +2,14 @@ import { Prisma, type PrismaClient } from '@prisma/client';
 import { AdminError } from '../admin/trialAccess.js';
 import {
   assertServiceIncidentCreatable, checkServiceIncidentUpdate, readServiceIncidentCursor, replayServiceIncidentCreate,
-  serviceIncidentCursor, serviceIncidentPageSize,
+  serviceIncidentCursor, serviceIncidentEnglish, serviceIncidentPageSize,
   type ServiceIncident, type ServiceIncidentPlatform, type ServiceIncidentStage, type ServiceIncidentStore
 } from './serviceIncident.js';
 
 export type PrismaServiceIncidentClient = Pick<PrismaClient, 'serviceIncident' | '$transaction'>;
 type Row = Prisma.ServiceIncidentGetPayload<object>;
 const map = (r: Row): ServiceIncident => ({ id: r.id, title: r.title, message: r.message,
+  titleEn: r.titleEn, messageEn: r.messageEn,
   platforms: r.platforms as ServiceIncidentPlatform[], stage: r.stage as ServiceIncidentStage, version: r.version,
   createdBy: r.createdBy, updatedBy: r.updatedBy, startedAt: r.startedAt.toISOString(),
   updatedAt: r.updatedAt.toISOString(), resolvedAt: r.resolvedAt?.toISOString() ?? null });
@@ -32,7 +33,7 @@ export const createPrismaServiceIncidentStore = (prisma: PrismaServiceIncidentCl
         if (existing) return replayServiceIncidentCreate(map(existing), command);
         assertServiceIncidentCreatable(command, await tx.serviceIncident.count({ where: { resolvedAt: null } }));
         const time = now();
-        return map(await tx.serviceIncident.create({ data: { ...command.draft, id: command.id, version: 1,
+        return map(await tx.serviceIncident.create({ data: { ...command.draft, ...serviceIncidentEnglish(command.draft), id: command.id, version: 1,
           createdBy: command.actorId, updatedBy: command.actorId, startedAt: time, updatedAt: time } }));
       }, { isolationLevel: 'Serializable', maxWait: 5000, timeout: 10000 });
     } catch (error) {
@@ -49,7 +50,8 @@ export const createPrismaServiceIncidentStore = (prisma: PrismaServiceIncidentCl
     const time = now();
     const { count } = await prisma.serviceIncident.updateMany({
       where: { id: command.id, version: command.expectedVersion, resolvedAt: null },
-      data: { ...command.draft, version: command.expectedVersion + 1, updatedBy: command.actorId, updatedAt: time,
+      // English fields are written as null when not given, so an update clears them.
+      data: { ...command.draft, ...serviceIncidentEnglish(command.draft), version: command.expectedVersion + 1, updatedBy: command.actorId, updatedAt: time,
         resolvedAt: command.draft.stage === 'RESOLVED' ? time : null } });
     const row = await prisma.serviceIncident.findUnique({ where: { id: command.id } });
     if (count === 1 && row) return map(row);

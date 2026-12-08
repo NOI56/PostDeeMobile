@@ -1,5 +1,5 @@
 import type { RunWithActiveOwner } from '../modules/account/ownerOperationQueue.js';
-import type { PublishNotifier } from '../modules/notifications/publishNotifier.js';
+import { type PublishNotifier, readDraftPlatforms } from '../modules/notifications/publishNotifier.js';
 import type {
   InProcessPendingRow,
   InProcessPublishStore,
@@ -168,10 +168,12 @@ export const createInProcessPublishResults = ({
     }
     const failed = finalResults.filter((record) => record.status === 'FAILED');
     const unconfirmed = failed.filter((record) => record.errorMessage === publicPublishOutcomeUnknownErrorMessage);
+    const draftPlatforms = readDraftPlatforms(finalResults);
     if (notify) await bestEffort(() => notifier.notifyPublishResult({
       userId, postId, outcome: status,
       ...(failed.length > 0 ? { failedPlatforms: failed.map((record) => record.platform) } : {}),
-      ...(unconfirmed.length > 0 ? { unconfirmedPlatforms: unconfirmed.map((record) => record.platform) } : {})
+      ...(unconfirmed.length > 0 ? { unconfirmedPlatforms: unconfirmed.map((record) => record.platform) } : {}),
+      ...(draftPlatforms.length > 0 ? { draftPlatforms } : {})
     }));
     await bestEffort(async () => { await onPostSettled?.(postId); });
     return true;

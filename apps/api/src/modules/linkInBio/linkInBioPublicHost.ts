@@ -2,20 +2,24 @@ import type { NextFunction, Request, Response } from 'express';
 
 import { isLegalPagePath } from '../legal/legalPages.js';
 import { sendOfficialWebsite } from '../legal/officialWebsite.js';
+import { sendLinkInBioNotFoundPage } from './linkInBioNotFoundPage.js';
 
 // Short public store links live on their own host (PUBLIC_STORE_LINK_BASE_URL,
 // for example https://postdee.link/mina-shop). The same service also answers
 // on the API host, where store pages keep their original /p/<slug> address.
 
-const slugPattern = /^(?=.{3,40}$)[a-z0-9]+(?:-[a-z0-9]+)*$/;
+// Any letter case: the store page answers a capitalized name with a redirect
+// to the lowercase address (2026-12-08).
+const slugPattern = /^(?=.{3,40}$)[a-z0-9]+(?:-[a-z0-9]+)*$/i;
 
 export const publicStoreLinkUrl = (baseUrl: string, slug: string) => `${baseUrl}/${slug}`;
 
 // What a store page needs on the short-link host: the page itself, its
 // uploaded images, and the shared fonts, decorations and platform logos the
-// page references by root-relative paths.
+// page references by root-relative paths. A page name may carry capitals
+// (redirected to lowercase); image addresses are always lowercase.
 const publicStoreLinkAssetPattern =
-  /^\/(?:p\/[a-z0-9-]+(?:\/images\/[a-z]+)?|profile-fonts\/[^/]+|profile-decorations\/[^/]+|profile-platforms\/[^/]+)\/?$/;
+  /^\/(?:p\/(?:[a-zA-Z0-9-]+|[a-z0-9-]+\/images\/[a-z]+)|profile-fonts\/[^/]+|profile-decorations\/[^/]+|profile-platforms\/[^/]+)\/?$/;
 
 export const isPublicStoreLinkAssetPath = (path: string) => publicStoreLinkAssetPattern.test(path);
 
@@ -46,6 +50,8 @@ const readRequestHost = (request: Request) => {
  * single-segment names are reserved store slugs); every other path answers 404
  * there, so API routes and the admin console never appear under the
  * customers' short-link name and a store name can never shadow one of them.
+ * A single name that cannot be a store gets the styled not-found page, like a
+ * missing store; a file name (favicon.ico) and deeper paths get a bare 404.
  */
 export const createPublicStoreLinkHostRouter = (baseUrl: string) => {
   const publicHost = new URL(baseUrl).hostname;
@@ -70,6 +76,7 @@ export const createPublicStoreLinkHostRouter = (baseUrl: string) => {
       next();
       return;
     }
+    if (slug && !slug.includes('.')) { sendLinkInBioNotFoundPage(request, response); return; }
     response.status(404).end();
   };
 };

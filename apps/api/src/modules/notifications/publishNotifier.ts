@@ -1,4 +1,5 @@
 import type { DeviceTokenStore } from '../devices/deviceTokenStore.js';
+import type { DeliveryOutcome } from '../platformPublishes/platformPublishStore.js';
 import type { Platform } from '../posts/postStore.js';
 import type { AppLanguage } from '../shared/appLanguage.js';
 import { sendLocalizedPush } from './localizedPush.js';
@@ -18,12 +19,24 @@ export type PublishNotifier = {
     // be there). The push then never says "failed": it asks the member to
     // check those apps before posting again.
     unconfirmedPlatforms?: readonly Platform[];
+    // Destinations that received the video as a draft the member still has
+    // to post there (readDraftPlatforms). With TikTok among them, a published
+    // or partly published post's push says the video is in TikTok as a draft
+    // and to open TikTok to post it.
+    draftPlatforms?: readonly Platform[];
   }) => Promise<void>;
 };
 
 export const createNoopPublishNotifier = (): PublishNotifier => ({
   notifyPublishResult: async () => undefined
 });
+
+/** Destinations whose result is a draft the member must finish there (TikTok inbox, Facebook Page draft). */
+export const readDraftPlatforms = (
+  results: ReadonlyArray<{ platform: Platform; status: string; deliveryOutcome?: DeliveryOutcome | null }>
+): Platform[] => [...new Set(results
+  .filter((result) => result.status === 'PUBLISHED' && result.deliveryOutcome === 'DRAFT')
+  .map((result) => result.platform))];
 
 // Social platform names only; never the publishing provider behind them.
 const platformDisplayNames: Record<Platform, string> = {
@@ -119,6 +132,23 @@ const genericUnconfirmedBodies: Record<AppLanguage, string> = {
   pt: 'Não conseguimos confirmar se a publicação foi feita em alguns canais. Confira esses apps antes de publicar de novo.'
 };
 
+// TikTok received the video as a draft (its inbox): nobody sees it until the
+// member posts it in TikTok. Worded like the app's "Finish posting in
+// TikTok" card.
+const tikTokDraftSentences: Record<AppLanguage, string> = {
+  th: 'คลิปอยู่ใน TikTok เป็นร่างแล้ว เปิดแอป TikTok เพื่อกดโพสต์',
+  en: 'Your video is in TikTok as a draft. Open TikTok to post it.',
+  vi: 'Video đã vào TikTok dưới dạng bản nháp. Mở TikTok để đăng.',
+  tl: 'Nasa TikTok na ang video bilang draft. Buksan ang TikTok para i-post ito.',
+  ja: '動画はTikTokの下書きに入っています。TikTokを開いて投稿してください。',
+  es: 'Tu video está en TikTok como borrador. Abre TikTok para publicarlo.',
+  pt: 'Seu vídeo está no TikTok como rascunho. Abra o TikTok para postá-lo.'
+};
+// Japanese joins sentences without a space.
+const sentenceSeparators: Record<AppLanguage, string> = {
+  th: ' ', en: ' ', vi: ' ', tl: ' ', ja: '', es: ' ', pt: ' '
+};
+
 /**
  * The push text for a finished post. A partial or failed post names up to
  * `maxNamedFailedPlatforms` failed destinations in the body and keeps the
@@ -130,8 +160,30 @@ const genericUnconfirmedBodies: Record<AppLanguage, string> = {
  * member to check them before posting again, and a failed post gets the
  * "not confirmed" title instead of "failed"; a partly published post keeps
  * its title.
+ *
+ * With a TikTok draft among the delivered destinations, a published post's
+ * body says the video is in TikTok as a draft and to open TikTok to post it,
+ * and a partly published post's body starts with that sentence before its
+ * usual text. The title stays the outcome's, so the app still reads the
+ * outcome from it; like a named body, this body is not re-worded later.
  */
 export const publishResultMessage = (
+  outcome: PublishOutcome,
+  language: AppLanguage,
+  failedPlatforms?: readonly string[],
+  unconfirmedPlatforms?: readonly string[],
+  draftPlatforms?: readonly string[]
+): { title: string; body: string } => {
+  const message = readResultMessage(outcome, language, failedPlatforms, unconfirmedPlatforms);
+  if (outcome === 'FAILED' || !draftPlatforms?.includes('TIKTOK')) return message;
+  const draftSentence = tikTokDraftSentences[language];
+  return {
+    title: message.title,
+    body: outcome === 'PUBLISHED' ? draftSentence : `${draftSentence}${sentenceSeparators[language]}${message.body}`
+  };
+};
+
+const readResultMessage = (
   outcome: PublishOutcome,
   language: AppLanguage,
   failedPlatforms?: readonly string[],
@@ -283,7 +335,7 @@ export const createPublishNotifier = ({
   deviceTokenStore: DeviceTokenStore;
   pushSender?: PushSender;
 }): PublishNotifier => ({
-  notifyPublishResult: async ({ userId, postId, outcome, failedPlatforms, unconfirmedPlatforms }) => {
+  notifyPublishResult: async ({ userId, postId, outcome, failedPlatforms, unconfirmedPlatforms, draftPlatforms }) => {
     if (!userId) {
       return;
     }
@@ -292,7 +344,8 @@ export const createPublishNotifier = ({
       userId,
       deviceTokenStore,
       pushSender,
-      messageForLanguage: language => publishResultMessage(outcome, language, failedPlatforms, unconfirmedPlatforms),
+      messageForLanguage: language =>
+        publishResultMessage(outcome, language, failedPlatforms, unconfirmedPlatforms, draftPlatforms),
       // `outcome` lets an open app pick its result sound; older builds ignore it.
       data: { postId, userId, type: 'publish_result', outcome }
     });

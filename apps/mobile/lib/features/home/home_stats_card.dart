@@ -11,6 +11,7 @@ import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_skeleton.dart';
 import '../stats/post_stats_parts.dart';
 import '../stats/post_stats_screen.dart';
+import 'home_load_health.dart';
 
 export '../stats/post_stats_screen.dart'
     show PostStatsPostsLoader, PostStatsSummaryLoader;
@@ -34,6 +35,9 @@ class HomeStatsCard extends StatefulWidget {
     this.loadSummary,
     this.loadPosts,
     this.onOpenPaywall,
+    this.now,
+    this.quietErrors = false,
+    this.onLoadResult,
   });
 
   final bool isActive;
@@ -45,6 +49,17 @@ class HomeStatsCard extends StatefulWidget {
   /// Opens the plans; used when the server says the plan no longer includes
   /// stats.
   final VoidCallback? onOpenPaywall;
+
+  /// The clock that names today's bar; tests pin it.
+  final DateTime Function()? now;
+
+  /// Home shows one "could not connect" notice for every card: the card then
+  /// keeps the numbers it has without its retry row, and hides without them
+  /// (launch audit 2026-12-08, B15).
+  final bool quietErrors;
+
+  /// How each read ended, for Home's notice.
+  final HomeLoadResultCallback? onLoadResult;
 
   @override
   State<HomeStatsCard> createState() => HomeStatsCardState();
@@ -62,6 +77,13 @@ class HomeStatsCardState extends State<HomeStatsCard> {
   void initState() {
     super.initState();
     unawaited(refresh());
+  }
+
+  @override
+  void dispose() {
+    // A card that went away (the plan changed) no longer counts as failing.
+    widget.onLoadResult?.call(HomeLoadSource.postStats, null);
+    super.dispose();
   }
 
   /// Reads the summary again; calls during a read share it. Completes with
@@ -89,13 +111,15 @@ class HomeStatsCardState extends State<HomeStatsCard> {
         _summary = summary;
         _loading = false;
       });
+      widget.onLoadResult?.call(HomeLoadSource.postStats, null);
       return true;
-    } catch (_) {
+    } catch (error) {
       if (!mounted || generation != _generation) return false;
       setState(() {
         _failed = true;
         _loading = false;
       });
+      widget.onLoadResult?.call(HomeLoadSource.postStats, error);
       return false;
     }
   }
@@ -116,7 +140,12 @@ class HomeStatsCardState extends State<HomeStatsCard> {
   @override
   Widget build(BuildContext context) {
     final summary = _summary;
+    // Home's one notice already says the read failed.
+    final showFailure = _failed && !widget.quietErrors;
     if (summary == null) {
+      if (_failed && widget.quietErrors) {
+        return const SizedBox.shrink(key: ValueKey('home-stats-quiet'));
+      }
       if (_failed) {
         return _card(key: 'home-stats-error', children: [_retryRow()]);
       }
@@ -135,7 +164,10 @@ class HomeStatsCardState extends State<HomeStatsCard> {
     final label = _text('ยอดวิว 7 วันล่าสุด', 'Views in the last 7 days');
     if (summary.isEmpty) {
       return _card(key: 'home-stats-empty', children: [
-        if (_failed) ...[_retryRow(), const SizedBox(height: AppTheme.spaceSm)],
+        if (showFailure) ...[
+          _retryRow(),
+          const SizedBox(height: AppTheme.spaceSm)
+        ],
         PostDeeBalancedWrap(child: Text(label, style: AppTheme.labelText)),
         const SizedBox(height: AppTheme.spaceSm),
         // Owner decision 2026-12-01: text only, no decorative chart icon.
@@ -149,7 +181,10 @@ class HomeStatsCardState extends State<HomeStatsCard> {
     final code = postDeeLanguageCode(context);
     final views = formatPostStatsCount(summary.totals.views, code);
     return _card(key: 'home-stats-card', children: [
-      if (_failed) ...[_retryRow(), const SizedBox(height: AppTheme.spaceSm)],
+      if (showFailure) ...[
+        _retryRow(),
+        const SizedBox(height: AppTheme.spaceSm)
+      ],
       LayoutBuilder(builder: (context, constraints) {
         final title = Text(label,
             style: AppTheme.labelText.copyWith(fontWeight: FontWeight.w600));
@@ -186,7 +221,10 @@ class HomeStatsCardState extends State<HomeStatsCard> {
         ],
       ),
       const SizedBox(height: AppTheme.spaceMd),
-      _HomeStatsBars(days: summary.days, languageCode: code),
+      _HomeStatsBars(
+          days: homeStatsBarDays(
+              summary.days, (widget.now ?? DateTime.now)()),
+          languageCode: code),
       const SizedBox(height: AppTheme.spaceMd),
       Divider(height: 1, color: AppTheme.border),
       const SizedBox(height: AppTheme.spaceMd),
@@ -264,6 +302,63 @@ class HomeStatsCardState extends State<HomeStatsCard> {
         ),
       );
 }
+
+/// The days Home's chart draws: the last 7, ending on the phone's own
+/// today (launch audit 2026-12-08, B21).
+///
+/// The server counts UTC days, keeping the last reading of each, so a
+/// phone's day cannot be counted exactly. A UTC day keeps its date, since
+/// most of it falls on the same local date; only the newest end moves to the
+/// phone's today:
+/// - East of UTC after local midnight, the server's newest day is the phone's
+///   yesterday. Today gets its own bar with nothing counted yet, as it has
+///   early in any UTC day; what the night gained so far stays in yesterday.
+/// - West of UTC late in the evening, the server has started the next UTC
+///   day. It only holds what this evening gained, so it is added to today,
+///   and the chart starts at the server's oldest day (6 bars for those
+///   hours) instead of drawing a day it was not sent as zero.
+///
+/// A device clock more than a day away from the server's newest day keeps
+/// the server's days as they are.
+List<PostStatsDay> homeStatsBarDays(List<PostStatsDay> days, DateTime now) {
+  if (days.isEmpty) return days;
+  final local = now.toLocal();
+  final today = DateTime.utc(local.year, local.month, local.day);
+  var oldest = days.first.day;
+  var newest = days.first.day;
+  for (final entry in days) {
+    if (entry.day.isBefore(oldest)) oldest = entry.day;
+    if (entry.day.isAfter(newest)) newest = entry.day;
+  }
+  if (newest.difference(today).inDays.abs() > 1) return days;
+  final byDay = <DateTime, PostStatsTotals>{};
+  for (final entry in days) {
+    final key = entry.day.isAfter(today) ? today : entry.day;
+    final earlier = byDay[key];
+    byDay[key] =
+        earlier == null ? entry.totals : _addTotals(earlier, entry.totals);
+  }
+  final weekStart = today.subtract(const Duration(days: 6));
+  final start = oldest.isAfter(today)
+      ? today
+      : oldest.isAfter(weekStart)
+          ? oldest
+          : weekStart;
+  return [
+    for (var day = start;
+        !day.isAfter(today);
+        day = day.add(const Duration(days: 1)))
+      PostStatsDay(day: day, totals: byDay[day] ?? PostStatsTotals.zero),
+  ];
+}
+
+PostStatsTotals _addTotals(PostStatsTotals left, PostStatsTotals right) =>
+    PostStatsTotals(
+      views: left.views + right.views,
+      likes: left.likes + right.likes,
+      comments: left.comments + right.comments,
+      shares: left.shares + right.shares,
+    );
 
 /// One bar per day of [days], scaled to the busiest day; the last (today)
 /// is the darker green.

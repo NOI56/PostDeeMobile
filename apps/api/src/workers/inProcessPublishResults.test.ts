@@ -209,6 +209,22 @@ describe('background result check', () => {
     expect(fixture.publisher.checkResult).toHaveBeenCalledOnce();
   });
 
+  it('tells the push that TikTok got a draft the member must post in TikTok', async () => {
+    const fixture = await createFixture();
+    await fixture.publishPost();
+    fixture.clock.advance(4 * 60_000);
+    fixture.results.set('TIKTOK', {
+      ...published({ platform: 'TIKTOK', postId: fixture.post.id }, fixture.clock.now()), deliveryOutcome: 'DRAFT'
+    });
+
+    await fixture.checker.checkDueResultsOnce();
+
+    expect(fixture.post.status).toBe('PUBLISHED');
+    expect(fixture.notifyPublishResult.mock.calls).toEqual([[{
+      userId: 'free-member', postId: fixture.post.id, outcome: 'PUBLISHED', draftPlatforms: ['TIKTOK']
+    }]]);
+  });
+
   it('fails a platform PostPeer reported failed, returns its unit and names it in the push', async () => {
     const fixture = await createFixture();
     await fixture.publishPost();

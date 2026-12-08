@@ -332,11 +332,13 @@ void main() {
       DateTime Function()? now,
       Duration stallTimeout = const Duration(seconds: 5),
       Future<Media3CheckedRender?> Function()? findNativeRender,
+      Future<Directory> Function(String prefix)? createTemporaryDirectory,
     }) =>
         FfmpegClipEditExporter(
           isAndroid: isAndroid,
           isIOS: isIOS,
           temporaryRoot: temporary,
+          createTemporaryDirectory: createTemporaryDirectory,
           now: now,
           renderTimeout: const Duration(seconds: 10),
           probeTimeout: const Duration(seconds: 5),
@@ -670,6 +672,30 @@ void main() {
       expect(commands, hasLength(2));
       expect(workingFolders(), isEmpty);
       expect(clipA.existsSync(), isTrue);
+    });
+
+    test('a full phone fails as storage full, not as a plain failure',
+        () async {
+      // Launch audit B11: the editor then asks to free space, not to retry.
+      await expectLater(
+          exporter(
+              createTemporaryDirectory: (_) async =>
+                  throw const FileSystemException('Creation failed', 'temp',
+                      OSError('No space left on device', 28))).call(
+              ClipEditExportRequest(project: twoPieces())),
+          throwsA(isA<ClipEditExportException>()
+              .having((error) => error.isStorageFull, 'storage full', isTrue)
+              .having((error) => error.isCancelled, 'cancelled', isFalse)));
+      expect(commands, isEmpty);
+
+      await expectLater(
+          exporter(
+              createTemporaryDirectory: (_) async =>
+                  throw const FileSystemException('Creation failed', 'temp',
+                      OSError('Permission denied', 13))).call(
+              ClipEditExportRequest(project: twoPieces())),
+          throwsA(isA<ClipEditExportException>()
+              .having((error) => error.isStorageFull, 'storage full', isFalse)));
     });
 
     test('a clip that cannot be measured fails before rendering', () async {

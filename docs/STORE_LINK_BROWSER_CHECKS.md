@@ -125,3 +125,8 @@ after upgrading `@playwright/test` or `@axe-core/playwright`.
   layout engine but is not a real iPhone; Samsung Internet is not covered.
 - The checks do not cover the Flutter app or website, the admin console, or
   live Staging/Production pages.
+- The styled "store not found" page (added 2026-12-08) is not part of this
+  check yet. It was checked once by hand with a scratch Playwright script
+  (Chromium, Firefox and WebKit, light and dark, 320 and 412 px, all 7
+  languages, axe WCAG 2.2 AA: no problems); adding it to
+  `browser-checks/storeLinkPages.check.ts` is a follow-up.

@@ -243,6 +243,14 @@ class SupportMessageResult {
   }
 }
 
+/// The team's email when the API names none; the support pages keep their
+/// own `postDeeSupportEmail` with the same address.
+const supportChatFallbackEmail = 'postdee.support@gmail.com';
+
+/// A writing support chat route refused the member's plan (403): the chat is
+/// for paid plans and the free plan emails [supportChatFallbackEmail].
+const supportChatPaidPlanRequiredCode = 'SUPPORT_CHAT_PAID_PLAN_REQUIRED';
+
 /// The member's support chat, or only the messages after a polling cursor.
 class SupportChatResult {
   const SupportChatResult({
@@ -253,6 +261,8 @@ class SupportChatResult {
     this.botEnabled = true,
     this.teamRequested = false,
     this.teamTyping = false,
+    this.canSend = true,
+    this.supportEmail = supportChatFallbackEmail,
   });
 
   /// `WAITING_TEAM`, `WAITING_MEMBER` or `CLOSED`; null before the first message.
@@ -273,6 +283,14 @@ class SupportChatResult {
 
   /// A team member typed a reply in the last few seconds.
   final bool teamTyping;
+
+  /// The member's plan includes the chat (paid plans, 2026-12-09). When
+  /// false the chat is read-only and the app shows [supportEmail] instead.
+  /// A server from before then sends nothing, which means true.
+  final bool canSend;
+
+  /// The team's email address, shown when [canSend] is false.
+  final String supportEmail;
 
   bool get botActive => botAvailable && botEnabled;
 }

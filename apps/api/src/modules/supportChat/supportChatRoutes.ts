@@ -5,6 +5,7 @@ import {
   SupportChatError, isSupportTyping, maxMemberImagesPerDay, memberMessageView, readSupportMessageBody, readSupportMessageId,
   replaySupportMessage, supportReplayKey, type SupportAttachment, type SupportChatStore, type SupportMessage, type SupportThread
 } from './supportChat.js';
+import { supportEmail, type SupportChatAccess } from './supportChatAccess.js';
 import { readSupportImage, supportImageContentTypes, supportImageMaxBytes } from './supportImage.js';
 import type { SupportImageFiles } from './supportImageFiles.js';
 import { isSupportStickerId } from './supportStickers.generated.js';
@@ -21,7 +22,10 @@ const messages: Record<string, string> = {
   SUPPORT_IMAGE_LIMIT: 'Too many pictures today. Please wait for the team to reply.',
   SUPPORT_IMAGE_NOT_FOUND: 'Picture not found.',
   SUPPORT_IMAGE_EXPIRED: 'This picture was deleted after the storage period.',
-  SUPPORT_IMAGES_UNAVAILABLE: 'Pictures cannot be sent right now. Please try again later.'
+  SUPPORT_IMAGES_UNAVAILABLE: 'Pictures cannot be sent right now. Please try again later.',
+  // Thai on purpose: builds from before 2026-12-09 show a Thai server message
+  // as it is, and know nothing else about this rule.
+  SUPPORT_CHAT_PAID_PLAN_REQUIRED: `แชทกับทีมงานใช้ได้ในแพ็กเกจที่ชำระเงิน แพ็กเกจฟรีติดต่อทีมงานทางอีเมล ${supportEmail}`
 };
 const sendError = (response: Response, error: unknown) => {
   if (!(error instanceof SupportChatError)) throw error;
@@ -48,17 +52,25 @@ const imageIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
  * client-made id, `POST /support/chat/images?id=` sends one picture (the raw
  * JPEG, PNG or WebP bytes), `GET /support/chat/images/:imageId` shows the
  * member's own picture, `POST /support/chat/typing` says the member is typing,
- * and `POST /support/chat/handoff` asks for a person instead of Dot.
+ * and `POST /support/chat/handoff` asks for a person instead of Dot. With
+ * [chatAccess], a member it refuses (the free plan) can still read the chat
+ * but every writing route answers 403 SUPPORT_CHAT_PAID_PLAN_REQUIRED.
  */
 export const registerSupportChatRoutes = (router: Router, authMiddleware: RequestHandler,
-  { store, userStore, sendRateLimit, typingRateLimit, bot, notifySupportTeam, images, now = () => new Date() }: {
+  { store, userStore, sendRateLimit, typingRateLimit, bot, notifySupportTeam, images, chatAccess, now = () => new Date() }: {
     store: SupportChatStore; userStore: UserStore; sendRateLimit?: RequestHandler; typingRateLimit?: RequestHandler;
     notifySupportTeam?: () => Promise<void>;
+    // Who may write in the chat; everyone when it is not given.
+    chatAccess?: SupportChatAccess;
     // Dot, when configured: whether it answers now, and the hook that wakes it.
     bot?: { available: () => Promise<boolean>; onMemberMessage: (member: AuthUser) => void };
     // Where pictures are kept; without it pictures are refused.
     images?: SupportImageFiles; now?: () => Date }) => {
   const botAvailable = async () => { try { return await bot?.available() ?? false; } catch { return false; } };
+  const canWrite = async (member: AuthUser) => chatAccess ? chatAccess(member) : true;
+  const requireWrite = async (member: AuthUser) => {
+    if (!(await canWrite(member))) throw new SupportChatError('SUPPORT_CHAT_PAID_PLAN_REQUIRED', 403);
+  };
   const sendLimit = sendRateLimit ? [sendRateLimit] : [];
   // Answers the send, then wakes Dot and alerts the team after the response.
   const finishMemberSend = (response: Response, authUser: AuthUser, userId: string,
@@ -84,11 +96,14 @@ export const registerSupportChatRoutes = (router: Router, authMiddleware: Reques
       sendError(response, new SupportChatError('SUPPORT_CURSOR_INVALID', 400)); return;
     }
     try {
-      const [read, available] = await Promise.all([store.readForMember(authUser.id, { after }), botAvailable()]);
+      const [read, available, canSend] = await Promise.all([
+        store.readForMember(authUser.id, { after }), botAvailable(), canWrite(authUser)]);
       response.set('Cache-Control', 'private, no-store');
       response.json({ status: 'ok',
         thread: read.thread ? threadView(read.thread, now()) : null,
         bot: { available },
+        // Whether the member may write here; otherwise the app shows the email.
+        access: { canSend, supportEmail, ...(canSend ? {} : { reason: 'PAID_PLAN_REQUIRED' }) },
         messages: read.messages.map(memberMessageView), ...(read.cursor ? { cursor: read.cursor } : {}) });
     } catch (error) { sendError(response, error); }
   });
@@ -98,6 +113,7 @@ export const registerSupportChatRoutes = (router: Router, authMiddleware: Reques
     const authUser = readAuthUser(response.locals);
     if (!authUser) { response.status(401).json({ status: 'error', message: 'Authenticated user is required' }); return; }
     try {
+      await requireWrite(authUser);
       const id = readSupportMessageId(request.body?.id);
       const sticker: unknown = request.body?.sticker;
       let body = '';
@@ -121,6 +137,7 @@ export const registerSupportChatRoutes = (router: Router, authMiddleware: Reques
     const authUser = readAuthUser(response.locals);
     if (!authUser) { response.status(401).json({ status: 'error', message: 'Authenticated user is required' }); return; }
     try {
+      await requireWrite(authUser);
       const id = readSupportMessageId(request.query.id);
       if (!Buffer.isBuffer(request.body)) throw new SupportChatError('SUPPORT_IMAGE_INVALID', 400);
       const image = readSupportImage(request.body);
@@ -177,6 +194,7 @@ export const registerSupportChatRoutes = (router: Router, authMiddleware: Reques
     const authUser = readAuthUser(response.locals);
     if (!authUser) { response.status(401).json({ status: 'error', message: 'Authenticated user is required' }); return; }
     try {
+      await requireWrite(authUser);
       await store.setTyping({ userId: authUser.id, side: 'MEMBER' });
       response.status(204).end();
     } catch (error) { sendError(response, error); }
@@ -186,6 +204,7 @@ export const registerSupportChatRoutes = (router: Router, authMiddleware: Reques
     const authUser = readAuthUser(response.locals);
     if (!authUser) { response.status(401).json({ status: 'error', message: 'Authenticated user is required' }); return; }
     try {
+      await requireWrite(authUser);
       const thread = await store.requestTeam(authUser.id);
       response.json({ status: 'ok', thread: threadView(thread, now()) });
     } catch (error) { sendError(response, error); }

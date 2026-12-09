@@ -937,6 +937,12 @@ const accountUiTranslations = <String, (String, String)>{
   'Remove this message': ('Xóa tin nhắn này', 'Alisin ang mensaheng ito'),
   'AI helper is typing…': ('Trợ lý AI đang nhập…', 'Nagta-type ang AI helper…'),
   'Talk to the team': ('Gặp nhân viên hỗ trợ', 'Kausapin ang team'),
+  'Chat with the team is part of the paid plans': ('Trò chuyện với đội hỗ trợ có trong các gói trả phí', 'Kasama sa mga bayad na plan ang chat sa team'),
+  'On the free plan, email the team at': ('Với gói miễn phí, hãy gửi email cho đội hỗ trợ tại', 'Sa libreng plan, mag-email sa team sa'),
+  'Send an email': ('Gửi email', 'Mag-email'),
+  'Copy email': ('Sao chép email', 'Kopyahin ang email'),
+  'Email address copied': ('Đã sao chép địa chỉ email', 'Nakopya ang email address'),
+  "Couldn't open an email app, so the address was copied.": ('Không mở được ứng dụng email nên đã sao chép địa chỉ.', 'Hindi mabuksan ang email app, kaya kinopya ang address.'),
   'Type a message': ('Nhập tin nhắn', 'Mag-type ng mensahe'),
   'Send message': ('Gửi tin nhắn', 'Ipadala ang mensahe'),
   'The team has been told and will reply here. Meanwhile you can keep asking the AI helper.': (

@@ -1103,6 +1103,7 @@ These come from `GET /social-connections/TIKTOK/publishing-options` and from
 | `SUPPORT_IMAGE_NOT_FOUND` | 404 | `GET /support/chat/images/:imageId`: no picture with that id in the caller's own conversation |
 | `SUPPORT_IMAGE_EXPIRED` | 410 | `GET /support/chat/images/:imageId`: the picture's file was deleted after the 30-day retention period |
 | `SUPPORT_IMAGES_UNAVAILABLE` | 503 | `POST /support/chat/images` and `GET /support/chat/images/:imageId`: picture storage is not configured or could not be read |
+| `SUPPORT_CHAT_PAID_PLAN_REQUIRED` | 403 | `POST /support/chat/messages`, `/images`, `/typing` and `/handoff`: the member's stored plan is the free plan (Basic); the chat is part of Starter, Pro and Business (2026-12-09). The `message` is Thai and names the support email |
 | `SERVICE_STATUS_UNAVAILABLE` | 503 | `GET /support/status`: the notice store could not be read; sent with `Cache-Control: no-store` |
 
 ### Post stats (mobile app)
@@ -4559,6 +4560,18 @@ account-deletion barrier (`409 ACCOUNT_DELETION_IN_PROGRESS` on writes).
 Errors are listed under "Support chat and service status" in the Error Code
 Reference.
 
+Writing in the chat is part of the paid plans (owner decision 2026-12-09):
+Starter, Pro and Business, by purchase or admin trial. Only the stored plan
+counts; a mock client's `x-postdee-subscription-plan` header does not. A free
+(Basic) member can still read the conversation, its pictures and any team
+reply, but `POST /support/chat/messages`, `POST /support/chat/images`,
+`POST /support/chat/typing` and `POST /support/chat/handoff` answer
+`403 SUPPORT_CHAT_PAID_PLAN_REQUIRED` before reading the body, and the app
+shows the team's email address instead of the message box. When the plan
+cannot be read the member is not locked out. The error's `message` is Thai on
+purpose, because app builds from before this rule show a Thai server message
+as it is. Administrators can still reply to any conversation.
+
 ### `GET /support/chat`
 
 Returns the caller's conversation with `Cache-Control: private, no-store`.
@@ -4577,6 +4590,7 @@ chat is open.
     "teamTyping": false
   },
   "bot": { "available": false },
+  "access": { "canSend": true, "supportEmail": "postdee.support@gmail.com" },
   "messages": [
     { "id": "7d1f9c3a-2b4e-4c8a-9f10-000000000001", "sender": "MEMBER", "body": "...", "kind": "TEXT", "createdAt": "2026-10-28T09:12:00.000Z" },
     { "id": "7d1f9c3a-2b4e-4c8a-9f10-000000000002", "sender": "MEMBER", "body": "🙏", "kind": "STICKER", "sticker": "thanks", "createdAt": "2026-10-28T09:13:00.000Z" },
@@ -4620,6 +4634,10 @@ chat is open.
 - `bot.available` is true only when `SUPPORT_BOT_PROVIDER` is not `off` and an
   owner switched Dot on. `botEnabled` is the per-conversation switch.
   `teamRequested` means a person was asked for.
+- `access` (added 2026-12-09): `canSend` is false when the member's plan has no
+  chat (the free plan), and then `reason` is `PAID_PLAN_REQUIRED`.
+  `supportEmail` is the team's address, which the app shows when `canSend` is
+  false. An app that finds no `access` (an older API) treats the chat as open.
 - Errors: `400 SUPPORT_CURSOR_INVALID`.
 
 ### `POST /support/chat/messages`
@@ -4647,6 +4665,7 @@ Body `{ "id": "<UUID>", "body": "..." }` for text, or
   and 20 requests per minute per account, shared with the handoff route
   (`429 RATE_LIMITED`).
 - Errors: `400 SUPPORT_MESSAGE_INVALID`, `400 SUPPORT_STICKER_INVALID`,
+  `403 SUPPORT_CHAT_PAID_PLAN_REQUIRED`,
   `409 SUPPORT_MESSAGE_CONFLICT` (id reused with other content),
   `429 SUPPORT_MESSAGE_LIMIT`.
 
@@ -4678,6 +4697,7 @@ are never accepted. Returns `201` with the stored `IMAGE` message, as for
   share the 20-requests-per-minute limit with sending a message. Dot does not see pictures; it is told only that the
   member sent one.
 - Errors: `400 SUPPORT_MESSAGE_INVALID` (bad `id`), `400 SUPPORT_IMAGE_INVALID`,
+  `403 SUPPORT_CHAT_PAID_PLAN_REQUIRED`,
   `413 SUPPORT_IMAGE_TOO_LARGE`, `409 SUPPORT_MESSAGE_CONFLICT`,
   `429 SUPPORT_IMAGE_LIMIT`, `429 SUPPORT_MESSAGE_LIMIT`,
   `503 SUPPORT_IMAGES_UNAVAILABLE`.
@@ -4696,14 +4716,16 @@ No body; returns `204`. Records that the member is typing (added 2026-12-03).
 The app calls it at most every 4 seconds while the text in the message box
 changes, and the admin console shows typing dots for 8 seconds after the
 latest call. Before the member's first message it records nothing. Limited to
-30 requests per minute per account (`429 RATE_LIMITED`).
+30 requests per minute per account (`429 RATE_LIMITED`). A free-plan member
+gets `403 SUPPORT_CHAT_PAID_PLAN_REQUIRED`, which the app ignores.
 
 ### `POST /support/chat/handoff`
 
 No body. Asks for a person: the conversation becomes `WAITING_TEAM` with
 `teamRequested: true`, and Dot keeps answering meanwhile. Returns
 `200 { "status": "ok", "thread": { status, lastMessageAt, botEnabled,
-teamRequested, teamTyping } }`, or `404 SUPPORT_THREAD_NOT_FOUND` before the first message.
+teamRequested, teamTyping } }`, or `404 SUPPORT_THREAD_NOT_FOUND` before the first message,
+or `403 SUPPORT_CHAT_PAID_PLAN_REQUIRED` on the free plan.
 It sends no extra push. A team reply clears `teamRequested` and sets
 `WAITING_MEMBER`; closing clears it and switches Dot back on for the
 conversation.
@@ -4711,11 +4733,19 @@ conversation.
 ### Dot, the AI support helper
 
 Dot answers only when both switches are on: the server's `SUPPORT_BOT_PROVIDER`
-(`off` by default; `mock` is refused in production; `openai` uses
-`OPENAI_API_KEY` and `OPENAI_SUPPORT_BOT_MODEL`, default `gpt-4o-mini`) and an
-owner's global switch in the admin console (off until saved). Dot answers the
-newest member message only, at most 20 times per member per 24 hours, with a
-20-second provider timeout and at most 500 output tokens. A provider failure,
+(`off` by default; `mock` is refused in production; `gemini`, added
+2026-12-09, uses `GEMINI_API_KEY` with `GEMINI_SUPPORT_BOT_MODEL`, default
+`gemini-3.5-flash-lite`, and one try on `GEMINI_SUPPORT_BOT_FALLBACK_MODEL`,
+default `gemini-3.1-flash-lite`, `none` for no backup, when the main model
+fails within its first 12 seconds; `openai` uses `OPENAI_API_KEY` and
+`OPENAI_SUPPORT_BOT_MODEL`, default `gpt-4o-mini`) and an owner's global
+switch in the admin console (off until saved). Dot answers the newest member
+message only, at most 20 times per member per 24 hours, with a 20-second
+provider timeout and at most 500 output tokens on OpenAI or 1,024 on Gemini
+(Thai needs more tokens for the same text). It writes like a friendly person
+on the team, in short plain sentences without lists or emoji, but never
+claims to be a person: asked, it says it is PostDee's AI helper and offers the
+team. Every Dot reply is labelled as an AI answer in the app. A provider failure,
 an empty answer or the daily limit posts a fixed message and asks for a person
 (`teamRequested`). Its reply is skipped if a newer message arrived or the
 conversation's switch was turned off. With `SENTRY_SIGNALS_TOKEN` set, Dot is
@@ -8668,7 +8698,7 @@ separately as `purchasedPlan` (see that route and
 | `TIKTOK_DIRECT_POST_ENABLED` | `false` | Offers and accepts member-chosen TikTok Direct Post; Staging only until the TikTok audit is approved. With `SOCIAL_PUBLISHER=postproxy` it governs public-only Direct Post through PostProxy the same way (since 2026-11-23). Inbox drafts are unaffected |
 | `OPENAI_API_KEY` | `...` | Legacy OpenAI API key |
 | `OPENAI_CAPTION_MODEL` | `gpt-4o-mini` | Legacy OpenAI caption model |
-| `SUPPORT_BOT_PROVIDER` | `off` (default), `mock`, `openai` | Dot, the support-chat helper; `mock` is refused in production and `openai` requires `OPENAI_API_KEY`. Dot also needs an owner's switch in the admin console |
+| `SUPPORT_BOT_PROVIDER` | `off` (default), `mock`, `openai`, `gemini` | Dot, the support-chat helper; `mock` is refused in production, `openai` requires `OPENAI_API_KEY` and `gemini` requires `GEMINI_API_KEY` (models: `GEMINI_SUPPORT_BOT_MODEL`, `GEMINI_SUPPORT_BOT_FALLBACK_MODEL`). Dot also needs an owner's switch in the admin console |
 | `OPENAI_SUPPORT_BOT_MODEL` | `gpt-4o-mini` | OpenAI model used by Dot |
 | `TRANSCRIPTION_PROVIDER` | `mock`, `openai`, `elevenlabs`, `disabled` | AI caption fallback and AI edit transcription provider. `disabled` builds no speech client, needs no key, and fails each transcription without downloading audio; Production uses it since 2026-11-24 because Gemini captions read the clip directly |
 | `ELEVENLABS_API_KEY` | `...` | Server-only ElevenLabs Speech-to-Text API key |

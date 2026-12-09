@@ -15,6 +15,36 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Support chat for paid plans and Dot on Gemini (2026-12-09, local candidate)
+
+Branch `claude/dot-gemini`. Owner decisions 2026-12-09.
+
+- Writing in the support chat is for paid plans (Starter, Pro, Business, by
+  purchase or admin trial; the stored plan only). The free plan (Basic) still
+  reads its conversation, but `POST /support/chat/messages`, `/images`,
+  `/typing` and `/handoff` answer `403 SUPPORT_CHAT_PAID_PLAN_REQUIRED` with a
+  Thai `message` naming `postdee.support@gmail.com`, so app builds from before
+  this change show a clear reason. A plan that cannot be read does not lock the
+  member out (`modules/supportChat/supportChatAccess.ts`).
+- `GET /support/chat` adds `access: { canSend, supportEmail, reason? }`;
+  without it the app treats the chat as open.
+- `SUPPORT_BOT_PROVIDER=gemini` (`modules/supportBot/geminiSupportBotProvider.ts`)
+  runs Dot on the existing `GEMINI_API_KEY`: `GEMINI_SUPPORT_BOT_MODEL`
+  (default `gemini-3.5-flash-lite`) with one try on
+  `GEMINI_SUPPORT_BOT_FALLBACK_MODEL` (default `gemini-3.1-flash-lite`,
+  `none` = off) inside the same 20-second limit. JSON schema output, the key
+  in a header, turns in a row joined for Gemini.
+- Dot's prompt now asks for the tone of a friendly person on the team (short
+  plain sentences, no lists or emoji, one question when unclear) and forbids
+  claiming to be a person; asked, it says it is the AI helper and offers the
+  team. Its facts add that the chat is for paid plans and free members email.
+- Admin console: the Dot card names the configured AI and explains the paid
+  chat rule. Terms of Service 1.3 (both languages) say the same.
+- No database migration. Staging: set `SUPPORT_BOT_PROVIDER=gemini` and switch
+  Dot on in `/admin`. Production needs the owner's approval for the deploy and
+  the variable; installed app builds show the Thai 403 message until the new
+  build with the email panel reaches them.
+
 ## Business monthly post limit and extra account set caps (2026-12-09, local candidate)
 
 Branch `claude/business-700-and-extra-set-caps`. Owner decision 2026-12-09.

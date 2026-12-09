@@ -32,14 +32,44 @@ describe('PostDee API scaffold', () => {
     await supportBotSettingsStore.set({ enabled: true, actorId: 'owner' });
     const botApp = createApp({ supportBotProvider: createMockSupportBotProvider(), supportBotSettingsStore });
     const { supportBotScheduler } = botApp.locals as { supportBotScheduler: { drain: () => Promise<void> } };
+    // The chat is for paid plans (2026-12-09).
+    await request(botApp).post('/billing/mock-success').set('x-postdee-user-id', 'bot-member').send({ plan: 'STARTER' }).expect(200);
     await request(botApp).post('/support/chat/messages').set('x-postdee-user-id', 'bot-member')
       .send({ id: '7d1f9c3a-2b4e-4c8a-9f10-000000000201', body: 'โพสต์ไม่ขึ้น' }).expect(201);
     await supportBotScheduler.drain();
     const read = await request(botApp).get('/support/chat').set('x-postdee-user-id', 'bot-member').expect(200);
     expect(read.body.bot).toEqual({ available: true });
+    expect(read.body.access).toEqual({ canSend: true, supportEmail: 'postdee.support@gmail.com' });
     expect(read.body.messages.map((m: { sender: string }) => m.sender)).toEqual(['MEMBER', 'BOT']);
     // No open notice or signal, so the mock flags the team but Dot stays on.
     expect(read.body.thread).toMatchObject({ status: 'WAITING_TEAM', botEnabled: true, teamRequested: true });
+  });
+
+  it('keeps the free plan out of the chat, pointing it to the support email, while reading still works', async () => {
+    const supportBotSettingsStore = createMemorySupportBotSettingsStore();
+    await supportBotSettingsStore.set({ enabled: true, actorId: 'owner' });
+    const botApp = createApp({ supportBotProvider: createMockSupportBotProvider(), supportBotSettingsStore });
+    const member = (path: string) => request(botApp).post(path).set('x-postdee-user-id', 'free-member');
+    for (const refused of [
+      member('/support/chat/messages').send({ id: '7d1f9c3a-2b4e-4c8a-9f10-000000000401', body: 'ช่วยด้วย' }),
+      member('/support/chat/messages').send({ id: '7d1f9c3a-2b4e-4c8a-9f10-000000000402', sticker: 'thanks' }),
+      member('/support/chat/images?id=7d1f9c3a-2b4e-4c8a-9f10-000000000403').set('Content-Type', 'image/png').send(Buffer.from('png')),
+      member('/support/chat/typing').send({}),
+      member('/support/chat/handoff').send({})
+    ]) {
+      const response = await refused.expect(403);
+      expect(response.body).toMatchObject({ status: 'error', code: 'SUPPORT_CHAT_PAID_PLAN_REQUIRED' });
+      expect(response.body.message).toContain('postdee.support@gmail.com');
+    }
+    // A plan header from a mock client is not a purchase.
+    await request(botApp).post('/support/chat/messages').set('x-postdee-user-id', 'free-member').set('x-postdee-subscription-plan', 'PRO')
+      .send({ id: '7d1f9c3a-2b4e-4c8a-9f10-000000000404', body: 'ช่วยด้วย' }).expect(403);
+    const read = await request(botApp).get('/support/chat').set('x-postdee-user-id', 'free-member').expect(200);
+    expect(read.body.access).toEqual({ canSend: false, supportEmail: 'postdee.support@gmail.com', reason: 'PAID_PLAN_REQUIRED' });
+    expect(read.body.messages).toEqual([]);
+    // Buying a plan opens the chat at once.
+    await request(botApp).post('/billing/mock-success').set('x-postdee-user-id', 'free-member').send({ plan: 'STARTER' }).expect(200);
+    await member('/support/chat/messages').send({ id: '7d1f9c3a-2b4e-4c8a-9f10-000000000405', body: 'ช่วยด้วย' }).expect(201);
   });
 
   it('lets Dot tell a member about an area Sentry flagged, without error text', async () => {
@@ -50,6 +80,7 @@ describe('PostDee API scaffold', () => {
         issues: [{ shortId: 'API-1', title: 'TypeError: secret detail', permalink: '', lastSeen: '2026-10-28T02:58:00.000Z', count: 3 }] }] }) };
     const botApp = createApp({ supportBotProvider: createMockSupportBotProvider(), supportBotSettingsStore, sentrySignalSource });
     const { supportBotScheduler } = botApp.locals as { supportBotScheduler: { drain: () => Promise<void> } };
+    await request(botApp).post('/billing/mock-success').set('x-postdee-user-id', 'signal-member').send({ plan: 'PRO' }).expect(200);
     await request(botApp).post('/support/chat/messages').set('x-postdee-user-id', 'signal-member')
       .send({ id: '7d1f9c3a-2b4e-4c8a-9f10-000000000301', body: 'ส่ง TikTok ไม่ได้' }).expect(201);
     await supportBotScheduler.drain();

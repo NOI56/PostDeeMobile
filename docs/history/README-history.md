@@ -14,6 +14,23 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Support chat for paid plans and Dot on Gemini (2026-12-09, local candidate)
+
+Branch `claude/dot-gemini`. The owner wants chats answered by AI in a human
+tone, decided against running OpenBot or a ChatGPT Plus account for it
+(security of the owner's PC, account terms, uptime), and chose Dot on Gemini
+at about 0.1 baht per reply. Same day: the in-app chat is for paid plans and
+the free plan emails `postdee.support@gmail.com`.
+
+- API: `SUPPORT_BOT_PROVIDER=gemini` with a backup model, human-tone prompt,
+  paid-only writing routes with `403 SUPPORT_CHAT_PAID_PLAN_REQUIRED`, and
+  `access` in `GET /support/chat` (see `API.md`, "Support Chat And Service
+  Status").
+- Mobile: a free-plan chat shows the history and an email panel ("ส่งอีเมล",
+  "คัดลอกอีเมล") instead of the message box, in every interface language;
+  buying a plan while the chat is open brings the message box back.
+- Terms of Service 1.3. No migration.
+
 ## Business 700 posts a month and extra account sets per plan (2026-12-09, local candidate)
 
 - Branch `claude/business-700-and-extra-set-caps`. Owner decision 2026-12-09:

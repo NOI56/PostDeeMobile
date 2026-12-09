@@ -62,11 +62,11 @@ describe('public legal pages', () => {
 
     const thaiTerms = await request(app).get('/terms').expect(200);
     expect(thaiTerms.text).toContain('วันที่มีผล: <strong>9 ธันวาคม 2026</strong>');
-    expect(thaiTerms.text).toContain('เวอร์ชัน: <strong>1.2</strong>');
+    expect(thaiTerms.text).toContain('เวอร์ชัน: <strong>1.3</strong>');
 
     const english = await request(app).get('/terms/en').expect(200);
     expect(english.text).toContain('Effective date: <strong>9 December 2026</strong>');
-    expect(english.text).toContain('Version: <strong>1.2</strong>');
+    expect(english.text).toContain('Version: <strong>1.3</strong>');
     expect(english.text).toContain('Khan Na Yao, Bangkok 10230, Thailand');
     expect(english.text).not.toMatch(/Draft 0\./);
     expect(english.text).toContain('<a href="/privacy/en">Privacy Policy</a>');
@@ -82,6 +82,15 @@ describe('public legal pages', () => {
       expect(page.html, page.path).toContain('https://postdee.link/account-deletion');
       expect(page.html.match(/10230/g)?.length ?? 0, page.path).toBeGreaterThanOrEqual(2);
     }
+  });
+
+  it('terms 1.3: the in-app support chat is for paid plans and the free plan emails the team', async () => {
+    // Owner decision 2026-12-09.
+    const app = createApp();
+    const thai = await request(app).get('/terms').expect(200);
+    expect(thai.text).toContain('ส่งข้อความในแชตได้เฉพาะแพ็กเกจที่ชำระเงิน แพ็กเกจฟรีติดต่อทีมงานทางอีเมล');
+    const english = await request(app).get('/terms/en').expect(200);
+    expect(english.text).toContain('sending messages in the chat is part of the paid plans; on the free plan, contact the team by email');
   });
 
   it('terms 1.2: Business has a monthly post limit and extra account sets are capped per plan', async () => {

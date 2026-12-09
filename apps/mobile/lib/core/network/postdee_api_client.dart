@@ -603,6 +603,8 @@ class PostDeeApiClient {
     final thread = response['thread'];
     final cursor = response['cursor'];
     final bot = response['bot'];
+    final access = response['access'];
+    final email = access is Map<String, Object?> ? access['supportEmail'] : null;
     return SupportChatResult(
       threadStatus: thread is Map<String, Object?> && thread['status'] is String
           ? thread['status'] as String
@@ -611,6 +613,10 @@ class PostDeeApiClient {
       botEnabled: !(thread is Map<String, Object?> && thread['botEnabled'] == false),
       teamRequested: thread is Map<String, Object?> && thread['teamRequested'] == true,
       teamTyping: thread is Map<String, Object?> && thread['teamTyping'] == true,
+      canSend: !(access is Map<String, Object?> && access['canSend'] == false),
+      supportEmail: email is String && email.contains('@') && email.length <= 254
+          ? email
+          : supportChatFallbackEmail,
       messages: messages
           .map(SupportMessageResult.tryParse)
           .whereType<SupportMessageResult>()

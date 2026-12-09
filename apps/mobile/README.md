@@ -1,5 +1,24 @@
 # PostDee Mobile
 
+## Support chat for paid plans (2026-12-09)
+
+Branch `claude/dot-gemini`. Owner decision 2026-12-09: writing in the support
+chat is part of the paid plans; the free plan emails the team.
+
+- `SupportChatResult` reads `access` from `GET /support/chat` (`canSend`,
+  `supportEmail`); an API without it leaves the chat open.
+- When `canSend` is false the chat keeps its history and replaces the message
+  box with `SupportChatEmailPanel` (`support_chat_email_panel.dart`): the
+  address, "ส่งอีเมล" (opens the mail app, or copies the address when none
+  opens) and "คัดลอกอีเมล". The Dot intro, the empty prompt and "ขอคุยกับทีมงาน"
+  are hidden. A send or handoff refused with `SUPPORT_CHAT_PAID_PLAN_REQUIRED`
+  switches to the panel; a poll that reports `canSend: true` brings the
+  message box back.
+- New copy in th, en, vi, tl, ja, es and pt.
+- Tests: `support_chat_screen_test.dart` (free plan, refused send, 3x English
+  text on a small phone), `support_chat_media_api_test.dart` (access parsing).
+  Not checked on a device yet.
+
 ## Business 700 posts a month and extra account sets per plan (2026-12-09)
 
 Branch `claude/business-700-and-extra-set-caps`. Owner decision 2026-12-09:

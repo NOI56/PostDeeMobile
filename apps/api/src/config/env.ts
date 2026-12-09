@@ -19,7 +19,7 @@ export type PublishQueueKind = 'memory' | 'bullmq';
 export type VideoStorageKind = 'mock' | 's3' | 'r2';
 export type UploadProtocolMode = 'legacy' | 'dual' | 'multipart';
 export type CaptionProviderKind = 'mock' | 'openai' | 'gemini';
-export type SupportBotProviderKind = 'off' | 'mock' | 'openai';
+export type SupportBotProviderKind = 'off' | 'mock' | 'openai' | 'gemini';
 export type AuthProviderKind = 'mock' | 'firebase';
 export type BillingProviderKind = 'mock' | 'store' | 'revenuecat';
 export type PushSenderKind = 'mock' | 'firebase';
@@ -161,6 +161,10 @@ export type ServerConfig = {
   openAiCaptionModel: string;
   supportBotProvider: SupportBotProviderKind;
   openAiSupportBotModel: string;
+  /** Dot's model when SUPPORT_BOT_PROVIDER=gemini. */
+  geminiSupportBotModel: string;
+  /** Dot's backup model on Gemini; "none" disables it. */
+  geminiSupportBotFallbackModel?: string;
   geminiCaptionModel: string;
   /** Smart tier primary model (two credits per channel). */
   geminiCaptionSmartModel: string;
@@ -532,15 +536,26 @@ const readCaptionProvider = (env: EnvSource): CaptionProviderKind => {
   return value;
 };
 
+// Dot's backup Gemini model, tried once when the main model fails. "none"
+// turns it off; the same model as the main one is pointless and dropped.
+const readGeminiSupportBotFallbackModel = (env: EnvSource): string | undefined => {
+  const value = readOptional(env, 'GEMINI_SUPPORT_BOT_FALLBACK_MODEL') ?? 'gemini-3.1-flash-lite';
+  const main = readOptional(env, 'GEMINI_SUPPORT_BOT_MODEL') ?? 'gemini-3.5-flash-lite';
+  return value === 'none' || value === main ? undefined : value;
+};
+
 // Dot, the AI support helper, is off unless explicitly configured.
 const readSupportBotProvider = (env: EnvSource): SupportBotProviderKind => {
   const value = readOptional(env, 'SUPPORT_BOT_PROVIDER') ?? 'off';
 
-  if (value !== 'off' && value !== 'mock' && value !== 'openai') {
-    throw new Error('SUPPORT_BOT_PROVIDER must be off, mock, or openai');
+  if (value !== 'off' && value !== 'mock' && value !== 'openai' && value !== 'gemini') {
+    throw new Error('SUPPORT_BOT_PROVIDER must be off, mock, openai, or gemini');
   }
   if (value === 'openai' && !readOptional(env, 'OPENAI_API_KEY')) {
     throw new Error('OPENAI_API_KEY is required when SUPPORT_BOT_PROVIDER=openai');
+  }
+  if (value === 'gemini' && !readOptional(env, 'GEMINI_API_KEY')) {
+    throw new Error('GEMINI_API_KEY is required when SUPPORT_BOT_PROVIDER=gemini');
   }
 
   return value;
@@ -1101,6 +1116,8 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
     openAiCaptionModel: readOptional(env, 'OPENAI_CAPTION_MODEL') ?? 'gpt-4o-mini',
     supportBotProvider: readSupportBotProvider(env),
     openAiSupportBotModel: readOptional(env, 'OPENAI_SUPPORT_BOT_MODEL') ?? 'gpt-4o-mini',
+    geminiSupportBotModel: readOptional(env, 'GEMINI_SUPPORT_BOT_MODEL') ?? 'gemini-3.5-flash-lite',
+    geminiSupportBotFallbackModel: readGeminiSupportBotFallbackModel(env),
     geminiCaptionModel: readOptional(env, 'GEMINI_CAPTION_MODEL') ?? 'gemini-2.5-flash-lite',
     geminiCaptionSmartModel: readOptional(env, 'GEMINI_CAPTION_SMART_MODEL') ?? 'gemini-3.5-flash-lite',
     geminiCaptionFallbackModel: readOptional(env, 'GEMINI_CAPTION_FALLBACK_MODEL') ?? 'gemini-3.1-flash-lite',

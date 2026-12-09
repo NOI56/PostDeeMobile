@@ -141,10 +141,34 @@ export const createExtraAccountSetMemberReader = ({
 
 export type ExtraAccountSetMemberReader = ReturnType<typeof createExtraAccountSetMemberReader>;
 
+/**
+ * The quantities the member may choose in the app now, with `current` on the
+ * product being billed. Eligible: 1..buying cap. AT_MAXIMUM with an active
+ * extra-sets subscription (2026-12-10): 1..min(buying cap, the billed
+ * quantity), so the member can still lower it in the app (each quantity is
+ * its own store product and the store's own page can only cancel); a lower
+ * quantity starts at the next renewal like any other lowering. Every other
+ * reason: none.
+ */
+export const readOfferedExtraAccountSetProducts = (member: MemberExtraAccountSets) => {
+  const { allowance, subscription } = member;
+  const buyingCap = readExtraAccountSetBuyingCap(member.plan, member.purchasedPlan, allowance.included);
+  const currentProductId = subscription && allowance.paid > 0 ? subscription.productId : undefined;
+  const highest = member.eligible ? buyingCap
+    : member.ineligibleReason === 'AT_MAXIMUM' && subscription && currentProductId
+      ? Math.min(buyingCap, subscription.boughtSets) : 0;
+  return extraAccountSetProducts.filter((product) => product.boughtSets <= highest).map((product) => ({
+    productId: product.productId,
+    boughtSets: product.boughtSets,
+    totalSets: allowance.included + product.boughtSets,
+    current: product.productId === currentProductId
+  }));
+};
+
 // GET /billing/extra-account-sets and the refresh answer. No prices: the
 // app shows the store's own price strings. maxSets and maxBoughtSets follow
-// the member's plan (2026-12-09; always 10 and 9 before); products list only
-// quantities the member may buy now.
+// the member's plan (2026-12-09; always 10 and 9 before); products list the
+// quantities the member may choose now (readOfferedExtraAccountSetProducts).
 export const buildExtraAccountSetsBody = (
   member: MemberExtraAccountSets,
   config: Pick<ServerConfig, 'revenueCatExtraSetsEntitlementId'>
@@ -152,8 +176,6 @@ export const buildExtraAccountSetsBody = (
   const { allowance, subscription } = member;
   const maxBoughtSets = Math.max(0, Math.min(readMaxExtraAccountSets(member.plan),
     maxSocialAccountSetsWithExtras - allowance.included));
-  const buyingCap = readExtraAccountSetBuyingCap(member.plan, member.purchasedPlan, allowance.included);
-  const currentProductId = subscription && allowance.paid > 0 ? subscription.productId : undefined;
   return {
     status: 'ok' as const,
     enabled: member.enabled,
@@ -176,14 +198,7 @@ export const buildExtraAccountSetsBody = (
       willRenew: subscription.willRenew,
       store: subscription.store
     } : null,
-    products: member.eligible
-      ? extraAccountSetProducts.filter((product) => product.boughtSets <= buyingCap).map((product) => ({
-        productId: product.productId,
-        boughtSets: product.boughtSets,
-        totalSets: allowance.included + product.boughtSets,
-        current: product.productId === currentProductId
-      }))
-      : []
+    products: readOfferedExtraAccountSetProducts(member)
   };
 };
 

@@ -1,7 +1,7 @@
 import { maxSocialAccountSetsWithExtras } from '../billing/extraAccountSetCatalog.js';
 import { readPaidExtraAccountSets, type ExtraAccountSetSubscription } from '../billing/extraAccountSetStore.js';
 import { readMaxExtraAccountSets, readSocialAccountSetLimit } from './subscriptionEntitlements.js';
-import type { SubscriptionPlan } from './subscriptionStore.js';
+import { scheduledPublishRenewalGraceMs, type SubscriptionPlan } from './subscriptionStore.js';
 
 // The most sets anyone may use without bought extra sets: every plan
 // includes one (2026-11-24; Business had 3 before). Set numbers up to
@@ -38,18 +38,22 @@ export const readSocialAccountSetAllowance = ({
   multiAccountEnabled,
   extraSetsEnabled,
   subscription,
-  nowMs
+  nowMs,
+  renewalGraceMs = 0
 }: {
   plan: SubscriptionPlan | undefined;
   multiAccountEnabled: boolean | undefined;
   // The effective switch (readExtraAccountSetsEnabled).
   extraSetsEnabled: boolean | undefined;
-  subscription?: Pick<ExtraAccountSetSubscription, 'boughtSets' | 'status' | 'periodEnd'> | null;
+  subscription?: Pick<ExtraAccountSetSubscription, 'boughtSets' | 'status' | 'periodEnd'> &
+    Partial<Pick<ExtraAccountSetSubscription, 'willRenew'>> | null;
   nowMs: number;
+  // Scheduled publishing only (readPaidExtraAccountSets).
+  renewalGraceMs?: number;
 }): SocialAccountSetAllowance => {
   const included = readSocialAccountSetLimit(plan, multiAccountEnabled);
   const enabled = extraSetsEnabled === true && multiAccountEnabled === true;
-  const paid = enabled ? readPaidExtraAccountSets(subscription, nowMs) : 0;
+  const paid = enabled ? readPaidExtraAccountSets(subscription, nowMs, renewalGraceMs) : 0;
   const bought = !enabled || !plan || plan === 'BASIC'
     ? 0
     : Math.min(paid, readMaxExtraAccountSets(plan), Math.max(0, maxSocialAccountSetsWithExtras - included));
@@ -71,6 +75,11 @@ export type ReadOwnerSocialAccountSetLimit = (userId: string, plan: Subscription
 /**
  * One reader for every call site: reads the bought sets only while extra
  * sets are on, so with the switch off nothing new is read.
+ * `readScheduledPublishLimit` is the limit for scheduled publishing (the
+ * PostProxy schedule guard and outbox, the in-process and BullMQ
+ * publishers): a renewing add-on keeps counting for
+ * scheduledPublishRenewalGraceMs past its access end. Every other caller
+ * uses `read` or `readLimit`, which keep the stored access end.
  */
 export const createSocialAccountSetAllowanceReader = ({
   multiAccountEnabled,
@@ -84,18 +93,20 @@ export const createSocialAccountSetAllowanceReader = ({
   now?: () => Date;
 }) => {
   const enabled = extraSetsEnabled === true && multiAccountEnabled === true && Boolean(readSubscription);
-  const read = async (userId: string, plan: SubscriptionPlan | undefined): Promise<SocialAccountSetAllowance & {
-    subscription?: ExtraAccountSetSubscription;
-  }> => {
+  const readAllowance = async (userId: string, plan: SubscriptionPlan | undefined, renewalGraceMs: number):
+    Promise<SocialAccountSetAllowance & { subscription?: ExtraAccountSetSubscription }> => {
     const subscription = enabled ? await readSubscription!(userId) : undefined;
     return {
       ...readSocialAccountSetAllowance({ plan, multiAccountEnabled, extraSetsEnabled: enabled, subscription,
-        nowMs: now().getTime() }),
+        nowMs: now().getTime(), renewalGraceMs }),
       ...(subscription ? { subscription } : {})
     };
   };
+  const read = (userId: string, plan: SubscriptionPlan | undefined) => readAllowance(userId, plan, 0);
   const readLimit: ReadOwnerSocialAccountSetLimit = async (userId, plan) => (await read(userId, plan)).limit;
-  return { enabled, read, readLimit };
+  const readScheduledPublishLimit: ReadOwnerSocialAccountSetLimit = async (userId, plan) =>
+    (await readAllowance(userId, plan, scheduledPublishRenewalGraceMs)).limit;
+  return { enabled, read, readLimit, readScheduledPublishLimit };
 };
 
 export type SocialAccountSetAllowanceReader = ReturnType<typeof createSocialAccountSetAllowanceReader>;

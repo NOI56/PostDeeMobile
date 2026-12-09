@@ -71,7 +71,27 @@ export type SubscriptionStore = {
   // Hard-deletes the subscription owned by userId. Used by account deletion.
   // Optional because the Prisma store relies on the User cascade instead.
   deleteAllForUser?: (userId: string) => Promise<void>;
+  // The stored purchase row as it is, without getPlan's period-end check and
+  // without trials; null without a row. Only the scheduled-publish renewal
+  // grace reads it (workers/scheduledPublishPlan.ts). Optional, so a store
+  // without it simply gives no grace.
+  readStoredSubscription?: (userId: string) => Promise<StoredSubscription | null>;
 };
+
+export type StoredSubscription = Pick<UserSubscription, 'plan' | 'status' | 'currentPeriodEnd'>;
+
+/**
+ * Scheduled publishing only: how long a paid period that is still ACTIVE
+ * counts after its stored end. Google Play renews at the period end and
+ * RevenueCat's RENEWAL event arrives minutes later (hours after a failed
+ * delivery), so without it a schedule check in that gap would cancel a
+ * paying member's waiting posts. The plan reader for scheduled posts
+ * (workers/scheduledPublishPlan.ts) and the scheduled-publish account-set
+ * limit (socialAccountSetLimit.ts) use it; getPlan, quotas, the paywall and
+ * every route keep the stored end. An EXPIRATION, refund or hold (a status
+ * other than ACTIVE) ends it at once.
+ */
+export const scheduledPublishRenewalGraceMs = 24 * 60 * 60_000;
 
 /**
  * True when a subscription's paid period has already ended. A safety net for
@@ -181,6 +201,14 @@ export const createSubscriptionStore = ({
       }
 
       return 'BASIC';
+    },
+    readStoredSubscription: async (userId) => {
+      const stored = subscriptions.get(userId);
+      return stored ? {
+        plan: stored.plan,
+        status: stored.status,
+        ...(stored.currentPeriodEnd ? { currentPeriodEnd: stored.currentPeriodEnd } : {})
+      } : null;
     },
     activatePlan: (authUser, plan, options) => runWithActiveOwner(authUser.id,
       () => activatePaidPlan(authUser, plan, options)),

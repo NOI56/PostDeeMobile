@@ -312,6 +312,17 @@ export const createPrismaSubscriptionRepository = ({
 
       return 'BASIC';
     },
+    readStoredSubscription: async (userId) => {
+      const subscription = await prisma.subscription.findUnique({
+        where: { userId },
+        select: { plan: true, status: true, currentPeriodEnd: true }
+      });
+      return subscription ? {
+        plan: subscription.plan,
+        status: subscription.status,
+        ...(subscription.currentPeriodEnd ? { currentPeriodEnd: subscription.currentPeriodEnd.toISOString() } : {})
+      } : null;
+    },
     activatePlan: (authUser: AuthUser, plan, options = {}) => runActiveOwnerTransaction(prisma, authUser.id, async (transaction) => {
       const activationData = buildActivationData({
         plan,

@@ -87,7 +87,14 @@ import type { ProviderWebhookEventStore } from './providerWebhookEventStore.js';
  *   PUBLISHED or FAILED (compare-and-set, so duplicates are harmless).
  * - Reconciler: accepted rows still PENDING 15 minutes after their time are
  *   read back from PostProxy in case a webhook was lost; a post PostProxy no
- *   longer has (or has without this platform) fails at once.
+ *   longer has (or has without this platform) fails at once. A row handed
+ *   over more than 30 minutes before its time is also read once 10 minutes
+ *   after acceptance: a result webhook that came before the row was saved as
+ *   accepted names a post id we did not know yet and is acknowledged
+ *   unapplied (it may be the other environment's post), so an early failure
+ *   would otherwise stay hidden until after the post's time. A row still
+ *   waiting then (or a read that failed) is next checked 15 minutes after
+ *   its time, as before.
  * - When every platform of a post is final, the post status is set once and
  *   the one push is sent. A platform that never reached the social platform
  *   gets its post unit back first, once.
@@ -128,6 +135,10 @@ export const postProxyRetryDelaysMs = [30_000, 60_000, 120_000, 300_000, 600_000
 export const postProxyCreateGiveUpMs = 24 * 60 * 60_000;
 // After acceptance, the first result check is this long after the post's time.
 export const postProxyResultCheckDelayMs = 15 * 60_000;
+// A row accepted more than this long before its time gets one early result
+// check this long after acceptance (see the reconciler above).
+export const postProxyEarlyResultCheckLeadMs = 30 * 60_000;
+export const postProxyEarlyResultCheckDelayMs = 10 * 60_000;
 // Result checks that find the post still processing repeat this often.
 export const postProxyResultRecheckMs = 15 * 60_000;
 // Result checks that could not reach PostProxy repeat sooner.
@@ -878,11 +889,16 @@ export const createPostProxyPublishing = ({
     noteCreateAccepted(row, input.groupId);
     const acceptedAtMs = nowMs();
     const dueAtMs = Math.max(acceptedAtMs, Date.parse(input.scheduledAt ?? new Date(acceptedAtMs).toISOString()));
+    // Well before its time: one early look, for a failure whose webhook came
+    // before this row was saved as accepted.
+    const firstCheckAtMs = dueAtMs - acceptedAtMs > postProxyEarlyResultCheckLeadMs
+      ? acceptedAtMs + postProxyEarlyResultCheckDelayMs
+      : dueAtMs + postProxyResultCheckDelayMs;
     const accepted = await provider.markAccepted({
       postId: row.postId, platform: row.platform, generation: row.providerGeneration,
       providerPostId: created.id,
       acceptedAt: new Date(acceptedAtMs).toISOString(),
-      nextCheckAt: new Date(dueAtMs + postProxyResultCheckDelayMs).toISOString(),
+      nextCheckAt: new Date(firstCheckAtMs).toISOString(),
       dueAt: new Date(dueAtMs).toISOString()
     });
     if (!accepted) {
@@ -987,6 +1003,12 @@ export const createPostProxyPublishing = ({
       return undefined;
     }
     if (post.publishProvider !== 'POSTPROXY') return undefined;
+    const dueMs = readResultDueMs(row, post);
+    // Before the post's time this is the one early check: short of a final
+    // result (still waiting, or the read failed) the next check is the usual
+    // one, 15 minutes after the post's time, never a poll until then.
+    const nextCheckAt = (soonMs: number) =>
+      new Date(nowMs() < dueMs ? dueMs + postProxyResultCheckDelayMs : nowMs() + soonMs).toISOString();
     let entry: PostProxyPostPlatform | undefined;
     try {
       const remote = await client.getPost(providerPostId);
@@ -1002,7 +1024,7 @@ export const createPostProxyPublishing = ({
       }
       // A 403 for this one post: only it is checked again later, and the
       // 72-hour limit still ends it (it may have been published: no refund).
-      if (isPostProxyForbidden(error) && nowMs() > readResultDueMs(row, post) + postProxyResultGiveUpMs) {
+      if (isPostProxyForbidden(error) && nowMs() > dueMs + postProxyResultGiveUpMs) {
         await failRow(row, readPublicPublishFailureMessage(new PublishOutcomeUnknownError('unconfirmed'), row.platform), {
           expectedProviderPostId: providerPostId, lastError: `unconfirmed: ${describePostProxyError(error)} for 72 hours`
         });
@@ -1010,7 +1032,7 @@ export const createPostProxyPublishing = ({
       }
       await provider.scheduleResultCheck({
         postId: row.postId, platform: row.platform, providerPostId,
-        nextCheckAt: new Date(nowMs() + postProxyResultRetryMs).toISOString(), lastError: describePostProxyError(error)
+        nextCheckAt: nextCheckAt(postProxyResultRetryMs), lastError: describePostProxyError(error)
       });
       return undefined;
     }
@@ -1023,7 +1045,7 @@ export const createPostProxyPublishing = ({
     }
     const applied = await applyPlatformResult(row, post, entry);
     if (applied) return undefined;
-    if (nowMs() > readResultDueMs(row, post) + postProxyResultGiveUpMs) {
+    if (nowMs() > dueMs + postProxyResultGiveUpMs) {
       // It may have been published: never refunded.
       await failRow(row, readPublicPublishFailureMessage(new PublishOutcomeUnknownError('unconfirmed'), row.platform), {
         expectedProviderPostId: providerPostId, lastError: 'unconfirmed: no final result within 72 hours'
@@ -1032,7 +1054,7 @@ export const createPostProxyPublishing = ({
     }
     await provider.scheduleResultCheck({
       postId: row.postId, platform: row.platform, providerPostId,
-      nextCheckAt: new Date(nowMs() + postProxyResultRecheckMs).toISOString()
+      nextCheckAt: nextCheckAt(postProxyResultRecheckMs)
     });
     return undefined;
   };

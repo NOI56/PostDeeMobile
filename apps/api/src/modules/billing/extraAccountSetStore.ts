@@ -63,14 +63,21 @@ export type ExtraAccountSetStore = {
 };
 
 // Bought sets the store still counts: not expired and before the access end.
+// `renewalGraceMs` (scheduled publishing only, see
+// scheduledPublishRenewalGraceMs): an ACTIVE add-on that will renew still
+// counts for that long past its access end, until RevenueCat's late renewal
+// read arrives. No grace once renewal is off, billing failed or it expired.
 export const readPaidExtraAccountSets = (
-  subscription: Pick<ExtraAccountSetState, 'boughtSets' | 'status' | 'periodEnd'> | null | undefined,
-  nowMs: number
+  subscription: Pick<ExtraAccountSetState, 'boughtSets' | 'status' | 'periodEnd'> &
+    Partial<Pick<ExtraAccountSetState, 'willRenew'>> | null | undefined,
+  nowMs: number,
+  renewalGraceMs = 0
 ) => {
   if (!subscription || subscription.status === 'EXPIRED') return 0;
   if (subscription.periodEnd !== null) {
     const endMs = Date.parse(subscription.periodEnd);
-    if (!Number.isFinite(endMs) || endMs <= nowMs) return 0;
+    const graceMs = subscription.status === 'ACTIVE' && subscription.willRenew === true ? Math.max(0, renewalGraceMs) : 0;
+    if (!Number.isFinite(endMs) || endMs + graceMs <= nowMs) return 0;
   }
   return Math.max(0, Math.floor(subscription.boughtSets));
 };

@@ -43,9 +43,17 @@ export const countQuotaWindowPostUnits = (posts: PostUsageInput[], window: PostQ
   countPostUnits(posts.filter((post) => isPostInQuotaWindow(post, window)));
 
 // Allowance units already used at `now`: inside the window when one is given,
-// else in the current UTC month.
-export const countAllowancePostUnits = (posts: PostUsageInput[], now: Date, window?: PostQuotaWindow) =>
-  window ? countQuotaWindowPostUnits(posts, window) : countCurrentMonthPostUnits(posts, now);
+// else in the current UTC month, less the monthly units older posts gave back
+// this month (countCarriedUnitReturns), never below zero. A window counts its
+// own posts only.
+export const countAllowancePostUnits = (
+  posts: PostUsageInput[],
+  now: Date,
+  window?: PostQuotaWindow,
+  carriedUnitReturns = 0
+) => window
+  ? countQuotaWindowPostUnits(posts, window)
+  : Math.max(countCurrentMonthPostUnits(posts, now) - carriedUnitReturns, 0);
 
 // A window allowance applies only inside its window; outside it nothing is left.
 export const readWindowedPostUnitLimit = (limit: number | null, now: string, window?: PostQuotaWindow) =>
@@ -55,3 +63,22 @@ export const readUtcMonthBounds = (now: Date) => ({
   start: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)),
   end: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1))
 });
+
+// A monthly unit given back because its post never reached a platform
+// (MonthlyPostUnitReturn): when the post was created and when the unit was
+// returned.
+export type MonthlyPostUnitReturn = { postCreatedAt: string; returnedAt: string };
+
+// Monthly units returned within `now`'s UTC month by posts created before
+// it: a post scheduled into a later month that never reached a platform
+// gives its unit to the month it failed in, where the member can still use
+// it. A unit returned in its post's own month already comes off that month
+// through refundedPlatforms, so it is not counted here.
+export const countCarriedUnitReturns = (unitReturns: MonthlyPostUnitReturn[], now: Date) => {
+  const { start, end } = readUtcMonthBounds(now);
+  return unitReturns.filter((unitReturn) => {
+    const returnedAt = Date.parse(unitReturn.returnedAt);
+    return Date.parse(unitReturn.postCreatedAt) < start.getTime() &&
+      returnedAt >= start.getTime() && returnedAt < end.getTime();
+  }).length;
+};

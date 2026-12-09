@@ -93,6 +93,7 @@ model User {
   linkInBioProfile   LinkInBioProfile?
   linkInBioImages    LinkInBioImage[]
   releasedPostMedia  ReleasedPostMedia[]
+  monthlyPostUnitReturns MonthlyPostUnitReturn[]
   billingCustomerId  String?       @unique
   lastRevenueCatEventTimestampMs BigInt?
   lastRevenueCatEventId String?
@@ -537,6 +538,13 @@ model Post {
   // first, so addonPostUnits is lowered with it). The monthly count leaves
   // them out; a later platform removal returns nothing again.
   refundedPlatforms Platform[]        @default([])
+  // True when the post's units came from the free plan's one-time welcome
+  // grant (created on Basic, counted inside the grant's window). A paid
+  // plan's monthly allowance never counts these posts, so a member who uses
+  // the welcome credits and then buys a plan gets the whole first month.
+  // False for posts counted against a monthly allowance and for rows written
+  // before this column, which keep counting in their calendar month.
+  freeWelcome       Boolean           @default(false)
   user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   platformPublishes PlatformPublish[]
   createdAt         DateTime          @default(now())
@@ -580,6 +588,31 @@ model ReleasedPostMedia {
   @@index([claimedAt, releasedAt, id])
   // Claimed files whose deletion is still owed.
   @@index([purgedAt, claimedAt, id])
+}
+
+// A monthly post unit given back because the post never reached a platform
+// (Post.refundedPlatforms records which), and when. The monthly count takes a
+// unit returned in a later UTC month than its post was created off the month
+// it was returned in, where the member can still use it (a post scheduled
+// into the next month that fails there); a unit returned in the post's own
+// month comes off that month through refundedPlatforms, as before. Add-on
+// units go back to the add-on balance first and welcome-grant posts never
+// counted against a month, so neither is recorded. No relation to the post:
+// cancelling the post afterwards never takes back a returned unit. Removed
+// with the account. Refunds recorded before this table keep counting in
+// their post's own month.
+model MonthlyPostUnitReturn {
+  id            String   @id
+  userId        String
+  postId        String
+  platform      Platform
+  // The post's creation time: the month whose allowance first paid the unit.
+  postCreatedAt DateTime
+  returnedAt    DateTime @default(now())
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // The monthly count: one owner's returns within a month.
+  @@index([userId, returnedAt])
 }
 
 model PlatformPublish {

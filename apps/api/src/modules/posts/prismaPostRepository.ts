@@ -72,6 +72,7 @@ type PrismaPost = {
   mediaDeletedAt?: Date | null;
   publishProvider?: string | null;
   refundedPlatforms?: Platform[] | null;
+  freeWelcome?: boolean;
 };
 
 // Publish fields only: the scheduler never needs the media fingerprint or the
@@ -111,6 +112,7 @@ type PostDelegate = {
       publishProvider?: null;
       scheduledAt?: null | { not: null } | { gte?: Date; lte: Date } | { gte: Date };
       createdAt?: { gte: Date; lt: Date };
+      freeWelcome?: false;
       OR?:
         | Array<{ scheduledAt: null } | { scheduledAt: { lte: Date } }>
         | [{ scheduledAt: { gt: Date } }, { id: { gt: string } }]
@@ -153,6 +155,7 @@ type PostDelegate = {
       status: 'QUEUED';
       addonPostUnits?: number;
       publishProvider?: string;
+      freeWelcome?: true;
       // PostProxy posts: one waiting result row per platform, written in the
       // same transaction as the post (the outbox picks them up).
       platformPublishes?: {
@@ -297,7 +300,9 @@ const createPost = async (
   input: CreatePostInput,
   id?: string,
   addonPostUnits = 0,
-  now = new Date().toISOString()
+  now = new Date().toISOString(),
+  // Paid for by the free plan's welcome grant (Post.freeWelcome).
+  freeWelcome = false
 ) => {
   const platformVideoS3Keys = normalizePlatformVideoS3Keys(input.platformVideoS3Keys);
   const post = await postDelegate.create({
@@ -337,6 +342,7 @@ const createPost = async (
       scheduledAt: input.scheduledAt ? new Date(input.scheduledAt) : undefined,
       status: 'QUEUED' as const,
       ...(addonPostUnits > 0 ? { addonPostUnits } : {}),
+      ...(freeWelcome ? { freeWelcome: true as const } : {}),
       ...(input.publishProvider === 'POSTPROXY'
         ? {
             publishProvider: input.publishProvider,
@@ -380,16 +386,38 @@ const isRetryableTransactionConflict = (
   (error.code === 'P2034' || isRawQuerySerializationConflict(error) ||
     (hasIdempotencyKey && error.code === 'P2002'));
 
-// The current UTC month, or the welcome grant's window when given.
+// Monthly units returned within [start, end) by posts created before start
+// (MonthlyPostUnitReturn), through the (userId, returnedAt) index. Without
+// raw queries (test doubles) no return can have been recorded: refunds are
+// raw SQL.
+const countCarriedUnitReturnRows = async (
+  client: Pick<PrismaPostTransaction, '$queryRaw'>,
+  userId: string,
+  { start, end }: { start: Date; end: Date }
+) => {
+  if (!client.$queryRaw) return 0;
+  const rows = await client.$queryRaw<Array<{ returned: number }>>(Prisma.sql`
+    SELECT count(*)::int AS "returned" FROM "MonthlyPostUnitReturn"
+    WHERE "userId" = ${userId}
+      AND "returnedAt" >= timezone('UTC', ${start.toISOString()}::timestamptz)
+      AND "returnedAt" < timezone('UTC', ${end.toISOString()}::timestamptz)
+      AND "postCreatedAt" < timezone('UTC', ${start.toISOString()}::timestamptz)`);
+  return Number(rows[0]?.returned ?? 0);
+};
+
+// The welcome grant's window when given: every post created in it. Else the
+// current UTC month: posts created in it except welcome-grant posts, less
+// the monthly units older posts returned in it.
 const countMonthlyUnits = async (
-  postDelegate: PostDelegate,
+  client: Pick<PrismaPostTransaction, 'post' | '$queryRaw'>,
   { userId, now, quotaWindow }: { userId: string; now: string; quotaWindow?: PostQuotaWindow }
 ) => {
+  const month = readUtcMonthBounds(new Date(now));
   const { start, end } = quotaWindow
     ? { start: new Date(quotaWindow.start), end: new Date(quotaWindow.end) }
-    : readUtcMonthBounds(new Date(now));
-  const posts = await postDelegate.findMany({
-    where: { userId, createdAt: { gte: start, lt: end } },
+    : month;
+  const posts = await client.post.findMany({
+    where: { userId, createdAt: { gte: start, lt: end }, ...(quotaWindow ? {} : { freeWelcome: false as const }) },
     select: { createdAt: true, selectedPlatforms: true, addonPostUnits: true, refundedPlatforms: true }
   });
   return countAllowancePostUnits(
@@ -400,7 +428,8 @@ const countMonthlyUnits = async (
       refundedPlatforms: post.refundedPlatforms ?? []
     })),
     new Date(now),
-    quotaWindow
+    quotaWindow,
+    quotaWindow ? 0 : await countCarriedUnitReturnRows(client, userId, month)
   );
 };
 
@@ -531,7 +560,7 @@ const createWithinMonthlyLimit = async (
           // Unlimited (Business): nothing to count, and no add-on unit is taken.
           // A welcome-grant window gives nothing once `now` is outside it.
           const monthlyLimit = readWindowedPostUnitLimit(input.monthlyPostUnitLimit, input.now, input.quotaWindow);
-          const usedPostUnits = monthlyLimit === null ? 0 : await countMonthlyUnits(transaction.post, input);
+          const usedPostUnits = monthlyLimit === null ? 0 : await countMonthlyUnits(transaction, input);
           const usedAddonUnits = input.includeMonthlyAddons ? await countAddonUnits(transaction.post, input.userId) : 0;
           const neededAddonUnits = monthlyLimit === null ? 0
             : Math.max(0, input.platforms.length - Math.max(0, monthlyLimit - usedPostUnits));
@@ -551,7 +580,8 @@ const createWithinMonthlyLimit = async (
                   })
                 : undefined,
               neededAddonUnits,
-              input.now
+              input.now,
+              input.quotaWindow !== undefined
             ),
             created: true
           };
@@ -641,7 +671,7 @@ export const createPrismaPostRepository = ({
         publishProvider: null
       }
     }),
-  countMonthlyPostUnits: async (input) => countMonthlyUnits(prisma.post, input),
+  countMonthlyPostUnits: async (input) => countMonthlyUnits(prisma, input),
   countAddonPostUnits: async ({ userId }) => countAddonUnits(prisma.post, userId),
   list: async (filter) => {
     // An unscoped list would read every owner's history in the shared process.
@@ -1091,18 +1121,34 @@ export const createPrismaPostRepository = ({
       // removal's read-modify-write never overwrites this. One statement:
       // the platform joins refundedPlatforms only if it is not there yet, and
       // an add-on unit goes back first (the addonPostUnits check stays within
-      // 0..cardinality(selectedPlatforms)). Raw SQL, so updatedAt stays.
+      // 0..cardinality(selectedPlatforms)). When the post had no add-on unit
+      // left and is not a welcome-grant post, the unit was a monthly one: it
+      // is recorded with the time it was returned (MonthlyPostUnitReturn), so
+      // it counts in this month even for a post created in an earlier one.
+      // Raw SQL, so updatedAt stays.
       return await runActiveOwnerTransaction(prisma, userId, async (transaction) => {
         if (!transaction.$queryRaw) throw new Error('Post unit refunds require raw queries');
         const refunded = Prisma.sql`COALESCE("refundedPlatforms", ARRAY[]::"Platform"[])`;
         const rows = await transaction.$queryRaw<Array<{ id: string }>>(Prisma.sql`
-          UPDATE "Post"
-          SET "refundedPlatforms" = array_append(${refunded}, ${platform}::"Platform"),
-            "addonPostUnits" = GREATEST("addonPostUnits" - 1, 0)
-          WHERE "id" = ${postId} AND "userId" = ${userId}
-            AND ${platform}::"Platform" = ANY("selectedPlatforms")
-            AND NOT (${platform}::"Platform" = ANY(${refunded}))
-          RETURNING "id"`);
+          WITH "postBefore" AS (
+            SELECT "id" AS "postId", "createdAt" AS "postCreatedAt", "addonPostUnits" AS "addonUnitsBefore",
+              "freeWelcome" AS "freeWelcomeBefore"
+            FROM "Post" WHERE "id" = ${postId} AND "userId" = ${userId}
+          ), "refunded" AS (
+            UPDATE "Post"
+            SET "refundedPlatforms" = array_append(${refunded}, ${platform}::"Platform"),
+              "addonPostUnits" = GREATEST("addonPostUnits" - 1, 0)
+            FROM "postBefore"
+            WHERE "id" = "postBefore"."postId" AND "userId" = ${userId}
+              AND ${platform}::"Platform" = ANY("selectedPlatforms")
+              AND NOT (${platform}::"Platform" = ANY(${refunded}))
+            RETURNING "id", "postBefore"."postCreatedAt", "postBefore"."addonUnitsBefore", "postBefore"."freeWelcomeBefore"
+          ), "returned" AS (
+            INSERT INTO "MonthlyPostUnitReturn" ("id", "userId", "postId", "platform", "postCreatedAt", "returnedAt")
+            SELECT ${randomUUID()}, ${userId}, "id", ${platform}::"Platform", "postCreatedAt", timezone('UTC', now())
+            FROM "refunded" WHERE "addonUnitsBefore" = 0 AND NOT "freeWelcomeBefore"
+          )
+          SELECT "id" FROM "refunded"`);
         return rows.length === 1;
       });
     } catch (error) {

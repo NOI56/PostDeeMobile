@@ -332,7 +332,7 @@ import {
 import type { PushSender } from './modules/notifications/pushSender.js';
 import {
   cacheSupportBotSettings, createMemorySupportBotSettingsStore, createPrismaSupportBotSettingsStore, createSupportBot,
-  createSupportBotScheduler, type SupportBotSettingsStore
+  createSupportBotScheduler, createDeviceLanguageReader, type SupportBotSettingsStore
 } from './modules/supportBot/supportBot.js';
 import {
   createMockSupportBotProvider, createOpenAiSupportBotProvider, type SupportBotProvider
@@ -1010,6 +1010,13 @@ export const createApp = (options: AppOptions = {}) => {
     config, store: extraAccountSetStore, subscriptionStore, planSales, ...(options.now ? { now: options.now } : {})
   });
   const readOwnerAccountSetLimit = extraAccountSets.enabled ? extraAccountSets.allowanceReader.readLimit : undefined;
+  // Scheduled publishing (PostProxy outbox and schedule guard, direct TikTok,
+  // the in-process publisher): a renewing add-on keeps counting for 24 hours
+  // past its access end while RevenueCat's renewal is late. Routes keep the
+  // limit above.
+  const readScheduledPublishAccountSetLimit = extraAccountSets.enabled
+    ? extraAccountSets.allowanceReader.readScheduledPublishLimit
+    : undefined;
   const accountSetMax = extraAccountSets.enabled ? maxSocialAccountSetsWithExtras : undefined;
   const publishQueue = createOwnerAwarePublishQueue(createPublishQueueFromConfig({ config }), runWithActiveOwner);
   const platformPublishStore =
@@ -1488,7 +1495,14 @@ export const createApp = (options: AppOptions = {}) => {
   const providerWebhookEventStore = options.providerWebhookEventStore ?? createProviderWebhookEventStore({
     prisma: prismaClient as unknown as PrismaProviderWebhookEventClient | undefined
   });
-  const scheduledPublishPlanReader = createScheduledPublishPlanReader({ config, subscriptionStore });
+  // Publishing checks of scheduled posts: an ACTIVE paid period counts for 24
+  // hours past its stored end while RevenueCat's RENEWAL event is late
+  // (scheduledPublishPlan.ts). Group cleanup and post stats keep the stored
+  // end, as getPlan and every route do.
+  const scheduledPublishPlanReader = createScheduledPublishPlanReader({
+    config, subscriptionStore, ...(options.now ? { now: options.now } : {})
+  });
+  const ownerPlanReader = createScheduledPublishPlanReader({ config, subscriptionStore, renewalGraceMs: 0 });
   // An administrator push when PostProxy refuses calls and publishing
   // pauses (admin console only; members never see it). The sender is built
   // on first use, so a misconfigured sender cannot stop boot.
@@ -1530,7 +1544,7 @@ export const createApp = (options: AppOptions = {}) => {
           multiAccountEnabled: config.socialMultiAccountEnabled === true,
           tikTokDirectPostEnabled: config.tikTokDirectPostEnabled,
           tikTokPrivateOnly: config.postProxyTikTokPrivateOnly,
-          ...(readOwnerAccountSetLimit ? { readAccountSetLimit: readOwnerAccountSetLimit } : {}),
+          ...(readScheduledPublishAccountSetLimit ? { readAccountSetLimit: readScheduledPublishAccountSetLimit } : {}),
           // Legacy PostPeer posts fail only in postproxy mode; otherwise (and
           // with the free plan on PostPeer) the PostPeer scheduler sends them.
           failLegacyPosts: postProxyMode && !freePlanOnPostPeer,
@@ -1561,7 +1575,7 @@ export const createApp = (options: AppOptions = {}) => {
         runWithOwnerLifetime,
         readOwnerPlan: scheduledPublishPlanReader,
         multiAccountEnabled: config.socialMultiAccountEnabled === true,
-        ...(readOwnerAccountSetLimit ? { readAccountSetLimit: readOwnerAccountSetLimit } : {}),
+        ...(readScheduledPublishAccountSetLimit ? { readAccountSetLimit: readScheduledPublishAccountSetLimit } : {}),
         tikTokDirectPostEnabled: config.tikTokDirectPostEnabled,
         appAudited: config.tikTokAppAudited === true,
         now: options.now
@@ -1580,7 +1594,7 @@ export const createApp = (options: AppOptions = {}) => {
         readOwnerPlan: scheduledPublishPlanReader,
         multiAccountEnabled: config.socialMultiAccountEnabled === true,
         tikTokDirectPostEnabled: config.tikTokDirectPostEnabled,
-        ...(readOwnerAccountSetLimit ? { readAccountSetLimit: readOwnerAccountSetLimit } : {}),
+        ...(readScheduledPublishAccountSetLimit ? { readAccountSetLimit: readScheduledPublishAccountSetLimit } : {}),
         assertOwnerActive,
         runWithOwnerLifetime,
         isPaused: postProxyPublishing.isPaused,
@@ -1686,6 +1700,7 @@ export const createApp = (options: AppOptions = {}) => {
       provider: supportBotProvider,
       loadContext: loadSupportBotContext,
       runWithOwner: runWithOwnerLifetime,
+      readMemberLanguage: createDeviceLanguageReader(deviceTokenStore),
       now: options.now
     }),
     { onError: (error) => console.warn('Support bot reply failed', error instanceof Error ? error.name : 'unknown') }
@@ -1929,7 +1944,7 @@ export const createApp = (options: AppOptions = {}) => {
         socialConnectionStore,
         assertOwnerActive,
         readOwnerPlan: scheduledPublishPlanReader,
-        ...(readOwnerAccountSetLimit ? { readAccountSetLimit: readOwnerAccountSetLimit } : {})
+        ...(readScheduledPublishAccountSetLimit ? { readAccountSetLimit: readScheduledPublishAccountSetLimit } : {})
       }),
       storage: videoStorage,
       // Push a publish-result notification to the user's devices.
@@ -2050,7 +2065,7 @@ export const createApp = (options: AppOptions = {}) => {
       postStore,
       cancelPendingPlatformPosts,
       notify: createSocialAccountSetCleanupNotifier({ deviceTokenStore, pushSender: lazySupportPushSender }),
-      readOwnerPlan: scheduledPublishPlanReader,
+      readOwnerPlan: ownerPlanReader,
       // Bought extra sets: rule 4 and the sets kept (also while selling is
       // off, so nobody loses a set they still pay for). Nothing is warned or
       // deleted for a member who bought sets without a fresh RevenueCat read.
@@ -2083,7 +2098,7 @@ export const createApp = (options: AppOptions = {}) => {
     app.locals.postStatsSyncSweeper = createPostStatsSyncSweeper({
       client: postProxyClient,
       store: postStatsStore,
-      ...(scheduledPublishPlanReader ? { readOwnerPlan: scheduledPublishPlanReader } : {}),
+      ...(ownerPlanReader ? { readOwnerPlan: ownerPlanReader } : {}),
       ...(postProxyPublishing ? { isPaused: postProxyPublishing.isPaused } : {}),
       ...(options.now ? { now: options.now } : {})
     });

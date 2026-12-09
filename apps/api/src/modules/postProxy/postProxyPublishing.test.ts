@@ -281,7 +281,10 @@ describe('PostProxy outbox', () => {
     expect(inputs.find((input) => input.platforms?.youtube)?.platforms?.youtube)
       .toEqual({ title: 'Shared caption', privacy_status: 'private' });
     const rows = await harness.rowsOf(post.id);
-    expect(rows[0]!.providerNextAttemptAt).toBe('2026-11-25T08:15:00.000Z');
+    // Handed over days before its time: one early result check 10 minutes
+    // after acceptance (see the reconciler tests).
+    expect(rows[0]!.providerNextAttemptAt).toBe('2026-11-22T10:10:00.000Z');
+    expect(rows[0]!.providerDueAt).toBe('2026-11-25T08:00:00.000Z');
   });
 
   it('fails a validation refusal with a fixed message and keeps the provider text internal', async () => {
@@ -787,6 +790,85 @@ describe('PostProxy result reconciler', () => {
     });
     await expect(harness.refundedOf(post)).resolves.toEqual(['YOUTUBE_SHORTS']);
     await expect(harness.statusOf(post)).resolves.toBe('FAILED');
+  });
+
+  // A failure PostProxy reports before the row is saved as accepted (its
+  // webhook names a post id we do not know yet and is acknowledged) would
+  // otherwise stay hidden until 15 minutes after the post's time.
+  describe('one early check of a row handed over well before its time', () => {
+    const daysAhead = '2026-11-25T10:00:00.000Z';
+
+    it('applies a final failure PostProxy already reports, 10 minutes after acceptance', async () => {
+      const harness = await createHarness({ platforms: ['TIKTOK'] });
+      const post = await harness.createPostProxyPost({ scheduledAt: daysAhead });
+      await harness.publishing.sendOutboxOnce();
+      const tiktokId = (await harness.providerPostIdOf(post.id, 'TIKTOK'))!;
+      expect((await harness.rowsOf(post.id))[0]).toMatchObject({
+        providerNextAttemptAt: '2026-11-22T10:10:00.000Z', providerDueAt: daysAhead
+      });
+      harness.fake.setPlatformResult(tiktokId, { platform: 'tiktok', status: 'failed', error: 'Account is not eligible' });
+
+      harness.advance(9 * 60_000);
+      await harness.publishing.reconcileOnce();
+      expect((await harness.resultsOf(post.id))[0]).toMatchObject({ status: 'PENDING' });
+
+      harness.advance(60_000);
+      await harness.publishing.reconcileOnce();
+      expect((await harness.resultsOf(post.id))[0]).toMatchObject({ status: 'FAILED' });
+      await expect(harness.statusOf(post)).resolves.toBe('FAILED');
+      await expect(harness.refundedOf(post)).resolves.toEqual(['TIKTOK']);
+      expect(harness.notifier.notifyPublishResult).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        userId: seller, postId: post.id, outcome: 'FAILED'
+      }));
+    });
+
+    it('moves the next check of a post still waiting for its time back to its time plus 15 minutes', async () => {
+      const harness = await createHarness({ platforms: ['TIKTOK'] });
+      const post = await harness.createPostProxyPost({ scheduledAt: daysAhead });
+      await harness.publishing.sendOutboxOnce();
+      const getPost = vi.spyOn(harness.fake, 'getPost');
+
+      harness.advance(10 * 60_000);
+      await harness.publishing.reconcileOnce();
+      expect(getPost).toHaveBeenCalledOnce();
+      expect((await harness.rowsOf(post.id))[0]).toMatchObject({
+        status: 'PENDING', providerNextAttemptAt: '2026-11-25T10:15:00.000Z'
+      });
+
+      // No 15-minute polling while it waits for its time.
+      for (let step = 0; step < 8; step += 1) {
+        harness.advance(postProxyReconcileIntervalMs * 3);
+        await harness.publishing.reconcileOnce();
+      }
+      expect(getPost).toHaveBeenCalledOnce();
+      await expect(harness.statusOf(post)).resolves.toBe('QUEUED');
+    });
+
+    it('keeps one early look when PostProxy cannot answer it, instead of retrying every few minutes for days', async () => {
+      const harness = await createHarness({ platforms: ['TIKTOK'] });
+      const post = await harness.createPostProxyPost({ scheduledAt: daysAhead });
+      await harness.publishing.sendOutboxOnce();
+
+      harness.advance(10 * 60_000);
+      harness.fake.failNext(new PostProxyRequestError({ operation: 'getPost', kind: 'timeout' }));
+      await harness.publishing.reconcileOnce();
+
+      expect((await harness.rowsOf(post.id))[0]).toMatchObject({
+        status: 'PENDING', providerNextAttemptAt: '2026-11-25T10:15:00.000Z'
+      });
+    });
+
+    it('leaves rows due within 30 minutes of acceptance, and posts sent now, on their first check after their time', async () => {
+      const harness = await createHarness({ platforms: ['TIKTOK', 'YOUTUBE_SHORTS'] });
+      const soon = await harness.createPostProxyPost({
+        postPlatforms: ['TIKTOK'], scheduledAt: '2026-11-22T10:30:00.000Z'
+      });
+      const postNow = await harness.createPostProxyPost({ postPlatforms: ['YOUTUBE_SHORTS'] });
+      await harness.publishing.sendOutboxOnce();
+
+      expect((await harness.rowsOf(soon.id))[0]).toMatchObject({ providerNextAttemptAt: '2026-11-22T10:45:00.000Z' });
+      expect((await harness.rowsOf(postNow.id))[0]).toMatchObject({ providerNextAttemptAt: '2026-11-22T10:15:00.000Z' });
+    });
   });
 });
 

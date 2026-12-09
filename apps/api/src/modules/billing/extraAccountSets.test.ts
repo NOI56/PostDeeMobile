@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '../../app.js';
 import { readServerConfig } from '../../config/env.js';
-import { createInMemoryExtraAccountSetStore } from './extraAccountSetStore.js';
+import { buildExtraAccountSetsBody, type ExtraAccountSetIneligibleReason, type MemberExtraAccountSets } from './extraAccountSetRoutes.js';
+import { createInMemoryExtraAccountSetStore, type ExtraAccountSetSubscription } from './extraAccountSetStore.js';
 import { isExtraAccountSetEvent } from './extraAccountSetWebhook.js';
 import type { RevenueCatActiveEntitlement, RevenueCatSubscriberSnapshot, RevenueCatSubscriptionRecord } from './revenueCatSubscriberClient.js';
 
@@ -226,7 +227,11 @@ describe('paid extra account sets: member routes', () => {
     await fixture.buyExtraSets('seller', 5).expect(200);
     const body = (await request(fixture.app).get('/billing/extra-account-sets').set('x-postdee-user-id', 'seller').expect(200)).body;
     expect(body).toMatchObject({ eligible: false, ineligibleReason: 'AT_MAXIMUM', boughtSets: 5, paidSets: 5, accountSetLimit: 6,
-      maxSets: 6, products: [] });
+      maxSets: 6 });
+    // Cannot buy more, but may lower the quantity in the app (2026-12-10).
+    expect(body.products).toEqual([1, 2, 3, 4, 5].map((sets) => ({
+      productId: `postdee_extra_sets_${sets}_monthly`, boughtSets: sets, totalSets: sets + 1, current: sets === 5
+    })));
   });
 
   it('lets Pro buy one extra set and offers only that quantity', async () => {
@@ -240,7 +245,7 @@ describe('paid extra account sets: member routes', () => {
     await fixture.buyExtraSets('seller', 1).expect(200);
     const after = (await request(fixture.app).get('/billing/extra-account-sets').set('x-postdee-user-id', 'seller').expect(200)).body;
     expect(after).toMatchObject({ eligible: false, ineligibleReason: 'AT_MAXIMUM', boughtSets: 1, paidSets: 1, accountSetLimit: 2,
-      products: [] });
+      products: [{ productId: 'postdee_extra_sets_1_monthly', boughtSets: 1, totalSets: 2, current: true }] });
     const connections = (await request(fixture.app).get('/social-connections').set('x-postdee-user-id', 'seller').expect(200)).body;
     expect(connections).toMatchObject({ accountSetLimit: 2, accountSetMax: 10, accountSetBought: 1, extraSetsPurchasable: false });
   });
@@ -252,14 +257,114 @@ describe('paid extra account sets: member routes', () => {
     await fixture.buyExtraSets('pro-seller', 3).expect(200);
     expect((await request(fixture.app).get('/billing/extra-account-sets').set('x-postdee-user-id', 'pro-seller').expect(200)).body)
       .toMatchObject({ eligible: false, ineligibleReason: 'AT_MAXIMUM', boughtSets: 1, paidSets: 3, accountSetLimit: 2, maxSets: 2,
-        products: [] });
+        products: [{ productId: 'postdee_extra_sets_1_monthly', boughtSets: 1, totalSets: 2, current: false }] });
     expect((await fixture.signIn('pro-seller')).body.subscription).toMatchObject({ socialAccountSets: 2, socialAccountSetsBought: 1 });
 
     await fixture.signIn('business-seller');
     await fixture.buyBusiness('business-seller');
     await fixture.buyExtraSets('business-seller', 9).expect(200);
-    expect((await request(fixture.app).get('/billing/extra-account-sets').set('x-postdee-user-id', 'business-seller').expect(200))
-      .body).toMatchObject({ ineligibleReason: 'AT_MAXIMUM', boughtSets: 5, paidSets: 9, accountSetLimit: 6 });
+    const business = (await request(fixture.app).get('/billing/extra-account-sets').set('x-postdee-user-id', 'business-seller')
+      .expect(200)).body;
+    expect(business).toMatchObject({ ineligibleReason: 'AT_MAXIMUM', boughtSets: 5, paidSets: 9, accountSetLimit: 6 });
+    // Lowering offers up to the plan's cap; the billed 9 is not among them.
+    expect(business.products.map((product: { boughtSets: number; current: boolean }) => [product.boughtSets, product.current]))
+      .toEqual([[1, false], [2, false], [3, false], [4, false], [5, false]]);
+  });
+
+  it('lets a Business member who moved to Pro lower 5 bought sets to the one Pro can use', async () => {
+    const fixture = createFixture();
+    await fixture.signIn('seller');
+    await fixture.buyBusiness('seller');
+    await fixture.buyExtraSets('seller', 5).expect(200);
+    await fixture.buyPro('seller');
+    const body = (await request(fixture.app).get('/billing/extra-account-sets').set('x-postdee-user-id', 'seller').expect(200)).body;
+    expect(body).toMatchObject({ eligible: false, ineligibleReason: 'AT_MAXIMUM', boughtSets: 1, paidSets: 5, accountSetLimit: 2,
+      subscription: { productId: 'postdee_extra_sets_5_monthly', boughtSets: 5 } });
+    expect(body.products).toEqual([{ productId: 'postdee_extra_sets_1_monthly', boughtSets: 1, totalSets: 2, current: false }]);
+    // The refresh answer carries the same list.
+    fixture.subscriptions.set('seller', [extraSets(5)]);
+    const refreshed = await request(fixture.app).post('/billing/extra-account-sets/refresh').set('x-postdee-user-id', 'seller')
+      .send({}).expect(200);
+    expect(refreshed.body.products).toEqual(body.products);
+  });
+
+  const refused = { status: 'error', code: 'EXTRA_ACCOUNT_SETS_PRODUCT_UNAVAILABLE',
+    message: 'This number of extra account sets is not available for your account right now.' };
+  // The app's prepare step, as installed builds send it, optionally naming the product.
+  const readiness = (fixture: ReturnType<typeof createFixture>, userId: string) => (productId?: string) =>
+    request(fixture.app).post('/billing/purchase-readiness').set('x-postdee-user-id', userId)
+      .send({ purchaseConfirmationProtocol: 2, plan: 'EXTRA_ACCOUNT_SETS', salesProtocol: 1,
+        ...(productId !== undefined ? { productId } : {}) });
+
+  it('readiness accepts only a listed extra-sets product when the app names one', async () => {
+    const fixture = createFixture();
+    await fixture.signIn('seller');
+    await fixture.buyBusiness('seller');
+    const ready = readiness(fixture, 'seller');
+
+    // Eligible: any quantity up to the buying cap.
+    await ready('postdee_extra_sets_5_monthly').expect(200);
+    await ready('postdee_extra_sets_6_monthly').expect(409).expect(refused);
+    // At the cap: lower or equal, never more.
+    await fixture.buyExtraSets('seller', 5).expect(200);
+    await ready('postdee_extra_sets_3_monthly').expect(200);
+    await ready('postdee_extra_sets_5_monthly:monthly').expect(200);
+    await ready('postdee_extra_sets_6_monthly').expect(409).expect(refused);
+    await ready('postdee_pro_monthly').expect(409).expect(refused);
+    // Business moved to Pro with 5 bought: only the one Pro can use.
+    await fixture.buyPro('seller');
+    await ready('postdee_extra_sets_1_monthly').expect(200);
+    await ready('postdee_extra_sets_2_monthly').expect(409).expect(refused);
+    // Without a product id a member who can choose a quantity is ready, as before.
+    await ready().expect(200).expect({ status: 'ok', purchaseReady: true, preparationProtocol: 1, plan: 'EXTRA_ACCOUNT_SETS' });
+  });
+
+  it('readiness refuses extra sets to a member with nothing to choose', async () => {
+    const fixture = createFixture();
+    // Basic.
+    await fixture.signIn('basic');
+    await readiness(fixture, 'basic')().expect(409).expect(refused);
+    await readiness(fixture, 'basic')('postdee_extra_sets_1_monthly').expect(409).expect(refused);
+    // Starter, also while it still pays for sets bought before the caps.
+    await fixture.signIn('starter');
+    await fixture.buyStarter('starter');
+    await fixture.buyExtraSets('starter', 2).expect(200);
+    await readiness(fixture, 'starter')().expect(409).expect(refused);
+    await readiness(fixture, 'starter')('postdee_extra_sets_1_monthly').expect(409).expect(refused);
+  });
+
+  it('never blocks readiness when the member read fails', async () => {
+    const store = createInMemoryExtraAccountSetStore();
+    const app = createApp({ config: readServerConfig(env()),
+      revenueCatSubscriberClient: { loadSubscriber: async () => ({ observedAtMs: t0, activeEntitlements: [], subscriptions: [] }) },
+      extraAccountSetStore: { ...store, read: async () => { throw new Error('database unavailable'); } } });
+    await request(app).post('/billing/purchase-readiness').set('x-postdee-user-id', 'seller')
+      .send({ purchaseConfirmationProtocol: 2, plan: 'EXTRA_ACCOUNT_SETS', salesProtocol: 1, productId: 'postdee_extra_sets_9_monthly' })
+      .expect(200);
+  });
+
+  it('confirms a lower quantity for a member at the cap at the next renewal, through the refresh', async () => {
+    const fixture = createFixture();
+    await fixture.signIn('seller');
+    await fixture.buyBusiness('seller');
+    await fixture.buyExtraSets('seller', 5).expect(200);
+    await readiness(fixture, 'seller')('postdee_extra_sets_3_monthly').expect(200);
+    // The store keeps 5 until the renewal and then bills 3 (both listed meanwhile).
+    fixture.subscriptions.set('seller', [extraSets(5, { willRenew: false }), extraSets(3, { expiresAt: iso(t0 + 60 * day) })]);
+    fixture.advance(1_000);
+    const scheduled = (await request(fixture.app).post('/billing/extra-account-sets/refresh').set('x-postdee-user-id', 'seller')
+      .send({}).expect(200)).body;
+    expect(scheduled).toMatchObject({ ineligibleReason: 'AT_MAXIMUM', paidSets: 5, accountSetLimit: 6,
+      subscription: { productId: 'postdee_extra_sets_5_monthly', willRenew: false } });
+    expect(scheduled.products.map((product: { boughtSets: number }) => product.boughtSets)).toEqual([1, 2, 3, 4, 5]);
+
+    fixture.subscriptions.set('seller', [extraSets(3, { expiresAt: iso(t0 + 60 * day) })]);
+    fixture.advance(1_000);
+    const renewed = (await request(fixture.app).post('/billing/extra-account-sets/refresh').set('x-postdee-user-id', 'seller')
+      .send({}).expect(200)).body;
+    expect(renewed).toMatchObject({ eligible: true, ineligibleReason: null, paidSets: 3, accountSetLimit: 4 });
+    expect(renewed.products.find((product: { current: boolean }) => product.current))
+      .toMatchObject({ productId: 'postdee_extra_sets_3_monthly', boughtSets: 3 });
   });
 
   it('never sells extra sets to Starter and does not count ones it still pays for', async () => {
@@ -359,4 +464,39 @@ describe('paid extra account sets while the switch is off', () => {
       .send({ caption: 'x', platforms: ['TIKTOK'], videoS3Key: 'uploads/seller/video.mp4', accountSet: 4 });
     expect(post.body).toMatchObject({ code: 'ACCOUNT_SET_INVALID', message: 'accountSet must be a whole number from 1 to 3 when provided' });
   });
+});
+
+describe('paid extra account sets: products for a member who cannot buy', () => {
+  const activeFive: ExtraAccountSetSubscription = {
+    userId: 'seller', productId: 'postdee_extra_sets_5_monthly', boughtSets: 5, status: 'ACTIVE',
+    periodEnd: iso(t0 + 30 * day), willRenew: true, billingIssue: false, continuingSets: 0, store: 'TEST_STORE',
+    environment: 'SANDBOX', lapsedFromSets: null, lapsedAt: null, updatedAt: iso(t0)
+  };
+  const member = (ineligibleReason: ExtraAccountSetIneligibleReason, overrides: Partial<MemberExtraAccountSets> = {}):
+    MemberExtraAccountSets => ({
+    enabled: ineligibleReason !== 'DISABLED', plan: 'BUSINESS', purchasedPlan: 'BUSINESS',
+    allowance: { included: 1, paid: 5, bought: 5, limit: 6, max: 10, extraSetsEnabled: true },
+    subscription: activeFive, eligible: false, ineligibleReason, ...overrides
+  });
+  const products = (value: MemberExtraAccountSets) =>
+    buildExtraAccountSetsBody(value, { revenueCatExtraSetsEntitlementId: undefined }).products;
+
+  it('lists lower or equal quantities only for AT_MAXIMUM with an active subscription', () => {
+    expect(products(member('AT_MAXIMUM')).map((product) => product.boughtSets)).toEqual([1, 2, 3, 4, 5]);
+    // Without an active subscription there is nothing to lower.
+    expect(products(member('AT_MAXIMUM', { subscription: { ...activeFive, status: 'EXPIRED' },
+      allowance: { included: 1, paid: 0, bought: 0, limit: 1, max: 10, extraSetsEnabled: true } }))).toEqual([]);
+    expect(products(member('AT_MAXIMUM', { subscription: undefined }))).toEqual([]);
+  });
+
+  it.each([
+    ['BASIC_PLAN', { plan: 'BASIC', purchasedPlan: 'BASIC' }],
+    ['TRIAL_ONLY', { purchasedPlan: 'BASIC' }],
+    ['PLAN_LIMIT', { plan: 'STARTER', purchasedPlan: 'STARTER' }],
+    ['SALES_CLOSED', {}],
+    ['DISABLED', {}]
+  ] as Array<[ExtraAccountSetIneligibleReason, Partial<MemberExtraAccountSets>]>)(
+    'keeps products empty for %s even while 5 sets are billed', (reason, overrides) => {
+      expect(products(member(reason, overrides))).toEqual([]);
+    });
 });

@@ -293,6 +293,19 @@ export const createPublishScheduler = ({
           // post still publishing settles when its result check finishes it.
           await reportSettled(post.id);
         }
+        if (result.status === 'PUBLISHING' && inProcessResults) {
+          // The result check may already have finished a waiting platform
+          // while another platform's publish call was still running, so it
+          // could not settle the post then. Settle it now if every platform
+          // is final (a compare-and-set: the status, push and settled
+          // follow-up happen once); otherwise the check settles it later.
+          try {
+            await inProcessResults.settlePost(post.id, post.userId);
+          } catch (error) {
+            // The interrupted-publish pass settles it within 15 minutes.
+            reportMonitoringError(error, { operation: 'scheduler.settle' });
+          }
+        }
         return;
       } catch (error) {
         // Once a provider call starts, its outcome can be ambiguous. The worker

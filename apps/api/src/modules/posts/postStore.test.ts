@@ -134,8 +134,9 @@ describe('createPostStore', () => {
     expect(concurrent.filter((result) => result.ok)).toHaveLength(1);
     await expect(store.countMonthlyPostUnits({ userId: 'seller-window', now: '2027-01-05T00:00:00.000Z', quotaWindow }))
       .resolves.toBe(4);
-    // The calendar month count is unchanged by the window option.
-    await expect(store.countMonthlyPostUnits({ userId: 'seller-window', now: '2027-01-05T00:00:00.000Z' })).resolves.toBe(2);
+    // The calendar month (a paid plan's count) never counts posts paid for by
+    // the welcome grant (2026-12-10).
+    await expect(store.countMonthlyPostUnits({ userId: 'seller-window', now: '2027-01-05T00:00:00.000Z' })).resolves.toBe(0);
     expect((await create('last', ['TIKTOK'], '2027-01-10T00:00:00.000Z')).ok).toBe(true);
     expect((await create('over', ['TIKTOK'], '2027-01-10T00:00:00.000Z')).ok).toBe(false);
     // Nothing is left at or after the window's end.

@@ -295,15 +295,16 @@ void main() {
             .widgetList<PopupMenuItem<Locale>>(
                 find.byType(PopupMenuItem<Locale>))
             .map((item) => item.value),
-        // Japanese is selectable in every build since 2026-12-03. Spanish
-        // and Portuguese are offered by Staging builds only, so a test (like
-        // a Production build) does not list them.
+        // Japanese is selectable in every build since 2026-12-03, Spanish
+        // and Portuguese since 2026-12-09.
         [
           const Locale('th'),
           const Locale('en'),
           const Locale('vi'),
           const Locale('tl'),
           const Locale('ja'),
+          const Locale('es'),
+          const Locale('pt'),
         ]);
     expect(find.text('ไทย'), findsOneWidget);
     expect(find.text('日本語'), findsOneWidget);

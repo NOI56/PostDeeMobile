@@ -15,17 +15,16 @@ import 'package:postdee_mobile/features/stats/post_stats_parts.dart';
 
 /// Latin-American Spanish (`es`) and Brazilian Portuguese (`pt`), translated
 /// 2026-12-03 for the owner's Latin America and Brazil plan. Staging builds
-/// offer them in the picker; tests and Production builds keep them hidden
-/// until the owner releases them. Because a hidden language skips the
-/// "every selectable language" guards of ui_language_registry_test.dart,
-/// this file checks the same tables for both languages directly.
+/// offered them first; since 2026-12-09 every build does. This file checks
+/// their catalogs directly, on top of the "every selectable language" guards
+/// of ui_language_registry_test.dart.
 void main() {
   final placeholder = RegExp(r'\{[a-zA-Z][a-zA-Z0-9_]*\}');
   final otherScripts = RegExp('[฀-๿぀-ヿ一-鿿가-힯]');
   final catalogs = {'es': spanishUiTranslations, 'pt': portugueseUiTranslations};
 
   group('registry', () {
-    test('Spanish and Portuguese are offered by Staging builds only', () {
+    test('Spanish and Portuguese are offered by every build', () {
       for (final (code, name) in const [
         ('es', 'Español'),
         ('pt', 'Português (Brasil)'),
@@ -33,13 +32,13 @@ void main() {
         final language = postDeeUiLanguageFor(code);
         expect(language, isNotNull, reason: code);
         expect(language!.nativeName, name);
-        expect(language.selectable, AppConfig.isStagingBuild, reason: code);
+        expect(language.selectable, isTrue, reason: code);
         // Tests run without POSTDEE_STAGING_BUILD, like Production builds, so
-        // this proves a Production picker does not list them.
+        // this proves a Production picker lists them (owner, 2026-12-09).
         expect(AppConfig.isStagingBuild, isFalse);
-        expect(postDeeUiLocales, isNot(contains(Locale(code))));
-        expect(normalizePostDeeUiLocale(Locale(code)), isNull);
-        expect(postDeeLanguageName(Locale(code)), 'English');
+        expect(postDeeUiLocales, contains(Locale(code)));
+        expect(normalizePostDeeUiLocale(Locale(code)), Locale(code));
+        expect(postDeeLanguageName(Locale(code)), name);
         expect(postDeeCanonicalLanguageCode(code.toUpperCase()), code);
       }
     });
@@ -193,12 +192,18 @@ void main() {
     }
     expect(phoneVerificationCountryByIso('TH')!.nameFor('es'), 'Tailandia');
     expect(phoneVerificationCountryByIso('JP')!.nameFor('pt'), 'Japão');
-    // Neither language opens a country: the picker still starts on Thailand.
+    // With no country on the phone, Spanish starts the picker on Mexico and
+    // Portuguese on Brazil (open since 2026-12-09).
     expect(
         defaultPhoneVerificationCountry(
                 deviceLocales: const [Locale('es')], languageCode: 'es')
             .isoCode,
-        'TH');
+        'MX');
+    expect(
+        defaultPhoneVerificationCountry(
+                deviceLocales: const [Locale('pt')], languageCode: 'pt')
+            .isoCode,
+        'BR');
   });
 
   test('the moved-account push switches to and from Spanish and Portuguese',

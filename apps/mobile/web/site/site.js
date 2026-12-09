@@ -17,16 +17,6 @@
   // The app saves its language here (shared_preferences on the web), so the
   // front page and the app stay in the same language.
   var LANGUAGE_KEY = 'flutter.postdee_language';
-  // Spanish and Portuguese are offered on the Staging site only (index.html
-  // sets data-staging-languages there); everywhere else their picker entries
-  // go away and they cannot be chosen.
-  var stagingLanguages = root.hasAttribute('data-staging-languages');
-  var STAGING_ONLY = { es: true, pt: true };
-  if (!stagingLanguages) {
-    each('[data-staging-language]', function (el) {
-      el.parentNode.removeChild(el);
-    });
-  }
 
   function each(selector, fn) {
     var list = document.querySelectorAll(selector);
@@ -65,7 +55,7 @@
   }
 
   function chooseLanguage(lang) {
-    if (!copy[lang] || (STAGING_ONLY[lang] && !stagingLanguages)) return;
+    if (!copy[lang]) return;
     try { localStorage.setItem(LANGUAGE_KEY, JSON.stringify(lang)); } catch (e) {}
     applyLanguage(lang);
   }

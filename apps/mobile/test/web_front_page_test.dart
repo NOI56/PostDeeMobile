@@ -5,8 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// The website's front page is plain HTML in web/ (index.html with site/),
 /// not Flutter code, so these checks read the files: every message in seven
-/// languages (Spanish and Portuguese offered on the Staging site only), the Thai copy matching the page, the app still starting at
-/// /app/, and only files the web build really ships.
+/// languages (Spanish and Portuguese on every site since 2026-12-09), the Thai
+/// copy matching the page, the app still starting at /app/, and only files the web build really ships.
 void main() {
   final indexHtml = File('web/index.html').readAsStringSync();
   final siteJs = File('web/site/site.js').readAsStringSync();
@@ -58,46 +58,22 @@ void main() {
     expect(indexHtml, contains('data-set-lang="ja">日本語</button>'));
   });
 
-  test('Spanish and Portuguese are offered on the Staging site only', () {
-    // Like the app (selectable: AppConfig.isStagingBuild), the front page
-    // offers them on staging.postdee.link, its Pages hosts and a local
-    // preview, and never on the Production hosts.
-    final hostRule = RegExp(r'var stagingLanguages = (/.+/)\s*\.test')
-        .firstMatch(indexHtml);
-    expect(hostRule, isNotNull);
-    final pattern = hostRule!.group(1)!;
-    final hosts = RegExp(pattern.substring(1, pattern.length - 1));
-    for (final host in [
-      'staging.postdee.link',
-      'postdee-web-staging.pages.dev',
-      'abc123.postdee-web-staging.pages.dev',
-      'localhost',
-    ]) {
-      expect(hosts.hasMatch(host), isTrue, reason: host);
-    }
-    for (final host in [
-      'postdee.app',
-      'app.postdee.link',
-      'postdee-web.pages.dev',
-      'postdee.link',
-      'staging.postdee.link.example.com',
-    ]) {
-      expect(hosts.hasMatch(host), isFalse, reason: host);
-    }
-    expect(indexHtml, contains("supported.es = 'es';"));
-    expect(indexHtml, contains("supported.pt = 'pt';"));
+  test('Spanish and Portuguese are offered on every site', () {
+    // Like the app, the front page offers them on every host since
+    // 2026-12-09 (owner); before that only the Staging site had them.
+    expect(indexHtml, contains("ja: 'ja', es: 'es', pt: 'pt'"));
     for (final (code, name) in const [
       ('es', 'Español'),
       ('pt', 'Português (Brasil)'),
     ]) {
-      expect(indexHtml,
-          contains('<option value="$code" data-staging-language>$name</option>'));
-      expect(indexHtml,
-          contains('data-set-lang="$code" data-staging-language>$name</button>'));
+      expect(indexHtml, contains('<option value="$code">$name</option>'));
+      expect(indexHtml, contains('data-set-lang="$code">$name</button>'));
     }
-    // Elsewhere the entries are removed and the languages cannot be chosen.
-    expect(siteJs, contains("each('[data-staging-language]'"));
-    expect(siteJs, contains('STAGING_ONLY[lang] && !stagingLanguages'));
+    // No host check or picker removal is left behind.
+    expect(indexHtml, isNot(contains('stagingLanguages')));
+    expect(indexHtml, isNot(contains('data-staging-language')));
+    expect(siteJs, isNot(contains('data-staging-language')));
+    expect(siteJs, isNot(contains('STAGING_ONLY')));
     // The page language tells browsers and screen readers the variant.
     expect(indexHtml, contains("es: 'es-419', pt: 'pt-BR'"));
     expect(siteJs, contains("es: 'es-419', pt: 'pt-BR'"));
@@ -272,7 +248,6 @@ void main() {
           'Mabagal ang koneksyon. Maaaring tumagal pa nang kaunti.'
         ],
         'ja': ['読み込み中…', '通信が遅いため、もう少し時間がかかる場合があります。'],
-        // Spanish and Portuguese reach the loading page on Staging only.
         'es': [
           'Cargando…',
           'La conexión está lenta. Esto puede tardar un poco más.'

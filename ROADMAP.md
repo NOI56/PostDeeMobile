@@ -479,10 +479,13 @@ the product to Thailand. Working rules are in `AGENTS.md` under
 
 Current source state (verified baseline PR #64 and the pending-work integration):
 
-- The interface supports Thai, English, Vietnamese, Filipino/Tagalog and
-  Japanese (Japanese selectable in every build since 2026-12-03). Latin-American
-  Spanish and Brazilian Portuguese are translated and selectable in Staging
-  builds and on the Staging website only (2026-12-03). Startup loads the
+- The interface supports Thai, English, Vietnamese, Filipino/Tagalog,
+  Japanese, Latin-American Spanish and Brazilian Portuguese. Japanese is
+  selectable in every build since 2026-12-03. Spanish and Portuguese,
+  translated on 2026-12-03 and offered only in Staging builds and on the
+  Staging website until then, are selectable in every build and on every
+  website host since 2026-12-09; the first store build with them will be
+  2021. Startup loads the
   saved language, then the first supported phone preference, then English.
   Unsupported/failed preference reads follow that fallback; owner content and
   in-progress forms are preserved during language changes.
@@ -491,7 +494,9 @@ Current source state (verified baseline PR #64 and the pending-work integration)
   (Thailand, the other ASEAN member states except Brunei and Timor-Leste,
   Australia, New Zealand, the United Arab Emirates, Qatar, Kuwait, Sri Lanka,
   Japan, Hong Kong, the Bahamas, the Solomon Islands, Vanuatu, Micronesia,
-  Papua New Guinea and Belize). It takes each country's local
+  Papua New Guinea, Belize, and since 2026-12-09 Mexico, Colombia, Chile, the
+  Dominican Republic, Panama, Guatemala, Honduras, El Salvador, Bolivia,
+  Paraguay, Ecuador, Nicaragua and Brazil: 36 countries). It takes each country's local
   mobile format or a `+` number from one of them, shows that country's example
   and sends E.164; a `+` code from elsewhere is named as not open yet. Firebase's
   SMS region policy must allow the same list (`FIREBASE_SETUP.md`). From
@@ -535,11 +540,24 @@ Current source state (verified baseline PR #64 and the pending-work integration)
   Guinea and Belize (English works, no registration found; small markets with
   SMS-pumping risk, watched through the SMS fraud score and a monthly SMS
   budget alert). Fourteen further Pacific and Caribbean islands wait for about
-  a week of SMS fraud scores. No other region at launch. Google Play sells
+  a week of SMS fraud scores. Google Play sells
   subscriptions in neither Brunei nor Timor-Leste (they sit only in its "Rest
   of the world" group, free downloads only), so on 2026-12-04 the owner closed
   phone verification there: no verification SMS where plans cannot be
-  bought. Laos can now be priced in the Play subscription setup. Before Indonesia is switched on
+  bought. Laos can now be priced in the Play subscription setup. On
+  2026-12-09 the owner opened thirteen Latin-American countries ("do it
+  all"): Mexico, Colombia, Chile, the Dominican Republic, Panama, Guatemala,
+  Honduras, El Salvador, Bolivia, Paraguay, Ecuador, Nicaragua and Brazil.
+  Spanish and Portuguese became selectable in every build, the phone list
+  gained the thirteen (Portuguese-language phones start on Brazil and
+  Spanish-language ones on Mexico when the device region is not open), the
+  Terms, the Privacy Policy and the in-app summaries name them (no version
+  change, as with earlier country additions), the Production Firebase SMS
+  policy was set to the 36 countries, and the `monthly` base plans of all
+  twelve Play subscriptions got prices there with the same markups (plans
+  Thai price + 50 baht, extra account sets Thai price + 20 baht, converted by
+  Google). The remaining release steps are listed under "Remaining gaps". No
+  other region is open. Before Indonesia is switched on
   in the store, PSE registration with Komdigi must be settled; whether an
   individual developer can register is still being asked. Users must
   have reached the age of majority where they live and be at least 18. The app
@@ -548,8 +566,9 @@ Current source state (verified baseline PR #64 and the pending-work integration)
   legal drafts use Thai law with a consumer-rights carve-out, pending a lawyer's
   review. The full legal drafts are Thai with an English translation
   (`docs/TERMS_OF_SERVICE.en.md`, `docs/PRIVACY_POLICY.en.md`); the Thai version
-  prevails. There is no full Vietnamese, Filipino or Japanese version; the
-  separate in-app Privacy/Terms summaries have all five interface languages.
+  prevails. There is no full Vietnamese, Filipino, Japanese, Spanish or
+  Portuguese version; the separate in-app Privacy/Terms summaries have all
+  seven interface languages.
 
 Remaining gaps:
 
@@ -568,11 +587,14 @@ Remaining gaps:
     Japan (`docs/LEGAL_REVIEW_QUESTIONS.md`).
   - Latin-American Spanish (`es`) and Brazilian Portuguese (`pt`): translated
     2026-12-03 (all app messages, dates, legal summaries, country names,
-    pushes, the store page and the website front page) and selectable in
-    Staging builds only, for the owner to look at. Still open before release:
-    native review of the machine translation, a small-phone layout check, iOS
-    bundle localizations, the Production API deploy, and opening countries
-    (phone list, Firebase SMS policy, Play prices) if the owner wants them.
+    pushes, the store page and the website front page), selectable in
+    Staging builds only until 2026-12-09 and in every build since, together
+    with opening thirteen Latin-American countries. The Production API
+    already knows both codes (every Production deploy since PR #485 carries
+    them). Still open: native review of the machine translation, a
+    small-phone layout check, iOS bundle localizations and permission strings
+    (iOS has no store release yet), and entering the `es-419` and `pt-BR`
+    store listing drafts (`docs/PLAY_STORE_LISTING.md`) in Play Console.
   - Simplified Chinese is not planned (mainland China blocks Google Play and
     the four platforms). Traditional Chinese (Taiwan, Hong Kong) comes after
     a review of the first two.
@@ -580,12 +602,31 @@ Remaining gaps:
   [copy review](docs/superpowers/plans/2026-11-13-vi-tl-copy-polish.md); source,
   editorial review and automated verification do not establish native-speaker
   review or physical-device/iOS acceptance.
+- The Latin-American opening (owner decision 2026-12-09) does not reach
+  customers yet. Waiting for the owner, who asked to wait while another fix
+  is in progress:
+  - app build 2021, the first store build with Spanish and Portuguese
+    selectable and the thirteen phone countries. Installed builds up to 2020
+    offer neither, so until 2021 ships nobody in those countries can verify a
+    phone or use the app in their language;
+  - adding the thirteen countries to the Play Production track (today a
+    saved, unsent draft with build 2020 and the 23 earlier countries);
+  - the Production API deploy, so `https://postdee.link/terms` and
+    `/privacy` show the new country list, and the Production website upload.
+
+  Also open: the data-protection and consumer-law check for the new countries
+  (Brazil's LGPD and its 7-day withdrawal right, Mexico's 2025 data law,
+  Chile's Law 21.719 in force from 2026-12-01, Colombia's database registry;
+  questions in group M of `docs/LEGAL_REVIEW_QUESTIONS.md`), and the
+  SMS-pumping watch: the monthly SMS budget alert exists, but reCAPTCHA SMS
+  defense is still not switched on in any project.
 - Monthly post-unit and caption-credit windows remain UTC calendar months
   (07:00 on the first in Thailand), rather than each user's local month.
 - The owner-only admin console uses Thai date formatting and Bangkok time.
 - The Production Firebase SMS region policy allows exactly the launch
-  countries (`FIREBASE_SETUP.md`, Japan added 2026-12-03), but no OTP has been
-  sent to a newly added country, Japan included.
+  countries (`FIREBASE_SETUP.md`, Japan added 2026-12-03, the thirteen
+  Latin-American countries 2026-12-09), but no OTP has been sent to a newly
+  added country, Japan included.
 - The Privacy Policy and Terms drafts now state the owner's country,
   governing-law, regulator and minimum-age choices (2026-11-13, see "Launch
   scope" above) and have English translations (2026-11-14, model-translated,

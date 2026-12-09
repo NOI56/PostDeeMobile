@@ -1712,7 +1712,8 @@ export const registerPostRoutes = (
       response.status(400).json({
         status: 'error',
         code: 'SCHEDULE_LIMIT_EXCEEDED',
-        message: `Posts can be scheduled up to ${maxScheduleAheadDays} days in advance`
+        message: `Posts can be scheduled up to ${maxScheduleAheadDays} days in advance`,
+        maxScheduleAheadDays
       });
       return;
     }
@@ -1949,7 +1950,8 @@ export const registerPostRoutes = (
               response.status(400).json({
                 status: 'error',
                 code: 'SCHEDULE_LIMIT_EXCEEDED',
-                message: `Posts can be scheduled up to ${currentMaxDays} days in advance`
+                message: `Posts can be scheduled up to ${currentMaxDays} days in advance`,
+                maxScheduleAheadDays: currentMaxDays
               });
               return;
             }
@@ -2343,7 +2345,8 @@ export const registerPostRoutes = (
         response.status(400).json({
           status: 'error',
           code: 'SCHEDULE_LIMIT_EXCEEDED',
-          message: `Posts can be scheduled up to ${maxScheduleAheadDays} days in advance`
+          message: `Posts can be scheduled up to ${maxScheduleAheadDays} days in advance`,
+          maxScheduleAheadDays
         });
         return;
       }

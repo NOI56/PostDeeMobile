@@ -600,7 +600,9 @@ void main() {
   testWidgets('the whole-set helper respects the plan schedule window',
       (tester) async {
     final harness = await _mount(tester, parts: 4, plan: 'STARTER');
-    harness.pickedDate = DateTime(2026, 11, 21);
+    // Starter: 10 days from 2026-11-11 10:00. The first part fits, the
+    // last one (every two days) does not.
+    harness.pickedDate = DateTime(2026, 11, 17);
     await _tap(tester, 'clip-group-set-time');
     await _tap(tester, 'clip-group-set-time-schedule-day-custom');
     await _tap(tester, 'clip-group-set-time-schedule-time-1200');
@@ -608,7 +610,7 @@ void main() {
     expect(_key('clip-group-set-time-error'), findsOneWidget);
     expect(
         find.text(
-            'ตอนสุดท้ายเกินช่วงตั้งเวลาล่วงหน้า 14 วัน ลองเริ่มเร็วขึ้นหรือลดระยะห่าง'),
+            'ตอนสุดท้ายเกินช่วงตั้งเวลาล่วงหน้า 10 วัน ลองเริ่มเร็วขึ้นหรือลดระยะห่าง'),
         findsOneWidget);
     expect(_button(tester, 'clip-group-set-time-confirm').onPressed, isNull);
 
@@ -618,10 +620,10 @@ void main() {
     await _tap(tester, 'clip-group-set-time-confirm');
     await _save(tester, harness);
     expect(harness.times, [
-      DateTime(2026, 11, 21, 12),
-      DateTime(2026, 11, 21, 13),
-      DateTime(2026, 11, 21, 14),
-      DateTime(2026, 11, 21, 15),
+      DateTime(2026, 11, 17, 12),
+      DateTime(2026, 11, 17, 13),
+      DateTime(2026, 11, 17, 14),
+      DateTime(2026, 11, 17, 15),
     ]);
     expect(tester.takeException(), isNull);
   });

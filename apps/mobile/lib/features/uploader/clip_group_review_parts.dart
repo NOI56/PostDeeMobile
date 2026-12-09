@@ -545,6 +545,7 @@ Future<List<DateTime>?> showClipGroupScheduleFillSheet({
   required DateTime Function() now,
   DateTime? firstScheduledAt,
   String? schedulePlan,
+  int? scheduleMaxAheadDays,
   bool? scheduleAvailable,
   ClipGroupFillDatePicker? pickDate,
   ClipGroupFillTimePicker? pickTime,
@@ -561,6 +562,7 @@ Future<List<DateTime>?> showClipGroupScheduleFillSheet({
       now: now,
       firstScheduledAt: firstScheduledAt,
       schedulePlan: schedulePlan,
+      scheduleMaxAheadDays: scheduleMaxAheadDays,
       scheduleAvailable: scheduleAvailable,
       pickDate: pickDate,
       pickTime: pickTime,
@@ -574,6 +576,7 @@ class _ScheduleFillSheet extends StatefulWidget {
     required this.now,
     required this.firstScheduledAt,
     required this.schedulePlan,
+    required this.scheduleMaxAheadDays,
     required this.scheduleAvailable,
     required this.pickDate,
     required this.pickTime,
@@ -583,6 +586,7 @@ class _ScheduleFillSheet extends StatefulWidget {
   final DateTime Function() now;
   final DateTime? firstScheduledAt;
   final String? schedulePlan;
+  final int? scheduleMaxAheadDays;
   final bool? scheduleAvailable;
   final ClipGroupFillDatePicker? pickDate;
   final ClipGroupFillTimePicker? pickTime;
@@ -626,16 +630,24 @@ class _ScheduleFillSheetState extends State<_ScheduleFillSheet> {
       );
 
   bool _withinLimit(DateTime at) => isPostScheduleWithinLimit(
-      scheduledAt: at, now: widget.now(), plan: widget.schedulePlan);
+      scheduledAt: at,
+      now: widget.now(),
+      plan: widget.schedulePlan,
+      maxAheadDays: widget.scheduleMaxAheadDays);
+
+  int? get _limitDays => postScheduleLimitForPlan(widget.schedulePlan,
+          maxAheadDays: widget.scheduleMaxAheadDays)
+      ?.inDays;
 
   String? _error(BuildContext context, List<DateTime> times) {
     final languageCode = postDeeLanguageCode(context);
     if (!times.first.isAfter(widget.now())) {
       return localizeReviewMessage(context, 'เวลาตั้งโพสต์ต้องเป็นเวลาในอนาคต');
     }
-    final days = postScheduleLimitForPlan(widget.schedulePlan)?.inDays;
+    final days = _limitDays;
     if (days == null || !_withinLimit(times.first)) {
       return postScheduleLimitMessage(widget.schedulePlan,
+          maxAheadDays: widget.scheduleMaxAheadDays,
           languageCode: languageCode);
     }
     if (!_withinLimit(times.last)) {
@@ -655,8 +667,7 @@ class _ScheduleFillSheetState extends State<_ScheduleFillSheet> {
     final today = _dayFromToday(0);
     // Without a known plan the error still refuses; the picker only needs a
     // finite range here.
-    final lastDate = addCalendarDays(
-        today, postScheduleLimitForPlan(widget.schedulePlan)?.inDays ?? 30);
+    final lastDate = addCalendarDays(today, _limitDays ?? 30);
     final initial = _date.isBefore(today)
         ? today
         : _date.isAfter(lastDate)
@@ -741,6 +752,7 @@ class _ScheduleFillSheetState extends State<_ScheduleFillSheet> {
                       showModeControls: false,
                       showTitle: false,
                       schedulePlan: widget.schedulePlan,
+                      scheduleMaxAheadDays: widget.scheduleMaxAheadDays,
                       scheduleAvailable: widget.scheduleAvailable,
                       keyPrefix: _keyPrefix,
                       onPostNow: () {},

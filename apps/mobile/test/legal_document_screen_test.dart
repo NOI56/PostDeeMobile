@@ -93,8 +93,9 @@ void main() {
     // Direct Post is offered only after PostDee opens it (server switch).
     expect(thai, contains('โพสต์ตรงตามตัวเลือกผู้ชมล่าสุดของบัญชีเมื่อ PostDee เปิดให้ใช้'));
     expect(english, contains('where PostDee has made it available, post directly'));
-    expect(thai, contains('Starter ไม่เกิน 14 วัน และ Pro ไม่เกิน 30 วัน'));
-    expect(thai, contains('Business'));
+    expect(thai,
+        contains('Starter ไม่เกิน 10 วัน Pro ไม่เกิน 15 วัน และ Business ไม่เกิน 30 วัน'));
+    expect(thai, isNot(contains('14 วัน')));
   });
 
   // The in-app summaries must agree with docs/PRIVACY_POLICY.md and
@@ -351,7 +352,19 @@ void main() {
         expect(body, contains('Business'), reason: code);
         expect(body, contains('Starter'), reason: code);
         expect(body, contains(date), reason: code);
-        expect(body, isNot(contains(' 10 ')), reason: code);
+        // No "10 sets"; the only 10 is Starter's 10 schedule-ahead days,
+        // on the scheduling line with Pro's 15 and Business's 30 (1.4).
+        final scheduling = body
+            .split('\n')
+            .where((line) =>
+                line.contains('Starter') &&
+                line.contains('10') &&
+                line.contains('15') &&
+                line.contains('30'))
+            .toList();
+        expect(scheduling, hasLength(1), reason: code);
+        expect(body.replaceAll(scheduling.single, ''), isNot(contains(' 10 ')),
+            reason: code);
         expect(body, isNot(contains('10セット')), reason: code);
       }
     });

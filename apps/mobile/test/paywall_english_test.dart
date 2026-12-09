@@ -247,21 +247,22 @@ void _readable(WidgetTester tester, Finder text) {
 const _features = {
   'Basic': [
     'Free: 5 posts + 5 AI captions for 30 days after phone verification',
-    'Store link: up to 2 links',
+    'Store link: 2 links',
     'No scheduling',
   ],
   'Starter': [
-    '120 post credits/month',
-    'Store link: up to 7 links',
-    'Schedule up to 14 days ahead',
-    'AI captions: 50 credits/month',
+    '120 post credits a month',
+    '50 AI caption credits a month',
+    'Schedule up to 10 days ahead',
+    'Store link: 7 links',
+    'Store link themes: 3D, Cartoon and Premium',
   ],
   'Pro': [
-    '250 post credits/month',
-    'Store link: up to 20 links',
-    'Includes Starter features',
-    'Schedule up to 30 days ahead',
-    'AI captions: 120 credits/month',
+    '250 post credits a month',
+    '120 AI caption credits a month',
+    'Schedule up to 15 days ahead',
+    'Store link: 20 links',
+    'Everything in Starter',
   ],
 };
 
@@ -277,8 +278,8 @@ void main() {
       await tester.pumpWidget(fixture.app());
       await tester.pumpAndSettle();
       final message = language == 'th'
-          ? '1 เครดิตโพสต์ = โพสต์ 1 ช่องทาง เช่น โพสต์คลิปเดียวลง 3 ช่องทางใช้ 3 เครดิต'
-          : '1 post credit = 1 post to 1 channel. One video to 3 channels uses 3 credits.';
+          ? '1 เครดิตโพสต์ = 1 คลิปลง 1 ช่องทาง เช่น คลิปเดียวลง 3 ช่องทางใช้ 3 เครดิต'
+          : '1 post credit = 1 clip to 1 channel. One clip to 3 channels uses 3 credits.';
       expect(_key('paywall-unit-explainer'), findsOneWidget);
       expect(find.text(message), findsOneWidget);
       // Credit packs are retired from sale: no category switch, no pack.
@@ -783,8 +784,8 @@ void main() {
         await tester.pumpWidget(fixture.app());
         await tester.pumpAndSettle();
         final explanation = language == 'th'
-            ? '1 เครดิตโพสต์ = โพสต์ 1 ช่องทาง เช่น โพสต์คลิปเดียวลง 3 ช่องทางใช้ 3 เครดิต'
-            : '1 post credit = 1 post to 1 channel. One video to 3 channels uses 3 credits.';
+            ? '1 เครดิตโพสต์ = 1 คลิปลง 1 ช่องทาง เช่น คลิปเดียวลง 3 ช่องทางใช้ 3 เครดิต'
+            : '1 post credit = 1 clip to 1 channel. One clip to 3 channels uses 3 credits.';
         await _reveal(tester, _key('paywall-unit-explainer'));
         _readable(tester, find.text(explanation));
         for (final name in _features.keys) {

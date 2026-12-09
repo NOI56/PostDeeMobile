@@ -25,7 +25,7 @@ void main() {
     expect(getScheduleSubscriptionUnavailableMessage(languageCode: 'en'),
         'Could not verify your plan. Try again before scheduling.');
     expect(getSchedulePlanSummary(languageCode: 'en'),
-        'Starter: schedule up to 14 days ahead · Pro: 30 days');
+        'Starter: schedule up to 10 days ahead · Pro: 15 days · Business: 30 days');
     expect(getPublishingUnavailableActionMessage(languageCode: 'en'),
         'Posting is temporarily unavailable. Please try again later.');
     expect(getSchedulePaidPlanMessage(), schedulePaidPlanMessage);
@@ -35,10 +35,12 @@ void main() {
     expect(getPublishingUnavailableActionMessage(),
         publishingUnavailableActionMessage);
     expect(postScheduleLimitMessage('STARTER', languageCode: 'en'),
-        'You can schedule posts up to 14 days ahead. Choose another time.');
+        'You can schedule posts up to 10 days ahead. Choose another time.');
     expect(
         postScheduleLimitMessage('PRO', rescheduling: true, languageCode: 'en'),
-        'You can reschedule up to 30 days ahead. Choose another time.');
+        'You can reschedule up to 15 days ahead. Choose another time.');
+    expect(postScheduleLimitMessage('BUSINESS', languageCode: 'en'),
+        'You can schedule posts up to 30 days ahead. Choose another time.');
     expect(postScheduleLimitMessage('BASIC', languageCode: 'en'),
         getSchedulePaidPlanMessage(languageCode: 'en'));
   });
@@ -56,10 +58,10 @@ void main() {
         'You can reschedule up to 14 days ahead. Choose another time.');
     expect(
         postScheduleApiErrorMessage(
-            const ApiException('up to 99 days',
+            const ApiException('up to 999 days',
                 code: 'SCHEDULE_LIMIT_EXCEEDED'),
             languageCode: 'en'),
-        'Starter can schedule up to 14 days ahead, Pro and Business up to 30 days. Choose another time.');
+        'Starter can schedule up to 10 days ahead, Pro up to 15 days and Business up to 30 days. Choose another time.');
     expect(
         postScheduleApiErrorMessage(
             const ApiException('paid', code: 'PAID_PLAN_REQUIRED'),
@@ -82,7 +84,7 @@ void main() {
         isNull);
   });
 
-  for (final entry in {'STARTER': 14, 'PRO': 30, 'BUSINESS': 30}.entries) {
+  for (final entry in {'STARTER': 10, 'PRO': 15, 'BUSINESS': 30}.entries) {
     test('${entry.key} includes its exact scheduling boundary', () {
       final now = DateTime.utc(2026, 10, 8, 9);
       final boundary = now.add(Duration(days: entry.value));
@@ -142,12 +144,141 @@ void main() {
     expect(
         postScheduleApiErrorMessage(
             const ApiException('unexpected', code: 'SCHEDULE_LIMIT_EXCEEDED')),
-        'Starter ตั้งเวลาล่วงหน้าได้ 14 วัน · Pro และ Business 30 วัน กรุณาเลือกเวลาใหม่');
+        'Starter ตั้งเวลาล่วงหน้าได้ 10 วัน · Pro 15 วัน · Business 30 วัน กรุณาเลือกเวลาใหม่');
     expect(
         postScheduleApiErrorMessage(const ApiException('paid plan',
             statusCode: 402, code: 'PAID_PLAN_REQUIRED')),
         'การตั้งเวลาโพสต์ต้องใช้แพ็กเกจแบบชำระเงิน (Starter ขึ้นไป)');
     expect(
         postScheduleApiErrorMessage(const ApiException('unrelated')), isNull);
+  });
+
+  group('server schedule-ahead days (maxScheduleAheadDays)', () {
+    final now = DateTime.utc(2026, 12, 9, 9);
+
+    test('the local table is Starter 10, Pro 15, Business 30', () {
+      expect(postScheduleDaysByPlan, {'STARTER': 10, 'PRO': 15, 'BUSINESS': 30});
+      expect(postScheduleLimitForPlan('STARTER'), const Duration(days: 10));
+      expect(postScheduleLimitForPlan('PRO'), const Duration(days: 15));
+      expect(postScheduleLimitForPlan('BUSINESS'), const Duration(days: 30));
+    });
+
+    test('a server number replaces the table for a paid plan', () {
+      expect(postScheduleLimitForPlan('PRO', maxAheadDays: 20),
+          const Duration(days: 20));
+      expect(
+          isPostScheduleWithinLimit(
+              scheduledAt: now.add(const Duration(days: 20)),
+              now: now,
+              plan: 'PRO',
+              maxAheadDays: 20),
+          isTrue);
+      expect(
+          isPostScheduleWithinLimit(
+              scheduledAt: now.add(const Duration(days: 12)),
+              now: now,
+              plan: 'STARTER',
+              maxAheadDays: 11),
+          isFalse);
+      expect(
+          postScheduleLimitMessage('STARTER',
+              maxAheadDays: 11, languageCode: 'en'),
+          'You can schedule posts up to 11 days ahead. Choose another time.');
+    });
+
+    test('0 from the server means no scheduling, and Basic never schedules',
+        () {
+      expect(postScheduleLimitForPlan('STARTER', maxAheadDays: 0), isNull);
+      expect(postScheduleLimitForPlan('BASIC', maxAheadDays: 30), isNull);
+      expect(postScheduleLimitForPlan(null, maxAheadDays: 30), isNull);
+    });
+
+    test('an unreadable server number falls back to the table', () {
+      expect(postScheduleLimitForPlan('PRO', maxAheadDays: -1),
+          const Duration(days: 15));
+      expect(postScheduleLimitForPlan('PRO', maxAheadDays: 400),
+          const Duration(days: 15));
+    });
+
+    test('the subscription extension uses the server number when present',
+        () {
+      SubscriptionStatusResult status(String plan, Object? days) =>
+          SubscriptionStatusResult.fromJson({
+            'userId': 'user-1',
+            'plan': plan,
+            'status': 'ACTIVE',
+            'canSchedule': true,
+            'canUseAiCaptions': true,
+            'canUseAnalytics': false,
+            'maxScheduleAheadDays': days,
+          });
+      final starter = status('STARTER', 10);
+      expect(starter.maxScheduleAheadDays, 10);
+      expect(starter.scheduleAheadLimit, const Duration(days: 10));
+      expect(
+          starter.allowsScheduleAt(now.add(const Duration(days: 10)), now: now),
+          isTrue);
+      expect(
+          starter.allowsScheduleAt(now.add(const Duration(days: 11)), now: now),
+          isFalse);
+      final widened = status('STARTER', 12);
+      expect(widened.scheduleAheadLimit, const Duration(days: 12));
+      expect(widened.scheduleLimitMessage(languageCode: 'en'),
+          'You can schedule posts up to 12 days ahead. Choose another time.');
+      // Older servers send nothing: the table decides.
+      final older = status('PRO', null);
+      expect(older.maxScheduleAheadDays, isNull);
+      expect(older.scheduleAheadLimit, const Duration(days: 15));
+      expect(status('BASIC', 0).scheduleAheadLimit, isNull);
+    });
+
+    test('the subscription reads only whole numbers from 0 to 365', () {
+      for (final bad in <Object?>[-1, 1.5, '10', 366, true, null]) {
+        expect(readMaxScheduleAheadDays(bad), isNull, reason: '$bad');
+      }
+      for (final good in [0, 1, 15, 30, 365]) {
+        expect(readMaxScheduleAheadDays(good), good);
+      }
+    });
+
+    test('a SCHEDULE_LIMIT_EXCEEDED body number wins over the message', () {
+      expect(
+          postScheduleApiErrorMessage(
+              const ApiException('Posts can be scheduled up to 10 days in advance',
+                  code: 'SCHEDULE_LIMIT_EXCEEDED', maxScheduleAheadDays: 15),
+              plan: 'STARTER',
+              languageCode: 'en'),
+          'You can schedule posts up to 15 days ahead. Choose another time.');
+      expect(
+          postScheduleApiErrorMessage(
+              const ApiException('Posts can be scheduled up to 15 days in advance',
+                  code: 'SCHEDULE_LIMIT_EXCEEDED', maxScheduleAheadDays: 15)),
+          'ตั้งเวลาโพสต์ล่วงหน้าได้สูงสุด 15 วัน กรุณาเลือกเวลาใหม่');
+      expect(
+          postScheduleApiErrorMessage(
+              const ApiException('Posts can be scheduled up to 15 days in advance',
+                  code: 'SCHEDULE_LIMIT_EXCEEDED'),
+              rescheduling: true,
+              languageCode: 'en'),
+          'You can reschedule up to 15 days ahead. Choose another time.');
+      expect(
+          postScheduleApiErrorMessage(
+              const ApiException('Posts can be scheduled up to 0 days in advance',
+                  code: 'SCHEDULE_LIMIT_EXCEEDED', maxScheduleAheadDays: 0),
+              languageCode: 'en'),
+          getSchedulePaidPlanMessage(languageCode: 'en'));
+    });
+
+    test('a 15-day limit reads in every interface language', () {
+      const error = ApiException('Posts can be scheduled up to 15 days in advance',
+          code: 'SCHEDULE_LIMIT_EXCEEDED', maxScheduleAheadDays: 15);
+      for (final languageCode in ['vi', 'tl', 'ja', 'es', 'pt']) {
+        final message =
+            postScheduleApiErrorMessage(error, languageCode: languageCode)!;
+        expect(message, contains('15'), reason: languageCode);
+        expect(message, isNot(contains('You can schedule')),
+            reason: languageCode);
+      }
+    });
   });
 }

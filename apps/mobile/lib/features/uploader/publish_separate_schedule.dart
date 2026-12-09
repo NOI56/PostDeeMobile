@@ -266,6 +266,7 @@ Future<PlatformScheduleSheetResult?> showPlatformScheduleSheet({
   required DateTime? scheduledAt,
   required DateTime Function() now,
   String? schedulePlan,
+  int? scheduleMaxAheadDays,
   bool? scheduleAvailable,
 }) {
   FocusManager.instance.primaryFocus?.unfocus();
@@ -280,6 +281,7 @@ Future<PlatformScheduleSheetResult?> showPlatformScheduleSheet({
       scheduledAt: scheduledAt,
       now: now,
       schedulePlan: schedulePlan,
+      scheduleMaxAheadDays: scheduleMaxAheadDays,
       scheduleAvailable: scheduleAvailable,
     ),
   );
@@ -291,6 +293,7 @@ class _PlatformScheduleSheet extends StatefulWidget {
     required this.scheduledAt,
     required this.now,
     required this.schedulePlan,
+    required this.scheduleMaxAheadDays,
     required this.scheduleAvailable,
   });
 
@@ -298,6 +301,7 @@ class _PlatformScheduleSheet extends StatefulWidget {
   final DateTime? scheduledAt;
   final DateTime Function() now;
   final String? schedulePlan;
+  final int? scheduleMaxAheadDays;
   final bool? scheduleAvailable;
 
   @override
@@ -342,8 +346,12 @@ class _PlatformScheduleSheetState extends State<_PlatformScheduleSheet> {
       return localizeReviewMessage(context, 'เวลาตั้งโพสต์ต้องเป็นเวลาในอนาคต');
     }
     if (!isPostScheduleWithinLimit(
-        scheduledAt: chosen, now: current, plan: widget.schedulePlan)) {
+        scheduledAt: chosen,
+        now: current,
+        plan: widget.schedulePlan,
+        maxAheadDays: widget.scheduleMaxAheadDays)) {
       return postScheduleLimitMessage(widget.schedulePlan,
+          maxAheadDays: widget.scheduleMaxAheadDays,
           languageCode: postDeeLanguageCode(context));
     }
     return null;
@@ -388,7 +396,11 @@ class _PlatformScheduleSheetState extends State<_PlatformScheduleSheet> {
     // Without a known plan the confirm rule still refuses; the picker only
     // needs a finite range here.
     final lastDate = addCalendarDays(
-        today, postScheduleLimitForPlan(widget.schedulePlan)?.inDays ?? 30);
+        today,
+        postScheduleLimitForPlan(widget.schedulePlan,
+                    maxAheadDays: widget.scheduleMaxAheadDays)
+                ?.inDays ??
+            30);
     final selected = _date ?? _dayFromToday(1);
     final picked = await showDatePicker(
       context: context,
@@ -437,6 +449,7 @@ class _PlatformScheduleSheetState extends State<_PlatformScheduleSheet> {
                   selectedTime: _time,
                   scheduled: scheduled,
                   schedulePlan: widget.schedulePlan,
+                  scheduleMaxAheadDays: widget.scheduleMaxAheadDays,
                   scheduleAvailable: widget.scheduleAvailable,
                   showTitle: false,
                   keyPrefix: _keyPrefix,

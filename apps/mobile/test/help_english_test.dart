@@ -38,7 +38,7 @@ const _englishAnswers = [
       'then expires, and nothing refills each month. Each phone number gets '
       'them only once. To keep posting, subscribe to a plan. Each channel uses '
       '1 post credit.'),
-  'Yes, on a paid plan: Starter up to 14 days ahead, Pro and Business up to 30 days. Basic cannot schedule.',
+  'Yes, on a paid plan: Starter up to 10 days ahead, Pro up to 15 days and Business up to 30 days. Basic cannot schedule.',
   ("PostDee deletes its copy of a post's video and cover about 7 days "
       'after the post finished. The video on the channels you posted '
       'to stays there. To post again, choose the video from your phone.'),
@@ -63,7 +63,7 @@ const _thaiAnswers = [
       'ใช้ได้ 30 วันนับจากวันที่รับ ที่เหลือจะหมดอายุและไม่เติมใหม่ทุกเดือน '
       'หนึ่งเบอร์รับได้ครั้งเดียว อยากโพสต์ต่อให้สมัครแพ็กเกจ '
       'ส่ง 1 ช่องทางใช้ 1 เครดิตโพสต์'),
-  'ได้ เมื่อใช้แพ็กเกจแบบชำระเงิน: Starter ตั้งล่วงหน้าได้ 14 วัน · Pro และ Business 30 วัน (Basic ตั้งเวลาไม่ได้)',
+  'ได้ เมื่อใช้แพ็กเกจแบบชำระเงิน: Starter ตั้งล่วงหน้าได้ 10 วัน · Pro 15 วัน · Business 30 วัน (Basic ตั้งเวลาไม่ได้)',
   ('PostDee ลบสำเนาคลิปและหน้าปกของโพสต์ประมาณ 7 วันหลังโพสต์เสร็จ '
       'คลิปบนช่องทางที่โพสต์แล้วยังอยู่ตามเดิม '
       'ถ้าต้องการโพสต์อีกครั้ง ให้เลือกคลิปจากเครื่องของคุณ'),

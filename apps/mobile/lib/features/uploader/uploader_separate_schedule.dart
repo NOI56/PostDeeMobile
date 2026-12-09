@@ -176,6 +176,7 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
       scheduledAt: _effectiveSchedulePlan.timeFor(platform),
       now: widget.now,
       schedulePlan: _scheduleSubscription?.plan,
+      scheduleMaxAheadDays: _scheduleSubscription?.maxScheduleAheadDays,
       scheduleAvailable: _postQuota?.canSchedule,
     );
     if (result == null || !stillCurrent()) return;
@@ -258,8 +259,7 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
         .where((part) => part.scheduledAt != null)
         .toList();
     if (scheduled.isEmpty) return null;
-    if (!subscription.canSchedule ||
-        postScheduleLimitForPlan(subscription.plan) == null) {
+    if (!subscription.canSchedule || subscription.scheduleAheadLimit == null) {
       return schedulePaidPlanMessage;
     }
     final now = widget.now();
@@ -267,9 +267,8 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
       if (!part.scheduledAt!.isAfter(now)) {
         return _separatePastTimeMessage(part.platform);
       }
-      if (!isPostScheduleWithinLimit(
-          scheduledAt: part.scheduledAt!, now: now, plan: subscription.plan)) {
-        return '${postScheduleLimitMessage(subscription.plan)} '
+      if (!subscription.allowsScheduleAt(part.scheduledAt!, now: now)) {
+        return '${subscription.scheduleLimitMessage()} '
             'หากเคยกดยืนยันแล้ว ให้ตรวจปฏิทินก่อนเริ่มโพสต์ใหม่';
       }
     }

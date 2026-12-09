@@ -102,6 +102,12 @@
 > original time after the policy change or a downgrade. No data migration or
 > R2 lifecycle/retention change is required by this package rule.
 
+> Scheduling update (2026-12-09, owner): Starter allows up to 10 days ahead,
+> Pro 15 days and Business 30 days. The same rules apply: accepted queue
+> entries keep their time and only new schedules and reschedules are checked.
+> The billing status now sends `maxScheduleAheadDays` and the error body of
+> `SCHEDULE_LIMIT_EXCEEDED` carries the same number.
+
 > Security rollout (2026-10-13): add authenticated purchase-readiness protocol 1
 > before a new RevenueCat SDK buy, preserving current pending-confirmation and
 > retry behavior. Keep owner-fenced legacy GET preparation during this additive

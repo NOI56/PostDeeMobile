@@ -62,11 +62,11 @@ describe('public legal pages', () => {
 
     const thaiTerms = await request(app).get('/terms').expect(200);
     expect(thaiTerms.text).toContain('วันที่มีผล: <strong>9 ธันวาคม 2026</strong>');
-    expect(thaiTerms.text).toContain('เวอร์ชัน: <strong>1.3</strong>');
+    expect(thaiTerms.text).toContain('เวอร์ชัน: <strong>1.4</strong>');
 
     const english = await request(app).get('/terms/en').expect(200);
     expect(english.text).toContain('Effective date: <strong>9 December 2026</strong>');
-    expect(english.text).toContain('Version: <strong>1.3</strong>');
+    expect(english.text).toContain('Version: <strong>1.4</strong>');
     expect(english.text).toContain('Khan Na Yao, Bangkok 10230, Thailand');
     expect(english.text).not.toMatch(/Draft 0\./);
     expect(english.text).toContain('<a href="/privacy/en">Privacy Policy</a>');
@@ -94,6 +94,17 @@ describe('public legal pages', () => {
     const english = await request(app).get('/privacy/en').expect(200);
     expect(english.text).toContain('automatic chat helper (Dee, called น้องดี in Thai)');
     expect(english.text).toContain('Version: <strong>1.2</strong>');
+  });
+
+  it('terms 1.4: scheduling ahead is 10 days on Starter, 15 on Pro and 30 on Business', async () => {
+    // Owner decision 2026-12-09 (14 and 30 days before).
+    const app = createApp();
+    const thai = await request(app).get('/terms').expect(200);
+    expect(thai.text).toContain('ไม่เกิน 10 วันสำหรับแพ็กเกจ Starter, 15 วันสำหรับ Pro หรือ 30 วันสำหรับ Business');
+    expect(thai.text).not.toContain('ไม่เกิน 14 วันสำหรับแพ็กเกจ Starter');
+    const english = await request(app).get('/terms/en').expect(200);
+    expect(english.text).toContain('no more than 10 days ahead for the Starter plan, 15 days ahead for Pro, or 30 days ahead for Business');
+    expect(english.text).not.toContain('no more than 14 days ahead');
   });
 
   it('terms 1.3: the in-app support chat is for paid plans and the free plan emails the team', async () => {

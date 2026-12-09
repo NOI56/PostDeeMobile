@@ -88,10 +88,12 @@ void main() {
     }
   });
   testWidgets(
-      'schedule policy translates only the exact 14 and 30 day messages',
+      'schedule policy translates only limits from 1 to 365 days',
       (tester) async {
     final context = await _context(tester, 'en');
-    for (final days in [14, 30]) {
+    // Starter 10, Pro 15, Business 30 (2026-12-09), or any whole number of
+    // days the server names in maxScheduleAheadDays (read as 0 to 365).
+    for (final days in [1, 10, 15, 30, 365]) {
       final base =
           'ตั้งเวลาโพสต์ล่วงหน้าได้สูงสุด $days วัน กรุณาเลือกเวลาใหม่';
       expect(localizeReviewMessage(context, base),
@@ -101,8 +103,12 @@ void main() {
               '$base หากเคยกดยืนยันแล้ว ให้ตรวจปฏิทินก่อนเริ่มโพสต์ใหม่'),
           'You can schedule posts up to $days days ahead. Choose another time. If you already confirmed, check Calendar before starting a new post.');
     }
-    const raw = 'ตั้งเวลาโพสต์ล่วงหน้าได้สูงสุด 90 วัน กรุณาเลือกเวลาใหม่';
-    expect(localizeReviewMessage(context, raw), raw);
+    for (final days in ['0', '366', '999', '1000', '010']) {
+      final raw = 'ตั้งเวลาโพสต์ล่วงหน้าได้สูงสุด $days วัน กรุณาเลือกเวลาใหม่';
+      expect(localizeReviewMessage(context, raw), raw, reason: days);
+      final planLine = 'แพ็กเกจ Pro ตั้งเวลาล่วงหน้าได้สูงสุด $days วัน';
+      expect(localizeReviewMessage(context, planLine), planLine, reason: days);
+    }
     expect(
         localizeReviewMessage(
             context, 'การตั้งเวลาโพสต์ต้องใช้แพ็กเกจแบบชำระเงิน (Starter ขึ้นไป)'),
@@ -113,8 +119,16 @@ void main() {
         'Could not verify your plan. Try again before scheduling.');
     expect(
         localizeReviewMessage(context,
-            'Starter ตั้งเวลาล่วงหน้าได้ 14 วัน และ Pro 30 วัน กรุณาเลือกเวลาใหม่'),
-        'Starter allows scheduling up to 14 days ahead and Pro up to 30 days. Choose another time.');
+            'Starter ตั้งเวลาล่วงหน้าได้ 10 วัน · Pro 15 วัน · Business 30 วัน กรุณาเลือกเวลาใหม่'),
+        'Starter can schedule up to 10 days ahead, Pro up to 15 days and Business up to 30 days. Choose another time.');
+    expect(
+        localizeReviewMessage(
+            context, 'แพ็กเกจ Pro ตั้งเวลาล่วงหน้าได้สูงสุด 15 วัน'),
+        'Pro: schedule up to 15 days ahead');
+    expect(
+        localizeReviewMessage(context,
+            'ตั้งเวลาโพสต์ล่วงหน้าได้สูงสุด 15 วัน กรุณาเลือกเวลาใหม่'),
+        'You can schedule posts up to 15 days ahead. Choose another time.');
   });
   testWidgets(
       'phone verification explains free post units without changing Thai',

@@ -162,10 +162,10 @@ const catalogGapUiTranslations = <String, (String, String)>{
     'Para sa seguridad, kumpirmahin muli ang pagkakakilanlan mo. I-tap muli ang I-delete ang account at sundin ang mga hakbang.'
   ),
   // Launch polish, group C (2026-12-08).
-  'Store link: up to {count} links':
+  'Store link: {count} links':
       (
-    'Link cửa hàng: tối đa {count} liên kết',
-    'Store link: hanggang {count} link'
+    'Link cửa hàng: {count} liên kết',
+    'Store link: {count} link'
   ),
   'A lower plan starts when your paid period ends. Upgrades apply at once.':
       (
@@ -517,8 +517,8 @@ const catalogGapJapaneseTranslations = <String, String>{
   'Account deletion is not finished': 'アカウントの削除が完了していません',
   'For your safety, confirm your identity again. Tap Delete account again and follow the steps.':
       '安全のため、もう一度本人確認が必要です。「アカウントを削除」をもう一度タップして、手順に従ってください。',
-  'Store link: up to {count} links':
-      'ストアリンク：最大{count}件のリンク',
+  'Store link: {count} links':
+      'ストアリンク：{count}件のリンク',
   'A lower plan starts when your paid period ends. Upgrades apply at once.':
       '下位プランへの変更は、支払い済み期間の終了時に適用されます。アップグレードはすぐに適用されます。',
   'Each account holds one TikTok, one YouTube, one Instagram, one Facebook and one Threads channel.':
@@ -705,8 +705,8 @@ const catalogGapSpanishTranslations = <String, String>{
   'Account deletion is not finished': 'La eliminación de la cuenta no terminó',
   'For your safety, confirm your identity again. Tap Delete account again and follow the steps.':
       'Por tu seguridad, confirma tu identidad de nuevo. Toca Eliminar cuenta otra vez y sigue los pasos.',
-  'Store link: up to {count} links':
-      'Store link: hasta {count} enlaces',
+  'Store link: {count} links':
+      'Store link: {count} enlaces',
   'A lower plan starts when your paid period ends. Upgrades apply at once.':
       'El cambio a un plan inferior empieza cuando termina tu periodo pagado. Las mejoras se aplican de inmediato.',
   'Each account holds one TikTok, one YouTube, one Instagram, one Facebook and one Threads channel.':
@@ -891,8 +891,8 @@ const catalogGapPortugueseTranslations = <String, String>{
   'Account deletion is not finished': 'A exclusão da conta não terminou',
   'For your safety, confirm your identity again. Tap Delete account again and follow the steps.':
       'Para sua segurança, confirme sua identidade de novo. Toque em Excluir conta outra vez e siga as etapas.',
-  'Store link: up to {count} links':
-      'Store link: até {count} links',
+  'Store link: {count} links':
+      'Store link: {count} links',
   'A lower plan starts when your paid period ends. Upgrades apply at once.':
       'A troca para um plano inferior começa quando o período pago termina. Os upgrades valem na hora.',
   'Each account holds one TikTok, one YouTube, one Instagram, one Facebook and one Threads channel.':

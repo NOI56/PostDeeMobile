@@ -1,9 +1,9 @@
 # PostDee Terms of Service
 
-> This is an English translation of the Thai original, [ข้อกำหนดการใช้บริการ PostDee](./TERMS_OF_SERVICE.md), version 1.3. If the two versions differ, the Thai version prevails as described in section 16.
+> This is an English translation of the Thai original, [ข้อกำหนดการใช้บริการ PostDee](./TERMS_OF_SERVICE.md), version 1.4. If the two versions differ, the Thai version prevails as described in section 16.
 
 - Effective date: **9 December 2026**
-- Version: **1.3**
+- Version: **1.4**
 - Service provider (the contracting party): Engkarat Khanyai (Thai: อิงครัต ขันใหญ่), an individual
 - Address: 1/87 Khu Bon 18, Ram Inthra, Khan Na Yao, Bangkok 10230, Thailand (Thai: 1/87 คู้บอน 18 แขวงรามอินทรา เขตคันนายาว กรุงเทพมหานคร 10230)
 - Contact email: `postdee.support@gmail.com`
@@ -131,7 +131,7 @@ You must not:
 
 ## 11. Scheduling and availability
 
-The system accepts a time for creating or rescheduling a post only if it is in the future and no more than 14 days ahead for the Starter plan, or 30 days ahead for Pro and Business, counted from the current time in PostDee's systems. Posts already accepted into the queue keep their original time after the rules change or after you move to a lower plan, but setting or changing a time again is subject to what your current plan allows. If the time saved in a draft has already passed, you must choose a new time or choose to post immediately. You can use **Publish now** for your own posts that are still in the queue with a scheduled time. This is a separate command from changing the time.
+The system accepts a time for creating or rescheduling a post only if it is in the future and no more than 10 days ahead for the Starter plan, 15 days ahead for Pro, or 30 days ahead for Business, counted from the current time in PostDee's systems. Posts already accepted into the queue keep their original time after the rules change or after you move to a lower plan, but setting or changing a time again is subject to what your current plan allows. If the time saved in a draft has already passed, you must choose a new time or choose to post immediately. You can use **Publish now** for your own posts that are still in the queue with a scheduled time. This is a separate command from changing the time.
 
 Scheduled posts rely on PostDee's systems, the scheduling system, file storage, the external social connection and publishing provider, the network and the destination platforms, so they may be delayed or fail. You should check the status after the scheduled time, especially for posts with commercial impact or strict deadlines.
 
@@ -190,6 +190,7 @@ We may change these Terms when the service, providers or law change. Every publi
 
 Version history:
 
+- **Version 1.4 (effective 9 December 2026):** posts can be scheduled up to 10 days ahead on Starter (was 14), 15 days on Pro (was 30) and 30 days on Business (unchanged); posts already scheduled keep their time.
 - **Version 1.3 (effective 9 December 2026):** Sending messages in the in-app support chat is part of the paid plans; on the free plan, contact the team by email at `postdee.support@gmail.com`.
 - **Version 1.2 (effective 9 December 2026):** Business has 700 post credits per month instead of unlimited posts; buying more account sets is limited by plan (Pro 1 set, Business 5 sets; Starter and Basic cannot buy them).
 - **Version 1.1 (effective 8 December 2026):** you can now delete your account yourself in the app, and request deletion at https://postdee.link/account-deletion; one contact address is used throughout; technical descriptions are rewritten in plain language without changing the parties' rights and duties; the Business plan is on sale; Threads is added to the supported platforms (paid plans).

@@ -24,8 +24,8 @@ const spanishAccountUiTranslations = <String, String>{
       'Preguntas frecuentes',
   'Can I schedule posts?':
       '¿Puedo programar publicaciones?',
-  'Yes, on a paid plan: Starter up to 14 days ahead, Pro and Business up to 30 days. Basic cannot schedule.':
-      'Sí, con un plan de pago: Starter con hasta 14 días de anticipación, Pro y Business con hasta 30 días. Basic no puede programar.',
+  'Yes, on a paid plan: Starter up to 10 days ahead, Pro up to 15 days and Business up to 30 days. Basic cannot schedule.':
+      'Sí, con un plan de pago: Starter con hasta 10 días de anticipación, Pro con hasta 15 días y Business con hasta 30 días. Basic no puede programar.',
   'Why can\'t I watch an older post\'s video in the app?':
       '¿Por qué no puedo ver el video de una publicación antigua en la app?',
   'PostDee deletes its copy of a post\'s video and cover about 7 days after the post finished. The video on the channels you posted to stays there. To post again, choose the video from your phone.':
@@ -474,14 +474,14 @@ const spanishAccountUiTranslations = <String, String>{
       'Para programar necesitas un plan de pago (Starter o superior).',
   'Could not verify your plan. Try again before scheduling.':
       'No se pudo verificar tu plan. Intenta de nuevo antes de programar.',
-  'Starter: schedule up to 14 days ahead · Pro: 30 days':
-      'Starter: programa con hasta 14 días de anticipación · Pro: 30 días',
+  'Starter: schedule up to 10 days ahead · Pro: 15 days · Business: 30 days':
+      'Starter: programa con hasta 10 días de anticipación · Pro: 15 días · Business: 30 días',
   'You can reschedule up to {days} days ahead. Choose another time.':
       'Puedes reprogramar con hasta {days} días de anticipación. Elige otro horario.',
   'The rescheduled time must be in the future.':
       'El nuevo horario debe estar en el futuro.',
-  'Starter can schedule up to 14 days ahead, Pro and Business up to 30 days. Choose another time.':
-      'Starter puede programar con hasta 14 días de anticipación; Pro y Business, con hasta 30 días. Elige otro horario.',
+  'Starter can schedule up to 10 days ahead, Pro up to 15 days and Business up to 30 days. Choose another time.':
+      'Starter puede programar con hasta 10 días de anticipación; Pro, con hasta 15 días, y Business, con hasta 30 días. Elige otro horario.',
   'Display mode':
       'Modo de pantalla',
   'Light':
@@ -1028,34 +1028,32 @@ const spanishAccountUiTranslations = <String, String>{
       'Volver a verificar la compra del paquete de créditos',
   'Purchase canceled':
       'Compra cancelada',
-  'Includes Starter features':
-      'Incluye las funciones de Starter',
-  'Includes Pro features':
-      'Incluye las funciones de Pro',
+  'Everything in Starter':
+      'Todo lo de Starter',
+  'Everything in Pro':
+      'Todo lo de Pro',
   'Store link page: up to {count} links':
       'Página de Store link: hasta {count} enlaces',
-  '{count} post credits/month':
-      '{count} créditos de publicación/mes',
+  '{count} post credits a month':
+      '{count} créditos de publicación al mes',
   'Buy up to {count} more accounts':
       'Compra hasta {count} cuentas más',
   'Buy up to 1 more account':
       'Compra hasta 1 cuenta más',
   'Cannot buy more accounts':
       'No permite comprar más cuentas',
-  'AI captions: {count} credits/month':
-      'Descripciones con IA: {count} créditos/mes',
+  '{count} AI caption credits a month':
+      '{count} créditos de descripciones con IA al mes',
   'Schedule up to {days} days ahead':
       'Programa hasta con {days} días de anticipación',
-  'Schedule up to 14 days ahead':
-      'Programa hasta con 14 días de anticipación',
   'Posts to every channel, including {platforms}':
       'Publica en todos los canales, incluyendo {platforms}',
   'Post stats: views, likes, comments and shares':
       'Estadísticas de publicaciones: vistas, me gusta, comentarios y compartidos',
   'Store link themes: 3D, Cartoon and Premium':
       'Temas de Store link: 3D, Caricatura y Premium',
-  '1 post credit = 1 post to 1 channel. One video to 3 channels uses 3 credits.':
-      '1 crédito de publicación = 1 publicación en 1 canal. Un video en 3 canales usa 3 créditos.',
+  '1 post credit = 1 clip to 1 channel. One clip to 3 channels uses 3 credits.':
+      '1 crédito de publicación = 1 clip en 1 canal. Un clip en 3 canales usa 3 créditos.',
   'Choose account':
       'Elegir cuenta',
   'Change':

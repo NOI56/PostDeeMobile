@@ -142,6 +142,10 @@ Finder _key(String key) => find.byKey(ValueKey(key));
 
 Future<void> _tapVisible(WidgetTester tester, Finder action) async {
   if (action.evaluate().isEmpty) {
+    // The action may sit above the current position: search from the top.
+    await _top(tester);
+  }
+  if (action.evaluate().isEmpty) {
     await tester.scrollUntilVisible(action, 300,
         scrollable: find.byType(Scrollable).last);
   }

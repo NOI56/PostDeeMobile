@@ -981,7 +981,7 @@ class _CalendarScreenState extends State<CalendarScreen>
     try {
       final subscription = await _loadScheduleSubscription();
       if (!mounted || !_loadStillOwned(generation, ownerUserId)) return;
-      final limit = postScheduleLimitForPlan(subscription.plan);
+      final limit = subscription.scheduleAheadLimit;
       if (!subscription.canSchedule || limit == null) {
         _showScheduleMessage(
             getSchedulePaidPlanMessage(languageCode: _languageCode),
@@ -1053,8 +1053,7 @@ class _CalendarScreenState extends State<CalendarScreen>
         DateTime(date.year, date.month, date.day, time.hour, time.minute);
     final subscription = await _loadScheduleSubscription();
     if (!mounted || !_loadStillOwned(generation, ownerUserId)) return;
-    if (!subscription.canSchedule ||
-        postScheduleLimitForPlan(subscription.plan) == null) {
+    if (!subscription.canSchedule || subscription.scheduleAheadLimit == null) {
       _showScheduleMessage(
           getSchedulePaidPlanMessage(languageCode: _languageCode),
           tone: PostDeeToastTone.info);
@@ -1078,14 +1077,10 @@ class _CalendarScreenState extends State<CalendarScreen>
       return;
     }
 
-    if (!isPostScheduleWithinLimit(
-      scheduledAt: next,
-      now: validationNow,
-      plan: subscription.plan,
-    )) {
+    if (!subscription.allowsScheduleAt(next, now: validationNow)) {
       ScaffoldMessenger.of(context).showSnackBar(
         postDeeToast(
-            Text(postScheduleLimitMessage(subscription.plan,
+            Text(subscription.scheduleLimitMessage(
                 rescheduling: true, languageCode: _languageCode)),
             tone: PostDeeToastTone.info),
       );

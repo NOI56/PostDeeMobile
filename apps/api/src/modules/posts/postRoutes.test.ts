@@ -1210,7 +1210,8 @@ describe('post routes', () => {
     expect(publishQueue.remove).toHaveBeenCalledWith(post.id);
   });
 
-  it.each([['STARTER', 14], ['PRO', 30], ['BUSINESS', 30]] as const)(
+  // Starter 10, Pro 15, Business 30 days ahead (2026-12-09; 14, 30, 30 before).
+  it.each([['STARTER', 10], ['PRO', 15], ['BUSINESS', 30]] as const)(
     'enforces the %s rolling %i-day window for create and reschedule', async (plan, days) => {
     const now = new Date('2026-06-01T14:37:12.345Z');
     const { app, userId, store, queue, reschedule, ensureUser } = createPlanScheduleApp(plan, () => now);
@@ -1241,7 +1242,8 @@ describe('post routes', () => {
       .expect({
         status: 'error',
         code: 'SCHEDULE_LIMIT_EXCEEDED',
-        message: `Posts can be scheduled up to ${days} days in advance`
+        message: `Posts can be scheduled up to ${days} days in advance`,
+        maxScheduleAheadDays: days
       });
 
     await request(app)
@@ -1257,7 +1259,8 @@ describe('post routes', () => {
       .expect({
         status: 'error',
         code: 'SCHEDULE_LIMIT_EXCEEDED',
-        message: `Posts can be scheduled up to ${days} days in advance`
+        message: `Posts can be scheduled up to ${days} days in advance`,
+        maxScheduleAheadDays: days
       });
     expect((await store.list({ userId }))[0].scheduledAt).toBe(boundary);
     expect(await queue.list({ userId })).toEqual(jobsBeforeRejection);
@@ -1266,16 +1269,16 @@ describe('post routes', () => {
     expect(await store.countMonthlyPostUnits({ userId, now: now.toISOString() })).toBe(1);
   });
 
-  it('normalizes timezone offsets at the Starter fourteen-day boundary', async () => {
+  it('normalizes timezone offsets at the Starter ten-day boundary', async () => {
     const { app, userId } = createPlanScheduleApp('STARTER', () => new Date('2026-06-01T14:37:12.345Z'));
     const accepted = await request(app).post('/posts').send({
       caption: 'Offset boundary', platforms: ['TIKTOK'],
       videoS3Key: ownedUploadKey(userId, 'offset-boundary.mp4'),
-      scheduledAt: '2026-06-15T21:37:12.345+07:00'
+      scheduledAt: '2026-06-11T21:37:12.345+07:00'
     }).expect(201);
-    expect(accepted.body.post.scheduledAt).toBe('2026-06-15T14:37:12.345Z');
+    expect(accepted.body.post.scheduledAt).toBe('2026-06-11T14:37:12.345Z');
     await request(app).patch(`/posts/${accepted.body.post.id}`).send({
-      scheduledAt: '2026-06-15T21:37:12.346+07:00'
+      scheduledAt: '2026-06-11T21:37:12.346+07:00'
     }).expect(400).expect(({ body }) => {
       expect(body.code).toBe('SCHEDULE_LIMIT_EXCEEDED');
     });
@@ -1297,7 +1300,7 @@ describe('post routes', () => {
     const pending = request(app).post('/posts').send({
       caption: 'Plan changes during account lookup', platforms: ['TIKTOK'],
       videoS3Key: ownedUploadKey(userId, 'plan-race.mp4'),
-      scheduledAt: '2026-06-26T00:00:00.000Z'
+      scheduledAt: '2026-06-13T00:00:00.000Z'
     }).then((response) => response);
     await lookupStarted;
     getPlan.mockResolvedValue(plan);
@@ -1306,7 +1309,8 @@ describe('post routes', () => {
     expect(response.status).toBe(plan === 'BASIC' ? 402 : 400);
     expect(response.body.code).toBe(plan === 'BASIC' ? 'PAID_PLAN_REQUIRED' : 'SCHEDULE_LIMIT_EXCEEDED');
     if (plan === 'STARTER') {
-      expect(response.body.message).toBe('Posts can be scheduled up to 14 days in advance');
+      expect(response.body.message).toBe('Posts can be scheduled up to 10 days in advance');
+      expect(response.body.maxScheduleAheadDays).toBe(10);
     }
     expect(ensureUser).not.toHaveBeenCalled();
     expect(await store.list({ userId })).toEqual([]);
@@ -1328,7 +1332,7 @@ describe('post routes', () => {
     const { app, userId, store, queue, getPlan } = createPlanScheduleApp('PRO', futureNow, { resolvePlatformTarget });
     const body = { clientRequestId: 'concurrent-accepted-window', caption: 'Concurrent accepted intent',
       platforms: ['TIKTOK'], videoS3Key: ownedUploadKey(userId, 'concurrent-window.mp4'),
-      scheduledAt: '2026-06-26T00:00:00.000Z' };
+      scheduledAt: '2026-06-13T00:00:00.000Z' };
     const pending = request(app).post('/posts').send(body).then((response) => response);
     await lookupStarted;
     const accepted = await request(app).post('/posts').send(body).expect(201);
@@ -1357,19 +1361,19 @@ describe('post routes', () => {
   });
 
   it.each(['STARTER', 'BASIC'] as const)(
-    'replays an accepted twenty-day schedule after changing to %s without new quota', async (plan) => {
+    'replays an accepted twelve-day schedule after changing to %s without new quota', async (plan) => {
     let currentNow = futureNow();
     const { app, userId, store, queue, getPlan, ensureUser } = createPlanScheduleApp('PRO', () => currentNow);
     const body = {
       clientRequestId: 'accepted-before-plan-change', caption: 'Accepted schedule',
       videoS3Key: ownedUploadKey(userId, 'accepted.mp4'), platforms: ['TIKTOK'],
-      scheduledAt: '2026-06-21T00:00:00.000Z'
+      scheduledAt: '2026-06-13T00:00:00.000Z'
     };
     const accepted = await request(app).post('/posts').send(body).expect(201);
     await queue.remove(accepted.body.post.id);
     getPlan.mockResolvedValue(plan).mockClear();
     ensureUser.mockClear();
-    currentNow = new Date('2026-06-22T00:00:00.000Z');
+    currentNow = new Date('2026-06-14T00:00:00.000Z');
     const replayed = await request(app).post('/posts').send(body).expect(200);
     expect(replayed.body.idempotentReplay).toBe(true);
     expect(replayed.body.post.id).toBe(accepted.body.post.id);
@@ -1388,7 +1392,7 @@ describe('post routes', () => {
     const accepted = await request(app).post('/posts').send({
       caption: 'Accepted before expiry', platforms: ['TIKTOK'],
       videoS3Key: ownedUploadKey(userId, 'before-expiry.mp4'),
-      scheduledAt: '2026-06-21T00:00:00.000Z'
+      scheduledAt: '2026-06-13T00:00:00.000Z'
     }).expect(201);
     getPlan.mockRestore();
     await subscriptionStore.activatePlan({ id: userId, provider: 'mock' }, 'PRO', {
@@ -1404,12 +1408,12 @@ describe('post routes', () => {
     expect(reschedule).not.toHaveBeenCalled();
     expect(await queue.list({ userId })).toEqual(jobsBeforeRejection);
     const list = await request(app).get('/posts?scheduled=true').expect(200);
-    expect(list.body.posts[0].scheduledAt).toBe('2026-06-21T00:00:00.000Z');
+    expect(list.body.posts[0].scheduledAt).toBe('2026-06-13T00:00:00.000Z');
     const scheduler = createPublishScheduler({ postStore: store, platformPublishStore,
       now: () => currentNow.toISOString() });
     await scheduler.runOnce();
     expect((await store.list({ userId }))[0].status).toBe('QUEUED');
-    currentNow = new Date('2026-06-21T00:00:00.000Z');
+    currentNow = new Date('2026-06-13T00:00:00.000Z');
     await scheduler.runOnce();
     expect((await store.list({ userId }))[0].status).toBe('PUBLISHED');
   });
@@ -1447,7 +1451,7 @@ describe('post routes', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     reschedule.mockRejectedValueOnce(new Error('Queue unavailable'));
     try {
-      await request(app).patch(`/posts/${post.id}`).send({ scheduledAt: '2026-06-15T00:00:00.000Z' }).expect(503);
+      await request(app).patch(`/posts/${post.id}`).send({ scheduledAt: '2026-06-08T00:00:00.000Z' }).expect(503);
       expect(post.scheduledAt).toBe('2026-06-21T00:00:00.000Z');
       expect(await queue.list({ userId })).toEqual(jobsBeforeRejection);
     } finally {
@@ -1526,7 +1530,7 @@ describe('post routes', () => {
   });
 
   it('accepts timezone offsets and valid leap dates, then normalizes them to UTC', async () => {
-    const app = createApp({ now: () => new Date('2028-02-01T00:00:00.000Z') });
+    const app = createApp({ now: () => new Date('2028-02-20T00:00:00.000Z') });
 
     const createResponse = await request(app)
       .post('/posts')

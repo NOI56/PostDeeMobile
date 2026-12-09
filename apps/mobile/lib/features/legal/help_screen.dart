@@ -56,10 +56,10 @@ class HelpContent {
     HelpQuestion(
       question: SupportText('ตั้งเวลาโพสต์ได้ไหม?', 'Can I schedule posts?'),
       answer: SupportText(
-        'ได้ เมื่อใช้แพ็กเกจแบบชำระเงิน: Starter ตั้งล่วงหน้าได้ 14 วัน · '
-            'Pro และ Business 30 วัน (Basic ตั้งเวลาไม่ได้)',
-        'Yes, on a paid plan: Starter up to 14 days ahead, Pro and Business '
-            'up to 30 days. Basic cannot schedule.',
+        'ได้ เมื่อใช้แพ็กเกจแบบชำระเงิน: Starter ตั้งล่วงหน้าได้ 10 วัน · '
+            'Pro 15 วัน · Business 30 วัน (Basic ตั้งเวลาไม่ได้)',
+        'Yes, on a paid plan: Starter up to 10 days ahead, Pro up to 15 days '
+            'and Business up to 30 days. Basic cannot schedule.',
       ),
     ),
     // Matches the 7-day file deletion in the in-app privacy summary.

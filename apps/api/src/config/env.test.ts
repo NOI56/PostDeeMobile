@@ -265,6 +265,8 @@ describe('readServerConfig', () => {
       openAiCaptionModel: 'gpt-4o-mini',
       supportBotProvider: 'off',
       openAiSupportBotModel: 'gpt-4o-mini',
+      geminiSupportBotModel: 'gemini-3.5-flash-lite',
+      geminiSupportBotFallbackModel: 'gemini-3.1-flash-lite',
       geminiCaptionModel: 'gemini-2.5-flash-lite',
       geminiCaptionSmartModel: 'gemini-3.5-flash-lite',
       geminiCaptionFallbackModel: 'gemini-3.1-flash-lite',
@@ -656,8 +658,24 @@ describe('readServerConfig', () => {
       openAiSupportBotModel: 'gpt-4o-mini'
     });
     expect(() => readServerConfig({ SUPPORT_BOT_PROVIDER: 'gpt' })).toThrow(
-      'SUPPORT_BOT_PROVIDER must be off, mock, or openai'
+      'SUPPORT_BOT_PROVIDER must be off, mock, openai, or gemini'
     );
+    expect(() => readServerConfig({ SUPPORT_BOT_PROVIDER: 'gemini' })).toThrow(
+      'GEMINI_API_KEY is required when SUPPORT_BOT_PROVIDER=gemini'
+    );
+    expect(readServerConfig({ SUPPORT_BOT_PROVIDER: 'gemini', GEMINI_API_KEY: 'gemini-test' })).toMatchObject({
+      supportBotProvider: 'gemini',
+      geminiSupportBotModel: 'gemini-3.5-flash-lite',
+      geminiSupportBotFallbackModel: 'gemini-3.1-flash-lite'
+    });
+    expect(readServerConfig({
+      SUPPORT_BOT_PROVIDER: 'gemini', GEMINI_API_KEY: 'gemini-test',
+      GEMINI_SUPPORT_BOT_MODEL: 'gemini-3.6-flash', GEMINI_SUPPORT_BOT_FALLBACK_MODEL: 'none'
+    })).toMatchObject({ geminiSupportBotModel: 'gemini-3.6-flash', geminiSupportBotFallbackModel: undefined });
+    // A backup that is the main model would only repeat the same failure.
+    expect(readServerConfig({
+      SUPPORT_BOT_PROVIDER: 'gemini', GEMINI_API_KEY: 'gemini-test', GEMINI_SUPPORT_BOT_MODEL: 'gemini-3.1-flash-lite'
+    }).geminiSupportBotFallbackModel).toBeUndefined();
     expect(() => readServerConfig({ SUPPORT_BOT_PROVIDER: 'openai' })).toThrow(
       'OPENAI_API_KEY is required when SUPPORT_BOT_PROVIDER=openai'
     );

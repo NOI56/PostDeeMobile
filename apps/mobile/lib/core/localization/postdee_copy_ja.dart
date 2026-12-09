@@ -716,6 +716,18 @@ const japaneseUiTranslations = <String, String>{
       'AIヘルパーが入力中…',
   'Talk to the team':
       'チームと話す',
+  'Chat with the team is part of the paid plans':
+      'チームとのチャットは有料プランでご利用いただけます',
+  'On the free plan, email the team at':
+      '無料プランの方は、こちらのメールでチームにお問い合わせください',
+  'Send an email':
+      'メールを送る',
+  'Copy email':
+      'メールアドレスをコピー',
+  'Email address copied':
+      'メールアドレスをコピーしました',
+  "Couldn't open an email app, so the address was copied.":
+      'メールアプリを開けなかったため、アドレスをコピーしました。',
   'Type a message':
       'メッセージを入力',
   'Send message':

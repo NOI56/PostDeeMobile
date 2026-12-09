@@ -92,7 +92,8 @@ describe('member support chat routes', () => {
     expect(read.body.messages.map((m: { sender: string }) => m.sender)).toEqual(['MEMBER', 'TEAM']);
     expect(JSON.stringify(read.body)).not.toContain('owner-uid');
     const other = await request(app).get('/support/chat').set('x-test-user', 'other').expect(200);
-    expect(other.body).toEqual({ status: 'ok', thread: null, bot: { available: false }, messages: [] });
+    expect(other.body).toEqual({ status: 'ok', thread: null, bot: { available: false },
+      access: { canSend: true, supportEmail: 'postdee.support@gmail.com' }, messages: [] });
   });
   it('rejects invalid input and reused ids with stable error codes', async () => {
     const { app } = setup();

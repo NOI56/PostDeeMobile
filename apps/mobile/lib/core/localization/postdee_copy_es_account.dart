@@ -688,6 +688,18 @@ const spanishAccountUiTranslations = <String, String>{
       'El asistente de IA está escribiendo…',
   'Talk to the team':
       'Hablar con el equipo',
+  'Chat with the team is part of the paid plans':
+      'El chat con el equipo está incluido en los planes de pago',
+  'On the free plan, email the team at':
+      'Con el plan gratuito, escribe al equipo a',
+  'Send an email':
+      'Enviar un correo',
+  'Copy email':
+      'Copiar correo',
+  'Email address copied':
+      'Dirección de correo copiada',
+  "Couldn't open an email app, so the address was copied.":
+      'No se pudo abrir una app de correo, así que se copió la dirección.',
   'Type a message':
       'Escribe un mensaje',
   'Send message':

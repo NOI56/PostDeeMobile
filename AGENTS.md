@@ -180,7 +180,7 @@ Current Stack:
 - PostgreSQL schema
 - Redis + BullMQ queue adapters
 - Mock, Cloudflare R2, and legacy S3 video storage adapters
-- Off/mock/OpenAI support-chat helper (Dot), off by default and switched on by an owner in the admin console
+- Off/mock/OpenAI/Gemini support-chat helper (Dot), off by default and switched on by an owner in the admin console (`SUPPORT_BOT_PROVIDER=gemini`, added 2026-12-09, reuses the caption key with `gemini-3.5-flash-lite` and a `gemini-3.1-flash-lite` backup)
 - Mock and Gemini caption adapters (Standard and Smart tiers with a hedged Gemini backup model), ElevenLabs transcription, and legacy OpenAI adapters; Groq is intentionally rejected by current runtime configuration
 - Mock/Firebase auth plus Firebase Admin push adapter
 - Memory/Prisma stores, PostPeer publisher, PostProxy connections and publishing (`src/modules/postProxy`, `SOCIAL_PUBLISHER=postproxy`, switched on for Staging through a Render Dashboard value on 2026-11-24 while `render.staging.yaml` still pins `disabled`, and on Production since 2026-12-01 with `render.yaml` pinning `postproxy`; free members post through PostPeer with `SOCIAL_FREE_PLAN_PUBLISHER=postpeer`, and both services share one PostProxy account without BYOK keys), and RevenueCat billing adapters
@@ -229,7 +229,9 @@ Current Stack:
 - Support chat with app-owned stickers, pictures (JPEG/PNG/WebP up to 1 MB,
   kept 30 days) and typing dots both ways (the Dot AI helper stays off until
   an owner enables it) and
-  service status notices
+  service status notices. Writing in the chat is for paid plans (owner
+  decision 2026-12-09); the free plan reads its chat and gets the team's
+  email address (`postdee.support@gmail.com`) instead of the message box
 - App interface in Thai, English, Vietnamese and Filipino/Tagalog with a saved language preference
 - One-time age confirmation after sign-in and before onboarding: a self-declaration (age of majority where the member lives, at least 18; no date of birth), kept per account on the device and recorded through `/account/age-confirmation`
 - App telemetry and error reporting (`lib/core/monitoring`): Firebase Analytics and Crashlytics run only when Firebase is on (`ENABLE_FIREBASE_AUTH=true` and Firebase initialized); Sentry is opt-in through a `SENTRY_DSN` build define and then takes over Dart error reporting while Crashlytics keeps native crashes. This is app telemetry, not the retired social post analytics

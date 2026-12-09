@@ -10,7 +10,7 @@ export type SupportBotProvider = {
 };
 type FetchImpl = typeof fetch;
 
-const isAnswer = (value: unknown): value is SupportBotAnswer => typeof value === 'object' && value !== null &&
+export const isSupportBotAnswer = (value: unknown): value is SupportBotAnswer => typeof value === 'object' && value !== null &&
   typeof (value as SupportBotAnswer).reply === 'string' && typeof (value as SupportBotAnswer).handoff === 'boolean';
 
 /**
@@ -39,7 +39,7 @@ export const createOpenAiSupportBotProvider = ({ apiKey, model, fetchImpl = fetc
     const payload = await response.json() as { choices?: { message?: { content?: string } }[] };
     const content = payload.choices?.[0]?.message?.content;
     const answer: unknown = content ? JSON.parse(content) : undefined;
-    if (!isAnswer(answer)) throw new Error('OpenAI support bot response was not a reply');
+    if (!isSupportBotAnswer(answer)) throw new Error('OpenAI support bot response was not a reply');
     return answer;
   }
 });

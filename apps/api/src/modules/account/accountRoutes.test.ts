@@ -306,8 +306,12 @@ describe('account routes', () => {
 
   it('removes the support chat conversation when the account is deleted', async () => {
     const app = createApp();
-    const send = (userId: string, id: string) => request(app).post('/support/chat/messages')
-      .set('x-postdee-user-id', userId).send({ id, body: 'ช่วยดูโพสต์ให้หน่อย' }).expect(201);
+    // The chat is for paid plans (2026-12-09).
+    const send = async (userId: string, id: string) => {
+      await request(app).post('/billing/mock-success').set('x-postdee-user-id', userId).send({ plan: 'STARTER' }).expect(200);
+      await request(app).post('/support/chat/messages')
+        .set('x-postdee-user-id', userId).send({ id, body: 'ช่วยดูโพสต์ให้หน่อย' }).expect(201);
+    };
     await send('chat-seller-to-delete', '7d1f9c3a-2b4e-4c8a-9f10-000000000101');
     await send('chat-seller-kept', '7d1f9c3a-2b4e-4c8a-9f10-000000000102');
 

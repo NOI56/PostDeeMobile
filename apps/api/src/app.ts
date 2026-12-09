@@ -319,6 +319,7 @@ import { registerLegalPageRoutes } from './modules/legal/legalPages.js';
 import { createMemorySupportChatStore, type SupportChatStore } from './modules/supportChat/supportChat.js';
 import { createPrismaSupportChatStore } from './modules/supportChat/prismaSupportChatStore.js';
 import { registerSupportChatRoutes } from './modules/supportChat/supportChatRoutes.js';
+import { createSupportChatAccess } from './modules/supportChat/supportChatAccess.js';
 import { createSupportImageFiles } from './modules/supportChat/supportImageFiles.js';
 import { createSupportImageRetentionSweeper } from './modules/supportChat/supportImageRetention.js';
 import { createSupportReplyNotifier } from './modules/notifications/supportReplyNotifier.js';
@@ -336,6 +337,7 @@ import {
 import {
   createMockSupportBotProvider, createOpenAiSupportBotProvider, type SupportBotProvider
 } from './modules/supportBot/supportBotProvider.js';
+import { createGeminiSupportBotProvider } from './modules/supportBot/geminiSupportBotProvider.js';
 import type { SupportBotContext } from './modules/supportBot/supportBotKnowledge.js';
 import { adminPublishFailure } from './modules/admin/adminPublishFailure.js';
 import { createSentrySignalSource, type SentrySignalSource } from './monitoring/sentrySignals.js';
@@ -1638,7 +1640,10 @@ export const createApp = (options: AppOptions = {}) => {
     options.supportBotProvider ??
     (config.supportBotProvider === 'openai'
       ? createOpenAiSupportBotProvider({ apiKey: config.openAiApiKey!, model: config.openAiSupportBotModel })
-      : config.supportBotProvider === 'mock' ? createMockSupportBotProvider() : undefined);
+      : config.supportBotProvider === 'gemini'
+        ? createGeminiSupportBotProvider({ apiKey: config.geminiApiKey!, model: config.geminiSupportBotModel,
+          fallbackModel: config.geminiSupportBotFallbackModel })
+        : config.supportBotProvider === 'mock' ? createMockSupportBotProvider() : undefined);
   const supportBotSettings = cacheSupportBotSettings(
     options.supportBotSettingsStore ??
       (prismaClient
@@ -1708,6 +1713,8 @@ export const createApp = (options: AppOptions = {}) => {
     // The app pings about every 4 seconds while the member types.
     typingRateLimit: createRateLimitMiddleware({ bucket: 'support-typing', windowMs: 60_000, maxRequests: 30 }),
     images: supportImageFiles,
+    // Paid plans only (owner, 2026-12-09); the free plan emails the team.
+    chatAccess: createSupportChatAccess(subscriptionStore),
     now: options.now,
     bot: {
       available: async () => Boolean(supportBotProvider) && (await supportBotSettings.read()).enabled,

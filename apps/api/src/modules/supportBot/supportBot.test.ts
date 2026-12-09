@@ -73,6 +73,13 @@ describe('Dot data protection', () => {
     expect(prompt).toContain('"memberPlan":"STARTER"');
     expect(prompt).toContain('"automaticSignals":[{"area":"การส่งโพสต์ไป TikTok"');
     expect(prompt).toContain('"teamAlreadyNotified":false');
+    // Owner 2026-12-09: sound like a person on the team, but never claim to be one.
+    expect(prompt).toContain('friendly, experienced member of the PostDee team');
+    expect(prompt).toContain('No headings, bold text, bullet lists or emoji');
+    expect(prompt).toContain('Never say or suggest that you are a person');
+    expect(prompt).toContain("Dot, PostDee's AI helper, and offer to pass the chat to the team");
+    expect(faq).toContain('support chat (Dot and the team) is part of Starter, Pro and Business');
+    expect(faq).toContain('free members contact the team by email at postdee.support@gmail.com');
     expect(prompt).not.toMatch(/sentry/i);
   });
   it('fits replies to the chat limit and turns an empty reply into a handoff', () => {

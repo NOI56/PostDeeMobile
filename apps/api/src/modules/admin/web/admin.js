@@ -9,7 +9,7 @@ const messages = { ADMIN_ACCESS_DENIED:'บัญชีนี้ยังไม�
   ACCOUNT_MEDIA_CLEANUP_UNAVAILABLE:'ระบบลบวิดีโอยังไม่พร้อม ยังไม่มีข้อมูลใดถูกลบ', ACCOUNT_SOCIAL_CLEANUP_UNAVAILABLE:'ระบบถอดการเชื่อมต่อโซเชียลยังไม่พร้อม ยังไม่มีข้อมูลใดถูกลบ', ACCOUNT_SOCIAL_CLEANUP_FAILED:'ถอดการเชื่อมต่อโซเชียลยังไม่ครบ ข้อมูลบัญชียังอยู่ ลองอีกครั้งด้วยคำขอเดิม', ACCOUNT_PUBLISH_CLEANUP_FAILED:'ยกเลิกโพสต์ที่รอส่งยังไม่ครบ ลองอีกครั้งด้วยคำขอเดิม',
   ACCOUNT_MEDIA_CLEANUP_FAILED:'ลบวิดีโอยังไม่ครบ ลองอีกครั้งด้วยคำขอเดิม', ACCOUNT_IDENTITY_DELETE_FAILED:'ลบข้อมูลแล้ว แต่ยังลบการเข้าสู่ระบบไม่สำเร็จ ลองอีกครั้งด้วยคำขอเดิม', ACCOUNT_UPLOAD_STATE_CLEANUP_FAILED:'ลบเกือบเสร็จแล้ว ลองอีกครั้งด้วยคำขอเดิม',
   ADMIN_INCIDENT_INVALID:'กรุณาใส่หัวข้อ 3–80 ตัวอักษร (บรรทัดเดียว) ข้อความถึงลูกค้า 3–500 ตัวอักษร และเลือกสถานะ ภาษาอังกฤษให้ใส่ทั้งหัวข้อและข้อความ หรือเว้นว่างทั้งคู่', ADMIN_INCIDENT_LIMIT:'มีประกาศที่ยังเปิดอยู่ครบ 5 เรื่องแล้ว ปิดเรื่องที่แก้แล้วก่อนสร้างใหม่', ADMIN_INCIDENT_CHANGED:'ประกาศนี้ถูกแก้ไขโดยผู้ดูแลคนอื่นแล้ว ปิดหน้าต่างแล้วโหลดข้อมูลล่าสุดก่อน', ADMIN_INCIDENT_RESOLVED:'ประกาศนี้ปิดแล้ว หากปัญหากลับมาให้สร้างประกาศใหม่', ADMIN_INCIDENT_NOT_FOUND:'ไม่พบประกาศนี้แล้ว', ADMIN_INCIDENT_UNAVAILABLE:'ยังยืนยันการบันทึกประกาศไม่ได้ กดบันทึกอีกครั้ง ระบบจะไม่สร้างประกาศซ้ำ',
-  ADMIN_SUPPORT_THREAD_NOT_FOUND:'ไม่พบแชทนี้แล้ว บัญชีอาจถูกลบ', ADMIN_SUPPORT_THREAD_CHANGED:'ลูกค้าส่งข้อความใหม่ระหว่างนั้น อ่านข้อความล่าสุดก่อนปิดเรื่อง', ADMIN_SUPPORT_UNAVAILABLE:'ยังส่งหรือโหลดแชทไม่ได้ กดส่งอีกครั้ง ระบบจะไม่ส่งซ้ำ', ADMIN_SUPPORT_MEMBER_DELETING:'บัญชีนี้กำลังถูกลบ ตอบแชทไม่ได้แล้ว', SUPPORT_MESSAGE_INVALID:'พิมพ์คำตอบ 1–1,000 ตัวอักษร', SUPPORT_MESSAGE_CONFLICT:'คำตอบนี้ถูกแก้หลังส่งไม่สำเร็จ กดส่งอีกครั้งเพื่อส่งเป็นข้อความใหม่', ADMIN_SUPPORT_BOT_UNCONFIGURED:'เซิร์ฟเวอร์ยังไม่ได้ตั้งค่า SUPPORT_BOT_PROVIDER และ OpenAI จึงเปิด Dot ไม่ได้' };
+  ADMIN_SUPPORT_THREAD_NOT_FOUND:'ไม่พบแชทนี้แล้ว บัญชีอาจถูกลบ', ADMIN_SUPPORT_THREAD_CHANGED:'ลูกค้าส่งข้อความใหม่ระหว่างนั้น อ่านข้อความล่าสุดก่อนปิดเรื่อง', ADMIN_SUPPORT_UNAVAILABLE:'ยังส่งหรือโหลดแชทไม่ได้ กดส่งอีกครั้ง ระบบจะไม่ส่งซ้ำ', ADMIN_SUPPORT_MEMBER_DELETING:'บัญชีนี้กำลังถูกลบ ตอบแชทไม่ได้แล้ว', SUPPORT_MESSAGE_INVALID:'พิมพ์คำตอบ 1–1,000 ตัวอักษร', SUPPORT_MESSAGE_CONFLICT:'คำตอบนี้ถูกแก้หลังส่งไม่สำเร็จ กดส่งอีกครั้งเพื่อส่งเป็นข้อความใหม่', ADMIN_SUPPORT_BOT_UNCONFIGURED:'เซิร์ฟเวอร์ยังไม่ได้ตั้งค่า SUPPORT_BOT_PROVIDER (gemini หรือ openai) จึงเปิด Dot ไม่ได้' };
 const incidentPlatforms = ['TIKTOK','YOUTUBE_SHORTS','INSTAGRAM_REELS','FACEBOOK_REELS','THREADS'];
 const platformsText = list => list?.length ? list.map(translate).join(', ') : 'ทั้งแอป';
 const h = (tag, attributes = {}, ...children) => { const e = document.createElement(tag); for(const [k,v] of Object.entries(attributes)) {
@@ -215,7 +215,8 @@ function render() { if(!session)return renderLogin();const focusedSearch=documen
    content.append(h('section',{class:'bot-card','aria-label':'ผู้ช่วย AI Dot'},h('div',{},h('h2',{},`Dot ผู้ช่วย AI · ${bot.enabled?'เปิดอยู่':'ปิดอยู่'}`),
      h('p',{class:'notice'},!configured?'เซิร์ฟเวอร์นี้ยังไม่ได้ตั้งค่า SUPPORT_BOT_PROVIDER จึงยังเปิด Dot ไม่ได้'
        :bot.enabled?`Dot ตอบลูกค้าก่อนจากประกาศสถานะ คำถามที่พบบ่อย และผลโพสต์ล่าสุดของลูกค้า แล้วส่งต่อทีมงานเมื่อไม่แน่ใจ${bot.updatedAt?' · เปลี่ยนล่าสุด '+when(bot.updatedAt):''}`
-       :'เมื่อเปิด ข้อความแชทของลูกค้าจะถูกส่งให้ OpenAI ประมวลผล ตรวจว่านโยบายความเป็นส่วนตัวแจ้งเรื่องนี้แล้วก่อนเปิด')),
+       :`เมื่อเปิด ข้อความแชทของลูกค้าจะถูกส่งให้ ${botAiName(bot.provider)} ประมวลผล ตรวจว่านโยบายความเป็นส่วนตัวแจ้งเรื่องนี้แล้วก่อนเปิด`),
+     h('p',{class:'notice'},'แชทในแอปเปิดเฉพาะแพ็กเกจที่ชำระเงิน (Starter, Pro, Business รวมทดลองใช้) · สมาชิกแพ็กเกจฟรีอ่านแชทเดิมได้แต่ส่งข้อความใหม่ไม่ได้ แอปให้ส่งอีเมลถึง postdee.support@gmail.com แทน')),
      session.role==='OWNER'&&configured?button(bot.enabled?'ปิด Dot':'เปิด Dot',toggleBotGlobal,bot.enabled?'danger':'primary',{disabled:busy}):null));}
  if(view==='support')content.append(h('div',{class:'filters'},fieldSelect('สถานะ',[['','ทั้งหมด'],...['WAITING_TEAM','WAITING_MEMBER','CLOSED'].map(id=>[id,translate(id)])],status,v=>{status=v;cursor=undefined;load();})),
    h('p',{class:'notice'},'ลูกค้าเห็นคำตอบในแชทของแอปและได้รับการแจ้งเตือน · ลูกค้าไม่เห็นว่าผู้ดูแลคนไหนตอบ · ห้ามขอรหัสผ่านหรือข้อมูลบัตรจากลูกค้า'));
@@ -477,8 +478,10 @@ async function submitStorePageTakedown(){ if(busy||csvBusy||session.role!=='OWNE
  const generation=epoch;busy=true;error='';success='';render();
  try{const r=await api('store-pages/unpublish',{slug,reason:why});if(generation!==epoch)return;takedownSlug='';takedownReason='';success=`ปิดหน้าร้าน /p/${r.page.slug} แล้ว · แจ้งผลผู้แจ้งทางอีเมล`;}
  catch(e){if(generation===epoch)error=e.message;}finally{if(generation===epoch){busy=false;render();}} }
+// Which AI Dot uses on this server; the console is internal, so the name is shown.
+function botAiName(provider){return provider==='gemini'?'Gemini (Google)':provider==='openai'?'OpenAI':'ผู้ให้บริการ AI';}
 async function toggleBotGlobal(){ if(busy||!page.bot||session.role!=='OWNER')return;const enable=!page.bot.enabled;
- if(enable&&!window.confirm('เปิด Dot ให้ตอบลูกค้าทุกคน?\n\nข้อความแชทของลูกค้าจะถูกส่งให้ OpenAI ประมวลผล (ไม่ส่งอีเมล เบอร์โทร หรือชื่อ) ตรวจว่านโยบายความเป็นส่วนตัวแจ้งเรื่องนี้แล้ว'))return;
+ if(enable&&!window.confirm(`เปิด Dot ให้ตอบลูกค้าทุกคน?\n\nข้อความแชทของลูกค้าจะถูกส่งให้ ${botAiName(page.bot.provider)} ประมวลผล (ไม่ส่งอีเมล เบอร์โทร หรือชื่อ) ตรวจว่านโยบายความเป็นส่วนตัวแจ้งเรื่องนี้แล้ว`))return;
  const generation=epoch;busy=true;error='';success='';render();
  try{const r=await api('support/bot-settings',{enabled:enable});if(generation!==epoch)return;page={...page,bot:r.bot};success=r.bot.enabled?'เปิด Dot แล้ว · Dot จะตอบข้อความใหม่ของลูกค้า':'ปิด Dot แล้ว · ข้อความใหม่จะรอทีมงานตอบ';}
  catch(e){if(generation===epoch)error=e.message;}finally{if(generation===epoch){busy=false;render();}} }

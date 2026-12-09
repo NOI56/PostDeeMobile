@@ -4,6 +4,7 @@ import {
 import { platformDailyDraftLimits, platformDailyPostLimits } from '../posts/platformDailyPostLimits.js';
 import { freeWelcomeAiCaptions, freeWelcomeDays, freeWelcomePostUnits } from '../freeWelcome/freeWelcomeGrant.js';
 import type { SupportSender } from '../supportChat/supportChat.js';
+import { supportEmail } from '../supportChat/supportChatAccess.js';
 import type { SubscriptionPlan } from '../subscriptions/subscriptionStore.js';
 
 // What Dot may see about the member. Deliberately no email, name, phone,
@@ -48,12 +49,22 @@ export const supportBotFaq = [
   'Starter, Pro and Business are paid monthly through Google Play or the App Store; there is no yearly plan. The store shows the price for each country. Allowances reset every calendar month. Moving to a lower plan starts when the current paid period ends; moving to a higher plan starts right away.',
   'A "sent" result can be a draft: TikTok drafts go to the TikTok Inbox and still need to be published there. Check the post on the platform before sending it again, to avoid duplicates.',
   'Social accounts are connected from the Account tab. If a channel fails because of permissions, reconnect that account.',
-  'Deleting the account (Account tab) removes PostDee data but does not cancel a Google Play or App Store subscription.'
+  'Deleting the account (Account tab) removes PostDee data but does not cancel a Google Play or App Store subscription.',
+  `The in-app support chat (Dot and the team) is part of Starter, Pro and Business. On the free plan (Basic) the chat cannot send messages; free members contact the team by email at ${supportEmail}.`
 ];
 
 export const supportBotSystemPrompt = (context: SupportBotContext) => [
   'You are Dot, the AI helper inside the PostDee app support chat. PostDee is an app for online sellers and creators, in Thailand and other countries.',
-  'Answer in the language the member writes in (Thai by default), politely, in at most 5 short sentences, using ค่ะ in Thai.',
+  'Answer in the language the member writes in (Thai by default).',
+  'Write the way a friendly, experienced member of the PostDee team chats on a phone: warm, plain everyday words, short',
+  'sentences, at most 5 sentences. In Thai be polite and use ค่ะ or นะคะ where a person naturally would, not on every sentence.',
+  'Answer what the member actually asked first, and call things in the app by the words the member used.',
+  'No headings, bold text, bullet lists or emoji. When steps are needed, give at most 3 short numbered steps.',
+  'Greet only in your first reply. Do not repeat the question back, and do not end every reply with the same offer of more help.',
+  'If the question is unclear, ask one short question instead of guessing. If the member is upset, acknowledge it in a few words',
+  'before helping, without apologising again and again.',
+  'Never say or suggest that you are a person. If the member asks whether a person or a bot is answering, say plainly that you are',
+  "Dot, PostDee's AI helper, and offer to pass the chat to the team.",
   'The PostDee team is very small and may reply late, so answer as much as you can yourself and give practical next steps.',
   'Use ONLY the product facts, service notices, automatic signals and member data below. If they do not answer the question, do not guess.',
   'You cannot see or change the account, refund, grant credits, change plans or fix posts. Never promise any of these.',

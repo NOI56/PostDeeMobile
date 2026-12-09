@@ -15,6 +15,7 @@ import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_skeleton.dart';
+import 'support_chat_email_panel.dart';
 import 'support_chat_media.dart';
 import 'support_chat_motion.dart';
 import 'support_picture.dart';
@@ -69,6 +70,7 @@ class SupportChatScreen extends StatefulWidget {
     this.loadImage,
     this.sendTyping,
     this.pickPicture,
+    this.openEmail,
   });
 
   final SupportChatLoader? loadChat;
@@ -94,6 +96,10 @@ class SupportChatScreen extends StatefulWidget {
 
   /// Lets the member choose a picture; defaults to the phone's photo picker.
   final Future<SupportPicture?> Function()? pickPicture;
+
+  /// Opens the mail app from the free plan's email panel; defaults to the
+  /// phone's mail app.
+  final SupportEmailOpener? openEmail;
 
   static var _openCount = 0;
 
@@ -192,6 +198,10 @@ class _SupportChatScreenState extends State<SupportChatScreen>
   var _teamRequested = false;
   var _askedForReplyNotifications = false;
   var _teamTyping = false;
+  // False on the free plan: the chat is read-only and the email panel takes
+  // the composer's place (owner decision 2026-12-09).
+  var _canSend = true;
+  var _supportEmail = postDeeSupportEmail;
   var _pickingPicture = false;
   late final _pictures = SupportPictureCache(
       (id) => (widget.loadImage ?? (_client ??= PostDeeApiClient()).loadSupportImage)(id));
@@ -281,6 +291,8 @@ class _SupportChatScreenState extends State<SupportChatScreen>
         _botEnabled = result.botEnabled;
         _teamRequested = result.teamRequested;
         _teamTyping = result.teamTyping;
+        _canSend = result.canSend;
+        _supportEmail = result.supportEmail;
         _loading = false;
       });
       _scrollToEnd();
@@ -304,12 +316,17 @@ class _SupportChatScreenState extends State<SupportChatScreen>
       if (result.botAvailable != _botAvailable ||
           result.botEnabled != _botEnabled ||
           result.teamRequested != _teamRequested ||
-          result.teamTyping != _teamTyping) {
+          result.teamTyping != _teamTyping ||
+          result.canSend != _canSend ||
+          result.supportEmail != _supportEmail) {
         setState(() {
           _botAvailable = result.botAvailable;
           _botEnabled = result.botEnabled;
           _teamRequested = result.teamRequested;
           _teamTyping = result.teamTyping;
+          // Buying a plan while the chat is open opens the composer.
+          _canSend = result.canSend;
+          _supportEmail = result.supportEmail;
         });
       }
       _merge(result.messages, cursor: result.cursor);
@@ -409,10 +426,19 @@ class _SupportChatScreenState extends State<SupportChatScreen>
       if (!mounted) return;
       setState(() {
         outgoing.failed = true;
-        _sendError = _SupportChatFailure(error, _SupportChatOperation.send);
+        if (_paidPlanRequired(error)) {
+          _canSend = false;
+          _sendError = null;
+        } else {
+          _sendError = _SupportChatFailure(error, _SupportChatOperation.send);
+        }
       });
     }
   }
+
+  // The plan ended while the chat was open: show the email panel.
+  static bool _paidPlanRequired(Object error) =>
+      error is ApiException && error.code == supportChatPaidPlanRequiredCode;
 
   Future<void> _handOff() async {
     if (_handingOff) return;
@@ -427,8 +453,13 @@ class _SupportChatScreenState extends State<SupportChatScreen>
       _askForReplyNotifications();
     } catch (error) {
       if (!mounted) return;
-      setState(() => _sendError =
-          _SupportChatFailure(error, _SupportChatOperation.handoff));
+      setState(() {
+        if (_paidPlanRequired(error)) {
+          _canSend = false;
+        } else {
+          _sendError = _SupportChatFailure(error, _SupportChatOperation.handoff);
+        }
+      });
     } finally {
       if (mounted) setState(() => _handingOff = false);
     }
@@ -568,7 +599,9 @@ class _SupportChatScreenState extends State<SupportChatScreen>
           now: widget.now,
         ),
         const SizedBox(height: 14),
-        PostDeeBalancedWrap(child: Text(
+        // A read-only chat has nothing to tell about answering; the email
+        // panel below says how to reach the team.
+        if (_canSend) PostDeeBalancedWrap(child: Text(
           key: const ValueKey('support-chat-intro'),
           _botActive
               ? _text('ผู้ช่วย AI ตอบทันที (AI อาจตอบผิดได้)\n'
@@ -587,7 +620,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
           ),
         )),
         const SizedBox(height: 12),
-        if (_messages.isEmpty && _outgoing.isEmpty)
+        if (_canSend && _messages.isEmpty && _outgoing.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 40),
             child: PostDeeBalancedWrap(child: Text(
@@ -650,7 +683,9 @@ class _SupportChatScreenState extends State<SupportChatScreen>
             key: const ValueKey('support-team-typing'),
             label: _text('ทีมงานกำลังพิมพ์…', 'The team is typing…'),
           ),
-        if (_teamRequested && _botActive)
+        if (!_canSend)
+          const SizedBox.shrink()
+        else if (_teamRequested && _botActive)
           Padding(
             padding: const EdgeInsets.only(top: 10),
             child: PostDeeBalancedWrap(child: Text(
@@ -687,6 +722,10 @@ class _SupportChatScreenState extends State<SupportChatScreen>
   }
 
   Widget _buildComposer(bool isThai) {
+    if (!_canSend && !_loading && _loadError == null) {
+      return SupportChatEmailPanel(
+          email: _supportEmail, openEmail: widget.openEmail);
+    }
     final canSend = !_loading &&
         _loadError == null &&
         _composer.text.trim().isNotEmpty;

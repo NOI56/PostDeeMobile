@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
+import 'package:postdee_mobile/features/support/support_chat_email_panel.dart';
 import 'package:postdee_mobile/features/support/support_chat_screen.dart';
 
 class _FakeChat {
@@ -18,6 +20,7 @@ class _FakeChat {
   var botEnabled = true;
   var teamRequests = 0;
   var teamRequested = false;
+  var canSend = true;
 
   SupportMessageResult message(String sender, String body, {String? id}) {
     final result = SupportMessageResult(
@@ -41,6 +44,7 @@ class _FakeChat {
       botAvailable: botAvailable,
       botEnabled: botEnabled,
       teamRequested: teamRequested,
+      canSend: canSend,
     );
   }
 
@@ -64,7 +68,8 @@ class _FakeChat {
 Widget _app(_FakeChat chat,
     {Duration poll = const Duration(seconds: 5),
     DateTime? now,
-    Locale locale = const Locale('th')}) {
+    Locale locale = const Locale('th'),
+    SupportEmailOpener? openEmail}) {
   var next = 0;
   return MaterialApp(
     theme: AppTheme.light,
@@ -84,6 +89,7 @@ Widget _app(_FakeChat chat,
       pollInterval: poll,
       newMessageId: () => 'client-${next++}',
       now: () => now ?? DateTime(2026, 10, 28, 15),
+      openEmail: openEmail,
     ),
   );
 }
@@ -257,6 +263,88 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('วันนี้ส่งข้อความครบจำนวนแล้ว รอทีมงานตอบกลับก่อน'),
         findsOneWidget);
+  });
+
+  testWidgets('the free plan reads the chat and emails the team instead of writing',
+      (tester) async {
+    final chat = _FakeChat()
+      ..canSend = false
+      ..botAvailable = true;
+    chat.message('TEAM', 'ตอบทางอีเมลแล้วนะคะ');
+    final opened = <Uri>[];
+    var opens = true;
+    final copied = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied.add((call.arguments as Map)['text'] as String);
+      }
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null));
+    await tester.pumpWidget(_app(chat, openEmail: (uri) async {
+      opened.add(uri);
+      return opens;
+    }));
+    await tester.pumpAndSettle();
+    // History and team replies stay readable.
+    expect(find.text('ตอบทางอีเมลแล้วนะคะ'), findsOneWidget);
+    expect(find.byKey(const ValueKey('support-chat-input')), findsNothing);
+    expect(find.byKey(const ValueKey('support-chat-intro')), findsNothing);
+    expect(find.byKey(const ValueKey('support-chat-handoff')), findsNothing);
+    expect(find.text('แชทกับทีมงานใช้ได้ในแพ็กเกจที่ชำระเงิน'), findsOneWidget);
+    expect(find.text('postdee.support@gmail.com'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('support-chat-email-send')));
+    await tester.pumpAndSettle();
+    expect(opened.single.toString(), 'mailto:postdee.support@gmail.com?subject=PostDee');
+    // No mail app: the address is copied instead.
+    opens = false;
+    await tester.tap(find.byKey(const ValueKey('support-chat-email-send')));
+    await tester.pumpAndSettle();
+    // The toast balances its line breaks, so match the words, not the spaces.
+    expect(find.byKey(const ValueKey('support-email-copied')), findsOneWidget);
+    expect(find.textContaining('เปิดแอปอีเมลไม่ได้'), findsOneWidget);
+    expect(copied, ['postdee.support@gmail.com']);
+    // Buying a plan while the chat is open brings the composer back.
+    chat.canSend = true;
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('support-chat-input')), findsOneWidget);
+    expect(find.byKey(const ValueKey('support-chat-email-panel')), findsNothing);
+  });
+
+  testWidgets('the email panel fits a small phone with English text at 3x',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 2220);
+    tester.view.devicePixelRatio = 3;
+    tester.platformDispatcher.textScaleFactorTestValue = 3;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final chat = _FakeChat()..canSend = false;
+    await tester.pumpWidget(_app(chat, locale: const Locale('en')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Chat with the team is part of the paid plans'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('support-chat-email-copy')));
+    expect(find.byKey(const ValueKey('support-chat-email-send')).hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('switches to the email panel when a send is refused for the plan',
+      (tester) async {
+    final chat = _FakeChat()
+      ..failSends = 1
+      ..sendError = const ApiException('paid only',
+          statusCode: 403, code: supportChatPaidPlanRequiredCode);
+    await tester.pumpWidget(_app(chat));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const ValueKey('support-chat-input')), 'ช่วยด้วย');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('support-chat-send')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('support-chat-email-panel')), findsOneWidget);
+    expect(find.byKey(const ValueKey('support-chat-send-error')), findsNothing);
   });
 
   testWidgets('offers a retry when the chat cannot load', (tester) async {

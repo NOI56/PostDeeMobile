@@ -1,5 +1,47 @@
 # PostDee Mobile
 
+## Review fixes: post again keeps its account, website credits and AI captions, unfinished drafts (2026-12-10)
+
+Branch `claude/fix-chatgpt-review-findings`. The owner had an outside review
+list five real-use problems; four were confirmed in the code and fixed. The
+fifth ("Leave without saving" after the quiet background save keeps the
+quietly saved text) is the launch audit B4 design and stays as it is (owner,
+2026-12-10).
+
+- **Post again goes to the earlier post's account set (phone and website).**
+  `PostAgainRequest` carries `PostSummaryResult.accountSet`, and the shell
+  opens the composer with `initialAccountSet` plus
+  `initialAccountSetRequired`. The set is kept like a saved draft's: while it
+  cannot post (removed, beyond the plan, locked) sending waits and the
+  account card asks the member to choose, instead of using the primary set.
+  The website composer gained the same rule (`_requiredAccountSet`): the
+  channel list is replaced by the "saved with this post, can no longer be
+  used" notice with "Choose account", and the failed channels come back on
+  the chosen account. Calendar's account stays a starting choice.
+- **Website: credits are read again before an upload.** The page reads the
+  plan after each accepted post and right before it uploads
+  (`_creditsStillAllowPost`), so "create another post" after the last credit
+  stops with "not enough post credits" instead of uploading the whole clip
+  first. A failed read still lets the server decide.
+- **Website: the paid AI caption stays reachable.** Typing while AI writes
+  keeps the seller's text and no longer throws the answer away; text written
+  before pressing AI is replaced only when chosen. The answer opens in the
+  phone's `CaptionOptionsPreviewSheet`, and "View saved AI results · No extra
+  credits" opens it again without another request, until another video or a
+  new post. All copy reuses existing translated strings.
+- **Drafts: a first save that never finished is deleted.** Reading drafts
+  deletes a `<id>.next` folder with no readable manifest when no complete
+  draft or backup exists (the app closed, or the phone ran out of space,
+  while the clip was copied in). A folder whose manifest parses stays (a
+  newer app may own it). A first save that fails in the app deletes its
+  folder and returns a moved clip part to the caller.
+- **Tests:** `uploader_post_again_account_set_test.dart`,
+  `web_composer_post_again_account_set_test.dart`,
+  `web_composer_post_credits_test.dart`, `web_composer_ai_result_test.dart`,
+  new cases in `postdee_shell_test.dart`, `post_again_request_test.dart` and
+  `publish_draft_store_test.dart`.
+- **Not checked on a phone or in a browser yet:** widget and file tests only.
+
 ## Plans in fourteen island countries without SMS (2026-12-10)
 
 Branch `claude/sale-only-countries`. Owner decision 2026-12-10: Google Play

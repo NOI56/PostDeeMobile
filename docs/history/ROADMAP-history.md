@@ -33,9 +33,9 @@ Ecuador, Nicaragua and Brazil.
   and English), the in-app summaries in seven languages and the generated
   API pages name the thirteen; no version change. Lawyer questions M1-M8
   were added to `docs/LEGAL_REVIEW_QUESTIONS.md`.
-- **Store and SMS settings (same day):** the Production Firebase SMS region
-  policy allows the 36 countries, and the `monthly` base plans of all twelve
-  Play subscriptions got prices there (plans Thai price + 50 baht, extra
+- **Store and SMS settings (2026-12-09 and 2026-12-10):** the Production
+  Firebase SMS region policy allows the 36 countries, and the `monthly` base
+  plans of all twelve Play subscriptions are on sale there with prices (plans Thai price + 50 baht, extra
   account sets Thai price + 20 baht, converted by Google). Draft `es-419`
   and `pt-BR` store listings are in `docs/PLAY_STORE_LISTING.md`.
 - **Waiting for the owner:** app build 2021 (the first store build with all

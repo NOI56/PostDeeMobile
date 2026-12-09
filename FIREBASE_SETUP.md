@@ -215,7 +215,7 @@ Current state:
   Thailand only), the UAE, Qatar, Kuwait and Sri Lanka were added on
   2026-11-29, Japan on 2026-12-03, the seven from Hong Kong to Belize on
   2026-12-03, Brunei and Timor-Leste were removed on 2026-12-04, and the
-  thirteen from Mexico to Brazil were added on 2026-12-09. Firebase
+  thirteen from Mexico to Brazil were added on 2026-12-10. Firebase
   names Myanmar "Myanmar (Burma)". Installed builds up to 2013 still list
   Brunei and Timor-Leste and not the seven; from those builds an SMS to Brunei
   or Timor-Leste is refused by the policy. Installed builds up to 2020 do not

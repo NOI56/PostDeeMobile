@@ -625,7 +625,7 @@ Remaining gaps:
 - The owner-only admin console uses Thai date formatting and Bangkok time.
 - The Production Firebase SMS region policy allows exactly the launch
   countries (`FIREBASE_SETUP.md`, Japan added 2026-12-03, the thirteen
-  Latin-American countries 2026-12-09), but no OTP has been sent to a newly
+  Latin-American countries 2026-12-10), but no OTP has been sent to a newly
   added country, Japan included.
 - The Privacy Policy and Terms drafts now state the owner's country,
   governing-law, regulator and minimum-age choices (2026-11-13, see "Launch

@@ -1,9 +1,9 @@
 # PostDee Privacy Policy
 
-> This is an English translation of the Thai original, [นโยบายความเป็นส่วนตัวของ PostDee](./PRIVACY_POLICY.md), version 1.2. If the two versions differ, the Thai version prevails as described in section 1.
+> This is an English translation of the Thai original, [นโยบายความเป็นส่วนตัวของ PostDee](./PRIVACY_POLICY.md), version 1.3. If the two versions differ, the Thai version prevails as described in section 1.
 
-- Effective date: **9 December 2026**
-- Version: **1.2**
+- Effective date: **10 December 2026**
+- Version: **1.3**
 - Data controller / provider: Engkarat Khanyai (Thai: อิงครัต ขันใหญ่), an individual
 - Address: 1/87 Khu Bon 18, Ram Inthra, Khan Na Yao, Bangkok 10230, Thailand (Thai: 1/87 คู้บอน 18 แขวงรามอินทรา เขตคันนายาว กรุงเทพมหานคร 10230)
 - Privacy email: `postdee.support@gmail.com`
@@ -198,6 +198,7 @@ We may change this policy when features, providers or laws change. Every publish
 
 Version history:
 
+- **Version 1.3 (effective 10 December 2026):** the service opens in 13 more countries in Latin America and 14 island countries and territories (section 11), without changing what data is collected, to whom it goes, or why.
 - **Version 1.2 (effective 9 December 2026):** the automatic chat helper is renamed from Dot to Dee (น้องดี in Thai), without changing what data is sent, to whom, or why.
 - **Version 1.1 (effective 8 December 2026):** you can now delete your account yourself in the app, and request deletion at https://postdee.link/account-deletion; one contact address is used throughout; technical descriptions are rewritten in plain language without changing what data is kept, how long it is kept or your rights; Threads is added to the platforms that receive posts (paid plans); Japanese is added to the app languages; the retention summary for videos and images now matches the details in section 8.
 - **Version 1.0 (effective 24 November 2026):** first published version.

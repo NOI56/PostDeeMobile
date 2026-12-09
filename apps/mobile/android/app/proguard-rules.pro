@@ -36,3 +36,10 @@
 -keepattributes *Annotation*
 -keepattributes Signature
 -keepattributes InnerClasses
+
+# RevenueCat Amazon Appstore module. build.gradle.kts ignores that module's
+# consumer rules because they end with a global -dontoptimize, which turned
+# R8 optimization off for the whole app. These are its other rules, from
+# purchases-store-amazon 10.9.1. Never add -dontoptimize here.
+-dontwarn com.amazon.**
+-keep class com.amazon.** {*;}

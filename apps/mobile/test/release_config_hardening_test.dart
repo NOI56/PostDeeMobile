@@ -76,6 +76,31 @@ void main() {
     );
   });
 
+  // RevenueCat's Amazon Appstore module ends its consumer keep rules with a
+  // global -dontoptimize, which turned R8 optimization off for the whole app
+  // (Play Console: DEX optimization 0% up to build 2019). The release build
+  // ignores that module's rules, repeats the others itself, and the store
+  // build helper refuses merged rules that contain -dontoptimize.
+  test('Android release keeps R8 code optimization on', () {
+    final gradle = File('android/app/build.gradle.kts').readAsStringSync();
+    expect(gradle,
+        contains('getDefaultProguardFile("proguard-android-optimize.txt")'));
+    expect(gradle,
+        contains('ignoreFrom("com.revenuecat.purchases:purchases-store-amazon")'));
+
+    final rules = File('android/app/proguard-rules.pro').readAsStringSync();
+    expect(rules, contains('-dontwarn com.amazon.**'));
+    expect(rules, contains('-keep class com.amazon.** {*;}'));
+    expect(RegExp(r'^\s*-dontoptimize', multiLine: true).hasMatch(rules),
+        isFalse);
+
+    final script = File('tool/postdee-production.ps1').readAsStringSync();
+    expect(script,
+        contains(r"'build\app\outputs\mapping\release\configuration.txt'"));
+    expect(script, contains(r"-Pattern '^\s*-dontoptimize\b'"));
+    expect(script, contains(r'exit $flutterExitCode'));
+  });
+
   // Without this define the release IPA keeps the cleartext localhost default
   // while Firebase sign-in is enabled.
   test('iOS release IPA targets the production HTTPS API', () {

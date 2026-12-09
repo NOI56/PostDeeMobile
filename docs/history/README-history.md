@@ -14,6 +14,40 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Android release code optimization back on (2026-12-09, for build 2020)
+
+- Play Console's App Bundle Explorer showed "DEX code optimization: low,
+  0%" for build 2019 (obfuscation and shrinking were 75%). The merged R8
+  rules of that build held one global `-dontoptimize`, from the consumer
+  rules of RevenueCat's Amazon Appstore module
+  (`purchases-store-amazon` 10.9.1, a dependency of `purchases_flutter`).
+  One such line switches optimization off for the whole app. PostDee does
+  not sell through the Amazon Appstore.
+- `apps/mobile/android/app/build.gradle.kts` now ignores that module's keep
+  rules for release (`optimization.keepRules.ignoreFrom`), and
+  `proguard-rules.pro` repeats its other rules (`-dontwarn com.amazon.**`,
+  `-keep class com.amazon.** {*;}`). `tool/postdee-production.ps1` refuses a
+  store build whose merged rules
+  (`build/app/outputs/mapping/release/configuration.txt`) contain
+  `-dontoptimize`; `test/release_config_hardening_test.dart` guards all
+  three.
+- Measured on a release APK from this change: no `-dontoptimize` in the
+  merged rules, the Crashlytics build-ID switch still kept, and the app's
+  DEX code 9.2 MB in one file instead of 12.3 MB in two (build 2019).
+  Dart code is not part of this; the change touches only the Android side
+  of plugins.
+- Checked on the Pixel_8 emulator with a release APK of this change
+  (Production settings, upload key), installed as its own app beside the
+  untouched Staging app and removed afterwards: start, Google sign-in,
+  Home, plan prices from Google Play, the Google Play purchase sheet
+  opening (Play answered "item could not be found", as it does for a copy
+  not installed from Play; nothing was bought), video pick, preview, and
+  the clip editor's split and delete making a new 4-second file. One
+  "isn't responding" dialog came from an emulator graphics hang
+  (`Buffer processing hung up due to stuck fence`) while the system search
+  app hung at the same moment; no crash was logged. Not checked: AI
+  captions (they spend credits), posting, a real purchase, a real phone.
+
 ## One row for a send split per channel (2026-12-08, local candidate)
 
 - Owner decision 2026-12-08: a send that goes as one post per channel (a clip

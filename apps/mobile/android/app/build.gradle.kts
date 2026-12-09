@@ -81,6 +81,19 @@ android {
         release {
             signingConfig = signingConfigs.getByName("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // RevenueCat's Amazon Appstore module (a dependency of
+            // purchases_flutter) ships a global -dontoptimize in its consumer
+            // keep rules. That one line turned R8 optimization off for the
+            // whole app: Play Console showed DEX optimization 0% up to build
+            // 2019. PostDee does not sell through the Amazon Appstore, so its
+            // rules are ignored here and proguard-rules.pro repeats the rest
+            // of them. tool/postdee-production.ps1 refuses a store build whose
+            // merged R8 rules contain -dontoptimize again.
+            optimization {
+                keepRules {
+                    ignoreFrom("com.revenuecat.purchases:purchases-store-amazon")
+                }
+            }
         }
     }
 }

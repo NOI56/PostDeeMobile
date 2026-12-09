@@ -147,4 +147,26 @@ if ($Command -in @('build-apk', 'build-appbundle')) {
 }
 
 & $flutter @flutterCommand "--dart-define-from-file=$mergedDefines" @obfuscationArgs @FlutterArgs
-exit $LASTEXITCODE
+$flutterExitCode = $LASTEXITCODE
+
+# Store builds keep R8 optimization on. One library keep rule with a global
+# -dontoptimize turns it off for the whole app (RevenueCat's Amazon module did
+# until build 2020, and Play Console showed DEX optimization 0%). R8 writes
+# every merged rule to configuration.txt, so refuse the build when the line is
+# back. Fix it in android/app/build.gradle.kts (ignore that library's rules)
+# and repeat its other rules in android/app/proguard-rules.pro.
+if ($flutterExitCode -eq 0 -and $Command -in @('build-apk', 'build-appbundle')) {
+  $r8Configuration = Join-Path $mobileRoot 'build\app\outputs\mapping\release\configuration.txt'
+
+  if (-not (Test-Path $r8Configuration)) {
+    throw "R8 configuration was not found at $r8Configuration, so release code optimization cannot be confirmed."
+  }
+
+  $dontOptimize = @(Select-String -Path $r8Configuration -Pattern '^\s*-dontoptimize\b')
+
+  if ($dontOptimize.Count -gt 0) {
+    throw "A keep rule turns R8 optimization off: -dontoptimize at line $($dontOptimize[0].LineNumber) of $r8Configuration."
+  }
+}
+
+exit $flutterExitCode

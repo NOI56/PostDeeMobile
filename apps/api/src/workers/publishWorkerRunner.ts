@@ -81,7 +81,8 @@ const platformPublishStore = prisma
       prisma: prisma as unknown as PrismaPlatformPublishClient
     })
   : createInMemoryPlatformPublishStore();
-// Scheduled posts re-check the owner's current plan (including trials) when due.
+// Scheduled posts re-check the owner's current plan (including trials) when due,
+// with the 24-hour renewal grace of scheduledPublishPlan.ts.
 const readOwnerPlan = createScheduledPublishPlanReader({
   config,
   subscriptionStore: createSubscriptionStoreFromConfig({
@@ -89,7 +90,8 @@ const readOwnerPlan = createScheduledPublishPlanReader({
     prisma: prisma as unknown as PrismaSubscriptionClient | undefined
   })
 });
-// Paid extra account sets count toward the set limit too (database only).
+// Paid extra account sets count toward the set limit too (database only),
+// with the same renewal grace.
 const accountSetAllowance = createSocialAccountSetAllowanceReader({
   multiAccountEnabled: config.socialMultiAccountEnabled,
   extraSetsEnabled: readExtraAccountSetsEnabled(config),
@@ -105,7 +107,7 @@ const publisher = createPlatformPublisherFromConfig({
   socialConnectionStore,
   assertOwnerActive: uploadSessionStore?.assertOwnerActive,
   readOwnerPlan,
-  ...(accountSetAllowance.enabled ? { readAccountSetLimit: accountSetAllowance.readLimit } : {})
+  ...(accountSetAllowance.enabled ? { readAccountSetLimit: accountSetAllowance.readScheduledPublishLimit } : {})
 });
 const deviceTokenStore = createDeviceTokenStore({
   prisma: prisma as unknown as PrismaDeviceTokenClient | undefined

@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { PrismaClient } from '@prisma/client';
 import type { RunWithActiveOwner } from '../account/ownerOperationQueue.js';
 import type { AuthUser } from '../auth/authTypes.js';
+import type { DeviceTokenStore } from '../devices/deviceTokenStore.js';
+import { normalizeAppLanguage, type AppLanguage } from '../shared/appLanguage.js';
 import { maxSupportMessageLength, type SupportChatStore, type SupportMessage } from '../supportChat/supportChat.js';
 import { scrubSupportText, type SupportBotContext } from './supportBotKnowledge.js';
 import type { SupportBotAnswer, SupportBotProvider, SupportBotRequestTrace } from './supportBotProvider.js';
@@ -16,10 +18,62 @@ export const botHandoffMessage = 'ขออภัยค่ะ ตอนนี้
   + 'ทีมงานจะตอบในแชทนี้โดยเร็วที่สุด และแจ้งเตือนเมื่อมีคำตอบค่ะ';
 export const botLimitMessage = 'วันนี้น้องดีตอบครบจำนวนแล้วค่ะ ส่งเรื่องให้ทีมงาน PostDee แล้ว '
   + 'ทีมงานจะตอบในแชทนี้โดยเร็วที่สุด และแจ้งเตือนเมื่อมีคำตอบค่ะ';
-const botHandoffMessageEnglish = 'Dee cannot answer this right now. Your request has been sent to the PostDee team. '
-  + 'The team will reply in this chat as soon as possible, and you will be notified.';
-const botLimitMessageEnglish = 'Dee has reached today’s reply limit. Your request has been sent to the PostDee team. '
-  + 'The team will reply in this chat as soon as possible, and you will be notified.';
+// The fixed notices (model failure or blank reply, and the daily limit) in
+// every interface language. Never name the AI provider or model.
+export const supportBotNotices: Readonly<Record<AppLanguage, { handoff: string; limit: string }>> = {
+  th: { handoff: botHandoffMessage, limit: botLimitMessage },
+  en: {
+    handoff: 'Dee cannot answer this right now. Your request has been sent to the PostDee team. '
+      + 'The team will reply in this chat as soon as possible, and you will be notified.',
+    limit: 'Dee has reached today’s reply limit. Your request has been sent to the PostDee team. '
+      + 'The team will reply in this chat as soon as possible, and you will be notified.'
+  },
+  vi: {
+    handoff: 'Xin lỗi, Dee chưa thể trả lời câu hỏi này lúc này. Yêu cầu của bạn đã được gửi đến đội ngũ PostDee. '
+      + 'Đội ngũ sẽ trả lời trong cuộc trò chuyện này sớm nhất có thể và bạn sẽ nhận được thông báo.',
+    limit: 'Hôm nay Dee đã trả lời đủ số lượt cho phép. Yêu cầu của bạn đã được gửi đến đội ngũ PostDee. '
+      + 'Đội ngũ sẽ trả lời trong cuộc trò chuyện này sớm nhất có thể và bạn sẽ nhận được thông báo.'
+  },
+  tl: {
+    handoff: 'Pasensya na, hindi pa ito masagot ni Dee ngayon. Naipadala na ang request mo sa PostDee team. '
+      + 'Sasagot ang team sa chat na ito sa lalong madaling panahon, at aabisuhan ka.',
+    limit: 'Naabot na ni Dee ang limit ng mga sagot para sa araw na ito. Naipadala na ang request mo sa PostDee team. '
+      + 'Sasagot ang team sa chat na ito sa lalong madaling panahon, at aabisuhan ka.'
+  },
+  ja: {
+    handoff: '申し訳ありません。Deeは今この内容にお答えできません。お問い合わせをPostDeeチームに送りました。'
+      + 'チームができるだけ早くこのチャットで返信し、返信があればお知らせします。',
+    limit: 'Deeは本日の返信数の上限に達しました。お問い合わせをPostDeeチームに送りました。'
+      + 'チームができるだけ早くこのチャットで返信し、返信があればお知らせします。'
+  },
+  es: {
+    handoff: 'Dee no puede responder esto en este momento. Enviamos tu solicitud al equipo de PostDee. '
+      + 'El equipo te responderá en este chat lo antes posible y recibirás una notificación.',
+    limit: 'Dee alcanzó el límite de respuestas de hoy. Enviamos tu solicitud al equipo de PostDee. '
+      + 'El equipo te responderá en este chat lo antes posible y recibirás una notificación.'
+  },
+  pt: {
+    handoff: 'Dee não consegue responder a isso agora. Sua solicitação foi enviada para a equipe PostDee. '
+      + 'A equipe vai responder neste chat o mais rápido possível, e você receberá uma notificação.',
+    limit: 'Dee atingiu o limite de respostas de hoje. Sua solicitação foi enviada para a equipe PostDee. '
+      + 'A equipe vai responder neste chat o mais rápido possível, e você receberá uma notificação.'
+  }
+};
+
+/**
+ * The interface language a member's app registered for push messages
+ * (DeviceToken.language): the newest device that sent one. A device from an
+ * old build registered without a language and always used Thai, as push
+ * messages assume. Null without any device (the bot then reads the message).
+ */
+export const createDeviceLanguageReader = (deviceTokenStore: Pick<DeviceTokenStore, 'listForUser'>) =>
+  async (userId: string): Promise<AppLanguage | null> => {
+    const devices = await deviceTokenStore.listForUser(userId);
+    if (devices.length === 0) return null;
+    const newest = devices.filter((device) => device.language !== null && device.language !== undefined)
+      .sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt))[0];
+    return newest ? normalizeAppLanguage(newest.language) : 'th';
+  };
 
 export type SupportBotSettings = { enabled: boolean; updatedBy: string | null; updatedAt: string | null };
 export type SupportBotSettingsStore = {
@@ -75,9 +129,9 @@ const cleanBotReply = (reply: string) => reply.replace(/\r\n?/g, '\n')
 
 // Cleans the reply and fits the chat's message limit; an empty reply becomes
 // a handoff so the member is never left with nothing.
-export const normalizeBotAnswer = (answer: SupportBotAnswer, language: 'th' | 'en' = 'th'): SupportBotAnswer => {
+export const normalizeBotAnswer = (answer: SupportBotAnswer, language: AppLanguage = 'th'): SupportBotAnswer => {
   const reply = cleanBotReply(answer.reply);
-  if (!reply) return { reply: language === 'th' ? botHandoffMessage : botHandoffMessageEnglish, handoff: true };
+  if (!reply) return { reply: supportBotNotices[language].handoff, handoff: true };
   return { reply: reply.length > maxSupportMessageLength ? `${reply.slice(0, maxSupportMessageLength - 1)}…` : reply,
     handoff: answer.handoff };
 };
@@ -97,7 +151,7 @@ const botTranscriptText = (message: SupportMessage) =>
  */
 export type SupportBotTraceOutcome = 'answered' | 'handed_off' | 'empty_reply' | 'failed' | 'daily_limit';
 export type SupportBotTrace = {
-  provider: SupportBotProvider['kind']; outcome: SupportBotTraceOutcome; language: 'th' | 'en'; handoff: boolean;
+  provider: SupportBotProvider['kind']; outcome: SupportBotTraceOutcome; language: AppLanguage; handoff: boolean;
   replyChars: number; totalMs: number; stored: boolean; requests: SupportBotRequestTrace[];
 };
 export const logSupportBotTrace = (event: SupportBotTrace) => {
@@ -106,25 +160,31 @@ export const logSupportBotTrace = (event: SupportBotTrace) => {
 
 export type SupportBot = { respond: (member: AuthUser) => Promise<void> };
 export const createSupportBot = ({ store, settings, provider, loadContext, runWithOwner, now = () => new Date(),
-  newId = randomUUID, trace = logSupportBotTrace, clock = Date.now }: {
+  newId = randomUUID, trace = logSupportBotTrace, clock = Date.now, readMemberLanguage }: {
   store: SupportChatStore; settings: SupportBotSettingsStore; provider?: SupportBotProvider;
   loadContext: (member: AuthUser) => Promise<Omit<SupportBotContext, 'teamAlreadyNotified'>>;
   runWithOwner?: RunWithActiveOwner; now?: () => Date; newId?: () => string;
   trace?: (event: SupportBotTrace) => void; clock?: () => number;
+  // The member's interface language as the server stores it
+  // (createDeviceLanguageReader); null or a failed read falls back to the
+  // newest written message.
+  readMemberLanguage?: (userId: string) => Promise<AppLanguage | null>;
 }): SupportBot => ({
   respond: async member => {
     if (!provider || !(await settings.read()).enabled) return;
     const read = await store.readThread(member.id);
     const thread = read?.thread;
     if (!read || !thread || !thread.botEnabled || thread.lastSender !== 'MEMBER') return;
-    // Infer only the fixed notices from the newest member message. Do not
-    // translate customer messages or change the model's normal answers.
-    // A sticker or picture has no words, so the newest written message decides.
+    // The language only picks the fixed notices. Do not translate customer
+    // messages or change the model's normal answers. Without a stored
+    // interface language, Thai letters in the newest written member message
+    // mean Thai (a sticker or picture has no words), else English.
     const latest = read.messages.find(message => message.id === thread.lastMessageId);
     const latestMemberMessage = latest && latest.kind !== 'TEXT'
       ? [...read.messages].reverse().find(message => message.sender === 'MEMBER' && message.kind === 'TEXT')?.body ?? ''
       : latest?.body ?? thread.lastPreview;
-    const language = /[\u0E00-\u0E7F]/.test(latestMemberMessage) ? 'th' : 'en';
+    const storedLanguage = readMemberLanguage ? await readMemberLanguage(member.id).catch(() => null) : null;
+    const language: AppLanguage = storedLanguage ?? (/[\u0E00-\u0E7F]/.test(latestMemberMessage) ? 'th' : 'en');
     const startedAt = clock();
     const requests: SupportBotRequestTrace[] = [];
     let outcome: SupportBotTraceOutcome;
@@ -134,7 +194,7 @@ export const createSupportBot = ({ store, settings, provider, loadContext, runWi
       // Tell the member once; later messages simply wait for the team.
       if (thread.teamRequested) return;
       outcome = 'daily_limit';
-      answer = { reply: language === 'th' ? botLimitMessage : botLimitMessageEnglish, handoff: true };
+      answer = { reply: supportBotNotices[language].limit, handoff: true };
     } else {
       try {
         const conversation = read.messages.slice(-botConversationTurns)
@@ -145,7 +205,7 @@ export const createSupportBot = ({ store, settings, provider, loadContext, runWi
         outcome = !cleanBotReply(raw.reply) ? 'empty_reply' : answer.handoff ? 'handed_off' : 'answered';
       } catch {
         outcome = 'failed';
-        answer = { reply: language === 'th' ? botHandoffMessage : botHandoffMessageEnglish, handoff: true };
+        answer = { reply: supportBotNotices[language].handoff, handoff: true };
       }
     }
     // Only the write holds the owner lifetime, so account deletion never waits on the model.

@@ -1,9 +1,12 @@
 import { describe, expect, it, vi, type Mock } from 'vitest';
 import type { AuthUser } from '../auth/authTypes.js';
+import type { DeviceToken } from '../devices/deviceTokenStore.js';
+import { APP_LANGUAGES, type AppLanguage } from '../shared/appLanguage.js';
 import { createMemorySupportChatStore } from '../supportChat/supportChat.js';
 import {
-  botHandoffMessage, botLimitMessage, cacheSupportBotSettings, createMemorySupportBotSettingsStore, createSupportBot,
-  createSupportBotScheduler, logSupportBotTrace, maxBotRepliesPerDay, normalizeBotAnswer, type SupportBotTrace
+  botHandoffMessage, botLimitMessage, cacheSupportBotSettings, createDeviceLanguageReader, createMemorySupportBotSettingsStore,
+  createSupportBot, createSupportBotScheduler, logSupportBotTrace, maxBotRepliesPerDay, normalizeBotAnswer, supportBotNotices,
+  type SupportBotTrace
 } from './supportBot.js';
 import { scrubSupportText, supportBotFaq, supportBotSystemPrompt, type SupportBotContext } from './supportBotKnowledge.js';
 import { createOpenAiSupportBotProvider, type SupportBotProvider } from './supportBotProvider.js';
@@ -32,6 +35,26 @@ describe('Dot data protection', () => {
     expect(scrubSupportText('ติดต่อ mali@example.com หรือ 081-234-5678 / +66 81 234 5678'))
       .toBe('ติดต่อ [อีเมล] หรือ [เบอร์โทร] / [เบอร์โทร]');
     expect(scrubSupportText('บัตร 4111 1111 1111 1111 โพสต์ตอน 14:05 ไป 3 ช่อง')).toBe('บัตร [ตัวเลข] โพสต์ตอน 14:05 ไป 3 ช่อง');
+  });
+  it.each([
+    ['Japan', '090-1234-5678'], ['Japan, international', '+81 90-1234-5678'],
+    ['Philippines', '0917 123 4567'], ['Philippines, international', '+63 917 123 4567'],
+    ['Brazil', '(11) 91234-5678'], ['Brazil, international', '+55 (11) 91234-5678'],
+    ['Mexico', '55 1234 5678'], ['Colombia', '321 123 4567'], ['dotted', '090.1234.5678'],
+    ['digits only', '09012345678'], ['Thailand', '081-234-5678'], ['Thailand, international', '+66 81 234 5678'],
+    ['Thailand, digits only', '0812345678'], ['Bangkok landline', '02-123-4567']
+  ])('masks a %s phone number before it leaves PostDee: %s', (_country, phone) => {
+    expect(scrubSupportText(`call me on ${phone} please`)).toBe('call me on [เบอร์โทร] please');
+    expect(scrubSupportText(`โทร${phone}ได้`)).toBe('โทร[เบอร์โทร]ได้');
+  });
+  it.each([
+    ['dates', 'posted 2026-12-10, not 10/12/2026 or 10.12.2026'],
+    ['a date with a time', 'scheduled 2026-12-10 14:05 and 10-12-2026 09:30'],
+    ['times', 'between 09:00 - 10:30 or 09.00-10.30'],
+    ['prices', 'paid 1,250.00 then ฿12,500,000.00, 1.250.000 đ and 150.000.000đ'],
+    ['short numbers', 'ไป 3 ช่อง แพ็กเกจ 120 โพสต์ order 12345678 plan 2']
+  ])('keeps %s readable', (_kind, text) => {
+    expect(scrubSupportText(text)).toBe(text);
   });
   it('states plan facts from the enforced limits and never the retired editor', () => {
     const faq = supportBotFaq.join('\n');
@@ -295,6 +318,102 @@ describe('OpenAI support bot provider', () => {
         fetchImpl: (async () => response) as unknown as typeof fetch });
       await expect(provider.answer({ conversation, context })).rejects.toThrow();
     }
+  });
+});
+
+describe('Dot fixed notices in the member interface language', () => {
+  const languageSetup = async (readMemberLanguage: (userId: string) => Promise<AppLanguage | null>,
+    answer = vi.fn<SupportBotProvider['answer']>(async () => { throw new Error('provider error'); })) => {
+    const trace = vi.fn<(event: SupportBotTrace) => void>();
+    let second = 0;
+    const now = () => new Date(Date.UTC(2026, 9, 28, 3, 0, second++));
+    const store = createMemorySupportChatStore({ now });
+    const settings = createMemorySupportBotSettingsStore({ now });
+    await settings.set({ enabled: true, actorId: 'owner' });
+    let next = 100;
+    const bot = createSupportBot({ store, settings, provider: { kind: 'mock', answer }, now, loadContext: async () => context,
+      newId: () => id(next++), trace, readMemberLanguage });
+    return { store, bot, trace, answer };
+  };
+  const lastBody = async (store: Awaited<ReturnType<typeof languageSetup>>['store']) =>
+    (await store.readThread('member'))!.messages.at(-1)!.body;
+
+  it('has both notices in every interface language, named น้องดี in Thai and Dee elsewhere', () => {
+    expect(Object.keys(supportBotNotices).sort()).toEqual([...APP_LANGUAGES].sort());
+    expect(supportBotNotices.th).toEqual({ handoff: botHandoffMessage, limit: botLimitMessage });
+    for (const language of APP_LANGUAGES) {
+      const { handoff, limit } = supportBotNotices[language];
+      expect(handoff).not.toBe(limit);
+      for (const notice of [handoff, limit]) {
+        expect(notice).toContain(language === 'th' ? 'น้องดี' : 'Dee');
+        if (language !== 'th') expect(notice).not.toMatch(/[฀-๿]/);
+        expect(notice).toContain('PostDee');
+        expect(notice).not.toMatch(/Dot|Gemini|OpenAI|Google|GPT|model/i);
+        expect(notice.length).toBeLessThan(400);
+      }
+    }
+  });
+
+  it.each(APP_LANGUAGES.map((language) => [language]))('answers a provider failure and the daily limit in %s', async (language) => {
+    const failing = await languageSetup(async () => language);
+    // Written in English on purpose: the stored interface language wins.
+    await failing.store.postFromMember({ userId: 'member', id: id(1), body: 'Please help with my post' });
+    await failing.bot.respond(member);
+    expect(await lastBody(failing.store)).toBe(supportBotNotices[language].handoff);
+    expect(failing.trace.mock.calls[0]![0]).toMatchObject({ outcome: 'failed', language });
+
+    const capped = await languageSetup(async () => language,
+      vi.fn<SupportBotProvider['answer']>(async () => ({ reply: 'OK', handoff: false })));
+    for (let n = 0; n <= maxBotRepliesPerDay; n += 1) {
+      await capped.store.postFromMember({ userId: 'member', id: id(n * 2 + 1), body: `คำถาม ${n}` });
+      await capped.bot.respond(member);
+    }
+    expect(await lastBody(capped.store)).toBe(supportBotNotices[language].limit);
+  });
+
+  it('turns a blank model reply into the handoff notice in the stored language', async () => {
+    const { store, bot } = await languageSetup(async () => 'ja',
+      vi.fn<SupportBotProvider['answer']>(async () => ({ reply: '  ', handoff: false })));
+    await store.postFromMember({ userId: 'member', id: id(1), body: 'ช่วยด้วย' });
+    await bot.respond(member);
+    expect(await lastBody(store)).toBe(supportBotNotices.ja.handoff);
+  });
+
+  it('answers a Thai member who sent only a sticker in Thai', async () => {
+    const { store, bot } = await languageSetup(async () => 'th');
+    await store.postFromMember({ userId: 'member', id: id(1), body: '', attachment: { kind: 'STICKER', stickerId: 'problem' } });
+    await bot.respond(member);
+    expect(await lastBody(store)).toBe(botHandoffMessage);
+  });
+
+  it('falls back to the written message, then English, when no language is stored or the read fails', async () => {
+    for (const readMemberLanguage of [async () => null, async () => { throw new Error('database down'); }]) {
+      const thai = await languageSetup(readMemberLanguage);
+      await thai.store.postFromMember({ userId: 'member', id: id(1), body: 'ช่วยดูโพสต์ให้หน่อย' });
+      await thai.bot.respond(member);
+      expect(await lastBody(thai.store)).toBe(botHandoffMessage);
+
+      const sticker = await languageSetup(readMemberLanguage);
+      await sticker.store.postFromMember({ userId: 'member', id: id(1), body: '', attachment: { kind: 'STICKER', stickerId: 'hi' } });
+      await sticker.bot.respond(member);
+      expect(await lastBody(sticker.store)).toBe(supportBotNotices.en.handoff);
+    }
+  });
+
+  it('reads the language the member’s newest device registered for push messages', async () => {
+    const devices = (rows: Array<{ language: string | null; updatedAt: string }>) =>
+      createDeviceLanguageReader({ listForUser: async () => rows.map((row, index) => ({
+        userId: 'member', token: `token-${index}`, platform: 'ANDROID' as const, ...row
+      })) as DeviceToken[] });
+    await expect(devices([
+      { language: 'th', updatedAt: '2026-12-01T00:00:00.000Z' },
+      { language: 'ja', updatedAt: '2026-12-05T00:00:00.000Z' },
+      { language: null, updatedAt: '2026-12-09T00:00:00.000Z' }
+    ])('member')).resolves.toBe('ja');
+    await expect(devices([{ language: 'fil', updatedAt: '2026-12-01T00:00:00.000Z' }])('member')).resolves.toBe('tl');
+    // Old builds registered without a language and always used Thai, as push messages assume.
+    await expect(devices([{ language: null, updatedAt: '2026-12-01T00:00:00.000Z' }])('member')).resolves.toBe('th');
+    await expect(devices([])('member')).resolves.toBeNull();
   });
 });
 

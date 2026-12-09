@@ -8,7 +8,8 @@ import { createPublishScheduler } from './publishScheduler.js';
 import {
   PublishResultPendingError,
   type PlatformPublishInput,
-  type PlatformPublishResultCheck
+  type PlatformPublishResultCheck,
+  type PlatformPublishSuccess
 } from './publishWorker.js';
 
 // The in-process scheduler with a publisher that can hand a post over before
@@ -80,6 +81,72 @@ describe('publish scheduler with background result checks', () => {
     } finally {
       fixture.scheduler.stop();
     }
+  });
+
+  it('settles a post at once when the check finished its waiting platform while another platform was still publishing', async () => {
+    let current = start;
+    const now = () => new Date(current).toISOString();
+    const postStore = createPostStore();
+    const platformPublishStore = createInMemoryPlatformPublishStore();
+    const post = await postStore.create({
+      userId: 'free-member', caption: 'Clip', videoS3Key: 'uploads/free-member/clip.mp4',
+      platforms: ['TIKTOK', 'YOUTUBE_SHORTS']
+    });
+    let releaseYouTube!: () => void;
+    const youTubeHeld = new Promise<void>((resolve) => { releaseYouTube = resolve; });
+    const publisher = {
+      publish: vi.fn(async (input: PlatformPublishInput): Promise<PlatformPublishSuccess> => {
+        if (input.platform === 'TIKTOK') {
+          await input.onProviderAccepted?.({ providerPostId: 'pp-tiktok', nextCheckAt: now() });
+          throw new PublishResultPendingError('pp-tiktok');
+        }
+        // A slow publish call that outlasts the TikTok result check.
+        await youTubeHeld;
+        return {
+          platform: input.platform, status: 'PUBLISHED', externalPostId: 'https://youtube.test/shorts/v',
+          deliveryOutcome: 'LIVE', publishedAt: now()
+        };
+      }),
+      checkResult: vi.fn(async (): Promise<PlatformPublishResultCheck> => ({
+        platform: 'TIKTOK', status: 'PUBLISHED', externalPostId: 'tiktok-video', providerPostId: 'pp-tiktok',
+        deliveryOutcome: 'PRIVATE', publishedAt: now()
+      }))
+    };
+    const notifyPublishResult = vi.fn(async () => undefined);
+    const onPostSettled = vi.fn(async () => undefined);
+    const scheduler = createPublishScheduler({
+      postStore, platformPublishStore, publisher, notifier: { notifyPublishResult }, onPostSettled, now,
+      intervalMs: 60_000
+    });
+    const statusOf = async () => (await postStore.findOwned({ postId: post.id, userId: 'free-member' }))?.status;
+    const tikTokStatus = async () =>
+      (await platformPublishStore.listForPostIds([post.id])).find((record) => record.platform === 'TIKTOK')?.status;
+
+    const firstPoll = scheduler.runOnce();
+    await vi.waitFor(() => expect(publisher.publish).toHaveBeenCalledTimes(2));
+    // The next poll's result check finishes TikTok; YouTube is still running,
+    // so that check cannot settle the post.
+    current += 31_000;
+    const secondPoll = scheduler.runOnce();
+    await vi.waitFor(async () => expect(await tikTokStatus()).toBe('PUBLISHED'));
+    expect(await statusOf()).toBe('PUBLISHING');
+    expect(notifyPublishResult).not.toHaveBeenCalled();
+
+    releaseYouTube();
+    await firstPoll;
+    await secondPoll;
+
+    // Settled by the run that ended last, not 15 minutes later.
+    expect(await statusOf()).toBe('PUBLISHED');
+    expect(notifyPublishResult.mock.calls).toEqual([[{ userId: 'free-member', postId: post.id, outcome: 'PUBLISHED' }]]);
+    expect(onPostSettled).toHaveBeenCalledExactlyOnceWith(post.id);
+
+    // Later polls change nothing and push nothing more.
+    current += 31_000;
+    await scheduler.runOnce();
+    expect(notifyPublishResult).toHaveBeenCalledOnce();
+    expect(onPostSettled).toHaveBeenCalledOnce();
+    scheduler.stop();
   });
 
   it('finishes a publish a restart interrupted, after the threshold, without operator reconciliation', async () => {

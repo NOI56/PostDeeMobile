@@ -158,7 +158,9 @@ describe('createPrismaPostRepository', () => {
         createdAt: {
           gte: new Date('2026-06-01T00:00:00.000Z'),
           lt: new Date('2026-07-01T00:00:00.000Z')
-        }
+        },
+        // A paid month never counts welcome-grant posts (2026-12-10).
+        freeWelcome: false
       },
       select: { createdAt: true, selectedPlatforms: true, addonPostUnits: true, refundedPlatforms: true }
     });
@@ -629,7 +631,9 @@ describe('createPrismaPostRepository', () => {
         createdAt: {
           gte: new Date('2026-06-01T00:00:00.000Z'),
           lt: new Date('2026-07-01T00:00:00.000Z')
-        }
+        },
+        // A paid month never counts welcome-grant posts (2026-12-10).
+        freeWelcome: false
       },
       select: { createdAt: true, selectedPlatforms: true, addonPostUnits: true, refundedPlatforms: true }
     });

@@ -21,11 +21,33 @@ export type SupportBotContext = {
 };
 export type SupportBotTurn = { sender: SupportSender; body: string };
 
+// A run of digits as a phone number in any country's format would be written:
+// an optional +, then digit groups joined by spaces, dashes, dots or brackets
+// (at most two in a row), as in 090-1234-5678, (11) 91234-5678 or
+// 55 1234 5678. The whole run is judged at once, so a longer number such as a
+// card is left to the long-number rule and never masked in part.
+const numberRunPattern = /(?:\+[ \u00a0]?)?\(?\d(?:[ \u00a0().-]{0,2}\d)*\)?/g;
+// 1.250.000 or 150.000.000: an amount grouped in thousands, not a phone.
+const thousandsGroupedPattern = /^[1-9]\d{0,2}(?:\.\d{3})+$/;
+// 9 to 15 digits (the international maximum), not the hour of a time
+// (2026-12-10 14:05), not part of an amount (1.250,00) and not inside a
+// code written with Latin letters.
+const isPhoneLikeRun = (run: string, offset: number, text: string) => {
+  const digits = run.replace(/\D/g, '').length;
+  const before = text.slice(Math.max(0, offset - 1), offset);
+  const after = text.slice(offset + run.length, offset + run.length + 2);
+  return digits >= 9 && digits <= 15 && !thousandsGroupedPattern.test(run) &&
+    !/[A-Za-z:,/]/.test(before) && !/^(?:[A-Za-z]|[:,/]\d)/.test(after);
+};
+
 // Removes contact details and long number runs (cards, bank accounts) before
-// a message leaves PostDee. Short numbers such as times stay readable.
+// a message leaves PostDee. Short numbers such as times, dates and prices stay
+// readable.
 export const scrubSupportText = (text: string) => text
   .replace(/[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.[\p{L}]{2,}/gu, '[อีเมล]')
-  .replace(/(?:\+?66[\s-]?|\b0)(?:\d[\s-]?){8,9}\b/g, '[เบอร์โทร]')
+  .replace(/(?:\+?66[\s-]?|\b0)(?:\d[\s-]?){7,8}\d\b/g, '[เบอร์โทร]')
+  .replace(numberRunPattern, (run: string, offset: number, whole: string) =>
+    isPhoneLikeRun(run, offset, whole) ? '[เบอร์โทร]' : run)
   .replace(/\b(?:\d[\s-]?){11,}\d\b/g, '[ตัวเลข]');
 
 // Null means unlimited. Paid plans only: Basic has the one-time welcome grant.

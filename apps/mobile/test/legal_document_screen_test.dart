@@ -363,7 +363,18 @@ void main() {
                 line.contains('30'))
             .toList();
         expect(scheduling, hasLength(1), reason: code);
-        expect(body.replaceAll(scheduling.single, ''), isNot(contains(' 10 ')),
+        // The effective date (10 December 2026) sits on the full-terms line.
+        final fullTerms = body
+            .split('\n')
+            .where((line) => line.contains('https://postdee.link/terms/en'))
+            .toList();
+        expect(fullTerms, hasLength(1), reason: code);
+        expect(fullTerms.single, contains(date), reason: code);
+        expect(
+            body
+                .replaceAll(scheduling.single, '')
+                .replaceAll(fullTerms.single, ''),
+            isNot(contains(' 10 ')),
             reason: code);
         expect(body, isNot(contains('10セット')), reason: code);
       }

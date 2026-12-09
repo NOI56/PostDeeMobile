@@ -36,7 +36,8 @@ class ApiException implements Exception {
       this.retryAfterSeconds,
       this.platformDailyLimit,
       this.alreadyLinkedPlace,
-      this.freeWelcomeStatus});
+      this.freeWelcomeStatus,
+      this.maxScheduleAheadDays});
 
   final String message;
   final int? statusCode;
@@ -69,6 +70,11 @@ class ApiException implements Exception {
   /// (`ACTIVE`), expired, or the phone number already had one. Null for
   /// every other answer and for older APIs.
   final FreeWelcomeStatus? freeWelcomeStatus;
+
+  /// The days a `SCHEDULE_LIMIT_EXCEEDED` answer allows
+  /// (`maxScheduleAheadDays`, API 2026-12-09+). Null for every other answer,
+  /// for older APIs and for a malformed value.
+  final int? maxScheduleAheadDays;
 
   @override
   String toString() => 'ApiException($statusCode): $message';

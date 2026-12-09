@@ -220,6 +220,211 @@ void main() {
   final previewDirectory = Platform.environment['POSTDEE_BUSINESS_PREVIEW_DIR'];
   tearDown(() => AppTheme.applyThemeMode(ThemeMode.light));
 
+  // Plans page clarity (owner, 2026-12-09): every paid card lists the same
+  // rows in the same order, each card says who it is for, and the daily
+  // limit shows once under the cards instead of as a Business footnote.
+  for (final (language, rows, subtitles, dailyNote, explainer) in [
+    (
+      'th',
+      {
+        'Starter': [
+          'เครดิตโพสต์ 120 ต่อเดือน',
+          'เครดิตแคปชั่น AI 50 ต่อเดือน',
+          'ตั้งเวลาล่วงหน้าได้ 10 วัน',
+          'ลิงก์ร้าน 7 ลิงก์',
+          'ธีมลิงก์ร้าน 3D การ์ตูน และพรีเมียม',
+          'ซื้อบัญชีเพิ่มไม่ได้',
+        ],
+        'Pro': [
+          'เครดิตโพสต์ 250 ต่อเดือน',
+          'เครดิตแคปชั่น AI 120 ต่อเดือน',
+          'ตั้งเวลาล่วงหน้าได้ 15 วัน',
+          'ลิงก์ร้าน 20 ลิงก์',
+          'ทุกอย่างใน Starter',
+          'ซื้อบัญชีเพิ่มได้ 1 บัญชี',
+        ],
+        'Business': [
+          'เครดิตโพสต์ 700 ต่อเดือน',
+          'เครดิตแคปชั่น AI 220 ต่อเดือน',
+          'ตั้งเวลาล่วงหน้าได้ 30 วัน',
+          'ลิงก์ร้าน 50 ลิงก์',
+          'ทุกอย่างใน Pro',
+          'ซื้อบัญชีเพิ่มได้ 5 บัญชี',
+        ],
+        'Basic': ['ลิงก์ร้าน 2 ลิงก์', 'ตั้งเวลาไม่ได้'],
+      },
+      {
+        'basic': 'ลองใช้ก่อน',
+        'starter': 'ร้านที่เริ่มลงคลิปทุกวัน',
+        'pro': 'ร้านที่ลงหลายคลิปต่อวัน',
+        'business': 'ร้านที่ลงคลิปเยอะทุกวัน',
+      },
+      'ทุกแพ็กเกจ แต่ละบัญชีโซเชียลโพสต์ได้วันละไม่เกิน 15 โพสต์ต่อช่องทาง',
+      '1 เครดิตโพสต์ = 1 คลิปลง 1 ช่องทาง เช่น คลิปเดียวลง 3 ช่องทางใช้ 3 เครดิต',
+    ),
+    (
+      'en',
+      {
+        'Starter': [
+          '120 post credits a month',
+          '50 AI caption credits a month',
+          'Schedule up to 10 days ahead',
+          'Store link: 7 links',
+          'Store link themes: 3D, Cartoon and Premium',
+          'Cannot buy more accounts',
+        ],
+        'Pro': [
+          '250 post credits a month',
+          '120 AI caption credits a month',
+          'Schedule up to 15 days ahead',
+          'Store link: 20 links',
+          'Everything in Starter',
+          'Buy up to 1 more account',
+        ],
+        'Business': [
+          '700 post credits a month',
+          '220 AI caption credits a month',
+          'Schedule up to 30 days ahead',
+          'Store link: 50 links',
+          'Everything in Pro',
+          'Buy up to 5 more accounts',
+        ],
+        'Basic': ['Store link: 2 links', 'No scheduling'],
+      },
+      {
+        'basic': 'Try it out',
+        'starter': 'Shops posting every day',
+        'pro': 'Shops posting several clips a day',
+        'business': 'Shops posting a lot every day',
+      },
+      'On every plan, each social account can post up to 15 times a day per channel.',
+      '1 post credit = 1 clip to 1 channel. One clip to 3 channels uses 3 credits.',
+    ),
+  ]) {
+    testWidgets('paid cards share one row order, with subtitles ($language)',
+        (tester) async {
+      tester.view.physicalSize = const Size(393, 5000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final fixture = _Fixture()
+        ..extraSetsByPlan = const {
+          'BASIC': 0,
+          'STARTER': 0,
+          'PRO': 1,
+          'BUSINESS': 5,
+        };
+      addTearDown(fixture.dispose);
+      await tester.pumpWidget(fixture.app(language: language));
+      await tester.pumpAndSettle();
+
+      List<String> cardRows(String name) {
+        final card = find
+            .ancestor(
+                of: find.text(name),
+                matching: find.byWidgetPredicate((widget) =>
+                    widget.runtimeType.toString() == '_PlanCard'))
+            .first;
+        final marks = find.descendant(
+            of: card,
+            matching: find.byWidgetPredicate((widget) =>
+                widget is Icon &&
+                (widget.icon == Icons.check_circle ||
+                    widget.icon == Icons.remove)));
+        return [
+          for (final mark in marks.evaluate())
+            tester
+                .widget<Text>(find.descendant(
+                    of: find
+                        .ancestor(
+                            of: find.byElementPredicate(
+                                (element) => element == mark),
+                            matching: find.byType(Row))
+                        .first,
+                    matching: find.byType(Text)))
+                .data!,
+        ];
+      }
+
+      for (final entry in rows.entries) {
+        final actual = cardRows(entry.key);
+        if (entry.key == 'Basic') {
+          // The welcome-credit line (server driven) leads the Basic card.
+          expect(actual.length, 3, reason: '$actual');
+          expect(actual.sublist(1), entry.value);
+        } else {
+          expect(actual, entry.value, reason: entry.key);
+        }
+      }
+      for (final entry in subtitles.entries) {
+        final subtitle = _key('paywall-plan-subtitle-${entry.key}');
+        expect(subtitle, findsOneWidget);
+        expect(find.descendant(of: subtitle, matching: find.text(entry.value)),
+            findsOneWidget);
+      }
+      // One daily-limit note for every plan; no Business footnote.
+      expect(find.text(dailyNote), findsOneWidget);
+      expect(_key('paywall-daily-post-limit-note'), findsOneWidget);
+      for (final id in ['basic', 'starter', 'pro', 'business']) {
+        expect(_key('paywall-plan-footnote-$id'), findsNothing);
+      }
+      expect(find.textContaining('วันละไม่เกิน 15 โพสต์', skipOffstage: false),
+          language == 'th' ? findsOneWidget : findsNothing);
+      // The note sits under the last card, above the renewal note.
+      expect(
+          tester.getTopLeft(find.text(dailyNote)).dy,
+          greaterThan(tester
+              .getBottomLeft(_key('paywall-subscribe-business'))
+              .dy));
+      expect(
+          tester.getTopLeft(find.text(dailyNote)).dy,
+          lessThan(tester
+              .getTopLeft(_key('paywall-monthly-renewal-note'))
+              .dy));
+      expect(
+          find.descendant(
+              of: _key('paywall-unit-explainer'),
+              matching: find.text(explainer)),
+          findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final (language, subtitle, row, note) in [
+    ('vi', 'Shop đăng nhiều video mỗi ngày', '250 lượt đăng mỗi tháng',
+        'Ở mọi gói, mỗi tài khoản mạng xã hội đăng tối đa 15 bài mỗi ngày trên mỗi kênh.'),
+    ('tl', 'Mga shop na nagpo-post ng ilang clip bawat araw',
+        '250 post credit bawat buwan',
+        'Sa bawat plan, ang bawat social account ay makakapag-post ng hanggang 15 beses kada araw sa bawat channel.'),
+    ('ja', '1日に何本も投稿するショップに', '毎月250投稿クレジット',
+        'すべてのプランで、各SNSアカウントはチャンネルごとに1日最大15回まで投稿できます。'),
+    ('es', 'Tiendas que publican varios clips al día',
+        '250 créditos de publicación al mes',
+        'En todos los planes, cada cuenta de red social puede publicar hasta 15 veces al día por canal.'),
+    ('pt', 'Lojas que postam vários clipes por dia',
+        '250 créditos de post por mês',
+        'Em todos os planos, cada conta de rede social pode postar até 15 vezes por dia em cada canal.'),
+  ]) {
+    testWidgets('the new plan card lines are translated ($language)',
+        (tester) async {
+      tester.view.physicalSize = const Size(393, 5000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final fixture = _Fixture();
+      addTearDown(fixture.dispose);
+      await tester.pumpWidget(fixture.app(language: language));
+      await tester.pumpAndSettle();
+      expect(find.text(subtitle), findsOneWidget);
+      expect(find.text(row), findsOneWidget);
+      expect(find.text(note), findsOneWidget);
+      expect(find.textContaining('post credits a month'), findsNothing);
+      expect(find.textContaining('AI caption credits a month'), findsNothing);
+      expect(find.textContaining('Schedule up to'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   // Extra accounts per plan (owner, 2026-12-09): Starter cannot buy, Pro
   // can buy 1 and Business 5. The cards name them only when the server
   // sends `extraAccountSetsByPlan`, with the server's numbers.
@@ -380,14 +585,19 @@ void main() {
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
     await _reveal(tester, find.text('Business'));
-    expect(find.text('700 post credits/month'), findsOneWidget);
+    expect(find.text('700 post credits a month'), findsOneWidget);
     expect(find.text('Unlimited posts'), findsNothing);
-    expect(find.text('Each social account can post up to 15 times a day'),
+    // The daily limit is one note under the cards, not a Business footnote.
+    expect(_key('paywall-plan-footnote-business'), findsNothing);
+    expect(
+        find.text('On every plan, each social account can post up to 15 '
+            'times a day per channel.'),
         findsOneWidget);
     expect(find.text('400 multi-channel post units/month'), findsNothing);
-    expect(find.text('Store link: up to 50 links'), findsOneWidget);
-    expect(find.text('AI captions: 220 credits/month'),
-        findsOneWidget);
+    expect(find.text('Store link: 50 links'), findsOneWidget);
+    expect(find.text('220 AI caption credits a month'), findsOneWidget);
+    expect(find.text('Schedule up to 30 days ahead'), findsOneWidget);
+    expect(find.text('Everything in Pro'), findsOneWidget);
     expect(find.text('€10,99/month'), findsOneWidget);
     expect(
         tester
@@ -610,17 +820,19 @@ void main() {
         for (final label in language == 'th'
             ? [
                 'Business',
-                'โพสต์ 700 เครดิต/เดือน',
-                'บัญชีโซเชียลแต่ละบัญชีโพสต์ได้วันละไม่เกิน 15 โพสต์',
-                'ลิงก์ร้าน: ใส่ได้ 50 ลิงก์',
-                'AI แคปชั่น 220 เครดิต/เดือน'
+                'ร้านที่ลงคลิปเยอะทุกวัน',
+                'เครดิตโพสต์ 700 ต่อเดือน',
+                'เครดิตแคปชั่น AI 220 ต่อเดือน',
+                'ลิงก์ร้าน 50 ลิงก์',
+                'ทุกแพ็กเกจ แต่ละบัญชีโซเชียลโพสต์ได้วันละไม่เกิน 15 โพสต์ต่อช่องทาง',
               ]
             : [
                 'Business',
-                '700 post credits/month',
-                'Each social account can post up to 15 times a day',
-                'Store link: up to 50 links',
-                'AI captions: 220 credits/month'
+                'Shops posting a lot every day',
+                '700 post credits a month',
+                '220 AI caption credits a month',
+                'Store link: 50 links',
+                'On every plan, each social account can post up to 15 times a day per channel.',
               ]) {
           await _reveal(tester, find.text(label));
           expect(find.text(label), findsOneWidget);

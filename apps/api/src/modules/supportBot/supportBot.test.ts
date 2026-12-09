@@ -48,7 +48,8 @@ describe('Dot data protection', () => {
     expect(faq).toContain('Business 220');
     expect(faq).toContain('Business 50');
     expect(faq).toContain('Business up to 30 days');
-    expect(faq).toContain('Starter up to 14 days');
+    expect(faq).toContain('Starter up to 10 days');
+    expect(faq).toContain('Pro up to 15 days');
     // Paid plans are monthly only at launch; yearly is not sold (2026-12-08).
     expect(faq).toContain('Starter, Pro and Business are paid monthly');
     expect(faq).toContain('there is no yearly plan');

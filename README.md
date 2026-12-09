@@ -711,7 +711,8 @@ to 250 post units per month. A post unit is counted per selected platform, so
 one video posted to four platforms uses four units. Repeated platform values
 are collapsed, and the quota check plus post insert is atomic. `scheduledAt`
 must be a valid future RFC 3339 timestamp with `Z` or an explicit `±HH:mm`
-timezone, and stay within the current plan's 14/30-day window. The API rejects
+timezone, and stay within the current plan's window (Starter 10 days, Pro 15, Business 30
+since 2026-12-09). The API rejects
 impossible calendar dates and normalizes accepted offsets to UTC.
 
 When `SOCIAL_PUBLISHER=disabled`, `POST /posts` returns
@@ -1136,8 +1137,8 @@ Current mobile pieces:
   also when resumed, post to that set; if it was removed or is beyond the plan,
   sending stops with a notice naming it instead of falling back to the first
   account. While account sets are off, posts go out without a set as before.
-  per-destination media checks, future schedules capped at 14 days for Starter or 30 days for
-  Pro, explicit account selection,
+  per-destination media checks, future schedules capped at the plan's window (Starter 10 days, Pro 15,
+  Business 30 since 2026-12-09), explicit account selection,
   package/phone gates and required per-platform settings are preserved. The
   cover picker (`เลือกหน้าปก`) lets a seller scrub to one source-video frame and
   review it before posting; there is no cover text or styling (removed

@@ -12,6 +12,7 @@ import {
   hasPaidProfileThemeMembership,
   monthlyAiCaptionGenerationLimits,
   maxExtraAccountSetsByPlan,
+  maxScheduleAheadDaysByPlan,
   monthlyPostUnitLimits,
   readProfileThemeMembershipPlan,
   readSocialAccountEntitlements
@@ -119,6 +120,9 @@ const buildSubscriptionStatus = ({
     requiresPhoneVerification,
     canUseFreePostQuota,
     canSchedule: canSchedulePosts(plan),
+    // Days ahead this plan may schedule (0 on Basic), so the app needs no
+    // build when the numbers change (2026-12-09).
+    maxScheduleAheadDays: maxScheduleAheadDaysByPlan[plan],
     canUseAiCaptions: plan !== 'BASIC' || freeWelcomeActive,
     canUseAnalytics: false,
     canUseAiAudioReview: false,

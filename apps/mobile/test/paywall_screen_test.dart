@@ -184,11 +184,11 @@ void main() {
         home: PaywallScreen(
             loadSubscription: () async => _subscription(plan: 'BASIC'))));
     await tester.pumpAndSettle();
-    final starter = find.text('ตั้งเวลาล่วงหน้า 14 วัน');
+    final starter = find.text('ตั้งเวลาล่วงหน้าได้ 10 วัน');
     await tester.scrollUntilVisible(starter, 300,
         scrollable: find.byType(Scrollable).first);
     expect(starter, findsOneWidget);
-    final pro = find.text('ตั้งเวลาล่วงหน้า 30 วัน');
+    final pro = find.text('ตั้งเวลาล่วงหน้าได้ 15 วัน');
     await tester.scrollUntilVisible(pro, 300,
         scrollable: find.byType(Scrollable).first);
     expect(pro, findsOneWidget);
@@ -209,7 +209,7 @@ void main() {
     )));
     await tester.pumpAndSettle();
     for (final entry in {'Basic': 2, 'Starter': 7, 'Pro': 20}.entries) {
-      final allowance = find.text('ลิงก์ร้าน: ใส่ได้ ${entry.value} ลิงก์');
+      final allowance = find.text('ลิงก์ร้าน ${entry.value} ลิงก์');
       await tester.scrollUntilVisible(allowance, 250,
         scrollable: find.byType(Scrollable).first);
       final card = find.ancestor(of: allowance, matching: find.byWidgetPredicate(

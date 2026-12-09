@@ -43,6 +43,7 @@ class SubscriptionStatusResult {
     this.postStats = PostStatsAccess.off,
     this.freePlanPlatforms,
     this.freeWelcome,
+    this.maxScheduleAheadDays,
   })  : _maxProfileLinks = maxProfileLinks,
         businessPlanOffered = businessPlanOffered ?? businessPlanAvailable;
 
@@ -145,6 +146,12 @@ class SubscriptionStatusResult {
   /// Null from older servers, which keep the monthly free allowance.
   final FreeWelcome? freeWelcome;
 
+  /// How many days ahead the member's plan may schedule
+  /// (`maxScheduleAheadDays`, API 2026-12-09+; 0 on Basic). Null from older
+  /// servers and for a malformed value: the app then uses its own table
+  /// (`postScheduleDaysByPlan`).
+  final int? maxScheduleAheadDays;
+
   /// [freeWelcome] while it describes this Basic member (not a paid plan):
   /// the screens then show the welcome credits instead of a monthly
   /// allowance, and never the monthly reset date. Null otherwise.
@@ -232,6 +239,8 @@ class SubscriptionStatusResult {
         postStats: PostStatsAccess.read(json['postStats']),
         freePlanPlatforms: _readFreePlanPlatforms(json['freePlanPlatforms']),
         freeWelcome: FreeWelcome.read(json['freeWelcome']),
+        maxScheduleAheadDays:
+            readMaxScheduleAheadDays(json['maxScheduleAheadDays']),
       );
 
   /// The known platform codes in [value], in their order, without repeats.
@@ -286,6 +295,11 @@ class SubscriptionStatusResult {
     return result.isEmpty ? null : Map.unmodifiable(result);
   }
 }
+
+/// A schedule-ahead allowance in days: a whole number from 0 to 365, or null
+/// for anything else (older servers, a fraction, a negative number).
+int? readMaxScheduleAheadDays(Object? value) =>
+    value is int && value >= 0 && value <= 365 ? value : null;
 
 /// A count of account sets: a whole number from 1 to 10, or null for
 /// anything else so a malformed value never widens a limit.

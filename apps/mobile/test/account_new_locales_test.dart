@@ -19,7 +19,7 @@ void main() {
         contains('kung ginawang available ng PostDee'));
     for (final code in ['vi', 'tl']) {
       final body = postDeeLegalBody('Terms of service', code)!;
-      for (final preserved in ['TikTok', 'Duet', 'Stitch', '14', '30']) {
+      for (final preserved in ['TikTok', 'Duet', 'Stitch', '10', '15', '30']) {
         expect(body, contains(preserved));
       }
     }

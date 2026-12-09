@@ -32,7 +32,7 @@ SubscriptionStatusResult _subscription(String plan) => SubscriptionStatusResult(
     monthlyPostLimit: 3,
     usedPostsThisMonth: 0,
     remainingPostsThisMonth: 3,
-    canSchedule: plan == 'PRO' || plan == 'STARTER',
+    canSchedule: plan == 'PRO' || plan == 'STARTER' || plan == 'BUSINESS',
     canUseAiCaptions: true,
     canUseAnalytics: true);
 
@@ -219,7 +219,7 @@ void main() {
       'Post now',
       'Schedule',
       'Calendar date: 3 Nov 2026. Tap Schedule to choose a time.',
-      'Starter: schedule up to 14 days ahead · Pro: 30 days'
+      'Starter: schedule up to 10 days ahead · Pro: 15 days · Business: 30 days'
     ]) {
       expect(
           find.descendant(
@@ -344,7 +344,8 @@ void main() {
     final picker =
         tester.widget<CalendarDatePicker>(find.byType(CalendarDatePicker));
     expect(picker.firstDate, DateTime(2026, 10, 30));
-    expect(picker.lastDate, DateTime(2026, 11, 29));
+    // Pro: 15 days ahead (2026-12-09).
+    expect(picker.lastDate, DateTime(2026, 11, 14));
     await _nativeButton(tester, '4');
     await _nativeButton(tester, 'OK');
     expect(find.text('Post 4 Nov 2026 at 18:30'), findsOneWidget);
@@ -408,7 +409,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  for (final plan in ['STARTER', 'PRO']) {
+  for (final plan in ['STARTER', 'PRO', 'BUSINESS']) {
     testWidgets('English $plan date picker respects exact existing plan range',
         (tester) async {
       final fixture = _Fixture()..plan = plan;
@@ -420,8 +421,8 @@ void main() {
       expect(picker.firstDate, DateTime(2026, 10, 30));
       expect(
           picker.lastDate,
-          DateTime(2026, 10, 30)
-              .add(Duration(days: plan == 'STARTER' ? 14 : 30)));
+          DateTime(2026, 10, 30).add(Duration(
+              days: switch (plan) { 'STARTER' => 10, 'PRO' => 15, _ => 30 })));
       await _nativeButton(tester, 'Cancel');
       expect(fixture.posts, isEmpty);
       expect(tester.takeException(), isNull);
@@ -439,8 +440,8 @@ void main() {
     await _tap(tester, 'uploader-schedule-day-custom');
     final picker =
         tester.widget<CalendarDatePicker>(find.byType(CalendarDatePicker));
-    expect(picker.initialDate, DateTime(2026, 11, 13));
-    expect(picker.lastDate, DateTime(2026, 11, 13));
+    expect(picker.initialDate, DateTime(2026, 11, 9));
+    expect(picker.lastDate, DateTime(2026, 11, 9));
     await _nativeButton(tester, 'Cancel');
     expect(find.text('Post 24 Nov 2026 at 18:30'), findsOneWidget);
     await _tap(tester, 'uploader-save-draft-button');
@@ -513,7 +514,7 @@ void main() {
           'Choose date',
           'Choose time',
           'Custom',
-          'Pro: schedule up to 30 days ahead'
+          'Pro: schedule up to 15 days ahead'
         ]) {
           final finder = find.descendant(
               of: find.byKey(const ValueKey('uploader-schedule-panel')),

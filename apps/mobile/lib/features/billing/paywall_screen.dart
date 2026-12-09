@@ -13,6 +13,7 @@ import '../../core/theme/app_theme.dart';
 import '../legal/japan_seller_notice.dart';
 import '../legal/legal_document_screen.dart';
 import '../platforms/social_platform.dart';
+import '../shared/post_schedule_policy.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_motion.dart' show PostDeeFade, PostDeeMotion;
 import '../shared/postdee_notice.dart';
@@ -31,53 +32,9 @@ import 'store_payment_pending.dart';
 import 'store_subscription_service.dart';
 import 'store_addon_service.dart';
 
+part 'paywall_plan_cards.dart';
+
 typedef PaywallSubscriptionLoader = Future<SubscriptionStatusResult> Function();
-
-class _PlanFeature {
-  const _PlanFeature(this.text, {this.included = true});
-
-  final String text;
-
-  /// Limitations render with a gray dash — never a green check, per the
-  /// design handoff.
-  final bool included;
-}
-
-class _PlanOption {
-  const _PlanOption({
-    required this.id,
-    required this.name,
-    required this.price,
-    required this.features,
-    this.priceDetail,
-    this.footnote,
-    this.subscribeLabel = '',
-    this.isCurrent = false,
-    this.isRecommended = false,
-    this.salesClosed = false,
-  });
-
-  final String id;
-  final String name;
-
-  /// The amount the store bills, always the most prominent price.
-  final String price;
-
-  /// Smaller secondary line under a yearly price (per-month average and
-  /// saving), never more prominent than [price].
-  final String? priceDetail;
-
-  /// A quiet note under the plan's features, or null.
-  final String? footnote;
-  final String subscribeLabel;
-  final List<_PlanFeature> features;
-  final bool isCurrent;
-  final bool isRecommended;
-
-  /// Not taking new members now (paused or full): the card keeps its
-  /// benefits and shows [PlanSalesClosedLabel] instead of its button.
-  final bool salesClosed;
-}
 
 const _paywallPlanOrder = ['basic', 'starter', 'pro', 'business'];
 
@@ -929,125 +886,6 @@ class _PaywallScreenState extends State<PaywallScreen> {
     );
   }
 
-  List<_PlanOption> get _plans {
-    final period = _effectivePeriod;
-    final yearly = period == SubscriptionBillingPeriod.yearly;
-    _PlanOption paid(
-      String id,
-      String name,
-      String monthlyProductId, {
-      required List<_PlanFeature> features,
-      bool isRecommended = false,
-      String? footnote,
-    }) =>
-        _PlanOption(
-          id: id,
-          name: name,
-          price: yearly ? _yearlyPrice(id) : _price(monthlyProductId),
-          priceDetail: yearly ? _yearlyPriceDetail(id) : null,
-          subscribeLabel: _subscribeLabel(id, name, period),
-          isCurrent: _isCurrentOffer(id, period),
-          isRecommended: isRecommended,
-          salesClosed: !_planSaleOpen(id),
-          features: features,
-          footnote: footnote,
-        );
-
-    return [
-      _PlanOption(
-        id: 'basic',
-        name: 'Basic',
-        price: _paywallText(context, 'ฟรี', 'Free'),
-        isCurrent: _isCurrentOffer('basic', period),
-        features: [
-          // One-time welcome credits (2026-12-07); the server's offer, or
-          // the default one from an older server.
-          _PlanFeature(freeWelcomePlanFeatureText(
-              postDeeLanguageCode(context), _subscription?.freeWelcome)),
-          // Only while the free plan posts through its own service.
-          if (freePlanPlatformsList(_subscription, _platformLabel)
-              case final platforms?)
-            _PlanFeature(_paywallText(context, 'โพสต์ได้เฉพาะ $platforms',
-                'Posts to $platforms only')),
-          const _PlanFeature('ลิงก์ร้าน: ใส่ได้ 2 ลิงก์'),
-          const _PlanFeature('ไม่มีการตั้งเวลา', included: false),
-        ],
-      ),
-      paid(
-        'starter',
-        'Starter',
-        _service.starterProductId,
-        features: [
-          const _PlanFeature('โพสต์ 120 เครดิต/เดือน'),
-          if (paidPlanExtraPlatformsList(_subscription, _platformLabel)
-              case final platforms?)
-            _PlanFeature(_paywallText(context,
-                'โพสต์ได้ทุกช่องทาง รวม $platforms',
-                'Posts to every channel, including $platforms')),
-          const _PlanFeature('ลิงก์ร้าน: ใส่ได้ 7 ลิงก์'),
-          const _PlanFeature('ตั้งเวลาล่วงหน้า 14 วัน'),
-          const _PlanFeature('AI แคปชั่น 50 เครดิต/เดือน'),
-          if (_subscription?.postStats.enabled == true)
-            const _PlanFeature('สถิติโพสต์: ยอดวิว ไลก์ คอมเมนต์ และแชร์'),
-          const _PlanFeature('ธีมลิงก์ร้าน: 3D การ์ตูน และพรีเมียม'),
-          if (_extraAccountsFeature('STARTER') case final feature?) feature,
-        ],
-      ),
-      paid(
-        'pro',
-        'Pro',
-        _service.productId,
-        isRecommended: true,
-        features: [
-          const _PlanFeature('โพสต์ 250 เครดิต/เดือน'),
-          const _PlanFeature('ลิงก์ร้าน: ใส่ได้ 20 ลิงก์'),
-          const _PlanFeature('รวมฟีเจอร์ใน Starter'),
-          const _PlanFeature('ตั้งเวลาล่วงหน้า 30 วัน'),
-          const _PlanFeature('AI แคปชั่น 120 เครดิต/เดือน'),
-          if (_extraAccountsFeature('PRO') case final feature?) feature,
-        ],
-      ),
-      if (_showsBusinessPlan)
-        paid(
-          'business',
-          'Business',
-          _service.businessProductId,
-          // Business has 700 post credits a month (2026-12-09; unlimited from
-          // 2026-11-24). Every plan also caps posts at 15 per connected
-          // account per platform per day.
-          footnote: 'บัญชีโซเชียลแต่ละบัญชีโพสต์ได้วันละไม่เกิน 15 โพสต์',
-          features: [
-            const _PlanFeature('โพสต์ 700 เครดิต/เดือน'),
-            const _PlanFeature('ลิงก์ร้าน: ใส่ได้ 50 ลิงก์'),
-            const _PlanFeature('รวมฟีเจอร์ใน Pro'),
-            const _PlanFeature('ตั้งเวลาล่วงหน้า 30 วัน'),
-            const _PlanFeature('AI แคปชั่น 220 เครดิต/เดือน'),
-            if (_extraAccountsFeature('BUSINESS') case final feature?) feature,
-          ],
-        ),
-    ];
-  }
-
-  /// How many more accounts [plan] can buy, from the server's
-  /// `extraAccountSetsByPlan` (2026-12-09+): "buy up to N" for a plan that
-  /// can, a greyed "cannot buy" line for one that cannot. Null without the
-  /// field (older servers, or extra accounts switched off), so the cards
-  /// stay as before.
-  _PlanFeature? _extraAccountsFeature(String plan) {
-    final most = _subscription?.extraAccountSetsByPlan?[plan];
-    if (most == null) return null;
-    if (most <= 0) {
-      return _PlanFeature(
-          _paywallText(context, 'ซื้อบัญชีเพิ่มไม่ได้', 'Cannot buy more accounts'),
-          included: false);
-    }
-    return _PlanFeature(most == 1
-        ? _paywallText(
-            context, 'ซื้อบัญชีเพิ่มได้ 1 บัญชี', 'Buy up to 1 more account')
-        : _paywallText(context, 'ซื้อบัญชีเพิ่มได้ $most บัญชี',
-            'Buy up to $most more accounts'));
-  }
-
   Future<void> _subscribe(_PlanOption plan) async {
     if (!_canUpdateScreen || !_canStartPlan(plan.id)) return;
     // The tab at the moment of the tap decides the product.
@@ -1369,7 +1207,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                     if (!const {'starter', 'pro', 'business'}
                         .contains(_settledCurrentPlanId)) ...[
                       _PaywallText(
-                        'อัปเกรดเพื่อปลดล็อกการตั้งเวลาและ AI แคปชั่น',
+                        'อัปเกรดเพื่อปลดล็อกการตั้งเวลาและแคปชั่น AI',
                         style: TextStyle(
                           fontSize: AppTheme.fontLabel,
                           fontWeight: FontWeight.w600,
@@ -1380,7 +1218,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                       const SizedBox(height: AppTheme.spaceXs),
                     ],
                     _PaywallText(
-                      '1 เครดิตโพสต์ = โพสต์ 1 ช่องทาง เช่น โพสต์คลิปเดียวลง 3 ช่องทางใช้ 3 เครดิต',
+                      _postCreditExplainer,
                       key: const ValueKey('paywall-unit-explainer'),
                       style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary),
                     ),
@@ -1422,6 +1260,15 @@ class _PaywallScreenState extends State<PaywallScreen> {
                         if (index < plans.length - 1)
                           const SizedBox(height: 13),
                       ],
+                    if (plans.isNotEmpty) ...[
+                      const SizedBox(height: AppTheme.spaceMd),
+                      _PaywallText(
+                        _dailyPostLimitNote,
+                        key: const ValueKey('paywall-daily-post-limit-note'),
+                        textAlign: TextAlign.center,
+                        style: footerNoteStyle,
+                      ),
+                    ],
                     if (                        plans.isNotEmpty &&
                         _effectivePeriod ==
                             SubscriptionBillingPeriod.monthly) ...[
@@ -1724,8 +1571,15 @@ class _PaywallScreenState extends State<PaywallScreen> {
           ),
           const SizedBox(height: AppTheme.spaceXl),
           _PaywallText(
-            '1 เครดิตโพสต์ = โพสต์ 1 ช่องทาง เช่น โพสต์คลิปเดียวลง 3 ช่องทางใช้ 3 เครดิต',
+            _postCreditExplainer,
             key: const ValueKey('paywall-unit-explainer'),
+            textAlign: TextAlign.center,
+            style: footerNoteStyle,
+          ),
+          const SizedBox(height: AppTheme.spaceSm),
+          _PaywallText(
+            _dailyPostLimitNote,
+            key: const ValueKey('paywall-daily-post-limit-note'),
             textAlign: TextAlign.center,
             style: footerNoteStyle,
           ),
@@ -2119,6 +1973,18 @@ class _PlanCard extends StatelessWidget {
                 ),
             ],
           ),
+          if (plan.subtitle case final subtitle?) ...[
+            const SizedBox(height: 2),
+            _PaywallText(
+              subtitle,
+              key: ValueKey('paywall-plan-subtitle-${plan.id}'),
+              style: TextStyle(
+                fontSize: AppTheme.fontCaption,
+                height: 1.4,
+                color: AppTheme.textSecondary,
+              ),
+            ),
+          ],
           const SizedBox(height: 4),
           _PaywallPriceSwap(
             period: period,
@@ -2184,19 +2050,6 @@ class _PlanCard extends StatelessWidget {
                     ),
                   ),
                 ],
-              ),
-            ),
-          if (plan.footnote case final footnote?)
-            Padding(
-              padding: const EdgeInsets.only(left: 26, bottom: 8),
-              child: _PaywallText(
-                footnote,
-                key: ValueKey('paywall-plan-footnote-${plan.id}'),
-                style: TextStyle(
-                  fontSize: AppTheme.fontMicro,
-                  height: 1.4,
-                  color: AppTheme.textMuted,
-                ),
               ),
             ),
           if (plan.salesClosed && !plan.isCurrent && plan.id != 'basic') ...[
@@ -2528,6 +2381,7 @@ String localizePaywallMessage(BuildContext context, String message) {
 // Translate app-owned messages at presentation time. Prices and product names
 // remain store content; only the error renderer applies the language guard.
 const _englishPaywallMessages = <String, String>{
+  ..._englishPlanCardMessages,
   'ใช้งานอยู่': 'Active',
   'ยกเลิกการซื้อแล้ว': 'Purchase canceled',
   'ร้านค้าแอปมีปัญหาชั่วคราว กรุณาลองใหม่ภายหลัง':
@@ -2571,15 +2425,8 @@ const _englishPaywallMessages = <String, String>{
   'จะลดแพ็กเกจ ให้เปลี่ยนหรือยกเลิกแพ็กเกจปัจจุบันในร้านค้าแอปก่อน':
       'To move to a lower plan, change or cancel your current subscription in the app store first.',
   'โหลดราคา Business อีกครั้ง': 'Reload Business price',
-  'โพสต์ 700 เครดิต/เดือน': '700 post credits/month',
-  'บัญชีโซเชียลแต่ละบัญชีโพสต์ได้วันละไม่เกิน 15 โพสต์':
-      'Each social account can post up to 15 times a day',
-  'ลิงก์ร้าน: ใส่ได้ 50 ลิงก์': 'Store link: up to 50 links',
-  'รวมฟีเจอร์ใน Pro': 'Includes Pro features',
-  'AI แคปชั่น 220 เครดิต/เดือน':
-      'AI captions: 220 credits/month',
   'เลือกแพ็กเกจ': 'Choose a plan',
-  'อัปเกรดเพื่อปลดล็อกการตั้งเวลาและ AI แคปชั่น':
+  'อัปเกรดเพื่อปลดล็อกการตั้งเวลาและแคปชั่น AI':
       'Upgrade to unlock scheduling and AI captions',
   'กำลังโหลดราคา...': 'Loading prices...',
   'ยังโหลดราคาไม่ได้': 'Price not loaded',
@@ -2618,23 +2465,6 @@ const _englishPaywallMessages = <String, String>{
       'You are already on this plan.',
   'ยังโหลดราคาแพ็กเกจนี้ไม่ได้ กรุณาลองใหม่':
       'Could not load the price of this plan. Please try again.',
-  'ลิงก์ร้าน: ใส่ได้ 2 ลิงก์': 'Store link: up to 2 links',
-  'ไม่มีการตั้งเวลา': 'No scheduling',
-  'โพสต์ 120 เครดิต/เดือน': '120 post credits/month',
-  'ลิงก์ร้าน: ใส่ได้ 7 ลิงก์': 'Store link: up to 7 links',
-  'ตั้งเวลาล่วงหน้า 14 วัน': 'Schedule up to 14 days ahead',
-  'AI แคปชั่น 50 เครดิต/เดือน':
-      'AI captions: 50 credits/month',
-  'สถิติโพสต์: ยอดวิว ไลก์ คอมเมนต์ และแชร์':
-      'Post stats: views, likes, comments and shares',
-  'ธีมลิงก์ร้าน: 3D การ์ตูน และพรีเมียม':
-      'Store link themes: 3D, Cartoon and Premium',
-  'โพสต์ 250 เครดิต/เดือน': '250 post credits/month',
-  'ลิงก์ร้าน: ใส่ได้ 20 ลิงก์': 'Store link: up to 20 links',
-  'รวมฟีเจอร์ใน Starter': 'Includes Starter features',
-  'ตั้งเวลาล่วงหน้า 30 วัน': 'Schedule up to 30 days ahead',
-  'AI แคปชั่น 120 เครดิต/เดือน':
-      'AI captions: 120 credits/month',
   'แนะนำ': 'Recommended',
   'แพ็กเกจปัจจุบัน': 'Current plan',
   'ลองใหม่': 'Try again',
@@ -2660,8 +2490,6 @@ const _englishPaywallMessages = <String, String>{
   'เติมเครดิตสำเร็จ': 'Credits added',
   'เพิ่มเครดิตโพสต์ 100 เครดิต และเครดิต AI 50 เครดิตแล้ว เครดิตซื้อเพิ่มไม่หมดอายุ และจะใช้เครดิตรายเดือนก่อน':
       'Added 100 post credits and 50 AI credits. Purchased credits do not expire. Your monthly credits are used first.',
-  '1 เครดิตโพสต์ = โพสต์ 1 ช่องทาง เช่น โพสต์คลิปเดียวลง 3 ช่องทางใช้ 3 เครดิต':
-      '1 post credit = 1 post to 1 channel. One video to 3 channels uses 3 credits.',
   'ตรวจสอบการซื้อแพ็กเติมอีกครั้ง': 'Check credit pack purchase again',
   'ขอความช่วยเหลือเรื่องการซื้อ': 'Get purchase help',
   'ช่วยตรวจสอบการซื้อ': 'Purchase help',

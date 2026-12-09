@@ -550,8 +550,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'O horário agendado é inválido. Escolha outro horário.',
   'The previous time has passed. Choose a new time or Post now.':
       'O horário anterior já passou. Escolha um novo horário ou Postar agora.',
-  'Starter allows scheduling up to 14 days ahead and Pro up to 30 days. Choose another time.':
-      'O Starter permite agendar com até 14 dias de antecedência e o Pro com até 30 dias. Escolha outro horário.',
   'No channels selected':
       'Nenhum canal selecionado',
   'Select at least 1 channel before posting.':
@@ -668,12 +666,8 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Escolher horário',
   'Custom':
       'Personalizado',
-  'Starter: schedule up to 14 days ahead':
-      'Starter: agende com até 14 dias de antecedência',
-  'Pro: schedule up to 30 days ahead':
-      'Pro: agende com até 30 dias de antecedência',
-  'Business: schedule up to 30 days ahead':
-      'Business: agende com até 30 dias de antecedência',
+  '{plan}: schedule up to {days} days ahead':
+      '{plan}: agende com até {days} dias de antecedência',
   'Choose a cover frame':
       'Escolha um quadro para a capa',
   'Slide to choose a frame from your video':

@@ -6,6 +6,7 @@ import 'postdee_copy_catalog_gaps.dart';
 import 'postdee_copy_draft_account_set.dart';
 import 'postdee_copy_free_welcome.dart';
 import 'postdee_copy_japan_seller.dart';
+import 'postdee_copy_plan_cards.dart';
 import 'postdee_copy_plan_sales.dart';
 import 'postdee_copy_post_stats.dart';
 import 'postdee_copy_support_media.dart';
@@ -21,6 +22,7 @@ const japaneseUiTranslations = <String, String>{
   ...supportMediaJapaneseUiTranslations,
   ...japanSellerJapaneseTranslations,
   ...planSalesJapaneseUiTranslations,
+  ...planCardsJapaneseUiTranslations,
   ...freeWelcomeJapaneseUiTranslations,
   'Sign out?':
       'ログアウトしますか？',
@@ -40,8 +42,8 @@ const japaneseUiTranslations = <String, String>{
       'よくある質問',
   'Can I schedule posts?':
       '投稿を予約できますか？',
-  'Yes, on a paid plan: Starter up to 14 days ahead, Pro and Business up to 30 days. Basic cannot schedule.':
-      '有料プランなら可能です。Starterは14日先まで、ProとBusinessは30日先まで予約できます。Basicでは予約できません。',
+  'Yes, on a paid plan: Starter up to 10 days ahead, Pro up to 15 days and Business up to 30 days. Basic cannot schedule.':
+      '有料プランなら可能です。Starterは10日先まで、Proは15日先まで、Businessは30日先まで予約できます。Basicでは予約できません。',
   'Why can\'t I watch an older post\'s video in the app?':
       '過去の投稿の動画をアプリで見られないのはなぜですか？',
   'Contact the team':
@@ -492,8 +494,8 @@ const japaneseUiTranslations = <String, String>{
       '予約投稿には有料プラン（Starter以上）が必要です。',
   'Could not verify your plan. Try again before scheduling.':
       'プランを確認できませんでした。予約する前にもう一度お試しください。',
-  'Starter: schedule up to 14 days ahead · Pro: 30 days':
-      'Starter：14日先まで予約可能 · Pro：30日先まで',
+  'Starter: schedule up to 10 days ahead · Pro: 15 days · Business: 30 days':
+      'Starter：10日先まで予約可能 · Pro：15日先まで · Business：30日先まで',
   'You can reschedule up to {days} days ahead. Choose another time.':
       '予約の変更は{days}日先までです。別の時間を選んでください。',
   'You can schedule posts up to {days} days ahead. Choose another time.':
@@ -502,8 +504,8 @@ const japaneseUiTranslations = <String, String>{
       '変更後の予約時間は未来の時間にしてください。',
   'The posting time must be in the future.':
       '投稿時間は未来の時間にしてください。',
-  'Starter can schedule up to 14 days ahead, Pro and Business up to 30 days. Choose another time.':
-      'Starterは14日先まで、ProとBusinessは30日先まで予約できます。別の時間を選んでください。',
+  'Starter can schedule up to 10 days ahead, Pro up to 15 days and Business up to 30 days. Choose another time.':
+      'Starterは10日先まで、Proは15日先まで、Businessは30日先まで予約できます。別の時間を選んでください。',
   'Display mode':
       '表示モード',
   'Light':
@@ -1056,16 +1058,16 @@ const japaneseUiTranslations = <String, String>{
       'クレジットパックの購入をもう一度確認',
   'Purchase canceled':
       '購入をキャンセルしました',
-  'Includes Starter features':
-      'Starterの機能を含む',
-  'Includes Pro features':
-      'Proの機能を含む',
+  'Everything in Starter':
+      'Starterのすべての機能',
+  'Everything in Pro':
+      'Proのすべての機能',
   'Store link page: up to {count} links':
       'ストアリンクページ：最大{count}件のリンク',
-  '{count} post credits/month':
+  '{count} post credits a month':
       '毎月{count}投稿クレジット',
-  'AI captions: {count} credits/month':
-      'AIキャプション：毎月{count}クレジット',
+  '{count} AI caption credits a month':
+      'AIキャプション 毎月{count}クレジット',
   'Buy up to {count} more accounts':
       'アカウントを最大{count}個まで追加購入可能',
   'Buy up to 1 more account':
@@ -1074,8 +1076,8 @@ const japaneseUiTranslations = <String, String>{
       'アカウントの追加購入不可',
   'Schedule up to {days} days ahead':
       '最大{days}日先まで予約投稿',
-  '1 post credit = 1 post to 1 channel. One video to 3 channels uses 3 credits.':
-      '1投稿クレジット = 1チャンネルへの1投稿。1本の動画を3チャンネルに投稿すると3クレジットを使います。',
+  '1 post credit = 1 clip to 1 channel. One clip to 3 channels uses 3 credits.':
+      '1投稿クレジット = 1本のクリップを1チャンネルへ。1本のクリップを3チャンネルに投稿すると3クレジットを使います。',
   'Choose account':
       'アカウントを選択',
   'Change':
@@ -1714,8 +1716,6 @@ const japaneseUiTranslations = <String, String>{
       '予約時間が無効です。別の時間を選んでください。',
   'The previous time has passed. Choose a new time or Post now.':
       '前に選んだ時間が過ぎました。新しい時間を選ぶか、「今すぐ投稿」を選んでください。',
-  'Starter allows scheduling up to 14 days ahead and Pro up to 30 days. Choose another time.':
-      'Starterは14日先まで、Proは30日先まで予約できます。別の時間を選んでください。',
   'No channels selected':
       'チャンネルが選択されていません',
   'Select at least 1 channel before posting.':
@@ -1828,12 +1828,8 @@ const japaneseUiTranslations = <String, String>{
       '時間を選択',
   'Custom':
       'カスタム',
-  'Starter: schedule up to 14 days ahead':
-      'Starter：14日先まで予約可能',
-  'Pro: schedule up to 30 days ahead':
-      'Pro：30日先まで予約可能',
-  'Business: schedule up to 30 days ahead':
-      'Business：30日先まで予約可能',
+  '{plan}: schedule up to {days} days ahead':
+      '{plan}：{days}日先まで予約可能',
   'Choose a cover frame':
       'カバー画像のフレームを選択',
   'Slide to choose a frame from your video':
@@ -4916,8 +4912,8 @@ const japaneseUiTranslations = <String, String>{
       'キャプションはTikTokの下書きと一緒に送信されません。投稿時にTikTokアプリで入力してください。',
   'Unlimited posts':
       '投稿数無制限',
-  'Each social account can post up to 15 times a day':
-      '各SNSアカウントは1日最大15回まで投稿できます',
+  'On every plan, each social account can post up to 15 times a day per channel.':
+      'すべてのプランで、各SNSアカウントはチャンネルごとに1日最大15回まで投稿できます。',
   '{platform} allows up to {limit} posts per account each day. Choose another time.':
       '{platform}では1アカウントあたり1日{limit}件まで投稿できます。別の時刻を選んでください。',
   '{platform} accepts up to {limit} drafts per account each day. Choose another time.':
@@ -4956,8 +4952,6 @@ const japaneseUiTranslations = <String, String>{
       '公開すると、お客様がこのページを見られるようになります。',
   'Switching between monthly and yearly, or to a lower plan, starts when your paid period ends · Upgrades apply at once':
       '月額と年額の切り替えや下位プランへの変更は、支払い済み期間の終了時に適用されます · アップグレードはすぐに適用されます',
-  'Schedule up to 14 days ahead':
-      '最大14日先まで予約投稿',
   'You have the maximum: {count} accounts.':
       'アカウント数は上限の{count}に達しています。',
   'Direct Post to TikTok is not available yet. Send this video to TikTok as a draft instead.':

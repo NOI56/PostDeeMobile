@@ -4292,7 +4292,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   Future<void> _pickCustomScheduleDate() async {
     final subscription = await _loadSchedulePolicy();
     if (subscription == null || !mounted) return;
-    final limit = postScheduleLimitForPlan(subscription.plan)!;
+    final limit = subscription.scheduleAheadLimit!;
     final today = _scheduleDateFromToday(0);
     final lastDate = addCalendarDays(today, limit.inDays);
     final selected = _selectedScheduleDate ?? _scheduleDateFromToday(1);
@@ -7172,7 +7172,7 @@ class _UploaderScreenState extends State<UploaderScreen>
 
       if (scheduledAt != null) {
         if (!subscription.canSchedule ||
-            postScheduleLimitForPlan(subscription.plan) == null) {
+            subscription.scheduleAheadLimit == null) {
           if (mounted) _stopSendForSchedulePlan();
           return null;
         }
@@ -7181,13 +7181,10 @@ class _UploaderScreenState extends State<UploaderScreen>
           setState(() => _errorMessage = 'เวลาตั้งโพสต์ต้องเป็นเวลาในอนาคต');
           return null;
         }
-        if (!isPostScheduleWithinLimit(
-            scheduledAt: scheduledAt,
-            now: widget.now(),
-            plan: subscription.plan)) {
+        if (!subscription.allowsScheduleAt(scheduledAt, now: widget.now())) {
           if (!mounted) return null;
           setState(() =>
-              _errorMessage = '${postScheduleLimitMessage(subscription.plan)} '
+              _errorMessage = '${subscription.scheduleLimitMessage()} '
                   'หากเคยกดยืนยันแล้ว ให้ตรวจปฏิทินก่อนเริ่มโพสต์ใหม่');
           return null;
         }
@@ -8911,6 +8908,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                         selectedTime: _selectedScheduleTime,
                                         schedulePlan:
                                             _scheduleSubscription?.plan,
+                                        scheduleMaxAheadDays: _scheduleSubscription?.maxScheduleAheadDays,
                                         scheduleAvailable: _postQuota?.canSchedule,
                                         onPostNow: _clearSchedule,
                                         onSchedule: _useSuggestedSchedule,

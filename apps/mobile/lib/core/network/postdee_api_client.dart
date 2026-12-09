@@ -2331,6 +2331,9 @@ class PostDeeApiClient {
             ? SocialAccountLinkedPlace.fromJson(decoded)
             : null,
         freeWelcomeStatus: FreeWelcomeStatus.read(decoded['freeWelcomeStatus']),
+        maxScheduleAheadDays: decoded['code'] == 'SCHEDULE_LIMIT_EXCEEDED'
+            ? readMaxScheduleAheadDays(decoded['maxScheduleAheadDays'])
+            : null,
       );
     }
 

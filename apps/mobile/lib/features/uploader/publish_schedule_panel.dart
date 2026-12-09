@@ -49,6 +49,7 @@ class PublishSchedulePanel extends StatelessWidget {
     required this.onPickCustomTime,
     required this.onPickCustomDate,
     this.schedulePlan,
+    this.scheduleMaxAheadDays,
     this.scheduleAvailable,
     this.scheduled,
     this.enabled = true,
@@ -107,6 +108,11 @@ class PublishSchedulePanel extends StatelessWidget {
   final VoidCallback onPickCustomTime;
   final VoidCallback onPickCustomDate;
   final String? schedulePlan;
+
+  /// The server's schedule-ahead days for [schedulePlan]
+  /// (`SubscriptionStatusResult.maxScheduleAheadDays`); null uses the app's
+  /// own table.
+  final int? scheduleMaxAheadDays;
   final bool? scheduleAvailable;
   final bool? scheduled;
   final bool enabled;
@@ -317,13 +323,16 @@ class PublishSchedulePanel extends StatelessWidget {
         ),
         const SizedBox(height: AppTheme.spaceSm),
         PostDeeBalancedWrap(child: Text(
-          switch (schedulePlan) {
-            'STARTER' => localizeReviewMessage(context,
-                'แพ็กเกจ Starter ตั้งเวลาล่วงหน้าได้สูงสุด 14 วัน'),
-            'PRO' => localizeReviewMessage(context,
-                'แพ็กเกจ Pro ตั้งเวลาล่วงหน้าได้สูงสุด 30 วัน'),
-            'BUSINESS' => localizeReviewMessage(context,
-                'แพ็กเกจ Business ตั้งเวลาล่วงหน้าได้สูงสุด 30 วัน'),
+          switch ((
+            schedulePlan,
+            postScheduleLimitForPlan(schedulePlan,
+                    maxAheadDays: scheduleMaxAheadDays)
+                ?.inDays
+          )) {
+            (final String plan, final int days) => localizeReviewMessage(
+                context,
+                'แพ็กเกจ ${plan[0]}${plan.substring(1).toLowerCase()} '
+                'ตั้งเวลาล่วงหน้าได้สูงสุด $days วัน'),
             _ => getSchedulePlanSummary(
                 languageCode: postDeeLanguageCode(context)),
           },

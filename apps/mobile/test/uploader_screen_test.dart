@@ -72,7 +72,7 @@ SubscriptionStatusResult _scheduleSubscription(String plan) =>
         userId: 'uploader-user',
         plan: plan,
         status: plan == 'BASIC' ? 'INACTIVE' : 'ACTIVE',
-        canSchedule: plan == 'STARTER' || plan == 'PRO',
+        canSchedule: plan == 'STARTER' || plan == 'PRO' || plan == 'BUSINESS',
         canUseAiCaptions: false,
         canUseAnalytics: false);
 
@@ -184,14 +184,14 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  test('limits scheduled posts to 30 days from now', () {
+  test('limits Business scheduled posts to 30 days from now', () {
     final now = DateTime.utc(2026, 7, 17, 9);
 
     expect(
       isPostScheduleWithinLimit(
         scheduledAt: now.add(const Duration(days: 30)),
         now: now,
-        plan: 'PRO',
+        plan: 'BUSINESS',
       ),
       isTrue,
     );
@@ -199,7 +199,7 @@ void main() {
       isPostScheduleWithinLimit(
         scheduledAt: now.add(const Duration(days: 30, milliseconds: 1)),
         now: now,
-        plan: 'PRO',
+        plan: 'BUSINESS',
       ),
       isFalse,
     );
@@ -280,7 +280,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('เวลาตั้งโพสต์ต้องเป็นเวลาในอนาคต'), findsOneWidget);
         expect(
-            find.textContaining('ล่วงหน้าได้สูงสุด 30 วัน กรุณาเลือกเวลาใหม่'),
+            find.textContaining('ล่วงหน้าได้สูงสุด 15 วัน กรุณาเลือกเวลาใหม่'),
             findsNothing);
       }
     });
@@ -327,7 +327,8 @@ void main() {
     await tester.ensureVisible(custom);
     await tester.tap(custom);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('28'));
+    // Day 20 is 12 days ahead: inside Pro's 15, outside Starter's 10.
+    await tester.tap(find.text('20'));
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     plan = 'STARTER';
@@ -340,14 +341,14 @@ void main() {
     expect(posts, 0);
     await tester.drag(uploaderScroll, const Offset(0, 3000));
     await tester.pumpAndSettle();
-    expect(find.textContaining('ตั้งเวลาโพสต์ล่วงหน้าได้สูงสุด 14 วัน'),
+    expect(find.textContaining('ตั้งเวลาโพสต์ล่วงหน้าได้สูงสุด 10 วัน'),
         findsOneWidget);
     expect(find.textContaining('ตรวจปฏิทินก่อนเริ่มโพสต์ใหม่'), findsOneWidget);
     expect(find.byKey(const ValueKey('uploader-schedule-summary')),
         findsOneWidget);
   });
 
-  for (final plan in ['STARTER', 'PRO']) {
+  for (final plan in ['STARTER', 'PRO', 'BUSINESS']) {
     testWidgets('$plan limits the uploader date picker', (tester) async {
       final now = DateTime(2026, 10, 8, 12);
       final video = _createPickedVideoFixture('date-picker-$plan.mp4');
@@ -378,8 +379,8 @@ void main() {
           tester.widget<CalendarDatePicker>(find.byType(CalendarDatePicker));
       expect(
           picker.lastDate,
-          DateTime(2026, 10, 8)
-              .add(Duration(days: plan == 'STARTER' ? 14 : 30)));
+          DateTime(2026, 10, 8).add(Duration(
+              days: switch (plan) { 'STARTER' => 10, 'PRO' => 15, _ => 30 })));
     });
   }
 
@@ -1207,7 +1208,7 @@ void main() {
         find.byKey(const ValueKey('uploader-schedule-panel')), findsOneWidget);
     expect(
       find.text(
-        'Starter ตั้งเวลาล่วงหน้าได้ 14 วัน · Pro 30 วัน',
+        'Starter ตั้งเวลาล่วงหน้าได้ 10 วัน · Pro 15 วัน · Business 30 วัน',
       ),
       findsOneWidget,
     );

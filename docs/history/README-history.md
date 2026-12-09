@@ -14,6 +14,16 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Plans page made easier to compare, schedule days 10 / 15 / 30 (2026-12-09, local candidate)
+
+- Owner decision: Starter schedules up to 10 days ahead (was 14), Pro 15
+  (was 30), Business 30. The API sends the number as `maxScheduleAheadDays`
+  (billing status and `SCHEDULE_LIMIT_EXCEEDED`) and the app uses it, with
+  10 / 15 / 30 as its own fallback. Terms of Service 1.4 states the days.
+- The plans page lists the same rows in the same order on every paid card,
+  adds a "who it is for" line, and shows the daily 15-post rule once for
+  every plan. See `apps/mobile/README.md`.
+
 ## Support helper named น้องดี / Dee (2026-12-09, local candidate)
 
 - The AI helper in the support chat is called น้องดี in Thai and Dee in the

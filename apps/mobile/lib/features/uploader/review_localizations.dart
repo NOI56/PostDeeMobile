@@ -25,6 +25,9 @@ String localizeReviewMessage(BuildContext context, String message) {
       : translatePostDeeEnglish(postDeeLanguageCode(context), localized);
 }
 
+/// A schedule-ahead day count from 1 to 365, for the patterns below.
+const _scheduleDays = r'(?:36[0-5]|3[0-5][0-9]|[12][0-9]{2}|[1-9][0-9]?)';
+
 String _localizeReviewMessage(BuildContext context, String message) {
   String translated(String value) =>
       translatePostDeeEnglish(postDeeLanguageCode(context), value);
@@ -52,15 +55,24 @@ String _localizeReviewMessage(BuildContext context, String message) {
     return getScheduleSubscriptionUnavailableMessage(languageCode: 'en');
   }
   const retryWarning = ' หากเคยกดยืนยันแล้ว ให้ตรวจปฏิทินก่อนเริ่มโพสต์ใหม่';
+  // Schedule-ahead days come from the plan table or the server
+  // (`maxScheduleAheadDays`): only a whole number from 1 to 365 is one.
   final hasRetryWarning = message.endsWith(retryWarning);
   final limit = _whole(
       RegExp(
-          r'^ตั้งเวลาโพสต์ล่วงหน้าได้สูงสุด (14|30) วัน กรุณาเลือกเวลาใหม่$'),
+          '^ตั้งเวลาโพสต์ล่วงหน้าได้สูงสุด ($_scheduleDays) วัน กรุณาเลือกเวลาใหม่\$'),
       hasRetryWarning
           ? message.substring(0, message.length - retryWarning.length)
           : message);
   if (limit != null) {
     return 'You can schedule posts up to ${limit[1]} days ahead. Choose another time.${hasRetryWarning ? ' If you already confirmed, check Calendar before starting a new post.' : ''}';
+  }
+  final planLimit = _whole(
+      RegExp('^แพ็กเกจ (Starter|Pro|Business) '
+          'ตั้งเวลาล่วงหน้าได้สูงสุด ($_scheduleDays) วัน\$'),
+      message);
+  if (planLimit != null) {
+    return '${planLimit[1]}: schedule up to ${planLimit[2]} days ahead';
   }
   final count = _whole(RegExp(r'^โพสต์ไปยัง ([0-6]) ช่องทาง$'), message);
   if (count != null) {
@@ -177,8 +189,8 @@ const _messages = <String, String>{
       'The previous time has passed. Choose a new time or Post now before confirming.',
   'เวลาเดิมผ่านไปแล้ว เลือกเวลาใหม่หรือเลือกโพสต์เลย':
       'The previous time has passed. Choose a new time or Post now.',
-  'Starter ตั้งเวลาล่วงหน้าได้ 14 วัน และ Pro 30 วัน กรุณาเลือกเวลาใหม่':
-      'Starter allows scheduling up to 14 days ahead and Pro up to 30 days. Choose another time.',
+  'Starter ตั้งเวลาล่วงหน้าได้ 10 วัน · Pro 15 วัน · Business 30 วัน กรุณาเลือกเวลาใหม่':
+      'Starter can schedule up to 10 days ahead, Pro up to 15 days and Business up to 30 days. Choose another time.',
   'ตรวจสอบช่องทางไม่ได้': 'Could not check channels',
   'ยังไม่ได้เลือกช่องทาง': 'No channels selected',
   'ยังไม่ได้เชื่อมช่องทาง': 'No channels connected',
@@ -266,12 +278,6 @@ const _messages = <String, String>{
   'เลือกวัน': 'Choose date',
   'เลือกเวลา': 'Choose time',
   'กำหนดเอง': 'Custom',
-  'แพ็กเกจ Starter ตั้งเวลาล่วงหน้าได้สูงสุด 14 วัน':
-      'Starter: schedule up to 14 days ahead',
-  'แพ็กเกจ Pro ตั้งเวลาล่วงหน้าได้สูงสุด 30 วัน':
-      'Pro: schedule up to 30 days ahead',
-  'แพ็กเกจ Business ตั้งเวลาล่วงหน้าได้สูงสุด 30 วัน':
-      'Business: schedule up to 30 days ahead',
 };
 
 class ReviewText extends StatelessWidget {

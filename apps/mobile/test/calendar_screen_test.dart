@@ -17,7 +17,7 @@ SubscriptionStatusResult _scheduleSubscription(String plan) =>
         userId: 'calendar-user',
         plan: plan,
         status: plan == 'BASIC' ? 'INACTIVE' : 'ACTIVE',
-        canSchedule: plan == 'STARTER' || plan == 'PRO',
+        canSchedule: plan == 'STARTER' || plan == 'PRO' || plan == 'BUSINESS',
         canUseAiCaptions: false,
         canUseAnalytics: false);
 
@@ -974,7 +974,7 @@ void main() {
     expect(calls, 0);
     expect(post.scheduledAt, now.add(const Duration(days: 20)));
     expect(find.text('คิวเดิม'), findsOneWidget);
-    expect(find.text('เลื่อนเวลาได้ล่วงหน้าสูงสุด 14 วัน กรุณาเลือกเวลาใหม่'),
+    expect(find.text('เลื่อนเวลาได้ล่วงหน้าสูงสุด 10 วัน กรุณาเลือกเวลาใหม่'),
         findsOneWidget);
   });
 
@@ -1176,7 +1176,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  for (final plan in ['STARTER', 'PRO']) {
+  for (final plan in ['STARTER', 'PRO', 'BUSINESS']) {
     testWidgets('$plan bounds rescheduling using the latest plan',
         (tester) async {
       final now = DateTime(2026, 10, 8, 12);
@@ -1201,11 +1201,39 @@ void main() {
           tester.widget<CalendarDatePicker>(find.byType(CalendarDatePicker));
       expect(
           picker.lastDate,
-          DateTime(2026, 10, 8)
-              .add(Duration(days: plan == 'STARTER' ? 14 : 30)));
+          DateTime(2026, 10, 8).add(Duration(
+              days: switch (plan) { 'STARTER' => 10, 'PRO' => 15, _ => 30 })));
       expect(checks, 1);
     });
   }
+
+  testWidgets('the server schedule-ahead days bound rescheduling first',
+      (tester) async {
+    final now = DateTime(2026, 10, 8, 12);
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: CalendarScreen(
+      now: () => now,
+      loadSubscription: () async => SubscriptionStatusResult(
+          userId: 'calendar-user',
+          plan: 'STARTER',
+          status: 'ACTIVE',
+          canSchedule: true,
+          canUseAiCaptions: false,
+          canUseAnalytics: false,
+          maxScheduleAheadDays: 12),
+      loadScheduledPosts: () async => [_queuedFixture(now)],
+    ))));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('คิวเดิม'));
+    await tester.tap(find.text('คิวเดิม'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('เลื่อนเวลา'));
+    await tester.pumpAndSettle();
+    final picker =
+        tester.widget<CalendarDatePicker>(find.byType(CalendarDatePicker));
+    expect(picker.lastDate, DateTime(2026, 10, 20));
+  });
 
   for (final unavailable in [false, true]) {
     testWidgets(
@@ -1856,7 +1884,7 @@ void main() {
     );
   });
 
-  testWidgets('limits the reschedule date picker to the shared 30-day window',
+  testWidgets('limits the reschedule date picker to the Business 30-day window',
       (tester) async {
     final now = DateTime(2026, 8, 11, 12);
 
@@ -1866,7 +1894,7 @@ void main() {
         home: Scaffold(
           body: CalendarScreen(
             now: () => now,
-            loadSubscription: () async => _scheduleSubscription('PRO'),
+            loadSubscription: () async => _scheduleSubscription('BUSINESS'),
             loadScheduledPosts: () async => [
               ScheduledPostResult(
                 id: 'bounded-reschedule',

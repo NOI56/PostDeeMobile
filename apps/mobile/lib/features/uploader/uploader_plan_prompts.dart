@@ -17,8 +17,7 @@ extension _UploaderPlanPrompts on _UploaderScreenState {
               (subscription.isPaid ? subscription.addonPostUnits : 0));
 
   bool _planCanSchedule(SubscriptionStatusResult subscription) =>
-      subscription.canSchedule &&
-      postScheduleLimitForPlan(subscription.plan) != null;
+      subscription.canSchedule && subscription.scheduleAheadLimit != null;
 
   PostDeeStatusSheetData _plansSheet(
           {required String title, required String body}) =>

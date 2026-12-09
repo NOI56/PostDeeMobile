@@ -581,12 +581,9 @@ extension _UploaderClipGroups on _UploaderScreenState {
           if (!subscription.canSchedule ||
               item.scheduledAt == null ||
               !item.scheduledAt!.isAfter(widget.now()) ||
-              !isPostScheduleWithinLimit(
-                  scheduledAt: item.scheduledAt!,
-                  now: widget.now(),
-                  plan: subscription.plan)) {
-            throw ClipGroupDraftException(
-                postScheduleLimitMessage(subscription.plan));
+              !subscription.allowsScheduleAt(item.scheduledAt!,
+                  now: widget.now())) {
+            throw ClipGroupDraftException(subscription.scheduleLimitMessage());
           }
         }
         report(ClipGroupSubmissionProgress(

@@ -1,5 +1,24 @@
 # PostDee Mobile
 
+## Plans page made easier to compare, schedule days 10 / 15 / 30 (2026-12-09)
+
+Branch `claude/plan-cards-clarity-schedule-days`. The owner found the plan
+cards confusing and asked for shorter scheduling windows: Starter 10 days
+(was 14), Pro 15 (was 30), Business 30.
+
+- Plans page (`paywall_plan_cards.dart`, a new part of `paywall_screen.dart`):
+  each card has a "who it is for" line; Starter, Pro and Business list the same
+  rows in the same order (post credits, AI caption credits, schedule days,
+  store links, perks, extra accounts); the daily 15-post rule shows once under
+  the cards for every plan instead of under Business only; the header note
+  reads "1 เครดิตโพสต์ = 1 คลิปลง 1 ช่องทาง". All seven languages.
+- Scheduling reads `maxScheduleAheadDays` from the billing status (and from a
+  `SCHEDULE_LIMIT_EXCEEDED` body) and falls back to 10 / 15 / 30 on older
+  servers: calendar reschedule, create post, clip sets, per-channel times and
+  the web composer.
+- Help, the in-app Terms summaries (Terms 1.4) and the website plan cards say
+  10 and 15 days.
+
 ## Support helper named น้องดี / Dee (2026-12-09)
 
 Branch `claude/support-helper-nong-dee`. Owner decision 2026-12-09: the AI

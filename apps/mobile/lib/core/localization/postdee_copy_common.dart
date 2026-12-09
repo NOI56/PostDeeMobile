@@ -1263,9 +1263,9 @@ const commonUiTranslations = <String, (String, String)>{
   // Package rules 2026-11-24: Business has no monthly post limit, and each
   // platform caps posts per connected account per day.
   'Unlimited posts': ('Đăng bài không giới hạn', 'Walang limitasyong post'),
-  'Each social account can post up to 15 times a day': (
-    'Mỗi tài khoản mạng xã hội đăng tối đa 15 bài mỗi ngày',
-    'Bawat social account ay makakapag-post ng hanggang 15 beses kada araw'
+  'On every plan, each social account can post up to 15 times a day per channel.': (
+    'Ở mọi gói, mỗi tài khoản mạng xã hội đăng tối đa 15 bài mỗi ngày trên mỗi kênh.',
+    'Sa bawat plan, ang bawat social account ay makakapag-post ng hanggang 15 beses kada araw sa bawat channel.'
   ),
   '{platform} allows up to {limit} posts per account each day. Choose another time.':
       (

@@ -31,12 +31,14 @@ void main() {
   test('scheduling limits describe future days rather than days before today',
       () {
     const source =
-        'Yes, on a paid plan: Starter up to 14 days ahead, Pro and Business up to 30 days. Basic cannot schedule.';
+        'Yes, on a paid plan: Starter up to 10 days ahead, Pro up to 15 days and Business up to 30 days. Basic cannot schedule.';
     final vietnamese = translatePostDeeEnglish('vi', source);
-    expect(vietnamese, contains('14 ngày tới'));
+    expect(vietnamese, contains('10 ngày tới'));
+    expect(vietnamese, contains('15 ngày tới'));
     expect(vietnamese, contains('30 ngày tới'));
     final filipino = translatePostDeeEnglish('tl', source);
-    expect(filipino, contains('14 araw mula ngayon'));
+    expect(filipino, contains('10 araw mula ngayon'));
+    expect(filipino, contains('15 araw mula ngayon'));
     expect(filipino, contains('30 araw mula ngayon'));
     expect(translatePostDeeEnglish('en', source), source);
   });

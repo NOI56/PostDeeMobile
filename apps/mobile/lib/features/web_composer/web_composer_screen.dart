@@ -34,6 +34,8 @@ import '../shared/postdee_time_picker.dart';
 import '../uploader/caption_quota_strip.dart';
 import '../uploader/channel_localizations.dart';
 import '../uploader/instagram_hashtag_limit.dart';
+import '../uploader/platform_caption_fields.dart'
+    show CaptionOptionsPreviewSheet;
 import '../uploader/platform_publish_preflight.dart';
 import '../uploader/platform_publish_settings.dart';
 import '../uploader/post_quota_strip.dart';
@@ -167,6 +169,8 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   int _captionGeneration = 0;
   String? _aiNote;
   String? _aiError;
+  // The last AI caption paid for on this video; it opens again for free.
+  ({String caption, String youtubeTitle})? _aiResult;
 
   bool _scheduled = false;
   DateTime? _scheduleDate;
@@ -505,6 +509,8 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       _uploadedFile = null;
       _aiNote = null;
       _aiError = null;
+      // An AI caption describes the earlier video.
+      _aiResult = null;
       _submitError = null;
       _submitNote = null;
       // TikTok's confirmations were given for the earlier video.
@@ -754,16 +760,25 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
         ),
       );
       if (!mounted || !stillCurrent()) return;
+      // The answer is paid for, so it stays reachable for this video
+      // whatever the seller did meanwhile (review 2026-12-10).
+      final answer = (
+        caption: _formatCaption(result.caption, result.hashtags),
+        youtubeTitle: result.youtubeTitle?.trim() ?? '',
+      );
       final unchanged = _caption.text == textAtStart;
+      // It fills an empty caption at once; the seller's own words are
+      // replaced only when they choose it, as on the phone.
+      final fill = unchanged && textAtStart.trim().isEmpty;
       // Set outside setState: the caption listener rebuilds by itself.
-      if (unchanged) {
-        _caption.text = _formatCaption(result.caption, result.hashtags);
-      }
+      if (fill) _caption.text = answer.caption;
       setState(() {
         _generatingCaption = false;
-        if (unchanged) {
-          _settings = _settings.copyWith(
-              youtubeAiTitle: result.youtubeTitle?.trim() ?? '');
+        _aiResult = answer;
+        if (fill) {
+          _settings = _settings.copyWith(youtubeAiTitle: answer.youtubeTitle);
+          _aiNote = null;
+        } else if (unchanged) {
           _aiNote = null;
         } else {
           _aiNote = _t(
@@ -772,6 +787,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
         }
       });
       unawaited(_loadCaptionQuota());
+      if (!fill && unchanged) unawaited(_openAiResult());
     } on UploadCancelledException {
       // The video changed or the page closed; nothing was asked of the AI.
     } catch (error) {
@@ -786,6 +802,31 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
         setState(() => _generatingCaption = false);
       }
     }
+  }
+
+  /// Shows the AI caption this page already paid for, in the phone's own
+  /// "choose a caption" sheet; choosing it replaces the caption. Costs no
+  /// credit. Before, typing while AI worked threw the paid answer away
+  /// (review 2026-12-10).
+  Future<void> _openAiResult() async {
+    final answer = _aiResult;
+    if (answer == null || _busy || !mounted) return;
+    final chosen = await showPostDeeSheet<String>(
+      context: context,
+      builder: (_) => CaptionOptionsPreviewSheet(captions: [answer.caption]),
+    );
+    if (chosen == null ||
+        !mounted ||
+        _busy ||
+        !identical(_aiResult, answer)) {
+      return;
+    }
+    // Set outside setState: the caption listener rebuilds by itself.
+    _caption.text = chosen;
+    setState(() {
+      _settings = _settings.copyWith(youtubeAiTitle: answer.youtubeTitle);
+      _aiNote = null;
+    });
   }
 
   /// A Thai welcome-credit message from `api_error_message.dart` in the
@@ -1306,6 +1347,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       _scheduleError = null;
       _aiNote = null;
       _aiError = null;
+      _aiResult = null;
       _submitError = null;
       _submitNote = null;
       _submitErrorOffersCalendar = false;
@@ -1799,6 +1841,21 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
                       subtle: true,
                       icon: Icons.info_outline_rounded,
                       message: keepWordsTogether(note),
+                    ),
+                  ),
+                ],
+                if (_aiResult != null && !_generatingCaption) ...[
+                  const SizedBox(height: AppTheme.spaceXs),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton(
+                      key: const ValueKey('web-composer-ai-reopen-result'),
+                      onPressed:
+                          _busy ? null : () => unawaited(_openAiResult()),
+                      child: PostDeeBalancedWrap(
+                          child: Text(_t(
+                              'ดูผล AI ที่สร้างไว้ · ไม่ใช้เครดิตเพิ่ม',
+                              'View saved AI results · No extra credits'))),
                     ),
                   ),
                 ],

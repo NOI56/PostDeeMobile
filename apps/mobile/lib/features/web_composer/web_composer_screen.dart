@@ -1092,6 +1092,30 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       'ยืนยันเบอร์โทรในแอปมือถือก่อน แล้วโพสต์ด้วยแพ็กเกจฟรีได้',
       'Verify your phone number in the mobile app first to post on the free plan.');
 
+  /// Reads the plan and post credits again right before a post is sent: the
+  /// count on the page may be old (an earlier post here or on the phone used
+  /// credits), and a whole clip would otherwise upload before the server
+  /// says the credits ran out (review 2026-12-10). False when the page moved
+  /// on, or when the fresh answer stops this post; its reason is then shown.
+  /// A failed read lets the post go ahead, as before: the server checks
+  /// every post.
+  Future<bool> _creditsStillAllowPost(bool Function() current) async {
+    try {
+      final subscription = await widget.gateway.loadSubscription();
+      if (!current()) return false;
+      setState(() => _subscription = subscription);
+    } catch (_) {
+      return current();
+    }
+    final problem = _blockingProblem();
+    if (problem == null) return true;
+    setState(() {
+      _phase = _SubmitPhase.idle;
+      _submitError = problem;
+    });
+    return false;
+  }
+
   Future<void> _submit() async {
     if (_busy || _blockingProblem() != null) return;
     final file = _file!;
@@ -1114,6 +1138,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       _uploadFraction = null;
     });
     try {
+      if (!await _creditsStillAllowPost(current)) return;
       var settings = _settings.resolvedForCaption(_caption.text);
       if (platforms.contains(SocialPlatform.tiktok) &&
           settings.tiktokPublishMode == TikTokPublishMode.directPost) {
@@ -1187,6 +1212,9 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
         _result =
             _WebComposerOutcome(platforms: platforms, scheduledAt: scheduledAt);
       });
+      // This post used credits: "สร้างโพสต์ใหม่" must not offer the next
+      // clip on the old count.
+      unawaited(_loadSubscription());
     } on UploadCancelledException {
       if (!mounted) return;
       setState(() {

@@ -124,7 +124,17 @@ class FakeWebComposerGateway implements WebComposerGateway {
   /// Holds the video upload after it reported half its bytes.
   Completer<void>? uploadGate;
 
+  /// Holds the AI caption answer until completed.
+  Completer<void>? captionGate;
+
+  /// Runs once the server accepted a post, like the server using credits.
+  void Function(CreatePostRequest request)? onPostAccepted;
+
+  /// Thrown by loadSubscription while set.
+  Object? subscriptionError;
+
   int connectionLoads = 0;
+  int subscriptionLoads = 0;
 
   @override
   Future<List<SocialConnectionResult>> loadConnections() async {
@@ -133,7 +143,12 @@ class FakeWebComposerGateway implements WebComposerGateway {
   }
 
   @override
-  Future<SubscriptionStatusResult> loadSubscription() async => subscription;
+  Future<SubscriptionStatusResult> loadSubscription() async {
+    subscriptionLoads += 1;
+    final error = subscriptionError;
+    if (error != null) throw error;
+    return subscription;
+  }
 
   @override
   Future<CaptionQuotaResult> loadCaptionQuota() async => captionQuota;
@@ -175,6 +190,7 @@ class FakeWebComposerGateway implements WebComposerGateway {
   Future<QueuedPostResult> createPost(CreatePostRequest request) async {
     posts.add(request);
     if (postErrors.isNotEmpty) throw postErrors.removeAt(0);
+    onPostAccepted?.call(request);
     return QueuedPostResult(
       id: 'post-${posts.length}',
       videoS3Key: request.videoS3Key,
@@ -187,6 +203,8 @@ class FakeWebComposerGateway implements WebComposerGateway {
   Future<RealClipCaptionResult> generateCaption(
       GenerateRealClipCaptionRequest request) async {
     captionRequests.add(request);
+    final gate = captionGate;
+    if (gate != null) await gate.future;
     final error = captionError;
     if (error != null) throw error;
     return const RealClipCaptionResult(

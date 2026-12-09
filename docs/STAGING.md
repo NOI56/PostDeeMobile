@@ -1,5 +1,15 @@
 # PostDee Staging
 
+## API Staging: นโยบายความเป็นส่วนตัวฉบับ 1.4 เรื่องการวัดผลโฆษณาบน TikTok (PR #592) — 10 ธ.ค. 2026
+
+- **ที่มา:** เจ้าของจะยิงแอด TikTok แบบ App Install ให้คนกดไปโหลดแอปใน Google Play และสั่ง "ใส่เลย" ให้เพิ่มชุดวัดผลของ TikTok ในแอปรุ่นถัดไป พร้อมแก้นโยบายความเป็นส่วนตัวและแบบฟอร์มความเป็นส่วนตัวใน Play
+- **สิ่งที่แก้ (API):** หน้า `/privacy` และ `/privacy/en` เป็นนโยบายความเป็นส่วนตัวฉบับ 1.4 (มีผล 11 ธ.ค. 2026) ที่อธิบายการวัดผลโฆษณาของ PostDee บน TikTok ในแอป Android ไม่มี migration และไม่มี environment variable ใหม่
+- **สิ่งที่แก้ (แอป ยังไม่อยู่ใน build ร้านค้าใด):** แอป Android รุ่น store ส่งเหตุการณ์ติดตั้ง เปิดแอป กลับมาวันถัดไป สมัครบัญชีใหม่ และการซื้อผ่าน Google Play ให้ TikTok เฉพาะเมื่อ `production.local.json` มี `TIKTOK_APP_ID` (ตอนนี้ยังไม่มี จึงปิดอยู่) และเริ่มหลังเข้าสู่ระบบและยืนยันอายุ 18+ แล้วเท่านั้น; Staging, iOS และเว็บไม่มีระบบนี้; manifest คงสิทธิ์ `AD_ID` กลับมา; สรุปนโยบายในแอปครบ 7 ภาษา
+- **ตรวจก่อน merge:** GitHub Actions ยังเริ่มงานไม่ได้ (run `48420614638` ที่สั่งเองจบ `startup_failure` ไม่มี job, PR ไม่แก้ `.github/`) จึงรันทุกขั้นของ `ci.yml` บนเครื่องที่ head `b12f10d3` ซึ่งอยู่บน main `496fa814`: API ผ่านทุกขั้น (vitest 375 ไฟล์ 6,730 ผ่าน ข้าม 225), Flutter `analyze` ไม่มีปัญหา และ `flutter test` ผ่าน 10,147 ข้าม 15 ([หลักฐานใน PR](https://github.com/NOI56/PostDeeMobile/pull/592#issuecomment-7567942975)); `flutter build apk --release` คอมไพล์และผ่าน R8 พร้อม keep rule ของ TikTok (ไม่มี `-dontoptimize`) หยุดที่ขั้นเซ็นแอปเพราะ worktree ไม่มี keystore; main ได้เอกสาร #591 เพิ่มระหว่างนั้น; merge เป็น main `6e2fd84b`
+- **Deploy:** [`dep-dcctcqq9lscs73bku0s0`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dcctcqq9lscs73bku0s0) commit `6e2fd84b` (Merge PR #592) Live 10 ธ.ค. 05:31:41 น. (9 ธ.ค. 22:31:41 UTC) แทน `dep-dccq2son74is738dms20` (`9e6f830a`); ระหว่างสองรุ่นนี้ส่วน API เปลี่ยนแค่ `legalDocuments.generated.ts` และเทสต์ของมัน
+- **ตรวจหลัง deploy:** log: "64 migrations found", "No pending migrations to apply.", ไม่มี log ระดับ error หรือ warn ช่วง deploy; `/health` 200, `/ready` 200 (database และ queue `ok`, `Cache-Control: no-store`), `GET /posts` ไม่ล็อกอินตอบ 401; `/privacy` แสดง "เวอร์ชัน 1.4" และมีคำว่า TikTok 18 ครั้ง, `/privacy/en` แสดง "Effective date 11 December 2026" และ "Version 1.4"
+- **ยังไม่ได้ทำ / ยังไม่พิสูจน์:** `postdee.link/privacy` (Production) ยังเป็นฉบับ 1.3 จนกว่าจะ deploy API Production ซึ่งต้องรอเจ้าของอนุมัติ และควรทำก่อนส่ง bundle รุ่นแรกที่มีการเปลี่ยนนี้เข้ารีวิว; ไม่ได้อัปโหลดเว็บ Staging (เว็บเปลี่ยนแค่ข้อความสรุปนโยบาย); ยังไม่มี TikTok App ID ชุดวัดผลจึงยังไม่เคยทำงานบนมือถือ; คำตอบ Advertising ID และ Data safety ใน Play Console ยังไม่ได้แก้ (ต้องแก้ก่อนส่ง bundle รุ่นถัดไปเข้ารีวิว ตาม `docs/PLAY_STORE_LISTING.md`)
+
 ## เว็บ Staging: ส่งใหม่ไปชุดบัญชีเดิม เช็กเครดิตก่อนอัปโหลด และเก็บแคปชั่น AI ที่จ่ายแล้วไว้เปิดดูซ้ำ (PR #586) — 10 ธ.ค. 2026
 
 - **ที่มา:** เจ้าของให้ ChatGPT หาจุดที่อาจมีปัญหาตอนใช้งานจริงมา 5 ข้อ ตรวจกับโค้ดแล้วจริง 4 ข้อ เจ้าของสั่ง "แก้เลย ส่วนข้อ 2 ไม่ต้องแก้ก็ได้" (ข้อ 2 คือการบันทึกร่างอัตโนมัติตอนสลับแอป ซึ่งเป็นการออกแบบตาม launch audit B4)

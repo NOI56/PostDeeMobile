@@ -4,6 +4,20 @@
 แผนการตั้งค่าสำหรับการทดสอบแบบปิดบน Google Play อยู่ที่
 `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`
 
+## อัปเดตเว็บไซต์ `postdee.app` เป็น main `7aeecaa0` (ส่งใหม่ไปชุดบัญชีเดิม, เช็กเครดิตก่อนอัปโหลด, เก็บแคปชั่น AI ที่จ่ายแล้ว) — 10 ธันวาคม 2026
+
+- **ที่มา:** PR #586 แก้ 4 ข้อจากรายการที่เจ้าของให้ ChatGPT ตรวจ (ส่งใหม่ไปผิดชุดบัญชี, ผล AI บนเว็บหายเมื่อพิมพ์ระหว่างรอ, เว็บใช้ยอดเครดิตเก่า, ร่างที่บันทึกครั้งแรกไม่จบค้างในเครื่อง) ขึ้นเว็บ Staging แล้ว (`8faa764b`, บันทึกใน `docs/STAGING.md`) เจ้าของตอบคำถามว่าจะอัปโหลดรุ่นนี้ขึ้นเว็บจริงไหมว่า "อัปโหลดเลย" (10 ธ.ค.)
+- **ขอบเขต:** เว็บไซต์อย่างเดียว Production API ยังเป็น `9e6f830a` (`dep-dccq40vavr4c739s6l5g`) ตรวจด้วย `git diff --name-only 9e6f830a 7aeecaa0 -- apps/api apps/mobile/web render.yaml` ว่าว่าง โค้ดที่ต่างจากเว็บรุ่นก่อนมีแค่ PR #586 ในแอป (`apps/mobile/lib/features/posts`, `shell`, `uploader`, `web_composer`) ซึ่งไม่ต้องใช้ API ใหม่; ส่วน #587–#589 เป็นเอกสาร
+- **CI:** GitHub Actions ยังเริ่มไม่ได้ (run `48388955513` จบ `startup_failure` ไม่มี job) ใช้หลักฐานในเครื่องทุกขั้นของ `ci.yml` บน head `01275c1f` ของ PR #586 ที่อยู่บน main `c13c7c43`: API 6,729 ผ่าน ข้าม 225, `flutter analyze` ไม่มีปัญหา, `flutter test` 10,127 ผ่าน ข้าม 15 ([หลักฐาน](https://github.com/NOI56/PostDeeMobile/pull/586#issuecomment-7563542863))
+- **เว็บไซต์ Production:**
+  - จุดย้อนกลับ: Cloudflare Pages `postdee-web` deployment `7fad8a91` (build จาก main `9e6f830a`, `main.dart.js` `70dc7b9e8fb20dff…` ซึ่งเป็นไฟล์ที่ `postdee.app` เสิร์ฟอยู่ก่อนอัปโหลด)
+  - build จาก main `7aeecaa0688c632ca4a3ae1779f8d9f9ccb4c6ab` ใน `E:/PostDeeWork/chatgpt-review-fixes` (detached) ด้วย `production.local.json`, `SENTRY_DSN` ว่าง ไม่ใส่ `POSTDEE_STAGING_BUILD`; ใน `main.dart.js` มี API แค่ `postdee-api.onrender.com` และไม่มีคำว่า `STAGING`
+  - upload deployment `5c09b255` พร้อม `_headers` ชุดเดิม (`noindex, nofollow`, `nosniff`, `strict-origin-when-cross-origin`, `DENY`, `no-cache`) ติดป้าย commit `7aeecaa0` หลังยืนยันด้วย `git ls-remote` ว่าปลาย main คือ commit นี้
+  - ตรวจ: `main.dart.js` SHA-256 `292f513a2845e1b9…` ตรงกับไฟล์ที่ build ทั้ง `postdee.app`, `app.postdee.link` และ `postdee-web.pages.dev`; `/` และ `main.dart.js` ตอบ `cache-control: no-cache` และ `x-robots-tag: noindex, nofollow`; ในเบราว์เซอร์ หน้าแรกขึ้นหัวข้อ "ลงครั้งเดียว ขายได้ทุกที่" พร้อมเมนูภาษา 7 ภาษา, `/app/` แสดงหน้าเข้าสู่ระบบโดยไม่มีแถบ STAGING, ลิงก์เก่า `/#/calendar` โหลดเป็น `/app/#/calendar` แล้วไปหน้าเข้าสู่ระบบ (เบราว์เซอร์ไม่ได้ล็อกอิน Production) ไม่มี error ใน console
+- **ผลต่อลูกค้า:** บนเว็บ "ส่งใหม่เฉพาะช่องทางที่ไม่สำเร็จ" ส่งไปชุดบัญชีของโพสต์เดิม (ถ้าชุดนั้นใช้ไม่ได้ให้เลือกบัญชีเอง); เครดิตอ่านใหม่หลังโพสต์และก่อนอัปโหลด; คำตอบ AI เปิดซ้ำได้โดยไม่ใช้เครดิตเพิ่ม และถ้ามีข้อความอยู่แล้วให้เลือกก่อนแทนการเขียนทับ ส่วนแอปมือถือได้การแก้เหล่านี้ใน build Play ถัดไป (มากกว่า 2020) ซึ่งเจ้าของสั่งให้รอ
+- **ไม่ได้ทำ / ไม่ได้แตะ:** Production API, environment variable, ฐานข้อมูล, Firebase, กฎ CORS, DNS และ Play Console; ยังไม่ได้ลองล็อกอินบัญชีจริง เลือกคลิป กด AI หรือโพสต์บนเว็บจริง (เจ้าของเป็นคนทำ); ยังติดค้างการรัน `ci.yml` บน main หนึ่งรอบเมื่อ GitHub Actions กลับมา
+- **วิธีย้อนกลับ:** Cloudflare Pages: Rollback `postdee-web` ไป deployment `7fad8a91` ทำได้ในไม่กี่นาที
+
 ## ให้เว็บไซต์โหลดรูปหน้าปกโพสต์จากที่เก็บไฟล์ได้ (กฎ CORS ของ R2 ทั้ง Production และ Staging) — 10 ธันวาคม 2026
 
 - **ที่มา:** ระหว่างตรวจเว็บ Staging หลังขึ้น PR #583 และ #584 พบว่ารายการโพสต์บนเว็บไม่มีรูปหน้าปก console ขึ้น error CORS ตอนโหลด `postdee-thumbnail.jpg` จากถัง R2 เพราะกฎ CORS `postdee-website-uploads` ของทั้งสองถังอนุญาตแค่ `PUT` (อัปโหลด) ปัญหานี้มีมาตั้งแต่เว็บเริ่มแสดงรูปหน้าปก ไม่ได้เกิดจากรอบนั้น เจ้าของตอบ "แก้เลย" (10 ธ.ค.) ให้แก้ทั้ง Staging และ Production

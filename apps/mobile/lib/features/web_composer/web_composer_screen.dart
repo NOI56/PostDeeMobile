@@ -12,6 +12,8 @@ import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../billing/paywall_screen.dart';
 import '../platforms/account_set_picker.dart';
+import '../platforms/social_account_choice_sheet.dart'
+    show socialAccountSetDefaultLabel, socialAccountSetLabel;
 import '../platforms/connections_screen.dart'
     show ConnectionsScreen, connectablePlatforms;
 import '../platforms/social_platform.dart';
@@ -38,7 +40,8 @@ import '../uploader/post_quota_strip.dart';
 import '../uploader/publish_schedule_panel.dart';
 import '../uploader/threads_topic.dart' show threadsCaptionMaxLength;
 import '../uploader/tiktok_publishing_settings_sheet.dart';
-import '../uploader/uploader_localizations.dart' show localizeUploaderMessage;
+import '../uploader/uploader_localizations.dart'
+    show accountSetUnavailableText, localizeUploaderMessage;
 import '../uploader/uploader_screen.dart'
     show aiCaptionStandardTimeLimit, aiCaptionWholeClipMaxBytes;
 import 'web_composer_gateway.dart';
@@ -86,6 +89,7 @@ class WebComposerScreen extends StatefulWidget {
     this.onOpenCalendar,
     this.initialScheduleDate,
     this.initialAccountSet,
+    this.initialAccountSetRequired = false,
     this.initialCaption,
     this.initialPlatformApiValues = const {},
     this.initialPlatformSettings,
@@ -105,6 +109,11 @@ class WebComposerScreen extends StatefulWidget {
   /// A day Calendar asked for; the time is chosen on the page.
   final DateTime? initialScheduleDate;
   final int? initialAccountSet;
+
+  /// "Post again": [initialAccountSet] is the earlier post's set. The page
+  /// posts only there; while it cannot post, the page asks the member to
+  /// choose an account instead of using the primary set (review 2026-12-10).
+  final bool initialAccountSetRequired;
 
   /// "Post again" prefill: the caption, channels and their settings.
   final String? initialCaption;
@@ -141,6 +150,8 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   int _connectionsGeneration = 0;
   bool _initialPlatformsApplied = false;
   int? _chosenAccountSet;
+  // The set "post again" must post to, until the member chooses one.
+  int? _requiredAccountSet;
 
   final Set<SocialPlatform> _selected = {};
   late PlatformPublishSettings _settings;
@@ -180,6 +191,9 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     _caption.text = widget.initialCaption ?? '';
     _caption.addListener(_captionChanged);
     _chosenAccountSet = widget.initialAccountSet;
+    if (widget.initialAccountSetRequired) {
+      _requiredAccountSet = widget.initialAccountSet;
+    }
     final requested = widget.initialScheduleDate?.toLocal();
     if (requested != null) {
       final day = DateTime(requested.year, requested.month, requested.day);
@@ -300,9 +314,20 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
 
   SocialConnectionList? get _sets => socialAccountSetsOf(_connections);
 
+  /// The set this post goes to. "Post again" goes only to its earlier set
+  /// ([_requiredAccountSet]), and to none while that set cannot post;
+  /// otherwise the chosen active set, else the primary set. Null while
+  /// account sets are off.
   SocialAccountSet? get _postSet {
     final sets = _sets;
     if (sets == null) return null;
+    final required = _requiredAccountSet;
+    if (required != null) {
+      for (final set in sets.activeSets) {
+        if (set.setNumber == required) return set;
+      }
+      return null;
+    }
     final chosen = _chosenAccountSet;
     if (chosen != null) {
       for (final set in sets.activeSets) {
@@ -317,11 +342,22 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     return set != null && set.setNumber != _sets?.primarySet?.setNumber;
   }
 
-  /// The post's `accountSet`; null while account sets are off.
-  int? get _accountSetForRequest => _postSet?.setNumber;
+  /// The earlier set of "post again" while it cannot post (removed, beyond
+  /// the plan, or locked): nothing is sent until the member chooses an
+  /// account. Null while account sets are off.
+  int? get _unavailableRequiredAccountSet =>
+      _sets != null && _postSet == null ? _requiredAccountSet : null;
+
+  /// The post's `accountSet`; null while account sets are off. A required
+  /// set that cannot post is still sent, so the server refuses it instead of
+  /// using the primary set.
+  int? get _accountSetForRequest =>
+      _sets == null ? null : _postSet?.setNumber ?? _requiredAccountSet;
 
   List<SocialConnectionResult> get _postConnections =>
-      _postSet?.connections ?? _connections ?? const [];
+      _unavailableRequiredAccountSet != null
+          ? const []
+          : _postSet?.connections ?? _connections ?? const [];
 
   SocialConnectionResult? _connectionFor(SocialPlatform platform) {
     for (final connection in _postConnections) {
@@ -361,7 +397,9 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
         set != null && set.setNumber != sets?.primarySet?.setNumber
             ? set.setNumber
             : null;
-    if (!_initialPlatformsApplied) {
+    // "Post again" picks its channels once its account can post, so they are
+    // offered again on the account the member chooses instead.
+    if (!_initialPlatformsApplied && _unavailableRequiredAccountSet == null) {
       _initialPlatformsApplied = true;
       for (final platform in connectablePlatforms) {
         if (widget.initialPlatformApiValues.contains(platform.apiValue)) {
@@ -377,13 +415,19 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   Future<void> _chooseAccountSet() async {
     final sets = _sets;
     final current = _postSet;
-    if (sets == null || current == null || _busy) return;
+    // A "post again" set that cannot post opens the sheet with no account
+    // selected, so the member picks one on purpose.
+    if (sets == null ||
+        (current == null && _unavailableRequiredAccountSet == null) ||
+        _busy) {
+      return;
+    }
     bool canChoose(SocialAccountSet set) =>
-        set.hasAccounts || set.setNumber == current.setNumber;
+        set.hasAccounts || set.setNumber == current?.setNumber;
     final choice = await showAccountSetPickerSheet(
       context: context,
       sets: sets.activeSets,
-      selectedSetNumber: current.setNumber,
+      selectedSetNumber: current?.setNumber,
       keyPrefix: 'web-composer-account-set-option',
       canChoose: canChoose,
       subtitle: sets.activeSets.every(canChoose)
@@ -392,8 +436,10 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
               'Only accounts with a connected channel can be chosen.'),
     );
     final number = choice?.setNumber;
-    if (number == null || !mounted || number == current.setNumber) return;
+    if (number == null || !mounted || number == current?.setNumber) return;
     setState(() {
+      // The member's own choice replaces the earlier post's set.
+      _requiredAccountSet = null;
       _chosenAccountSet = number == sets.primarySet?.setNumber ? null : number;
       _applyConnections();
       _tikTokSavedBinding = null;
@@ -996,6 +1042,9 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       return _t('เลือกวิดีโอก่อนโพสต์', 'Choose a video before posting.');
     }
     if (_probing) return _t('กำลังอ่านวิดีโอ...', 'Reading the video...');
+    if (_unavailableRequiredAccountSet != null) {
+      return localizeUploaderMessage(context, accountSetInvalidMessage);
+    }
     if (_selected.isEmpty) {
       return _t('เลือกอย่างน้อย 1 ช่องทาง', 'Choose at least one channel.');
     }
@@ -1472,15 +1521,37 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
         ),
       );
     } else {
+      final unavailable = _unavailableRequiredAccountSet;
       final rows = <Widget>[
-        if (sets != null && sets.activeSets.length > 1 && postSet != null)
-          AccountSetSelectorTile(
-            key: const ValueKey('web-composer-account-set'),
-            set: postSet,
-            padding: const EdgeInsets.all(AppTheme.spaceLg),
-            onTap: _busy ? null : () => unawaited(_chooseAccountSet()),
-          ),
-        for (final platform in connectablePlatforms) _channelRow(platform),
+        if (unavailable != null)
+          // The earlier post's account cannot post: no channel rows until
+          // the member chooses where this post goes.
+          Padding(
+            padding: const EdgeInsets.all(AppTheme.spaceMd),
+            child: PostDeeNotice(
+              key: const ValueKey('web-composer-account-set-unavailable'),
+              message: accountSetUnavailableText(
+                  context,
+                  switch (sets?.setNumbered(unavailable)) {
+                    final set? => socialAccountSetLabel(context, set),
+                    null => socialAccountSetDefaultLabel(context, unavailable),
+                  },
+                  canChoose: true),
+              icon: Icons.link_off_outlined,
+              actionLabel: _t('เลือกบัญชี', 'Choose account'),
+              onAction: _busy ? null : () => unawaited(_chooseAccountSet()),
+            ),
+          )
+        else ...[
+          if (sets != null && sets.activeSets.length > 1 && postSet != null)
+            AccountSetSelectorTile(
+              key: const ValueKey('web-composer-account-set'),
+              set: postSet,
+              padding: const EdgeInsets.all(AppTheme.spaceLg),
+              onTap: _busy ? null : () => unawaited(_chooseAccountSet()),
+            ),
+          for (final platform in connectablePlatforms) _channelRow(platform),
+        ],
       ];
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

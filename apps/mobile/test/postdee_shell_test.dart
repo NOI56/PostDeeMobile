@@ -1185,6 +1185,70 @@ void main() {
     expect(find.byType(UploaderScreen), findsNothing);
   });
 
+  // Review 2026-12-10 (finding 1): a retry of Account 2's failed post opened
+  // the composer without its account, so it posted to Account 1.
+  testWidgets('post again from a failed post keeps its account set',
+      (tester) async {
+    final languageController = _signInShell();
+    await tester.pumpWidget(_shellApp(PostDeeShell(
+      languageController: languageController,
+      uploaderDraftStore: _ShellDraftStore(),
+      loadRecentPosts: () async => const [],
+      loadScheduledPosts: () async => const [],
+      loadSocialConnections: () async => const [],
+    )));
+    await tester.pumpAndSettle();
+    final home = tester.widget<HomeScreen>(find.byType(HomeScreen));
+    final failed = PostSummaryResult(
+      id: 'shop-two-post', caption: 'Fresh vegetables',
+      videoS3Key: 'old-upload', platforms: const ['INSTAGRAM_REELS'],
+      status: 'FAILED', createdAt: DateTime(2026, 12, 10), accountSet: 2,
+      platformResults: const [PostPlatformResult(postId: 'shop-two-post',
+          platform: 'INSTAGRAM_REELS', status: 'FAILED')],
+    );
+    unawaited(Navigator.of(tester.element(find.byType(HomeScreen))).push<void>(
+        MaterialPageRoute(builder: (_) => PostDetailScreen(
+          post: failed, refreshOnOpen: false, loadPost: (_) async => failed,
+          onPostAgain: home.onPostAgain,
+        ))));
+    await tester.pumpAndSettle();
+    final again = find.byKey(const ValueKey('post-detail-post-again'));
+    await tester.ensureVisible(again);
+    await tester.pumpAndSettle();
+    await tester.tap(again);
+    await tester.pumpAndSettle();
+    final composer = tester.widget<UploaderScreen>(find.byType(UploaderScreen));
+    expect(composer.initialAccountSet, 2);
+    expect(composer.initialAccountSetRequired, isTrue);
+    expect(composer.initialCaption, 'Fresh vegetables');
+    expect(composer.initialPlatformApiValues, {'INSTAGRAM_REELS'});
+    await tester.tap(find.byKey(const ValueKey('uploader-close')));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('post again from a post without an account set keeps the '
+      'current choice', (tester) async {
+    final languageController = _signInShell();
+    await tester.pumpWidget(_shellApp(PostDeeShell(
+      languageController: languageController,
+      uploaderDraftStore: _ShellDraftStore(),
+      loadRecentPosts: () async => const [],
+      loadScheduledPosts: () async => const [],
+      loadSocialConnections: () async => const [],
+    )));
+    await tester.pumpAndSettle();
+    final home = tester.widget<HomeScreen>(find.byType(HomeScreen));
+    final again = home.onPostAgain!(PostAgainRequest(
+        caption: 'Older post', platformApiValues: const {'TIKTOK'}));
+    await tester.pumpAndSettle();
+    final composer = tester.widget<UploaderScreen>(find.byType(UploaderScreen));
+    expect(composer.initialAccountSet, isNull);
+    expect(composer.initialAccountSetRequired, isFalse);
+    await tester.tap(find.byKey(const ValueKey('uploader-close')));
+    await tester.pumpAndSettle();
+    await again;
+  });
+
   testWidgets('post-again Finish closes the old failed detail; Cancel returns to it',
       (tester) async {
     final languageController = _signInShell();

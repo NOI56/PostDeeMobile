@@ -969,6 +969,8 @@ class _PostDeeShellState extends State<PostDeeShell> {
       return;
     }
     await _openPostComposer(
+      initialAccountSet: request.accountSet,
+      initialAccountSetRequired: request.accountSet != null,
       initialCaption: request.caption,
       initialPlatformApiValues: request.platformApiValues,
       initialPlatformSettings: request.platformSettings);
@@ -978,6 +980,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
       {String? initialDraftId,
       DateTime? initialScheduleDate,
       int? initialAccountSet,
+      bool initialAccountSetRequired = false,
       String? initialCaption,
       Set<String> initialPlatformApiValues = const {},
       PlatformPublishSettings? initialPlatformSettings}) async {
@@ -999,6 +1002,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
       await _openWebComposer(
         initialScheduleDate: initialScheduleDate,
         initialAccountSet: initialAccountSet,
+        initialAccountSetRequired: initialAccountSetRequired,
         initialCaption: initialCaption,
         initialPlatformApiValues: initialPlatformApiValues,
         initialPlatformSettings: initialPlatformSettings,
@@ -1020,6 +1024,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
               initialDraftId: initialDraftId,
               initialScheduleDate: initialScheduleDate,
               initialAccountSet: initialAccountSet,
+              initialAccountSetRequired: initialAccountSetRequired,
               initialCaption: initialCaption,
               initialPlatformApiValues: initialPlatformApiValues,
               initialPlatformSettings: initialPlatformSettings,
@@ -1074,6 +1079,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
   Future<void> _openWebComposer({
     DateTime? initialScheduleDate,
     int? initialAccountSet,
+    bool initialAccountSetRequired = false,
     String? initialCaption,
     Set<String> initialPlatformApiValues = const {},
     PlatformPublishSettings? initialPlatformSettings,
@@ -1093,6 +1099,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
           ),
           initialScheduleDate: initialScheduleDate,
           initialAccountSet: initialAccountSet,
+          initialAccountSetRequired: initialAccountSetRequired,
           initialCaption: initialCaption,
           initialPlatformApiValues: initialPlatformApiValues,
           initialPlatformSettings: initialPlatformSettings,

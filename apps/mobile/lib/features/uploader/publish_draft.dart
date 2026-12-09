@@ -5,6 +5,9 @@ import 'cover_image_processor.dart';
 import 'platform_publish_settings.dart';
 import 'platform_publish_preflight.dart';
 import 'platform_schedule_plan.dart';
+import 'publish_draft_ai_caption.dart';
+
+export 'publish_draft_ai_caption.dart';
 
 const publishDraftManifestVersion = 3;
 const legacyPublishDraftManifestVersion = 2;
@@ -87,6 +90,7 @@ class PublishDraft {
     this.platformSchedulePlan,
     this.channelTrimPlan,
     this.accountSet,
+    this.aiCaptionResult,
   });
 
   final int version;
@@ -125,6 +129,11 @@ class PublishDraft {
   /// before sets were remembered, which post through the current choice.
   /// Not media, so it never enters the upload receipt's fingerprint.
   final int? accountSet;
+
+  /// The post's latest AI caption answer, to offer again without another
+  /// charge; null when it has none, including drafts saved before it was
+  /// kept. Not media either.
+  final PublishDraftAiCaptionResult? aiCaptionResult;
 }
 
 /// One uploaded video file of a [PublishDraftUploadedMedia] receipt.
@@ -295,6 +304,7 @@ class PublishDraftSaveRequest {
     this.platformSchedulePlan,
     this.channelTrimPlan,
     this.accountSet,
+    this.aiCaptionResult,
     this.isCancelled,
   });
 
@@ -344,4 +354,7 @@ class PublishDraftSaveRequest {
 
   /// The account set the post goes to; null when none was chosen.
   final int? accountSet;
+
+  /// The post's latest AI caption answer; null when it has none.
+  final PublishDraftAiCaptionResult? aiCaptionResult;
 }

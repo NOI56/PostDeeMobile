@@ -1,12 +1,21 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { readServerConfig } from '../../config/env.js';
+import { createScheduledPublishPlanReader } from '../../workers/scheduledPublishPlan.js';
+import { createInMemoryExtraAccountSetStore, type ExtraAccountSetState } from '../billing/extraAccountSetStore.js';
 import { createInMemoryPlatformPublishStore } from '../platformPublishes/platformPublishStore.js';
 import { createPendingPlatformPostCanceller } from '../posts/pendingPlatformPostCanceller.js';
 import type { PlatformSettings } from '../posts/platformSettings.js';
 import { buildPlatformTarget } from '../posts/platformTargets.js';
 import { createPostStore, type Platform } from '../posts/postStore.js';
 import { createInMemorySocialConnectionStore, readConnectionSetNumber } from '../socialConnections/socialConnectionStore.js';
-import type { SubscriptionPlan } from '../subscriptions/subscriptionStore.js';
+import { createSocialAccountSetAllowanceReader } from '../subscriptions/socialAccountSetLimit.js';
+import {
+  createSubscriptionStore,
+  scheduledPublishRenewalGraceMs,
+  type SubscriptionPlan,
+  type SubscriptionStatus
+} from '../subscriptions/subscriptionStore.js';
 import { createFakePostProxyClient } from './fakePostProxyClient.js';
 import { PostProxyRequestError, type PostProxyPlatform } from './postProxyClient.js';
 import { createInMemoryPostProxyPendingDeleteStore } from './postProxyPendingDeleteStore.js';
@@ -47,7 +56,9 @@ const createHarness = async ({
   outboxDirectPostEnabled = false,
   guardDirectPostEnabled = undefined as boolean | undefined,
   readAccountSetLimit = undefined as
-    ((userId: string, plan: SubscriptionPlan | undefined) => Promise<number>) | undefined
+    ((userId: string, plan: SubscriptionPlan | undefined) => Promise<number>) | undefined,
+  // Replaces `plan` (a real reader, e.g. with the renewal grace).
+  ownerPlanReader = undefined as ((userId: string) => Promise<SubscriptionPlan>) | undefined
 } = {}) => {
   let current = new Date(startedAt);
   const now = () => current;
@@ -57,7 +68,7 @@ const createHarness = async ({
   const socialConnectionStore = createInMemorySocialConnectionStore();
   const notifier = { notifyPublishResult: vi.fn(async () => undefined) };
   const owner = { plan };
-  const readOwnerPlan = vi.fn(async (_userId: string) => owner.plan);
+  const readOwnerPlan = vi.fn(ownerPlanReader ?? (async (_userId: string) => owner.plan));
   const lifetime = async <T>(_ownerId: string, operation: () => Promise<T>) => operation();
   const pendingDeletes = createInMemoryPostProxyPendingDeleteStore();
   const publishing = createPostProxyPublishing({
@@ -121,7 +132,7 @@ const createHarness = async ({
   const statusOf = async (postId: string, userId = seller) => (await postStore.findOwned({ postId, userId }))?.status;
   return {
     fake, postStore, platformPublishStore, socialConnectionStore, notifier, owner, readOwnerPlan, publishing, sync, guard,
-    canceller, connect, createPost, postSets, resultsOf, remoteIdOf, statusOf, pendingDeletes,
+    canceller, connect, createPost, postSets, resultsOf, remoteIdOf, statusOf, pendingDeletes, now,
     advance: (ms: number) => { current = new Date(current.getTime() + ms); }
   };
 };
@@ -478,6 +489,121 @@ describe('PostProxy schedule guard', () => {
     await guard.sweepOnce();
     await guard.checkOwner(seller);
     expect(await harness.statusOf(post.id)).toBe('QUEUED');
+  });
+});
+
+// Google Play renews at the period end; RevenueCat's RENEWAL event arrives
+// minutes (after a 5xx of ours, hours) later. A guard check in that gap must
+// not cancel a paying member's schedule. The guard reads the plan and the
+// set limit through the same scheduled-publish readers as app.ts.
+describe('PostProxy schedule guard and a late renewal event', () => {
+  const periodEnd = '2026-11-22T11:00:00.000Z';
+  const tenMinutesPastEnd = 70 * 60_000;
+  const untilGraceEnds = scheduledPublishRenewalGraceMs - 10 * 60_000;
+  // Far enough ahead that the post is still waiting 24 hours after the end.
+  const farLater = '2026-11-26T10:00:00.000Z';
+  const config = readServerConfig({ AUTH_PROVIDER: 'firebase', FIREBASE_PROJECT_ID: 'test-project' });
+
+  const createRenewingHarness = async () => {
+    let readPlan: (userId: string) => Promise<SubscriptionPlan> = async () => 'BASIC';
+    const harness = await createHarness({ ownerPlanReader: (userId) => readPlan(userId) });
+    const subscriptions = createSubscriptionStore({ now: () => harness.now().toISOString() });
+    await subscriptions.activatePlan({ id: seller, provider: 'firebase' }, 'PRO', {
+      billingSubscriptionId: `revenuecat:${seller}`, currentPeriodEnd: periodEnd
+    });
+    readPlan = createScheduledPublishPlanReader({ config, subscriptionStore: subscriptions, now: harness.now })!;
+    await harness.connect('TIKTOK');
+    const post = await harness.createPost(['TIKTOK'], farLater);
+    await harness.publishing.sendOutboxOnce();
+    return { ...harness, subscriptions, post };
+  };
+
+  it('keeps the waiting posts of an ACTIVE paid plan whose period ended minutes ago, and stops them after 24 hours', async () => {
+    const harness = await createRenewingHarness();
+    harness.advance(tenMinutesPastEnd);
+
+    await harness.guard.checkOwner(seller);
+    await harness.guard.sweepOnce();
+    expect(await harness.resultsOf(harness.post.id)).toEqual([expect.objectContaining({ status: 'PENDING' })]);
+    expect(await harness.statusOf(harness.post.id)).toBe('QUEUED');
+    // Everywhere else the plan already reads BASIC.
+    await expect(harness.subscriptions.getPlan({ id: seller, provider: 'firebase' })).resolves.toBe('BASIC');
+
+    harness.advance(untilGraceEnds);
+    await harness.guard.checkOwner(seller);
+    expect(await harness.resultsOf(harness.post.id))
+      .toEqual([expect.objectContaining({ status: 'FAILED', errorMessage: 'PAID_PLAN_REQUIRED' })]);
+    expect(await harness.statusOf(harness.post.id)).toBe('FAILED');
+  });
+
+  it.each<[string, SubscriptionStatus]>([
+    ['expiry or refund', 'CANCELED'],
+    ['store hold', 'PAST_DUE']
+  ])('stops them at once once RevenueCat reported the %s', async (_reason, status) => {
+    const harness = await createRenewingHarness();
+    harness.advance(tenMinutesPastEnd);
+    await harness.subscriptions.updateStatusByBillingSubscriptionId({ billingSubscriptionId: `revenuecat:${seller}`, status });
+
+    await harness.guard.checkOwner(seller);
+
+    expect(await harness.resultsOf(harness.post.id))
+      .toEqual([expect.objectContaining({ status: 'FAILED', errorMessage: 'PAID_PLAN_REQUIRED' })]);
+  });
+
+  const createExtraSetHarness = async () => {
+    const extraSets = createInMemoryExtraAccountSetStore();
+    let readLimit: (userId: string, plan: SubscriptionPlan | undefined) => Promise<number> = async () => 1;
+    const harness = await createHarness({ plan: 'PRO', multiAccountEnabled: true,
+      readAccountSetLimit: (userId, plan) => readLimit(userId, plan) });
+    readLimit = createSocialAccountSetAllowanceReader({
+      multiAccountEnabled: true, extraSetsEnabled: true, readSubscription: extraSets.read, now: harness.now
+    }).readScheduledPublishLimit;
+    const snapshot = (eventId: string, overrides: Partial<ExtraAccountSetState> = {}) => extraSets.applySnapshot({
+      userId: seller, eventId, eventTimestampMs: harness.now().getTime(),
+      state: {
+        productId: 'postdee_extra_sets_1_monthly', boughtSets: 1, status: 'ACTIVE', periodEnd, willRenew: true,
+        billingIssue: false, continuingSets: 0, store: 'PLAY_STORE', environment: 'PRODUCTION', ...overrides
+      }
+    });
+    await snapshot('read-1');
+    await harness.connect('TIKTOK', 1);
+    await harness.connect('INSTAGRAM_REELS', 2);
+    harness.postSets.set('INSTAGRAM_REELS', 2);
+    const post = await harness.createPost(['TIKTOK', 'INSTAGRAM_REELS'], farLater);
+    await harness.publishing.sendOutboxOnce();
+    return { ...harness, snapshot, post };
+  };
+
+  it('keeps posts on a bought extra set whose renewal event is late, and locks them after 24 hours', async () => {
+    const harness = await createExtraSetHarness();
+    harness.advance(tenMinutesPastEnd);
+
+    await harness.guard.checkOwner(seller);
+    expect((await harness.resultsOf(harness.post.id)).map((result) => result.status)).toEqual(['PENDING', 'PENDING']);
+
+    harness.advance(untilGraceEnds);
+    await harness.guard.checkOwner(seller);
+    expect(await harness.resultsOf(harness.post.id)).toEqual([
+      expect.objectContaining({ platform: 'TIKTOK', status: 'PENDING' }),
+      expect.objectContaining({ platform: 'INSTAGRAM_REELS', status: 'FAILED', errorMessage: 'SOCIAL_ACCOUNT_LOCKED' })
+    ]);
+  });
+
+  it.each<[string, Partial<ExtraAccountSetState>]>([
+    ['renewal was turned off', { willRenew: false }],
+    ['the add-on expired', { status: 'EXPIRED' }],
+    ['billing failed', { status: 'BILLING_ISSUE', billingIssue: true }]
+  ])('locks posts on the extra set at once when %s', async (_reason, overrides) => {
+    const harness = await createExtraSetHarness();
+    harness.advance(tenMinutesPastEnd);
+    await harness.snapshot('read-2', overrides);
+
+    await harness.guard.checkOwner(seller);
+
+    expect(await harness.resultsOf(harness.post.id)).toEqual([
+      expect.objectContaining({ platform: 'TIKTOK', status: 'PENDING' }),
+      expect.objectContaining({ platform: 'INSTAGRAM_REELS', status: 'FAILED', errorMessage: 'SOCIAL_ACCOUNT_LOCKED' })
+    ]);
   });
 });
 

@@ -736,14 +736,16 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
     final now = widget.now().toLocal();
     final date = addCalendarDays(now, daysFromToday);
     var time = _times[item.draftId] ?? const TimeOfDay(hour: 9, minute: 0);
-    var at = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    var at = _timeForPickedDay(date, time);
+    time = TimeOfDay.fromDateTime(at);
     if (!at.isAfter(now)) {
       final next = now.add(const Duration(minutes: 5));
       if (next.year != date.year ||
           next.month != date.month ||
           next.day != date.day) {
-        setState(() => _error = _subscription!.scheduleLimitMessage(
-            languageCode: postDeeLanguageCode(context)));
+        setState(() => _error = _text(
+            'วันนี้ไม่มีเวลาเหลือสำหรับตั้งโพสต์ เลือกโพสต์เลยหรือวันใหม่',
+            'There is no time left to schedule a post today. Choose Post now or another day.'));
         return;
       }
       time = TimeOfDay.fromDateTime(next);
@@ -814,10 +816,24 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
     if (picked == null || !mounted || !_owned) return;
     setState(() {
       _dates[item.draftId] = picked;
+      if (_times[item.draftId] case final time?) {
+        _times[item.draftId] =
+            TimeOfDay.fromDateTime(_timeForPickedDay(picked, time));
+      }
       _setItemSchedule(item.draftId);
       _error = null;
     });
   }
+
+  /// [time] on [day], or the latest allowed time when [day] is the plan's
+  /// last day and [time] lies past the limit there.
+  DateTime _timeForPickedDay(DateTime day, TimeOfDay time) =>
+      postScheduleTimeForPickedDay(
+          day: day,
+          hour: time.hour,
+          minute: time.minute,
+          now: widget.now(),
+          limit: _subscription?.scheduleAheadLimit);
 
   Future<void> _pickTime(ClipGroupItem item) async {
     if (!_editable(item) ||

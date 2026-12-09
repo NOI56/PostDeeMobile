@@ -121,4 +121,21 @@ class SharedPreferencesProfileDraftStore implements ProfileDraftStore {
     await preferences.remove(_key(_storeNameKey, uid));
     await preferences.remove(_key(_accountEmailKey, uid));
   }
+
+  /// Removes [ownerUserId]'s profile draft after that account was deleted,
+  /// whoever is signed in now. The pre-UID legacy copy goes too once this
+  /// account claimed it; other accounts' drafts stay.
+  Future<void> clearForDeletedAccount(String ownerUserId) async {
+    if (ownerUserId.isEmpty) return;
+    final preferences = await _activePreferences;
+    await preferences.remove(_key(_displayNameKey, ownerUserId));
+    await preferences.remove(_key(_storeNameKey, ownerUserId));
+    await preferences.remove(_key(_accountEmailKey, ownerUserId));
+    if (preferences.getString(_legacyOwnerUserIdKey) == ownerUserId) {
+      await preferences.remove(_displayNameKey);
+      await preferences.remove(_storeNameKey);
+      await preferences.remove(_accountEmailKey);
+      await preferences.remove(_legacyOwnerUserIdKey);
+    }
+  }
 }

@@ -6,6 +6,12 @@
   Gradle plugin). Without it, the release app crashes at launch with
   "The Crashlytics build ID is missing". The shrinker matches the R-style
   name, so the dots in the resource name are written as underscores here.
+
+  google_sign_in looks up string default_web_client_id (written by the
+  google-services plugin) by name when the GOOGLE_SERVER_CLIENT_ID define is
+  empty, so shrinking must not remove it either. The production build helper
+  refuses an empty define; this keeps the fallback working regardless.
+  tools:keep takes a comma-separated list.
 -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@bool/com_crashlytics_RequireBuildId" />
+    tools:keep="@bool/com_crashlytics_RequireBuildId,@string/default_web_client_id" />

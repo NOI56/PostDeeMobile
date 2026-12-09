@@ -25,7 +25,11 @@ import { readPostProxyRowDueMs } from './postProxyPublishing.js';
  *   plan read as the old publish-time check): every waiting platform of the
  *   owner's scheduled posts is deleted at PostProxy and fails with
  *   PAID_PLAN_REQUIRED. Nothing reached a platform, so the units used at
- *   creation are returned (once per platform).
+ *   creation are returned (once per platform). app.ts gives it the
+ *   scheduled-publish readers: a paid plan or bought extra set still ACTIVE
+ *   and renewing counts for 24 hours past its stored end, so a late
+ *   RevenueCat renewal never cancels a paying member's schedule
+ *   (scheduledPublishPlan.ts, socialAccountSetLimit.ts).
  * - The account set a waiting platform is bound to is locked by the plan's
  *   account-set limit: that platform fails with SOCIAL_ACCOUNT_LOCKED, and
  *   its unit is returned.

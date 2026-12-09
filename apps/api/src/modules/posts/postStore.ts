@@ -4,7 +4,9 @@ import type { MonthlyAddonStore } from '../billing/monthlyAddonStore.js';
 
 import {
   countAllowancePostUnits,
+  countCarriedUnitReturns,
   readWindowedPostUnitLimit,
+  type MonthlyPostUnitReturn,
   type PostQuotaWindow
 } from './postUsage.js';
 import type { PlatformDailyLimitPost } from './platformDailyPostLimits.js';
@@ -494,9 +496,12 @@ export type PostStore = {
   // returns the post unit one platform used because the post never reached
   // that platform. At most once per platform (it joins
   // refundedPlatforms in the same step); an add-on unit is returned first,
-  // like a platform removal. Under the owner lock, like post creation. True
-  // only for the call that returned it; false when the post is missing, the
-  // platform is not on it, it was already returned, or the owner is being
+  // like a platform removal. A monthly unit (no add-on unit left on the post,
+  // not a welcome-grant post) is also recorded with the time it was returned
+  // (MonthlyPostUnitReturn), so it counts in that month even when the post
+  // was created in an earlier one. Under the owner lock, like post creation.
+  // True only for the call that returned it; false when the post is missing,
+  // the platform is not on it, it was already returned, or the owner is being
   // deleted. Leaves updatedAt (the post's revision and finish time) alone.
   refundProviderPlatform?: (input: { postId: string; userId: string; platform: Platform }) => Promise<boolean>;
   // One owner's posts with these ids (the PostProxy schedule guard), in any order.
@@ -541,6 +546,21 @@ export const createPostStore = ({
   type ReleasedFile = ReleasedPostMedia & { releasedAt: string; claimedAt?: string; purged?: true };
   const releasedFiles = new Map<string, ReleasedFile>();
   const releasedFileKey = (userId: string, storageKey: string) => `${userId}\0${storageKey}`;
+  // Monthly units returned by refunds, with when (MonthlyPostUnitReturn).
+  // Kept when the post is deleted; removed with the account.
+  const monthlyUnitReturns: Array<MonthlyPostUnitReturn & { userId: string }> = [];
+  // Posts paid for by the free plan's welcome grant (Post.freeWelcome).
+  const freeWelcomePostIds = new Set<string>();
+  // Units used in the welcome window when given; else in the UTC month of
+  // `now`, without welcome-grant posts and less units older posts returned
+  // this month.
+  const countUsedUnits = (userId: string, now: string, quotaWindow?: PostQuotaWindow) => {
+    const owned = posts.filter((post) => post.userId === userId);
+    return quotaWindow
+      ? countAllowancePostUnits(owned, new Date(now), quotaWindow)
+      : countAllowancePostUnits(owned.filter((post) => !freeWelcomePostIds.has(post.id)), new Date(now), undefined,
+        countCarriedUnitReturns(monthlyUnitReturns.filter((unitReturn) => unitReturn.userId === userId), new Date(now)));
+  };
   const isNamedByPost = (userId: string, storageKey: string) => posts.some((post) =>
     post.userId === userId && postFileStorageKeys(post).includes(storageKey));
   const hasDeletedMediaFor = (userId: string, storageKeys: string[]) => posts.some((post) =>
@@ -562,7 +582,8 @@ export const createPostStore = ({
     input: CreatePostInput,
     createdAt = new Date().toISOString(),
     id: string = randomUUID(),
-    addonPostUnits = 0
+    addonPostUnits = 0,
+    freeWelcome = false
   ) => {
     const platformVideoS3Keys = normalizePlatformVideoS3Keys(input.platformVideoS3Keys);
     const post: QueuedPost = {
@@ -600,6 +621,7 @@ export const createPostStore = ({
     };
 
     posts.push(post);
+    if (freeWelcome) freeWelcomePostIds.add(id); else freeWelcomePostIds.delete(id);
     return post;
   };
 
@@ -691,12 +713,7 @@ export const createPostStore = ({
       posts.filter(
         (post) => (post.status === 'QUEUED' || post.status === 'PUBLISHING') && post.publishProvider === undefined
       ).length,
-    countMonthlyPostUnits: async ({ userId, now, quotaWindow }) =>
-      countAllowancePostUnits(
-        posts.filter((post) => post.userId === userId),
-        new Date(now),
-        quotaWindow
-      ),
+    countMonthlyPostUnits: async ({ userId, now, quotaWindow }) => countUsedUnits(userId, now, quotaWindow),
     countAddonPostUnits: async ({ userId }) => posts.filter(post => post.userId === userId)
       .reduce((total, post) => total + (post.addonPostUnits ?? 0), 0),
     create: (input) => runWithActiveOwner(input.userId, async () => createPost(input)),
@@ -716,11 +733,7 @@ export const createPostStore = ({
       }
       // There is no await between counting and inserting: concurrent memory
       // reservations share the same combined allowance without overspending it.
-      const usedPostUnits = countAllowancePostUnits(
-        posts.filter((post) => post.userId === input.userId),
-        new Date(input.now),
-        input.quotaWindow
-      );
+      const usedPostUnits = countUsedUnits(input.userId, input.now, input.quotaWindow);
       const unitLimit = readWindowedPostUnitLimit(input.monthlyPostUnitLimit, input.now, input.quotaWindow);
 
       const addonUsed = posts.filter(post => post.userId === input.userId)
@@ -742,7 +755,8 @@ export const createPostStore = ({
                 clientRequestId: input.clientRequestId
               })
             : randomUUID(),
-          neededAddonUnits
+          neededAddonUnits,
+          input.quotaWindow !== undefined
         ),
         created: true
       };
@@ -926,6 +940,7 @@ export const createPostStore = ({
       }
 
       const [removed] = posts.splice(index, 1);
+      freeWelcomePostIds.delete(removed!.id);
       const releasedAt = new Date().toISOString();
       for (const storageKey of postFileStorageKeys(removed!)) {
         const fileKey = releasedFileKey(userId, storageKey);
@@ -967,8 +982,12 @@ export const createPostStore = ({
     deleteAllForUser: async (userId) => {
       for (let index = posts.length - 1; index >= 0; index -= 1) {
         if (posts[index].userId === userId) {
+          freeWelcomePostIds.delete(posts[index].id);
           posts.splice(index, 1);
         }
+      }
+      for (let index = monthlyUnitReturns.length - 1; index >= 0; index -= 1) {
+        if (monthlyUnitReturns[index].userId === userId) monthlyUnitReturns.splice(index, 1);
       }
       for (const [fileKey, file] of releasedFiles) {
         if (file.userId === userId) releasedFiles.delete(fileKey);
@@ -988,9 +1007,13 @@ export const createPostStore = ({
       const post = posts.find((candidate) => candidate.id === postId && candidate.userId === userId);
       if (!post || !post.platforms.includes(platform) || post.refundedPlatforms?.includes(platform)) return false;
       // No await between the check and the write.
+      const monthlyUnit = !post.addonPostUnits && !freeWelcomePostIds.has(post.id);
       post.refundedPlatforms = [...(post.refundedPlatforms ?? []), platform];
       if (post.addonPostUnits) post.addonPostUnits -= 1;
       if (post.addonPostUnits === 0) delete post.addonPostUnits;
+      if (monthlyUnit) {
+        monthlyUnitReturns.push({ userId, postCreatedAt: post.createdAt, returnedAt: new Date().toISOString() });
+      }
       return true;
     },
     findManyOwned: async ({ userId, postIds }) => {

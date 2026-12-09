@@ -57,6 +57,43 @@ bool isPostScheduleWithinLimit({
       !scheduledAt.isAfter(now.add(limit));
 }
 
+/// The latest time [limit] allows from [now], in local time and rounded
+/// down to five minutes.
+DateTime latestPostScheduleTime({
+  required DateTime now,
+  required Duration limit,
+}) {
+  final latest = now.toLocal().add(limit);
+  return DateTime(latest.year, latest.month, latest.day, latest.hour,
+      latest.minute - latest.minute % 5);
+}
+
+/// The local time to schedule when the seller picks [day] while the time
+/// is [hour]:[minute]. A plan's last day is allowed only up to
+/// [latestPostScheduleTime] (the limit counts 24-hour days from now, as the
+/// server does), so on that day a later time becomes that latest time
+/// instead of one the limit then refuses (2026-12-10). Every other case
+/// keeps the time: another day, no known [limit], or a limit that does not
+/// end on [day]. A time picked by hand afterwards is still checked against
+/// the limit and refused as before.
+DateTime postScheduleTimeForPickedDay({
+  required DateTime day,
+  required int hour,
+  required int minute,
+  required DateTime now,
+  required Duration? limit,
+}) {
+  final chosen = DateTime(day.year, day.month, day.day, hour, minute);
+  if (limit == null) return chosen;
+  final latest = latestPostScheduleTime(now: now, limit: limit);
+  final sameDay = latest.year == day.year &&
+      latest.month == day.month &&
+      latest.day == day.day;
+  return sameDay && chosen.isAfter(latest) && latest.isAfter(now)
+      ? latest
+      : chosen;
+}
+
 /// The schedule rules of a loaded plan: the server's own number when it
 /// sends one (`maxScheduleAheadDays`), else [postScheduleDaysByPlan].
 extension SubscriptionSchedulePolicy on SubscriptionStatusResult {

@@ -42,6 +42,29 @@ describe('createPrismaSubscriptionRepository', () => {
     });
   });
 
+  it('reads the stored row without the period-end check, for the scheduled-publish renewal grace', async () => {
+    const currentPeriodEnd = new Date('2026-12-10T00:00:00.000Z');
+    const prisma = {
+      subscription: {
+        findUnique: vi.fn()
+          .mockResolvedValueOnce({ plan: 'PRO', status: 'ACTIVE', currentPeriodEnd })
+          .mockResolvedValueOnce({ plan: 'STARTER', status: 'CANCELED', currentPeriodEnd: null })
+          .mockResolvedValueOnce(null)
+      }
+    };
+    const repository = createPrismaSubscriptionRepository({ prisma: withSubscriptionRepositoryFixture(prisma) });
+
+    await expect(repository.readStoredSubscription!('seller-1')).resolves.toEqual({
+      plan: 'PRO', status: 'ACTIVE', currentPeriodEnd: '2026-12-10T00:00:00.000Z'
+    });
+    expect(prisma.subscription.findUnique).toHaveBeenCalledWith({
+      where: { userId: 'seller-1' },
+      select: { plan: true, status: true, currentPeriodEnd: true }
+    });
+    await expect(repository.readStoredSubscription!('seller-1')).resolves.toEqual({ plan: 'STARTER', status: 'CANCELED' });
+    await expect(repository.readStoredSubscription!('seller-1')).resolves.toBeNull();
+  });
+
   it('falls back to BASIC when the subscription is missing or inactive', async () => {
     const prisma = {
       subscription: {

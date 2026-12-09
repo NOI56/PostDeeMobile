@@ -75,6 +75,7 @@ Future<_Harness> _mount(
   Map<int, Set<String>> partPlatforms = const {},
   PlatformPublishSettings settings = const PlatformPublishSettings(
       facebookPublishMode: FacebookPublishMode.publish),
+  DateTime Function()? now,
 }) async {
   final sessions = PostDeeAuthSessionStore.instance;
   final previous = sessions.session;
@@ -162,7 +163,7 @@ Future<_Harness> _mount(
             SocialPlatform.youtubeShorts: 'Shop channel',
           },
           onEditPlatforms: () => harness.platformEdits++,
-          now: () => _now,
+          now: now ?? () => _now,
           loadSubscription: () async => harness.quota,
           loadPostQuota: () async => harness.quota,
           pickDate: (_, initial, first, last) async =>
@@ -625,6 +626,58 @@ void main() {
       DateTime(2026, 11, 17, 14),
       DateTime(2026, 11, 17, 15),
     ]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('today with no time left says so, not the plan limit',
+      (tester) async {
+    final harness = await _mount(tester,
+        now: () => DateTime(2026, 11, 11, 23, 57));
+    await _tap(tester, 'clip-group-part-row-part-1');
+    await _tap(tester, 'clip-group-part-1-schedule-day-today');
+    expect(
+        tester
+            .widget<Text>(_key('clip-group-part-sheet-error'))
+            .data,
+        'วันนี้ไม่มีเวลาเหลือสำหรับตั้งโพสต์ เลือกโพสต์เลยหรือวันใหม่');
+    await _tap(tester, 'clip-group-part-sheet-done');
+    await _save(tester, harness);
+    expect(harness.times, [null, null, null]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'the whole-set helper moves a start time past the last allowed day to '
+      'the latest allowed one', (tester) async {
+    final harness = await _mount(tester, plan: 'STARTER');
+    // Starter: 10 days from 2026-11-11 10:00, so 21 Nov ends at 10:00.
+    harness.pickedDate = DateTime(2026, 11, 21);
+    await _tap(tester, 'clip-group-set-time');
+    await _tap(tester, 'clip-group-set-time-schedule-day-tomorrow');
+    await _tap(tester, 'clip-group-set-time-schedule-time-1830');
+    await _tap(tester, 'clip-group-set-time-schedule-day-custom');
+    final panel = tester.widget<PublishSchedulePanel>(find.descendant(
+        of: _key('clip-group-set-time-sheet'),
+        matching: find.byType(PublishSchedulePanel)));
+    expect(panel.selectedDate, DateTime(2026, 11, 21));
+    expect(panel.selectedTime, const TimeOfDay(hour: 10, minute: 0));
+    await _tap(tester, 'clip-group-set-time-spacing-everyHour');
+    // The first part fits; the later ones are past the window.
+    expect(
+        find.text(
+            'ตอนสุดท้ายเกินช่วงตั้งเวลาล่วงหน้า 10 วัน ลองเริ่มเร็วขึ้นหรือลดระยะห่าง'),
+        findsOneWidget);
+    expect(
+        find.text('ตั้งเวลาโพสต์ล่วงหน้าได้สูงสุด 10 วัน กรุณาเลือกเวลาใหม่'),
+        findsNothing);
+    // A later start time picked by hand is refused for the first part too.
+    await _tap(tester, 'clip-group-set-time-schedule-time-1200');
+    expect(
+        find.text('ตั้งเวลาโพสต์ล่วงหน้าได้สูงสุด 10 วัน กรุณาเลือกเวลาใหม่'),
+        findsOneWidget);
+    await _tap(tester, 'clip-group-set-time-close');
+    await _save(tester, harness);
+    expect(harness.times, [null, null, null]);
     expect(tester.takeException(), isNull);
   });
 

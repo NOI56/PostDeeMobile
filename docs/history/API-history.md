@@ -15,6 +15,17 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Release review fixes: renewal grace, returned units by month, welcome posts, extra-set lowering, helper notices (2026-12-10, local candidate)
+
+A read-only review before Play build 2021 (owner: "แก้เลย", then "รวมทั้งสองข้อ") found these and the owner approved fixing them.
+
+- Scheduled-publish plan and extra-set checks (in-process scheduler, BullMQ worker, PostProxy outbox and schedule guard, direct TikTok) count a stored paid period still `ACTIVE` (extra sets: `ACTIVE` and renewing) for 24 hours past its end, so a guard sweep before RevenueCat's late `RENEWAL` no longer cancels a paying member's schedule. Any other status ends it at once; every other plan read keeps the stored end.
+- PostProxy rows accepted more than 30 minutes ahead get one result read 10 minutes after acceptance; a still-waiting row goes back to due + 15 minutes. Unknown-post webhooks are still acknowledged unchanged.
+- The in-process scheduler settles a post at once when the last platform's publish call ends after the background check finished the others.
+- New table `MonthlyPostUnitReturn` (migration `20261210120000_post_unit_returns_free_welcome`, additive): a monthly unit returned in a later UTC month counts in the month it was returned. New `Post.freeWelcome` (default false): posts paid by the free welcome grant leave a paid plan's monthly count. `usedPostsThisMonth` follows both; earlier rows keep today's counting.
+- `GET /billing/extra-account-sets` lists lower quantities for `AT_MAXIMUM` members with an active extra-set subscription (1..min(buying cap, bought sets)); `POST /billing/purchase-readiness` with `EXTRA_ACCOUNT_SETS` is ready only with an offered quantity and checks an optional `productId` (`409 EXTRA_ACCOUNT_SETS_PRODUCT_UNAVAILABLE`).
+- The support helper's fixed notices follow the member's push language (7 languages); phone numbers in any country's format are masked before the AI provider sees the chat.
+
 ## Schedule-ahead days 10 / 15 / 30 and `maxScheduleAheadDays` (2026-12-09, local candidate)
 
 Owner decision 2026-12-09: Starter may schedule up to 10 days ahead (was 14),

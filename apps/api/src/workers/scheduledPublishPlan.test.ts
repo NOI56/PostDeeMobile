@@ -1,9 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { readServerConfig } from '../config/env.js';
+import { withTrialAccess } from '../modules/admin/trialAccess.js';
 import { createInMemoryPlatformPublishStore } from '../modules/platformPublishes/platformPublishStore.js';
 import { createPostStore } from '../modules/posts/postStore.js';
-import type { SubscriptionPlan, SubscriptionStore } from '../modules/subscriptions/subscriptionStore.js';
+import {
+  createSubscriptionStore,
+  scheduledPublishRenewalGraceMs,
+  type SubscriptionPlan,
+  type SubscriptionStatus,
+  type SubscriptionStore
+} from '../modules/subscriptions/subscriptionStore.js';
 import { createPublishScheduler } from './publishScheduler.js';
 import { processPublishJobForPost, type PlatformPublisher } from './publishWorker.js';
 import {
@@ -134,5 +141,96 @@ describe('scheduled publish plan reader wiring', () => {
       config: readServerConfig({ AUTH_PROVIDER: 'mock' }),
       subscriptionStore: subscriptionStore('BASIC')
     })).toBeUndefined();
+  });
+});
+
+// Google Play renews at the period end and RevenueCat's RENEWAL event comes
+// later, so a scheduled-publish check in that gap must not end the plan.
+describe('scheduled publish plan reader and a late renewal event', () => {
+  const periodEndMs = Date.parse('2026-12-10T00:00:00.000Z');
+  const minute = 60_000;
+  const owner = { id: 'seller-renewing', provider: 'firebase' as const };
+  const config = readServerConfig({ AUTH_PROVIDER: 'firebase', FIREBASE_PROJECT_ID: 'test-project' });
+
+  const createRenewingPro = async () => {
+    let current = periodEndMs - minute;
+    const now = () => new Date(current);
+    const store = createSubscriptionStore({ now: () => now().toISOString() });
+    await store.activatePlan(owner, 'PRO', {
+      billingSubscriptionId: `revenuecat:${owner.id}`, currentPeriodEnd: new Date(periodEndMs).toISOString()
+    });
+    const reader = createScheduledPublishPlanReader({ config, subscriptionStore: store, now })!;
+    return { store, reader, setNow: (ms: number) => { current = ms; } };
+  };
+
+  it('keeps an ACTIVE paid plan for 24 hours past its stored period end, while getPlan already reads BASIC', async () => {
+    const { store, reader, setNow } = await createRenewingPro();
+    await expect(reader(owner.id)).resolves.toBe('PRO');
+
+    setNow(periodEndMs + 10 * minute);
+    await expect(reader(owner.id)).resolves.toBe('PRO');
+    // Quotas, the paywall and every route keep the stored end.
+    await expect(store.getPlan(owner)).resolves.toBe('BASIC');
+
+    setNow(periodEndMs + scheduledPublishRenewalGraceMs - 1);
+    await expect(reader(owner.id)).resolves.toBe('PRO');
+    setNow(periodEndMs + scheduledPublishRenewalGraceMs);
+    await expect(reader(owner.id)).resolves.toBe('BASIC');
+    expect(scheduledPublishRenewalGraceMs).toBe(24 * 60 * minute);
+  });
+
+  it.each<[string, SubscriptionStatus]>([
+    ['an expiry or refund', 'CANCELED'],
+    ['a store hold', 'PAST_DUE'],
+    ['an unfinished purchase', 'INCOMPLETE']
+  ])('gives no grace once RevenueCat reported %s', async (_reason, status) => {
+    const { store, reader, setNow } = await createRenewingPro();
+    setNow(periodEndMs + 10 * minute);
+    await store.updateStatusByBillingSubscriptionId({ billingSubscriptionId: `revenuecat:${owner.id}`, status });
+    await expect(reader(owner.id)).resolves.toBe('BASIC');
+  });
+
+  it('follows the renewal once it arrives', async () => {
+    const { store, reader, setNow } = await createRenewingPro();
+    setNow(periodEndMs + 10 * minute);
+    await store.applyRevenueCatEvent({
+      authUser: owner, billingSubscriptionId: `revenuecat:${owner.id}`, eventId: 'renewal-1',
+      eventTimestampMs: periodEndMs + 5 * minute, plan: 'PRO', status: 'ACTIVE',
+      currentPeriodEnd: new Date(periodEndMs + 30 * 24 * 60 * minute).toISOString()
+    });
+    setNow(periodEndMs + 2 * scheduledPublishRenewalGraceMs);
+    await expect(reader(owner.id)).resolves.toBe('PRO');
+    await expect(store.getPlan(owner)).resolves.toBe('PRO');
+  });
+
+  it('keeps the stronger of the lapsed purchase and an admin trial', async () => {
+    const { store, setNow } = await createRenewingPro();
+    let current = periodEndMs + 10 * minute;
+    setNow(current);
+    const trial = (plan: 'STARTER' | 'BUSINESS') => ({
+      userId: owner.id, plan, startsAt: new Date(periodEndMs - 60 * minute).toISOString(),
+      expiresAt: new Date(periodEndMs + 7 * 24 * 60 * minute).toISOString(), revokedAt: null, version: 1
+    });
+    let trialPlan: 'STARTER' | 'BUSINESS' = 'STARTER';
+    const withTrial = withTrialAccess(store, { find: async () => trial(trialPlan) }, () => new Date(current));
+    const reader = createScheduledPublishPlanReader({ config, subscriptionStore: withTrial, now: () => new Date(current) })!;
+    await expect(withTrial.getPlan(owner)).resolves.toBe('STARTER');
+    await expect(reader(owner.id)).resolves.toBe('PRO');
+    trialPlan = 'BUSINESS';
+    await expect(reader(owner.id)).resolves.toBe('BUSINESS');
+    trialPlan = 'STARTER';
+    current = periodEndMs + scheduledPublishRenewalGraceMs;
+    setNow(current);
+    await expect(reader(owner.id)).resolves.toBe('STARTER');
+  });
+
+  it('reads no grace from a store without the stored row, and none when asked for none', async () => {
+    const { store, setNow } = await createRenewingPro();
+    setNow(periodEndMs + 10 * minute);
+    const now = () => new Date(periodEndMs + 10 * minute);
+    await expect(createScheduledPublishPlanReader({ config, subscriptionStore: { getPlan: store.getPlan }, now })!(owner.id))
+      .resolves.toBe('BASIC');
+    await expect(createScheduledPublishPlanReader({ config, subscriptionStore: store, now, renewalGraceMs: 0 })!(owner.id))
+      .resolves.toBe('BASIC');
   });
 });

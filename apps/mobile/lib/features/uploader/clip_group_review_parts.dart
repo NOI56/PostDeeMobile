@@ -659,7 +659,20 @@ class _ScheduleFillSheetState extends State<_ScheduleFillSheet> {
     return null;
   }
 
-  void _quickDay(int days) => setState(() => _date = _dayFromToday(days));
+  void _quickDay(int days) => _pickDay(_dayFromToday(days));
+
+  /// The plan's last day allows only part of the day, so a first time past
+  /// the limit there becomes the latest allowed time.
+  void _pickDay(DateTime day) => setState(() {
+        _date = DateTime(day.year, day.month, day.day);
+        _time = TimeOfDay.fromDateTime(postScheduleTimeForPickedDay(
+            day: _date,
+            hour: _time.hour,
+            minute: _time.minute,
+            now: widget.now(),
+            limit: postScheduleLimitForPlan(widget.schedulePlan,
+                maxAheadDays: widget.scheduleMaxAheadDays)));
+      });
 
   void _quickTime(TimeOfDay time) => setState(() => _time = time);
 
@@ -682,7 +695,7 @@ class _ScheduleFillSheetState extends State<_ScheduleFillSheet> {
             lastDate: lastDate)
         : await picker(context, initial, today, lastDate);
     if (picked == null || !mounted) return;
-    setState(() => _date = DateTime(picked.year, picked.month, picked.day));
+    _pickDay(picked);
   }
 
   Future<void> _customTime() async {

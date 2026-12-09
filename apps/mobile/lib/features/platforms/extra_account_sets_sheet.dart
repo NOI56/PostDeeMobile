@@ -482,6 +482,12 @@ class _ExtraAccountSetsSheetState extends State<ExtraAccountSetsSheet> {
     final index = products.indexOf(shown);
     final locked = _busy || pending;
     final current = status.currentProduct;
+    // At the maximum the quantity paid for now may be above every listed
+    // one (a plan with a lower cap); a listed one is then still a decrease.
+    final paidQuantity = current?.boughtSets ??
+        (status.lowerOnly
+            ? status.subscription?.boughtSets ?? status.paidSets
+            : null);
     final label = Text(
       keepWordsTogether(_text('จำนวนที่ซื้อเพิ่ม', 'Extra accounts to buy')),
       style: AppTheme.bodyStrong,
@@ -526,12 +532,14 @@ class _ExtraAccountSetsSheetState extends State<ExtraAccountSetsSheet> {
             key: const ValueKey('extra-account-sets-current'),
             style: AppTheme.captionText.copyWith(
                 color: AppTheme.accentCyanInk, fontWeight: FontWeight.w600))),
-      if (current != null && shown.boughtSets < current.boughtSets)
+      if (paidQuantity != null && shown.boughtSets < paidQuantity)
         PostDeeBalancedWrap(child: Text(_text('เริ่มในรอบบิลถัดไป', 'Starts at your next renewal'),
             key: const ValueKey('extra-account-sets-next-renewal'),
             style:
                 AppTheme.captionText.copyWith(color: AppTheme.textSecondary))),
-      if (index == products.length - 1 && shown.totalSets >= status.maxSets)
+      // Only lowering is possible at the maximum, so it stays in view.
+      if (status.lowerOnly ||
+          (index == products.length - 1 && shown.totalSets >= status.maxSets))
         PostDeeBalancedWrap(child: Text(
             keepWordsTogether(_text('ครบสูงสุด ${status.maxSets} บัญชีแล้ว',
                 'You have the maximum: ${status.maxSets} accounts.')),
@@ -787,7 +795,7 @@ class _ExtraAccountSetsSheetState extends State<ExtraAccountSetsSheet> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : PostDeeOneLine(
-                    child: Text(current == null
+                    child: Text(current == null && !status.lowerOnly
                         ? _text('สมัคร', 'Subscribe')
                         : _text('เปลี่ยนจำนวนบัญชี',
                             'Change number of accounts')),

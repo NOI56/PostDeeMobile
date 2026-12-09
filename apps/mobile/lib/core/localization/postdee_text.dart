@@ -1,10 +1,12 @@
 import 'package:flutter/widgets.dart';
 
+import 'postdee_copy_business_credits.dart';
 import 'postdee_copy_catalog_gaps.dart';
 import 'postdee_copy_clip_edit.dart';
 import 'postdee_copy_common.dart';
 import 'postdee_copy_draft_account_set.dart';
 import 'postdee_copy_es.dart';
+import 'postdee_copy_extra_set_lowering.dart';
 import 'postdee_copy_free_welcome.dart';
 import 'postdee_copy_ja.dart';
 import 'postdee_copy_japan_seller.dart';
@@ -87,6 +89,8 @@ final postDeeUiTranslations = Map<String, (String, String)>.unmodifiable({
   ...planSalesUiTranslations,
   ...planCardsUiTranslations,
   ...freeWelcomeUiTranslations,
+  ...businessCreditsUiTranslations,
+  ...extraSetLoweringUiTranslations,
   ...youTubeChannelUiTranslations,
   ...catalogGapUiTranslations,
   ...commonUiTranslations,

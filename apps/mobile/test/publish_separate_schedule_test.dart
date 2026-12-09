@@ -290,6 +290,37 @@ void main() {
       expect(_confirm(tester).onPressed, isNotNull);
     });
 
+    testWidgets(
+        'the last allowed day moves the time to the latest allowed one',
+        (tester) async {
+      // _now is 14 Nov 10:00 and Pro allows 15 days: 29 Nov ends at 10:00.
+      final probe = await _openSheet(tester, locale: const Locale('en'));
+      await _tapKey(tester, 'platform-schedule-sheet-schedule-later');
+      await _tapKey(tester, 'platform-schedule-sheet-schedule-day-custom');
+      await tester.tap(find.text('29').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK').last);
+      await tester.pumpAndSettle();
+      expect(find.byKey(_errorKey), findsNothing);
+
+      // A later time picked by hand is still refused.
+      await _tapKey(tester, 'platform-schedule-sheet-schedule-time-1200');
+      expect(find.byKey(_errorKey), findsOneWidget);
+      expect(
+          find.text(
+              'You can schedule posts up to 15 days ahead. Choose another time.'),
+          findsOneWidget);
+      expect(_confirm(tester).onPressed, isNull);
+
+      await _tapKey(tester, 'platform-schedule-sheet-schedule-day-custom');
+      await tester.tap(find.text('29').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK').last);
+      await tester.pumpAndSettle();
+      await _tapKey(tester, 'platform-schedule-sheet-confirm');
+      expect(probe.result!.scheduledAt, DateTime(2026, 11, 29, 10, 0).toUtc());
+    });
+
     testWidgets('blocks a restored time beyond the plan limit',
         (tester) async {
       await _openSheet(tester,

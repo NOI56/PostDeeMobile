@@ -1,5 +1,44 @@
 # PostDee Mobile
 
+## Release review before build 2021: drafts, AI captions, island countries, Business credits, extra-set lowering (2026-12-10)
+
+Branch `claude/rc2021-release-fixes`. A read-only review of main `496fa814`
+before Play build 2021 found real-use problems; the owner approved fixing all
+of them ("แก้เลย", then "รวมทั้งสองข้อ" for the welcome-credit count and the
+extra-set lowering). Report: `output/release-check-2021/README.md` (local).
+
+- **Composer:** a clip still being copied in can no longer land in a draft or
+  clip set opened after it started (the drafts button waits; `_restoreDraft`
+  drops a preparing clip). Opening another draft or clip set over unsaved
+  changes asks first with the exit dialog's choices. The latest AI caption
+  result is stored with a single-post draft (optional manifest key
+  `aiCaptionResult`, version unchanged, older builds ignore it) and counts as
+  a change, so background autosave keeps paid captions when the OS stops the
+  app; the reopened draft offers them again at no cost. Background autosave
+  also saves an open clip-set caption composer. Picking the last allowed
+  schedule day clamps the time to the latest allowed one.
+- **Phone verification:** the country picker lists the 14 sale-only island
+  countries under "Plans only, no free credits"; choosing one shows the plans
+  notice and sends no SMS.
+- **Business out of credits:** post and AI caption messages say new credits
+  arrive next month, with no upgrade prompt or plans button.
+- **Extra account sets:** a member at the cap can lower the number (decrease
+  only, next renewal); the Connections notice says to lower it in PostDee, or
+  to cancel in the store when nothing can be lowered.
+- **Account deletion** also clears that account's profile draft and AI
+  caption consent on the phone. **Android notification channel** names exist
+  in Spanish and Portuguese.
+- **Release builds:** `tool/postdee-production.ps1` refuses billing off, a
+  missing Google server client id, `POSTDEE_STAGING_BUILD=true`, and a build
+  number below 2021; release resource shrinking keeps `default_web_client_id`.
+- **Server side in the same branch:** 24-hour renewal grace for scheduled
+  posts, returned post units counted in the month they come back, welcome
+  posts outside the first paid month, an early PostProxy result read, and
+  the support helper's notices in the member's language (see `API.md`).
+
+Not device-checked: no APK was built and nothing was tried on a phone or a
+real store.
+
 ## TikTok ad measurement (2026-12-10)
 
 Branch `claude/tiktok-ad-measurement`. The owner will run TikTok App Install

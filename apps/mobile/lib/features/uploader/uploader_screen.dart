@@ -148,6 +148,8 @@ part 'uploader_clip_editor.dart';
 part 'uploader_video_preview.dart';
 part 'uploader_platform_settings.dart';
 part 'uploader_autosave.dart';
+part 'uploader_open_draft.dart';
+part 'uploader_caption_draft.dart';
 
 typedef UploaderSubscriptionLoader = Future<SubscriptionStatusResult>
     Function();
@@ -617,9 +619,18 @@ class _GeneratedCaptionResult {
   _GeneratedCaptionResult({required this.session, required this.inputContext,
     required this.sourcePath, required this.creditsUsed,
     required List<String> choices, required Map<SocialPlatform, String> captions,
-    required List<String> seoKeywords, this.youtubeTitle})
+    required List<String> seoKeywords, this.youtubeTitle, this.draftId,
+    this.draftFit, int? serial})
       : choices = List.unmodifiable(choices), captions = Map.unmodifiable(captions),
-        seoKeywords = List.unmodifiable(seoKeywords);
+        seoKeywords = List.unmodifiable(seoKeywords),
+        serial = serial ?? ++_serials;
+  static int _serials = 0;
+  /// Which answer this is; the same answer bound to its saved draft keeps it.
+  final int serial;
+  /// For an answer read back from a draft (uploader_caption_draft.dart): the
+  /// draft and what the answer was made for, in place of [inputContext].
+  final String? draftId;
+  final String? draftFit;
   final AuthSessionBinding session;
   /// The separate YouTube title AI wrote, when it wrote a usable one.
   final String? youtubeTitle;
@@ -2189,6 +2200,8 @@ class _UploaderScreenState extends State<UploaderScreen>
         _coverResult?.localImagePath,
         _requiredAccountSet,
         if (_channelTrimPlanForDraft case final plan?) plan.toJson(),
+        // A new AI answer is kept with the draft, so it is a change.
+        _aiCaptionDraftToken,
       ]);
 
   Map<SocialPlatform, String> get _reviewIdentities {
@@ -2344,34 +2357,12 @@ class _UploaderScreenState extends State<UploaderScreen>
     try {
       if (!await _confirmDiscardRunningCaption() || !mounted) return;
       if (_formSnapshot != _savedFormSnapshot) {
-        final action = await showDialog<String>(
-            context: context,
-            builder: (dialogContext) => AlertDialog(
-                  key: const ValueKey('uploader-exit-dialog'),
-                  scrollable: MediaQuery.textScalerOf(dialogContext).scale(14) > 20,
-                  title: const UploaderText('เก็บโพสต์นี้ไว้ไหม?'),
-                  content: const UploaderText(
-                      'เก็บเป็นฉบับร่างไว้ในเครื่องเพื่อกลับมาแก้ต่อ ยังไม่ส่งไปโซเชียลและไม่ใช้เครดิตโพสต์'),
-                  actions: [
-                    TextButton(
-                        onPressed: () => Navigator.pop(dialogContext, 'cancel'),
-                        child: const UploaderText('แก้ไขต่อ')),
-                    TextButton(
-                        onPressed: () =>
-                            Navigator.pop(dialogContext, 'discard'),
-                        child: const UploaderText('ออกโดยไม่บันทึก')),
-                    PostDeePressFeedback(child: FilledButton(
-                        onPressed: !_draftStoreAvailable ||
-                                _localFilePathController.text.trim().isEmpty ||
-                                _isGeneratingCaption
-                            ? null
-                            : () => Navigator.pop(dialogContext, 'save'),
-                        child: const UploaderText('บันทึกและออก'))),
-                  ],
-                ));
-        if (!mounted || action == null || action == 'cancel') return;
-        if (action == 'discard') _dropQuietDraftOnLeave();
-        if (action == 'save') {
+        final action = await _askKeepCurrentPost();
+        if (!mounted || action == null || action == _KeepPostChoice.keepEditing) {
+          return;
+        }
+        if (action == _KeepPostChoice.discard) _dropQuietDraftOnLeave();
+        if (action == _KeepPostChoice.save) {
           final saved = await _persistCurrentDraft(showSavedMessage: true);
           if (!mounted || saved == null) return;
         }
@@ -2426,6 +2417,8 @@ class _UploaderScreenState extends State<UploaderScreen>
   Future<void> _openClipSplitPlan() async {
     if (widget.clipGroupEditor ||
         _clipCaptionComposer != null ||
+        // The set would open while another clip still lands in this form.
+        _preparingClip != null ||
         _formBusy ||
         _isGeneratingCaption ||
         _activeDraftUploadedMedia != null ||
@@ -4239,7 +4232,11 @@ class _UploaderScreenState extends State<UploaderScreen>
 
   void _setScheduledDate(DateTime date) {
     _selectedScheduleDate = DateTime(date.year, date.month, date.day);
-    _selectedScheduleTime ??= const TimeOfDay(hour: 18, minute: 30);
+    final time = _selectedScheduleTime ?? const TimeOfDay(hour: 18, minute: 30);
+    // The plan's last day allows only part of the day.
+    _selectedScheduleTime = TimeOfDay.fromDateTime(postScheduleTimeForPickedDay(
+        day: date, hour: time.hour, minute: time.minute, now: widget.now(),
+        limit: _scheduleSubscription?.scheduleAheadLimit));
     _syncScheduledAt();
   }
 
@@ -4909,7 +4906,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   _GeneratedCaptionResult? get _reusableCaptionResult {
     final result = _latestGeneratedCaption;
     if (result == null || !result.session.isCurrent ||
-        !_captionContextIsCurrent(result.inputContext) ||
+        !_captionResultFits(result) ||
         (_isClipGroupSharedCaption &&
             (!_clipGroupCaptionOwned || _clipGroupCaptionContextInvalid))) {
       return null;
@@ -4940,8 +4937,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   Future<void> _reviewCaptionResult(_GeneratedCaptionResult result,
       bool Function() stillCurrent, bool Function() textUnchanged,
       {bool forcePreview = false}) async {
-    bool sameInput() => result.session.isCurrent &&
-        _captionContextIsCurrent(result.inputContext);
+    bool sameInput() => result.session.isCurrent && _captionResultFits(result);
     if (!stillCurrent() || !sameInput()) return;
     final advanced = result.captions.isNotEmpty;
     String? selectedCaption;
@@ -5448,7 +5444,9 @@ class _UploaderScreenState extends State<UploaderScreen>
             requiredCredits > 1
                 ? _insufficientCaptionCreditsMessage(tier)
                 : _captionQuota?.usesFreeWelcome == true ? freeWelcomeUsedUpMessage
-                : captionMonthlyCreditsUsedUpMessage,
+                : _captionQuota?.plan == 'BUSINESS'
+                    ? captionBusinessMonthlyCreditsUsedUpMessage
+                    : captionMonthlyCreditsUsedUpMessage,
           'AI_CAPTION_COST_CONFIRMATION_REQUIRED' =>
             'กรุณาอัปเดตแอปหรือตรวจสอบช่องทางที่เลือก แล้วลองสร้างแคปชั่นใหม่',
           // The server refunds a timed-out request and a client that left.
@@ -5582,7 +5580,8 @@ class _UploaderScreenState extends State<UploaderScreen>
       captionCreditShortageMessage(
           tier: tier,
           availableCredits: _captionQuota?.availableCount ?? 0,
-          freeWelcome: _captionQuota?.usesFreeWelcome == true);
+          freeWelcome: _captionQuota?.usesFreeWelcome == true,
+          business: _captionQuota?.plan == 'BUSINESS');
 
   String _platformSettingsError(SocialPlatform platform) {
     switch (platform) {
@@ -6044,6 +6043,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     final createdAt = _activeDraftCreatedAt ?? now;
     final cover = _coverResult;
     final coverLease = cover?.retainTemporaryFiles();
+    final captionResult = _latestGeneratedCaption;
 
     try {
       if (widget.beforeClipGroupMemberSave != null) {
@@ -6102,6 +6102,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         _widthController.text = saved.videoWidth?.toString() ?? '';
         _heightController.text = saved.videoHeight?.toString() ?? '';
         _coverResult = persistedCover;
+        _keepCaptionResultWithSavedDraft(saved, captionResult);
         _drafts = projectClipGroupDrafts(drafts, _clipGroupRecords.values);
         _successMessage = showSavedMessage
             ? 'บันทึกร่างในเครื่องแล้ว ยังไม่โพสต์และไม่ใช้เครดิตโพสต์'
@@ -6311,6 +6312,7 @@ class _UploaderScreenState extends State<UploaderScreen>
 
     setState(() {
       _autosave.startAnotherPost();
+      _dropPreparingClip();
       _restoreDraftAccountSet(draft);
       _activeDraftId = draft.id;
       _openedSavedDraft = true;
@@ -6373,6 +6375,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           : TimeOfDay(hour: localSchedule.hour, minute: localSchedule.minute);
       _restoreSeparateSchedule(draft);
       _channelTrimPlan = draft.channelTrimPlan ?? ChannelTrimPlan.empty;
+      _restoreDraftCaptionResult(draft);
       _successMessage = 'เปิดฉบับร่างแล้ว';
       // Unconnected draft channels get a quiet hint on the video step and
       // are handled on the channels step, so only an expired time is an
@@ -6407,7 +6410,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   }
 
   Future<void> _openDrafts() async {
-    if (_isLoadingDrafts) return;
+    if (_isLoadingDrafts || _preparingClip != null) return;
     try {
       await Navigator.of(context).push<void>(MaterialPageRoute<void>(
         builder: (routeContext) {
@@ -6426,16 +6429,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     }
   }
 
-  /// Opening a draft from the grid replaces the form, so a running AI caption
-  /// is confirmed first, as it was from the drafts sheet.
-  Future<void> _openDraftEntry(ClipGroupDraftListEntry entry) async {
-    if (!await _confirmDiscardRunningCaption() || !mounted) return;
-    if (entry.isGroup) {
-      await _openSavedClipGroup(entry.groupId!);
-    } else {
-      await _restoreDraft(entry.primaryDraft);
-    }
-  }
+  // _openDraftEntry: uploader_open_draft.dart.
 
   /// Deletes the drafts chosen on the drafts grid after its one confirmation.
   /// Each entry keeps the owner checks of the single-draft delete; a clip set
@@ -8514,6 +8508,10 @@ class _UploaderScreenState extends State<UploaderScreen>
         time = TimeOfDay(hour: nextTime.hour, minute: nextTime.minute);
       }
     }
+    // A calendar day may be the plan's last, which allows only part of it.
+    time = TimeOfDay.fromDateTime(postScheduleTimeForPickedDay(
+        day: day, hour: time.hour, minute: time.minute, now: widget.now(),
+        limit: _scheduleSubscription?.scheduleAheadLimit));
     setState(() {
       _selectedScheduleDate = day;
       _selectedScheduleTime = time;
@@ -9074,10 +9072,12 @@ class _UploaderScreenState extends State<UploaderScreen>
                   style: ButtonStyle(
                       minimumSize: WidgetStatePropertyAll(
                           Size(lerpDouble(64, 48, collapse)!, 40))),
-                  onPressed:
-                      _formBusy || _isLoadingDrafts || !_draftStoreAvailable
-                          ? null
-                          : _openDrafts,
+                  onPressed: _formBusy ||
+                          _isLoadingDrafts ||
+                          !_draftStoreAvailable ||
+                          _preparingClip != null
+                      ? null
+                      : _openDrafts,
                   child: _headerButtonLabel(collapse,
                       icon: Icons.folder_open_outlined,
                       label: UploaderText(

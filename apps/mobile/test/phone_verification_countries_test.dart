@@ -428,4 +428,68 @@ void main() {
     expect(isPhoneSaleOnlyCountry('TH'), isFalse);
     expect(isPhoneSaleOnlyCountry(null), isFalse);
   });
+
+  group('sale-only countries in the picker (release review 2026-12-10)', () {
+    test('are exactly the sale-only prefixes, in order, and none is open', () {
+      expect(phoneSaleOnlyCountries.map((c) => c.isoCode).toList(),
+          phoneSaleOnlyCountryPrefixes.keys.toList());
+      for (final country in phoneSaleOnlyCountries) {
+        expect(country.saleOnly, isTrue, reason: country.isoCode);
+        expect(country.dialCode, phoneSaleOnlyCountryPrefixes[country.isoCode]);
+        expect(phoneVerificationCountries, isNot(contains(country)));
+        expect(phoneVerificationCountryByIso(country.isoCode), isNull);
+        expect(isPhoneSaleOnlyCountry(country.isoCode), isTrue);
+      }
+      for (final open in phoneVerificationCountries) {
+        expect(open.saleOnly, isFalse, reason: open.isoCode);
+      }
+    });
+
+    test('name themselves in every selectable interface language', () {
+      for (final country in phoneSaleOnlyCountries) {
+        for (final language in ['th', 'en', 'vi', 'tl', 'fil']) {
+          expect(country.nameFor(language).trim(), isNotEmpty,
+              reason: '${country.isoCode} $language');
+        }
+        for (final language in ['ja', 'es', 'pt']) {
+          expect(country.names[language]?.trim(), isNotEmpty,
+              reason: '${country.isoCode} $language');
+        }
+        expect(RegExp(r'[\u3040-\u30ff\u4e00-\u9fff]')
+                .hasMatch(country.nameFor('ja')),
+            isTrue,
+            reason: country.isoCode);
+        expect(RegExp(r'[\u0E00-\u0E7F]').hasMatch(country.nameFor('th')),
+            isTrue,
+            reason: country.isoCode);
+      }
+      PhoneVerificationCountry saleOnly(String iso) =>
+          phoneSaleOnlyCountries.singleWhere((c) => c.isoCode == iso);
+      expect(saleOnly('FJ').nameFor('th'), 'ฟิจิ');
+      expect(saleOnly('FJ').nameFor('es'), 'Fiyi');
+      expect(saleOnly('TT').nameFor('vi'), 'Trinidad và Tobago');
+      expect(saleOnly('KN').nameFor('pt'), 'São Cristóvão e Névis');
+      expect(saleOnly('GD').nameFor('ja'), 'グレナダ');
+      expect(saleOnly('VG').nameFor('en'), 'British Virgin Islands');
+      expect(saleOnly('FJ').dialCodeText, '+679');
+      expect(saleOnly('TT').dialCodeText, '+1 868');
+    });
+
+    test('a local number for a picked sale-only country never becomes an SMS',
+        () {
+      final fiji = phoneSaleOnlyCountries.first;
+      for (final input in ['912 3456', '9123456', '', '0']) {
+        final read = readPhoneVerificationInput(input, fiji);
+        expect(read.e164, isNull, reason: input);
+        expect(read.unsupportedCountry, isTrue, reason: input);
+        expect(read.saleOnlyIsoCode, 'FJ', reason: input);
+      }
+      // A full number from an open country still wins over the picker.
+      final thai = readPhoneVerificationInput('+66812345678', fiji);
+      expect(thai.e164, '+66812345678');
+      expect(thai.country, same(thailandPhoneCountry));
+      expect(readPhoneVerificationInput('+1 868 291 1234', fiji).saleOnlyIsoCode,
+          'TT');
+    });
+  });
 }

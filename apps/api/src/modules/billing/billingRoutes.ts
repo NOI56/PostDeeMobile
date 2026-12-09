@@ -41,7 +41,8 @@ import { createStoreNotificationSubscriptionHandler } from './storeNotificationS
 import type { MonthlyAddonStore } from './monthlyAddonStore.js';
 import type { RealClipCaptionUsageStore } from '../captions/captionUsageStore.js';
 import type { AuthUser } from '../auth/authTypes.js';
-import type { MemberExtraAccountSets } from './extraAccountSetRoutes.js';
+import { readOfferedExtraAccountSetProducts, type MemberExtraAccountSets } from './extraAccountSetRoutes.js';
+import { readExtraAccountSetProduct } from './extraAccountSetCatalog.js';
 import {
   buildFreeWelcomeSummary,
   createFreeWelcomeService,
@@ -398,6 +399,29 @@ export const registerBillingRoutes = (
     if (refusal) {
       response.status(409).json({ status: 'error', code: refusal.code, plan: refusal.plan, message: planSalesMessages[refusal.code] });
       return;
+    }
+    // Extra sets while they are on (2026-12-10): ready only while GET
+    // /billing/extra-account-sets offers the member a quantity, and, when the
+    // app names the store product (productId), only for one it offers. A
+    // member at the cap is offered only quantities up to the one billed, so
+    // it can lower but never raise. A failed read never blocks: the store's
+    // answer is still recorded and counted as before.
+    if (requested.plan === 'EXTRA_ACCOUNT_SETS' && options.readExtraAccountSets) {
+      let offered: Array<{ productId: string }> | undefined;
+      try {
+        offered = readOfferedExtraAccountSetProducts(
+          await options.readExtraAccountSets(authUser, await subscriptionStore.getPlan(authUser)));
+      } catch (error) {
+        reportMonitoringError(error, { operation: 'billing.extraSets.readiness' });
+      }
+      const named = request.body?.productId;
+      const productId = named === undefined ? undefined : readExtraAccountSetProduct(named)?.productId ?? '';
+      if (offered && (productId === undefined ? offered.length === 0
+        : !offered.some((product) => product.productId === productId))) {
+        response.status(409).json({ status: 'error', code: 'EXTRA_ACCOUNT_SETS_PRODUCT_UNAVAILABLE',
+          message: 'This number of extra account sets is not available for your account right now.' });
+        return;
+      }
     }
     response.json({ status: 'ok', purchaseReady: true, preparationProtocol: 1,
       ...(requested.plan ? { plan: requested.plan } : {}) });

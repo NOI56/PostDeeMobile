@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { readServerConfig } from '../../config/env.js';
 import { readSocialAccountSetAllowance, createSocialAccountSetAllowanceReader } from '../subscriptions/socialAccountSetLimit.js';
+import { scheduledPublishRenewalGraceMs } from '../subscriptions/subscriptionStore.js';
 import {
   extraAccountSetProductIds,
   extraAccountSetProducts,
@@ -81,6 +82,34 @@ describe('extra account set limit formula', () => {
     expect(readPaidExtraAccountSets({ ...paid, status: 'BILLING_ISSUE' }, t0)).toBe(2);
     expect(readPaidExtraAccountSets({ ...paid, periodEnd: null }, t0)).toBe(2);
     expect(readPaidExtraAccountSets(undefined, t0)).toBe(0);
+  });
+
+  it('with a renewal grace, keeps counting an ACTIVE renewing add-on for that long past its access end', () => {
+    const grace = scheduledPublishRenewalGraceMs;
+    const renewing = { ...paid, periodEnd: iso(t0), willRenew: true };
+    expect(readPaidExtraAccountSets(renewing, t0 + 10 * 60_000, grace)).toBe(2);
+    expect(readPaidExtraAccountSets(renewing, t0 + grace - 1, grace)).toBe(2);
+    expect(readPaidExtraAccountSets(renewing, t0 + grace, grace)).toBe(0);
+    // Without the grace (every other reader), the stored end is kept.
+    expect(readPaidExtraAccountSets(renewing, t0 + 10 * 60_000)).toBe(0);
+    // No grace once renewal is off, the add-on ended, or billing failed.
+    expect(readPaidExtraAccountSets({ ...renewing, willRenew: false }, t0 + 10 * 60_000, grace)).toBe(0);
+    expect(readPaidExtraAccountSets({ ...renewing, status: 'EXPIRED' }, t0 + 10 * 60_000, grace)).toBe(0);
+    expect(readPaidExtraAccountSets({ ...renewing, status: 'BILLING_ISSUE' }, t0 + 10 * 60_000, grace)).toBe(0);
+    expect(readPaidExtraAccountSets({ ...paid, periodEnd: iso(t0) }, t0 + 10 * 60_000, grace)).toBe(0);
+  });
+
+  it('gives the scheduled-publish limit the renewal grace and every other limit none', async () => {
+    const store = createInMemoryExtraAccountSetStore();
+    await store.applySnapshot({ userId: 'seller', eventId: 'read-1', eventTimestampMs: t0 - day,
+      state: state(1, { periodEnd: iso(t0) }) });
+    let current = t0 + 10 * 60_000;
+    const reader = createSocialAccountSetAllowanceReader({ multiAccountEnabled: true, extraSetsEnabled: true,
+      readSubscription: store.read, now: () => new Date(current) });
+    expect(await reader.readLimit('seller', 'PRO')).toBe(1);
+    expect(await reader.readScheduledPublishLimit('seller', 'PRO')).toBe(2);
+    current = t0 + scheduledPublishRenewalGraceMs;
+    expect(await reader.readScheduledPublishLimit('seller', 'PRO')).toBe(1);
   });
 
   it('reads nothing while extra sets are off', async () => {

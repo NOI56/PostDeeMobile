@@ -769,6 +769,13 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     }
   }
 
+  /// At the maximum, whether PostDee can lower the number of extra accounts
+  /// (the server lists lower quantities). False for older servers.
+  bool get _canLowerExtraSets {
+    final status = _extraSetsStatus;
+    return status != null && status.canBuy && status.lowerOnly;
+  }
+
   Future<void> _manageStoreSubscription() => openStoreSubscriptionManagement(
       context,
       launch: widget.launchStoreManagement);
@@ -2177,8 +2184,15 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
           label: _text('ครบ $max บัญชีแล้ว จัดการการซื้อ',
               'You have all $max accounts · Manage purchase'),
         ),
+        // Google Play's subscription page can only cancel, so a member
+        // who can lower the number does it in PostDee (release review
+        // 2026-12-10); otherwise the store's page.
         action: () async {
-          await _manageStoreSubscription();
+          if (_canLowerExtraSets) {
+            await _openExtraSets();
+          } else {
+            await _manageStoreSubscription();
+          }
         },
       );
     }
@@ -2485,15 +2499,32 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         onAction: onManage,
       ));
     } else if (unused > 0) {
+      // Google Play's subscription page can only cancel (release review
+      // 2026-12-10): the number is lowered in PostDee when the server lists
+      // lower quantities; otherwise cancelling in the store stops the charge.
+      final canLower = _canLowerExtraSets;
+      // The store it was bought in when the server names it, else this
+      // device's store.
+      final store = switch (subscription?.store) {
+        'APP_STORE' || 'MAC_APP_STORE' => 'App Store',
+        'PLAY_STORE' => 'Google Play',
+        _ => Theme.of(context).platform == TargetPlatform.iOS
+            ? 'App Store'
+            : 'Google Play',
+      };
       notices.add(PostDeeNotice(
         key: const ValueKey('connections-extra-sets-above-max'),
-        message: keepWordsTogether(_text(
-            'คุณจ่ายค่าบัญชีที่ซื้อเพิ่ม ${status.paidSets} บัญชี แต่ใช้ได้ ${status.boughtSets} บัญชี เพราะมีได้สูงสุด ${status.maxSets} บัญชี ลดจำนวนได้ในร้านค้าแอป',
-            'You pay for ${status.paidSets} extra accounts but can use ${status.boughtSets}, because the maximum is ${status.maxSets} accounts. You can lower the number in the app store.')),
+        message: keepWordsTogether(canLower
+            ? _text(
+                'คุณจ่ายค่าบัญชีที่ซื้อเพิ่ม ${status.paidSets} บัญชี แต่ใช้ได้ ${status.boughtSets} บัญชี เพราะมีได้สูงสุด ${status.maxSets} บัญชี ลดจำนวนได้ใน PostDee โดยจะเริ่มในรอบบิลถัดไป',
+                'You pay for ${status.paidSets} extra accounts but can use ${status.boughtSets}, because the maximum is ${status.maxSets} accounts. Lower the number in PostDee; it changes at your next renewal.')
+            : _text(
+                'คุณจ่ายค่าบัญชีที่ซื้อเพิ่ม ${status.paidSets} บัญชี แต่ใช้ได้ ${status.boughtSets} บัญชี เพราะมีได้สูงสุด ${status.maxSets} บัญชี หากไม่ต้องการจ่ายต่อ ยกเลิกการสมัครบัญชีที่ซื้อเพิ่มได้ในหน้าการสมัครของ $store',
+                'You pay for ${status.paidSets} extra accounts but can use ${status.boughtSets}, because the maximum is ${status.maxSets} accounts. To stop paying, cancel the extra-accounts subscription in your $store subscriptions.')),
         icon: Icons.info_outline,
         color: AppTheme.warning,
-        actionLabel: manageLabel,
-        onAction: onManage,
+        actionLabel: canLower ? _text('เปลี่ยน', 'Change') : manageLabel,
+        onAction: canLower ? (_actionsLocked ? null : _openExtraSets) : onManage,
       ));
     }
     final periodEnd = subscription?.periodEnd;

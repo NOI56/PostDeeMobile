@@ -14,6 +14,13 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Release review fixes (2026-12-10, local candidate)
+
+- Scheduled publishing reads the plan with a 24-hour renewal grace for a paid period (or renewing extra set) still `ACTIVE` past its stored end (`workers/scheduledPublishPlan.ts`, `subscriptionStore.readStoredSubscription`, `extraAccountSetStore` grace, `readScheduledPublishLimit`); group cleanup and post stats keep the plain read.
+- PostProxy reconciler: one early result read 10 minutes after acceptance for rows due more than 30 minutes later.
+- Post allowance: `MonthlyPostUnitReturn` (returned units counted in the month they were returned) and `Post.freeWelcome` (welcome-grant posts outside a paid month's count).
+- Mobile composer: an AI caption result is stored with a single-post draft (optional manifest key `aiCaptionResult`, manifest version unchanged), background autosave also covers an open clip-set caption composer, and opening another draft over unsaved changes asks first.
+
 ## TikTok ad measurement in Android store builds (2026-12-10, local candidate)
 
 - Owner decision: run TikTok App Install ads, so TikTok must see installs,

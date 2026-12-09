@@ -724,6 +724,35 @@ void main() {
     expect(submitted, 0);
   });
   testWidgets(
+      'the last allowed day moves the time to the latest allowed one; a '
+      'later time picked by hand is still refused', (tester) async {
+    await mount(tester);
+    await tap(tester, 'clip-group-next');
+    await tap(tester, 'clip-group-mode-scheduled');
+    pickedDate = DateTime(2026, 11, 5);
+    pickedTime = const TimeOfDay(hour: 14, minute: 45);
+    await tap(tester, 'clip-group-date-yt1');
+    await tap(tester, 'clip-group-time-yt1');
+    // Pro allows 15 days from 4 Nov 10:00, so 19 Nov ends at 10:00.
+    pickedDate = DateTime(2026, 11, 19);
+    await tap(tester, 'clip-group-date-yt1');
+    await tap(tester, 'clip-group-save');
+    expect(persisted.items[0].scheduledAt!.toLocal(),
+        DateTime(2026, 11, 19, 10, 0));
+    expect(find.text('ตั้งเวลาโพสต์ล่วงหน้าได้สูงสุด 15 วัน กรุณาเลือกเวลาใหม่'),
+        findsNothing);
+
+    await tap(tester, 'clip-group-time-yt1');
+    final saves = saved;
+    await tap(tester, 'clip-group-next');
+    expect(saved, saves);
+    expect(
+        find.text('ตั้งเวลาโพสต์ล่วงหน้าได้สูงสุด 15 วัน กรุณาเลือกเวลาใหม่',
+            skipOffstage: false),
+        findsOneWidget);
+    expect(submitted, 0);
+  });
+  testWidgets(
       'custom caption does not get overwritten by a shared caption update',
       (tester) async {
     await mount(tester);

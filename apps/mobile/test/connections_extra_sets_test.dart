@@ -85,6 +85,8 @@ ExtraAccountSetsStatus _status({
   bool willRenew = true,
   DateTime? periodEnd,
   int maxSets = 10,
+  List<int>? listed,
+  String? store,
 }) {
   final bought = counted ?? paid;
   final maxBought = maxSets - included - bought;
@@ -108,9 +110,13 @@ ExtraAccountSetsStatus _status({
             'periodEnd':
                 (periodEnd ?? DateTime.utc(2099, 1, 1)).toIso8601String(),
             'willRenew': willRenew,
+            if (store != null) 'store': store,
           },
+    // [listed] limits the quantities sent; an older server sends none at
+    // the maximum.
     'products': [
       for (var n = 1; n <= 9 && included + n <= maxSets; n++)
+        if (listed == null || listed.contains(n))
         {
           'productId': _id(n),
           'boughtSets': n,
@@ -362,6 +368,48 @@ void main() {
     expect(launched.single.host, 'play.google.com');
   });
 
+  // Release review 2026-12-10: at the maximum the server lists the lower
+  // quantities, and lowering happens in PostDee (Google Play can only
+  // cancel), so the last row opens the extra-accounts sheet.
+  testWidgets('Business at its maximum lowers the number from the last row',
+      (tester) async {
+    final api = _Api(
+        _sets(6, limit: 6, max: 6, included: 1, bought: 5),
+        extraSets: _status(
+            included: 1,
+            paid: 5,
+            eligible: false,
+            reason: 'AT_MAXIMUM',
+            maxSets: 6));
+    final service = StoreExtraAccountSetsService(
+      gateway: _Gateway(),
+      billingEnabled: true,
+      supportsPlatform: true,
+      loadStatus: () async => api.extraSets!,
+      refreshStatus: () async => api.extraSets!,
+      preparePurchase: () async {},
+      wait: (_) async {},
+    );
+    final launched = await _show(tester, api, service: service);
+    await _openPicker(tester);
+    expect(findDisplayText('ครบ 6 บัญชีแล้ว จัดการการซื้อ'), findsOneWidget);
+    await _tap(tester, _key('profile-account-set-manage'));
+    expect(launched, isEmpty);
+    expect(_key('extra-account-sets-stepper'), findsOneWidget);
+    expect(_textIn(tester, _key('extra-account-sets-quantity')), '5');
+    // Nothing above what is paid for, so the stepper only goes down.
+    expect(
+        tester
+            .widget<IconButton>(_key('extra-account-sets-increase'))
+            .onPressed,
+        isNull);
+    expect(
+        tester
+            .widget<IconButton>(_key('extra-account-sets-decrease'))
+            .onPressed,
+        isNotNull);
+  });
+
   testWidgets('one account still offers the plans when billing is unknown',
       (tester) async {
     // The billing answer failed, so its reason is unknown; below the most
@@ -560,7 +608,14 @@ void main() {
             included: 3,
             bought: 7,
             withAccounts: {1, 10}),
-        extraSets: _status(included: 3, paid: 7, eligible: false, reason: 'AT_MAXIMUM'));
+        // An older server lists nothing at the maximum: the row manages
+        // the purchase in the store.
+        extraSets: _status(
+            included: 3,
+            paid: 7,
+            eligible: false,
+            reason: 'AT_MAXIMUM',
+            listed: const []));
     final launched =
         await _show(tester, api, textScale: 2, size: const Size(360, 780));
     expect(tester.takeException(), isNull);
@@ -734,6 +789,134 @@ void main() {
       expect(_key('connections-extra-sets-paid-on-basic'), findsNothing);
     });
 
+    // Release review 2026-12-10: Google Play's subscription page can only
+    // cancel, so the notice never says to lower the number there.
+    testWidgets(
+        'paying above the most accounts lowers the number in PostDee when '
+        'lower quantities are listed', (tester) async {
+      // Business with 5 bought moved to Pro (at most 1 bought): only 1 is
+      // listed, below the 5 paid for.
+      final api = _Api(
+          _sets(2, limit: 2, max: 2, included: 1, bought: 1),
+          extraSets: _status(
+              included: 1,
+              paid: 5,
+              counted: 1,
+              eligible: false,
+              reason: 'AT_MAXIMUM',
+              maxSets: 2));
+      final gateway = _Gateway();
+      final service = StoreExtraAccountSetsService(
+        gateway: gateway,
+        billingEnabled: true,
+        supportsPlatform: true,
+        loadStatus: () async => api.extraSets!,
+        refreshStatus: () async => api.extraSets!,
+        preparePurchase: () async {},
+        wait: (_) async {},
+      );
+      final launched = await _show(tester, api, service: service);
+      final notice = _key('connections-extra-sets-above-max');
+      final text = _textIn(tester, notice);
+      expect(
+          text,
+          contains(
+              'คุณจ่ายค่าบัญชีที่ซื้อเพิ่ม 5 บัญชี แต่ใช้ได้ 1 บัญชี เพราะมีได้สูงสุด 2 บัญชี ลดจำนวนได้ใน PostDee โดยจะเริ่มในรอบบิลถัดไป'));
+      expect(text, isNot(contains('ร้านค้าแอป')));
+      expect(text, isNot(contains('Google Play')));
+      await _tap(tester,
+          find.descendant(of: notice, matching: find.byType(TextButton)));
+      expect(launched, isEmpty);
+      expect(_key('extra-account-sets-sheet'), findsOneWidget);
+      expect(_key('extra-account-sets-stepper'), findsOneWidget);
+      expect(_textIn(tester, _key('extra-account-sets-quantity')), '1');
+    });
+
+    testWidgets(
+        'paying above the most accounts says where to cancel when nothing '
+        'can be lowered', (tester) async {
+      // An older server lists nothing at the maximum.
+      final api = _Api(
+          _sets(10, limit: 10, max: 10, included: 3, bought: 7),
+          extraSets: _status(
+              included: 3,
+              paid: 9,
+              counted: 7,
+              eligible: false,
+              reason: 'AT_MAXIMUM',
+              listed: const []));
+      final launched = await _show(tester, api);
+      final notice = _key('connections-extra-sets-above-max');
+      final text = _textIn(tester, notice);
+      expect(
+          text,
+          contains(
+              'หากไม่ต้องการจ่ายต่อ ยกเลิกการสมัครบัญชีที่ซื้อเพิ่มได้ในหน้าการสมัครของ Google Play'));
+      expect(text, isNot(contains('ลดจำนวนได้')));
+      await _tap(tester,
+          find.descendant(of: notice, matching: find.byType(TextButton)));
+      expect(launched.single.host, 'play.google.com');
+    });
+
+    testWidgets('the cancel notice names the store the accounts were bought in',
+        (tester) async {
+      final api = _Api(
+          _sets(10, limit: 10, max: 10, included: 3, bought: 7),
+          extraSets: _status(
+              included: 3,
+              paid: 9,
+              counted: 7,
+              eligible: false,
+              reason: 'AT_MAXIMUM',
+              listed: const [],
+              store: 'APP_STORE'));
+      await _show(tester, api);
+      expect(_textIn(tester, _key('connections-extra-sets-above-max')),
+          contains('ในหน้าการสมัครของ App Store'));
+    });
+
+    for (final (code, lower, cancel) in [
+      (
+        'en',
+        'Lower the number in PostDee; it changes at your next renewal.',
+        'To stop paying, cancel the extra-accounts subscription in your Google Play subscriptions.'
+      ),
+      ('vi', 'Hãy giảm số lượng ngay trong PostDee', 'gói đăng ký Google Play'),
+      ('tl', 'Bawasan ang bilang sa PostDee', 'subscription mo sa Google Play'),
+      ('ja', 'PostDeeで数を減らせます', 'Google Playのサブスクリプション'),
+      ('es', 'Reduce el número en PostDee', 'suscripciones de Google Play'),
+      ('pt', 'Diminua o número na PostDee', 'assinaturas da Google Play'),
+    ]) {
+      testWidgets('the paying-above-the-most notice in $code', (tester) async {
+        final lowerable = _Api(
+            _sets(2, limit: 2, max: 2, included: 1, bought: 1),
+            extraSets: _status(
+                included: 1,
+                paid: 5,
+                counted: 1,
+                eligible: false,
+                reason: 'AT_MAXIMUM',
+                maxSets: 2));
+        await _show(tester, lowerable, locale: Locale(code));
+        expect(_textIn(tester, _key('connections-extra-sets-above-max')),
+            contains(lower));
+        await tester.pumpWidget(const SizedBox.shrink());
+        final cancelOnly = _Api(
+            _sets(2, limit: 2, max: 2, included: 1, bought: 1),
+            extraSets: _status(
+                included: 1,
+                paid: 5,
+                counted: 1,
+                eligible: false,
+                reason: 'AT_MAXIMUM',
+                maxSets: 2,
+                listed: const []));
+        await _show(tester, cancelOnly, locale: Locale(code));
+        expect(_textIn(tester, _key('connections-extra-sets-above-max')),
+            contains(cancel));
+      });
+    }
+
     testWidgets('an unreadable billing answer adds no notice',
         (tester) async {
       final api = _Api(_sets(4, limit: 4, max: 10, included: 2, bought: 2));
@@ -863,8 +1046,12 @@ void main() {
         'You still pay for 2 extra accounts, but the Starter plan cannot use them. Upgrade to Pro or higher to use them, or cancel in the app store.'
       ),
       (
-        'คุณจ่ายค่าบัญชีที่ซื้อเพิ่ม 9 บัญชี แต่ใช้ได้ 7 บัญชี เพราะมีได้สูงสุด 10 บัญชี ลดจำนวนได้ในร้านค้าแอป',
-        'You pay for 9 extra accounts but can use 7, because the maximum is 10 accounts. You can lower the number in the app store.'
+        'คุณจ่ายค่าบัญชีที่ซื้อเพิ่ม 9 บัญชี แต่ใช้ได้ 7 บัญชี เพราะมีได้สูงสุด 10 บัญชี ลดจำนวนได้ใน PostDee โดยจะเริ่มในรอบบิลถัดไป',
+        'You pay for 9 extra accounts but can use 7, because the maximum is 10 accounts. Lower the number in PostDee; it changes at your next renewal.'
+      ),
+      (
+        'คุณจ่ายค่าบัญชีที่ซื้อเพิ่ม 9 บัญชี แต่ใช้ได้ 7 บัญชี เพราะมีได้สูงสุด 10 บัญชี หากไม่ต้องการจ่ายต่อ ยกเลิกการสมัครบัญชีที่ซื้อเพิ่มได้ในหน้าการสมัครของ Google Play',
+        'You pay for 9 extra accounts but can use 7, because the maximum is 10 accounts. To stop paying, cancel the extra-accounts subscription in your Google Play subscriptions.'
       ),
       (
         'บัญชีที่ซื้อเพิ่มจะไม่ต่ออายุ ใช้ได้ถึง 12 ธ.ค. 2026',
@@ -1005,8 +1192,13 @@ void main() {
           contains('7 account'));
       expect(
           postDeeTextForLocale('vi', '',
-              'You pay for 9 extra accounts but can use 7, because the maximum is 10 accounts. You can lower the number in the app store.'),
+              'You pay for 9 extra accounts but can use 7, because the maximum is 10 accounts. Lower the number in PostDee; it changes at your next renewal.'),
           allOf(contains('9'), contains('7'), contains('10')));
+      expect(
+          postDeeTextForLocale('ja', '',
+              'You pay for 9 extra accounts but can use 7, because the maximum is 10 accounts. To stop paying, cancel the extra-accounts subscription in your App Store subscriptions.'),
+          allOf(contains('9'), contains('7'), contains('10'),
+              contains('App Store')));
       expect(postDeeTextForLocale('vi', '', 'Accounts 4–10 (7 × ฿79.00)'),
           'Tài khoản 4–10 (7 × ฿79.00)');
       expect(postDeeTextForLocale('tl', '', 'US\$1.99/month'), 'US\$1.99/buwan');

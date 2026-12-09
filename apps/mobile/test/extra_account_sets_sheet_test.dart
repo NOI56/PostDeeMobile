@@ -52,6 +52,43 @@ ExtraAccountSetsStatus _status(
       ],
     });
 
+/// `AT_MAXIMUM` as the server sends it from 2026-12-10: the quantities up
+/// to the one paid for now ([listed]), so the member can lower it. An older
+/// server sends none.
+ExtraAccountSetsStatus _atMaximum(
+        {required int included,
+        required int paid,
+        required int maxSets,
+        required List<int> listed}) =>
+    ExtraAccountSetsStatus.fromJson({
+      'status': 'ok',
+      'enabled': true,
+      'eligible': false,
+      'ineligibleReason': 'AT_MAXIMUM',
+      'includedSets': included,
+      'boughtSets': (maxSets - included).clamp(0, paid),
+      'paidSets': paid,
+      'accountSetLimit': included + (maxSets - included).clamp(0, paid),
+      'maxSets': maxSets,
+      'maxBoughtSets': 0,
+      'subscription': {
+        'productId': _id(paid),
+        'boughtSets': paid,
+        'status': 'ACTIVE',
+        'periodEnd': '2099-01-01T00:00:00.000Z',
+        'willRenew': true,
+      },
+      'products': [
+        for (final n in listed)
+          {
+            'productId': _id(n),
+            'boughtSets': n,
+            'totalSets': included + n,
+            'current': n == paid,
+          },
+      ],
+    });
+
 class _Gateway
     implements RevenueCatBillingGateway, RevenueCatExtraAccountSetsGateway {
   /// Store price strings by quantity; a missing quantity has no price.
@@ -469,6 +506,89 @@ void main() {
           contains(thai));
       expect(_key('extra-account-sets-buy'), findsNothing);
       expect(_key('extra-account-sets-stepper'), findsNothing);
+      expect(_key('extra-account-sets-manage'), findsOneWidget);
+    });
+  }
+
+  // Release review 2026-12-10: Google Play's subscription page can only
+  // cancel, so a member at the maximum lowers the number here.
+  testWidgets('at the maximum the stepper only lowers and buys the lower one',
+      (tester) async {
+    final h = _Harness(_atMaximum(
+        included: 1, paid: 5, maxSets: 6, listed: [1, 2, 3, 4, 5]));
+    await h.open(tester);
+
+    expect(_key('extra-account-sets-ineligible'), findsNothing);
+    expect(_key('extra-account-sets-stepper'), findsOneWidget);
+    expect(_textIn(tester, _key('extra-account-sets-quantity')), '5');
+    expect(_key('extra-account-sets-current'), findsOneWidget);
+    expect(_textIn(tester, _key('extra-account-sets-at-max')),
+        'ครบสูงสุด 6 บัญชีแล้ว');
+    expect(_stepButton(tester, 'increase').onPressed, isNull);
+    expect(_stepButton(tester, 'decrease').onPressed, isNotNull);
+    expect(_buyButton(tester).onPressed, isNull);
+
+    await _tap(tester, _key('extra-account-sets-decrease'));
+    expect(_textIn(tester, _key('extra-account-sets-quantity')), '4');
+    expect(_key('extra-account-sets-next-renewal'), findsOneWidget);
+    // The note stays: buying more is still not possible.
+    expect(_key('extra-account-sets-at-max'), findsOneWidget);
+    expect(_stepButton(tester, 'increase').onPressed, isNotNull);
+    expect(find.text('เปลี่ยนจำนวนบัญชี'), findsOneWidget);
+    expect(_buyButton(tester).onPressed, isNotNull);
+
+    h.gateway.timing = SubscriptionChangeTiming.nextRenewal;
+    await _tap(tester, _key('extra-account-sets-buy'));
+    expect(h.gateway.bought, [_id(4)]);
+    expect(h.result?.timing, SubscriptionChangeTiming.nextRenewal);
+    expect(h.result?.boughtSets, 4);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a plan with a lower cap lowers to the one listed quantity',
+      (tester) async {
+    // Business with 5 bought moved to Pro (at most 1 bought).
+    final h = _Harness(
+        _atMaximum(included: 1, paid: 5, maxSets: 2, listed: [1]));
+    await h.open(tester);
+
+    expect(_textIn(tester, _key('extra-account-sets-quantity')), '1');
+    expect(_stepButton(tester, 'increase').onPressed, isNull);
+    expect(_stepButton(tester, 'decrease').onPressed, isNull);
+    expect(_key('extra-account-sets-next-renewal'), findsOneWidget);
+    expect(_key('extra-account-sets-at-max'), findsOneWidget);
+    // A change of the paid quantity, not a new subscription.
+    expect(find.text('เปลี่ยนจำนวนบัญชี'), findsOneWidget);
+    expect(find.text('สมัคร'), findsNothing);
+
+    h.gateway.timing = SubscriptionChangeTiming.nextRenewal;
+    await _tap(tester, _key('extra-account-sets-buy'));
+    expect(h.gateway.bought, [_id(1)]);
+    expect(h.result?.boughtSets, 1);
+  });
+
+  testWidgets('at the maximum a listed quantity above the paid one is dropped',
+      (tester) async {
+    final h = _Harness(
+        _atMaximum(included: 1, paid: 3, maxSets: 6, listed: [1, 2, 3, 4, 5]));
+    await h.open(tester);
+    expect(_textIn(tester, _key('extra-account-sets-quantity')), '3');
+    expect(_stepButton(tester, 'increase').onPressed, isNull);
+  });
+
+  for (final listed in [<int>[], <int>[5]]) {
+    testWidgets(
+        'at the maximum with ${listed.isEmpty ? 'nothing' : 'only the current'} '
+        'listed nothing changes', (tester) async {
+      // An older server lists nothing; only the current one leaves nothing
+      // to lower.
+      final h = _Harness(
+          _atMaximum(included: 1, paid: 5, maxSets: 6, listed: listed));
+      await h.open(tester);
+      expect(_textIn(tester, _key('extra-account-sets-ineligible')),
+          contains('ครบสูงสุด 6 บัญชีแล้ว'));
+      expect(_key('extra-account-sets-stepper'), findsNothing);
+      expect(_key('extra-account-sets-buy'), findsNothing);
       expect(_key('extra-account-sets-manage'), findsOneWidget);
     });
   }

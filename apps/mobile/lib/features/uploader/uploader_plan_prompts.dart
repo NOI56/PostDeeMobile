@@ -6,6 +6,8 @@ part of 'uploader_screen.dart';
 /// the plans through [_UploaderPlanLock._openPaywallForPlanLockedChannel]
 /// (see [_UploaderScreenState._showPendingStatus]), and a close button. It
 /// never offers a top-up: credit packs are not sold (owner, 2026-11-24).
+/// Business is the top plan, so its credit cards say when credits come back
+/// and have a plain OK instead (release review 2026-12-10).
 extension _UploaderPlanPrompts on _UploaderScreenState {
   /// Post credits [subscription] can spend now, or null when it does not
   /// say. The same reading as the send's own check.
@@ -32,6 +34,20 @@ extension _UploaderPlanPrompts on _UploaderScreenState {
         secondaryKey: const ValueKey('uploader-plans-sheet-close'),
       );
 
+  /// A Business credit card: nothing bigger to buy, so only an OK.
+  PostDeeStatusSheetData _businessCreditsSheet(
+          {required String title, required String body}) =>
+      PostDeeStatusSheetData(
+        icon: Icons.schedule_rounded,
+        iconColor: AppTheme.warning,
+        iconTint: AppTheme.statusWaitingBackground,
+        title: title,
+        body: body,
+        primaryLabel: 'รับทราบ',
+        secondaryLabel: null,
+        primaryKey: const ValueKey('uploader-business-credits-sheet-ok'),
+      );
+
   PostDeeStatusSheetData _scheduleNeedsPlanSheet() =>
       _plansSheet(title: scheduleNeedsPlanTitle, body: schedulePaidPlanMessage);
 
@@ -49,6 +65,14 @@ extension _UploaderPlanPrompts on _UploaderScreenState {
     final available = _spendablePostCredits(subscription);
     if (available == null || available >= channels) return null;
     final out = available <= 0;
+    if (subscription.isBusiness) {
+      return _businessCreditsSheet(
+        title: out ? postCreditsOutTitle : postCreditsShortTitle,
+        body: out
+            ? postCreditsOutBusinessBody
+            : postCreditShortageBusinessMessage,
+      );
+    }
     return _plansSheet(
       title: out ? postCreditsOutTitle : postCreditsShortTitle,
       body: freeWelcomePostBlockedMessage(subscription) ??
@@ -58,12 +82,15 @@ extension _UploaderPlanPrompts on _UploaderScreenState {
     );
   }
 
-  /// Shows [sheet] and opens the plans when "ดูแพ็กเกจ" is tapped.
+  /// Shows [sheet] and opens the plans when "ดูแพ็กเกจ" is tapped (a
+  /// Business card's OK only closes it).
   Future<void> _showPlansSheet(PostDeeStatusSheetData sheet) async {
     if (!mounted) return;
     final openPlans = await showPostDeeStatusSheet(context,
         data: sheet, localizeData: _localizeSubmissionStatus);
-    if (openPlans == true && mounted) {
+    if (openPlans == true &&
+        sheet.primaryLabel == _planLockedStatusPrimaryLabel &&
+        mounted) {
       await _openPaywallForPlanLockedChannel();
     }
   }
@@ -126,7 +153,8 @@ extension _UploaderPlanPrompts on _UploaderScreenState {
       // A phone still to verify keeps its own message.
       setState(() => _errorMessage =
           freeWelcomePostBlockedMessage(subscription) ??
-              postCreditShortageMessage);
+              postCreditShortageMessageFor(
+                  business: subscription.isBusiness));
     } else {
       _pendingStatusSheet = sheet;
       _pendingInlineError = null;
@@ -144,11 +172,15 @@ extension _UploaderPlanPrompts on _UploaderScreenState {
   }
 
   /// `402 POST_LIMIT_REACHED` that is not about the free welcome credits:
-  /// nothing was created and no credit was used.
+  /// nothing was created and no credit was used. The saved plan tells a
+  /// Business member apart.
   void _setPostCreditsRefusedStatus() {
-    _pendingStatusSheet = _plansSheet(
-        title: postCreditsShortTitle,
-        body: _withSeparatePartialPrefix(postCreditShortageMessage));
+    final business = _postQuota?.isBusiness == true;
+    final body = _withSeparatePartialPrefix(
+        postCreditShortageMessageFor(business: business));
+    _pendingStatusSheet = business
+        ? _businessCreditsSheet(title: postCreditsShortTitle, body: body)
+        : _plansSheet(title: postCreditsShortTitle, body: body);
     _pendingInlineError = null;
     _pickVideoAfterStatus = false;
     unawaited(_loadPostQuota());

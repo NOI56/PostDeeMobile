@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="push_channel_name">Notificações da PostDee</string>
+    <string name="push_channel_description">Resultados dos posts, respostas da equipe PostDee e avisos da conta</string>
+</resources>

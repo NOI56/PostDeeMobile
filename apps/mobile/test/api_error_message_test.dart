@@ -55,6 +55,41 @@ void main() {
     expect(postCreditShortageMessage, isNot(contains('เชื่อมต่อ')));
   });
 
+  // Release review 2026-12-10: Business is the top plan and credit packs
+  // are not sold, so its shortage says to wait for next month instead.
+  test('a Business post credit shortage never says to upgrade', () {
+    const error = ApiException(
+        'Business included monthly post units are exhausted',
+        statusCode: 402,
+        code: 'POST_LIMIT_REACHED');
+    expect(apiErrorMessage(error, languageCode: 'th', business: true),
+        postCreditShortageBusinessMessage);
+    expect(apiErrorMessage(error, languageCode: 'en', business: true),
+        postCreditShortageBusinessEnglishMessage);
+    // Other plans keep the upgrade advice.
+    expect(apiErrorMessage(error, languageCode: 'th'),
+        postCreditShortageMessage);
+    expect(postCreditShortageMessageFor(business: true),
+        postCreditShortageBusinessMessage);
+    expect(postCreditShortageMessageFor(business: false),
+        postCreditShortageMessage);
+    expect(postCreditShortageBusinessMessage, isNot(contains('อัปเกรด')));
+    expect(postCreditShortageBusinessEnglishMessage,
+        isNot(contains('upgrade')));
+    expect(localizeApiErrorMessage(postCreditShortageBusinessMessage, 'en'),
+        postCreditShortageBusinessEnglishMessage);
+    expect(
+        localizeApiErrorMessage(postCreditShortageBusinessEnglishMessage, 'th'),
+        postCreditShortageBusinessMessage);
+    for (final language in ['vi', 'tl', 'ja', 'es', 'pt']) {
+      final shown =
+          localizeApiErrorMessage(postCreditShortageBusinessMessage, language);
+      expect(shown, isNot(postCreditShortageBusinessEnglishMessage),
+          reason: language);
+      expect(shown, isNot(postCreditShortageBusinessMessage), reason: language);
+    }
+  });
+
   test('a deleted upload file asks for the clip to be uploaded again', () {
     const error = ApiException(
         'The uploaded clip file expired and was deleted. Upload the clip again.',

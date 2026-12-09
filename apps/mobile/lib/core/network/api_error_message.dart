@@ -19,6 +19,18 @@ const postCreditShortageMessage =
 const postCreditShortageEnglishMessage =
     'Not enough post credits for the selected channels. Each channel uses 1 credit. Choose fewer channels or upgrade your plan.';
 
+/// Business is the top plan and credit packs are not sold, so its shortage
+/// says to wait for next month's credits instead of upgrading (release
+/// review 2026-12-10).
+const postCreditShortageBusinessMessage =
+    'เครดิตโพสต์ไม่พอสำหรับช่องทางที่เลือก 1 ช่องทางใช้ 1 เครดิต ลดช่องทาง หรือรอเครดิตเดือนถัดไป';
+const postCreditShortageBusinessEnglishMessage =
+    "Not enough post credits for the selected channels. Each channel uses 1 credit. Choose fewer channels or wait for next month's credits.";
+
+/// The Thai post credit shortage for the member's plan.
+String postCreditShortageMessageFor({required bool business}) =>
+    business ? postCreditShortageBusinessMessage : postCreditShortageMessage;
+
 /// A post's account set is over the member's plan (409), the post named an
 /// account set the server could not read (400), or a selected channel has no
 /// account in that set any more (409).
@@ -277,6 +289,7 @@ const _apiErrorTranslations = <String, String>{
   'ดำเนินการไม่สำเร็จ กรุณาลองใหม่อีกครั้ง':
       'Could not complete the action. Please try again.',
   postCreditShortageMessage: postCreditShortageEnglishMessage,
+  postCreditShortageBusinessMessage: postCreditShortageBusinessEnglishMessage,
   socialAccountLockedMessage: socialAccountLockedEnglishMessage,
   accountSetInvalidMessage: accountSetInvalidEnglishMessage,
   platformTargetUnavailableMessage: platformTargetUnavailableEnglishMessage,
@@ -322,17 +335,23 @@ String ensureNoticeLanguage(String message, String languageCode,
       languageCode, containsThai ? fallbackEnglish : message);
 }
 
+/// [business] is true for a Business member: a post credit shortage then
+/// says to wait for next month instead of upgrading.
 String apiErrorMessage(
   Object error, {
   String? fallbackMessage,
   required String languageCode,
+  bool business = false,
 }) => translatePostDeeEnglish(languageCode, _apiErrorMessage(error,
-    fallbackMessage: fallbackMessage, languageCode: languageCode));
+    fallbackMessage: fallbackMessage,
+    languageCode: languageCode,
+    business: business));
 
 String _apiErrorMessage(
   Object error, {
   String? fallbackMessage,
   required String languageCode,
+  required bool business,
 }) {
   final isThai = languageCode == 'th';
   final fallback = fallbackMessage ??
@@ -365,9 +384,8 @@ String _apiErrorMessage(
     }
   }
   if (error.code == postLimitReachedCode) {
-    return isThai
-        ? postCreditShortageMessage
-        : postCreditShortageEnglishMessage;
+    final thai = postCreditShortageMessageFor(business: business);
+    return isThai ? thai : _apiErrorTranslations[thai]!;
   }
   if (error.code == socialAccountLockedCode) {
     return isThai

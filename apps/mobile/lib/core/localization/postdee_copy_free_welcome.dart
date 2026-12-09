@@ -5,6 +5,11 @@
 /// Japanese, Spanish and Portuguese text of the same English keys follows,
 /// spread into each language's catalog.
 const freeWelcomeUiTranslations = <String, (String, String)>{
+  // The country picker's group of sale-only countries.
+  'Plans only, no free credits': (
+    'Chỉ có gói trả phí, không có lượt miễn phí',
+    'Plan lang, walang libreng credit'
+  ),
   'Free credits are not offered in your country yet, but you can still post with a plan.':
       (
     'Quốc gia của bạn chưa có lượt miễn phí, nhưng bạn vẫn có thể đăng bài khi đăng ký gói.',
@@ -67,6 +72,8 @@ const freeWelcomeUiTranslations = <String, (String, String)>{
 };
 
 const freeWelcomeJapaneseUiTranslations = <String, String>{
+  'Plans only, no free credits':
+      'プランのみ（無料クレジットなし）',
   'Free credits are not offered in your country yet, but you can still post with a plan.':
       'お住まいの国では無料クレジットをまだ提供していませんが、プランに登録すると投稿できます。',
   'Verify your phone to get {posts} free post credits and {captions} free AI caption credits for {days} days':
@@ -98,6 +105,8 @@ const freeWelcomeJapaneseUiTranslations = <String, String>{
 };
 
 const freeWelcomeSpanishUiTranslations = <String, String>{
+  'Plans only, no free credits':
+      'Solo planes, sin créditos gratis',
   'Free credits are not offered in your country yet, but you can still post with a plan.':
       'Los créditos gratis aún no están disponibles en tu país, pero puedes publicar con un plan.',
   'Verify your phone to get {posts} free post credits and {captions} free AI caption credits for {days} days':
@@ -129,6 +138,8 @@ const freeWelcomeSpanishUiTranslations = <String, String>{
 };
 
 const freeWelcomePortugueseUiTranslations = <String, String>{
+  'Plans only, no free credits':
+      'Só planos, sem créditos grátis',
   'Free credits are not offered in your country yet, but you can still post with a plan.':
       'Os créditos grátis ainda não estão disponíveis no seu país, mas você pode postar com um plano.',
   'Verify your phone to get {posts} free post credits and {captions} free AI caption credits for {days} days':

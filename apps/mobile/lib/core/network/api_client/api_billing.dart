@@ -484,16 +484,30 @@ class ExtraAccountSetsStatus {
   final int maxBoughtSets;
   final ExtraAccountSetsSubscription? subscription;
 
-  /// The quantities on sale, fewest first. Empty when the member cannot buy.
+  /// The quantities on sale, fewest first. Empty when the member cannot buy,
+  /// except at the maximum ([lowerOnly]): then only the quantities up to the
+  /// one paid for now, so the member can lower it.
   final List<ExtraAccountSetsProduct> products;
 
-  /// Whether the member may choose a quantity now.
+  /// Whether the member may choose a quantity now: buy or change it while
+  /// [eligible], or only lower it at the maximum ([lowerOnly]). Never a
+  /// quantity outside [products].
   bool get canBuy =>
       enabled &&
-      eligible &&
+      (eligible || lowerOnly) &&
       products.isNotEmpty &&
       (entitlementId == null ||
           entitlementId == AppConfig.extraAccountSetsEntitlementId);
+
+  /// At the most sets the member can buy (`AT_MAXIMUM`) the server lists
+  /// the quantities up to the one paid for now (release review 2026-12-10):
+  /// Google Play's subscription page can only cancel, so lowering happens
+  /// here. True when one of them is lower than the current one. An older
+  /// server lists none, which keeps this false.
+  bool get lowerOnly =>
+      !eligible &&
+      ineligibleReason == ExtraAccountSetsIneligibleReason.atMaximum &&
+      products.any((product) => !product.current);
 
   /// Paid sets that do not count now.
   int get unusedPaidSets => paidSets > boughtSets ? paidSets - boughtSets : 0;
@@ -536,6 +550,16 @@ class ExtraAccountSetsStatus {
     }
     products.sort((a, b) => a.boughtSets.compareTo(b.boughtSets));
     final entitlementId = json['entitlementId'];
+    final subscription =
+        ExtraAccountSetsSubscription._read(json['subscription']);
+    // At the maximum the server lists lower quantities only for an active
+    // extra-sets subscription, and never more than it buys now.
+    final lowerCeiling = enabled &&
+            !eligible &&
+            json['ineligibleReason'] == 'AT_MAXIMUM' &&
+            subscription?.status == ExtraAccountSetsSubscriptionStatus.active
+        ? subscription!.boughtSets
+        : null;
     return ExtraAccountSetsStatus(
       enabled: enabled,
       eligible: eligible,
@@ -560,8 +584,15 @@ class ExtraAccountSetsStatus {
       maxSets:
           readSocialAccountSetCount(json['maxSets']) ?? _maxSocialAccountSets,
       maxBoughtSets: readExtraAccountSetCount(json['maxBoughtSets']) ?? 0,
-      subscription: ExtraAccountSetsSubscription._read(json['subscription']),
-      products: eligible ? List.unmodifiable(products) : const [],
+      subscription: subscription,
+      products: eligible
+          ? List.unmodifiable(products)
+          : lowerCeiling != null
+              ? List.unmodifiable([
+                  for (final product in products)
+                    if (product.boughtSets <= lowerCeiling) product,
+                ])
+              : const [],
     );
   }
 }

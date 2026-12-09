@@ -576,4 +576,89 @@ void main() {
     await tester.pumpAndSettle();
     expect(plansOpened, 1);
   });
+
+  testWidgets(
+      'the picker lists the sale-only countries and choosing one offers the '
+      'plans without an SMS (release review 2026-12-10)', (tester) async {
+    final sentTo = <String>[];
+    var plansOpened = 0;
+    await tester.pumpWidget(MaterialApp(
+        home: PhoneVerificationScreen(
+      sessionStore: PostDeeAuthSessionStore(initialSession: _sessionA),
+      sendCode: (phone) async {
+        sentTo.add(phone);
+        return const PhoneVerificationStartResult.codeSent(
+            verificationId: 'after-sale-only');
+      },
+      openPlans: (_) async => plansOpened++,
+    )));
+    final field = find.byKey(const ValueKey('phone-verification-phone-field'));
+    final send = find.byKey(const ValueKey('phone-verification-send-code'));
+    final notice = find.byKey(const ValueKey('phone-verification-sale-only'));
+    expect(notice, findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('phone-verification-country')));
+    await tester.pumpAndSettle();
+    final list = find.descendant(
+        of: find.byKey(const ValueKey('phone-verification-country-sheet')),
+        matching: find.byType(Scrollable));
+    final heading =
+        find.byKey(const ValueKey('phone-verification-sale-only-heading'));
+    await tester.scrollUntilVisible(heading, 200, scrollable: list);
+    expect(find.text('สมัครแพ็กเกจได้ ไม่มีเครดิตฟรี'), findsOneWidget);
+    // The group comes after every open country.
+    expect(
+        tester.getTopLeft(heading).dy,
+        greaterThan(tester
+            .getTopLeft(find.byKey(const ValueKey('phone-verification-country-BR')))
+            .dy));
+    for (final country in phoneSaleOnlyCountries) {
+      final row =
+          find.byKey(ValueKey('phone-verification-country-${country.isoCode}'));
+      await tester.scrollUntilVisible(row, 40, scrollable: list);
+      expect(row, findsOneWidget);
+      expect(
+          find.descendant(of: row, matching: find.text(country.thaiName)),
+          findsOneWidget);
+    }
+    final fiji = find.byKey(const ValueKey('phone-verification-country-FJ'));
+    await tester.scrollUntilVisible(fiji, -200, scrollable: list);
+    await tester.ensureVisible(fiji);
+    await tester.pumpAndSettle();
+    await tester.tap(fiji);
+    await tester.pumpAndSettle();
+
+    expect(find.text('+679'), findsOneWidget);
+    expect(find.text('ฟิจิ แตะรหัสประเทศเพื่อเปลี่ยน'), findsOneWidget);
+    expect(notice, findsOneWidget);
+    expect(find.text(phoneVerificationSaleOnlyMessage), findsOneWidget);
+
+    // A local number is never texted to a sale-only country.
+    await tester.enterText(field, '912 3456');
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(sentTo, isEmpty);
+    expect(notice, findsOneWidget);
+    expect(find.text(phoneVerificationNumberMessage), findsNothing);
+    expect(find.text(phoneVerificationUnsupportedCountryMessage), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('phone-verification-see-plans')));
+    await tester.pumpAndSettle();
+    expect(plansOpened, 1);
+
+    // Open countries are unchanged: picking one hides the notice and texts.
+    await tester.tap(find.byKey(const ValueKey('phone-verification-country')));
+    await tester.pumpAndSettle();
+    final thailand =
+        find.byKey(const ValueKey('phone-verification-country-TH'));
+    await tester.scrollUntilVisible(thailand, -400, scrollable: list);
+    await tester.ensureVisible(thailand);
+    await tester.pumpAndSettle();
+    await tester.tap(thailand);
+    await tester.pumpAndSettle();
+    expect(notice, findsNothing);
+    await tester.enterText(field, '081-234 5678');
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(sentTo, ['+66812345678']);
+  });
 }

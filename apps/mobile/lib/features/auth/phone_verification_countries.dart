@@ -2,7 +2,8 @@ import 'dart:ui';
 
 import '../../core/localization/postdee_ui_languages.dart';
 
-/// A country whose mobile numbers can verify a Basic account.
+/// A country whose mobile numbers can verify a Basic account, or a
+/// sale-only country ([saleOnly]) that the picker lists without an SMS.
 class PhoneVerificationCountry {
   PhoneVerificationCountry({
     required this.isoCode,
@@ -17,8 +18,34 @@ class PhoneVerificationCountry {
     this.areaCodes = const [],
     this.moreNames = const {},
     String? dialCodeLabel,
-  })  : _dialCodeLabel = dialCodeLabel,
+  })  : saleOnly = false,
+        _dialCodeLabel = dialCodeLabel,
         _mobile = RegExp('^(?:$mobilePattern)\$');
+
+  /// A country where Google Play sells plans but no verification SMS is
+  /// sent ([phoneSaleOnlyCountryPrefixes]). It has no example number and no
+  /// local number of it is ever accepted for an SMS.
+  PhoneVerificationCountry.saleOnly({
+    required this.isoCode,
+    required this.dialCode,
+    required this.thaiName,
+    required this.englishName,
+    required this.vietnameseName,
+    required this.filipinoName,
+    required this.moreNames,
+  })  : saleOnly = true,
+        example = '',
+        trunkPrefix = null,
+        areaCodes = const [],
+        // A +1 area code reads as `1 868`, like the Bahamas' `1 242`.
+        _dialCodeLabel = dialCode.length == 4 && dialCode.startsWith('1')
+            ? '1 ${dialCode.substring(1)}'
+            : null,
+        _mobile = RegExp(r'(?!)');
+
+  /// True for a sale-only country: choosing it shows the plans instead of
+  /// sending a code.
+  final bool saleOnly;
 
   /// ISO 3166-1 alpha-2 code, for example `TH`.
   final String isoCode;
@@ -735,6 +762,77 @@ const phoneSaleOnlyCountryPrefixes = <String, String>{
   'GD': '1473', // Grenada
 };
 
+/// The sale-only countries as the country picker lists them, after the open
+/// ones and under their own label, in the order of
+/// [phoneSaleOnlyCountryPrefixes] (release review 2026-12-10: a seller whose
+/// phone is set to another region could not find their country).
+final List<PhoneVerificationCountry> phoneSaleOnlyCountries =
+    List.unmodifiable([
+  _saleOnlyCountry('FJ', 'ฟิจิ', 'Fiji', 'Fiji', 'Fiji',
+      ja: 'フィジー', es: 'Fiyi', pt: 'Fiji'),
+  _saleOnlyCountry('TO', 'ตองกา', 'Tonga', 'Tonga', 'Tonga',
+      ja: 'トンガ', es: 'Tonga', pt: 'Tonga'),
+  _saleOnlyCountry('WS', 'ซามัว', 'Samoa', 'Samoa', 'Samoa',
+      ja: 'サモア', es: 'Samoa', pt: 'Samoa'),
+  _saleOnlyCountry('MV', 'มัลดีฟส์', 'Maldives', 'Maldives', 'Maldives',
+      ja: 'モルディブ', es: 'Maldivas', pt: 'Maldivas'),
+  _saleOnlyCountry('TT', 'ตรินิแดดและโตเบโก', 'Trinidad and Tobago',
+      'Trinidad và Tobago', 'Trinidad and Tobago',
+      ja: 'トリニダード・トバゴ', es: 'Trinidad y Tobago', pt: 'Trinidad e Tobago'),
+  _saleOnlyCountry('BM', 'เบอร์มิวดา', 'Bermuda', 'Bermuda', 'Bermuda',
+      ja: 'バミューダ', es: 'Bermudas', pt: 'Bermudas'),
+  _saleOnlyCountry('KY', 'หมู่เกาะเคย์แมน', 'Cayman Islands',
+      'Quần đảo Cayman', 'Cayman Islands',
+      ja: 'ケイマン諸島', es: 'Islas Caimán', pt: 'Ilhas Cayman'),
+  _saleOnlyCountry('KN', 'เซนต์คิตส์และเนวิส', 'Saint Kitts and Nevis',
+      'Saint Kitts và Nevis', 'Saint Kitts and Nevis',
+      ja: 'セントクリストファー・ネービス',
+      es: 'San Cristóbal y Nieves',
+      pt: 'São Cristóvão e Névis'),
+  _saleOnlyCountry('DM', 'โดมินิกา', 'Dominica', 'Dominica', 'Dominica',
+      ja: 'ドミニカ国', es: 'Dominica', pt: 'Dominica'),
+  _saleOnlyCountry('TC', 'หมู่เกาะเติกส์และหมู่เกาะเคคอส',
+      'Turks and Caicos Islands', 'Quần đảo Turks và Caicos',
+      'Turks and Caicos Islands',
+      ja: 'タークス・カイコス諸島',
+      es: 'Islas Turcas y Caicos',
+      pt: 'Ilhas Turcas e Caicos'),
+  _saleOnlyCountry('AG', 'แอนติกาและบาร์บูดา', 'Antigua and Barbuda',
+      'Antigua và Barbuda', 'Antigua and Barbuda',
+      ja: 'アンティグア・バーブーダ', es: 'Antigua y Barbuda', pt: 'Antígua e Barbuda'),
+  _saleOnlyCountry('LC', 'เซนต์ลูเซีย', 'Saint Lucia', 'Saint Lucia',
+      'Saint Lucia',
+      ja: 'セントルシア', es: 'Santa Lucía', pt: 'Santa Lúcia'),
+  _saleOnlyCountry('VG', 'หมู่เกาะบริติชเวอร์จิน', 'British Virgin Islands',
+      'Quần đảo Virgin thuộc Anh', 'British Virgin Islands',
+      ja: '英領ヴァージン諸島',
+      es: 'Islas Vírgenes Británicas',
+      pt: 'Ilhas Virgens Britânicas'),
+  _saleOnlyCountry('GD', 'เกรเนดา', 'Grenada', 'Grenada', 'Grenada',
+      ja: 'グレナダ', es: 'Granada', pt: 'Granada'),
+]);
+
+/// The names are the ones the legal summaries use for these countries.
+PhoneVerificationCountry _saleOnlyCountry(
+  String isoCode,
+  String thai,
+  String english,
+  String vietnamese,
+  String filipino, {
+  required String ja,
+  required String es,
+  required String pt,
+}) =>
+    PhoneVerificationCountry.saleOnly(
+      isoCode: isoCode,
+      dialCode: phoneSaleOnlyCountryPrefixes[isoCode]!,
+      thaiName: thai,
+      englishName: english,
+      vietnameseName: vietnamese,
+      filipinoName: filipino,
+      moreNames: {'ja': ja, 'es': es, 'pt': pt},
+    );
+
 /// Whether [isoCode] is a sale-only country ([phoneSaleOnlyCountryPrefixes]).
 bool isPhoneSaleOnlyCountry(String? isoCode) =>
     isoCode != null &&
@@ -793,11 +891,13 @@ class PhoneVerificationInput {
   final PhoneVerificationCountry? country;
 
   /// True when the number starts with `+` and a country code that is not
-  /// open for SMS, sale-only countries included.
+  /// open for SMS, sale-only countries included, or when a sale-only country
+  /// is picked.
   final bool unsupportedCountry;
 
   /// The sale-only country ([phoneSaleOnlyCountryPrefixes]) a `+` number
-  /// belongs to: plans are sold there, but no verification SMS is sent.
+  /// belongs to, or the picked sale-only country for any other input: plans
+  /// are sold there, but no verification SMS is sent.
   final String? saleOnlyIsoCode;
 }
 
@@ -806,6 +906,7 @@ final _digits = RegExp(r'^\d+$');
 
 /// Reads a local number for [selected], or any `+` number from an open
 /// country. Only the format is checked; the SMS provider verifies the line.
+/// A sale-only [selected] country never yields a number to text.
 PhoneVerificationInput readPhoneVerificationInput(
   String input,
   PhoneVerificationCountry selected,
@@ -836,6 +937,10 @@ PhoneVerificationInput readPhoneVerificationInput(
     return country.acceptsNationalNumber(national)
         ? PhoneVerificationInput._(e164: '+$digits', country: country)
         : PhoneVerificationInput._(country: country);
+  }
+  if (selected.saleOnly) {
+    return PhoneVerificationInput._(
+        unsupportedCountry: true, saleOnlyIsoCode: selected.isoCode);
   }
   if (!_digits.hasMatch(compact)) return const PhoneVerificationInput._();
   final trunk = selected.trunkPrefix;

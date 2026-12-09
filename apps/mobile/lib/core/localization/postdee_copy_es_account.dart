@@ -1120,8 +1120,6 @@ const spanishAccountUiTranslations = <String, String>{
       'Sigues pagando {count} cuentas adicionales, pero el plan Basic no puede usarlas. Suscríbete a Pro o superior para usarlas, o cancela en la tienda de apps.',
   'You still pay for {count} extra accounts, but the Starter plan cannot use them. Upgrade to Pro or higher to use them, or cancel in the app store.':
       'Sigues pagando {count} cuentas adicionales, pero el plan Starter no puede usarlas. Mejora a Pro o superior para usarlas, o cancela en la tienda de apps.',
-  'You pay for {paid} extra accounts but can use {usable}, because the maximum is {max} accounts. You can lower the number in the app store.':
-      'Pagas {paid} cuentas adicionales pero puedes usar {usable}, porque el máximo es de {max} cuentas. Puedes reducir el número en la tienda de apps.',
   'Your extra accounts will not renew. They stay available until {date}.':
       'Tus cuentas adicionales no se renovarán. Seguirán disponibles hasta el {date}.',
   '{total} accounts: {included} with your plan + {bought} extra':

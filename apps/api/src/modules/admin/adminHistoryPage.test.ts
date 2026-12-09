@@ -119,8 +119,8 @@ describe('administrator unified history page', () => {
       ['คุณ', 'แก้ไขประกาศสถานะ', '—', 'TikTok ส่งช้า (พบสาเหตุ)'],
       ['ไม่อยู่ในระบบแล้วold-admin', 'ปิดประกาศสถานะ', '—', 'TikTok กลับมาปกติ · บันทึกย้อนหลังจากข้อมูลเดิม'],
       ['คุณ', 'บันทึกการตั้งค่าต้นทุน', '—', 'ครั้งที่ 4'],
-      ['คุณ', 'เปิด Dot ผู้ช่วย AI', '—', '—'],
-      ['คุณ', 'ปิด Dot ผู้ช่วย AI', '—', 'บันทึกย้อนหลังจากข้อมูลเดิม'],
+      ['คุณ', 'เปิดน้องดี ผู้ช่วย AI', '—', '—'],
+      ['คุณ', 'ปิดน้องดี ผู้ช่วย AI', '—', 'บันทึกย้อนหลังจากข้อมูลเดิม'],
       ['คุณ', 'เพิ่มบันทึกภายใน', 'ร้านขายดีshop@example.com', '—'],
       ['คุณ', 'ลบบันทึกภายใน', 'ร้านขายดีshop@example.com', 'ลบบันทึกของตัวเอง'],
       ['คุณ', 'ลบบันทึกภายใน', 'ร้านขายดีshop@example.com', 'ลบบันทึกของผู้ดูแลคนอื่น'],
@@ -247,7 +247,7 @@ describe('administrator unified history page', () => {
     setList(() => page([ROWS[10]]));
     await change(select(ui, 'category'), 'SETTINGS');
     slowMore.resolve(page([ROWS[4]])); await flush();
-    expect(bodyRows(ui).map(cells => cells[2])).toEqual(['เปิด Dot ผู้ช่วย AI']);
+    expect(bodyRows(ui).map(cells => cells[2])).toEqual(['เปิดน้องดี ผู้ช่วย AI']);
   });
 
   it('tells an empty history apart from filters that match nothing', async () => {

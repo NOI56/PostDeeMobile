@@ -674,8 +674,8 @@ const spanishAccountUiTranslations = <String, String>{
       '¿Tienes un problema o una pregunta? Pregunta aquí.',
   'PostDee team':
       'Equipo de PostDee',
-  'AI helper':
-      'Asistente de IA',
+  'Dee · AI helper':
+      'Dee · Asistente de IA',
   'AI answer':
       'Respuesta de IA',
   'Not sent · tap to retry':
@@ -684,8 +684,8 @@ const spanishAccountUiTranslations = <String, String>{
       'Enviando…',
   'Remove this message':
       'Quitar este mensaje',
-  'AI helper is typing…':
-      'El asistente de IA está escribiendo…',
+  'Dee is typing…':
+      'Dee está escribiendo…',
   'Talk to the team':
       'Hablar con el equipo',
   'Chat with the team is part of the paid plans':
@@ -704,12 +704,12 @@ const spanishAccountUiTranslations = <String, String>{
       'Escribe un mensaje',
   'Send message':
       'Enviar mensaje',
-  'The team has been told and will reply here. Meanwhile you can keep asking the AI helper.':
-      'Ya avisamos al equipo y responderá aquí. Mientras tanto, puedes seguir preguntándole al asistente de IA.',
+  'The team has been told and will reply here. Meanwhile you can keep asking Dee.':
+      'Ya avisamos al equipo y responderá aquí. Mientras tanto, puedes seguir preguntándole a Dee.',
   'The PostDee team replies here and notifies you. Never send passwords, OTP codes or card details.':
       'El equipo de PostDee responde aquí y te avisa. Nunca envíes contraseñas, códigos OTP ni datos de tarjetas.',
-  'The AI helper answers right away (AI can be wrong). Tap "Talk to the team" for a person. Never send passwords, OTP codes or card details.':
-      'El asistente de IA responde al instante (la IA puede equivocarse). Toca "Hablar con el equipo" para hablar con una persona. Nunca envíes contraseñas, códigos OTP ni datos de tarjetas.',
+  'Dee, the AI helper, answers right away (AI can be wrong). Tap "Talk to the team" for a person. Never send passwords, OTP codes or card details.':
+      'Dee, el asistente de IA, responde al instante (la IA puede equivocarse). Toca "Hablar con el equipo" para hablar con una persona. Nunca envíes contraseñas, códigos OTP ni datos de tarjetas.',
   'Store info':
       'Información de la tienda',
   'Customize':

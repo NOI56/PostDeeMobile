@@ -185,10 +185,10 @@ void main() {
     await f.mount(tester);
     await tester.enterText(_key('support-chat-input'), draft);
     for (final (code, label, disclaimer, handoff) in [
-      ('vi', 'Trợ lý AI', 'AI có thể trả lời sai', 'Gặp nhân viên hỗ trợ'),
-      ('tl', 'AI helper', 'maaaring magkamali ang AI', 'Kausapin ang team'),
-      ('th', 'ผู้ช่วย AI', 'AI อาจตอบผิดได้', 'ขอคุยกับทีมงาน'),
-      ('en', 'AI helper', 'AI can be wrong', 'Talk to the team'),
+      ('vi', 'Dee · Trợ lý AI', 'AI có thể trả lời sai', 'Gặp nhân viên hỗ trợ'),
+      ('tl', 'Dee · AI helper', 'maaaring magkamali ang AI', 'Kausapin ang team'),
+      ('th', 'น้องดี · ผู้ช่วย AI', 'AI อาจตอบผิดได้', 'ขอคุยกับทีมงาน'),
+      ('en', 'Dee · AI helper', 'AI can be wrong', 'Talk to the team'),
     ]) {
       await f.locale(tester, code);
       expect(find.text(label), findsOneWidget);
@@ -345,14 +345,14 @@ void main() {
       expect(find.text(value), findsOneWidget);
     }
     expect(find.text('PostDee team'), findsOneWidget);
-    expect(find.text('AI helper'), findsOneWidget);
+    expect(find.text('Dee · AI helper'), findsOneWidget);
     expect(find.text('AI answer · 13:58'), findsOneWidget);
     expect(find.text('Cause found · fixing'), findsOneWidget);
     expect(find.text('Affects TikTok · updated 13:55'), findsOneWidget);
-    expect(find.textContaining('The AI helper answers'), findsOneWidget);
+    expect(find.textContaining('Dee, the AI helper, answers'), findsOneWidget);
     expect(find.textContaining('AI can be wrong'), findsOneWidget);
     await f.locale(tester, 'th');
-    expect(find.text('ผู้ช่วย AI'), findsOneWidget);
+    expect(find.text('น้องดี · ผู้ช่วย AI'), findsOneWidget);
     expect(find.text('พบสาเหตุแล้ว กำลังแก้ไข'), findsOneWidget);
     expect(find.text('ระบบ TikTok ยังมีปัญหา'), findsOneWidget);
     expect(find.text('ขอคุยกับทีมงาน'), findsWidgets);
@@ -391,7 +391,7 @@ void main() {
         ..botEnabled = flags.enabled
         ..message('BOT', 'คำตอบเก่าจาก Dot');
       await f.mount(tester);
-      expect(find.text('AI helper'), findsOneWidget);
+      expect(find.text('Dee · AI helper'), findsOneWidget);
       expect(find.text('คำตอบเก่าจาก Dot'), findsOneWidget);
       expect(
           find.textContaining('The PostDee team replies here'), findsOneWidget);
@@ -415,7 +415,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     // The sentence is the dots' screen-reader label, not visible text.
-    expect(find.bySemanticsLabel('AI helper is typing…'), findsOneWidget);
+    expect(find.bySemanticsLabel('Dee is typing…'), findsOneWidget);
     expect(_key('support-bot-typing'), findsOneWidget);
     expect(find.text('ส่งไม่ได้ค่ะ'), findsOneWidget);
     f.chat.message('BOT', 'ลองส่งใหม่อีกครั้งได้ค่ะ',
@@ -423,7 +423,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(find.text('ลองส่งใหม่อีกครั้งได้ค่ะ'), findsOneWidget);
-    expect(find.bySemanticsLabel('AI helper is typing…'), findsNothing);
+    expect(find.bySemanticsLabel('Dee is typing…'), findsNothing);
     expect(_key('support-bot-typing'), findsNothing);
     expect(find.text('Talk to the team'), findsOneWidget);
     await f.close(tester);
@@ -441,9 +441,9 @@ void main() {
     await f.mount(tester);
     expect(find.textContaining('The team has been told and will reply here.'),
         findsOneWidget);
-    expect(find.textContaining('Meanwhile you can keep asking the AI helper.'),
+    expect(find.textContaining('Meanwhile you can keep asking Dee.'),
         findsOneWidget);
-    expect(find.textContaining('The AI helper answers'), findsOneWidget);
+    expect(find.textContaining('Dee, the AI helper, answers'), findsOneWidget);
     expect(_key('support-chat-handoff'), findsNothing);
     expect(f.chat.teamRequests, 0);
     await f.close(tester);

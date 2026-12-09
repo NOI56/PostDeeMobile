@@ -229,8 +229,8 @@ void main() {
   tearDown(() => AppTheme.applyThemeMode(ThemeMode.light));
 
   for (final (code, helper, handoff) in [
-    ('vi', 'Trợ lý AI', 'Gặp nhân viên hỗ trợ'),
-    ('tl', 'AI helper', 'Kausapin ang team'),
+    ('vi', 'Dee · Trợ lý AI', 'Gặp nhân viên hỗ trợ'),
+    ('tl', 'Dee · AI helper', 'Kausapin ang team'),
   ]) {
     for (final dark in [false, true]) {
       testWidgets('$code revised support copy fits 2x (dark=$dark)',
@@ -301,7 +301,7 @@ void main() {
           _teamBody,
           _botBody,
           'PostDee team',
-          'AI helper'
+          'Dee · AI helper'
         ]) {
           await _reveal(tester, find.text(text));
           _readable(tester, find.text(text));

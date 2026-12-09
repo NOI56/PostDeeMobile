@@ -4,19 +4,21 @@ import type { RunWithActiveOwner } from '../account/ownerOperationQueue.js';
 import type { AuthUser } from '../auth/authTypes.js';
 import { maxSupportMessageLength, type SupportChatStore, type SupportMessage } from '../supportChat/supportChat.js';
 import { scrubSupportText, type SupportBotContext } from './supportBotKnowledge.js';
-import type { SupportBotAnswer, SupportBotProvider } from './supportBotProvider.js';
+import type { SupportBotAnswer, SupportBotProvider, SupportBotRequestTrace } from './supportBotProvider.js';
 
+// Dot is the helper's name in code and docs. Members see it as น้องดี in Thai
+// and Dee in other languages (owner, 2026-12-09).
 // Dot replies allowed per member per rolling 24 hours; after that the thread
 // goes to the team once, without calling the model, which also caps cost.
 export const maxBotRepliesPerDay = 20;
 export const botConversationTurns = 20;
-export const botHandoffMessage = 'ขออภัยค่ะ ตอนนี้ Dot ตอบเรื่องนี้ไม่ได้ ส่งเรื่องให้ทีมงาน PostDee แล้ว '
+export const botHandoffMessage = 'ขออภัยค่ะ ตอนนี้น้องดีตอบเรื่องนี้ไม่ได้ ส่งเรื่องให้ทีมงาน PostDee แล้ว '
   + 'ทีมงานจะตอบในแชทนี้โดยเร็วที่สุด และแจ้งเตือนเมื่อมีคำตอบค่ะ';
-export const botLimitMessage = 'วันนี้ Dot ตอบครบจำนวนแล้วค่ะ ส่งเรื่องให้ทีมงาน PostDee แล้ว '
+export const botLimitMessage = 'วันนี้น้องดีตอบครบจำนวนแล้วค่ะ ส่งเรื่องให้ทีมงาน PostDee แล้ว '
   + 'ทีมงานจะตอบในแชทนี้โดยเร็วที่สุด และแจ้งเตือนเมื่อมีคำตอบค่ะ';
-const botHandoffMessageEnglish = 'Dot cannot answer this right now. Your request has been sent to the PostDee team. '
+const botHandoffMessageEnglish = 'Dee cannot answer this right now. Your request has been sent to the PostDee team. '
   + 'The team will reply in this chat as soon as possible, and you will be notified.';
-const botLimitMessageEnglish = 'Dot has reached today’s reply limit. Your request has been sent to the PostDee team. '
+const botLimitMessageEnglish = 'Dee has reached today’s reply limit. Your request has been sent to the PostDee team. '
   + 'The team will reply in this chat as soon as possible, and you will be notified.';
 
 export type SupportBotSettings = { enabled: boolean; updatedBy: string | null; updatedAt: string | null };
@@ -65,12 +67,16 @@ export const cacheSupportBotSettings = (store: SupportBotSettingsStore,
   };
 };
 
-// Trims, removes control characters and fits the chat's message limit; an
-// empty reply becomes a handoff so the member is never left with nothing.
-export const normalizeBotAnswer = (answer: SupportBotAnswer, language: 'th' | 'en' = 'th'): SupportBotAnswer => {
+// Trims and removes control characters from a model reply.
+const cleanBotReply = (reply: string) => reply.replace(/\r\n?/g, '\n')
   // eslint-disable-next-line no-control-regex -- strips control characters from bot answers
-  const reply = answer.reply.replace(/\r\n?/g, '\n').replace(/[\x00-\x09\x0b-\x1f\x7f]/g, '')
-    .replace(/\n{3,}/g, '\n\n').trim();
+  .replace(/[\x00-\x09\x0b-\x1f\x7f]/g, '')
+  .replace(/\n{3,}/g, '\n\n').trim();
+
+// Cleans the reply and fits the chat's message limit; an empty reply becomes
+// a handoff so the member is never left with nothing.
+export const normalizeBotAnswer = (answer: SupportBotAnswer, language: 'th' | 'en' = 'th'): SupportBotAnswer => {
+  const reply = cleanBotReply(answer.reply);
   if (!reply) return { reply: language === 'th' ? botHandoffMessage : botHandoffMessageEnglish, handoff: true };
   return { reply: reply.length > maxSupportMessageLength ? `${reply.slice(0, maxSupportMessageLength - 1)}…` : reply,
     handoff: answer.handoff };
@@ -82,12 +88,29 @@ const botTranscriptText = (message: SupportMessage) =>
     : message.kind === 'IMAGE' ? '[The member sent a picture. Only the PostDee team can see pictures.]'
       : scrubSupportText(message.body);
 
+/**
+ * One operations-log line per Dot answer: how it ended, how long it took and
+ * every model request. Never holds the member id, message or reply text.
+ * `answered` and `handed_off` are model replies; `empty_reply` (blank model
+ * reply), `failed` (every model failed) and `daily_limit` send a fixed notice
+ * and hand off. `stored` is false when the member wrote again meanwhile.
+ */
+export type SupportBotTraceOutcome = 'answered' | 'handed_off' | 'empty_reply' | 'failed' | 'daily_limit';
+export type SupportBotTrace = {
+  provider: SupportBotProvider['kind']; outcome: SupportBotTraceOutcome; language: 'th' | 'en'; handoff: boolean;
+  replyChars: number; totalMs: number; stored: boolean; requests: SupportBotRequestTrace[];
+};
+export const logSupportBotTrace = (event: SupportBotTrace) => {
+  console.info('Support bot trace', JSON.stringify(event));
+};
+
 export type SupportBot = { respond: (member: AuthUser) => Promise<void> };
 export const createSupportBot = ({ store, settings, provider, loadContext, runWithOwner, now = () => new Date(),
-  newId = randomUUID }: {
+  newId = randomUUID, trace = logSupportBotTrace, clock = Date.now }: {
   store: SupportChatStore; settings: SupportBotSettingsStore; provider?: SupportBotProvider;
   loadContext: (member: AuthUser) => Promise<Omit<SupportBotContext, 'teamAlreadyNotified'>>;
   runWithOwner?: RunWithActiveOwner; now?: () => Date; newId?: () => string;
+  trace?: (event: SupportBotTrace) => void; clock?: () => number;
 }): SupportBot => ({
   respond: async member => {
     if (!provider || !(await settings.read()).enabled) return;
@@ -102,26 +125,39 @@ export const createSupportBot = ({ store, settings, provider, loadContext, runWi
       ? [...read.messages].reverse().find(message => message.sender === 'MEMBER' && message.kind === 'TEXT')?.body ?? ''
       : latest?.body ?? thread.lastPreview;
     const language = /[\u0E00-\u0E7F]/.test(latestMemberMessage) ? 'th' : 'en';
+    const startedAt = clock();
+    const requests: SupportBotRequestTrace[] = [];
+    let outcome: SupportBotTraceOutcome;
     let answer: SupportBotAnswer;
     const since = new Date(now().getTime() - 86400000);
     if (await store.countSince({ userId: member.id, sender: 'BOT', since }) >= maxBotRepliesPerDay) {
       // Tell the member once; later messages simply wait for the team.
       if (thread.teamRequested) return;
+      outcome = 'daily_limit';
       answer = { reply: language === 'th' ? botLimitMessage : botLimitMessageEnglish, handoff: true };
     } else {
       try {
         const conversation = read.messages.slice(-botConversationTurns)
           .map(message => ({ sender: message.sender, body: botTranscriptText(message) }));
         const context = { ...await loadContext(member), teamAlreadyNotified: thread.teamRequested };
-        answer = normalizeBotAnswer(await provider.answer({ conversation, context }), language);
+        const raw = await provider.answer({ conversation, context, onRequest: request => { requests.push(request); } });
+        answer = normalizeBotAnswer(raw, language);
+        outcome = !cleanBotReply(raw.reply) ? 'empty_reply' : answer.handoff ? 'handed_off' : 'answered';
       } catch {
+        outcome = 'failed';
         answer = { reply: language === 'th' ? botHandoffMessage : botHandoffMessageEnglish, handoff: true };
       }
     }
     // Only the write holds the owner lifetime, so account deletion never waits on the model.
     const write = () => store.replyAsBot({ userId: member.id, id: newId(), body: answer.reply,
       handoff: answer.handoff, triggerMessageId: thread.lastMessageId });
-    await (runWithOwner ? runWithOwner(member.id, write) : write());
+    let stored = false;
+    try {
+      stored = (await (runWithOwner ? runWithOwner(member.id, write) : write())) !== null;
+    } finally {
+      trace({ provider: provider.kind, outcome, language, handoff: answer.handoff, replyChars: answer.reply.length,
+        totalMs: Math.max(0, clock() - startedAt), stored, requests });
+    }
   }
 });
 

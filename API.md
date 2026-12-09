@@ -4751,6 +4751,36 @@ an empty answer or the daily limit posts a fixed message and asks for a person
 conversation's switch was turned off. With `SENTRY_SIGNALS_TOKEN` set, Dot is
 also told which areas have recent unresolved Sentry issues, by area label only.
 
+**Member-facing name (2026-12-09):** members and the admin console see Dot as
+น้องดี in Thai and Dee in every other language: the app's chat labels, the
+prompt (it names itself only in its first reply or when asked who is
+answering) and the fixed notices (`ขออภัยค่ะ ตอนนี้น้องดีตอบเรื่องนี้ไม่ได้ …`,
+`Dee cannot answer this right now. …`, and the daily-limit pair). "Dot" stays
+the name in code, configuration and these docs.
+
+#### Support bot trace log (2026-12-09)
+
+A failed model call used to leave no log line: the member only saw the fixed
+handoff notice. Each answer attempt (not a switched-off chat) now writes one
+stdout line after the reply is stored or skipped (example values):
+
+```text
+Support bot trace {"provider":"gemini","outcome":"answered","language":"th","handoff":false,"replyChars":182,"totalMs":2410,"stored":true,"requests":[{"model":"gemini-3.5-flash-lite","result":"ok","ms":2380}]}
+```
+
+- **`outcome`:** `answered` and `handed_off` are model replies (`handoff`
+  false or true); `empty_reply` (blank model reply), `failed` (every model
+  request failed) and `daily_limit` (20 replies in 24 hours, no model call)
+  post the fixed notice and ask for a person.
+- **`language`:** `th` or `en`, the language of the fixed notices.
+- **`requests`:** each Gemini request in order, with its model, `result`
+  (`ok`, `http_<status>`, `timeout`, `network_error` or `bad_response`) and
+  `ms`. A backup try shows as a second entry. OpenAI and mock answers list none.
+- **`stored`:** false when the member wrote again before the reply was saved;
+  the newer message gets its own answer.
+- Never logged: the member id, message or reply text (only `replyChars`),
+  keys or error messages.
+
 ### `GET /support/status`
 
 Public on purpose (no sign-in), so a notice still reaches people while sign-in

@@ -49,7 +49,8 @@ String newSupportMessageId([Random? random]) {
 }
 
 /// The member's chat with the PostDee team. Known service problems show at
-/// the top, and new replies are polled while the screen is open. While Dot,
+/// the top, and new replies are polled while the screen is open. While Dot
+/// (shown as น้องดี, or Dee outside Thai),
 /// the AI helper, is on it answers most questions; the member can also ask
 /// the team to look, and Dot keeps helping until they reply. Members can
 /// also send the app's stickers and pictures (never videos), and both sides
@@ -604,10 +605,10 @@ class _SupportChatScreenState extends State<SupportChatScreen>
         if (_canSend) PostDeeBalancedWrap(child: Text(
           key: const ValueKey('support-chat-intro'),
           _botActive
-              ? _text('ผู้ช่วย AI ตอบทันที (AI อาจตอบผิดได้)\n'
+              ? _text('น้องดี ผู้ช่วย AI ตอบทันที (AI อาจตอบผิดได้)\n'
                       'อยากคุยกับคน กด "ขอคุยกับทีมงาน"\n'
                       'ห้ามส่งรหัสผ่าน รหัส OTP หรือข้อมูลบัตร'
-                  , 'The AI helper answers right away (AI can be wrong). '
+                  , 'Dee, the AI helper, answers right away (AI can be wrong). '
                       'Tap "Talk to the team" for a person. Never send passwords, OTP codes or card details.')
               : _text('ทีมงาน PostDee จะตอบกลับในแชทนี้ และแจ้งเตือนเมื่อมีคำตอบ\n'
                       'ห้ามส่งรหัสผ่าน รหัส OTP หรือข้อมูลบัตร'
@@ -642,7 +643,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
               fromTeam: message.isFromTeam || message.isFromBot,
               isBot: message.isFromBot,
               teamLabel: message.isFromBot
-                  ? (_text('ผู้ช่วย AI', 'AI helper'))
+                  ? (_text('น้องดี · ผู้ช่วย AI', 'Dee · AI helper'))
                   : (_text('ทีมงาน PostDee', 'PostDee team')),
               meta: message.isFromBot
                   ? '${_text('ตอบโดย AI', 'AI answer')} · ${_time(message.createdAt, isThai)}'
@@ -676,7 +677,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
         if (_botTyping)
           SupportTypingIndicator(
             key: const ValueKey('support-bot-typing'),
-            label: _text('ผู้ช่วย AI กำลังพิมพ์…', 'AI helper is typing…'),
+            label: _text('น้องดีกำลังพิมพ์…', 'Dee is typing…'),
           )
         else if (_teamTyping)
           SupportTypingIndicator(
@@ -689,7 +690,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
           Padding(
             padding: const EdgeInsets.only(top: 10),
             child: PostDeeBalancedWrap(child: Text(
-              _text('แจ้งทีมงานแล้ว ทีมงานจะตอบในแชทนี้ ระหว่างนี้ถามผู้ช่วย AI ต่อได้', 'The team has been told and will reply here. Meanwhile you can keep asking the AI helper.'),
+              _text('แจ้งทีมงานแล้ว ทีมงานจะตอบในแชทนี้ ระหว่างนี้ถามน้องดีต่อได้', 'The team has been told and will reply here. Meanwhile you can keep asking Dee.'),
               key: const ValueKey('support-chat-handed-off'),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.accentCyanInk),

@@ -4,9 +4,15 @@ import {
 } from './supportBotKnowledge.js';
 
 export type SupportBotAnswer = { reply: string; handoff: boolean };
+/** One model request, for the support bot trace log: the model, how it ended and how long it took. */
+export type SupportBotRequestTrace = { model: string; result: string; ms: number };
 export type SupportBotProvider = {
   kind: Exclude<SupportBotProviderKind, 'off'>;
-  answer: (input: { conversation: SupportBotTurn[]; context: SupportBotContext }) => Promise<SupportBotAnswer>;
+  answer: (input: {
+    conversation: SupportBotTurn[]; context: SupportBotContext;
+    /** Called once per model request; providers without one never call it. */
+    onRequest?: (request: SupportBotRequestTrace) => void;
+  }) => Promise<SupportBotAnswer>;
 };
 type FetchImpl = typeof fetch;
 

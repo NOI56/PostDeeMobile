@@ -927,7 +927,7 @@ const accountUiTranslations = <String, (String, String)>{
     'May problema o tanong? Itanong dito.'
   ),
   'PostDee team': ('Đội ngũ PostDee', 'PostDee team'),
-  'AI helper': ('Trợ lý AI', 'AI helper'),
+  'Dee · AI helper': ('Dee · Trợ lý AI', 'Dee · AI helper'),
   'AI answer': ('Câu trả lời của AI', 'Sagot ng AI'),
   'Not sent · tap to retry': (
     'Chưa gửi · nhấn để thử lại',
@@ -935,7 +935,7 @@ const accountUiTranslations = <String, (String, String)>{
   ),
   'Sending…': ('Đang gửi…', 'Ipinapadala…'),
   'Remove this message': ('Xóa tin nhắn này', 'Alisin ang mensaheng ito'),
-  'AI helper is typing…': ('Trợ lý AI đang nhập…', 'Nagta-type ang AI helper…'),
+  'Dee is typing…': ('Dee đang nhập…', 'Nagta-type si Dee…'),
   'Talk to the team': ('Gặp nhân viên hỗ trợ', 'Kausapin ang team'),
   'Chat with the team is part of the paid plans': ('Trò chuyện với đội hỗ trợ có trong các gói trả phí', 'Kasama sa mga bayad na plan ang chat sa team'),
   'On the free plan, email the team at': ('Với gói miễn phí, hãy gửi email cho đội hỗ trợ tại', 'Sa libreng plan, mag-email sa team sa'),
@@ -945,19 +945,19 @@ const accountUiTranslations = <String, (String, String)>{
   "Couldn't open an email app, so the address was copied.": ('Không mở được ứng dụng email nên đã sao chép địa chỉ.', 'Hindi mabuksan ang email app, kaya kinopya ang address.'),
   'Type a message': ('Nhập tin nhắn', 'Mag-type ng mensahe'),
   'Send message': ('Gửi tin nhắn', 'Ipadala ang mensahe'),
-  'The team has been told and will reply here. Meanwhile you can keep asking the AI helper.': (
-    'Đội hỗ trợ đã được thông báo và sẽ trả lời tại đây. Trong lúc chờ, bạn có thể tiếp tục hỏi trợ lý AI.',
-    'Naabisuhan na ang team at sasagot dito. Habang naghihintay, maaari ka pa ring magtanong sa AI helper.'
+  'The team has been told and will reply here. Meanwhile you can keep asking Dee.': (
+    'Đội hỗ trợ đã được thông báo và sẽ trả lời tại đây. Trong lúc chờ, bạn có thể tiếp tục hỏi Dee.',
+    'Naabisuhan na ang team at sasagot dito. Habang naghihintay, maaari ka pa ring magtanong kay Dee.'
   ),
   'The PostDee team replies here and notifies you. Never send passwords, OTP codes or card details.':
       (
     'Đội ngũ PostDee sẽ trả lời tại đây và thông báo cho bạn. Không gửi mật khẩu, mã OTP hoặc thông tin thẻ.',
     'Sasagot dito ang PostDee team at aabisuhan ka. Huwag magpadala ng password, OTP code, o detalye ng card.'
   ),
-  'The AI helper answers right away (AI can be wrong). Tap "Talk to the team" for a person. Never send passwords, OTP codes or card details.':
+  'Dee, the AI helper, answers right away (AI can be wrong). Tap "Talk to the team" for a person. Never send passwords, OTP codes or card details.':
       (
-    'Trợ lý AI trả lời ngay (AI có thể trả lời sai). Nhấn "Gặp nhân viên hỗ trợ" để trao đổi với người thật. Không gửi mật khẩu, mã OTP hoặc thông tin thẻ.',
-    'Agad sumasagot ang AI helper (maaaring magkamali ang AI). I-tap ang "Kausapin ang team" para sa totoong tao. Huwag magpadala ng password, OTP code, o detalye ng card.'
+    'Dee, trợ lý AI, trả lời ngay (AI có thể trả lời sai). Nhấn "Gặp nhân viên hỗ trợ" để trao đổi với người thật. Không gửi mật khẩu, mã OTP hoặc thông tin thẻ.',
+    'Agad sumasagot si Dee, ang AI helper (maaaring magkamali ang AI). I-tap ang "Kausapin ang team" para sa totoong tao. Huwag magpadala ng password, OTP code, o detalye ng card.'
   ),
   'Store info': ('Thông tin cửa hàng', 'Info ng tindahan'),
   'Customize': ('Tùy chỉnh', 'I-customize'),

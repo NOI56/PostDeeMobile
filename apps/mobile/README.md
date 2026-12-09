@@ -1,5 +1,17 @@
 # PostDee Mobile
 
+## Support helper named น้องดี / Dee (2026-12-09)
+
+Branch `claude/support-helper-nong-dee`. Owner decision 2026-12-09: the AI
+helper is called น้องดี in Thai and Dee in the other languages.
+
+- `support_chat_screen.dart`: sender label `น้องดี · ผู้ช่วย AI` /
+  `Dee · AI helper`, typing line `น้องดีกำลังพิมพ์…` / `Dee is typing…`, and the
+  intro and "keep asking" lines name the helper; the four English keys changed
+  in every catalog (vi/tl, ja, es, pt).
+- The in-app policy summaries show the Privacy Policy 1.2 effective date,
+  9 December 2026, in every language.
+
 ## Support chat for paid plans (2026-12-09)
 
 Branch `claude/dot-gemini`. Owner decision 2026-12-09: writing in the support

@@ -53,8 +53,8 @@ describe('public legal pages', () => {
   it('publishes the final header: effective date, version, provider address and link targets', async () => {
     const app = createApp();
     const thai = await request(app).get('/privacy').expect(200);
-    expect(thai.text).toContain('วันที่มีผล: <strong>8 ธันวาคม 2026</strong>');
-    expect(thai.text).toContain('เวอร์ชัน: <strong>1.1</strong>');
+    expect(thai.text).toContain('วันที่มีผล: <strong>9 ธันวาคม 2026</strong>');
+    expect(thai.text).toContain('เวอร์ชัน: <strong>1.2</strong>');
     expect(thai.text).toContain('เขตคันนายาว กรุงเทพมหานคร 10230');
     expect(thai.text).not.toContain('ร่าง 0.');
     expect(thai.text).toContain('<a href="/terms">ข้อกำหนดการใช้บริการ</a>');
@@ -82,6 +82,18 @@ describe('public legal pages', () => {
       expect(page.html, page.path).toContain('https://postdee.link/account-deletion');
       expect(page.html.match(/10230/g)?.length ?? 0, page.path).toBeGreaterThanOrEqual(2);
     }
+  });
+
+  it('privacy 1.2: the chat helper is called น้องดี in Thai and Dee in English', async () => {
+    // Owner decision 2026-12-09: the helper's member-facing name replaces Dot.
+    const app = createApp();
+    const thai = await request(app).get('/privacy').expect(200);
+    expect(thai.text).toContain('ผู้ช่วยตอบแชตอัตโนมัติ (น้องดี)');
+    expect(thai.text).toContain('วันที่มีผล: <strong>9 ธันวาคม 2026</strong>');
+    expect(thai.text).not.toMatch(/\bDot\)/);
+    const english = await request(app).get('/privacy/en').expect(200);
+    expect(english.text).toContain('automatic chat helper (Dee, called น้องดี in Thai)');
+    expect(english.text).toContain('Version: <strong>1.2</strong>');
   });
 
   it('terms 1.3: the in-app support chat is for paid plans and the free plan emails the team', async () => {

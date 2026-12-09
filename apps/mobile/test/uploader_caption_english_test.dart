@@ -512,6 +512,31 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Business with no AI credits left is not offered plans',
+      (tester) async {
+    // Business is the top plan and credit packs are not sold, so the line
+    // only says when new credits arrive (release review 2026-12-10).
+    final fixture = CaptionEnglishFixture()
+      ..aiQuota = const CaptionQuotaResult(
+          plan: 'BUSINESS',
+          quota: RealClipCaptionQuota(
+              limit: 200, usedThisMonth: 200, remainingThisMonth: 0));
+    addTearDown(fixture.dispose);
+    await fixture.mount(tester);
+    await revealCaptionEnglishControl(
+        tester, find.byKey(const ValueKey('uploader-ai-generate-button')));
+    expect(
+        find.text(
+            "This month's AI credits are used up. New credits arrive next month."),
+        findsOneWidget);
+    expect(find.textContaining('Upgrade'), findsNothing);
+    expect(
+        find.byKey(const ValueKey('uploader-ai-insufficient-credits-plans')),
+        findsNothing);
+    expect(fixture.paywallOpens, 0);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
       'SEO and generated text keep raw Thai values across locale changes',
       (tester) async {

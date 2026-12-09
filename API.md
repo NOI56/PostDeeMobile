@@ -1084,6 +1084,7 @@ These come from `GET /social-connections/TIKTOK/publishing-options` and from
 | `PURCHASE_PLAN_INVALID` | 400 | `POST /billing/purchase-readiness`: `plan` is present but is not `STARTER`, `PRO`, `BUSINESS` or `EXTRA_ACCOUNT_SETS` |
 | `PLAN_SALES_CLOSED` | 409 | `POST /billing/purchase-readiness`: an owner closed new sales of the requested `plan` (its `subscription.planSales` entry has reason `CLOSED`); or a request without `plan` from a caller who pays for nothing while neither Starter nor Pro is open (`plan: null`). The body carries `plan` |
 | `PLAN_SALES_FULL` | 409 | `POST /billing/purchase-readiness`: the requested `plan` reached the cap an owner set (its `subscription.planSales` entry has reason `FULL`). The body carries `plan` |
+| `EXTRA_ACCOUNT_SETS_PRODUCT_UNAVAILABLE` | 409 | `POST /billing/purchase-readiness` with `plan: "EXTRA_ACCOUNT_SETS"` and a `productId` the member is not offered right now (2026-12-10) |
 | `EXTRA_ACCOUNT_SETS_NOT_CONFIGURED` | 501 | `POST /billing/extra-account-sets/refresh`: paid extra account sets are off (`SOCIAL_EXTRA_SETS_ENABLED` and its prerequisites) or no RevenueCat REST key is configured |
 | `EXTRA_ACCOUNT_SETS_REFRESH_FAILED` | 502 | `POST /billing/extra-account-sets/refresh`: the RevenueCat read failed or listed an extra-sets subscription it could not read; nothing is written, retry |
 
@@ -1871,6 +1872,19 @@ units charged when it was accepted are returned (each result carries
 `refunded: true`), as PostProxy's schedule guard already did. Post-now posts and
 downgrades between paid plans are unaffected.
 
+Renewal grace (2026-12-10): the scheduled-publish plan checks (in-process
+scheduler, BullMQ worker, PostProxy outbox and schedule guard, direct TikTok)
+count a paid plan whose stored subscription is still `ACTIVE` for 24 hours past
+its stored `currentPeriodEnd`, because Google Play renews at the period end and
+RevenueCat's `RENEWAL` can arrive minutes or hours later. Bought extra account
+sets whose stored row is `ACTIVE` and set to renew get the same 24 hours past
+their access end (not once renewal is off, on `BILLING_ISSUE`, or `EXPIRED`).
+Any plan status other than `ACTIVE` (expiry, refund, hold) ends the grace at
+once. The plan row does not record a turned-off renewal, so a member who
+cancelled keeps scheduled posts until RevenueCat's `EXPIRATION`, at most 24
+hours. Every other plan read (quotas, billing routes, post creation) keeps the
+stored end.
+
 The 2026-10-18 Mobile publishing-activity follow-up uses these existing reads
 and result fields. Home refreshes recent posts every 30 seconds only while a
 loaded post is `PUBLISHING` and its owner, foreground, active-tab and current-route
@@ -2330,7 +2344,10 @@ Worker behavior:
   unit; no final status 24 hours after PostPeer accepted it ends the platform
   with `Publishing result could not be confirmed. Check the platform before
   trying again.` and keeps the unit. When every platform has a final result,
-  the post gets its final status and exactly one result push. So `GET /posts`
+  the post gets its final status and exactly one result push (since 2026-12-10
+  also when the last platform's publish call ends after the background check
+  already finished the others: the scheduler settles the post at once instead
+  of waiting for the 15-minute restart pass). So `GET /posts`
   and `GET /posts/:id` may show a free (PostPeer) post as `PUBLISHING`, with
   `platformResults[].status` `PUBLISHING` for a platform still processing, for
   up to 24 hours. If the PostPeer id could not be saved, the wait ends in the
@@ -2410,8 +2427,10 @@ Worker behavior:
   the PostProxy ones below: an add-on unit goes back first, the monthly count
   and `usedPostsThisMonth` drop, the platform result carries `refunded: true`,
   the platform stops counting toward the daily per-platform limit, and a
-  later cancel or platform removal never returns it again. It runs after the
-  final status is stored and before the result push; a failed return is
+  later cancel or platform removal never returns it again. A monthly unit
+  returned in a later UTC month than the post was created counts in the month
+  it was returned (see "Returned units" under PostProxy publishing). It runs
+  after the final status is stored and before the result push; a failed return is
   reported to error monitoring and does not change the post's result.
 - Retry or duplicate jobs are skipped when the post is already `PUBLISHING`,
   `PUBLISHED`, `PARTIAL_PUBLISHED`, or `FAILED`.
@@ -3493,8 +3512,9 @@ run in this mode). Request shapes are unchanged; responses gain the additive
   cover). Right before each create the target account is resolved as at
   publish time today (the bound account, the plan's account-set limit), and a
   scheduled post whose owner's plan no longer allows scheduling fails with
-  `PAID_PLAN_REQUIRED` (the same plan read as the old publish-time check;
-  posts set to publish now are not plan-checked). Up to 4 accounts at once;
+  `PAID_PLAN_REQUIRED` (the same plan read as the old publish-time check, with
+  the 24-hour renewal grace described under the scheduled `BASIC` rule; posts
+  set to publish now are not plan-checked). Up to 4 accounts at once;
   one account's rows are sent one after another inside its owner lifetime,
   and an account being deleted is skipped.
   Media URLs handed to PostProxy are signed download URLs. For a post sent now
@@ -3561,7 +3581,13 @@ run in this mode). Request shapes are unchanged; responses gain the additive
   compare-and-set from `PENDING`, so duplicate or late deliveries change
   nothing; unknown posts are acknowledged.
 - **Reconciler** (every 5 minutes): waiting rows still without a result 15
-  minutes after their time are read from PostProxy and finished the same way;
+  minutes after their time are read from PostProxy and finished the same way.
+  Since 2026-12-10 a row PostProxy accepted more than 30 minutes before its
+  time is also read once 10 minutes after acceptance, so a failure PostProxy
+  reported before the row was saved (its webhook names an unknown post id and
+  is acknowledged unchanged, because Staging and Production share one PostProxy
+  account) shows within minutes; if that read finds no final result, the next
+  read is 15 minutes after the post's time;
   a post PostProxy no longer has, or has without this platform, fails at once
   with `This post was not sent. Post it again.`; one still processing is read
   again every 15 minutes and fails as "could not be confirmed" 72 hours after
@@ -3603,7 +3629,11 @@ run in this mode). Request shapes are unchanged; responses gain the additive
   is not a problem with your video. Try again later.` instead of the generic
   YouTube text. An add-on unit is returned first, as with a
   platform removal; the monthly count and `GET /billing/subscription`
-  `usedPostsThisMonth` drop with it. The return is recorded on the post, so a
+  `usedPostsThisMonth` drop with it. **Returned units** (2026-12-10): a monthly
+  unit returned in a later UTC month than the post was created is recorded in
+  `MonthlyPostUnitReturn` with the time it was returned and counts in that
+  month, where the member can use it; units returned before 2026-12-10 keep
+  counting in their post's month. The return is recorded on the post, so a
   later cancel, platform removal or transfer never returns the same unit
   again. The platform result then carries `refunded: true` (absent
   otherwise); Mobile shows "The post credit for this channel was returned."
@@ -3719,8 +3749,9 @@ run in this mode). Request shapes are unchanged; responses gain the additive
   once for one owner, all of that owner's waiting platforms, after a
   RevenueCat subscription event answered `200`): for the owner's scheduled
   PostProxy posts, when the plan no
-  longer allows scheduling (the same plan read as the old publish-time check)
-  every waiting platform is deleted at PostProxy and fails with
+  longer allows scheduling (the same plan read as the old publish-time check,
+  with the 24-hour renewal grace for a paid plan or bought extra set still
+  `ACTIVE` and renewing past its stored end) every waiting platform is deleted at PostProxy and fails with
   `PAID_PLAN_REQUIRED`; otherwise a platform whose account set is locked by
   the plan's limit fails with `SOCIAL_ACCOUNT_LOCKED`. Since 2026-11-23, while
   `TIKTOK_DIRECT_POST_ENABLED` is off, a waiting TikTok Direct Post is deleted
@@ -4760,7 +4791,14 @@ also told which areas have recent unresolved Sentry issues, by area label only.
 prompt (it names itself only in its first reply or when asked who is
 answering) and the fixed notices (`ขออภัยค่ะ ตอนนี้น้องดีตอบเรื่องนี้ไม่ได้ …`,
 `Dee cannot answer this right now. …`, and the daily-limit pair). "Dot" stays
-the name in code, configuration and these docs.
+the name in code, configuration and these docs. Since 2026-12-10 the fixed
+notices come in the member's interface language (th, en, vi, tl, ja, es, pt),
+read from the language the member's newest device registered for pushes
+(`fil` = `tl`; a device with no language means Thai, as pushes assume); without
+a device they fall back to Thai when the member's message has Thai characters,
+else English. Before the conversation goes to the AI provider, phone numbers
+are masked: Thai formats, and since 2026-12-10 any country's format (an
+optional `+` and 9 to 15 digits in groups), but not dates, times or amounts.
 
 #### Support bot trace log (2026-12-09)
 
@@ -4776,7 +4814,8 @@ Support bot trace {"provider":"gemini","outcome":"answered","language":"th","han
   false or true); `empty_reply` (blank model reply), `failed` (every model
   request failed) and `daily_limit` (20 replies in 24 hours, no model call)
   post the fixed notice and ask for a person.
-- **`language`:** `th` or `en`, the language of the fixed notices.
+- **`language`:** the language of the fixed notices (`th`, `en`, `vi`, `tl`,
+  `ja`, `es` or `pt`).
 - **`requests`:** each Gemini request in order, with its model, `result`
   (`ok`, `http_<status>`, `timeout`, `network_error` or `bad_response`) and
   `ms`. A backup try shows as a second entry. OpenAI and mock answers list none.
@@ -7274,7 +7313,11 @@ Optional body fields:
 
 - `plan`: the product about to be bought, `STARTER`, `PRO`, `BUSINESS` or
   `EXTRA_ACCOUNT_SETS` (plan changes included). The success response then
-  echoes it, for example `"plan": "BUSINESS"`. Any other value present
+  echoes it, for example `"plan": "BUSINESS"`. With `EXTRA_ACCOUNT_SETS`
+  (2026-12-10) the request is ready only when the member is offered at least
+  one quantity (`GET /billing/extra-account-sets` `products`), and an optional
+  `productId` (base id or `:monthly` form) must be one of them, else
+  `409 EXTRA_ACCOUNT_SETS_PRODUCT_UNAVAILABLE`. Any other value present
   (`null` and `BASIC` included) returns `400 PURCHASE_PLAN_INVALID`
   (`"Unknown plan."`). Installed builds send `plan: "BUSINESS"` before a
   Business checkout and no `plan` for the others.
@@ -7348,7 +7391,9 @@ existing authenticated response. Its strip appears on entry to the
 clip-selection step, including when no clip is selected. It reads
 `subscription.plan`, `monthlyPostLimit`,
 `usedPostsThisMonth` and `remainingPostsThisMonth` for the included monthly
-balance; `addonPostUnits` is the retained purchased bank and
+balance (since 2026-12-10 `usedPostsThisMonth` leaves out posts paid for by the
+free welcome grant, `Post.freeWelcome`, and subtracts monthly units that
+earlier-month posts returned this month, never below 0); `addonPostUnits` is the retained purchased bank and
 `availablePostUnits` is the usable combined total. Paid users can spend that
 bank; Basic retains it without adding it to usable availability. The strip uses
 `requiresPhoneVerification` to explain Basic's existing phone gate;
@@ -7605,8 +7650,12 @@ empty. No prices are sent: the app reads the store's price strings for
   paying for at least the buying cap: Pro 1, Business 5). The buying cap is the
   lower of the effective plan's cap and the purchased plan's cap, so an admin
   trial never raises it. Installed builds treat an unknown reason as "cannot
-  buy right now". `products` is empty unless `eligible`, and lists quantities
-  1..buying cap with `current` on the product being billed. `productIds`
+  buy right now". `products` lists quantities 1..buying cap with `current` on
+  the product being billed when `eligible`. With `AT_MAXIMUM` and an active
+  extra-set subscription (2026-12-10) it lists the quantities
+  1..min(buying cap, the subscription's `boughtSets`) so the member can lower
+  the number (it changes at the next renewal); every other ineligible reason
+  returns `products: []`. `productIds`
   still lists the whole catalog (1..9) so the app can read the store state of
   a product a member already pays for.
   The refresh answer and the social connections' `extraSetsPurchasable`

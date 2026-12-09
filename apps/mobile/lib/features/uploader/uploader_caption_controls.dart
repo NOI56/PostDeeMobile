@@ -745,13 +745,17 @@ extension _UploaderCaptionControls on _UploaderScreenState {
                   captionCreditShortageMessage(
                       tier: _effectiveCaptionTier,
                       availableCredits: quota.availableCount,
-                      freeWelcome: quota.usesFreeWelcome),
+                      freeWelcome: quota.usesFreeWelcome,
+                      business: quota.plan == 'BUSINESS'),
                   key: const ValueKey('uploader-ai-insufficient-credits'))),
-          TextButton(
-            key: const ValueKey('uploader-ai-insufficient-credits-plans'),
-            onPressed: _captionControlsBusy ? null : _openPaywallForAiCaptions,
-            child: const CaptionText('ดูแพ็กเกจ'),
-          ),
+          // Business is the top plan: there is no bigger plan to offer.
+          if (quota.plan != 'BUSINESS')
+            TextButton(
+              key: const ValueKey('uploader-ai-insufficient-credits-plans'),
+              onPressed:
+                  _captionControlsBusy ? null : _openPaywallForAiCaptions,
+              child: const CaptionText('ดูแพ็กเกจ'),
+            ),
         ]),
       const SizedBox(height: AppTheme.spaceSm),
     ]);

@@ -5444,7 +5444,9 @@ class _UploaderScreenState extends State<UploaderScreen>
             requiredCredits > 1
                 ? _insufficientCaptionCreditsMessage(tier)
                 : _captionQuota?.usesFreeWelcome == true ? freeWelcomeUsedUpMessage
-                : captionMonthlyCreditsUsedUpMessage,
+                : _captionQuota?.plan == 'BUSINESS'
+                    ? captionBusinessMonthlyCreditsUsedUpMessage
+                    : captionMonthlyCreditsUsedUpMessage,
           'AI_CAPTION_COST_CONFIRMATION_REQUIRED' =>
             'กรุณาอัปเดตแอปหรือตรวจสอบช่องทางที่เลือก แล้วลองสร้างแคปชั่นใหม่',
           // The server refunds a timed-out request and a client that left.
@@ -5578,7 +5580,8 @@ class _UploaderScreenState extends State<UploaderScreen>
       captionCreditShortageMessage(
           tier: tier,
           availableCredits: _captionQuota?.availableCount ?? 0,
-          freeWelcome: _captionQuota?.usesFreeWelcome == true);
+          freeWelcome: _captionQuota?.usesFreeWelcome == true,
+          business: _captionQuota?.plan == 'BUSINESS');
 
   String _platformSettingsError(SocialPlatform platform) {
     switch (platform) {

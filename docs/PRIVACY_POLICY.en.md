@@ -1,9 +1,9 @@
 # PostDee Privacy Policy
 
-> This is an English translation of the Thai original, [นโยบายความเป็นส่วนตัวของ PostDee](./PRIVACY_POLICY.md), version 1.1. If the two versions differ, the Thai version prevails as described in section 1.
+> This is an English translation of the Thai original, [นโยบายความเป็นส่วนตัวของ PostDee](./PRIVACY_POLICY.md), version 1.2. If the two versions differ, the Thai version prevails as described in section 1.
 
-- Effective date: **8 December 2026**
-- Version: **1.1**
+- Effective date: **9 December 2026**
+- Version: **1.2**
 - Data controller / provider: Engkarat Khanyai (Thai: อิงครัต ขันใหญ่), an individual
 - Address: 1/87 Khu Bon 18, Ram Inthra, Khan Na Yao, Bangkok 10230, Thailand (Thai: 1/87 คู้บอน 18 แขวงรามอินทรา เขตคันนายาว กรุงเทพมหานคร 10230)
 - Privacy email: `postdee.support@gmail.com`
@@ -78,7 +78,7 @@ When you choose to use AI features, the system may send the related media to the
 
 - **An external AI provider, including Google**: uses audio from the clip and still images taken from the clip (all paid plans, and the free plan while it still has free welcome credits). In Smart mode (when it is available), it may also use a preview video of the clip. This helps create captions that help people find your post, hashtags and opening lines.
 - **An external transcription provider**: uses audio from the clip to transcribe it into text, as a fallback for creating captions when the external AI provider above is not used to create them.
-- **An external AI provider for the chat helper**: only when the team turns on the automatic chat helper (Dot). The latest messages in the support chat, up to 20 messages (your messages, the team's replies and the helper's earlier replies), may be sent to draft a reply. They are sent together with your plan, the status of your latest 5 posts (time, platform, status and the reason a post failed), active service status notices, and the names of parts of the system that recently had errors (when reading data from the error reporting provider is turned on). The system does not attach captions, email, phone numbers or names from your account and posts. Before sending, it replaces email addresses, Thai-format phone numbers and numbers that are 12 digits or longer in the chat messages with placeholder words. However, other text typed in the chat, such as names or captions, is sent as typed. Pictures you send in the chat are not sent to this provider: the helper is only told that you sent a picture, and a sticker is sent as its name. By default, the system keeps this helper turned off.
+- **An external AI provider for the chat helper**: only when the team turns on the automatic chat helper (Dee, called น้องดี in Thai). The latest messages in the support chat, up to 20 messages (your messages, the team's replies and the helper's earlier replies), may be sent to draft a reply. They are sent together with your plan, the status of your latest 5 posts (time, platform, status and the reason a post failed), active service status notices, and the names of parts of the system that recently had errors (when reading data from the error reporting provider is turned on). The system does not attach captions, email, phone numbers or names from your account and posts. Before sending, it replaces email addresses, Thai-format phone numbers and numbers that are 12 digits or longer in the chat messages with placeholder words. However, other text typed in the chat, such as names or captions, is sent as typed. Pictures you send in the chat are not sent to this provider: the helper is only told that you sent a picture, and a sticker is sent as its name. By default, the system keeps this helper turned off.
 
 AI results may be incorrect, incomplete or unsuitable for the context. Users should check them every time before using or publishing them.
 
@@ -98,7 +98,7 @@ The current system may send only the data that is needed to the following provid
 | Cloud file storage provider | Stores uploaded videos temporarily, creates temporary links for uploading and fetching files, and stores pictures you send in the support chat | Video files and upload details, and support chat pictures (with the extra data in the file removed) |
 | External AI provider, including Google | Creates captions from clips | Audio from the clip, still images taken from the clip, a preview video of the clip (Smart mode, when turned on) and related instructions |
 | External transcription provider | Transcribes audio as a fallback for AI captions | Temporary audio from the clip and the custom vocabulary that has been configured |
-| External AI provider for the chat helper (only when the Dot helper is turned on) | Drafts support chat replies | The latest messages in the support chat, up to 20 messages (not including pictures), including replies from the team and the helper (email addresses, Thai-format phone numbers and long numbers are replaced before sending), plan, the status of the latest 5 posts, active service status notices, and the names of parts of the system that recently had errors (when set up) |
+| External AI provider for the chat helper (only when the Dee helper is turned on) | Drafts support chat replies | The latest messages in the support chat, up to 20 messages (not including pictures), including replies from the team and the helper (email addresses, Thai-format phone numbers and long numbers are replaced before sending), plan, the status of the latest 5 posts, active service status notices, and the names of parts of the system that recently had errors (when set up) |
 | Error reporting provider (when turned on) | Reports errors in the app and PostDee's servers | Filtered technical error reports, without identifying data or screenshots |
 | External social connection and publishing provider | Connects accounts and sends posts to social platforms | Account IDs/connection IDs, caption, platforms, publishing format (public, private, unlisted or draft), posting time, a temporary link for fetching the video file, a link to the cover image or the time of the frame chosen as the cover, and the per-platform settings you choose (for example the video title, visibility and your answer on whether the video is made for kids on YouTube; the privacy level, turning comments/Duet/Stitch on or off, and branded content disclosure on TikTok; and the label showing that the content was made with AI) |
 | TikTok, YouTube, Instagram, Facebook and Threads (paid plans), or the platforms the user chooses | Receive posts or drafts as instructed | Content, videos, captions, visibility/draft, and the declarations the user confirms |
@@ -198,6 +198,7 @@ We may change this policy when features, providers or laws change. Every publish
 
 Version history:
 
+- **Version 1.2 (effective 9 December 2026):** the automatic chat helper is renamed from Dot to Dee (น้องดี in Thai), without changing what data is sent, to whom, or why.
 - **Version 1.1 (effective 8 December 2026):** you can now delete your account yourself in the app, and request deletion at https://postdee.link/account-deletion; one contact address is used throughout; technical descriptions are rewritten in plain language without changing what data is kept, how long it is kept or your rights; Threads is added to the platforms that receive posts (paid plans); Japanese is added to the app languages; the retention summary for videos and images now matches the details in section 8.
 - **Version 1.0 (effective 24 November 2026):** first published version.
 

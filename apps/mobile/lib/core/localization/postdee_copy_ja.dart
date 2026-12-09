@@ -702,8 +702,8 @@ const japaneseUiTranslations = <String, String>{
       '問題や質問がありますか？こちらでお聞きください。',
   'PostDee team':
       'PostDeeチーム',
-  'AI helper':
-      'AIヘルパー',
+  'Dee · AI helper':
+      'Dee · AIヘルパー',
   'AI answer':
       'AIの回答',
   'Not sent · tap to retry':
@@ -712,8 +712,8 @@ const japaneseUiTranslations = <String, String>{
       '送信中…',
   'Remove this message':
       'このメッセージを削除',
-  'AI helper is typing…':
-      'AIヘルパーが入力中…',
+  'Dee is typing…':
+      'Deeが入力中…',
   'Talk to the team':
       'チームと話す',
   'Chat with the team is part of the paid plans':
@@ -732,12 +732,12 @@ const japaneseUiTranslations = <String, String>{
       'メッセージを入力',
   'Send message':
       'メッセージを送信',
-  'The team has been told and will reply here. Meanwhile you can keep asking the AI helper.':
-      'チームに通知しました。返信はここに届きます。その間もAIヘルパーに質問を続けられます。',
+  'The team has been told and will reply here. Meanwhile you can keep asking Dee.':
+      'チームに通知しました。返信はここに届きます。その間もDeeに質問を続けられます。',
   'The PostDee team replies here and notifies you. Never send passwords, OTP codes or card details.':
       'PostDeeチームがここで返信し、通知でお知らせします。パスワード、OTPコード、カード情報は絶対に送らないでください。',
-  'The AI helper answers right away (AI can be wrong). Tap "Talk to the team" for a person. Never send passwords, OTP codes or card details.':
-      'AIヘルパーがすぐに回答します（AIは間違えることがあります）。担当者と話すには「チームと話す」をタップしてください。パスワード、OTPコード、カード情報は絶対に送らないでください。',
+  'Dee, the AI helper, answers right away (AI can be wrong). Tap "Talk to the team" for a person. Never send passwords, OTP codes or card details.':
+      'AIヘルパーのDeeがすぐに回答します（AIは間違えることがあります）。担当者と話すには「チームと話す」をタップしてください。パスワード、OTPコード、カード情報は絶対に送らないでください。',
   'Store info':
       'ショップ情報',
   'Customize':

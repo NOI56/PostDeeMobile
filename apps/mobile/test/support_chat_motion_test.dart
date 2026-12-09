@@ -140,8 +140,8 @@ void main() {
           createdAt: _now.subtract(const Duration(seconds: 10)));
 
     for (final (locale, label) in const [
-      (Locale('th'), 'ผู้ช่วย AI กำลังพิมพ์…'),
-      (Locale('en'), 'AI helper is typing…'),
+      (Locale('th'), 'น้องดีกำลังพิมพ์…'),
+      (Locale('en'), 'Dee is typing…'),
     ]) {
       testWidgets('shows three dots with a ${locale.languageCode} label',
           (tester) async {

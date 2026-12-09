@@ -15,6 +15,26 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Support helper named น้องดี / Dee and the support bot trace log (2026-12-09, local candidate)
+
+Owner decision 2026-12-09: the AI support helper's member-facing name is
+น้องดี in Thai and Dee in every other language ("Dot" reads as "dốt", stupid,
+in Vietnamese without tone marks, and the new name matches the brand and the
+น้องดี stickers). "Dot" stays the name in code and configuration.
+
+- The prompt names the helper น้องดี / Dee (only in the first reply or when
+  asked who is answering) and tells the model that older messages may call it
+  Dot. The fixed notices name น้องดี (Thai) or Dee (English).
+- New stdout line `Support bot trace` per answer attempt: provider, outcome
+  (`answered`, `handed_off`, `empty_reply`, `failed`, `daily_limit`), language,
+  handoff, reply length, total time, whether the reply was stored, and each
+  Gemini request with its model, result and time. No member id or text.
+  `SupportBotProvider.answer` takes an optional `onRequest` callback for it.
+- Admin console labels say น้องดี (card, switches, chat bubbles, history).
+- Privacy Policy 1.2 (effective 9 December 2026, Thai and English) names the
+  helper น้องดี / Dee; nothing else changed. No route, field, migration or
+  environment variable changed.
+
 ## Support chat for paid plans and Dot on Gemini (2026-12-09, local candidate)
 
 Branch `claude/dot-gemini`. Owner decisions 2026-12-09.

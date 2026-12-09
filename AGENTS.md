@@ -180,7 +180,7 @@ Current Stack:
 - PostgreSQL schema
 - Redis + BullMQ queue adapters
 - Mock, Cloudflare R2, and legacy S3 video storage adapters
-- Off/mock/OpenAI/Gemini support-chat helper (Dot), off by default and switched on by an owner in the admin console (`SUPPORT_BOT_PROVIDER=gemini`, added 2026-12-09, reuses the caption key with `gemini-3.5-flash-lite` and a `gemini-3.1-flash-lite` backup)
+- Off/mock/OpenAI/Gemini support-chat helper (Dot in code; members and the admin console see น้องดี, or Dee outside Thai, since 2026-12-09), off by default and switched on by an owner in the admin console (`SUPPORT_BOT_PROVIDER=gemini`, added 2026-12-09, reuses the caption key with `gemini-3.5-flash-lite` and a `gemini-3.1-flash-lite` backup)
 - Mock and Gemini caption adapters (Standard and Smart tiers with a hedged Gemini backup model), ElevenLabs transcription, and legacy OpenAI adapters; Groq is intentionally rejected by current runtime configuration
 - Mock/Firebase auth plus Firebase Admin push adapter
 - Memory/Prisma stores, PostPeer publisher, PostProxy connections and publishing (`src/modules/postProxy`, `SOCIAL_PUBLISHER=postproxy`, switched on for Staging through a Render Dashboard value on 2026-11-24 while `render.staging.yaml` still pins `disabled`, and on Production since 2026-12-01 with `render.yaml` pinning `postproxy`; free members post through PostPeer with `SOCIAL_FREE_PLAN_PUBLISHER=postpeer`, and both services share one PostProxy account without BYOK keys), and RevenueCat billing adapters

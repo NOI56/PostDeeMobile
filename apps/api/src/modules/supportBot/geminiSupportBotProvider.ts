@@ -45,7 +45,7 @@ const readAnswer = (payload: unknown): SupportBotAnswer => {
 };
 
 /**
- * Dot backed by Gemini. Like the OpenAI provider it has no tools and only
+ * Dot (shown to members as น้องดี, or Dee outside Thai) backed by Gemini. Like the OpenAI provider it has no tools and only
  * writes text from the prompt. The key goes in a header, never the URL. When
  * the main model fails, times out or answers in the wrong shape, the backup
  * model gets the rest of the time once; any remaining problem throws, and the
@@ -58,22 +58,39 @@ export const createGeminiSupportBotProvider = ({
   timeoutMs?: number; mainTimeoutMs?: number; now?: () => number;
 }): SupportBotProvider => ({
   kind: 'gemini',
-  answer: async ({ conversation, context }) => {
+  answer: async ({ conversation, context, onRequest }) => {
     const body = JSON.stringify({
       systemInstruction: { parts: [{ text: supportBotSystemPrompt(context) }] },
       contents: supportBotGeminiContents(conversation),
       generationConfig: { temperature, maxOutputTokens, responseMimeType: 'application/json', responseSchema: answerSchema }
     });
+    // Each request reports `ok`, `http_<status>`, `timeout`, `network_error`
+    // or `bad_response` (not JSON, or not a reply) for the trace log.
     const ask = async (candidate: string, ms: number) => {
-      const response = await fetchImpl(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidate)}:generateContent`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-          body,
-          signal: AbortSignal.timeout(ms)
-        });
-      if (!response.ok) throw new Error(`Gemini support bot request failed with ${response.status}`);
-      return readAnswer(await response.json());
+      const startedAt = now();
+      let result = 'network_error';
+      try {
+        const response = await fetchImpl(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidate)}:generateContent`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+            body,
+            signal: AbortSignal.timeout(ms)
+          });
+        if (!response.ok) {
+          result = `http_${response.status}`;
+          throw new Error(`Gemini support bot request failed with ${response.status}`);
+        }
+        result = 'bad_response';
+        const answer = readAnswer(await response.json());
+        result = 'ok';
+        return answer;
+      } catch (error) {
+        if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) result = 'timeout';
+        throw error;
+      } finally {
+        onRequest?.({ model: candidate, result, ms: Math.max(0, now() - startedAt) });
+      }
     };
     if (!fallbackModel) return ask(model, timeoutMs);
     const deadline = now() + timeoutMs;

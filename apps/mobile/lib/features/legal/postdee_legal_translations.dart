@@ -101,7 +101,7 @@ Thay đổi
 
 Liên hệ: postdee.support@gmail.com
 
-Bản đầy đủ bằng tiếng Anh: https://postdee.link/privacy/en (có hiệu lực từ ngày 8 tháng 12 năm 2026)''';
+Bản đầy đủ bằng tiếng Anh: https://postdee.link/privacy/en (có hiệu lực từ ngày 9 tháng 12 năm 2026)''';
 
 const _privacyFilipino =
     '''Ipinapaliwanag ng maikling patakarang ito kung anong impormasyon ang ginagamit ng PostDee, bakit ito ginagamit, at sino ang tumatanggap nito kapag pumipili ka ng video, gumagawa ng caption gamit ang AI, nagkokonekta ng social account, nagpo-post o nagse-schedule, kumokontak sa team, at namamahala ng plan mo.
@@ -171,7 +171,7 @@ Mga pagbabago
 
 Makipag-ugnayan: postdee.support@gmail.com
 
-Buong bersyon sa Ingles: https://postdee.link/privacy/en (may bisa mula 8 Disyembre 2026)''';
+Buong bersyon sa Ingles: https://postdee.link/privacy/en (may bisa mula 9 Disyembre 2026)''';
 
 const _termsVietnamese =
     '''Khi sử dụng PostDee, bạn đồng ý với các điều khoản dưới đây và chính sách quyền riêng tư. Nếu không đồng ý, vui lòng không sử dụng dịch vụ.
@@ -379,7 +379,7 @@ AIと外部事業者
 
 お問い合わせ：postdee.support@gmail.com
 
-ポリシー全文：https://postdee.link/privacy/en（2026年12月8日発効）''';
+ポリシー全文：https://postdee.link/privacy/en（2026年12月9日発効）''';
 
 const _termsJapanese =
     '''PostDeeを利用することにより、お客様は以下の規約およびプライバシーポリシーに同意するものとします。同意されない場合は、サービスを利用しないでください。
@@ -518,7 +518,7 @@ Cambios
 
 Contacto: postdee.support@gmail.com
 
-Política completa (en inglés): https://postdee.link/privacy/en (vigente desde el 8 de diciembre de 2026)''';
+Política completa (en inglés): https://postdee.link/privacy/en (vigente desde el 9 de diciembre de 2026)''';
 
 const _termsSpanish =
     '''Al usar PostDee, aceptas los siguientes términos y la política de privacidad. Si no estás de acuerdo, por favor no uses el servicio.
@@ -657,7 +657,7 @@ Alterações
 
 Contato: postdee.support@gmail.com
 
-Política completa (em inglês): https://postdee.link/privacy/en (em vigor desde 8 de dezembro de 2026)''';
+Política completa (em inglês): https://postdee.link/privacy/en (em vigor desde 9 de dezembro de 2026)''';
 
 const _termsPortuguese =
     '''Ao usar a PostDee, você concorda com os termos a seguir e com a política de privacidade. Se você não concorda, não use o serviço.

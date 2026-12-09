@@ -674,8 +674,8 @@ const portugueseAccountUiTranslations = <String, String>{
       'Tem algum problema ou dúvida? Pergunte aqui.',
   'PostDee team':
       'Equipe PostDee',
-  'AI helper':
-      'Assistente de IA',
+  'Dee · AI helper':
+      'Dee · Assistente de IA',
   'AI answer':
       'Resposta da IA',
   'Not sent · tap to retry':
@@ -684,8 +684,8 @@ const portugueseAccountUiTranslations = <String, String>{
       'Enviando…',
   'Remove this message':
       'Remover esta mensagem',
-  'AI helper is typing…':
-      'O assistente de IA está digitando…',
+  'Dee is typing…':
+      'Dee está digitando…',
   'Talk to the team':
       'Falar com a equipe',
   'Chat with the team is part of the paid plans':
@@ -704,12 +704,12 @@ const portugueseAccountUiTranslations = <String, String>{
       'Digite uma mensagem',
   'Send message':
       'Enviar mensagem',
-  'The team has been told and will reply here. Meanwhile you can keep asking the AI helper.':
-      'A equipe foi avisada e vai responder aqui. Enquanto isso, você pode continuar perguntando ao assistente de IA.',
+  'The team has been told and will reply here. Meanwhile you can keep asking Dee.':
+      'A equipe foi avisada e vai responder aqui. Enquanto isso, você pode continuar conversando com Dee.',
   'The PostDee team replies here and notifies you. Never send passwords, OTP codes or card details.':
       'A equipe PostDee responde aqui e avisa você. Nunca envie senhas, códigos OTP ou dados de cartão.',
-  'The AI helper answers right away (AI can be wrong). Tap "Talk to the team" for a person. Never send passwords, OTP codes or card details.':
-      'O assistente de IA responde na hora (a IA pode errar). Toque em "Falar com a equipe" para falar com uma pessoa. Nunca envie senhas, códigos OTP ou dados de cartão.',
+  'Dee, the AI helper, answers right away (AI can be wrong). Tap "Talk to the team" for a person. Never send passwords, OTP codes or card details.':
+      'Dee, o assistente de IA, responde na hora (a IA pode errar). Toque em "Falar com a equipe" para falar com uma pessoa. Nunca envie senhas, códigos OTP ou dados de cartão.',
   'Store info':
       'Informações da loja',
   'Customize':

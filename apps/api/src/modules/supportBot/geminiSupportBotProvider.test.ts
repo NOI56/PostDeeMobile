@@ -59,7 +59,7 @@ describe('Gemini support bot provider', () => {
     }
   });
 
-  it('throws when every model fails, so Dot hands the chat to the team', async () => {
+  it('throws when every model fails, so the helper hands the chat to the team', async () => {
     const fetchImpl = vi.fn(async () => new Response('{}', { status: 500 }));
     const provider = createGeminiSupportBotProvider({ apiKey: 'gemini-test', model: 'gemini-3.5-flash-lite',
       fallbackModel: 'gemini-3.1-flash-lite', fetchImpl: fetchImpl as unknown as typeof fetch });
@@ -69,6 +69,28 @@ describe('Gemini support bot provider', () => {
       fetchImpl: fetchImpl as unknown as typeof fetch });
     await expect(single.answer({ conversation, context })).rejects.toThrow();
     expect(fetchImpl).toHaveBeenCalledTimes(3);
+  });
+
+  it('reports every request with its model, result and time for the trace log', async () => {
+    const cases: [() => Promise<Response>, string][] = [
+      [async () => new Response('{}', { status: 503 }), 'http_503'],
+      [async () => geminiReply('not json'), 'bad_response'],
+      [async () => { throw new TypeError('fetch failed'); }, 'network_error'],
+      [async () => { throw new DOMException('The operation timed out.', 'TimeoutError'); }, 'timeout']
+    ];
+    for (const [fail, result] of cases) {
+      const fetchImpl = vi.fn(async (..._args: Call) => fetchImpl.mock.calls.length === 1
+        ? fail() : geminiReply(JSON.stringify({ reply: 'ได้ค่ะ', handoff: false })));
+      let clock = 1_000;
+      const provider = createGeminiSupportBotProvider({ apiKey: 'gemini-test', model: 'gemini-3.5-flash-lite',
+        fallbackModel: 'gemini-3.1-flash-lite', fetchImpl: fetchImpl as unknown as typeof fetch, now: () => (clock += 100) });
+      const onRequest = vi.fn();
+      expect(await provider.answer({ conversation, context, onRequest })).toEqual({ reply: 'ได้ค่ะ', handoff: false });
+      expect(onRequest.mock.calls.map(([request]) => request)).toEqual([
+        { model: 'gemini-3.5-flash-lite', result, ms: 100 },
+        { model: 'gemini-3.1-flash-lite', result: 'ok', ms: 100 }
+      ]);
+    }
   });
 
   it('skips the backup when too little of the reply time is left', async () => {

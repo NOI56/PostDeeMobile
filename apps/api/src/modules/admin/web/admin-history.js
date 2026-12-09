@@ -77,7 +77,7 @@
   function kindLabel(row) {
     const kind = str(row.kind);
     if (kind === 'SUPPORT_BOT_SWITCH') { const enabled = obj(row.detail).enabled;
-      return enabled === true ? 'เปิด Dot ผู้ช่วย AI' : enabled === false ? 'ปิด Dot ผู้ช่วย AI' : 'เปลี่ยนการตั้งค่า Dot ผู้ช่วย AI'; }
+      return enabled === true ? 'เปิดน้องดี ผู้ช่วย AI' : enabled === false ? 'ปิดน้องดี ผู้ช่วย AI' : 'เปลี่ยนการตั้งค่า น้องดี ผู้ช่วย AI'; }
     return KIND_LABELS[kind] ?? (kind || '—');
   }
 

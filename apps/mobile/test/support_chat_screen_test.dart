@@ -371,9 +371,9 @@ void main() {
     await tester.pumpWidget(_app(chat));
     await tester.pumpAndSettle();
 
-    expect(find.text('ผู้ช่วย AI'), findsOneWidget);
+    expect(find.text('น้องดี · ผู้ช่วย AI'), findsOneWidget);
     expect(find.text('ตอบโดย AI · 14:01'), findsOneWidget);
-    expect(find.textContaining('ผู้ช่วย AI ตอบทันที'), findsOneWidget);
+    expect(find.textContaining('น้องดี ผู้ช่วย AI ตอบทันที'), findsOneWidget);
     expect(find.byKey(const ValueKey('support-bot-typing')), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('support-chat-handoff')));
@@ -382,8 +382,8 @@ void main() {
     expect(find.byKey(const ValueKey('support-chat-handoff')), findsNothing);
     expect(find.byKey(const ValueKey('support-chat-handed-off')), findsOneWidget);
     // Dot stays available while the chat waits for the team.
-    expect(find.textContaining('ผู้ช่วย AI ตอบทันที'), findsOneWidget);
-    expect(find.textContaining('ระหว่างนี้ถามผู้ช่วย AI ต่อได้'), findsOneWidget);
+    expect(find.textContaining('น้องดี ผู้ช่วย AI ตอบทันที'), findsOneWidget);
+    expect(find.textContaining('ระหว่างนี้ถามน้องดีต่อได้'), findsOneWidget);
   });
 
   testWidgets('shows Dot typing until its reply arrives by polling',
@@ -414,8 +414,8 @@ void main() {
       ..message('BOT', 'คำตอบเก่าจาก Dot');
     await tester.pumpWidget(_app(chat));
     await tester.pumpAndSettle();
-    expect(find.text('ผู้ช่วย AI'), findsOneWidget);
+    expect(find.text('น้องดี · ผู้ช่วย AI'), findsOneWidget);
     expect(find.byKey(const ValueKey('support-chat-handoff')), findsNothing);
-    expect(find.textContaining('ผู้ช่วย AI ตอบทันที'), findsNothing);
+    expect(find.textContaining('น้องดี ผู้ช่วย AI ตอบทันที'), findsNothing);
   });
 }

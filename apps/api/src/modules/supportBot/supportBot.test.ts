@@ -3,7 +3,7 @@ import type { AuthUser } from '../auth/authTypes.js';
 import { createMemorySupportChatStore } from '../supportChat/supportChat.js';
 import {
   botHandoffMessage, botLimitMessage, cacheSupportBotSettings, createMemorySupportBotSettingsStore, createSupportBot,
-  createSupportBotScheduler, maxBotRepliesPerDay, normalizeBotAnswer
+  createSupportBotScheduler, logSupportBotTrace, maxBotRepliesPerDay, normalizeBotAnswer, type SupportBotTrace
 } from './supportBot.js';
 import { scrubSupportText, supportBotFaq, supportBotSystemPrompt, type SupportBotContext } from './supportBotKnowledge.js';
 import { createOpenAiSupportBotProvider, type SupportBotProvider } from './supportBotProvider.js';
@@ -15,6 +15,7 @@ const context: SupportBotContext = { plan: 'STARTER', incidents: [{ title: 'TikT
   recentPosts: [] };
 const setup = async ({ enabled = true, answer = vi.fn<SupportBotProvider['answer']>(async () => ({ reply: 'ตอนนี้ TikTok ส่งช้าค่ะ', handoff: false })) }:
   { enabled?: boolean; answer?: Mock<SupportBotProvider['answer']> } = {}) => {
+  const trace = vi.fn<(event: SupportBotTrace) => void>();
   let second = 0;
   const now = () => new Date(Date.UTC(2026, 9, 28, 3, 0, second++));
   const store = createMemorySupportChatStore({ now });
@@ -22,8 +23,8 @@ const setup = async ({ enabled = true, answer = vi.fn<SupportBotProvider['answer
   if (enabled) await settings.set({ enabled: true, actorId: 'owner' });
   const provider: SupportBotProvider = { kind: 'mock', answer };
   let next = 100;
-  const bot = createSupportBot({ store, settings, provider, now, loadContext: async () => context, newId: () => id(next++) });
-  return { store, settings, bot, answer };
+  const bot = createSupportBot({ store, settings, provider, now, loadContext: async () => context, newId: () => id(next++), trace });
+  return { store, settings, bot, answer, trace };
 };
 
 describe('Dot data protection', () => {
@@ -77,8 +78,11 @@ describe('Dot data protection', () => {
     expect(prompt).toContain('friendly, experienced member of the PostDee team');
     expect(prompt).toContain('No headings, bold text, bullet lists or emoji');
     expect(prompt).toContain('Never say or suggest that you are a person');
-    expect(prompt).toContain("Dot, PostDee's AI helper, and offer to pass the chat to the team");
-    expect(faq).toContain('support chat (Dot and the team) is part of Starter, Pro and Business');
+    expect(prompt).toContain("น้องดี (Dee in other languages), PostDee's AI helper, and offer to pass the chat to the team");
+    expect(prompt).toContain('Your name is น้องดี when you write in Thai and Dee in every other language.');
+    expect(prompt).toContain('Older messages in this chat may call you Dot, your earlier name.');
+    expect(prompt).not.toMatch(/You are Dot\b/);
+    expect(faq).toContain('support chat (the AI helper and the team) is part of Starter, Pro and Business');
     expect(faq).toContain('free members contact the team by email at postdee.support@gmail.com');
     expect(prompt).not.toMatch(/sentry/i);
   });
@@ -102,7 +106,7 @@ describe('Dot replies', () => {
     await store.postFromMember({ userId: 'member', id: id(1), body: 'Please help with this latest question' });
     await bot.respond(member);
     const reply = (await store.readThread('member'))!.messages.find(message => message.sender === 'BOT')!;
-    expect(reply.body).toContain('Dot cannot answer this right now.');
+    expect(reply.body).toContain('Dee cannot answer this right now.');
     expect(reply.body).not.toMatch(/[\u0E00-\u0E7F]/);
   });
 
@@ -120,7 +124,7 @@ describe('Dot replies', () => {
         expect(reply.sender).toBe('BOT');
         expect(/[\u0E00-\u0E7F]/.test(reply.body)).toBe(thai);
         expect(reply.body).toBe(thai ? botHandoffMessage
-          : 'Dot cannot answer this right now. Your request has been sent to the PostDee team. '
+          : 'Dee cannot answer this right now. Your request has been sent to the PostDee team. '
             + 'The team will reply in this chat as soon as possible, and you will be notified.');
         expect((await store.readThread('member'))!.thread.teamRequested).toBe(true);
       });
@@ -137,7 +141,7 @@ describe('Dot replies', () => {
     await bot.respond(member);
     expect(answer).toHaveBeenCalledTimes(maxBotRepliesPerDay);
     expect((await store.readThread('member'))!.messages.at(-1)!.body).toBe(
-      'Dot has reached today’s reply limit. Your request has been sent to the PostDee team. '
+      'Dee has reached today’s reply limit. Your request has been sent to the PostDee team. '
         + 'The team will reply in this chat as soon as possible, and you will be notified.');
     expect((await store.readThread('member'))!.thread.teamRequested).toBe(true);
   });
@@ -158,7 +162,7 @@ describe('Dot replies', () => {
       { sender: 'MEMBER', body: '[The member sent a picture. Only the PostDee team can see pictures.]' }
     ]);
     // The fixed notice follows the newest written message, not the picture.
-    expect((await store.readThread('member'))!.messages.at(-1)!.body).toContain('Dot cannot answer this right now.');
+    expect((await store.readThread('member'))!.messages.at(-1)!.body).toContain('Dee cannot answer this right now.');
   });
 
   it('stays silent while the global switch is off', async () => {
@@ -173,7 +177,7 @@ describe('Dot replies', () => {
     await store.postFromMember({ userId: 'member', id: id(1), body: 'โพสต์ไม่ขึ้น โทร 0812345678 ได้' });
     await bot.respond(member);
     expect(answer).toHaveBeenCalledWith({ context: { ...context, teamAlreadyNotified: false },
-      conversation: [{ sender: 'MEMBER', body: 'โพสต์ไม่ขึ้น โทร [เบอร์โทร] ได้' }] });
+      conversation: [{ sender: 'MEMBER', body: 'โพสต์ไม่ขึ้น โทร [เบอร์โทร] ได้' }], onRequest: expect.any(Function) });
     const read = (await store.readThread('member'))!;
     expect(read.messages.map(m => [m.sender, m.body])).toEqual([['MEMBER', 'โพสต์ไม่ขึ้น โทร 0812345678 ได้'], ['BOT', 'ตอนนี้ TikTok ส่งช้าค่ะ']]);
     expect(read.thread).toMatchObject({ status: 'WAITING_MEMBER', lastSender: 'BOT', botEnabled: true, teamRequested: false });
@@ -289,6 +293,91 @@ describe('OpenAI support bot provider', () => {
       const provider = createOpenAiSupportBotProvider({ apiKey: 'sk-test', model: 'gpt-4o-mini',
         fetchImpl: (async () => response) as unknown as typeof fetch });
       await expect(provider.answer({ conversation, context })).rejects.toThrow();
+    }
+  });
+});
+
+describe('Support bot trace', () => {
+  it('names the helper น้องดี in Thai notices and Dee in English ones', () => {
+    expect(botHandoffMessage).toContain('น้องดี');
+    expect(botLimitMessage).toContain('น้องดี');
+    expect(`${botHandoffMessage}${botLimitMessage}`).not.toContain('Dot');
+  });
+
+  it('logs one line per answer with the outcome, size and model requests, but no member data', async () => {
+    const answer = vi.fn<SupportBotProvider['answer']>(async ({ onRequest }) => {
+      onRequest?.({ model: 'main-model', result: 'http_503', ms: 40 });
+      onRequest?.({ model: 'backup-model', result: 'ok', ms: 900 });
+      return { reply: 'ตอนนี้ TikTok ส่งช้าค่ะ', handoff: false };
+    });
+    const { store, bot, trace } = await setup({ answer });
+    await store.postFromMember({ userId: 'member', id: id(1), body: 'โพสต์ไม่ขึ้น โทร 0812345678 ได้' });
+    await bot.respond(member);
+    expect(trace).toHaveBeenCalledTimes(1);
+    const event = trace.mock.calls[0]![0];
+    expect(event).toEqual({ provider: 'mock', outcome: 'answered', language: 'th', handoff: false,
+      replyChars: 'ตอนนี้ TikTok ส่งช้าค่ะ'.length, totalMs: expect.any(Number), stored: true,
+      requests: [{ model: 'main-model', result: 'http_503', ms: 40 }, { model: 'backup-model', result: 'ok', ms: 900 }] });
+    const line = JSON.stringify(event);
+    for (const secret of ['member', 'โพสต์ไม่ขึ้น', '0812345678', 'ส่งช้าค่ะ']) expect(line).not.toContain(secret);
+  });
+
+  it('tells a model handoff, a blank reply, a failure and the daily limit apart', async () => {
+    const handed = await setup({ answer: vi.fn<SupportBotProvider['answer']>(async () => ({ reply: 'ขอส่งต่อค่ะ', handoff: true })) });
+    await handed.store.postFromMember({ userId: 'member', id: id(1), body: 'ขอคืนเงิน' });
+    await handed.bot.respond(member);
+    expect(handed.trace.mock.calls[0]![0]).toMatchObject({ outcome: 'handed_off', handoff: true });
+
+    const blank = await setup({ answer: vi.fn<SupportBotProvider['answer']>(async () => ({ reply: ' \u0007 ', handoff: false })) });
+    await blank.store.postFromMember({ userId: 'member', id: id(1), body: 'Hello' });
+    await blank.bot.respond(member);
+    expect(blank.trace.mock.calls[0]![0]).toMatchObject({ outcome: 'empty_reply', language: 'en', handoff: true });
+
+    const failing = await setup({ answer: vi.fn<SupportBotProvider['answer']>(async () => { throw new Error('down'); }) });
+    await failing.store.postFromMember({ userId: 'member', id: id(1), body: 'ช่วยด้วย' });
+    await failing.bot.respond(member);
+    expect(failing.trace.mock.calls[0]![0]).toMatchObject({ outcome: 'failed', handoff: true, stored: true,
+      replyChars: botHandoffMessage.length });
+
+    const capped = await setup();
+    for (let n = 0; n <= maxBotRepliesPerDay; n += 1) {
+      await capped.store.postFromMember({ userId: 'member', id: id(n * 2 + 1), body: `คำถาม ${n}` });
+      await capped.bot.respond(member);
+    }
+    expect(capped.trace.mock.calls.at(-1)![0]).toMatchObject({ outcome: 'daily_limit', requests: [] });
+    expect(capped.trace).toHaveBeenCalledTimes(maxBotRepliesPerDay + 1);
+  });
+
+  it('logs stored false when the member wrote again before the answer was saved', async () => {
+    let store!: Awaited<ReturnType<typeof setup>>['store'];
+    const answer = vi.fn<SupportBotProvider['answer']>(async () => {
+      await store.postFromMember({ userId: 'member', id: id(2), body: 'อีกคำถาม' });
+      return { reply: 'คำตอบเก่า', handoff: false };
+    });
+    const ready = await setup({ answer });
+    store = ready.store;
+    await store.postFromMember({ userId: 'member', id: id(1), body: 'คำถามแรก' });
+    await ready.bot.respond(member);
+    expect(ready.trace.mock.calls[0]![0]).toMatchObject({ outcome: 'answered', stored: false });
+  });
+
+  it('writes nothing while the switch is off', async () => {
+    const { store, bot, trace } = await setup({ enabled: false });
+    await store.postFromMember({ userId: 'member', id: id(1), body: 'โพสต์ไม่ขึ้น' });
+    await bot.respond(member);
+    expect(trace).not.toHaveBeenCalled();
+  });
+
+  it('prints the trace as one JSON line on stdout', () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    try {
+      logSupportBotTrace({ provider: 'gemini', outcome: 'answered', language: 'th', handoff: false, replyChars: 12,
+        totalMs: 950, stored: true, requests: [{ model: 'gemini-3.5-flash-lite', result: 'ok', ms: 940 }] });
+      expect(info).toHaveBeenCalledWith('Support bot trace', JSON.stringify({ provider: 'gemini', outcome: 'answered',
+        language: 'th', handoff: false, replyChars: 12, totalMs: 950, stored: true,
+        requests: [{ model: 'gemini-3.5-flash-lite', result: 'ok', ms: 940 }] }));
+    } finally {
+      info.mockRestore();
     }
   });
 });

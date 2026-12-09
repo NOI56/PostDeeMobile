@@ -14,6 +14,17 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Support helper named น้องดี / Dee (2026-12-09, local candidate)
+
+- The AI helper in the support chat is called น้องดี in Thai and Dee in the
+  other app languages: the sender label "น้องดี · ผู้ช่วย AI", the typing line,
+  the chat intro and the "keep asking" line, in all seven languages. Every
+  reply still carries "ตอบโดย AI".
+- Its answers, fixed notices and the admin console use the same name, and each
+  answer writes one `Support bot trace` log line (see `API.md`).
+- Privacy Policy 1.2 (effective 9 December 2026) names the helper; the in-app
+  policy summaries show the new effective date.
+
 ## Support chat for paid plans and Dot on Gemini (2026-12-09, local candidate)
 
 Branch `claude/dot-gemini`. The owner wants chats answered by AI in a human

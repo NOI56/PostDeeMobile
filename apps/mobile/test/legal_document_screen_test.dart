@@ -336,9 +336,9 @@ void main() {
       expect(english.toLowerCase(), isNot(contains('unlimited')));
       expect(english, isNot(contains('up to 10 in total')));
       expect(english, contains('(effective 9 December 2026)'));
-      // The Privacy Policy stays version 1.1.
+      // The Privacy Policy is version 1.2 (helper renamed), effective the same day.
       expect(PostDeeLegalDocuments.privacyPolicy.body,
-          contains('(มีผลตั้งแต่ 8 ธันวาคม 2026)'));
+          contains('(มีผลตั้งแต่ 9 ธันวาคม 2026)'));
       for (final (code, unlimited, date) in [
         ('vi', 'không giới hạn', 'ngày 9 tháng 12 năm 2026'),
         ('tl', 'walang limitasyon', '9 Disyembre 2026'),

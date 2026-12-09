@@ -87,7 +87,7 @@ class PostDeeLegalDocuments {
         'การเปลี่ยนแปลง\n'
         '- เราอาจแก้ไขนโยบายนี้เมื่อฟีเจอร์ ผู้ให้บริการ หรือกฎหมายเปลี่ยน และจะแจ้งตามสมควรเมื่อมีการเปลี่ยนแปลงสาระสำคัญ\n\n'
         'ติดต่อ: postdee.support@gmail.com\n\n'
-        'ฉบับเต็ม: https://postdee.link/privacy (มีผลตั้งแต่ 9 ธันวาคม 2026)',
+        'ฉบับเต็ม: https://postdee.link/privacy (มีผลตั้งแต่ 10 ธันวาคม 2026)',
     englishTitle: 'Privacy policy',
     englishBody:
         'This short policy explains what information PostDee uses, why, and who receives it when you choose videos, write captions with AI, connect social accounts, publish or schedule posts, contact the team and manage your plan.\n\n'
@@ -146,7 +146,7 @@ class PostDeeLegalDocuments {
         'Changes\n'
         '- We may update this policy when features, providers or the law change, and we will give reasonable notice of material changes.\n\n'
         'Contact: postdee.support@gmail.com\n\n'
-        'Full policy: https://postdee.link/privacy/en (effective 9 December 2026)',
+        'Full policy: https://postdee.link/privacy/en (effective 10 December 2026)',
   );
 
   static const termsOfService = LegalDocument(
@@ -207,7 +207,7 @@ class PostDeeLegalDocuments {
         'การเปลี่ยนแปลง\n'
         '- เราอาจปรับปรุงบริการและข้อกำหนดเมื่อบริการ ผู้ให้บริการ หรือกฎหมายเปลี่ยน และจะแจ้งการเปลี่ยนแปลงสาระสำคัญล่วงหน้าตามสมควรเมื่อกฎหมายกำหนด\n\n'
         'ติดต่อ: postdee.support@gmail.com\n\n'
-        'ฉบับเต็ม: https://postdee.link/terms (มีผลตั้งแต่ 9 ธันวาคม 2026)',
+        'ฉบับเต็ม: https://postdee.link/terms (มีผลตั้งแต่ 10 ธันวาคม 2026)',
     englishTitle: 'Terms of service',
     englishBody: 'By using PostDee, you agree to the following terms and the privacy policy. If you do not agree, please do not use the service.\n\n'
         'Who may use PostDee\n'
@@ -264,7 +264,7 @@ class PostDeeLegalDocuments {
         'Changes\n'
         '- We may improve the service and update these terms when the service, providers or the law change. For material changes, we will give reasonable advance notice where the law requires it.\n\n'
         'Contact: postdee.support@gmail.com\n\n'
-        'Full terms: https://postdee.link/terms/en (effective 9 December 2026)',
+        'Full terms: https://postdee.link/terms/en (effective 10 December 2026)',
   );
 }
 

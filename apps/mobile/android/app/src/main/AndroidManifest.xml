@@ -1,9 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <!-- PostDee shows no ads. Firebase Analytics merges in the advertising ID
-         permissions; removing them keeps the Google Play "Advertising ID"
-         declaration truthful ("does not use"). -->
-    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove"/>
+    <!-- PostDee shows no ads in the app. The advertising ID permission
+         (com.google.android.gms.permission.AD_ID) stays because the TikTok
+         App Events SDK reads the ID to tell which of PostDee's TikTok ads led
+         to an install (TikTokAdMeasurement.kt); the Google Play "Advertising
+         ID" declaration says so. The Privacy Sandbox permissions below are
+         not needed by anything, and Firebase Analytics still never reads the
+         ID (google_analytics_adid_collection_enabled below). -->
     <uses-permission android:name="android.permission.ACCESS_ADSERVICES_AD_ID" tools:node="remove"/>
     <uses-permission android:name="android.permission.ACCESS_ADSERVICES_ATTRIBUTION" tools:node="remove"/>
     <application

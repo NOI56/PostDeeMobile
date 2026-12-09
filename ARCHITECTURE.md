@@ -63,7 +63,21 @@ flowchart LR
   Scheduler --> DB
   Mobile -.->|"opt-in Dart errors only"| Sentry["Sentry (errors only)"]
   API -.->|"opt-in errors only"| Sentry
+  Mobile -.->|"Android store builds with TIKTOK_APP_ID, after sign-in + 18+"| TikTokAds["TikTok App Events (ad measurement)"]
 ```
+
+TikTok ad measurement (2026-12-10) runs only in Android store builds whose
+`production.local.json` sets `TIKTOK_APP_ID`; empty keeps it off, and Staging,
+iOS and the website never run it. `lib/core/monitoring/postdee_ad_measurement.dart`
+starts TikTok's App Events SDK (`TikTokAdMeasurement.kt`, from JitPack, group
+limited to `com.github.tiktok`) once per app run after a signed-in member passes
+the 18+ confirmation (`AgeConfirmationGate.onAdultMember`). The SDK logs install,
+launch and second-day retention itself; the app adds `Registration` when a new
+account confirms its age and `Purchase` (store price, currency, product id) after
+a Google Play purchase. It never calls `identify()`, and automatic purchase and
+screen/tap tracking and SDK metrics are requested off. The manifest keeps
+`com.google.android.gms.permission.AD_ID` for it, while Firebase Analytics still
+does not read the advertising ID. No ads are shown inside the app.
 
 `render.yaml` selects `PUBLISH_QUEUE=memory` and `numInstances: 1`.
 `server.ts` starts the scheduler attached by `app.ts`; there is no separate

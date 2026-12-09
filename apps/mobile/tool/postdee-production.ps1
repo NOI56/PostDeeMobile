@@ -139,6 +139,17 @@ if ($Command -in @('build-apk', 'build-appbundle')) {
   }
 }
 
+# TikTok ad measurement stays off while TIKTOK_APP_ID is missing or empty.
+# A typo would quietly keep it off, so anything else must be the digits of
+# the TikTok App ID from TikTok Ads Manager (several are comma separated).
+if ($merged.Contains('TIKTOK_APP_ID')) {
+  $tiktokAppId = ([string]$merged['TIKTOK_APP_ID']).Trim()
+  if ($tiktokAppId -ne '' -and $tiktokAppId -notmatch '^\d{1,32}(,\d{1,32}){0,4}$') {
+    throw 'TIKTOK_APP_ID must be the TikTok App ID from TikTok Ads Manager (digits only), or empty to keep TikTok ad measurement off.'
+  }
+  $merged['TIKTOK_APP_ID'] = $tiktokAppId
+}
+
 if ($merged['ENABLE_REVENUECAT_BILLING'] -eq $true) {
   $revenueCatKeyNames = @(
     'REVENUECAT_API_KEY',

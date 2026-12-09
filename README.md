@@ -1071,6 +1071,12 @@ Current mobile pieces:
   live and is at least 18, with no date of birth. It is remembered per account
   on the device and recorded through `/account/age-confirmation`; choosing "not
   old enough" signs the member out. The API gates nothing else on it.
+- TikTok ad measurement for Android store builds (2026-12-10): TikTok's App
+  Events SDK tells TikTok Ads Manager which of PostDee's TikTok ads led to an
+  install, a sign-up or a purchase. It is off until `production.local.json`
+  sets `TIKTOK_APP_ID`, never runs in Staging, iOS or the website, and starts
+  only after a signed-in member passes the age confirmation. The app shows no
+  ads. See `ARCHITECTURE.md`, "System Overview".
 - Home dashboard with a compact current-plan row, an owner-local saved-draft or
   new-post action, supported-channel connection summary, the earliest future
   queued post, recent posts and the server-confirmed store-link state. Load

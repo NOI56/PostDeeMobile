@@ -27,15 +27,22 @@ void main() {
     }
   });
 
-  // PostDee shows no ads. Firebase Analytics adds the advertising ID
-  // permissions on its own, and Google Play then requires an Advertising ID
-  // declaration that would say the app uses it. Remove them and stop the SDK
-  // from reading the ID, so the Play Console answer "does not use" is true.
-  test('Android removes the advertising ID permissions and collection', () {
+  // PostDee shows no ads in the app. The TikTok App Events SDK needs the
+  // advertising ID permission to tell which of PostDee's TikTok ads led to an
+  // install, so it stays (the Play Console declaration says so). The Privacy
+  // Sandbox permissions are not needed by anything, and Firebase Analytics
+  // must still never read the ID.
+  test('Android keeps only the advertising ID permission ad measurement needs',
+      () {
     expect(manifest,
         contains('xmlns:tools="http://schemas.android.com/tools"'));
+    expect(
+      manifest,
+      isNot(contains('<uses-permission android:name='
+          '"com.google.android.gms.permission.AD_ID" tools:node="remove"/>')),
+      reason: 'TikTok ad measurement reads the advertising ID',
+    );
     for (final permission in [
-      'com.google.android.gms.permission.AD_ID',
       'android.permission.ACCESS_ADSERVICES_AD_ID',
       'android.permission.ACCESS_ADSERVICES_ATTRIBUTION',
     ]) {
@@ -51,6 +58,24 @@ void main() {
               r'android:value="false"')
           .hasMatch(manifest),
       isTrue,
+    );
+  });
+
+  // JitPack builds artifacts from GitHub repositories, so Gradle may fetch
+  // only TikTok's App Events SDK from it, at one pinned version.
+  test('Android fetches only the pinned TikTok SDK from JitPack', () {
+    final rootBuild = File('android/build.gradle.kts').readAsStringSync();
+    expect(rootBuild, contains('url = uri("https://jitpack.io")'));
+    expect(
+      rootBuild,
+      contains('content { includeGroup("com.github.tiktok") }'),
+    );
+    expect('jitpack'.allMatches(rootBuild), hasLength(1));
+    final appBuild = File('android/app/build.gradle.kts').readAsStringSync();
+    expect(
+      appBuild,
+      contains(
+          'implementation("com.github.tiktok:tiktok-business-android-sdk:1.7.1")'),
     );
   });
 

@@ -3787,7 +3787,7 @@ groups since 2026-12-01). PostProxy treats connecting and disconnecting, or
 deleting and recreating groups, only to avoid charges as pricing abuse, so
 these rules delete groups that are no longer needed and nothing else. It runs only with
 `SOCIAL_PUBLISHER=postproxy` and `SOCIAL_GROUP_CLEANUP=dry_run` or `on`
-(default `off`). The only response change is the additive `cleanupWarnings`
+(default `off`; Production runs `on` since 2026-12-10, Staging `dry_run`). The only response change is the additive `cleanupWarnings`
 on the `GET /social-connections` family (below), sent only with `on`.
 
 | Rule | Condition | Deleted |

@@ -126,6 +126,12 @@ dependencies {
     // that needs no core library desugaring (18.8.0 requires it) and no
     // bundled network library or Kotlin 2.4 standard library (18.9.x).
     implementation("com.google.android.recaptcha:recaptcha:18.7.1")
+    // TikTok App Events SDK: tells TikTok which of PostDee's ads led to an
+    // install, a sign-up or a purchase (TikTokAdMeasurement.kt). Off unless a
+    // store build sets TIKTOK_APP_ID. The SDK reads the Play install referrer
+    // only when the app ships the library, so it is added here.
+    implementation("com.github.tiktok:tiktok-business-android-sdk:1.7.1")
+    implementation("com.android.installreferrer:installreferrer:2.2")
     testImplementation("junit:junit:4.13.2")
     // The instrumentation runner and ActivityTestRule used by
     // src/androidTest come with the integration_test plugin.

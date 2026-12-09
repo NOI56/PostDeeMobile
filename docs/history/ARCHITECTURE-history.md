@@ -21,6 +21,28 @@ Dated delivery records that used to sit at the top of the root
 - Post allowance: `MonthlyPostUnitReturn` (returned units counted in the month they were returned) and `Post.freeWelcome` (welcome-grant posts outside a paid month's count).
 - Mobile composer: an AI caption result is stored with a single-post draft (optional manifest key `aiCaptionResult`, manifest version unchanged), background autosave also covers an open clip-set caption composer, and opening another draft over unsaved changes asks first.
 
+## TikTok ad measurement in Android store builds (2026-12-10, local candidate)
+
+- Owner decision: run TikTok App Install ads, so TikTok must see installs,
+  sign-ups and purchases. `apps/mobile/android/.../TikTokAdMeasurement.kt`
+  wraps TikTok's App Events SDK 1.7.1 (JitPack, repository limited to
+  `com.github.tiktok`) plus the Play Install Referrer library;
+  `lib/core/monitoring/postdee_ad_measurement.dart` decides when it runs.
+- Off unless an Android store build sets `TIKTOK_APP_ID`
+  (`production.local.json`, checked by `tool/postdee-production.ps1`);
+  Staging, iOS and the website never run it. It starts after a signed-in
+  member passes the 18+ confirmation (`AgeConfirmationGate.onAdultMember`),
+  adds `Registration` for a new account and `Purchase` after a Google Play
+  purchase (`store_purchase_ad_measurement.dart`), never calls `identify()`,
+  and asks the SDK to leave automatic purchase and screen/tap tracking and its
+  own metrics off.
+- The manifest keeps `com.google.android.gms.permission.AD_ID` (removed on
+  2026-11-24); the Privacy Sandbox permissions stay removed and Firebase
+  Analytics still does not read the ID. Privacy Policy 1.4 describes it.
+- No API change and no migration. Play's Advertising ID and Data safety
+  answers must change before the first bundle built from this change is sent
+  for review.
+
 ## Schedule-ahead days 10 / 15 / 30 (2026-12-09, local candidate)
 
 - The plan table `maxScheduleAheadDaysByPlan` now allows Starter 10 days, Pro

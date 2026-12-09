@@ -74,6 +74,7 @@ Ai nhận dữ liệu của bạn
 - Nhà cung cấp máy chủ và cơ sở dữ liệu tại Singapore, cùng nhà cung cấp lưu trữ tệp đám mây cho video đã tải lên. Các nhà cung cấp khác có thể xử lý dữ liệu tại những quốc gia khác và lưu giữ theo điều khoản riêng. Bạn có thể yêu cầu danh sách nhà cung cấp hiện tại qua postdee.support@gmail.com.
 - Nhà cung cấp kết nối mạng xã hội bên ngoài nhận video, chú thích, ảnh bìa, thời gian đăng và cài đặt từng nền tảng để gửi đến tài khoản TikTok, YouTube, Instagram, Facebook hoặc Threads bạn chọn.
 - Nhà cung cấp quản lý thành viên và giao dịch mua, App Store và Google Play để xử lý giao dịch mua và khôi phục quyền lợi.
+- Trên Android, sau khi bạn đăng nhập và xác nhận độ tuổi, ứng dụng có thể gửi các sự kiện ứng dụng (cài đặt, mở ứng dụng, đăng ký và giao dịch mua kèm sản phẩm và giá) cùng mã nhận dạng quảng cáo của thiết bị đến TikTok để đo lường quảng cáo của PostDee. TikTok sử dụng dữ liệu này theo điều khoản riêng. Tên, địa chỉ email, số điện thoại, video và chú thích của bạn không được gửi. Bạn có thể xóa mã nhận dạng quảng cáo trong phần cài đặt Android.
 - Chúng tôi không bán thông tin cá nhân cho bên thứ ba, nhưng có thể tiết lộ dữ liệu khi cần tuân thủ pháp luật hoặc yêu cầu hợp pháp, ngăn thiệt hại hoặc thực thi điều khoản dịch vụ.
 
 Lưu giữ và xóa dữ liệu
@@ -101,7 +102,7 @@ Thay đổi
 
 Liên hệ: postdee.support@gmail.com
 
-Bản đầy đủ bằng tiếng Anh: https://postdee.link/privacy/en (có hiệu lực từ ngày 10 tháng 12 năm 2026)''';
+Bản đầy đủ bằng tiếng Anh: https://postdee.link/privacy/en (có hiệu lực từ ngày 11 tháng 12 năm 2026)''';
 
 const _privacyFilipino =
     '''Ipinapaliwanag ng maikling patakarang ito kung anong impormasyon ang ginagamit ng PostDee, bakit ito ginagamit, at sino ang tumatanggap nito kapag pumipili ka ng video, gumagawa ng caption gamit ang AI, nagkokonekta ng social account, nagpo-post o nagse-schedule, kumokontak sa team, at namamahala ng plan mo.
@@ -144,6 +145,7 @@ Sino ang tumatanggap ng data mo
 - Provider ng server at database sa Singapore, at provider ng cloud file storage para sa mga na-upload na video. Maaaring magproseso ng data sa ibang bansa ang ibang provider at magtago nito ayon sa sarili nilang mga tuntunin. Maaari mong hingin ang kasalukuyang listahan ng provider sa postdee.support@gmail.com.
 - Tumatanggap ang panlabas na social connection provider ng video, caption, cover, oras ng pag-post, at mga setting ng bawat platform para ipadala sa TikTok, YouTube, Instagram, Facebook, o Threads account na pinili mo.
 - Provider ng membership at pagbili, App Store, at Google Play para sa mga pagbili at pag-restore.
+- Sa Android, matapos kang mag-sign in at kumpirmahin ang edad mo, maaaring ipadala ng app sa TikTok ang mga event ng app (pag-install, pagbukas ng app, pag-sign up, at mga pagbili kasama ang produkto at presyo) at ang advertising ID ng device mo para sukatin ang mga ad ng PostDee. Ginagamit ito ng TikTok ayon sa sarili nitong mga tuntunin. Hindi ipinapadala ang pangalan, email address, numero ng telepono, mga video, at caption mo. Maaari mong burahin ang advertising ID sa mga setting ng Android.
 - Hindi kami nagbebenta ng personal na impormasyon sa mga third party, pero maaari kaming magbahagi ng data kapag kailangan para sumunod sa batas o legal na utos, maiwasan ang pinsala, o ipatupad ang mga tuntunin ng serbisyo.
 
 Pag-iingat at pagbura ng data
@@ -171,7 +173,7 @@ Mga pagbabago
 
 Makipag-ugnayan: postdee.support@gmail.com
 
-Buong bersyon sa Ingles: https://postdee.link/privacy/en (may bisa mula 10 Disyembre 2026)''';
+Buong bersyon sa Ingles: https://postdee.link/privacy/en (may bisa mula 11 Disyembre 2026)''';
 
 const _termsVietnamese =
     '''Khi sử dụng PostDee, bạn đồng ý với các điều khoản dưới đây và chính sách quyền riêng tư. Nếu không đồng ý, vui lòng không sử dụng dịch vụ.
@@ -352,6 +354,7 @@ AIと外部事業者
 - シンガポールのサーバーおよびデータベース事業者、ならびにアップロードされた動画のためのクラウドファイルストレージ事業者。その他の事業者は、他の国でデータを処理し、各事業者の規約に基づいてデータを保持する場合があります。現在の事業者の一覧は、postdee.support@gmail.comまでお問い合わせください。
 - 外部のSNS連携事業者は、お客様が選択したTikTok、YouTube、Instagram、Facebook、またはThreadsのアカウントに送信するために、動画、キャプション、カバー、投稿日時、プラットフォームごとの設定を受け取ります。
 - 購入と購入の復元のための、メンバーシップおよび購入の事業者、App Store、Google Play
+- Androidでは、ログインして年齢を確認した後、PostDeeの広告の効果を測定するために、アプリのイベント（インストール、アプリの起動、登録、商品と価格を含む購入）と端末の広告IDをTikTokに送信する場合があります。TikTokはこれらを自社の規約に基づいて利用します。お客様の氏名、メールアドレス、電話番号、動画、キャプションは送信されません。広告IDはAndroidの設定で削除できます。
 - 当社は個人情報を第三者に販売しませんが、法令や適法な命令に従うため、危害を防ぐため、または利用規約を執行するために必要な場合は、データを開示することがあります。
 
 データの保持と削除
@@ -379,7 +382,7 @@ AIと外部事業者
 
 お問い合わせ：postdee.support@gmail.com
 
-ポリシー全文：https://postdee.link/privacy/en（2026年12月10日発効）''';
+ポリシー全文：https://postdee.link/privacy/en（2026年12月11日発効）''';
 
 const _termsJapanese =
     '''PostDeeを利用することにより、お客様は以下の規約およびプライバシーポリシーに同意するものとします。同意されない場合は、サービスを利用しないでください。
@@ -491,6 +494,7 @@ Quién recibe tus datos
 - Un proveedor de servidores y bases de datos en Singapur, y un proveedor de almacenamiento de archivos en la nube para los videos subidos. Otros proveedores pueden procesar datos en otros países y conservarlos según sus propios términos. Puedes pedir la lista actual de proveedores en postdee.support@gmail.com.
 - Un proveedor externo de conexión con redes sociales recibe el video, la descripción, la portada, la hora de publicación y la configuración de cada plataforma para enviarlos a la cuenta de TikTok, YouTube, Instagram, Facebook o Threads que elijas.
 - Un proveedor de membresías y compras, la App Store y Google Play, para compras y restauraciones
+- En Android, después de que inicies sesión y confirmes tu edad, la app puede enviar a TikTok eventos de la app (instalación, apertura de la app, registro y compras con el producto y el precio) y el ID de publicidad de tu dispositivo para medir los anuncios de PostDee. TikTok los usa según sus propios términos. No se envían tu nombre, correo electrónico, número de teléfono, videos ni descripciones. Puedes eliminar el ID de publicidad en la configuración de Android.
 - No vendemos información personal a terceros, pero podemos divulgar datos cuando sea necesario para cumplir la ley o una orden legal, evitar daños o hacer cumplir los términos del servicio.
 
 Conservación y eliminación de datos
@@ -518,7 +522,7 @@ Cambios
 
 Contacto: postdee.support@gmail.com
 
-Política completa (en inglés): https://postdee.link/privacy/en (vigente desde el 10 de diciembre de 2026)''';
+Política completa (en inglés): https://postdee.link/privacy/en (vigente desde el 11 de diciembre de 2026)''';
 
 const _termsSpanish =
     '''Al usar PostDee, aceptas los siguientes términos y la política de privacidad. Si no estás de acuerdo, por favor no uses el servicio.
@@ -630,6 +634,7 @@ Quem recebe seus dados
 - Um provedor de servidor e banco de dados em Singapura e um provedor de armazenamento de arquivos na nuvem para os vídeos enviados. Outros provedores podem processar dados em outros países e guardá-los conforme os próprios termos. Você pode pedir a lista atual de provedores em postdee.support@gmail.com.
 - Um provedor externo de conexão com redes sociais recebe o vídeo, a legenda, a capa, o horário do post e as configurações de cada plataforma para enviá-los à conta do TikTok, YouTube, Instagram, Facebook ou Threads que você escolher.
 - Um provedor de assinaturas e compras, a App Store e o Google Play, para compras e restaurações
+- No Android, depois que você fizer login e confirmar sua idade, o app pode enviar ao TikTok eventos do app (instalação, abertura do app, cadastro e compras com o produto e o preço) e o ID de publicidade do seu dispositivo para medir os anúncios do PostDee. O TikTok os usa conforme os próprios termos. Seu nome, e-mail, número de telefone, vídeos e legendas não são enviados. Você pode excluir o ID de publicidade nas configurações do Android.
 - Não vendemos informações pessoais a terceiros, mas podemos divulgar dados quando necessário para cumprir a lei ou uma ordem legal, evitar danos ou fazer valer os termos de serviço.
 
 Retenção e exclusão de dados
@@ -657,7 +662,7 @@ Alterações
 
 Contato: postdee.support@gmail.com
 
-Política completa (em inglês): https://postdee.link/privacy/en (em vigor desde 10 de dezembro de 2026)''';
+Política completa (em inglês): https://postdee.link/privacy/en (em vigor desde 11 de dezembro de 2026)''';
 
 const _termsPortuguese =
     '''Ao usar a PostDee, você concorda com os termos a seguir e com a política de privacidade. Se você não concorda, não use o serviço.

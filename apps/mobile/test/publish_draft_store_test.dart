@@ -811,6 +811,97 @@ void main() {
     }
   });
 
+  // Review 2026-12-10 (finding 4): a first save cut off while the clip was
+  // copied in left `<id>.next` with the partial clip. No list showed it and
+  // nothing ever deleted it.
+  group('a first save that never finished', () {
+    Directory storeRoot() => Directory('${root.path}/store/firebase-user-a');
+
+    Future<Directory> leftover(String id, {String? manifest}) async {
+      final next = Directory('${storeRoot().path}/$id.next/media');
+      await next.create(recursive: true);
+      await File('${next.path}/video.mp4')
+          .writeAsBytes(List.filled(1024 * 1024, 7), flush: true);
+      if (manifest != null) {
+        await File('${next.parent.path}/manifest.json').writeAsString(manifest);
+      }
+      return next.parent;
+    }
+
+    test('is deleted when the drafts are listed; complete drafts stay',
+        () async {
+      final video = await fixture('source.mp4', [1, 2, 3, 4]);
+      final store = storeFor('firebase-user-a');
+      await store.saveDraft(request(id: 'kept', video: video));
+      final unfinished = await leftover('unfinished');
+
+      final drafts = await store.listDrafts();
+
+      expect(drafts.map((draft) => draft.id), ['kept']);
+      expect(unfinished.existsSync(), isFalse);
+      expect(File(drafts.single.videoPath).existsSync(), isTrue);
+    });
+
+    test('with a manifest cut off mid-write is deleted too', () async {
+      final unfinished = await leftover('cut-off', manifest: '{"version": 3, "id"');
+
+      expect(await storeFor('firebase-user-a').listDrafts(), isEmpty);
+      expect(unfinished.existsSync(), isFalse);
+    });
+
+    test('a folder with a whole manifest this build cannot read stays',
+        () async {
+      // A newer app may own it, so it is never deleted on a guess.
+      final unknown = await leftover('newer-app',
+          manifest: jsonEncode({'version': 999, 'id': 'newer-app'}));
+
+      expect(await storeFor('firebase-user-a').listDrafts(), isEmpty);
+      expect(unknown.existsSync(), isTrue);
+    });
+
+    test('is deleted when the same draft is opened', () async {
+      final unfinished = await leftover('opened');
+
+      expect(await storeFor('firebase-user-a').loadDraft('opened'), isNull);
+      expect(unfinished.existsSync(), isFalse);
+    });
+
+    test('that fails while copying in leaves no partial clip behind',
+        () async {
+      final video = await fixture('source.mp4', [1, 2, 3, 4]);
+      final cover = _FullDiskFile(await fixture('cover.png', [9, 9, 9]));
+      final store = storeFor('firebase-user-a');
+
+      await expectLater(
+          store.saveDraft(request(id: 'disk-full', video: video, cover: cover)),
+          throwsA(isA<FileSystemException>()));
+
+      expect(Directory('${storeRoot().path}/disk-full.next').existsSync(),
+          isFalse);
+      expect(Directory('${storeRoot().path}/disk-full').existsSync(), isFalse);
+      expect(video.existsSync(), isTrue, reason: 'a copied clip stays put');
+    });
+
+    test('that fails while copying in returns a moved clip to the caller',
+        () async {
+      final part = await fixture('rendered-part.mp4', [1, 2, 3, 4]);
+      final cover = _FullDiskFile(await fixture('cover.png', [9, 9, 9]));
+
+      await expectLater(
+          storeFor('firebase-user-a').saveDraft(request(
+              id: 'moved-part',
+              video: part,
+              cover: cover,
+              moveVideoFile: true)),
+          throwsA(isA<FileSystemException>()));
+
+      expect(part.existsSync(), isTrue);
+      expect(await part.readAsBytes(), [1, 2, 3, 4]);
+      expect(Directory('${storeRoot().path}/moved-part.next').existsSync(),
+          isFalse);
+    });
+  });
+
   test('rejects unsafe ids and missing or empty video files', () async {
     final video = await fixture('source.mp4', [1]);
     final empty = await fixture('empty.mp4', []);
@@ -1566,4 +1657,30 @@ void main() {
           plan);
     });
   });
+}
+
+/// A cover image whose copy fails like a phone that ran out of space, after
+/// the clip itself was already copied into the draft's `.next` folder.
+class _FullDiskFile implements File {
+  _FullDiskFile(this._file);
+
+  final File _file;
+
+  @override
+  String get path => _file.path;
+
+  @override
+  Future<bool> exists() => _file.exists();
+
+  @override
+  Future<int> length() => _file.length();
+
+  @override
+  Future<File> copy(String newPath) async {
+    await File(newPath).writeAsBytes(const [9]);
+    throw FileSystemException('No space left on device', newPath);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

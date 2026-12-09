@@ -517,4 +517,63 @@ void main() {
     expect(verified, [_sessionA]);
     expect(find.text('ยืนยันเบอร์เรียบร้อย'), findsOneWidget);
   });
+
+  testWidgets(
+      'a sale-only number offers the plans instead of an SMS (owner 2026-12-10)',
+      (tester) async {
+    var sends = 0;
+    var plansOpened = 0;
+    await tester.pumpWidget(MaterialApp(
+        home: PhoneVerificationScreen(
+      sessionStore: PostDeeAuthSessionStore(initialSession: _sessionA),
+      sendCode: (_) async {
+        sends++;
+        return const PhoneVerificationStartResult.codeSent(
+            verificationId: 'unexpected');
+      },
+      openPlans: (_) async => plansOpened++,
+    )));
+    expect(find.byKey(const ValueKey('phone-verification-sale-only')),
+        findsNothing);
+
+    await tester.enterText(
+        find.byKey(const ValueKey('phone-verification-phone-field')),
+        '+679 912 3456');
+    await tester.tap(find.byKey(const ValueKey('phone-verification-send-code')));
+    await tester.pumpAndSettle();
+
+    expect(sends, 0);
+    expect(find.text(phoneVerificationSaleOnlyMessage), findsOneWidget);
+    expect(find.text(phoneVerificationUnsupportedCountryMessage), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('phone-verification-see-plans')));
+    await tester.pumpAndSettle();
+    expect(plansOpened, 1);
+
+    // A number from an open country goes out and the notice leaves.
+    await tester.enterText(
+        find.byKey(const ValueKey('phone-verification-phone-field')),
+        '+66812345678');
+    await tester.tap(find.byKey(const ValueKey('phone-verification-send-code')));
+    await tester.pumpAndSettle();
+    expect(sends, 1);
+    expect(find.byKey(const ValueKey('phone-verification-sale-only')),
+        findsNothing);
+  });
+
+  testWidgets('a sale-only device region shows the notice before any number',
+      (tester) async {
+    tester.platformDispatcher.localesTestValue = const [Locale('en', 'FJ')];
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    var plansOpened = 0;
+    await tester.pumpWidget(MaterialApp(
+        home: PhoneVerificationScreen(
+      sessionStore: PostDeeAuthSessionStore(initialSession: _sessionA),
+      openPlans: (_) async => plansOpened++,
+    )));
+
+    expect(find.text(phoneVerificationSaleOnlyMessage), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('phone-verification-see-plans')));
+    await tester.pumpAndSettle();
+    expect(plansOpened, 1);
+  });
 }

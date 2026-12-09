@@ -491,6 +491,10 @@ physical-device readiness.
   2026-12-04, the thirteen from Mexico to Brazil added on 2026-12-10; app
   builds up to 2020 do not offer the thirteen, build 2021 is the first that
   does). Staging still has an empty "Allow" list.
+- Keep the 14 sale-only island countries out of the SMS region policy (owner
+  decision 2026-12-10: Fiji, Tonga, Samoa, the Maldives, Trinidad and Tobago, Bermuda, the Cayman Islands, Saint Kitts and Nevis, Dominica, the Turks and Caicos Islands, Antigua and Barbuda, Saint Lucia, the British Virgin Islands and Grenada). Google Play sells
+  plans there, but no verification SMS is sent, so there are no free welcome
+  credits; the app says so on the phone screen.
 - Turn on reCAPTCHA SMS defense in audit mode (`FIREBASE_SETUP.md`, "SMS fraud
   check"), Staging first, once build 2014 (the first with the reCAPTCHA SDK)
   is out; move to blocking only with the owner's approval after most installs

@@ -354,4 +354,78 @@ void main() {
     expect(pick(const [Locale('en')], 'th').isoCode, 'TH');
     expect(pick(const [], 'en').isoCode, 'TH');
   });
+
+  // Sale-only countries (owner decision 2026-12-10): Google Play sells plans
+  // there, but no verification SMS is sent.
+  for (final entry in {
+    '+679 912 3456': 'FJ',
+    '+676 771 2345': 'TO',
+    '+685 72 12345': 'WS',
+    '+960 771 2345': 'MV',
+    '+1 868 291 1234': 'TT',
+    '+1 441 370 1234': 'BM',
+    '+1 345 323 1234': 'KY',
+    '+1 869 765 1234': 'KN',
+    '+1 767 225 1234': 'DM',
+    '+1 649 231 1234': 'TC',
+    '+1 268 464 1234': 'AG',
+    '+1 758 284 1234': 'LC',
+    '+1 284 300 1234': 'VG',
+    '+1 473 403 1234': 'GD',
+  }.entries) {
+    test('reads "${entry.key}" as sale-only ${entry.value}', () {
+      final read = readPhoneVerificationInput(entry.key, thailandPhoneCountry);
+      expect(read.e164, isNull);
+      expect(read.unsupportedCountry, isTrue);
+      expect(read.saleOnlyIsoCode, entry.value);
+    });
+  }
+
+  test('sale-only countries are exactly the 14 islands and none is open', () {
+    expect(phoneSaleOnlyCountryPrefixes.keys.toSet(), {
+      'FJ', 'TO', 'WS', 'MV', 'TT', 'BM', 'KY', 'KN', 'DM', 'TC', 'AG', //
+      'LC', 'VG', 'GD',
+    });
+    for (final iso in phoneSaleOnlyCountryPrefixes.keys) {
+      expect(phoneVerificationCountryByIso(iso), isNull, reason: iso);
+    }
+    for (final prefix in phoneSaleOnlyCountryPrefixes.values) {
+      for (final open in phoneVerificationCountries) {
+        expect(
+            open.internationalPrefixes
+                .any((p) => p.startsWith(prefix) || prefix.startsWith(p)),
+            isFalse,
+            reason: '$prefix overlaps ${open.isoCode}');
+      }
+    }
+  });
+
+  test('closed countries and the open +1 zone are not sale-only', () {
+    for (final input in ['+1 212 555 0123', '+44 7700 900123', '+673 712 3456']) {
+      expect(readPhoneVerificationInput(input, thailandPhoneCountry)
+          .saleOnlyIsoCode, isNull, reason: input);
+    }
+    final bahamas =
+        readPhoneVerificationInput('+1 242 359 1234', thailandPhoneCountry);
+    expect(bahamas.country?.isoCode, 'BS');
+    expect(bahamas.saleOnlyIsoCode, isNull);
+  });
+
+  test('the device region names a sale-only country unless an open one comes first',
+      () {
+    expect(phoneSaleOnlyDeviceRegion(const [Locale('en', 'FJ')]), 'FJ');
+    expect(phoneSaleOnlyDeviceRegion(const [Locale('en', 'tt')]), 'TT');
+    expect(
+        phoneSaleOnlyDeviceRegion(const [Locale('en', 'US'), Locale('en', 'MV')]),
+        'MV');
+    expect(
+        phoneSaleOnlyDeviceRegion(const [Locale('en', 'AU'), Locale('en', 'FJ')]),
+        isNull);
+    expect(phoneSaleOnlyDeviceRegion(const [Locale('th', 'TH')]), isNull);
+    expect(phoneSaleOnlyDeviceRegion(const [Locale('en')]), isNull);
+    expect(phoneSaleOnlyDeviceRegion(const []), isNull);
+    expect(isPhoneSaleOnlyCountry('gd'), isTrue);
+    expect(isPhoneSaleOnlyCountry('TH'), isFalse);
+    expect(isPhoneSaleOnlyCountry(null), isFalse);
+  });
 }

@@ -1,5 +1,31 @@
 # PostDee Mobile
 
+## Plans in fourteen island countries without SMS (2026-12-10)
+
+Branch `claude/sale-only-countries`. Owner decision 2026-12-10: Google Play
+sells the plans in Fiji, Tonga, Samoa, the Maldives, Trinidad and Tobago, Bermuda, the Cayman Islands, Saint Kitts and Nevis, Dominica, the Turks and Caicos Islands, Antigua and Barbuda, Saint Lucia, the British Virgin Islands and Grenada, but no verification SMS goes there (high
+fake-SMS fraud risk), so the free welcome credits are not offered.
+
+- **Phone screen:** `phoneSaleOnlyCountryPrefixes` in
+  `phone_verification_countries.dart` lists the 14 with their `+` prefixes
+  (area code included for the `+1` ones). A `+` number from one of them, or a
+  device region in one of them while no country is picked, shows
+  `PhoneSaleOnlyNotice` (`phone_sale_only_notice.dart`): free credits are not
+  offered in the seller's country yet, but plans work, with a "See plans"
+  button (`openPlans`, the paywall by default). No SMS is requested. The
+  country picker and the Firebase SMS policy keep the 36 countries.
+- **Copy:** the new sentence in all seven languages
+  (`postdee_copy_free_welcome.dart`); "See plans" reuses the existing label.
+- **Legal:** Terms and Privacy (Thai and English) and the in-app summaries in
+  seven languages name the 14; the full Terms add that there are no free
+  welcome credits where the app cannot verify a phone number. No version
+  change, as with earlier country additions.
+- **Tests:** `phone_verification_countries_test.dart` (each prefix, no overlap
+  with the open countries, device region), `phone_verification_screen_test.dart`
+  (a typed number and a device region show the notice and open the plans
+  page; no SMS), and the legal summary tests.
+- **Not checked on a phone:** widget tests only.
+
 ## Spanish and Portuguese in every build; thirteen Latin-American countries (2026-12-09)
 
 Branch `claude/open-latin-america`. Owner decision 2026-12-09: open Mexico,

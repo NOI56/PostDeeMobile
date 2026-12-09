@@ -710,6 +710,49 @@ PhoneVerificationCountry? phoneVerificationCountryByIso(String? isoCode) {
   return null;
 }
 
+/// Countries where Google Play sells PostDee plans but PostDee sends no
+/// verification SMS (owner decision 2026-12-10): fake-SMS fraud risk is high
+/// there, so the free plan's welcome credits, which need a verified number,
+/// are not offered. Plans need no phone number and work as usual. Keys are
+/// ISO codes; values are the international prefixes (the country code, plus
+/// the area code for numbers that share +1). Keep this in step with the Play
+/// availability recorded in `docs/PRODUCTION.md`; a country that opens for
+/// SMS moves to [phoneVerificationCountries] and the Firebase SMS policy.
+const phoneSaleOnlyCountryPrefixes = <String, String>{
+  'FJ': '679', // Fiji
+  'TO': '676', // Tonga
+  'WS': '685', // Samoa
+  'MV': '960', // Maldives
+  'TT': '1868', // Trinidad and Tobago
+  'BM': '1441', // Bermuda
+  'KY': '1345', // Cayman Islands
+  'KN': '1869', // Saint Kitts and Nevis
+  'DM': '1767', // Dominica
+  'TC': '1649', // Turks and Caicos Islands
+  'AG': '1268', // Antigua and Barbuda
+  'LC': '1758', // Saint Lucia
+  'VG': '1284', // British Virgin Islands
+  'GD': '1473', // Grenada
+};
+
+/// Whether [isoCode] is a sale-only country ([phoneSaleOnlyCountryPrefixes]).
+bool isPhoneSaleOnlyCountry(String? isoCode) =>
+    isoCode != null &&
+    phoneSaleOnlyCountryPrefixes.containsKey(isoCode.toUpperCase());
+
+/// The sale-only country the device region points to, or null. As for the
+/// picker's default, the first device region that is open or sale-only
+/// decides: an open region first means the seller can verify there.
+String? phoneSaleOnlyDeviceRegion(Iterable<Locale> deviceLocales) {
+  for (final locale in deviceLocales) {
+    final code = locale.countryCode?.toUpperCase();
+    if (code == null || code.isEmpty) continue;
+    if (phoneVerificationCountryByIso(code) != null) return null;
+    if (isPhoneSaleOnlyCountry(code)) return code;
+  }
+  return null;
+}
+
 /// The country the picker starts on before the seller chooses one: the first
 /// device region that is open, then the interface language (Vietnamese ->
 /// Vietnam, Filipino -> Philippines, Japanese -> Japan, Portuguese -> Brazil,
@@ -739,6 +782,7 @@ class PhoneVerificationInput {
     this.e164,
     this.country,
     this.unsupportedCountry = false,
+    this.saleOnlyIsoCode,
   });
 
   /// The number in E.164 form (`+66812345678`), or null when it cannot be sent.
@@ -748,8 +792,13 @@ class PhoneVerificationInput {
   /// selected country.
   final PhoneVerificationCountry? country;
 
-  /// True when the number starts with `+` and a country code that is not open.
+  /// True when the number starts with `+` and a country code that is not
+  /// open for SMS, sale-only countries included.
   final bool unsupportedCountry;
+
+  /// The sale-only country ([phoneSaleOnlyCountryPrefixes]) a `+` number
+  /// belongs to: plans are sold there, but no verification SMS is sent.
+  final String? saleOnlyIsoCode;
 }
 
 final _separators = RegExp(r'[\s\-().]');
@@ -773,7 +822,15 @@ PhoneVerificationInput readPhoneVerificationInput(
       }
     }
     if (country == null) {
-      return const PhoneVerificationInput._(unsupportedCountry: true);
+      String? saleOnly;
+      for (final entry in phoneSaleOnlyCountryPrefixes.entries) {
+        if (digits.startsWith(entry.value)) {
+          saleOnly = entry.key;
+          break;
+        }
+      }
+      return PhoneVerificationInput._(
+          unsupportedCountry: true, saleOnlyIsoCode: saleOnly);
     }
     final national = digits.substring(country.dialCode.length);
     return country.acceptsNationalNumber(national)

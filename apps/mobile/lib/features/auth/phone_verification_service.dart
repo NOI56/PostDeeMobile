@@ -36,6 +36,12 @@ const phoneVerificationNumberMessage =
 const phoneVerificationUnsupportedCountryMessage =
     'ยังไม่รองรับเบอร์จากประเทศนี้ เลือกประเทศจากรายการ';
 
+/// Shown with a "See plans" button instead of the message above for a
+/// sale-only country (`phoneSaleOnlyCountryPrefixes`), typed or taken from
+/// the device region: no free credits there, but plans work.
+const phoneVerificationSaleOnlyMessage =
+    'ประเทศของคุณยังไม่มีเครดิตฟรี แต่สมัครแพ็กเกจเพื่อโพสต์ได้ตามปกติ';
+
 String _phoneProviderErrorMessage(firebase_auth.FirebaseAuthException error) =>
     switch (error.code) {
       'invalid-phone-number' => phoneVerificationNumberMessage,

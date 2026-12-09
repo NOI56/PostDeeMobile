@@ -11,6 +11,7 @@ import '../../core/network/postdee_api_client.dart'
     show FreeWelcome, FreeWelcomeStatus, SubscriptionStatusResult;
 import '../../core/theme/app_theme.dart';
 import '../billing/free_welcome_copy.dart';
+import '../billing/paywall_screen.dart';
 import '../shared/postdee_card.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
@@ -18,6 +19,7 @@ import '../shared/postdee_sheet.dart';
 import '../shared/postdee_success_mark.dart';
 import 'auth_controller.dart';
 import 'phone_code_boxes.dart';
+import 'phone_sale_only_notice.dart';
 import 'phone_verification_countries.dart';
 import 'phone_verification_service.dart';
 
@@ -73,6 +75,7 @@ class PhoneVerificationScreen extends StatefulWidget {
     this.runNativeAuthOperation,
     this.onVerified,
     this.loadSubscription,
+    this.openPlans,
   });
 
   final PhoneVerificationCodeSender? sendCode;
@@ -89,6 +92,10 @@ class PhoneVerificationScreen extends StatefulWidget {
   /// until when they last, or why there are none. Without it the done step
   /// only confirms the number.
   final Future<SubscriptionStatusResult> Function()? loadSubscription;
+
+  /// Opens the plans page from the sale-only notice. Without it the screen
+  /// opens the plans page itself.
+  final Future<void> Function(BuildContext context)? openPlans;
 
   @override
   State<PhoneVerificationScreen> createState() =>
@@ -123,6 +130,19 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
   /// picker follows the device region and interface language.
   PhoneVerificationCountry? _chosenCountry;
   bool _countrySheetOpen = false;
+
+  /// The last number sent was from a sale-only country.
+  bool _saleOnlyTyped = false;
+
+  /// Plans are sold in the seller's country but no verification SMS is sent
+  /// there: the number typed says so, or the device region does while no
+  /// country has been picked.
+  bool get _showsSaleOnlyNotice =>
+      _saleOnlyTyped ||
+      (_chosenCountry == null &&
+          phoneSaleOnlyDeviceRegion(
+                  WidgetsBinding.instance.platformDispatcher.locales) !=
+              null);
 
   String get _resendWaitInEnglish =>
       'wait $_resendSecondsRemaining ${_resendSecondsRemaining == 1 ? 'second' : 'seconds'}';
@@ -275,6 +295,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
     setState(() {
       _chosenCountry = picked;
       _errorMessage = null;
+      _saleOnlyTyped = false;
       // A full number from another country would overrule the new choice.
       final typed = _phoneController.text.replaceAll(RegExp(r'[\s\-().]'), '');
       if (typed.startsWith('+') && !typed.startsWith('+${picked.dialCode}')) {
@@ -295,9 +316,14 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
     final phone = isResend ? _sentPhone : typed!.e164;
 
     if (phone == null) {
-      setState(() => _errorMessage = typed?.unsupportedCountry == true
-          ? phoneVerificationUnsupportedCountryMessage
-          : phoneVerificationNumberMessage);
+      setState(() {
+        _saleOnlyTyped = typed?.saleOnlyIsoCode != null;
+        _errorMessage = _saleOnlyTyped
+            ? null
+            : typed?.unsupportedCountry == true
+                ? phoneVerificationUnsupportedCountryMessage
+                : phoneVerificationNumberMessage;
+      });
       return;
     }
 
@@ -309,6 +335,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
     setState(() {
       _isLoading = true;
       _errorMessage = null;
+      _saleOnlyTyped = false;
       _verificationId = '';
       _codeController.clear();
       _sentPhone = phone;
@@ -485,6 +512,14 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
     );
   }
 
+  Future<void> _openPlans() async {
+    final open = widget.openPlans;
+    if (open != null) return open(context);
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) =>
+            PaywallScreen(loadSubscription: widget.loadSubscription)));
+  }
+
   Widget _buildEnterPhone(BuildContext context) {
     final country = _country;
     final countryName = country.nameFor(postDeeLanguageCode(context));
@@ -554,6 +589,15 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
             _PhoneVerificationText(
               _errorMessage!,
               style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ],
+          if (_showsSaleOnlyNotice) ...[
+            const SizedBox(height: AppTheme.spaceMd),
+            PhoneSaleOnlyNotice(
+              message: _phoneVerificationMessage(
+                  context, phoneVerificationSaleOnlyMessage),
+              plansLabel: _phoneVerificationText(context, 'ดูแพ็กเกจ', 'See plans'),
+              onOpenPlans: _isLoading ? null : () => unawaited(_openPlans()),
             ),
           ],
           const SizedBox(height: AppTheme.spaceLg),
@@ -986,6 +1030,8 @@ const _englishPhoneVerificationMessages = <String, String>{
       'Check the mobile number and the selected country, then try again.',
   phoneVerificationUnsupportedCountryMessage:
       'Numbers from this country are not supported yet. Choose a country from the list.',
+  phoneVerificationSaleOnlyMessage:
+      'Free credits are not offered in your country yet, but you can still post with a plan.',
   'บัญชีที่เข้าสู่ระบบเปลี่ยนไปแล้ว กรุณาเปิดหน้ายืนยันเบอร์อีกครั้ง':
       'The signed-in account has changed. Please reopen phone verification.',
   'บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้ายืนยันเบอร์อีกครั้ง':

@@ -427,7 +427,8 @@ Provider apps at launch (owner decision 2026-12-01):
 - Done on 2026-12-01:
   - the API key "PostDee Production" and the webhook "PostDee Production" (`https://postdee-api.onrender.com/webhooks/postproxy`, the six events Staging uses) were created on the shared account; the owner pasted both secrets into the Production service ("Save only");
   - Production publishing was switched on: `SOCIAL_PUBLISHER=postproxy`, `SOCIAL_FREE_PLAN_PUBLISHER=postpeer` (PostPeer free tier for now), `POST_STATS_SYNC=on`, `TIKTOK_DIRECT_POST_ENABLED=true`;
-  - group cleanup stays `off`. The record is in `docs/PRODUCTION.md`.
+  - group cleanup stayed `off`. The record is in `docs/PRODUCTION.md`.
+- Group cleanup on Production: `SOCIAL_GROUP_CLEANUP=on` since 2026-12-10 (owner: "เปิดสวิตช์ก่อนเลย", after a `dry_run` start the same day). It deletes only groups stored in Production's own database, so Staging's groups on the shared account are never touched. Members get a warning push 3 days ahead, and a group goes only once its warning is at least 48 hours old; an empty group with no saved account goes without a warning. The record is in `docs/PRODUCTION.md`.
 - A later BYOK test (for example the demo video for TikTok's review) needs a separate PostProxy account: never save BYOK keys on the shared account while Production uses it.
 - Moving Production to BYOK later is a separate owner decision. It needs PostDee's own TikTok/YouTube apps approved first. Only profiles connected after the keys are saved use PostDee's app; earlier profiles keep the provider's app until they reconnect.
 

@@ -616,7 +616,7 @@ class PostDeeApiClient {
       canSend: !(access is Map<String, Object?> && access['canSend'] == false),
       supportEmail: email is String && email.contains('@') && email.length <= 254
           ? email
-          : postDeeSupportEmail,
+          : supportChatFallbackEmail,
       messages: messages
           .map(SupportMessageResult.tryParse)
           .whereType<SupportMessageResult>()

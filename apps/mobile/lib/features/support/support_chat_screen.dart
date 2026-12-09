@@ -201,7 +201,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
   // False on the free plan: the chat is read-only and the email panel takes
   // the composer's place (owner decision 2026-12-09).
   var _canSend = true;
-  var _supportEmail = postDeeSupportEmail;
+  var _supportEmail = supportChatFallbackEmail;
   var _pickingPicture = false;
   late final _pictures = SupportPictureCache(
       (id) => (widget.loadImage ?? (_client ??= PostDeeApiClient()).loadSupportImage)(id));

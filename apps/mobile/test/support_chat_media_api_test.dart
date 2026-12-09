@@ -58,7 +58,7 @@ void main() {
       expect(chat.teamTyping, isTrue);
       // A server from before 2026-12-09 says nothing about access: the chat stays open.
       expect(chat.canSend, isTrue);
-      expect(chat.supportEmail, postDeeSupportEmail);
+      expect(chat.supportEmail, supportChatFallbackEmail);
       final [sticker, picture, expired, text, broken] = chat.messages;
       expect(sticker.isSticker, isTrue);
       expect(sticker.stickerId, 'thanks');
@@ -80,7 +80,7 @@ void main() {
       ({'canSend': false, 'supportEmail': 'help@example.com', 'reason': 'PAID_PLAN_REQUIRED'}, false, 'help@example.com'),
       ({'canSend': true, 'supportEmail': 'help@example.com'}, true, 'help@example.com'),
       // A broken address falls back to the built-in one.
-      ({'canSend': false, 'supportEmail': 'no-at-sign'}, false, postDeeSupportEmail),
+      ({'canSend': false, 'supportEmail': 'no-at-sign'}, false, supportChatFallbackEmail),
     ]) {
       await _withServer((request, _) async {
         _json(request, {'status': 'ok', 'thread': null, 'bot': {'available': false}, 'access': access, 'messages': []});

@@ -243,11 +243,12 @@ class SupportMessageResult {
   }
 }
 
-/// Where the team is reached by email, also when the plan has no chat.
-const postDeeSupportEmail = 'postdee.support@gmail.com';
+/// The team's email when the API names none; the support pages keep their
+/// own `postDeeSupportEmail` with the same address.
+const supportChatFallbackEmail = 'postdee.support@gmail.com';
 
 /// A writing support chat route refused the member's plan (403): the chat is
-/// for paid plans and the free plan emails [postDeeSupportEmail].
+/// for paid plans and the free plan emails [supportChatFallbackEmail].
 const supportChatPaidPlanRequiredCode = 'SUPPORT_CHAT_PAID_PLAN_REQUIRED';
 
 /// The member's support chat, or only the messages after a polling cursor.
@@ -261,7 +262,7 @@ class SupportChatResult {
     this.teamRequested = false,
     this.teamTyping = false,
     this.canSend = true,
-    this.supportEmail = postDeeSupportEmail,
+    this.supportEmail = supportChatFallbackEmail,
   });
 
   /// `WAITING_TEAM`, `WAITING_MEMBER` or `CLOSED`; null before the first message.

@@ -6,7 +6,10 @@ social platforms from one place. The app also offers AI captions, trimming a
 clip to a channel's time limit (only that channel's copy is cut), local clip
 splitting with a schedule for each part, a public store-link page, and support
 chat. Thailand is the starting market, but the product is built for many
-countries; the interface supports Thai, English, Vietnamese and Filipino/Tagalog.
+countries; the interface supports Thai, English, Vietnamese, Filipino/Tagalog,
+Japanese, Latin-American Spanish and Brazilian Portuguese (Spanish and
+Portuguese in every build since 2026-12-09, when thirteen Latin-American
+countries were opened; see "Global Readiness Plan" in `ROADMAP.md`).
 
 Publishing goes through PostPeer and currently targets four platforms:
 
@@ -1059,7 +1062,7 @@ Current mobile pieces:
   Production website runs at `https://postdee.app` (since 2026-12-02;
   `https://app.postdee.link` serves the same site) and Staging at
   `https://staging.postdee.link` (both Cloudflare Pages). Since 2026-12-03
-  the root of each site is a plain front page in four languages (what
+  the root of each site is a plain front page in the app's seven languages (what
   PostDee does, plans, questions) and the app itself runs at `/app/`; old
   `/#/...` links move to `/app/#/...`. See "Website, phase 1" and "Website
   front page" in `apps/mobile/README.md`.

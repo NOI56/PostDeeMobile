@@ -147,7 +147,9 @@ void main() {
       expect(row, findsOneWidget);
     }
     final malaysia = find.byKey(const ValueKey('phone-verification-country-MY'));
-    await tester.scrollUntilVisible(malaysia, -40, scrollable: list);
+    // Bigger steps back up: 50 steps of 40 px no longer reach the top of the
+    // list since the Latin American countries were added.
+    await tester.scrollUntilVisible(malaysia, -200, scrollable: list);
     // The list is long enough that scrolling back up can stop with the row
     // at the very top edge; bring it fully into view before tapping.
     await tester.ensureVisible(malaysia);

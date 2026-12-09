@@ -94,7 +94,7 @@ Quyền của bạn
 - Bạn có thể khiếu nại với Văn phòng Ủy ban Bảo vệ Dữ liệu Cá nhân (PDPC) tại Thái Lan hoặc cơ quan bảo vệ dữ liệu tại quốc gia bạn sinh sống.
 
 Độ tuổi và quốc gia
-- PostDee chỉ dành cho người đã đủ tuổi thành niên theo pháp luật quốc gia nơi cư trú và ít nhất 18 tuổi, tại Thái Lan là 20 tuổi, và chỉ được cung cấp tại Thái Lan, các nước thành viên ASEAN khác, Úc, New Zealand, Các Tiểu vương quốc Ả Rập Thống nhất, Qatar, Kuwait, Sri Lanka, Nhật Bản, Hồng Kông, Bahamas, Quần đảo Solomon, Vanuatu, Liên bang Micronesia, Papua New Guinea và Belize, ở những nơi có thể tải ứng dụng từ App Store hoặc Google Play. Chúng tôi không có ý định thu thập dữ liệu của người chưa thành niên. Nếu phát hiện người chưa thành niên sử dụng dịch vụ, vui lòng báo qua email.
+- PostDee chỉ dành cho người đã đủ tuổi thành niên theo pháp luật quốc gia nơi cư trú và ít nhất 18 tuổi, tại Thái Lan là 20 tuổi, và chỉ được cung cấp tại Thái Lan, các nước thành viên ASEAN khác, Úc, New Zealand, Các Tiểu vương quốc Ả Rập Thống nhất, Qatar, Kuwait, Sri Lanka, Nhật Bản, Hồng Kông, Bahamas, Quần đảo Solomon, Vanuatu, Liên bang Micronesia, Papua New Guinea, Belize, Mexico, Colombia, Chile, Cộng hòa Dominica, Panama, Guatemala, Honduras, El Salvador, Bolivia, Paraguay, Ecuador, Nicaragua và Brazil, ở những nơi có thể tải ứng dụng từ App Store hoặc Google Play. Chúng tôi không có ý định thu thập dữ liệu của người chưa thành niên. Nếu phát hiện người chưa thành niên sử dụng dịch vụ, vui lòng báo qua email.
 
 Thay đổi
 - Chúng tôi có thể cập nhật chính sách khi tính năng, nhà cung cấp hoặc pháp luật thay đổi và sẽ thông báo hợp lý về những thay đổi quan trọng.
@@ -164,7 +164,7 @@ Mga karapatan mo
 - Maaari kang magreklamo sa Office of the Personal Data Protection Committee (PDPC) sa Thailand o sa ahensiya ng proteksyon ng data sa bansang tinitirhan mo.
 
 Edad at mga bansa
-- Para lamang ang PostDee sa mga umabot na sa legal na edad ayon sa batas ng bansang tinitirhan nila at hindi bababa sa 18, o 20 sa Thailand, at available lamang ito sa Thailand, iba pang bansang kasapi ng ASEAN, Australia, New Zealand, United Arab Emirates, Qatar, Kuwait, Sri Lanka, Japan, Hong Kong, Bahamas, Solomon Islands, Vanuatu, Federated States of Micronesia, Papua New Guinea at Belize, kung saan nada-download ang app mula sa App Store o Google Play. Hindi namin nilalayong mangolekta ng data mula sa mga menor de edad. Kung may makitang menor de edad na gumagamit ng serbisyo, ipaalam sa amin sa email.
+- Para lamang ang PostDee sa mga umabot na sa legal na edad ayon sa batas ng bansang tinitirhan nila at hindi bababa sa 18, o 20 sa Thailand, at available lamang ito sa Thailand, iba pang bansang kasapi ng ASEAN, Australia, New Zealand, United Arab Emirates, Qatar, Kuwait, Sri Lanka, Japan, Hong Kong, Bahamas, Solomon Islands, Vanuatu, Federated States of Micronesia, Papua New Guinea, Belize, Mexico, Colombia, Chile, Dominican Republic, Panama, Guatemala, Honduras, El Salvador, Bolivia, Paraguay, Ecuador, Nicaragua at Brazil, kung saan nada-download ang app mula sa App Store o Google Play. Hindi namin nilalayong mangolekta ng data mula sa mga menor de edad. Kung may makitang menor de edad na gumagamit ng serbisyo, ipaalam sa amin sa email.
 
 Mga pagbabago
 - Maaari naming i-update ang patakarang ito kapag nagbago ang mga feature, provider, o batas, at magbibigay kami ng makatuwirang abiso para sa mahahalagang pagbabago.
@@ -179,7 +179,7 @@ const _termsVietnamese =
 Ai có thể sử dụng PostDee
 - Bạn phải đủ tuổi thành niên theo pháp luật quốc gia nơi cư trú và ít nhất 18 tuổi, tại Thái Lan là 20 tuổi. PostDee không dành cho người chưa thành niên, và ứng dụng sẽ yêu cầu bạn xác nhận điều này trước khi bắt đầu sử dụng.
 - Nếu sử dụng PostDee thay mặt cửa hàng, công ty hoặc người khác, bạn xác nhận có thẩm quyền đại diện cho họ.
-- PostDee được cung cấp tại Thái Lan, các nước thành viên ASEAN khác, Úc, New Zealand, Các Tiểu vương quốc Ả Rập Thống nhất, Qatar, Kuwait, Sri Lanka, Nhật Bản, Hồng Kông, Bahamas, Quần đảo Solomon, Vanuatu, Liên bang Micronesia, Papua New Guinea và Belize, ở những nơi có thể tải ứng dụng từ App Store hoặc Google Play. Hiện chưa cung cấp tại các quốc gia khác.
+- PostDee được cung cấp tại Thái Lan, các nước thành viên ASEAN khác, Úc, New Zealand, Các Tiểu vương quốc Ả Rập Thống nhất, Qatar, Kuwait, Sri Lanka, Nhật Bản, Hồng Kông, Bahamas, Quần đảo Solomon, Vanuatu, Liên bang Micronesia, Papua New Guinea, Belize, Mexico, Colombia, Chile, Cộng hòa Dominica, Panama, Guatemala, Honduras, El Salvador, Bolivia, Paraguay, Ecuador, Nicaragua và Brazil, ở những nơi có thể tải ứng dụng từ App Store hoặc Google Play. Hiện chưa cung cấp tại các quốc gia khác.
 
 Tài khoản và bảo mật
 - Cung cấp thông tin chính xác, bảo vệ thiết bị, tài khoản đăng nhập và tài khoản mạng xã hội, không để người khác sử dụng phiên đăng nhập của bạn.
@@ -248,7 +248,7 @@ const _termsFilipino =
 Sino ang maaaring gumamit ng PostDee
 - Dapat umabot ka na sa legal na edad ayon sa batas ng bansang tinitirhan mo at hindi bababa sa 18, o 20 sa Thailand. Hindi bukas ang PostDee sa mga menor de edad, at hihilingin ng app na kumpirmahin mo ito bago ka magsimulang gumamit.
 - Kung ginagamit mo ang PostDee para sa tindahan, kumpanya, o ibang tao, kinukumpirma mong may pahintulot kang kumilos para sa kanila.
-- Available ang PostDee sa Thailand, iba pang bansang kasapi ng ASEAN, Australia, New Zealand, United Arab Emirates, Qatar, Kuwait, Sri Lanka, Japan, Hong Kong, Bahamas, Solomon Islands, Vanuatu, Federated States of Micronesia, Papua New Guinea at Belize, kung saan nada-download ang app sa App Store o Google Play. Hindi pa ito bukas sa ibang bansa.
+- Available ang PostDee sa Thailand, iba pang bansang kasapi ng ASEAN, Australia, New Zealand, United Arab Emirates, Qatar, Kuwait, Sri Lanka, Japan, Hong Kong, Bahamas, Solomon Islands, Vanuatu, Federated States of Micronesia, Papua New Guinea, Belize, Mexico, Colombia, Chile, Dominican Republic, Panama, Guatemala, Honduras, El Salvador, Bolivia, Paraguay, Ecuador, Nicaragua at Brazil, kung saan nada-download ang app sa App Store o Google Play. Hindi pa ito bukas sa ibang bansa.
 
 Account at seguridad
 - Magbigay ng tamang impormasyon, panatilihing ligtas ang device, sign-in account, at mga social account, at huwag hayaang gamitin ng iba ang naka-sign in mong account.
@@ -372,7 +372,7 @@ AIと外部事業者
 - タイの個人情報保護委員会事務局（PDPC）、またはお住まいの国のデータ保護当局に苦情を申し立てることができます。
 
 年齢と対象国
-- PostDeeは、お住まいの国の法律に基づき成年に達しており、かつ18歳以上（タイでは20歳以上）の方のみを対象としており、タイ、その他のASEAN加盟国、オーストラリア、ニュージーランド、アラブ首長国連邦、カタール、クウェート、スリランカ、日本、香港、バハマ、ソロモン諸島、バヌアツ、ミクロネシア連邦、パプアニューギニア、ベリーズで、いずれもApp StoreまたはGoogle Playからアプリをダウンロードできる場合に限りご利用いただけます。当社は未成年者からデータを収集することを意図していません。未成年者がサービスを利用していることに気付いた場合は、メールでお知らせください。
+- PostDeeは、お住まいの国の法律に基づき成年に達しており、かつ18歳以上（タイでは20歳以上）の方のみを対象としており、タイ、その他のASEAN加盟国、オーストラリア、ニュージーランド、アラブ首長国連邦、カタール、クウェート、スリランカ、日本、香港、バハマ、ソロモン諸島、バヌアツ、ミクロネシア連邦、パプアニューギニア、ベリーズ、メキシコ、コロンビア、チリ、ドミニカ共和国、パナマ、グアテマラ、ホンジュラス、エルサルバドル、ボリビア、パラグアイ、エクアドル、ニカラグア、ブラジルで、いずれもApp StoreまたはGoogle Playからアプリをダウンロードできる場合に限りご利用いただけます。当社は未成年者からデータを収集することを意図していません。未成年者がサービスを利用していることに気付いた場合は、メールでお知らせください。
 
 変更
 - 機能、事業者、または法律が変わった場合、当社は本ポリシーを更新することがあります。重要な変更については、合理的な方法でお知らせします。
@@ -387,7 +387,7 @@ const _termsJapanese =
 PostDeeを利用できる方
 - お住まいの国の法律に基づき成年に達しており、かつ18歳以上（タイでは20歳以上）である必要があります。PostDeeは未成年者にはご利用いただけません。また、アプリの利用を開始する前に、アプリでこの点を確認していただきます。
 - ショップ、会社、または他の人のためにPostDeeを利用する場合、お客様はその相手のために行動する権限を有していることを確認するものとします。
-- PostDeeは、タイ、その他のASEAN加盟国、オーストラリア、ニュージーランド、アラブ首長国連邦、カタール、クウェート、スリランカ、日本、香港、バハマ、ソロモン諸島、バヌアツ、ミクロネシア連邦、パプアニューギニア、ベリーズで、いずれもApp StoreまたはGoogle Playからアプリをダウンロードできる場合にご利用いただけます。その他の国では、まだ提供していません。
+- PostDeeは、タイ、その他のASEAN加盟国、オーストラリア、ニュージーランド、アラブ首長国連邦、カタール、クウェート、スリランカ、日本、香港、バハマ、ソロモン諸島、バヌアツ、ミクロネシア連邦、パプアニューギニア、ベリーズ、メキシコ、コロンビア、チリ、ドミニカ共和国、パナマ、グアテマラ、ホンジュラス、エルサルバドル、ボリビア、パラグアイ、エクアドル、ニカラグア、ブラジルで、いずれもApp StoreまたはGoogle Playからアプリをダウンロードできる場合にご利用いただけます。その他の国では、まだ提供していません。
 
 アカウントとセキュリティ
 - 正確な情報を提供し、デバイス、ログイン用アカウント、SNSアカウントを安全に保ち、他人にログイン中のお客様のアカウントを使用させないでください。
@@ -511,7 +511,7 @@ Tus derechos
 - Puedes presentar una queja ante la Oficina del Comité de Protección de Datos Personales (PDPC) de Tailandia, o ante la autoridad de protección de datos del país donde vives.
 
 Edad y países
-- PostDee es solo para personas que hayan alcanzado la mayoría de edad según la ley del país donde viven y tengan al menos 18 años (20 en Tailandia), y solo está disponible en Tailandia, otros países miembros de la ASEAN, Australia, Nueva Zelanda, los Emiratos Árabes Unidos, Catar, Kuwait, Sri Lanka, Japón, Hong Kong, las Bahamas, las Islas Salomón, Vanuatu, los Estados Federados de Micronesia, Papúa Nueva Guinea y Belice, en cada caso donde la app se pueda descargar de la App Store o Google Play. No tenemos la intención de recopilar datos de menores. Si descubres que un menor está usando el servicio, avísanos por correo electrónico.
+- PostDee es solo para personas que hayan alcanzado la mayoría de edad según la ley del país donde viven y tengan al menos 18 años (20 en Tailandia), y solo está disponible en Tailandia, otros países miembros de la ASEAN, Australia, Nueva Zelanda, los Emiratos Árabes Unidos, Catar, Kuwait, Sri Lanka, Japón, Hong Kong, las Bahamas, las Islas Salomón, Vanuatu, los Estados Federados de Micronesia, Papúa Nueva Guinea, Belice, México, Colombia, Chile, la República Dominicana, Panamá, Guatemala, Honduras, El Salvador, Bolivia, Paraguay, Ecuador, Nicaragua y Brasil, en cada caso donde la app se pueda descargar de la App Store o Google Play. No tenemos la intención de recopilar datos de menores. Si descubres que un menor está usando el servicio, avísanos por correo electrónico.
 
 Cambios
 - Podemos actualizar esta política cuando cambien las funciones, los proveedores o la ley, y daremos un aviso razonable sobre los cambios importantes.
@@ -526,7 +526,7 @@ const _termsSpanish =
 Quién puede usar PostDee
 - Debes haber alcanzado la mayoría de edad según la ley del país donde vives y tener al menos 18 años (20 en Tailandia). PostDee no está disponible para menores, y la app te pide que lo confirmes antes de empezar a usarla.
 - Si usas PostDee para una tienda, una empresa u otra persona, confirmas que tienes la autoridad para actuar en su nombre.
-- PostDee está disponible en Tailandia, otros países miembros de la ASEAN, Australia, Nueva Zelanda, los Emiratos Árabes Unidos, Catar, Kuwait, Sri Lanka, Japón, Hong Kong, las Bahamas, las Islas Salomón, Vanuatu, los Estados Federados de Micronesia, Papúa Nueva Guinea y Belice, en cada caso donde la app se pueda descargar de la App Store o Google Play. Todavía no está disponible en otros países.
+- PostDee está disponible en Tailandia, otros países miembros de la ASEAN, Australia, Nueva Zelanda, los Emiratos Árabes Unidos, Catar, Kuwait, Sri Lanka, Japón, Hong Kong, las Bahamas, las Islas Salomón, Vanuatu, los Estados Federados de Micronesia, Papúa Nueva Guinea, Belice, México, Colombia, Chile, la República Dominicana, Panamá, Guatemala, Honduras, El Salvador, Bolivia, Paraguay, Ecuador, Nicaragua y Brasil, en cada caso donde la app se pueda descargar de la App Store o Google Play. Todavía no está disponible en otros países.
 
 Cuenta y seguridad
 - Proporciona información correcta, mantén seguros tu dispositivo, tu cuenta de inicio de sesión y tus cuentas de redes sociales, y no permitas que otras personas usen tu sesión.
@@ -650,7 +650,7 @@ Seus direitos
 - Você pode fazer uma reclamação ao Escritório do Comitê de Proteção de Dados Pessoais (PDPC) da Tailândia ou à autoridade de proteção de dados do país onde você mora.
 
 Idade e países
-- A PostDee é apenas para pessoas que atingiram a maioridade segundo a lei do país onde moram e têm pelo menos 18 anos (20 na Tailândia), e só está disponível na Tailândia, em outros países-membros da ASEAN, na Austrália, na Nova Zelândia, nos Emirados Árabes Unidos, no Catar, no Kuwait, no Sri Lanka, no Japão, em Hong Kong, nas Bahamas, nas Ilhas Salomão, em Vanuatu, nos Estados Federados da Micronésia, em Papua-Nova Guiné e em Belize, em cada caso onde o app puder ser baixado da App Store ou do Google Play. Não temos a intenção de coletar dados de menores de idade. Se você souber que um menor de idade está usando o serviço, avise a gente por e-mail.
+- A PostDee é apenas para pessoas que atingiram a maioridade segundo a lei do país onde moram e têm pelo menos 18 anos (20 na Tailândia), e só está disponível na Tailândia, em outros países-membros da ASEAN, na Austrália, na Nova Zelândia, nos Emirados Árabes Unidos, no Catar, no Kuwait, no Sri Lanka, no Japão, em Hong Kong, nas Bahamas, nas Ilhas Salomão, em Vanuatu, nos Estados Federados da Micronésia, em Papua-Nova Guiné, em Belize, no México, na Colômbia, no Chile, na República Dominicana, no Panamá, na Guatemala, em Honduras, em El Salvador, na Bolívia, no Paraguai, no Equador, na Nicarágua e no Brasil, em cada caso onde o app puder ser baixado da App Store ou do Google Play. Não temos a intenção de coletar dados de menores de idade. Se você souber que um menor de idade está usando o serviço, avise a gente por e-mail.
 
 Alterações
 - Podemos atualizar esta política quando recursos, provedores ou a lei mudarem, e daremos um aviso razoável sobre mudanças importantes.
@@ -665,7 +665,7 @@ const _termsPortuguese =
 Quem pode usar a PostDee
 - Você precisa ter atingido a maioridade segundo a lei do país onde mora e ter pelo menos 18 anos (20 na Tailândia). A PostDee não está disponível para menores de idade, e o app pede que você confirme isso antes de começar a usá-lo.
 - Se você usa a PostDee para uma loja, uma empresa ou outra pessoa, você confirma que tem autoridade para agir em nome dela.
-- A PostDee está disponível na Tailândia, em outros países-membros da ASEAN, na Austrália, na Nova Zelândia, nos Emirados Árabes Unidos, no Catar, no Kuwait, no Sri Lanka, no Japão, em Hong Kong, nas Bahamas, nas Ilhas Salomão, em Vanuatu, nos Estados Federados da Micronésia, em Papua-Nova Guiné e em Belize, em cada caso onde o app puder ser baixado da App Store ou do Google Play. Ainda não está disponível em outros países.
+- A PostDee está disponível na Tailândia, em outros países-membros da ASEAN, na Austrália, na Nova Zelândia, nos Emirados Árabes Unidos, no Catar, no Kuwait, no Sri Lanka, no Japão, em Hong Kong, nas Bahamas, nas Ilhas Salomão, em Vanuatu, nos Estados Federados da Micronésia, em Papua-Nova Guiné, em Belize, no México, na Colômbia, no Chile, na República Dominicana, no Panamá, na Guatemala, em Honduras, em El Salvador, na Bolívia, no Paraguai, no Equador, na Nicarágua e no Brasil, em cada caso onde o app puder ser baixado da App Store ou do Google Play. Ainda não está disponível em outros países.
 
 Conta e segurança
 - Forneça informações corretas, mantenha seguros seu dispositivo, sua conta de login e suas contas de redes sociais, e não deixe outras pessoas usarem sua sessão.

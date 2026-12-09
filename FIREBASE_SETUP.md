@@ -145,8 +145,11 @@ Timor-Leste (owner decision 2026-11-13; Brunei and Timor-Leste closed on
 rule is no verification SMS where plans cannot be bought), Australia and New
 Zealand (owner decision 2026-11-28), the United Arab Emirates, Qatar, Kuwait
 and Sri Lanka (owner decision 2026-11-29), Japan (owner decision 2026-12-03),
-and Hong Kong, the Bahamas, the Solomon Islands, Vanuatu, Micronesia, Papua
-New Guinea and Belize (owner decision 2026-12-03). The app's phone
+Hong Kong, the Bahamas, the Solomon Islands, Vanuatu, Micronesia, Papua
+New Guinea and Belize (owner decision 2026-12-03), and Mexico, Colombia,
+Chile, the Dominican Republic, Panama, Guatemala, Honduras, El Salvador,
+Bolivia, Paraguay, Ecuador, Nicaragua and Brazil (owner decision
+2026-12-09), 36 countries in all. The app's phone
 verification screen offers only these countries in its country picker and
 refuses a typed `+` number from anywhere else
 (`apps/mobile/lib/features/auth/phone_verification_countries.dart`):
@@ -176,10 +179,26 @@ refuses a typed `+` number from anywhere else
 | Micronesia | FM | +691 |
 | Papua New Guinea | PG | +675 |
 | Belize | BZ | +501 |
+| Mexico | MX | +52 |
+| Colombia | CO | +57 |
+| Chile | CL | +56 |
+| Dominican Republic | DO | +1 809, +1 829, +1 849 |
+| Panama | PA | +507 |
+| Guatemala | GT | +502 |
+| Honduras | HN | +504 |
+| El Salvador | SV | +503 |
+| Bolivia | BO | +591 |
+| Paraguay | PY | +595 |
+| Ecuador | EC | +593 |
+| Nicaragua | NI | +505 |
+| Brazil | BR | +55 |
 
 The Bahamas share `+1` with the United States and Canada. The app keeps the
 area code 242 inside the Bahamas' code, so a `+1` number from anywhere else is
-refused; the Firebase policy can only allow the whole of `BS`.
+refused; the Firebase policy can only allow the whole of `BS`. The Dominican
+Republic shares `+1` too: the app accepts a `+1` number only with its area
+codes 809, 829 or 849 (and drops a leading long-distance `1` from a locally
+typed number), while the Firebase policy allows the whole of `DO`.
 
 The app check runs on the phone and can be bypassed, so set the same list in
 every Firebase project that sends real SMS:
@@ -191,15 +210,20 @@ every Firebase project that sends real SMS:
 
 Current state:
 
-- **Production (`postdee-3c163`):** "Allow" with exactly the 23 countries in
+- **Production (`postdee-3c163`):** "Allow" with exactly the 36 countries in
   the table. The first 13 were set on 2026-11-28 (before that day it allowed
   Thailand only), the UAE, Qatar, Kuwait and Sri Lanka were added on
   2026-11-29, Japan on 2026-12-03, the seven from Hong Kong to Belize on
-  2026-12-03, and Brunei and Timor-Leste were removed on 2026-12-04. Firebase
+  2026-12-03, Brunei and Timor-Leste were removed on 2026-12-04, and the
+  thirteen from Mexico to Brazil were added on 2026-12-10. Firebase
   names Myanmar "Myanmar (Burma)". Installed builds up to 2013 still list
   Brunei and Timor-Leste and not the seven; from those builds an SMS to Brunei
-  or Timor-Leste is refused by the policy. No real OTP has been sent to a newly
-  added country yet.
+  or Timor-Leste is refused by the policy. Installed builds up to 2020 do not
+  list the thirteen Latin-American countries; 2021 is the first build that
+  does, so until it ships nobody there can verify a phone. Every added
+  country widens the room for SMS-pumping fraud: the monthly SMS budget alert
+  watches the cost, and reCAPTCHA SMS defense (below) is still off. No real
+  OTP has been sent to a newly added country yet.
 - **Staging (`project-798caf7e-85b8-45e3-af7`):** "Allow" with an empty list.
   It was not changed.
 

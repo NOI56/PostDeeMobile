@@ -321,6 +321,16 @@ void main() {
       await saveTikTokDirectPost(tester);
       await saveYouTubeAnswers(tester);
       await tapKey(tester, 'web-composer-ai-caption');
+      // The caption already has text, so the AI answer opens as a choice
+      // (review 2026-12-10); its sheet must fit the narrow window too.
+      await tapKey(tester, 'uploader-shared-ai-apply');
+      expect(
+          tester
+              .widget<TextField>(
+                  find.byKey(const ValueKey('web-composer-caption')))
+              .controller!
+              .text,
+          startsWith('Fresh mango sticky rice'));
       await tester.ensureVisible(submitButton());
       await tester.pumpAndSettle();
       await tester.tap(submitButton());

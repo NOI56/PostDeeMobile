@@ -14,6 +14,39 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Thirteen Latin-American countries; Spanish and Portuguese for everyone (2026-12-09, app + website + legal drafts + store settings, build 2021 candidate)
+
+The owner said "do it all" to opening Mexico, Colombia, Chile, the Dominican
+Republic, Panama, Guatemala, Honduras, El Salvador, Bolivia, Paraguay,
+Ecuador, Nicaragua and Brazil.
+
+- **Language:** Latin-American Spanish and Brazilian Portuguese, translated
+  on 2026-12-03 and until now offered only on Staging, are selectable in
+  every build and on every website host. The translations are AI-made and not yet
+  reviewed by native speakers; iOS localizations were not added (no iOS
+  store release yet).
+- **Phone verification:** the thirteen countries join the list (36 in all).
+  The Dominican Republic shares `+1` and is recognised by its area codes
+  809, 829 and 849. Portuguese-language phones start on Brazil and
+  Spanish-language ones on Mexico when the device region is not open.
+- **Legal:** the country sentence of the Terms and the Privacy Policy (Thai
+  and English), the in-app summaries in seven languages and the generated
+  API pages name the thirteen; no version change. Lawyer questions M1-M8
+  were added to `docs/LEGAL_REVIEW_QUESTIONS.md`.
+- **Store and SMS settings (2026-12-09 and 2026-12-10):** the Production
+  Firebase SMS region policy allows the 36 countries, and the `monthly` base
+  plans of all twelve Play subscriptions are on sale there with prices (plans Thai price + 50 baht, extra
+  account sets Thai price + 20 baht, converted by Google). Draft `es-419`
+  and `pt-BR` store listings are in `docs/PLAY_STORE_LISTING.md`.
+- **Waiting for the owner:** app build 2021 (the first store build with all
+  of this), adding the thirteen countries to the Play Production track
+  (a saved, unsent draft with build 2020 and 23 countries), and the
+  Production API and website deploys that publish the new country list.
+  Until build 2021 ships nobody in those countries can verify a phone.
+- **Still open:** native review of Spanish and Portuguese, the data-protection
+  and consumer-law check for the new countries, and the SMS-pumping watch
+  (budget alert in place, reCAPTCHA SMS defense not yet on).
+
 ## Schedule-ahead days and a clearer plans page (2026-12-09, local candidate)
 
 - Owner decision: Starter schedules up to 10 days ahead (was 14), Pro 15 days

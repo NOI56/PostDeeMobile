@@ -14,6 +14,7 @@ class PhoneVerificationCountry {
     required this.example,
     required String mobilePattern,
     this.trunkPrefix,
+    this.areaCodes = const [],
     this.moreNames = const {},
     String? dialCodeLabel,
   })  : _dialCodeLabel = dialCodeLabel,
@@ -23,9 +24,26 @@ class PhoneVerificationCountry {
   final String isoCode;
 
   /// Country calling code without `+`, for example `66`. For a country that
-  /// shares a calling code with others (the Bahamas in the `+1` zone) this
-  /// also holds its area code (`1242`), so a `+` number finds one country.
+  /// shares a calling code with others through a single area code (the
+  /// Bahamas in the `+1` zone) this also holds that area code (`1242`), so a
+  /// `+` number finds one country. A country with several area codes in a
+  /// shared zone keeps the plain calling code here and lists them in
+  /// [areaCodes] instead.
   final String dialCode;
+
+  /// The area codes that make up this country inside a calling code it
+  /// shares with other countries, when it has more than one (the Dominican
+  /// Republic: `809`, `829` and `849` in the `+1` zone). Its national number
+  /// then starts with one of them, and a `+` number from any other area code
+  /// of the zone (the US or Canada) is not this country. Empty when
+  /// [dialCode] alone identifies the country.
+  final List<String> areaCodes;
+
+  /// The digits after `+` that mark a number as this country's: [dialCode],
+  /// or [dialCode] followed by each of [areaCodes].
+  List<String> get internationalPrefixes => areaCodes.isEmpty
+      ? [dialCode]
+      : [for (final area in areaCodes) '$dialCode$area'];
 
   /// How the calling code is written for people, when the digits alone read
   /// badly (`1 242` for the Bahamas).
@@ -58,8 +76,8 @@ class PhoneVerificationCountry {
 
   /// The digits dropped from a locally typed number before the country code
   /// goes in front (`0` in most of the region; the area code `242` in the
-  /// Bahamas, whose [dialCode] already holds it). Null where local numbers
-  /// have none.
+  /// Bahamas, whose [dialCode] already holds it; the long-distance `1` in the
+  /// Dominican Republic). Null where local numbers have none.
   final String? trunkPrefix;
 
   /// Matches the national significant number of a mobile line, that is the
@@ -80,11 +98,14 @@ class PhoneVerificationCountry {
 /// the United Arab Emirates, Qatar, Kuwait and Sri Lanka (owner decision
 /// 2026-11-29), Japan (owner decision 2026-12-03), and Hong Kong, the
 /// Bahamas, the Solomon Islands, Vanuatu, Micronesia, Papua New Guinea and
-/// Belize (owner decision 2026-12-03). Brunei and Timor-Leste were closed on
-/// 2026-12-04 because Google Play cannot sell subscriptions there (owner
-/// rule: no verification SMS where plans cannot be bought). Thailand is
-/// first because it is the starting market; the later countries follow the
-/// ASEAN group in the order they were opened.
+/// Belize (owner decision 2026-12-03), and Mexico, Colombia, Chile, the
+/// Dominican Republic, Panama, Guatemala, Honduras, El Salvador, Bolivia,
+/// Paraguay, Ecuador, Nicaragua and Brazil (owner decision 2026-12-09).
+/// Brunei and Timor-Leste were closed on 2026-12-04 because Google Play
+/// cannot sell subscriptions there (owner rule: no verification SMS where
+/// plans cannot be bought). Thailand is first because it is the starting
+/// market; the later countries follow the ASEAN group in the order they were
+/// opened.
 /// Firebase Authentication's SMS region policy must allow the same list
 /// (see FIREBASE_SETUP.md); open or close a country in both places together.
 final thailandPhoneCountry = PhoneVerificationCountry(
@@ -455,6 +476,229 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     example: '6221234',
     mobilePattern: r'6\d{6}',
   ),
+  PhoneVerificationCountry(
+    isoCode: 'MX',
+    dialCode: '52',
+    thaiName: 'เม็กซิโก',
+    englishName: 'Mexico',
+    vietnameseName: 'Mexico',
+    filipinoName: 'Mexico',
+    moreNames: const {
+      'ja': 'メキシコ',
+      'es': 'México',
+      'pt': 'México',
+    },
+    example: '5512345678',
+    // Ten digits for every line since 2019 (area code first, never 0 or 1);
+    // the old 01/044/045 prefixes and the 1 after +52 are gone. Mobile and
+    // fixed lines are not told apart by their digits.
+    mobilePattern: r'[2-9]\d{9}',
+  ),
+  PhoneVerificationCountry(
+    isoCode: 'CO',
+    dialCode: '57',
+    thaiName: 'โคลอมเบีย',
+    englishName: 'Colombia',
+    vietnameseName: 'Colombia',
+    filipinoName: 'Colombia',
+    moreNames: const {
+      'ja': 'コロンビア',
+      'es': 'Colombia',
+      'pt': 'Colômbia',
+    },
+    example: '3211234567',
+    // Mobile lines are ten digits starting with 3 (fixed lines with 60).
+    mobilePattern: r'3\d{9}',
+  ),
+  PhoneVerificationCountry(
+    isoCode: 'CL',
+    dialCode: '56',
+    thaiName: 'ชิลี',
+    englishName: 'Chile',
+    vietnameseName: 'Chile',
+    filipinoName: 'Chile',
+    moreNames: const {
+      'ja': 'チリ',
+      'es': 'Chile',
+      'pt': 'Chile',
+    },
+    example: '912345678',
+    // Every number has nine digits since 2016; mobile lines start with 9.
+    mobilePattern: r'9\d{8}',
+  ),
+  PhoneVerificationCountry(
+    isoCode: 'DO',
+    // The Dominican Republic shares +1 with North America through three
+    // area codes, so a + number counts only with one of them: a number from
+    // the US or Canada stays closed.
+    dialCode: '1',
+    areaCodes: const ['809', '829', '849'],
+    thaiName: 'สาธารณรัฐโดมินิกัน',
+    englishName: 'Dominican Republic',
+    vietnameseName: 'Cộng hòa Dominica',
+    filipinoName: 'Dominican Republic',
+    moreNames: const {
+      'ja': 'ドミニカ共和国',
+      'es': 'República Dominicana',
+      'pt': 'República Dominicana',
+    },
+    example: '8092345678',
+    // Ten digits, always dialled with the area code: 809, 829 or 849, then a
+    // seven-digit number whose first digit is never 0 or 1. Mobile and fixed
+    // lines share the area codes.
+    mobilePattern: r'8[024]9[2-9]\d{6}',
+    // Some people put the long-distance 1 in front (1 809 234 5678).
+    trunkPrefix: '1',
+  ),
+  PhoneVerificationCountry(
+    isoCode: 'PA',
+    dialCode: '507',
+    thaiName: 'ปานามา',
+    englishName: 'Panama',
+    vietnameseName: 'Panama',
+    filipinoName: 'Panama',
+    moreNames: const {
+      'ja': 'パナマ',
+      'es': 'Panamá',
+      'pt': 'Panamá',
+    },
+    example: '61234567',
+    // Mobile lines are eight digits starting with 6 (fixed lines seven).
+    mobilePattern: r'6\d{7}',
+  ),
+  PhoneVerificationCountry(
+    isoCode: 'GT',
+    dialCode: '502',
+    thaiName: 'กัวเตมาลา',
+    englishName: 'Guatemala',
+    vietnameseName: 'Guatemala',
+    filipinoName: 'Guatemala',
+    moreNames: const {
+      'ja': 'グアテマラ',
+      'es': 'Guatemala',
+      'pt': 'Guatemala',
+    },
+    example: '51234567',
+    // Eight digits; mobile lines start with 3, 4 or 5 (fixed lines 2, 6, 7).
+    mobilePattern: r'[345]\d{7}',
+  ),
+  PhoneVerificationCountry(
+    isoCode: 'HN',
+    dialCode: '504',
+    thaiName: 'ฮอนดูรัส',
+    englishName: 'Honduras',
+    vietnameseName: 'Honduras',
+    filipinoName: 'Honduras',
+    moreNames: const {
+      'ja': 'ホンジュラス',
+      'es': 'Honduras',
+      'pt': 'Honduras',
+    },
+    example: '91234567',
+    // Eight digits; mobile lines start with 3, 7, 8 or 9 (fixed lines 2).
+    mobilePattern: r'[3789]\d{7}',
+  ),
+  PhoneVerificationCountry(
+    isoCode: 'SV',
+    dialCode: '503',
+    thaiName: 'เอลซัลวาดอร์',
+    englishName: 'El Salvador',
+    vietnameseName: 'El Salvador',
+    filipinoName: 'El Salvador',
+    moreNames: const {
+      'ja': 'エルサルバドル',
+      'es': 'El Salvador',
+      'pt': 'El Salvador',
+    },
+    example: '70123456',
+    // Eight digits; mobile lines start with 6 or 7 (fixed lines 2).
+    mobilePattern: r'[67]\d{7}',
+  ),
+  PhoneVerificationCountry(
+    isoCode: 'BO',
+    dialCode: '591',
+    thaiName: 'โบลิเวีย',
+    englishName: 'Bolivia',
+    vietnameseName: 'Bolivia',
+    filipinoName: 'Bolivia',
+    moreNames: const {
+      'ja': 'ボリビア',
+      'es': 'Bolivia',
+      'pt': 'Bolívia',
+    },
+    example: '71234567',
+    // Eight digits; mobile lines start with 6 or 7 (fixed lines 2, 3, 4).
+    mobilePattern: r'[67]\d{7}',
+  ),
+  PhoneVerificationCountry(
+    isoCode: 'PY',
+    dialCode: '595',
+    thaiName: 'ปารากวัย',
+    englishName: 'Paraguay',
+    vietnameseName: 'Paraguay',
+    filipinoName: 'Paraguay',
+    moreNames: const {
+      'ja': 'パラグアイ',
+      'es': 'Paraguay',
+      'pt': 'Paraguai',
+    },
+    example: '0981123456',
+    // Mobile lines are nine digits starting with 9, written locally as 09...
+    mobilePattern: r'9\d{8}',
+    trunkPrefix: '0',
+  ),
+  PhoneVerificationCountry(
+    isoCode: 'EC',
+    dialCode: '593',
+    thaiName: 'เอกวาดอร์',
+    englishName: 'Ecuador',
+    vietnameseName: 'Ecuador',
+    filipinoName: 'Ecuador',
+    moreNames: const {
+      'ja': 'エクアドル',
+      'es': 'Ecuador',
+      'pt': 'Equador',
+    },
+    example: '0991234567',
+    // Mobile lines are nine digits starting with 9, written locally as 09...
+    mobilePattern: r'9\d{8}',
+    trunkPrefix: '0',
+  ),
+  PhoneVerificationCountry(
+    isoCode: 'NI',
+    dialCode: '505',
+    thaiName: 'นิการากัว',
+    englishName: 'Nicaragua',
+    vietnameseName: 'Nicaragua',
+    filipinoName: 'Nicaragua',
+    moreNames: const {
+      'ja': 'ニカラグア',
+      'es': 'Nicaragua',
+      'pt': 'Nicarágua',
+    },
+    example: '81234567',
+    // Eight digits; mobile lines start with 5, 7 or 8 (fixed lines 2).
+    mobilePattern: r'[578]\d{7}',
+  ),
+  PhoneVerificationCountry(
+    isoCode: 'BR',
+    dialCode: '55',
+    thaiName: 'บราซิล',
+    englishName: 'Brazil',
+    vietnameseName: 'Brazil',
+    filipinoName: 'Brazil',
+    moreNames: const {
+      'ja': 'ブラジル',
+      'es': 'Brasil',
+      'pt': 'Brasil',
+    },
+    example: '11912345678',
+    // Eleven digits: a two-digit area code (no 0 in it), then 9 and eight
+    // digits. Fixed lines have eight digits after the area code.
+    mobilePattern: r'[1-9]{2}9\d{8}',
+    // Some people write the long-distance 0 in front of the area code.
+    trunkPrefix: '0',
+  ),
 ]);
 
 PhoneVerificationCountry? phoneVerificationCountryByIso(String? isoCode) {
@@ -468,8 +712,8 @@ PhoneVerificationCountry? phoneVerificationCountryByIso(String? isoCode) {
 
 /// The country the picker starts on before the seller chooses one: the first
 /// device region that is open, then the interface language (Vietnamese ->
-/// Vietnam, Filipino -> Philippines, Japanese -> Japan), then Thailand as the
-/// starting market.
+/// Vietnam, Filipino -> Philippines, Japanese -> Japan, Portuguese -> Brazil,
+/// Spanish -> Mexico), then Thailand as the starting market.
 PhoneVerificationCountry defaultPhoneVerificationCountry({
   required Iterable<Locale> deviceLocales,
   required String languageCode,
@@ -482,6 +726,8 @@ PhoneVerificationCountry defaultPhoneVerificationCountry({
         'vi' => phoneVerificationCountryByIso('VN'),
         'tl' || 'fil' => phoneVerificationCountryByIso('PH'),
         'ja' => phoneVerificationCountryByIso('JP'),
+        'pt' => phoneVerificationCountryByIso('BR'),
+        'es' => phoneVerificationCountryByIso('MX'),
         _ => null,
       } ??
       thailandPhoneCountry;
@@ -521,7 +767,7 @@ PhoneVerificationInput readPhoneVerificationInput(
     if (!_digits.hasMatch(digits)) return const PhoneVerificationInput._();
     PhoneVerificationCountry? country;
     for (final candidate in phoneVerificationCountries) {
-      if (digits.startsWith(candidate.dialCode)) {
+      if (candidate.internationalPrefixes.any(digits.startsWith)) {
         country = candidate;
         break;
       }

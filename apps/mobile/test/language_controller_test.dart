@@ -54,16 +54,14 @@ void main() {
     });
   }
 
-  // Japanese is selectable since 2026-12-03; Korean stands in for a
-  // language the app does not offer. Spanish and Portuguese (2026-12-03) are
-  // offered by Staging builds only, so tests, like Production builds, fall
-  // back to English for them.
+  // Japanese is selectable since 2026-12-03, Spanish and Portuguese since
+  // 2026-12-09; Korean stands in for a language the app does not offer.
   for (final (phoneLanguage, expected) in const [
     ('th', 'th'),
     ('en', 'en'),
     ('ja', 'ja'),
-    ('es', 'en'),
-    ('pt', 'en'),
+    ('es', 'es'),
+    ('pt', 'pt'),
     ('ko', 'en'),
   ]) {
     test('uses $phoneLanguage phone preferences on first launch', () async {

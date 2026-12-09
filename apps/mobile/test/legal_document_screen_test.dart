@@ -222,32 +222,34 @@ void main() {
       expect(thai, contains('อายุไม่ต่ำกว่า 18 ปี (ในประเทศไทยคือ 20 ปีบริบูรณ์)'));
       expect(english, contains('at least 18 (20 in Thailand)'));
       expect(thai,
-          contains('ประเทศไทย ประเทศสมาชิกอาเซียนอื่น ออสเตรเลีย นิวซีแลนด์ สหรัฐอาหรับเอมิเรตส์ กาตาร์ คูเวต ศรีลังกา ญี่ปุ่น ฮ่องกง บาฮามาส หมู่เกาะโซโลมอน วานูอาตู สหพันธรัฐไมโครนีเซีย ปาปัวนิวกินี และเบลีซ'));
+          contains('ประเทศไทย ประเทศสมาชิกอาเซียนอื่น ออสเตรเลีย นิวซีแลนด์ สหรัฐอาหรับเอมิเรตส์ กาตาร์ คูเวต ศรีลังกา ญี่ปุ่น ฮ่องกง บาฮามาส หมู่เกาะโซโลมอน วานูอาตู สหพันธรัฐไมโครนีเซีย ปาปัวนิวกินี เบลีซ เม็กซิโก โคลอมเบีย ชิลี สาธารณรัฐโดมินิกัน ปานามา กัวเตมาลา ฮอนดูรัส เอลซัลวาดอร์ โบลิเวีย ปารากวัย เอกวาดอร์ นิการากัว และบราซิล'));
       expect(english, contains(
-          'Thailand, other ASEAN member countries, Australia, New Zealand, the United Arab Emirates, Qatar, Kuwait, Sri Lanka, Japan, Hong Kong, the Bahamas, the Solomon Islands, Vanuatu, the Federated States of Micronesia, Papua New Guinea and Belize'));
+          'Thailand, other ASEAN member countries, Australia, New Zealand, the United Arab Emirates, Qatar, Kuwait, Sri Lanka, Japan, Hong Kong, the Bahamas, the Solomon Islands, Vanuatu, the Federated States of Micronesia, Papua New Guinea, Belize, Mexico, Colombia, Chile, the Dominican Republic, Panama, Guatemala, Honduras, El Salvador, Bolivia, Paraguay, Ecuador, Nicaragua and Brazil'));
     });
   });
 
   // Owner decisions: Australia and New Zealand (2026-11-28), then the UAE,
   // Qatar, Kuwait and Sri Lanka (2026-11-29), then Japan, Hong Kong, the
   // Bahamas, the Solomon Islands, Vanuatu, Micronesia, Papua New Guinea and
-  // Belize (2026-12-03) open beside Thailand and ASEAN. Every summary
-  // language must name them.
+  // Belize (2026-12-03), then Mexico, Colombia, Chile, the Dominican
+  // Republic, Panama, Guatemala, Honduras, El Salvador, Bolivia, Paraguay,
+  // Ecuador, Nicaragua and Brazil (2026-12-09) open beside Thailand and
+  // ASEAN. Every summary language must name them.
   group('launch countries include the countries opened after ASEAN', () {
     for (final title in ['Privacy policy', 'Terms of service']) {
       test('$title names them in Vietnamese and Filipino', () {
         expect(postDeeLegalBody(title, 'vi'),
-            contains('Thái Lan, các nước thành viên ASEAN khác, Úc, New Zealand, Các Tiểu vương quốc Ả Rập Thống nhất, Qatar, Kuwait, Sri Lanka, Nhật Bản, Hồng Kông, Bahamas, Quần đảo Solomon, Vanuatu, Liên bang Micronesia, Papua New Guinea và Belize'));
+            contains('Thái Lan, các nước thành viên ASEAN khác, Úc, New Zealand, Các Tiểu vương quốc Ả Rập Thống nhất, Qatar, Kuwait, Sri Lanka, Nhật Bản, Hồng Kông, Bahamas, Quần đảo Solomon, Vanuatu, Liên bang Micronesia, Papua New Guinea, Belize, Mexico, Colombia, Chile, Cộng hòa Dominica, Panama, Guatemala, Honduras, El Salvador, Bolivia, Paraguay, Ecuador, Nicaragua và Brazil'));
         expect(postDeeLegalBody(title, 'tl'), contains(
-            'Thailand, iba pang bansang kasapi ng ASEAN, Australia, New Zealand, United Arab Emirates, Qatar, Kuwait, Sri Lanka, Japan, Hong Kong, Bahamas, Solomon Islands, Vanuatu, Federated States of Micronesia, Papua New Guinea at Belize'));
+            'Thailand, iba pang bansang kasapi ng ASEAN, Australia, New Zealand, United Arab Emirates, Qatar, Kuwait, Sri Lanka, Japan, Hong Kong, Bahamas, Solomon Islands, Vanuatu, Federated States of Micronesia, Papua New Guinea, Belize, Mexico, Colombia, Chile, Dominican Republic, Panama, Guatemala, Honduras, El Salvador, Bolivia, Paraguay, Ecuador, Nicaragua at Brazil'));
         expect(postDeeLegalBody(title, 'fil'), postDeeLegalBody(title, 'tl'));
       });
 
       test('$title names them in Spanish and Portuguese', () {
         expect(postDeeLegalBody(title, 'es'), contains(
-            'Sri Lanka, Japón, Hong Kong, las Bahamas, las Islas Salomón, Vanuatu, los Estados Federados de Micronesia, Papúa Nueva Guinea y Belice'));
+            'Sri Lanka, Japón, Hong Kong, las Bahamas, las Islas Salomón, Vanuatu, los Estados Federados de Micronesia, Papúa Nueva Guinea, Belice, México, Colombia, Chile, la República Dominicana, Panamá, Guatemala, Honduras, El Salvador, Bolivia, Paraguay, Ecuador, Nicaragua y Brasil'));
         expect(postDeeLegalBody(title, 'pt'), contains(
-            'no Sri Lanka, no Japão, em Hong Kong, nas Bahamas, nas Ilhas Salomão, em Vanuatu, nos Estados Federados da Micronésia, em Papua-Nova Guiné e em Belize'));
+            'no Sri Lanka, no Japão, em Hong Kong, nas Bahamas, nas Ilhas Salomão, em Vanuatu, nos Estados Federados da Micronésia, em Papua-Nova Guiné, em Belize, no México, na Colômbia, no Chile, na República Dominicana, no Panamá, na Guatemala, em Honduras, em El Salvador, na Bolívia, no Paraguai, no Equador, na Nicarágua e no Brasil'));
       });
 
       test('$title names them in Japanese', () {
@@ -258,9 +260,9 @@ void main() {
 
     test('the terms summary names them in Thai and English', () {
       expect(PostDeeLegalDocuments.termsOfService.body,
-          contains('ประเทศไทย ประเทศสมาชิกอาเซียนอื่น ออสเตรเลีย นิวซีแลนด์ สหรัฐอาหรับเอมิเรตส์ กาตาร์ คูเวต ศรีลังกา ญี่ปุ่น ฮ่องกง บาฮามาส หมู่เกาะโซโลมอน วานูอาตู สหพันธรัฐไมโครนีเซีย ปาปัวนิวกินี และเบลีซ'));
+          contains('ประเทศไทย ประเทศสมาชิกอาเซียนอื่น ออสเตรเลีย นิวซีแลนด์ สหรัฐอาหรับเอมิเรตส์ กาตาร์ คูเวต ศรีลังกา ญี่ปุ่น ฮ่องกง บาฮามาส หมู่เกาะโซโลมอน วานูอาตู สหพันธรัฐไมโครนีเซีย ปาปัวนิวกินี เบลีซ เม็กซิโก โคลอมเบีย ชิลี สาธารณรัฐโดมินิกัน ปานามา กัวเตมาลา ฮอนดูรัส เอลซัลวาดอร์ โบลิเวีย ปารากวัย เอกวาดอร์ นิการากัว และบราซิล'));
       expect(PostDeeLegalDocuments.termsOfService.englishBody, contains(
-          'Thailand, other ASEAN member countries, Australia, New Zealand, the United Arab Emirates, Qatar, Kuwait, Sri Lanka, Japan, Hong Kong, the Bahamas, the Solomon Islands, Vanuatu, the Federated States of Micronesia, Papua New Guinea and Belize'));
+          'Thailand, other ASEAN member countries, Australia, New Zealand, the United Arab Emirates, Qatar, Kuwait, Sri Lanka, Japan, Hong Kong, the Bahamas, the Solomon Islands, Vanuatu, the Federated States of Micronesia, Papua New Guinea, Belize, Mexico, Colombia, Chile, the Dominican Republic, Panama, Guatemala, Honduras, El Salvador, Bolivia, Paraguay, Ecuador, Nicaragua and Brazil'));
     });
   });
 
@@ -337,9 +339,10 @@ void main() {
       expect(english.toLowerCase(), isNot(contains('unlimited')));
       expect(english, isNot(contains('up to 10 in total')));
       expect(english, contains('(effective 10 December 2026)'));
-      // The Privacy Policy is version 1.2 (helper renamed), effective 9 December.
+      // The Privacy Policy is version 1.3 (Latin-American countries),
+      // effective 10 December like Terms 1.4.
       expect(PostDeeLegalDocuments.privacyPolicy.body,
-          contains('(มีผลตั้งแต่ 9 ธันวาคม 2026)'));
+          contains('(มีผลตั้งแต่ 10 ธันวาคม 2026)'));
       for (final (code, unlimited, date) in [
         ('vi', 'không giới hạn', 'ngày 10 tháng 12 năm 2026'),
         ('tl', 'walang limitasyon', '10 Disyembre 2026'),

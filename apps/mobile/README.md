@@ -1,5 +1,48 @@
 # PostDee Mobile
 
+## Spanish and Portuguese in every build; thirteen Latin-American countries (2026-12-09)
+
+Branch `claude/open-latin-america`. Owner decision 2026-12-09: open Mexico,
+Colombia, Chile, the Dominican Republic, Panama, Guatemala, Honduras, El
+Salvador, Bolivia, Paraguay, Ecuador, Nicaragua and Brazil, and offer the
+Spanish and Portuguese interface (Staging builds only since 2026-12-03) to
+everyone.
+
+- **Language picker:** `postdee_ui_languages.dart` no longer limits `es` and
+  `pt` to `AppConfig.isStagingBuild`; every build offers Español and
+  Português (Brasil), and a Spanish or Portuguese phone starts in that
+  language. The registry tests expect seven selectable languages.
+- **Website:** `web/index.html` no longer checks the host name before it
+  offers Spanish and Portuguese, and `web/site/site.js` no longer removes
+  their picker entries, so every site offers them (the Production site once
+  this build is uploaded there).
+- **Phone verification (36 countries):** Mexico (+52, ten digits), Colombia
+  (+57, mobiles start with 3), Chile (+56, nine digits starting with 9), the
+  Dominican Republic (+1 with area code 809, 829 or 849, held in the new
+  `areaCodes` field so a US or Canadian `+1` number stays closed; a leading
+  long-distance `1` is dropped), Panama (+507), Guatemala (+502), Honduras
+  (+504), El Salvador (+503), Bolivia (+591), Paraguay (+595, trunk `0`),
+  Ecuador (+593, trunk `0`), Nicaragua (+505) and Brazil (+55, area code then
+  9 and eight digits, trunk `0`). Names in all seven languages. After the
+  device region, a Portuguese-language phone starts the picker on Brazil and
+  a Spanish-language one on Mexico.
+- **Legal:** the in-app Privacy and Terms summaries (all seven languages),
+  the full drafts in Thai and English and the API's generated legal pages
+  name the thirteen countries. No version change, as with earlier country
+  additions.
+- **Not changed:** iOS still does not declare `es`/`pt` (no
+  `CFBundleLocalizations` entry or `.lproj` permission strings; iOS has no
+  store release yet), and the Japan seller notice stays Japan-only.
+- **Tests updated:** `ui_language_registry_test.dart`,
+  `language_controller_test.dart`, `spanish_portuguese_ui_copy_test.dart`,
+  `phone_verification_countries_test.dart`,
+  `phone_verification_screen_test.dart`, `web_front_page_test.dart`,
+  `legal_document_screen_test.dart`, `onboarding_english_test.dart`,
+  `privacy_english_test.dart` and `terms_english_test.dart`.
+- **Not verified:** native review of both translations, a real small phone,
+  and a real OTP to any of the thirteen countries. Customers get this with
+  build 2021, which waits for the owner.
+
 ## Plans page made easier to compare, schedule days 10 / 15 / 30 (2026-12-09)
 
 Branch `claude/plan-cards-clarity-schedule-days`. The owner found the plan
@@ -956,8 +999,9 @@ unchanged.
   is one Thai-first bilingual sentence, with `og:` tags (title, description,
   the public site's 512 px icon) and a `twitter:card`. The front page swaps
   the description for its language from `site.description` in
-  `web/site/copy.js` (every table, the Staging-only Spanish and Portuguese
-  included), as it already does for the title.
+  `web/site/copy.js` (every table, Spanish and Portuguese included; those two
+  were on the Staging site only until 2026-12-09), as it already does for the
+  title.
 - **Loading line at `/app/`.** While the app code downloads, the PostDee
   mark has "กำลังโหลด…" / "Loading…" under it and a thin moving bar (it stands
   still under reduced motion). After 10 seconds the line says the connection is

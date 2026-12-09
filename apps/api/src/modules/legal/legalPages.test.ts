@@ -53,8 +53,8 @@ describe('public legal pages', () => {
   it('publishes the final header: effective date, version, provider address and link targets', async () => {
     const app = createApp();
     const thai = await request(app).get('/privacy').expect(200);
-    expect(thai.text).toContain('วันที่มีผล: <strong>9 ธันวาคม 2026</strong>');
-    expect(thai.text).toContain('เวอร์ชัน: <strong>1.2</strong>');
+    expect(thai.text).toContain('วันที่มีผล: <strong>10 ธันวาคม 2026</strong>');
+    expect(thai.text).toContain('เวอร์ชัน: <strong>1.3</strong>');
     expect(thai.text).toContain('เขตคันนายาว กรุงเทพมหานคร 10230');
     expect(thai.text).not.toContain('ร่าง 0.');
     expect(thai.text).toContain('<a href="/terms">ข้อกำหนดการใช้บริการ</a>');
@@ -89,11 +89,11 @@ describe('public legal pages', () => {
     const app = createApp();
     const thai = await request(app).get('/privacy').expect(200);
     expect(thai.text).toContain('ผู้ช่วยตอบแชตอัตโนมัติ (น้องดี)');
-    expect(thai.text).toContain('วันที่มีผล: <strong>9 ธันวาคม 2026</strong>');
+    expect(thai.text).toContain('วันที่มีผล: <strong>10 ธันวาคม 2026</strong>');
     expect(thai.text).not.toMatch(/\bDot\)/);
     const english = await request(app).get('/privacy/en').expect(200);
     expect(english.text).toContain('automatic chat helper (Dee, called น้องดี in Thai)');
-    expect(english.text).toContain('Version: <strong>1.2</strong>');
+    expect(english.text).toContain('Version: <strong>1.3</strong>');
   });
 
   it('terms 1.4: scheduling ahead is 10 days on Starter, 15 on Pro and 30 on Business', async () => {

@@ -476,17 +476,21 @@ the historical result does not prove Production, Phone Auth, iOS, or
 physical-device readiness.
 
 - Create a Firebase project, enable Google + Apple + Phone sign-in.
-- Set Authentication > Settings > SMS region policy to "Allow" only the 23
+- Set Authentication > Settings > SMS region policy to "Allow" only the 36
   launch countries the app's phone picker lists (Thailand, the other ASEAN
   member states except Brunei and Timor-Leste, Australia, New Zealand, the
   United Arab Emirates, Qatar, Kuwait, Sri Lanka, Japan, Hong Kong, the
-  Bahamas, the Solomon Islands, Vanuatu, Micronesia, Papua New Guinea and
-  Belize; see `FIREBASE_SETUP.md`), in every Firebase project
+  Bahamas, the Solomon Islands, Vanuatu, Micronesia, Papua New Guinea,
+  Belize, Mexico, Colombia, Chile, the Dominican Republic, Panama, Guatemala,
+  Honduras, El Salvador, Bolivia, Paraguay, Ecuador, Nicaragua and Brazil;
+  see `FIREBASE_SETUP.md`), in every Firebase project
   that sends real SMS. The app check is only a form check; this policy is what
   stops SMS to other countries and the cost of SMS-pumping fraud. Production
-  `postdee-3c163` has had exactly this list since 2026-12-04 (the seven from
+  `postdee-3c163` has had exactly this list since 2026-12-10 (the seven from
   Hong Kong to Belize added on 2026-12-03, Brunei and Timor-Leste removed on
-  2026-12-04). Staging still has an empty "Allow" list.
+  2026-12-04, the thirteen from Mexico to Brazil added on 2026-12-10; app
+  builds up to 2020 do not offer the thirteen, build 2021 is the first that
+  does). Staging still has an empty "Allow" list.
 - Turn on reCAPTCHA SMS defense in audit mode (`FIREBASE_SETUP.md`, "SMS fraud
   check"), Staging first, once build 2014 (the first with the reCAPTCHA SDK)
   is out; move to blocking only with the owner's approval after most installs

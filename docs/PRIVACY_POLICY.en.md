@@ -1,9 +1,9 @@
 # PostDee Privacy Policy
 
-> This is an English translation of the Thai original, [นโยบายความเป็นส่วนตัวของ PostDee](./PRIVACY_POLICY.md), version 1.2. If the two versions differ, the Thai version prevails as described in section 1.
+> This is an English translation of the Thai original, [นโยบายความเป็นส่วนตัวของ PostDee](./PRIVACY_POLICY.md), version 1.3. If the two versions differ, the Thai version prevails as described in section 1.
 
-- Effective date: **9 December 2026**
-- Version: **1.2**
+- Effective date: **10 December 2026**
+- Version: **1.3**
 - Data controller / provider: Engkarat Khanyai (Thai: อิงครัต ขันใหญ่), an individual
 - Address: 1/87 Khu Bon 18, Ram Inthra, Khan Na Yao, Bangkok 10230, Thailand (Thai: 1/87 คู้บอน 18 แขวงรามอินทรา เขตคันนายาว กรุงเทพมหานคร 10230)
 - Privacy email: `postdee.support@gmail.com`
@@ -190,7 +190,7 @@ Your rights under personal data protection law are to access and get a copy of y
 
 PostDee serves only people who have reached the age of majority under the law of the country where they live and who are at least 18 years old (in Thailand, 20 years old). We do not intend to collect data from minors, and there is no process for asking a parent or guardian for consent. The app asks users to confirm this age requirement once after sign-in, without asking for a date of birth, and records only the time of the confirmation with the account until the account is deleted. Anyone who says they do not meet the age requirement is signed out. If you believe a minor is using the service or has given us data, please tell us at `postdee.support@gmail.com` so we can look into it, and we will delete that account and data following the account deletion process in section 8.
 
-PostDee is available only in Thailand, other ASEAN member countries, Australia, New Zealand, the United Arab Emirates, Qatar, Kuwait, Sri Lanka, Japan, Hong Kong, the Bahamas, the Solomon Islands, Vanuatu, the Federated States of Micronesia, Papua New Guinea and Belize, in each case where the app can be downloaded from the App Store or Google Play.
+PostDee is available only in Thailand, other ASEAN member countries, Australia, New Zealand, the United Arab Emirates, Qatar, Kuwait, Sri Lanka, Japan, Hong Kong, the Bahamas, the Solomon Islands, Vanuatu, the Federated States of Micronesia, Papua New Guinea, Belize, Mexico, Colombia, Chile, the Dominican Republic, Panama, Guatemala, Honduras, El Salvador, Bolivia, Paraguay, Ecuador, Nicaragua and Brazil, in each case where the app can be downloaded from the App Store or Google Play.
 
 ## 12. Changes to this policy
 
@@ -198,6 +198,7 @@ We may change this policy when features, providers or laws change. Every publish
 
 Version history:
 
+- **Version 1.3 (effective 10 December 2026):** the service opens in 13 more countries in Latin America (section 11), without changing what data is collected, to whom it goes, or why.
 - **Version 1.2 (effective 9 December 2026):** the automatic chat helper is renamed from Dot to Dee (น้องดี in Thai), without changing what data is sent, to whom, or why.
 - **Version 1.1 (effective 8 December 2026):** you can now delete your account yourself in the app, and request deletion at https://postdee.link/account-deletion; one contact address is used throughout; technical descriptions are rewritten in plain language without changing what data is kept, how long it is kept or your rights; Threads is added to the platforms that receive posts (paid plans); Japanese is added to the app languages; the retention summary for videos and images now matches the details in section 8.
 - **Version 1.0 (effective 24 November 2026):** first published version.

@@ -23,7 +23,7 @@ You must have the legal capacity to accept these Terms. If you use PostDee on be
 
 You must have reached the age of majority under the law of the country where you live, and you must be at least 18 years old (in Thailand, this means 20 years old). PostDee is not open to minors, and there is no process for asking a parent or guardian for consent. After you sign in, and before you start using the app, the app asks you once to confirm that you meet this age requirement. It does not ask for your date of birth and does not check any documents. You certify that your confirmation is true. If you do not confirm, the app signs you out and does not let you use the service.
 
-PostDee is available in Thailand, other ASEAN member countries, Australia, New Zealand, the United Arab Emirates, Qatar, Kuwait, Sri Lanka, Japan, Hong Kong, the Bahamas, the Solomon Islands, Vanuatu, the Federated States of Micronesia, Papua New Guinea and Belize, in each case where the app can be downloaded from the App Store or Google Play. The service is not yet available in other countries.
+PostDee is available in Thailand, other ASEAN member countries, Australia, New Zealand, the United Arab Emirates, Qatar, Kuwait, Sri Lanka, Japan, Hong Kong, the Bahamas, the Solomon Islands, Vanuatu, the Federated States of Micronesia, Papua New Guinea, Belize, Mexico, Colombia, Chile, the Dominican Republic, Panama, Guatemala, Honduras, El Salvador, Bolivia, Paraguay, Ecuador, Nicaragua and Brazil, in each case where the app can be downloaded from the App Store or Google Play. The service is not yet available in other countries.
 
 ## 3. The PostDee service
 
@@ -190,7 +190,7 @@ We may change these Terms when the service, providers or law change. Every publi
 
 Version history:
 
-- **Version 1.4 (effective 10 December 2026):** posts can be scheduled up to 10 days ahead on Starter (was 14), 15 days on Pro (was 30) and 30 days on Business (unchanged); posts already scheduled keep their time.
+- **Version 1.4 (effective 10 December 2026):** posts can be scheduled up to 10 days ahead on Starter (was 14), 15 days on Pro (was 30) and 30 days on Business (unchanged); posts already scheduled keep their time; the service opens in 13 more countries in Latin America (section 2).
 - **Version 1.3 (effective 9 December 2026):** Sending messages in the in-app support chat is part of the paid plans; on the free plan, contact the team by email at `postdee.support@gmail.com`.
 - **Version 1.2 (effective 9 December 2026):** Business has 700 post credits per month instead of unlimited posts; buying more account sets is limited by plan (Pro 1 set, Business 5 sets; Starter and Basic cannot buy them).
 - **Version 1.1 (effective 8 December 2026):** you can now delete your account yourself in the app, and request deletion at https://postdee.link/account-deletion; one contact address is used throughout; technical descriptions are rewritten in plain language without changing the parties' rights and duties; the Business plan is on sale; Threads is added to the supported platforms (paid plans).

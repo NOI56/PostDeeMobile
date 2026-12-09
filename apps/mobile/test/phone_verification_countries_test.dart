@@ -10,13 +10,17 @@ PhoneVerificationCountry _country(String iso) =>
 void main() {
   test(
       'launch countries are Thailand, ASEAN without Brunei and Timor-Leste, '
-      'Australia, New Zealand, the UAE, Qatar, Kuwait, Sri Lanka, Japan and '
-      'the seven countries opened on 2026-12-03', () {
+      'Australia, New Zealand, the UAE, Qatar, Kuwait, Sri Lanka, Japan, '
+      'the seven countries opened on 2026-12-03 and the thirteen Latin '
+      'American countries opened on 2026-12-09', () {
     expect(phoneVerificationCountries.map((c) => c.isoCode).toList(), [
       'TH', 'KH', 'ID', 'LA', 'MY', 'MM', 'PH', 'SG', 'VN', //
       'AU', 'NZ', 'AE', 'QA', 'KW', 'LK', 'JP', //
       'HK', 'BS', 'SB', 'VU', 'FM', 'PG', 'BZ', //
+      'MX', 'CO', 'CL', 'DO', 'PA', 'GT', 'HN', //
+      'SV', 'BO', 'PY', 'EC', 'NI', 'BR', //
     ]);
+    expect(phoneVerificationCountries, hasLength(36));
     expect(phoneVerificationCountries.first, same(thailandPhoneCountry));
   });
 
@@ -24,20 +28,40 @@ void main() {
       () {
     for (final a in phoneVerificationCountries) {
       for (final b in phoneVerificationCountries) {
-        if (identical(a, b)) continue;
-        expect(b.dialCode.startsWith(a.dialCode), isFalse,
-            reason: '${a.isoCode} +${a.dialCode} vs ${b.isoCode} +${b.dialCode}');
+        for (final prefixA in a.internationalPrefixes) {
+          for (final prefixB in b.internationalPrefixes) {
+            if (identical(a, b) && prefixA == prefixB) continue;
+            expect(prefixB.startsWith(prefixA), isFalse,
+                reason: '${a.isoCode} +$prefixA vs ${b.isoCode} +$prefixB');
+          }
+        }
       }
     }
   });
 
-  test('every country names itself in all four interface languages', () {
+  test('every country names itself in every selectable interface language',
+      () {
     for (final country in phoneVerificationCountries) {
       for (final language in ['th', 'en', 'vi', 'tl', 'fil']) {
         expect(country.nameFor(language).trim(), isNotEmpty,
             reason: '${country.isoCode} $language');
       }
+      // No English fallback for these: each needs its own entry.
+      for (final language in ['ja', 'es', 'pt']) {
+        expect(country.names[language]?.trim(), isNotEmpty,
+            reason: '${country.isoCode} $language');
+      }
     }
+    expect(_country('MX').nameFor('th'), 'เม็กซิโก');
+    expect(_country('MX').nameFor('es'), 'México');
+    expect(_country('DO').nameFor('vi'), 'Cộng hòa Dominica');
+    expect(_country('DO').nameFor('ja'), 'ドミニカ共和国');
+    expect(_country('DO').nameFor('pt'), 'República Dominicana');
+    expect(_country('EC').nameFor('pt'), 'Equador');
+    expect(_country('PY').nameFor('pt'), 'Paraguai');
+    expect(_country('BR').nameFor('pt'), 'Brasil');
+    expect(_country('BR').nameFor('en'), 'Brazil');
+    expect(_country('SV').nameFor('tl'), 'El Salvador');
     expect(_country('TH').nameFor('th'), 'ไทย');
     expect(_country('TH').nameFor('en'), 'Thailand');
     expect(_country('VN').nameFor('vi'), 'Việt Nam');
@@ -57,6 +81,14 @@ void main() {
     // The Bahamas keep area code 242 inside the +1 zone.
     expect(_country('BS').dialCode, '1242');
     expect(_country('BS').dialCodeText, '+1 242');
+    expect(_country('BS').internationalPrefixes, ['1242']);
+    // The Dominican Republic has three area codes in the +1 zone; locals
+    // always type one of them, so the button shows the zone code alone.
+    expect(_country('DO').dialCode, '1');
+    expect(_country('DO').dialCodeText, '+1');
+    expect(_country('DO').internationalPrefixes, ['1809', '1829', '1849']);
+    expect(_country('MX').dialCodeText, '+52');
+    expect(_country('BR').dialCodeText, '+55');
   });
 
   test('every hint example is a valid number of its own country', () {
@@ -121,6 +153,41 @@ void main() {
     ('+675 7123 4567', 'TH', '+67571234567', 'PG'),
     ('622-1234', 'BZ', '+5016221234', 'BZ'),
     ('+501 610 1234', 'TH', '+5016101234', 'BZ'),
+    ('55 1234 5678', 'MX', '+525512345678', 'MX'),
+    ('+52 33 1234 5678', 'TH', '+523312345678', 'MX'),
+    ('321 123 4567', 'CO', '+573211234567', 'CO'),
+    ('+57 300 123 4567', 'TH', '+573001234567', 'CO'),
+    ('9 1234 5678', 'CL', '+56912345678', 'CL'),
+    ('+56 9 8765 4321', 'TH', '+56987654321', 'CL'),
+    // The Dominican Republic: every area code, with or without the leading
+    // long-distance 1, and as a + number.
+    ('809-234-5678', 'DO', '+18092345678', 'DO'),
+    ('1 829 234 5678', 'DO', '+18292345678', 'DO'),
+    ('(849) 234-5678', 'DO', '+18492345678', 'DO'),
+    ('+1 809 234 5678', 'TH', '+18092345678', 'DO'),
+    ('+1 (849) 765-4321', 'BS', '+18497654321', 'DO'),
+    // The Bahamas still win their own area code with the Republic selected.
+    ('+1 242 359 1234', 'DO', '+12423591234', 'BS'),
+    ('6123-4567', 'PA', '+50761234567', 'PA'),
+    ('+507 6987 6543', 'TH', '+50769876543', 'PA'),
+    ('5123 4567', 'GT', '+50251234567', 'GT'),
+    ('+502 3012 3456', 'TH', '+50230123456', 'GT'),
+    ('9123-4567', 'HN', '+50491234567', 'HN'),
+    ('+504 3312 3456', 'TH', '+50433123456', 'HN'),
+    ('7012 3456', 'SV', '+50370123456', 'SV'),
+    ('+503 6123 4567', 'TH', '+50361234567', 'SV'),
+    ('7123 4567', 'BO', '+59171234567', 'BO'),
+    ('+591 6123 4567', 'TH', '+59161234567', 'BO'),
+    ('0981 123 456', 'PY', '+595981123456', 'PY'),
+    ('981 123 456', 'PY', '+595981123456', 'PY'),
+    ('+595 991 234 567', 'TH', '+595991234567', 'PY'),
+    ('099 123 4567', 'EC', '+593991234567', 'EC'),
+    ('+593 98 765 4321', 'TH', '+593987654321', 'EC'),
+    ('8123 4567', 'NI', '+50581234567', 'NI'),
+    ('+505 5712 3456', 'TH', '+50557123456', 'NI'),
+    ('(11) 91234-5678', 'BR', '+5511912345678', 'BR'),
+    ('011 91234-5678', 'BR', '+5511912345678', 'BR'),
+    ('+55 21 98765-4321', 'TH', '+5521987654321', 'BR'),
   ];
   for (final (input, selected, e164, detected) in accepted) {
     test('reads "$input" with $selected selected as $e164', () {
@@ -179,6 +246,42 @@ void main() {
     ('3201234', 'FM'),
     ('7123456', 'PG'),
     ('2221234', 'BZ'),
+    // Mexico: a short number, the retired 01 long-distance prefix and the
+    // retired 1 after +52.
+    ('1234 5678', 'MX'),
+    ('01 55 1234 5678', 'MX'),
+    ('+52 1 55 1234 5678', 'MX'),
+    // Colombia fixed line (60 1) and a short mobile.
+    ('601 234 5678', 'CO'),
+    ('321 123 456', 'CO'),
+    // Chile fixed line (2) and an old eight-digit mobile.
+    ('2 2123 4567', 'CL'),
+    ('9123 4567', 'CL'),
+    // Dominican Republic: no area code, a US area code, an exchange starting
+    // with 1, and the same mistake as a + number.
+    ('234-5678', 'DO'),
+    ('212 555 0123', 'DO'),
+    ('809 123 4567', 'DO'),
+    ('+1 809 123 4567', 'DO'),
+    // Fixed lines in Panama (seven digits), Guatemala, Honduras, El Salvador,
+    // Bolivia and Nicaragua (eight digits starting with 2).
+    ('212-3456', 'PA'),
+    ('2212 3456', 'GT'),
+    ('2234 5678', 'HN'),
+    ('2212 3456', 'SV'),
+    ('2212 3456', 'BO'),
+    ('2222 3456', 'NI'),
+    // Paraguay fixed line (021) and a short mobile.
+    ('021 123 456', 'PY'),
+    ('0981 12345', 'PY'),
+    // Ecuador fixed line (02) and a short mobile.
+    ('02 212 3456', 'EC'),
+    ('099 123 456', 'EC'),
+    // Brazil fixed line, a mobile without its area code and an area code
+    // with 0 in it.
+    ('(11) 3123-4567', 'BR'),
+    ('91234-5678', 'BR'),
+    ('(10) 91234-5678', 'BR'),
   ];
   for (final (input, selected) in malformed) {
     test('rejects malformed "$input" for $selected', () {
@@ -197,8 +300,14 @@ void main() {
     // Closed on 2026-12-04: Google Play cannot sell plans there.
     '+673 712 3456',
     '+670 7723 4567',
-    // The +1 zone outside the Bahamas.
+    // The +1 zone outside the Bahamas and the Dominican Republic.
     '+1 416 555 0123',
+    '+1 212 555 0123',
+    '+12125550123',
+    '+1 787 234 5678',
+    // Latin American countries that are not open.
+    '+54 9 11 1234 5678',
+    '+51 912 345 678',
   ]) {
     test('reports "$input" as a country that is not open yet', () {
       final read = readPhoneVerificationInput(input, thailandPhoneCountry);
@@ -231,6 +340,16 @@ void main() {
     expect(pick(const [Locale('en', 'US')], 'vi').isoCode, 'VN');
     expect(pick(const [Locale('en', 'US')], 'tl').isoCode, 'PH');
     expect(pick(const [Locale('en', 'US')], 'fil').isoCode, 'PH');
+    expect(pick(const [Locale('es', 'MX')], 'en').isoCode, 'MX');
+    expect(pick(const [Locale('es', 'DO')], 'es').isoCode, 'DO');
+    expect(pick(const [Locale('es', 'CO')], 'es').isoCode, 'CO');
+    expect(pick(const [Locale('pt', 'BR')], 'th').isoCode, 'BR');
+    expect(pick(const [Locale('en', 'US')], 'pt').isoCode, 'BR');
+    expect(pick(const [Locale('pt', 'PT')], 'pt').isoCode, 'BR');
+    expect(pick(const [Locale('en', 'US')], 'es').isoCode, 'MX');
+    expect(pick(const [Locale('es', 'ES')], 'es').isoCode, 'MX');
+    expect(pick(const [Locale('es')], 'es').isoCode, 'MX');
+    expect(pick(const [Locale('es', 'AR')], 'en').isoCode, 'TH');
     expect(pick(const [Locale('en', 'US')], 'en').isoCode, 'TH');
     expect(pick(const [Locale('en')], 'th').isoCode, 'TH');
     expect(pick(const [], 'en').isoCode, 'TH');

@@ -19,30 +19,56 @@ included (owner decision 2026-12-03, together with opening Japan as a market).
   (`docs/LEGAL_REVIEW_QUESTIONS.md`). The owner chose to offer Japanese before
   these, knowing the translation is unreviewed.
 
-Spanish and Portuguese progress (2026-12-03): Latin-American Spanish (`es`,
+Spanish and Portuguese progress (2026-12-09): Latin-American Spanish (`es`,
 "Español", neutral wording with `tú`) and Brazilian Portuguese (`pt`,
-"Português (Brasil)", `você`) are registered with
-`selectable: AppConfig.isStagingBuild`, so the owner can look at them in a
-Staging build and on `staging.postdee.link`; Production builds and the
-Production website hide them.
+"Português (Brasil)", `você`) are selectable in every build, Production
+included, and on every website host (owner decision 2026-12-09, together with
+opening thirteen Latin-American countries). From 2026-12-03 to 2026-12-09
+they were a Staging-only preview: the registry had
+`selectable: AppConfig.isStagingBuild`, and the website head script
+(`web/index.html`) offered them only on `staging.postdee.link`, its Pages
+address and local hosts, while `web/site/site.js` removed their picker
+entries everywhere else. The release was the worked example of step 16:
+
+- **App:** the two registry entries lost their `selectable` argument (so
+  they default to `true`) and the registry no longer imports `AppConfig`.
+  The registry and language tests now expect seven selectable languages.
+- **Website:** the head script's host check and the `data-staging-languages`
+  attribute were removed; `es` and `pt` sit in the same `supported` table as
+  the other languages, and `site.js` no longer removes picker entries or
+  refuses a language. The website has no Staging-only language switch any
+  more: a language with a table in `copy.js` and the head script shows on
+  every site.
+- **API:** nothing to deploy for the languages themselves; `APP_LANGUAGES`
+  has had `es` and `pt` since 2026-12-03, and the Production API has carried
+  them since its 2026-12-05 deploy (main `e725e2ea`). As with Japanese,
+  `wildcardPageLanguages` (now in
+  `apps/api/src/modules/linkInBio/linkInBioPageLanguage.ts`) stays `en`,
+  `th`, `vi`, `tl`: a visitor sees a Spanish or Portuguese store page after
+  naming the language.
+- **Markets (step 13 and beyond):** phone verification countries, Play
+  prices and the legal country list were opened in the same change; see
+  `ROADMAP.md`, "Global Readiness Plan". The `es-419` and `pt-BR` store
+  listing texts are drafts in `docs/PLAY_STORE_LISTING.md`.
 
 - Done: steps 1-7, 9 (Anuphan covers both; onboarding checked at 320 dp and
   2x text in `test/spanish_portuguese_widgets_test.dart`), 10 (catalog and
-  table checks in `test/spanish_portuguese_ui_copy_test.dart`), 11 and 12.
-  Each catalog is split into three files to stay under the file size budget:
+  table checks in `test/spanish_portuguese_ui_copy_test.dart`), 11, 12 and
+  16 (above; `wildcardPageLanguages` left as it is, as for Japanese). Each
+  catalog is split into three files to stay under the file size budget:
   `postdee_copy_es.dart` spreads `postdee_copy_es_create.dart` (create-post,
-  trim, clip editor, Threads) and `postdee_copy_es_account.dart` (the rest);
-  Portuguese has the same `_pt` files. The website front page has both
-  languages on the Staging site only (`web/index.html` checks the host name).
-  The working files (glossary, translation chunks, checks and the Dart
-  generator) are outside the repository in `E:/PostDeeWork/es-pt-work`.
-- Deliberately left for release: step 8 (iOS). Declaring `es`/`pt` in
-  `Info.plist` would make the App Store list them for Production builds,
-  where they are hidden. Step 16 also adds them to `wildcardPageLanguages`.
+  trim, clip editor, Threads) and `postdee_copy_es_account.dart` (the
+  rest); Portuguese has the same `_pt` files. The working files (glossary, translation chunks, checks and the
+  Dart generator) are outside the repository in `E:/PostDeeWork/es-pt-work`.
+- Not done: step 8 (iOS). `Info.plist` (`CFBundleLocalizations`) does not
+  declare `es`/`pt` and there are no Spanish or Portuguese `.lproj`
+  permission strings; iOS has no store release yet.
 - Open: native review of the machine translation, a layout check on a real
-  small phone, the Production API deploy (it must know `es`/`pt` before a
-  Production build offers them), and steps 13-15. No country is opened: the
-  phone list, Firebase SMS policy and Play prices are unchanged.
+  small phone, entering the store listings (step 13), the lawyer's answers
+  for the new countries (step 14, `docs/LEGAL_REVIEW_QUESTIONS.md` group M),
+  and step 15. The owner chose to offer both languages before these, knowing
+  the translations are unreviewed. Customers get them with app build 2021,
+  the first store build that offers them.
 
 The interface language is separate from the AI caption output language
 (`caption_language_catalog.generated.dart`), which already covers 109
@@ -80,8 +106,10 @@ Keep the new language `selectable: false` until every step below is done. A
 registered language that is not selectable can be translated and tested, but
 customers cannot pick it. To let the owner try it first, use
 `selectable: AppConfig.isStagingBuild` (as Japanese did from 2026-12-01 to
-2026-12-03): Staging builds offer it, while tests and Production builds keep
-it hidden.
+2026-12-03, and Spanish and Portuguese from 2026-12-03 to 2026-12-09):
+Staging builds offer it, while tests and Production builds keep it hidden.
+The website no longer has such a switch (see the Spanish and Portuguese
+progress above).
 
 ### App
 
@@ -146,7 +174,7 @@ can choose needs both; `test/web_front_page_test.dart` checks them.
       the same English message;
     - the public store page and its 404 in
       `linkInBio/linkInBioLocalizations.ts`. A `*` wildcard falls back only
-      to `wildcardPageLanguages` in `linkInBioRoutes.ts`; add the language
+      to `wildcardPageLanguages` in `linkInBioPageLanguage.ts`; add the language
       there when it becomes selectable.
 12. **AI caption fallback:** check the UI-language fallback in
     `modules/captions` (`captionAppLanguage`, `realClipCaptionProvider`
@@ -159,6 +187,6 @@ can choose needs both; `test/web_front_page_test.dart` checks them.
     Privacy in its language (see `docs/LEGAL_REVIEW_QUESTIONS.md`).
 15. **Support:** plan how support chat replies in the language.
 16. **Release:** set `selectable: true`, add the language to
-    `wildcardPageLanguages` in `apps/api/src/modules/linkInBio/linkInBioRoutes.ts`,
+    `wildcardPageLanguages` in `apps/api/src/modules/linkInBio/linkInBioPageLanguage.ts`,
     update the "four selectable languages" tests, run the full mobile and API
     suites, and check the app on a real device.

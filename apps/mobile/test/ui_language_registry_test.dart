@@ -12,13 +12,13 @@ import 'package:postdee_mobile/features/shared/postdee_date_format.dart';
 /// rules a new language must follow (docs/ADDING_A_UI_LANGUAGE.md).
 /// Japanese is selectable in every build since 2026-12-03; its own checks
 /// live in japanese_ui_copy_test.dart. Spanish and Portuguese (2026-12-03)
-/// are registered and offered by Staging builds only, so they are hidden
-/// here; their own checks live in spanish_portuguese_ui_copy_test.dart.
+/// are selectable in every build since 2026-12-09; their own checks live in
+/// spanish_portuguese_ui_copy_test.dart.
 void main() {
   final codes = [for (final language in postDeeUiLanguages) language.code];
 
   group('registry', () {
-    test('lists the five selectable languages in picker order', () {
+    test('lists the seven selectable languages in picker order', () {
       expect(codes, ['th', 'en', 'vi', 'tl', 'ja', 'es', 'pt']);
       expect(postDeeUiLocales, const [
         Locale('th'),
@@ -26,6 +26,8 @@ void main() {
         Locale('vi'),
         Locale('tl'),
         Locale('ja'),
+        Locale('es'),
+        Locale('pt'),
       ]);
     });
 
@@ -46,8 +48,10 @@ void main() {
           const Locale('vi'));
       expect(normalizePostDeeUiLocale(const Locale('ja')), const Locale('ja'));
       expect(normalizePostDeeUiLocale(const Locale('ko')), isNull);
-      expect(normalizePostDeeUiLocale(const Locale('es', 'MX')), isNull);
-      expect(normalizePostDeeUiLocale(const Locale('pt', 'BR')), isNull);
+      expect(normalizePostDeeUiLocale(const Locale('es', 'MX')),
+          const Locale('es'));
+      expect(normalizePostDeeUiLocale(const Locale('pt', 'BR')),
+          const Locale('pt'));
       expect(normalizePostDeeUiLocale(null), isNull);
       expect(postDeeCanonicalLanguageCode('fil'), 'tl');
       expect(postDeeCanonicalLanguageCode('JA'), 'ja');
@@ -55,7 +59,7 @@ void main() {
       expect(postDeeLanguageName(const Locale('fil')), 'Filipino (Tagalog)');
       expect(postDeeLanguageName(const Locale('ja')), '日本語');
       expect(postDeeLanguageName(const Locale('ko')), 'English');
-      expect(postDeeLanguageName(const Locale('es')), 'English');
+      expect(postDeeLanguageName(const Locale('es')), 'Español');
     });
   });
 

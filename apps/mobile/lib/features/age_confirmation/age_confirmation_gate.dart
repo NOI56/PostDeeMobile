@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../../core/auth/auth_session.dart';
+import '../../core/monitoring/postdee_ad_measurement.dart';
 import '../../core/network/postdee_api_client.dart';
 import 'age_confirmation_store.dart';
 
@@ -8,6 +9,11 @@ typedef AgeConfirmationStatusLoader = Future<AgeConfirmationStatusResult>
     Function(AuthSessionBinding session);
 typedef AgeConfirmationSender = Future<AgeConfirmationStatusResult> Function(
     AuthSessionBinding session);
+
+/// Told each time a signed-in account passes the gate. [newAccount] is true
+/// when the member has just confirmed on the age screen, which happens once
+/// for a new account.
+typedef AdultMemberListener = void Function({required bool newAccount});
 
 enum AgeConfirmationDecision { confirmed, required }
 
@@ -25,25 +31,30 @@ class AgeConfirmationGate {
     required AgeConfirmationSender sendConfirmation,
     this.serverCheckTimeout = const Duration(seconds: 6),
     DateTime Function()? clock,
+    AdultMemberListener? onAdultMember,
   })  : _store = store,
         _loadStatus = loadStatus,
         _sendConfirmation = sendConfirmation,
-        _clock = clock ?? DateTime.now;
+        _clock = clock ?? DateTime.now,
+        _onAdultMember = onAdultMember;
 
   /// The real app's gate: SharedPreferences plus the PostDee API, with every
-  /// request bound to the session it was started for.
+  /// request bound to the session it was started for. A member who passes it
+  /// starts the TikTok ad measurement of store builds that have one.
   factory AgeConfirmationGate.standard() => AgeConfirmationGate(
         store: const SharedPreferencesAgeConfirmationStore(),
         loadStatus: (session) =>
             PostDeeApiClient(sessionBinding: session).loadAgeConfirmation(),
         sendConfirmation: (session) =>
             PostDeeApiClient(sessionBinding: session).confirmAge(),
+        onAdultMember: PostDeeAdMeasurement.instance.memberConfirmedAdult,
       );
 
   final AgeConfirmationStore _store;
   final AgeConfirmationStatusLoader _loadStatus;
   final AgeConfirmationSender _sendConfirmation;
   final DateTime Function() _clock;
+  final AdultMemberListener? _onAdultMember;
   final Duration serverCheckTimeout;
 
   final Set<String> _confirmedThisRun = {};
@@ -56,6 +67,17 @@ class AgeConfirmationGate {
       _confirmedThisRun.contains(ownerUserId);
 
   Future<AgeConfirmationDecision> decide(
+    String ownerUserId,
+    AuthSessionBinding session,
+  ) async {
+    final decision = await _decide(ownerUserId, session);
+    if (decision == AgeConfirmationDecision.confirmed) {
+      _onAdultMember?.call(newAccount: false);
+    }
+    return decision;
+  }
+
+  Future<AgeConfirmationDecision> _decide(
     String ownerUserId,
     AuthSessionBinding session,
   ) async {
@@ -103,6 +125,7 @@ class AgeConfirmationGate {
   /// caller lets the member through without waiting for this future.
   Future<void> confirm(String ownerUserId, AuthSessionBinding session) async {
     _confirmedThisRun.add(ownerUserId);
+    _onAdultMember?.call(newAccount: true);
     try {
       await _store.save(
         ownerUserId,

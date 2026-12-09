@@ -339,10 +339,10 @@ void main() {
       expect(english.toLowerCase(), isNot(contains('unlimited')));
       expect(english, isNot(contains('up to 10 in total')));
       expect(english, contains('(effective 10 December 2026)'));
-      // The Privacy Policy is version 1.3 (Latin-American countries),
-      // effective 10 December like Terms 1.4.
+      // The Privacy Policy is version 1.4 (TikTok ad measurement),
+      // effective 11 December, a day after Terms 1.4.
       expect(PostDeeLegalDocuments.privacyPolicy.body,
-          contains('(มีผลตั้งแต่ 10 ธันวาคม 2026)'));
+          contains('(มีผลตั้งแต่ 11 ธันวาคม 2026)'));
       for (final (code, unlimited, date) in [
         ('vi', 'không giới hạn', 'ngày 10 tháng 12 năm 2026'),
         ('tl', 'walang limitasyon', '10 Disyembre 2026'),
@@ -495,8 +495,85 @@ void main() {
       // 43 since it states the store link page content rule (App Store 1.2),
       // 44 since the privacy summary names the account copy of the AI
       // caption writing style (2026-11-22), 45 since it states when unused
-      // uploads are deleted (2026-12-03).
-      expect(thai, inInclusiveRange(25, 45), reason: document.title);
+      // uploads are deleted (2026-12-03), 46 since it names TikTok ad
+      // measurement on Android (privacy 1.4, 2026-12-11).
+      expect(thai, inInclusiveRange(25, 46), reason: document.title);
+    }
+  });
+
+  // Privacy Policy 1.4 (effective 2026-12-11, owner decision 2026-12-10):
+  // on Android, after sign-in and the age confirmation, the app may send app
+  // events and the advertising ID to TikTok to measure PostDee's ads. Every
+  // summary language says so under who receives data, names TikTok but not
+  // the SDK, says how to delete the advertising ID, and carries the new date.
+  test('every privacy summary discloses TikTok ad measurement (privacy 1.4)',
+      () {
+    final summaries = {
+      'th': (
+        PostDeeLegalDocuments.privacyPolicy.body,
+        'ผู้ที่ได้รับข้อมูล',
+        'รหัสโฆษณา',
+        'การตั้งค่า Android',
+        '(มีผลตั้งแต่ 11 ธันวาคม 2026)',
+      ),
+      'en': (
+        PostDeeLegalDocuments.privacyPolicy.englishBody!,
+        'Who receives your data',
+        'advertising ID',
+        'Android settings',
+        '(effective 11 December 2026)',
+      ),
+      'vi': (
+        postDeeLegalBody('Privacy policy', 'vi')!,
+        'Ai nhận dữ liệu của bạn',
+        'mã nhận dạng quảng cáo',
+        'cài đặt Android',
+        'ngày 11 tháng 12 năm 2026',
+      ),
+      'tl': (
+        postDeeLegalBody('Privacy policy', 'tl')!,
+        'Sino ang tumatanggap ng data mo',
+        'advertising ID',
+        'setting ng Android',
+        '11 Disyembre 2026',
+      ),
+      'ja': (
+        postDeeLegalBody('Privacy policy', 'ja')!,
+        'データの提供先',
+        '広告ID',
+        'Androidの設定',
+        '2026年12月11日',
+      ),
+      'es': (
+        postDeeLegalBody('Privacy policy', 'es')!,
+        'Quién recibe tus datos',
+        'ID de publicidad',
+        'configuración de Android',
+        '11 de diciembre de 2026',
+      ),
+      'pt': (
+        postDeeLegalBody('Privacy policy', 'pt')!,
+        'Quem recebe seus dados',
+        'ID de publicidade',
+        'configurações do Android',
+        '11 de dezembro de 2026',
+      ),
+    };
+    for (final MapEntry(key: code, value: (body, heading, adId, settings, date))
+        in summaries.entries) {
+      final text = body.replaceAll('\r\n', '\n');
+      final recipients = text.split(heading).last.split('\n\n').first;
+      final tiktok = recipients
+          .split('\n')
+          .where((line) => line.startsWith('- ') && line.contains('TikTok'))
+          .where((line) => line.contains(adId))
+          .toList();
+      expect(tiktok, hasLength(1), reason: code);
+      expect(tiktok.single, contains('Android'), reason: code);
+      expect(tiktok.single, contains(settings), reason: code);
+      expect(text, contains(date), reason: code);
+      expect(text, isNot(matches(RegExp(r'JitPack|tiktok-business|com\.github',
+          caseSensitive: false))), reason: code);
     }
   });
 }

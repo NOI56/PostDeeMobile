@@ -1,5 +1,43 @@
 # PostDee Mobile
 
+## TikTok ad measurement (2026-12-10)
+
+Branch `claude/tiktok-ad-measurement`. The owner will run TikTok App Install
+ads and asked for TikTok's measurement in the next build, with the privacy
+policy and Play privacy forms updated.
+
+- **What it does.** TikTok's App Events SDK 1.7.1
+  (`android/app/src/main/kotlin/com/postdee/postdee_mobile/TikTokAdMeasurement.kt`)
+  lets TikTok Ads Manager see installs, launches, second-day returns, sign-ups
+  (`Registration`, once, when a new account confirms its age) and Google Play
+  purchases (`Purchase` with the store price, currency and product id,
+  `lib/features/billing/store_purchase_ad_measurement.dart`).
+- **When it runs.** Only Android store builds whose `production.local.json`
+  sets `TIKTOK_APP_ID` (digits; `tool/postdee-production.ps1` refuses anything
+  else, empty keeps it off). Staging, iOS and the website never run it. It
+  starts once per run after a signed-in member passes the 18+ confirmation
+  (`AgeConfirmationGate.onAdultMember` →
+  `lib/core/monitoring/postdee_ad_measurement.dart`), so nothing reaches
+  TikTok for someone who never signs in or says they are under age.
+- **What it leaves out.** No `identify()`: no name, email, phone or account
+  id. Automatic purchase tracking, automatic screen/tap tracking and the SDK's
+  own metrics are requested off (TikTok's server has the last word on the
+  first two). Events Manager's test mode can make the SDK attach a screen
+  picture to events; Flutter draws on a SurfaceView that capture does not
+  read, and test mode must not stay on for the store app.
+- **Manifest.** `com.google.android.gms.permission.AD_ID` is kept again
+  (removed 2026-11-24); the Privacy Sandbox permissions stay removed and
+  Firebase Analytics still does not read the ID. Gradle may fetch only
+  `com.github.tiktok` from JitPack.
+- **Tests.** `test/postdee_ad_measurement_test.dart` (off without an ID, in
+  Staging and off Android; one start per run; sign-up only for a new account;
+  purchase values checked; failures never reach the member; the gate's
+  listener), plus `release_config_hardening_test.dart` and
+  `production_config_files_test.dart`.
+- **Not done.** No TikTok App ID exists yet, so the SDK has never run on a
+  phone. Play's Advertising ID and Data safety answers change before the first
+  bundle from this change is sent for review (`docs/PLAY_STORE_LISTING.md`).
+
 ## Review fixes: post again keeps its account, website credits and AI captions, unfinished drafts (2026-12-10)
 
 Branch `claude/fix-chatgpt-review-findings`. The owner had an outside review

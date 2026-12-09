@@ -66,6 +66,7 @@ class PostDeeLegalDocuments {
         '- ผู้ให้บริการเซิร์ฟเวอร์และฐานข้อมูลในสิงคโปร์ และผู้ให้บริการพื้นที่เก็บไฟล์บนคลาวด์สำหรับวิดีโอที่อัปโหลด ผู้ให้บริการรายอื่นอาจประมวลผลข้อมูลในประเทศอื่นและเก็บข้อมูลตามข้อกำหนดของตน ขอรายชื่อผู้ให้บริการปัจจุบันได้ทางอีเมล postdee.support@gmail.com\n'
         '- ผู้ให้บริการเชื่อมต่อโซเชียลภายนอกได้รับวิดีโอ แคปชั่น หน้าปก เวลาโพสต์ และการตั้งค่ารายแพลตฟอร์ม เพื่อส่งไปยัง TikTok, YouTube, Instagram, Facebook หรือ Threads ตามที่คุณเลือก\n'
         '- ผู้ให้บริการจัดการสถานะสมาชิกและการซื้อ, App Store และ Google Play สำหรับการซื้อและการกู้คืนสิทธิ\n'
+        '- บน Android หลังคุณเข้าสู่ระบบและยืนยันอายุแล้ว แอปอาจส่งเหตุการณ์ของแอป (การติดตั้ง การเปิดแอป การสมัคร และการซื้อพร้อมสินค้าและราคา) และรหัสโฆษณาของอุปกรณ์ให้ TikTok เพื่อวัดผลโฆษณาของ PostDee โดย TikTok ใช้ข้อมูลนี้ตามข้อกำหนดของตน แอปไม่ส่งชื่อ อีเมล เบอร์โทร วิดีโอ หรือแคปชั่นของคุณ และคุณลบรหัสโฆษณาได้ในการตั้งค่า Android\n'
         '- ไม่ขายข้อมูลส่วนบุคคลให้บุคคลที่สาม แต่อาจเปิดเผยข้อมูลเมื่อจำเป็นเพื่อปฏิบัติตามกฎหมายหรือคำสั่งที่ชอบด้วยกฎหมาย ป้องกันความเสียหาย หรือบังคับใช้ข้อกำหนดการใช้บริการ\n\n'
         'การเก็บและการลบข้อมูล\n'
         '- ข้อมูลบัญชี โพสต์ การเชื่อมต่อ แพ็กเกจ และโควตาเก็บไว้ตราบเท่าที่บัญชียังใช้งานหรือเท่าที่จำเป็นต่อบริการ ส่วนข้อความแชตช่วยเหลือเก็บไว้ตราบเท่าที่บัญชียังใช้งานและถูกลบพร้อมบัญชี รูปภาพในแชตถูกลบเมื่อครบ 30 วันหลังส่ง หรือเมื่อลบบัญชี\n'
@@ -87,7 +88,7 @@ class PostDeeLegalDocuments {
         'การเปลี่ยนแปลง\n'
         '- เราอาจแก้ไขนโยบายนี้เมื่อฟีเจอร์ ผู้ให้บริการ หรือกฎหมายเปลี่ยน และจะแจ้งตามสมควรเมื่อมีการเปลี่ยนแปลงสาระสำคัญ\n\n'
         'ติดต่อ: postdee.support@gmail.com\n\n'
-        'ฉบับเต็ม: https://postdee.link/privacy (มีผลตั้งแต่ 10 ธันวาคม 2026)',
+        'ฉบับเต็ม: https://postdee.link/privacy (มีผลตั้งแต่ 11 ธันวาคม 2026)',
     englishTitle: 'Privacy policy',
     englishBody:
         'This short policy explains what information PostDee uses, why, and who receives it when you choose videos, write captions with AI, connect social accounts, publish or schedule posts, contact the team and manage your plan.\n\n'
@@ -125,6 +126,7 @@ class PostDeeLegalDocuments {
         '- A server and database provider in Singapore, and a cloud file storage provider for uploaded videos. Other providers may process data in other countries and keep it under their own terms. You can ask for the current list of providers at postdee.support@gmail.com.\n'
         '- An external social connection provider receives the video, caption, cover, posting time and per-platform settings to send them to the TikTok, YouTube, Instagram, Facebook or Threads account you choose.\n'
         '- A membership and purchase provider, the App Store and Google Play, for purchases and restores\n'
+        '- On Android, after you sign in and confirm your age, the app may send app events (install, app open, sign-up, and purchases with the product and price) and your device\'s advertising ID to TikTok to measure PostDee\'s ads. TikTok uses them under its own terms. Your name, email address, phone number, videos and captions are not sent. You can delete the advertising ID in your Android settings.\n'
         '- We do not sell personal information to third parties, but we may disclose data when needed to follow the law or a lawful order, prevent harm or enforce the terms of service.\n\n'
         'Keeping and deleting data\n'
         '- Account, post, connection, plan and quota data are kept while your account is active or as long as the service needs them. Support chat messages are kept while your account is active and are deleted with it. Pictures in the chat are deleted 30 days after they are sent, or when your account is deleted.\n'
@@ -146,7 +148,7 @@ class PostDeeLegalDocuments {
         'Changes\n'
         '- We may update this policy when features, providers or the law change, and we will give reasonable notice of material changes.\n\n'
         'Contact: postdee.support@gmail.com\n\n'
-        'Full policy: https://postdee.link/privacy/en (effective 10 December 2026)',
+        'Full policy: https://postdee.link/privacy/en (effective 11 December 2026)',
   );
 
   static const termsOfService = LegalDocument(

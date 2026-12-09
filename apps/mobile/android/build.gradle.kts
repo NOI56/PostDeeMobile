@@ -2,6 +2,12 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        // TikTok publishes its App Events SDK only through JitPack
+        // (TikTokAdMeasurement.kt). Gradle may fetch nothing else from there.
+        maven {
+            url = uri("https://jitpack.io")
+            content { includeGroup("com.github.tiktok") }
+        }
     }
 }
 

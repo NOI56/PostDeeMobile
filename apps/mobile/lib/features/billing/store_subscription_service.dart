@@ -10,6 +10,7 @@ import '../../core/auth/auth_session.dart';
 import '../../core/config/app_config.dart';
 import '../../core/network/postdee_api_client.dart';
 import 'plan_sales_errors.dart';
+import 'store_purchase_ad_measurement.dart';
 
 export '../../core/network/postdee_api_client.dart'
     show SubscriptionChangeTiming;
@@ -1940,6 +1941,7 @@ class _RevenueCatPurchasesSdk implements RevenueCatPurchasesSdk, RevenueCatConsu
     await purchases.Purchases.purchase(
       purchases.PurchaseParams.storeProduct(product),
     );
+    logStorePurchaseForAds(product);
   }
 
   @override
@@ -1953,6 +1955,7 @@ class _RevenueCatPurchasesSdk implements RevenueCatPurchasesSdk, RevenueCatConsu
       {purchases.StoreProductChangeInfo? productChangeInfo}) async {
     await purchases.Purchases.purchase(purchases.PurchaseParams.storeProduct(
         product, productChangeInfo: productChangeInfo));
+    logStorePurchaseForAds(product);
   }
 
   @override

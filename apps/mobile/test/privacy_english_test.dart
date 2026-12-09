@@ -57,6 +57,7 @@ const _thaiBody =
     '- ผู้ให้บริการเซิร์ฟเวอร์และฐานข้อมูลในสิงคโปร์ และผู้ให้บริการพื้นที่เก็บไฟล์บนคลาวด์สำหรับวิดีโอที่อัปโหลด ผู้ให้บริการรายอื่นอาจประมวลผลข้อมูลในประเทศอื่นและเก็บข้อมูลตามข้อกำหนดของตน ขอรายชื่อผู้ให้บริการปัจจุบันได้ทางอีเมล postdee.support@gmail.com\n'
     '- ผู้ให้บริการเชื่อมต่อโซเชียลภายนอกได้รับวิดีโอ แคปชั่น หน้าปก เวลาโพสต์ และการตั้งค่ารายแพลตฟอร์ม เพื่อส่งไปยัง TikTok, YouTube, Instagram, Facebook หรือ Threads ตามที่คุณเลือก\n'
     '- ผู้ให้บริการจัดการสถานะสมาชิกและการซื้อ, App Store และ Google Play สำหรับการซื้อและการกู้คืนสิทธิ\n'
+    '- บน Android หลังคุณเข้าสู่ระบบและยืนยันอายุแล้ว แอปอาจส่งเหตุการณ์ของแอป (การติดตั้ง การเปิดแอป การสมัคร และการซื้อพร้อมสินค้าและราคา) และรหัสโฆษณาของอุปกรณ์ให้ TikTok เพื่อวัดผลโฆษณาของ PostDee โดย TikTok ใช้ข้อมูลนี้ตามข้อกำหนดของตน แอปไม่ส่งชื่อ อีเมล เบอร์โทร วิดีโอ หรือแคปชั่นของคุณ และคุณลบรหัสโฆษณาได้ในการตั้งค่า Android\n'
     '- ไม่ขายข้อมูลส่วนบุคคลให้บุคคลที่สาม แต่อาจเปิดเผยข้อมูลเมื่อจำเป็นเพื่อปฏิบัติตามกฎหมายหรือคำสั่งที่ชอบด้วยกฎหมาย ป้องกันความเสียหาย หรือบังคับใช้ข้อกำหนดการใช้บริการ\n\n'
     'การเก็บและการลบข้อมูล\n'
     '- ข้อมูลบัญชี โพสต์ การเชื่อมต่อ แพ็กเกจ และโควตาเก็บไว้ตราบเท่าที่บัญชียังใช้งานหรือเท่าที่จำเป็นต่อบริการ ส่วนข้อความแชตช่วยเหลือเก็บไว้ตราบเท่าที่บัญชียังใช้งานและถูกลบพร้อมบัญชี รูปภาพในแชตถูกลบเมื่อครบ 30 วันหลังส่ง หรือเมื่อลบบัญชี\n'
@@ -78,7 +79,7 @@ const _thaiBody =
     'การเปลี่ยนแปลง\n'
     '- เราอาจแก้ไขนโยบายนี้เมื่อฟีเจอร์ ผู้ให้บริการ หรือกฎหมายเปลี่ยน และจะแจ้งตามสมควรเมื่อมีการเปลี่ยนแปลงสาระสำคัญ\n\n'
     'ติดต่อ: postdee.support@gmail.com\n\n'
-    'ฉบับเต็ม: https://postdee.link/privacy (มีผลตั้งแต่ 10 ธันวาคม 2026)';
+    'ฉบับเต็ม: https://postdee.link/privacy (มีผลตั้งแต่ 11 ธันวาคม 2026)';
 
 class _Api extends PostDeeApiClient {
   int reads = 0;
@@ -252,7 +253,7 @@ void _expectEnglish(WidgetTester tester) {
     'Your rights',
     'Contact: postdee.support@gmail.com',
     'Full policy: https://postdee.link/privacy/en',
-    'effective 10 December 2026',
+    'effective 11 December 2026',
   ]) {
     expect(body, contains(text));
   }
@@ -268,6 +269,7 @@ void _expectEnglish(WidgetTester tester) {
     r'cannot be deleted.*warns.*may still',
     r'publish and schedule posts.*delivery results',
     r'do not sell personal information.*third parties',
+    r'On Android, after you sign in and confirm your age.*advertising ID to TikTok.*delete the advertising ID in your Android settings',
     r'requests to access or correct.*personal data.*postdee\.support@gmail\.com',
     r'video and cover files are deleted automatically about 7 days after the post finishes',
     r'files that no post uses.*deleted automatically no later than about 8 days after the upload finished',

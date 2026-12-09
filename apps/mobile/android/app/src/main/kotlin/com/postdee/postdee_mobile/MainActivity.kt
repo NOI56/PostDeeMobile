@@ -91,6 +91,10 @@ class MainActivity : FlutterActivity() {
         ).setMethodCallHandler(sounds::onMethodCall)
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
+            TikTokAdMeasurement.CHANNEL,
+        ).setMethodCallHandler(TikTokAdMeasurement(application)::onMethodCall)
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
             SECURE_CUSTOM_TABS_CHANNEL,
         ).setMethodCallHandler { call, result ->
             when (call.method) {

@@ -29,6 +29,11 @@ class AppConfig {
   );
   static const sentryRelease = String.fromEnvironment('SENTRY_RELEASE');
 
+  /// TikTok App ID from TikTok Ads Manager (Tools > Events Manager > the app
+  /// > Tracking Settings). Empty keeps TikTok ad measurement off; Staging
+  /// builds ignore it (core/monitoring/postdee_ad_measurement.dart).
+  static const tiktokAppId = String.fromEnvironment('TIKTOK_APP_ID');
+
   static const storeProMonthlyProductId = String.fromEnvironment(
     'STORE_PRO_MONTHLY_PRODUCT_ID',
     defaultValue: 'postdee_pro_monthly',

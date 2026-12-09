@@ -53,8 +53,8 @@ describe('public legal pages', () => {
   it('publishes the final header: effective date, version, provider address and link targets', async () => {
     const app = createApp();
     const thai = await request(app).get('/privacy').expect(200);
-    expect(thai.text).toContain('วันที่มีผล: <strong>10 ธันวาคม 2026</strong>');
-    expect(thai.text).toContain('เวอร์ชัน: <strong>1.3</strong>');
+    expect(thai.text).toContain('วันที่มีผล: <strong>11 ธันวาคม 2026</strong>');
+    expect(thai.text).toContain('เวอร์ชัน: <strong>1.4</strong>');
     expect(thai.text).toContain('เขตคันนายาว กรุงเทพมหานคร 10230');
     expect(thai.text).not.toContain('ร่าง 0.');
     expect(thai.text).toContain('<a href="/terms">ข้อกำหนดการใช้บริการ</a>');
@@ -89,11 +89,38 @@ describe('public legal pages', () => {
     const app = createApp();
     const thai = await request(app).get('/privacy').expect(200);
     expect(thai.text).toContain('ผู้ช่วยตอบแชตอัตโนมัติ (น้องดี)');
-    expect(thai.text).toContain('วันที่มีผล: <strong>10 ธันวาคม 2026</strong>');
+    expect(thai.text).toContain('วันที่มีผล: <strong>11 ธันวาคม 2026</strong>');
     expect(thai.text).not.toMatch(/\bDot\)/);
     const english = await request(app).get('/privacy/en').expect(200);
     expect(english.text).toContain('automatic chat helper (Dee, called น้องดี in Thai)');
-    expect(english.text).toContain('Version: <strong>1.3</strong>');
+    expect(english.text).toContain('Version: <strong>1.4</strong>');
+  });
+
+  it('privacy 1.4: TikTok ad measurement in the Android app is disclosed in both languages', async () => {
+    // Owner decision 2026-12-10: the Android app may send app events and the
+    // advertising ID to TikTok to measure PostDee's own ads, only after
+    // sign-in and the 18+ confirmation.
+    const app = createApp();
+    const thai = await request(app).get('/privacy').expect(200);
+    expect(thai.text).toContain('TikTok ในฐานะแพลตฟอร์มโฆษณาที่ PostDee ลงโฆษณา');
+    expect(thai.text).toContain('ในฐานะผู้ควบคุมข้อมูลของตนเอง');
+    expect(thai.text).toContain('รหัสโฆษณาของอุปกรณ์ Android');
+    expect(thai.text).toContain('เริ่มทำงานหลังผู้ใช้เข้าสู่ระบบและยืนยันเกณฑ์อายุแล้วเท่านั้น');
+    expect(thai.text).toContain('สหรัฐอเมริกา สิงคโปร์');
+    expect(thai.text).toContain('<strong>ฉบับ 1.4 (มีผล 11 ธันวาคม 2026):</strong>');
+    expect(thai.text).toContain('PostDee ไม่ขายข้อมูลส่วนบุคคลของคุณ');
+    const english = await request(app).get('/privacy/en').expect(200);
+    expect(english.text).toContain('TikTok, as the advertising platform where PostDee runs ads');
+    expect(english.text).toContain('as its own data controller');
+    expect(english.text).toContain("the Android device&#39;s advertising ID");
+    expect(english.text).toContain('starts only after a user has signed in and confirmed the age requirement');
+    expect(english.text).toContain('the United States, Singapore');
+    expect(english.text).toContain('<strong>Version 1.4 (effective 11 December 2026):</strong>');
+    expect(english.text).toContain('PostDee does not sell your personal data');
+    for (const page of [thai, english]) {
+      // Customer text names TikTok, never the measurement SDK or its host.
+      expect(page.text).not.toMatch(/JitPack|tiktok-business|com\.github\.tiktok/i);
+    }
   });
 
   it('terms 1.4: scheduling ahead is 10 days on Starter, 15 on Pro and 30 on Business', async () => {

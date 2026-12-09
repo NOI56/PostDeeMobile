@@ -14,6 +14,16 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## TikTok ad measurement (2026-12-10, local candidate)
+
+- So the owner can run TikTok App Install ads, Android store builds can tell
+  TikTok which ads led to an install, a sign-up or a purchase. It stays off
+  until `production.local.json` sets `TIKTOK_APP_ID` (from TikTok Ads
+  Manager), never runs in Staging, iOS or the website, and starts only after a
+  signed-in member passes the 18+ confirmation. Privacy Policy 1.4 and the
+  in-app summaries describe it; Play's Advertising ID and Data safety answers
+  change with the next bundle. See `ARCHITECTURE.md`, "System Overview".
+
 ## Plans page made easier to compare, schedule days 10 / 15 / 30 (2026-12-09, local candidate)
 
 - Owner decision: Starter schedules up to 10 days ahead (was 14), Pro 15

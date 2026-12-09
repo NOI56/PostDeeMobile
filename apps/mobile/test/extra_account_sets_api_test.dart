@@ -127,6 +127,8 @@ void main() {
     for (final (raw, reason) in [
       ('BASIC_PLAN', ExtraAccountSetsIneligibleReason.basicPlan),
       ('TRIAL_ONLY', ExtraAccountSetsIneligibleReason.trialOnly),
+      // Starter cannot buy extra sets since 2026-12-09.
+      ('PLAN_LIMIT', ExtraAccountSetsIneligibleReason.planLimit),
       ('AT_MAXIMUM', ExtraAccountSetsIneligibleReason.atMaximum),
       ('DISABLED', ExtraAccountSetsIneligibleReason.disabled),
       ('SOMETHING_NEW', ExtraAccountSetsIneligibleReason.other),
@@ -293,5 +295,48 @@ void main() {
     expect(off.socialAccountSetsBought, isNull);
     expect(off.socialAccountSetsMax, isNull);
     expect(off.extraAccountSetsAvailable, isFalse);
+    expect(off.extraAccountSetsByPlan, isNull);
+  });
+
+  test('the billing subscription reads the extra sets each plan may buy', () {
+    final base = <String, Object?>{
+      'userId': 'owner',
+      'plan': 'STARTER',
+      'status': 'ACTIVE',
+      'canSchedule': true,
+      'canUseAiCaptions': true,
+      'canUseAnalytics': false,
+    };
+    final caps = SubscriptionStatusResult.fromJson({
+      ...base,
+      'extraAccountSetsByPlan': {
+        'BASIC': 0,
+        'STARTER': 0,
+        'PRO': 1,
+        'BUSINESS': 5,
+      },
+    });
+    // 0 is a real answer: that plan cannot buy.
+    expect(caps.extraAccountSetsByPlan,
+        {'BASIC': 0, 'STARTER': 0, 'PRO': 1, 'BUSINESS': 5});
+
+    // Malformed entries and unknown plans are dropped, never widened.
+    final odd = SubscriptionStatusResult.fromJson({
+      ...base,
+      'extraAccountSetsByPlan': {
+        'BASIC': -1,
+        'STARTER': '0',
+        'PRO': 1,
+        'BUSINESS': 12,
+        'ENTERPRISE': 3,
+      },
+    });
+    expect(odd.extraAccountSetsByPlan, {'PRO': 1});
+
+    for (final raw in [null, 'all', <String, Object?>{}, {'PRO': 1.5}]) {
+      final result = SubscriptionStatusResult.fromJson(
+          {...base, 'extraAccountSetsByPlan': raw});
+      expect(result.extraAccountSetsByPlan, isNull, reason: '$raw');
+    }
   });
 }

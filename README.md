@@ -1571,7 +1571,9 @@ reference prices are Basic free, Starter 199, Pro 299 and Business 399 THB/month
 checkout uses the store's localized price. Business is enabled for Staging
 Test Store acceptance; code defaults and Production are unchanged. Package
 rules since 2026-11-24: every plan includes 1 account set and more are bought
-(up to 10); Business posting is unlimited (AI captions 220/month); add-on packs
+(since 2026-12-09 Pro up to 1 more, Business up to 5 more, Starter and Basic
+none); Business has 700 post units a month since 2026-12-09 (unlimited from
+2026-11-24; AI captions 220/month); add-on packs
 are no longer sold; every plan may post at most 15 posts per connected account
 per platform in any rolling 24 hours (TikTok inbox drafts at most 5 of those).
 See "Package rules (2026-11-24)" in `API.md`. Local splitting/grouped review has emulator evidence, while real

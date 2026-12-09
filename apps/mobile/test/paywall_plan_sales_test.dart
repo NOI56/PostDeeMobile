@@ -248,7 +248,7 @@ void main() {
     await f.open(tester);
     expect(_key('paywall-subscribe-business'), findsNothing);
     expect(_filled(tester, 'paywall-sales-closed-business').onPressed, isNull);
-    expect(find.text('โพสต์ไม่จำกัด'), findsOneWidget);
+    expect(find.text('โพสต์ 700 เครดิต/เดือน'), findsOneWidget);
     // Pro is still open and keeps its recommended badge.
     expect(find.text('แนะนำ'), findsOneWidget);
     expect(_filled(tester, 'paywall-subscribe-pro').onPressed, isNotNull);

@@ -21,7 +21,9 @@ Future<void> prepareExtraAccountSetsPurchase(PostDeeApiClient api) =>
 /// member's language; store messages keep their own billing copy.
 enum ExtraAccountSetsFailure {
   /// The member cannot buy this quantity now: selling is off, the plan
-  /// cannot use extra sets, or the option is no longer on sale.
+  /// cannot buy extra sets (Basic, a trial alone, or Starter's
+  /// `PLAN_LIMIT`), or the option is no longer on sale. The sheet then
+  /// reads the status again and says why.
   notAvailable,
 
   /// The member already pays for this quantity.

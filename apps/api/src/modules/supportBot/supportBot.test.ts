@@ -39,7 +39,8 @@ describe('Dot data protection', () => {
     expect(faq).toContain('5 post credits and 5 AI caption credits once, usable for 30 days');
     expect(faq).toContain('Each phone number can receive them only once');
     expect(faq).not.toMatch(/(post credits|AI captions)[^.]*Basic \d/);
-    expect(faq).toContain('Business unlimited');
+    expect(faq).toContain('Monthly post credits on paid plans: Starter 120, Pro 250, Business 700.');
+    expect(faq).not.toMatch(/unlimited/i);
     expect(faq).toContain('at most 15 posts per platform in any 24 hours');
     expect(faq).toContain('at most 5 inbox drafts');
     expect(faq).not.toMatch(/add-on|top-up|แพ็กเติม|แพ็กเกจเสริม/i);

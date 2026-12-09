@@ -713,9 +713,11 @@ differ slightly). Business is enabled for Staging Test Store only; its code
 default and Production settings remain unchanged. Replacement top-ups and all
 other add-on packs are retired from sale since 2026-11-24.
 
-Package rules change 2026-11-24 (owner decisions): every plan includes 1
-account set (more are bought, up to 10); Business posting is unlimited (AI
-captions stay 220); add-on packs are no longer sold (leftover credits stay
+Package rules change 2026-11-24 (owner decisions, updated 2026-12-09): every
+plan includes 1 account set (more are bought: Pro up to 1 more, Business up to
+5 more, Starter and Basic none since 2026-12-09; every paid plan up to 10 in
+total before); Business has 700 post units a month since 2026-12-09 (unlimited
+from 2026-11-24; AI captions stay 220); add-on packs are no longer sold (leftover credits stay
 usable and never expire); every plan may post at most 15 posts per connected
 account per platform in any rolling 24 hours, and at most 5 TikTok inbox
 drafts within those. API details: "Package rules (2026-11-24)" in `API.md`.
@@ -723,9 +725,9 @@ drafts within those. API details: "Package rules (2026-11-24)" in `API.md`.
 | Tier | Monthly | Yearly (built 2026-11-14; not on sale at launch, see below) | Main Value | Intended Limits |
 | --- | ---: | ---: | --- | --- |
 | Basic | Free | — | Try posting and AI captions, and publish a profile page | Phone verification unlocks one free welcome grant: 5 real-time post units and 5 AI caption credits, usable for 30 days, once per phone number, never refilled (since 2026-12-07; it was 3 posts every month); one profile page with up to 2 links |
-| Starter | 199 THB/month | 1,990 THB/year | Practical daily posting plus AI caption from the real clip audio and still frames | 120 post units/month, scheduling up to 14 days ahead, calendar, EP clip splitting UI, one profile page with up to 7 links, and 50 real-clip AI caption credits/month |
-| Pro | 299 THB/month | 2,990 THB/year | More posting, longer scheduling, and AI captions from audio plus still frames; growth and team tools are planned | 250 post units/month, scheduling up to 30 days ahead, calendar, EP clip splitting, one profile page with up to 20 links, and 120 real-clip AI caption credits/month. Planned, not built: hashtag radar, AI comment center, viral alert, Team & Editor Access |
-| Business | 399 THB/month reference | 3,990 THB/year reference | Unlimited posting and higher caption capacity | Unlimited post units (since 2026-11-24; 400/month before), scheduling up to 30 days ahead, audio plus selected-frame AI captions (220 credits/month), and one profile page with up to 50 links; real-store sales require their separate release gate |
+| Starter | 199 THB/month | 1,990 THB/year | Practical daily posting plus AI caption from the real clip audio and still frames | 120 post units/month, no extra account sets (since 2026-12-09), scheduling up to 14 days ahead, calendar, EP clip splitting UI, one profile page with up to 7 links, and 50 real-clip AI caption credits/month |
+| Pro | 299 THB/month | 2,990 THB/year | More posting, longer scheduling, and AI captions from audio plus still frames; growth and team tools are planned | 250 post units/month, up to 1 bought extra account set (since 2026-12-09), scheduling up to 30 days ahead, calendar, EP clip splitting, one profile page with up to 20 links, and 120 real-clip AI caption credits/month. Planned, not built: hashtag radar, AI comment center, viral alert, Team & Editor Access |
+| Business | 399 THB/month reference | 3,990 THB/year reference | The most posting, the most account sets and higher caption capacity | 700 post units/month (since 2026-12-09; unlimited 2026-11-24 to 2026-12-09, 400 before), up to 5 bought extra account sets, scheduling up to 30 days ahead, audio plus selected-frame AI captions (220 credits/month), and one profile page with up to 50 links; real-store sales require their separate release gate |
 
 Package rules:
 
@@ -778,7 +780,7 @@ Package rules:
 - Post units count by platform: posting one video to four platforms uses four
   units.
 - Daily posting limit (owner decision 2026-11-24, every plan including
-  unlimited Business): each connected account may post at most 15 posts per
+  Business): each connected account may post at most 15 posts per
   platform (TikTok, YouTube Shorts, Instagram Reels, Facebook Reels) in any
   rolling 24 hours, and at most 5 TikTok inbox drafts within those. One code
   table (`apps/api/src/modules/posts/platformDailyPostLimits.ts`) holds the
@@ -804,10 +806,15 @@ Package rules:
 - Paid extra account sets (owner decision 2026-11-22; built 2026-11-24 behind
   `SOCIAL_EXTRA_SETS_ENABLED`, see `docs/superpowers/plans/2026-11-23-paid-extra-account-sets.md`;
   since 2026-11-24 the only way to get more than 1 set): after the set every
-  plan includes, a paid-plan member can buy more as a monthly add-on. The first bought set costs 99 THB, the second
-  89 THB, and each later set 79 THB (the floor), up to 10 sets in total. Basic
-  cannot buy sets. Needs 9 store subscription products in one group (1–9 sets:
-  99, 188, 267, 346, 425, 504, 583, 662, 741 THB) created by the owner first;
+  plan includes, a member can buy more as a monthly add-on. The first bought set costs 99 THB, the second
+  89 THB, and each later set 79 THB (the floor). Caps per plan (owner decision
+  2026-12-09): Pro up to 1 bought set (2 in total), Business up to 5 (6 in
+  total), Starter and Basic none; sets bought above the cap stay connected but
+  locked and the store keeps billing until the member lowers the purchase
+  (from 2026-11-24 to 2026-12-09 every paid plan could buy up to 9, 10 in
+  total). The store group holds 9 products (1–9 sets: 99, 188, 267, 346, 425,
+  504, 583, 662, 741 THB); only 1–5 are offered now, and 6–9 stay for members
+  already billed (never delete or repurpose them). The products were created by the owner first;
   design in `docs/superpowers/plans/2026-11-22-postproxy-switch.md` §6.
 - Starter can schedule up to 14 days ahead; Pro and Business up to 30 days.
   Previously accepted schedules retain their time after this policy change or

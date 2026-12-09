@@ -2629,17 +2629,21 @@ describe('post routes', () => {
     });
   });
 
-  it('never refuses a Business post for the monthly quota (unlimited) and still counts its units', async () => {
+  it('blocks Business posts past 700 monthly units (2026-12-09; it was unlimited before)', async () => {
     const { app, userId, store } = createPlanScheduleApp('BUSINESS', midMonthNow);
-    await seedEarlierPosts(store, userId, 125, allPlatforms, null);
+    await seedEarlierPosts(store, userId, 174, allPlatforms, 700);
     const post = (platforms: string[], file: string) => request(app).post('/posts').send({
-      caption: 'Business unlimited', videoS3Key: ownedUploadKey(userId, file), platforms
+      caption: 'Business monthly limit', videoS3Key: ownedUploadKey(userId, file), platforms
     });
-    const created = await post(allPlatforms, 'past-500.mp4').expect(201);
-    await post(['TIKTOK'], 'past-504.mp4').expect(201);
-    expect(await store.countMonthlyPostUnits({ userId, now: midMonthNow().toISOString() })).toBe(505);
-    // No add-on unit is ever taken.
-    expect((await store.findOwned({ postId: created.body.post.id, userId }))?.addonPostUnits).toBeUndefined();
+    // 696 used: the last 4 units fit, the next one does not.
+    await post(allPlatforms, 'past-696.mp4').expect(201);
+    expect(await store.countMonthlyPostUnits({ userId, now: midMonthNow().toISOString() })).toBe(700);
+    const response = await post(['TIKTOK'], 'past-700.mp4').expect(402);
+    expect(response.body).toEqual({
+      status: 'error',
+      code: 'POST_LIMIT_REACHED',
+      message: 'Business included monthly post units and available purchased credits are exhausted'
+    });
   });
 
   it('accepts Business in the existing local-only post plan override', async () => {

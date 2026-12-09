@@ -1024,6 +1024,12 @@ const portugueseAccountUiTranslations = <String, String>{
       'Página do Store link: até {count} links',
   '{count} post credits/month':
       '{count} créditos de post/mês',
+  'Buy up to {count} more accounts':
+      'Compre até {count} contas a mais',
+  'Buy up to 1 more account':
+      'Compre até 1 conta a mais',
+  'Cannot buy more accounts':
+      'Não permite comprar mais contas',
   'AI captions: {count} credits/month':
       'Legendas com IA: {count} créditos/mês',
   'Schedule up to {days} days ahead':
@@ -1060,8 +1066,8 @@ const portugueseAccountUiTranslations = <String, String>{
       'Comprar mais contas (mensal)',
   'You have all {count} accounts · Manage purchase':
       'Você tem todas as {count} contas · Gerenciar compra',
-  'Subscribe to Starter or higher to buy more accounts':
-      'Assine o Starter ou superior para comprar mais contas',
+  'Subscribe to Pro or higher to buy more accounts':
+      'Assine o Pro ou superior para comprar mais contas',
   'The new number of accounts starts at your next renewal.':
       'O novo número de contas começa na sua próxima renovação.',
   'You now have {count} accounts.':
@@ -1100,8 +1106,10 @@ const portugueseAccountUiTranslations = <String, String>{
       'Os canais da {set} serão desconectados em {date} porque a conta adicional que você comprou terminou. Compre de novo para mantê-los.',
   'The app store could not take the payment for your extra accounts. Update your payment method there to keep them.':
       'A loja de apps não conseguiu cobrar o pagamento das suas contas adicionais. Atualize a forma de pagamento lá para mantê-las.',
-  'You still pay for {count} extra accounts, but the Basic plan cannot use them. Subscribe to Starter or higher to use them, or cancel in the app store.':
-      'Você ainda paga por {count} contas adicionais, mas o plano Basic não pode usá-las. Assine o Starter ou superior para usá-las, ou cancele na loja de apps.',
+  'You still pay for {count} extra accounts, but the Basic plan cannot use them. Subscribe to Pro or higher to use them, or cancel in the app store.':
+      'Você ainda paga por {count} contas adicionais, mas o plano Basic não pode usá-las. Assine o Pro ou superior para usá-las, ou cancele na loja de apps.',
+  'You still pay for {count} extra accounts, but the Starter plan cannot use them. Upgrade to Pro or higher to use them, or cancel in the app store.':
+      'Você ainda paga por {count} contas adicionais, mas o plano Starter não pode usá-las. Faça upgrade para o Pro ou superior para usá-las, ou cancele na loja de apps.',
   'You pay for {paid} extra accounts but can use {usable}, because the maximum is {max} accounts. You can lower the number in the app store.':
       'Você paga por {paid} contas adicionais, mas pode usar {usable}, porque o máximo é {max} contas. Você pode diminuir o número na loja de apps.',
   'Your extra accounts will not renew. They stay available until {date}.':
@@ -1116,10 +1124,12 @@ const portugueseAccountUiTranslations = <String, String>{
       'Você está pagando mais de uma assinatura de contas adicionais. Primeiro cancele na loja de apps a que você não usa.',
   'More accounts cannot be bought right now. Please try again later.':
       'Não é possível comprar mais contas agora. Tente de novo mais tarde.',
-  'The Basic plan cannot buy more accounts. Subscribe to Starter or higher first.':
-      'O plano Basic não pode comprar mais contas. Primeiro assine o Starter ou superior.',
-  'A plan you have not paid for cannot buy more accounts. Subscribe to Starter or higher first.':
-      'Um plano que você não pagou não pode comprar mais contas. Primeiro assine o Starter ou superior.',
+  'The Basic plan cannot buy more accounts. Subscribe to Pro or higher first.':
+      'O plano Basic não pode comprar mais contas. Primeiro assine o Pro ou superior.',
+  'A plan you have not paid for cannot buy more accounts. Subscribe to Pro or higher first.':
+      'Um plano que você não pagou não pode comprar mais contas. Primeiro assine o Pro ou superior.',
+  'The Starter plan cannot buy more accounts. Upgrade to Pro or higher first.':
+      'O plano Starter não pode comprar mais contas. Primeiro faça upgrade para o Pro ou superior.',
   'You have the maximum: {count} accounts.':
       'Você tem o máximo: {count} contas.',
   'Each account holds one TikTok, one YouTube, one Instagram and one Facebook channel.':

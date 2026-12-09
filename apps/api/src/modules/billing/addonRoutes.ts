@@ -15,8 +15,9 @@ export type AddonConfig = Pick<ServerConfig, 'billingAddonsEnabled' | 'billingAd
 const addonVerificationConfigured = (config: AddonConfig) =>
   config.billingProvider === 'revenuecat' && Boolean(config.revenueCatRestApiV1Key);
 // Add-on packs are retired from sale (owner decision 2026-11-24, see Retired
-// Features in AGENTS.md): Business has unlimited posts, so no member can buy
-// packs any more, whatever BILLING_ADDONS_ENABLED and
+// Features in AGENTS.md; Business had unlimited posts then, and has 700 a
+// month since 2026-12-09), so no member can buy packs any more, whatever
+// BILLING_ADDONS_ENABLED and
 // BILLING_ADDON_TIERS_ENABLED say. Leftover credits stay usable and are still
 // reported; a purchase already charged is still credited (POST
 // /billing/addons/confirm and the RevenueCat webhook).

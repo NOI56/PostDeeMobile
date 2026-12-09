@@ -1,5 +1,27 @@
 # PostDee Mobile
 
+## Business 700 posts a month and extra account sets per plan (2026-12-09)
+
+Branch `claude/business-700-and-extra-set-caps`. Owner decision 2026-12-09:
+Business has 700 post credits a month instead of unlimited posts, and extra
+account sets ("ซื้อบัญชีเพิ่ม") are capped per plan: Pro 1 more set, Business up
+to 5 more, Starter and Basic none.
+
+- The plans page shows "โพสต์ 700 เครดิต/เดือน" / "700 post credits/month" for
+  Business and the per-plan extra-set lines ("ซื้อบัญชีเพิ่มได้ 1 บัญชี",
+  "ซื้อบัญชีเพิ่มได้ 5 บัญชี", Starter "ซื้อบัญชีเพิ่มไม่ได้"), in every
+  interface language, using the server's `extraAccountSetsByPlan` when it is
+  sent.
+- The extra-sets screen handles the new `PLAN_LIMIT` reason and the
+  plan-based `maxSets` / `maxBoughtSets`; sets bought above the cap stay
+  connected but locked, and the member is told the store keeps charging until
+  they lower the purchase there.
+- Terms of Service 1.2 (effective 2026-12-09) on the server describe the same
+  rules.
+- No database migration and no new environment variable. Installed builds
+  already read the server's quota numbers; a new app build is needed for the
+  new plan lines. Production needs an owner-approved API deploy.
+
 ## Calendar day counts and summary in Japanese (2026-12-08)
 
 Branch `claude/calendar-japanese-day-counts`. While making the Japanese Play

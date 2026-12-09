@@ -316,6 +316,46 @@ void main() {
       }
     });
 
+    test('caps account sets by plan and drops unlimited posting (1.2)', () {
+      // Version 1.2 (effective 2026-12-09): Business has 700 post credits a
+      // month, Pro can buy 1 more set and Business 5, Basic and Starter
+      // none. Every plan, Business included, keeps the daily limit.
+      expect(thai, contains(
+          'แพ็กเกจ Pro ซื้อชุดเพิ่มได้ 1 ชุด และ Business ซื้อเพิ่มได้สูงสุด 5 ชุด'));
+      expect(thai, contains('ส่วน Basic และ Starter ซื้อชุดเพิ่มไม่ได้'));
+      expect(thai, contains('ทุกแพ็กเกจ รวมถึง Business แต่ละบัญชีโพสต์ได้ไม่เกินวันละ 15 โพสต์'));
+      expect(thai, contains('ร้านค้ายังเรียกเก็บเงินค่าชุดที่ซื้อไว้'));
+      expect(thai, isNot(contains('ไม่จำกัด')));
+      expect(thai, isNot(contains('10 ชุด')));
+      expect(thai, contains('https://postdee.link/terms (มีผลตั้งแต่ 9 ธันวาคม 2026)'));
+      expect(english,
+          contains('Pro can buy 1 more set and Business up to 5 more'));
+      expect(english, contains('Basic and Starter cannot buy sets'));
+      expect(english, contains('On every plan, including Business,'));
+      expect(english, contains('The store keeps charging for sets you bought'));
+      expect(english.toLowerCase(), isNot(contains('unlimited')));
+      expect(english, isNot(contains('up to 10 in total')));
+      expect(english, contains('(effective 9 December 2026)'));
+      // The Privacy Policy stays version 1.1.
+      expect(PostDeeLegalDocuments.privacyPolicy.body,
+          contains('(มีผลตั้งแต่ 8 ธันวาคม 2026)'));
+      for (final (code, unlimited, date) in [
+        ('vi', 'không giới hạn', 'ngày 9 tháng 12 năm 2026'),
+        ('tl', 'walang limitasyon', '9 Disyembre 2026'),
+        ('ja', '無制限', '2026年12月9日'),
+        ('es', 'ilimitad', '9 de diciembre de 2026'),
+        ('pt', 'ilimitad', '9 de dezembro de 2026'),
+      ]) {
+        final body = postDeeLegalBody('Terms of service', code)!;
+        expect(body, isNot(contains(unlimited)), reason: code);
+        expect(body, contains('Business'), reason: code);
+        expect(body, contains('Starter'), reason: code);
+        expect(body, contains(date), reason: code);
+        expect(body, isNot(contains(' 10 ')), reason: code);
+        expect(body, isNot(contains('10セット')), reason: code);
+      }
+    });
+
     test('states monthly-only billing and when plan changes start (section 8)',
         () {
       // Owner decision 2026-11-29: launch sells monthly billing only, so the

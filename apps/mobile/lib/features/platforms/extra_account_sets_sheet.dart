@@ -371,11 +371,15 @@ class _ExtraAccountSetsSheetState extends State<ExtraAccountSetsSheet> {
   String _ineligibleText(ExtraAccountSetsStatus status) =>
       switch (status.ineligibleReason) {
         ExtraAccountSetsIneligibleReason.basicPlan => _text(
-            'แพ็กเกจ Basic ซื้อบัญชีเพิ่มไม่ได้ สมัคร Starter ขึ้นไปก่อน',
-            'The Basic plan cannot buy more accounts. Subscribe to Starter or higher first.'),
+            'แพ็กเกจ Basic ซื้อบัญชีเพิ่มไม่ได้ สมัคร Pro ขึ้นไปก่อน',
+            'The Basic plan cannot buy more accounts. Subscribe to Pro or higher first.'),
         ExtraAccountSetsIneligibleReason.trialOnly => _text(
-            'แพ็กเกจที่ยังไม่ได้ชำระเงินซื้อบัญชีเพิ่มไม่ได้ สมัคร Starter ขึ้นไปก่อน',
-            'A plan you have not paid for cannot buy more accounts. Subscribe to Starter or higher first.'),
+            'แพ็กเกจที่ยังไม่ได้ชำระเงินซื้อบัญชีเพิ่มไม่ได้ สมัคร Pro ขึ้นไปก่อน',
+            'A plan you have not paid for cannot buy more accounts. Subscribe to Pro or higher first.'),
+        // Starter (2026-12-09+): only Pro and Business can buy accounts.
+        ExtraAccountSetsIneligibleReason.planLimit => _text(
+            'แพ็กเกจ Starter ซื้อบัญชีเพิ่มไม่ได้ อัปเกรดเป็น Pro ขึ้นไปก่อน',
+            'The Starter plan cannot buy more accounts. Upgrade to Pro or higher first.'),
         ExtraAccountSetsIneligibleReason.atMaximum => _text(
             'ครบสูงสุด ${status.maxSets} บัญชีแล้ว',
             'You have the maximum: ${status.maxSets} accounts.'),

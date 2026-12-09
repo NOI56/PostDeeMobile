@@ -11,6 +11,7 @@ import {
   maxProfileLinksByPlan,
   hasPaidProfileThemeMembership,
   monthlyAiCaptionGenerationLimits,
+  maxExtraAccountSetsByPlan,
   monthlyPostUnitLimits,
   readProfileThemeMembershipPlan,
   readSocialAccountEntitlements
@@ -78,8 +79,9 @@ const buildSubscriptionStatus = ({
   // now", from the welcome grant while it is active and 0 otherwise;
   // usedPostsThisMonth counts the grant's window.
   const freeWelcomeActive = plan === 'BASIC' && freeWelcome.status === 'ACTIVE';
-  // Business: unlimited posts (2026-11-24). The four counts are null then;
-  // posts are still counted in usedPostsThisMonth.
+  // A plan without a monthly limit (none since 2026-12-09, when Business went
+  // from unlimited to 700) would get null counts; posts are still counted in
+  // usedPostsThisMonth.
   const baseMonthlyPostLimit = plan === 'BASIC'
     ? (freeWelcomeActive ? freeWelcome.postUnits : 0)
     : monthlyPostUnitLimits[plan];
@@ -458,7 +460,9 @@ export const registerBillingRoutes = (
         socialAccountSetsIncluded: extraSets.allowance.included,
         socialAccountSetsBought: extraSets.allowance.bought,
         socialAccountSetsMax: extraSets.allowance.max,
-        extraAccountSetsAvailable: extraSets.eligible
+        extraAccountSetsAvailable: extraSets.eligible,
+        // The most extra sets each plan may buy (2026-12-09), for the plans page.
+        extraAccountSetsByPlan: { ...maxExtraAccountSetsByPlan }
       } : {}),
       // Posts per connected account in any rolling 24 hours, every plan.
       ...readPlatformDailyLimitEntitlements(),

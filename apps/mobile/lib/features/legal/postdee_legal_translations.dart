@@ -185,7 +185,7 @@ Tài khoản và bảo mật
 - Cung cấp thông tin chính xác, bảo vệ thiết bị, tài khoản đăng nhập và tài khoản mạng xã hội, không để người khác sử dụng phiên đăng nhập của bạn.
 - Chỉ kết nối tài khoản mạng xã hội do bạn kiểm soát bằng cách đăng nhập và cấp quyền trên trang của chính nền tảng đó. PostDee không lưu mật khẩu tài khoản mạng xã hội.
 - Một tài khoản mạng xã hội chỉ có thể kết nối với một tài khoản PostDee tại một thời điểm. Nếu thành viên khác kết nối cùng tài khoản và xác nhận chuyển, những bài đăng của bạn còn chờ gửi đến tài khoản đó sẽ bị hủy. Bạn sẽ nhận được thông báo nhưng thông báo không tiết lộ ai đã thực hiện việc chuyển. Nếu bạn không thực hiện việc chuyển, hãy kết nối lại tài khoản tại trang Kết nối kênh.
-- Tài khoản mạng xã hội được xếp theo bộ tài khoản, ví dụ "Tài khoản 1" và "Tài khoản 2", mỗi bộ có một tài khoản cho mỗi nền tảng. Mỗi gói có 1 bộ, gói trả phí có thể mua thêm bộ theo tháng, tối đa 10 bộ (khi được mở). Mỗi bài đăng chỉ gửi đến một bộ. Việc đăng lại cùng một clip lên nhiều tài khoản phải tuân theo quy định của từng nền tảng và thuộc trách nhiệm của bạn.
+- Tài khoản mạng xã hội được xếp theo bộ tài khoản, ví dụ "Tài khoản 1" và "Tài khoản 2", mỗi bộ có một tài khoản cho mỗi nền tảng. Mỗi gói có 1 bộ. Gói Pro mua thêm được 1 bộ và gói Business mua thêm tối đa 5 bộ, theo tháng với giá cửa hàng hiển thị (khi được mở); gói Basic và Starter không mua thêm bộ được. Mỗi bài đăng chỉ gửi đến một bộ. Việc đăng lại cùng một clip lên nhiều tài khoản phải tuân theo quy định của từng nền tảng và thuộc trách nhiệm của bạn.
 - Báo ngay cho postdee.support@gmail.com nếu nghi ngờ tài khoản bị sử dụng trái phép.
 
 Sử dụng dịch vụ
@@ -214,12 +214,12 @@ Gói dịch vụ và thanh toán
 - Giao dịch mua được thực hiện qua Apple App Store hoặc Google Play. PostDee không trực tiếp nhận thông tin thẻ thanh toán.
 - Đăng ký có thể tự động gia hạn theo điều khoản của cửa hàng. Bạn có thể quản lý hoặc hủy đăng ký trong cài đặt tài khoản App Store hoặc Google Play.
 - Gói trả phí được thanh toán theo tháng. Hiện chưa có gói thanh toán theo năm. Chuyển lên gói cao hơn có hiệu lực ngay; chuyển xuống gói thấp hơn có hiệu lực khi kỳ đã thanh toán kết thúc.
-- Nếu số bộ tài khoản bạn được dùng giảm (ví dụ hủy các bộ đã mua thêm), các bộ vượt mức vẫn được kết nối nhưng bị khóa, không bị xóa. Bài đăng đã lên lịch cho bộ bị khóa sẽ không được gửi, và bộ đó dùng lại được khi bạn có đủ bộ.
+- Nếu số bộ tài khoản bạn được dùng giảm (ví dụ hủy các bộ đã mua thêm hoặc chuyển sang gói cho phép ít bộ hơn), các bộ vượt mức vẫn được kết nối nhưng bị khóa, không bị xóa. Bài đăng đã lên lịch cho bộ bị khóa sẽ không được gửi, và bộ đó dùng lại được khi bạn có đủ bộ. Cửa hàng vẫn tính tiền các bộ bạn đã mua cho đến khi bạn giảm hoặc hủy giao dịch mua tại đó.
 - Hiện không có thời gian dùng thử miễn phí qua App Store hoặc Google Play.
 - Hoàn tiền, thuế, kỳ thanh toán và giao dịch thu phí thất bại tuân theo quy định của cửa hàng và pháp luật áp dụng.
 - Xóa tài khoản PostDee không hủy đăng ký trong cửa hàng. Hãy hủy đăng ký trước khi xóa tài khoản nếu không muốn gia hạn.
 - Nếu giao dịch mua thành công nhưng gói chưa được cập nhật, dùng khôi phục giao dịch mua hoặc liên hệ hỗ trợ.
-- Mỗi gói có thể giới hạn lượt đăng, chú thích AI, lên lịch và số liên kết trên Link cửa hàng. Lượt đăng được tính theo từng nền tảng khi bạn xác nhận bài đăng. Với mọi gói, kể cả gói đăng không giới hạn, mỗi tài khoản đã kết nối đăng được tối đa 15 bài mỗi ngày trên mỗi nền tảng, và TikTok nhận tối đa 5 bản nháp mỗi tài khoản mỗi ngày.
+- Mỗi gói có thể giới hạn lượt đăng, chú thích AI, lên lịch và số liên kết trên Link cửa hàng. Lượt đăng được tính theo từng nền tảng khi bạn xác nhận bài đăng. Với mọi gói, kể cả Business, mỗi tài khoản đã kết nối đăng được tối đa 15 bài mỗi ngày trên mỗi nền tảng, và TikTok nhận tối đa 5 bản nháp mỗi tài khoản mỗi ngày.
 
 Nội dung và trách nhiệm
 - Bạn vẫn sở hữu quyền đối với nội dung tải lên và cho phép dịch vụ tạo bản sao tạm thời, chuyển đổi định dạng và gửi nội dung đến nhà cung cấp AI, nhà cung cấp kết nối mạng xã hội và các nền tảng bạn chọn, chỉ trong phạm vi cần thiết để thực hiện yêu cầu của bạn.
@@ -240,7 +240,7 @@ Thay đổi
 
 Liên hệ: postdee.support@gmail.com
 
-Bản đầy đủ bằng tiếng Anh: https://postdee.link/terms/en (có hiệu lực từ ngày 8 tháng 12 năm 2026)''';
+Bản đầy đủ bằng tiếng Anh: https://postdee.link/terms/en (có hiệu lực từ ngày 9 tháng 12 năm 2026)''';
 
 const _termsFilipino =
     '''Sa paggamit ng PostDee, sumasang-ayon ka sa mga sumusunod na tuntunin at sa patakaran sa privacy. Kung hindi ka sang-ayon, huwag gamitin ang serbisyo.
@@ -254,7 +254,7 @@ Account at seguridad
 - Magbigay ng tamang impormasyon, panatilihing ligtas ang device, sign-in account, at mga social account, at huwag hayaang gamitin ng iba ang naka-sign in mong account.
 - Ikonekta lamang ang mga social account na kontrolado mo, sa pamamagitan ng pag-sign in at pagbibigay ng pahintulot sa mismong pahina ng platform. Hindi nagtatago ang PostDee ng password ng mga social account.
 - Isang PostDee account lamang ang maaaring konektado sa isang social account sa bawat pagkakataon. Kapag ikinonekta ng ibang miyembro ang parehong account at kinumpirma ang paglipat, makakansela ang mga post mo na naghihintay pa lamang ipadala sa account na iyon at aabisuhan ka nang hindi sinasabi kung sino ang naglipat. Kung hindi ikaw ang naglipat, ikonekta itong muli sa pahinang “Ikonekta ang mga channel”.
-- Naka-grupo ang mga social account sa mga account set, gaya ng "Account 1" at "Account 2", at bawat set ay may isang account bawat platform. May 1 set ang bawat plan, at puwedeng bumili ng dagdag na set buwan-buwan ang mga bayad na plan, hanggang 10 set lahat (kapag available na). Isang set lang ang pinupuntahan ng bawat post. Ang muling pag-post ng parehong clip sa ilang account ay dapat sumunod sa patakaran ng bawat platform at ikaw ang mananagot dito.
+- Naka-grupo ang mga social account sa mga account set, gaya ng "Account 1" at "Account 2", at bawat set ay may isang account bawat platform. May 1 set ang bawat plan. Makakabili ang Pro ng 1 pang set at ang Business ng hanggang 5 pa, buwan-buwan sa presyong ipinapakita ng store (kapag available na); hindi makakabili ng set ang Basic at Starter. Isang set lang ang pinupuntahan ng bawat post. Ang muling pag-post ng parehong clip sa ilang account ay dapat sumunod sa patakaran ng bawat platform at ikaw ang mananagot dito.
 - Ipaalam agad sa postdee.support@gmail.com kung sa tingin mo ay ginamit ang account mo nang walang pahintulot.
 
 Paggamit ng serbisyo
@@ -283,12 +283,12 @@ Mga plan at pagbabayad
 - Sa Apple App Store o Google Play ginagawa ang mga pagbili. Hindi direktang tumatanggap ang PostDee ng detalye ng payment card.
 - Maaaring awtomatikong mag-renew ang subscription ayon sa mga tuntunin ng store. Maaari mong pamahalaan o kanselahin ang subscription sa mga setting ng App Store o Google Play account mo.
 - Buwanan ang singil ng mga bayad na plan. Wala pang taunang singil sa ngayon. Agad na nagkakabisa ang paglipat sa mas mataas na plan; ang paglipat sa mas mababang plan ay nagkakabisa kapag natapos ang panahong nabayaran mo na.
-- Kapag bumaba ang bilang ng account set na magagamit mo (halimbawa, kinansela mo ang mga set na binili mo), mananatiling konektado pero naka-lock ang mga sobrang set at hindi ito buburahin. Hindi ipapadala ang mga naka-schedule na post para sa naka-lock na set, at magagamit itong muli kapag sapat na ulit ang set mo.
+- Kapag bumaba ang bilang ng account set na magagamit mo (halimbawa, kinansela mo ang mga set na binili mo o lumipat ka sa plan na mas kaunti ang pinapayagang set), mananatiling konektado pero naka-lock ang mga sobrang set at hindi ito buburahin. Hindi ipapadala ang mga naka-schedule na post para sa naka-lock na set, at magagamit itong muli kapag sapat na ulit ang set mo. Patuloy na sisingilin ng store ang mga set na binili mo hanggang bawasan o kanselahin mo ang pagbili roon.
 - Kasalukuyang walang libreng trial sa App Store o Google Play.
 - Ang refund, buwis, panahon ng pagsingil, at hindi nagtagumpay na singil ay sumusunod sa mga patakaran ng store at sa naaangkop na batas.
 - Hindi kinakansela ng pagbura ng PostDee account ang subscription sa store. Kanselahin muna ito bago burahin ang account kung ayaw mong mag-renew.
 - Kung matagumpay ang pagbili pero hindi pa na-update ang plan, gamitin ang restore purchases o kumontak sa support.
-- Maaaring limitahan ng bawat plan ang post credit, AI caption, pag-schedule, at dami ng link sa Store link. Binibilang ang post credit sa bawat platform kapag kinumpirma mo ang post. Sa bawat plan, kahit walang limitasyon sa pag-post, makakapag-post ang bawat nakakonektang account nang hanggang 15 beses bawat araw sa bawat platform, at hanggang 5 draft bawat account bawat araw lang ang tinatanggap ng TikTok.
+- Maaaring limitahan ng bawat plan ang post credit, AI caption, pag-schedule, at dami ng link sa Store link. Binibilang ang post credit sa bawat platform kapag kinumpirma mo ang post. Sa bawat plan, kasama ang Business, makakapag-post ang bawat nakakonektang account nang hanggang 15 beses bawat araw sa bawat platform, at hanggang 5 draft bawat account bawat araw lang ang tinatanggap ng TikTok.
 
 Content at pananagutan
 - Sa iyo pa rin ang mga karapatan sa content na ina-upload mo, at pinapayagan mo ang serbisyo na gumawa ng pansamantalang kopya, mag-convert ng format, at magpadala ng content sa mga AI provider, provider ng social connection, at mga platform na pinili mo, hanggang sa kailangan lamang para sa utos mo.
@@ -309,7 +309,7 @@ Mga pagbabago
 
 Makipag-ugnayan: postdee.support@gmail.com
 
-Buong bersyon sa Ingles: https://postdee.link/terms/en (may bisa mula 8 Disyembre 2026)''';
+Buong bersyon sa Ingles: https://postdee.link/terms/en (may bisa mula 9 Disyembre 2026)''';
 
 const _privacyJapanese =
     '''この簡潔なポリシーでは、お客様が動画を選ぶとき、AIでキャプションを作成するとき、SNSアカウントを連携するとき、投稿や予約投稿を行うとき、チームに問い合わせるとき、プランを管理するときに、PostDeeがどのような情報を、なぜ使用し、誰がそれを受け取るのかを説明します。
@@ -393,7 +393,7 @@ PostDeeを利用できる方
 - 正確な情報を提供し、デバイス、ログイン用アカウント、SNSアカウントを安全に保ち、他人にログイン中のお客様のアカウントを使用させないでください。
 - 連携するSNSアカウントは、お客様が管理しているものに限り、そのプラットフォーム自身のページでログインして許可を与えることで連携してください。PostDeeはSNSアカウントのパスワードを保存しません。
 - 1つのSNSアカウントは、同時に1つのPostDeeアカウントにのみ連携できます。別のメンバーが同じアカウントを連携して移動を確定した場合、そのアカウントへの送信を待っているお客様の投稿はキャンセルされ、お客様には誰が移動したかは知らされずに通知が届きます。お客様が移動していない場合は、チャンネルの連携ページで再度連携してください。
-- SNSアカウントは「アカウント1」「アカウント2」などのアカウントセットにまとめられ、各セットにはプラットフォームごとに1つのアカウントが含まれます。すべてのプランに1セットが含まれ、有料プランでは月単位でセットを追加購入でき、合計10セットまで利用できます（提供開始後）。1つの投稿は1つのセットにのみ送信されます。同じクリップを複数のアカウントに再度投稿する場合は、各プラットフォームのルールに従う必要があり、お客様の責任となります。
+- SNSアカウントは「アカウント1」「アカウント2」などのアカウントセットにまとめられ、各セットにはプラットフォームごとに1つのアカウントが含まれます。すべてのプランに1セットが含まれます。Proプランでは1セット、Businessプランでは最大5セットまで、ストアに表示される価格で月単位で追加購入できます（提供開始後）。BasicプランとStarterプランではセットを追加購入できません。1つの投稿は1つのセットにのみ送信されます。同じクリップを複数のアカウントに再度投稿する場合は、各プラットフォームのルールに従う必要があり、お客様の責任となります。
 - アカウントが許可なく使用されたと思われる場合は、速やかにpostdee.support@gmail.comまでお知らせください。
 
 サービスの利用
@@ -422,12 +422,12 @@ AI
 - 購入はApple App StoreまたはGoogle Playを通じて行われます。PostDeeは決済カードの情報を直接受け取りません。
 - サブスクリプションは、ストアの規約に基づいて自動的に更新される場合があります。サブスクリプションの管理や解約は、App StoreまたはGoogle Playのアカウント設定で行えます。
 - 有料プランは月単位で請求されます。現時点では年単位の請求はありません。上位のプランへの変更は直ちに適用され、下位のプランへの変更は支払い済みの期間が終了した時点で適用されます。
-- 利用できるアカウントセットの数が減った場合（たとえば、購入したセットを解約した場合）、超過分のセットは削除されず、連携されたままロックされます。ロックされたセットの予約投稿は送信されず、十分なセット数を確保すると、そのセットは再び利用できるようになります。
+- 利用できるアカウントセットの数が減った場合（たとえば、購入したセットを解約した場合や、利用できるセット数が少ないプランに変更した場合）、超過分のセットは削除されず、連携されたままロックされます。ロックされたセットの予約投稿は送信されず、十分なセット数を確保すると、そのセットは再び利用できるようになります。購入したセットの料金は、ストアで数を減らすか解約するまで請求され続けます。
 - 現在、App StoreまたはGoogle Playを通じた無料トライアルはありません。
 - 返金、税金、請求期間、請求の失敗は、ストアのルールと適用される法律に従います。
 - PostDeeアカウントを削除しても、ストアのサブスクリプションは解約されません。更新を望まない場合は、アカウントを削除する前に解約してください。
 - 購入が成功したのにプランが更新されない場合は、購入の復元を行うか、サポートにお問い合わせください。
-- 各プランでは、投稿クレジット、AIキャプション、予約投稿、ストアリンクページのリンク数が制限される場合があります。投稿クレジットは、投稿を確定した時点でプラットフォームごとに計算されます。投稿数無制限を含むすべてのプランで、連携済みの各アカウントはプラットフォームごとに1日あたり最大15回まで投稿でき、TikTokはアカウントごとに1日あたり最大5件の下書きを受け付けます。
+- 各プランでは、投稿クレジット、AIキャプション、予約投稿、ストアリンクページのリンク数が制限される場合があります。投稿クレジットは、投稿を確定した時点でプラットフォームごとに計算されます。Businessを含むすべてのプランで、連携済みの各アカウントはプラットフォームごとに1日あたり最大15回まで投稿でき、TikTokはアカウントごとに1日あたり最大5件の下書きを受け付けます。
 
 コンテンツと責任
 - アップロードしたコンテンツの権利は引き続きお客様が保有し、お客様は、お客様の指示に必要な範囲に限り、サービスが一時的な複製を作成し、形式を変換し、コンテンツをAI事業者、SNS連携事業者、およびお客様が選択したプラットフォームに送信することを許可するものとします。
@@ -448,7 +448,7 @@ AI
 
 お問い合わせ：postdee.support@gmail.com
 
-規約全文：https://postdee.link/terms/en（2026年12月8日発効）''';
+規約全文：https://postdee.link/terms/en（2026年12月9日発効）''';
 
 const _privacySpanish =
     '''Esta política resumida explica qué información usa PostDee, por qué y quién la recibe cuando eliges videos, escribes descripciones con IA, conectas cuentas de redes sociales, publicas o programas publicaciones, contactas al equipo y administras tu plan.
@@ -532,7 +532,7 @@ Cuenta y seguridad
 - Proporciona información correcta, mantén seguros tu dispositivo, tu cuenta de inicio de sesión y tus cuentas de redes sociales, y no permitas que otras personas usen tu sesión.
 - Conecta solo cuentas de redes sociales que controles, iniciando sesión y dando permiso en la propia página de esa plataforma. PostDee no guarda las contraseñas de las cuentas de redes sociales.
 - Una cuenta de red social solo puede estar conectada a una cuenta de PostDee a la vez. Si otro miembro conecta la misma cuenta y confirma el traslado, se cancelan tus publicaciones que todavía esperan enviarse a esa cuenta, y recibes un aviso sin que se te diga quién la trasladó. Si no la trasladaste tú, vuelve a conectarla en la página Conectar canales.
-- Las cuentas de redes sociales se agrupan en conjuntos de cuentas, como "Cuenta 1" y "Cuenta 2", cada uno con una cuenta por plataforma. Todos los planes incluyen 1 conjunto, y los planes de pago pueden comprar más conjuntos de forma mensual, hasta 10 en total (cuando esté disponible). Una publicación va a un solo conjunto. Publicar el mismo clip de nuevo en varias cuentas debe cumplir las reglas de cada plataforma y es tu responsabilidad.
+- Las cuentas de redes sociales se agrupan en conjuntos de cuentas, como "Cuenta 1" y "Cuenta 2", cada uno con una cuenta por plataforma. Todos los planes incluyen 1 conjunto. Pro puede comprar 1 conjunto más y Business hasta 5 más, de forma mensual al precio que muestra la tienda (cuando esté disponible); Basic y Starter no pueden comprar conjuntos. Una publicación va a un solo conjunto. Publicar el mismo clip de nuevo en varias cuentas debe cumplir las reglas de cada plataforma y es tu responsabilidad.
 - Avisa rápidamente a postdee.support@gmail.com si crees que tu cuenta se usó sin permiso.
 
 Uso del servicio
@@ -561,12 +561,12 @@ Planes y pagos
 - Las compras se hacen a través de la Apple App Store o Google Play. PostDee no recibe directamente los datos de tu tarjeta de pago.
 - Las suscripciones pueden renovarse automáticamente según los términos de la tienda. Puedes administrar o cancelar tu suscripción en la configuración de tu cuenta de App Store o Google Play.
 - Los planes de pago se cobran mensualmente. Por ahora no hay facturación anual. Cambiar a un plan superior se aplica de inmediato; cambiar a un plan inferior se aplica cuando termina tu período pagado.
-- Si la cantidad de conjuntos de cuentas que puedes usar disminuye (por ejemplo, si cancelas conjuntos que compraste), los conjuntos que sobran siguen conectados pero bloqueados, no se eliminan. Las publicaciones programadas para un conjunto bloqueado no se envían, y el conjunto vuelve a funcionar cuando tienes suficientes conjuntos.
+- Si la cantidad de conjuntos de cuentas que puedes usar disminuye (por ejemplo, si cancelas conjuntos que compraste o cambias a un plan que permite menos), los conjuntos que sobran siguen conectados pero bloqueados, no se eliminan. Las publicaciones programadas para un conjunto bloqueado no se envían, y el conjunto vuelve a funcionar cuando tienes suficientes conjuntos. La tienda sigue cobrando los conjuntos que compraste hasta que reduzcas o canceles la compra allí.
 - Actualmente no hay prueba gratis a través de la App Store o Google Play.
 - Los reembolsos, impuestos, períodos de facturación y cobros fallidos siguen las reglas de la tienda y la ley aplicable.
 - Eliminar tu cuenta de PostDee no cancela tu suscripción en la tienda. Cancélala antes de eliminar tu cuenta si no quieres que se renueve.
 - Si una compra se completó pero tu plan no se actualizó, usa restaurar compras o contacta al soporte.
-- Cada plan puede limitar los créditos de publicación, las descripciones con IA, la programación y la cantidad de enlaces en tu página de Store link. Los créditos de publicación se cuentan por plataforma cuando confirmas una publicación. En todos los planes, incluidos los de publicaciones ilimitadas, cada cuenta conectada puede publicar hasta 15 veces al día por plataforma, y TikTok acepta hasta 5 borradores por cuenta al día.
+- Cada plan puede limitar los créditos de publicación, las descripciones con IA, la programación y la cantidad de enlaces en tu página de Store link. Los créditos de publicación se cuentan por plataforma cuando confirmas una publicación. En todos los planes, incluido Business, cada cuenta conectada puede publicar hasta 15 veces al día por plataforma, y TikTok acepta hasta 5 borradores por cuenta al día.
 
 Contenido y responsabilidad
 - Sigues siendo titular de los derechos del contenido que subes, y permites que el servicio haga copias temporales, convierta formatos y envíe el contenido a proveedores de IA, al proveedor de conexión con redes sociales y a las plataformas que elijas, solo en la medida en que lo requieran tus instrucciones.
@@ -587,7 +587,7 @@ Cambios
 
 Contacto: postdee.support@gmail.com
 
-Términos completos (en inglés): https://postdee.link/terms/en (vigentes desde el 8 de diciembre de 2026)''';
+Términos completos (en inglés): https://postdee.link/terms/en (vigentes desde el 9 de diciembre de 2026)''';
 
 const _privacyPortuguese =
     '''Esta política resumida explica quais informações a PostDee usa, por quê e quem as recebe quando você escolhe vídeos, escreve legendas com IA, conecta contas de redes sociais, publica ou agenda posts, fala com a equipe e gerencia seu plano.
@@ -671,7 +671,7 @@ Conta e segurança
 - Forneça informações corretas, mantenha seguros seu dispositivo, sua conta de login e suas contas de redes sociais, e não deixe outras pessoas usarem sua sessão.
 - Conecte apenas contas de redes sociais que você controla, entrando e dando permissão na própria página dessa plataforma. A PostDee não armazena senhas de contas de redes sociais.
 - Uma conta de rede social só pode estar conectada a uma conta PostDee por vez. Se outro membro conectar a mesma conta e confirmar a transferência, seus posts que ainda aguardam envio para essa conta são cancelados, e você recebe um aviso sem saber quem fez a transferência. Se não foi você, reconecte a conta na página Conectar canais.
-- As contas de redes sociais são agrupadas em conjuntos de contas, como "Conta 1" e "Conta 2", cada um com uma conta por plataforma. Todo plano inclui 1 conjunto, e os planos pagos podem comprar mais conjuntos mensalmente, até 10 no total (quando estiver disponível). Um post vai para apenas um conjunto. Postar o mesmo clipe de novo em várias contas precisa seguir as regras de cada plataforma e é responsabilidade sua.
+- As contas de redes sociais são agrupadas em conjuntos de contas, como "Conta 1" e "Conta 2", cada um com uma conta por plataforma. Todo plano inclui 1 conjunto. O Pro pode comprar mais 1 conjunto e o Business até mais 5, mensalmente pelo preço exibido na loja (quando estiver disponível); o Basic e o Starter não podem comprar conjuntos. Um post vai para apenas um conjunto. Postar o mesmo clipe de novo em várias contas precisa seguir as regras de cada plataforma e é responsabilidade sua.
 - Escreva rapidamente para postdee.support@gmail.com se você acha que sua conta foi usada sem permissão.
 
 Uso do serviço
@@ -700,12 +700,12 @@ Planos e pagamentos
 - As compras são feitas pela Apple App Store ou pelo Google Play. A PostDee não recebe diretamente os dados do cartão de pagamento.
 - As assinaturas podem ser renovadas automaticamente conforme os termos da loja. Você pode gerenciar ou cancelar sua assinatura nas configurações da sua conta da App Store ou do Google Play.
 - Os planos pagos são cobrados mensalmente. No momento, não há cobrança anual. Mudar para um plano superior vale na hora; mudar para um plano inferior vale quando o período pago terminar.
-- Se o número de conjuntos de contas que você pode usar diminuir (por exemplo, se você cancelar conjuntos que comprou), os conjuntos excedentes continuam conectados, mas bloqueados, sem serem excluídos. Os posts agendados para um conjunto bloqueado não são enviados, e o conjunto volta a funcionar quando você tiver conjuntos suficientes.
+- Se o número de conjuntos de contas que você pode usar diminuir (por exemplo, se você cancelar conjuntos que comprou ou mudar para um plano que permite menos), os conjuntos excedentes continuam conectados, mas bloqueados, sem serem excluídos. Os posts agendados para um conjunto bloqueado não são enviados, e o conjunto volta a funcionar quando você tiver conjuntos suficientes. A loja continua cobrando pelos conjuntos que você comprou até você reduzir ou cancelar a compra lá.
 - No momento, não há teste grátis pela App Store ou pelo Google Play.
 - Reembolsos, impostos, períodos de cobrança e cobranças que falharam seguem as regras da loja e a lei aplicável.
 - Excluir sua conta PostDee não cancela sua assinatura na loja. Cancele a assinatura antes de excluir sua conta se não quiser que ela seja renovada.
 - Se uma compra foi concluída, mas seu plano não foi atualizado, use restaurar compras ou entre em contato com o suporte.
-- Cada plano pode limitar os créditos de post, as legendas com IA, o agendamento e o número de links na sua página do Store link. Os créditos de post são contados por plataforma quando você confirma um post. Em todos os planos, incluindo os de posts ilimitados, cada conta conectada pode postar até 15 vezes por dia em cada plataforma, e o TikTok aceita até 5 rascunhos por conta por dia.
+- Cada plano pode limitar os créditos de post, as legendas com IA, o agendamento e o número de links na sua página do Store link. Os créditos de post são contados por plataforma quando você confirma um post. Em todos os planos, incluindo o Business, cada conta conectada pode postar até 15 vezes por dia em cada plataforma, e o TikTok aceita até 5 rascunhos por conta por dia.
 
 Conteúdo e responsabilidade
 - Você continua titular dos direitos sobre o conteúdo que envia e permite que o serviço faça cópias temporárias, converta formatos e envie o conteúdo a provedores de IA, ao provedor de conexão com redes sociais e às plataformas que você escolher, somente na medida necessária para cumprir suas instruções.
@@ -726,4 +726,4 @@ Alterações
 
 Contato: postdee.support@gmail.com
 
-Termos completos (em inglês): https://postdee.link/terms/en (em vigor desde 8 de dezembro de 2026)''';
+Termos completos (em inglês): https://postdee.link/terms/en (em vigor desde 9 de dezembro de 2026)''';

@@ -1,9 +1,9 @@
 # PostDee Terms of Service
 
-> This is an English translation of the Thai original, [ข้อกำหนดการใช้บริการ PostDee](./TERMS_OF_SERVICE.md), version 1.1. If the two versions differ, the Thai version prevails as described in section 16.
+> This is an English translation of the Thai original, [ข้อกำหนดการใช้บริการ PostDee](./TERMS_OF_SERVICE.md), version 1.2. If the two versions differ, the Thai version prevails as described in section 16.
 
-- Effective date: **8 December 2026**
-- Version: **1.1**
+- Effective date: **9 December 2026**
+- Version: **1.2**
 - Service provider (the contracting party): Engkarat Khanyai (Thai: อิงครัต ขันใหญ่), an individual
 - Address: 1/87 Khu Bon 18, Ram Inthra, Khan Na Yao, Bangkok 10230, Thailand (Thai: 1/87 คู้บอน 18 แขวงรามอินทรา เขตคันนายาว กรุงเทพมหานคร 10230)
 - Contact email: `postdee.support@gmail.com`
@@ -48,7 +48,7 @@ Local post drafts have the scope described in section 5. Any other feature marke
 - Sign-in currently uses the sign-in system, which is a Google service, with email, a Google account, Apple or a phone number, depending on the sign-in methods that are available.
 - PostDee does not store social account passwords in its database. Connections are made through the account permission pages of the external social connection and publishing provider and of the platforms involved.
 - You may connect only social accounts that you control, and you must sign in and give permission on that platform's own page. One social account can be connected to only one PostDee account at a time. If another PostDee member successfully connects the same social account and confirms the move, the connection moves to that member's account, and your posts that are still waiting to be sent to that social account are cancelled. You will get a notification that does not say who moved it. If you did not move it yourself, connect that account again on the Connect channels page.
-- Social accounts in PostDee are grouped into account sets, such as "Account 1" and "Account 2". Each set can hold one account per platform (TikTok, YouTube, Instagram, Facebook and Threads), and you can rename a set. Every plan includes 1 set. Members on a paid plan can buy more sets as a monthly, automatically renewing purchase, up to 10 sets in total, at the price the store shows when you buy, and more than one set is available once PostDee has turned this feature on in the app. A post goes to one account set only.
+- Social accounts in PostDee are grouped into account sets, such as "Account 1" and "Account 2". Each set can hold one account per platform (TikTok, YouTube, Instagram, Facebook and Threads), and you can rename a set. Every plan includes 1 set. Members on the Pro plan can buy 1 more set and members on the Business plan up to 5 more (up to 2 and 6 sets in total respectively), as a monthly, automatically renewing purchase at the price the store shows when you buy. The Basic and Starter plans cannot buy more sets. More than one set is available once PostDee has turned this feature on in the app. Sets beyond what your plan allows stay connected but are locked until you move to a plan that allows them, and the store keeps charging for the sets you bought until you lower or cancel that purchase in the store. A post goes to one account set only.
 - Using several accounts on the same platform, or posting the same clip again to several accounts, must follow each platform's rules. A platform may reduce the reach of, or suspend, accounts that post repeated content, and that is your responsibility (see sections 7 and 14).
 - You must tell `postdee.support@gmail.com` as soon as possible if you suspect that your account has been used without permission. The team will check and reply as quickly as it can.
 - You should not let other people use your signed-in account or your sign-in details, and you are responsible for activity from your account to the extent the law allows.
@@ -114,7 +114,7 @@ The quota included in each paid plan is a monthly quota. It starts again at the 
 
 Saving a local draft does not use post credits. The system checks and counts credits by the number of platforms when you confirm creating a real post.
 
-A plan with unlimited posts, such as Business, is still subject to a daily limit. On every plan, each connected account can post up to 15 times per day per platform (TikTok, YouTube, Instagram, Facebook and Threads), counted over any 24-hour period, and TikTok accepts at most 5 drafts per account in the same period, as TikTok requires. This keeps posting within the destination platforms' limits. The system refuses to create, reschedule or publish a post that would go over this limit. We may adjust the numbers when a platform changes its rules, and the app shows the numbers that apply.
+Every plan, including Business, is subject to a daily limit. On every plan, each connected account can post up to 15 times per day per platform (TikTok, YouTube, Instagram, Facebook and Threads), counted over any 24-hour period, and TikTok accepts at most 5 drafts per account in the same period, as TikTok requires. This keeps posting within the destination platforms' limits. The system refuses to create, reschedule or publish a post that would go over this limit. We may adjust the numbers when a platform changes its rules, and the app shows the numbers that apply.
 
 We may change quotas or plans for future billing periods. We must show the actual details before you buy, and give notice of changes as required by law and store rules.
 
@@ -190,6 +190,7 @@ We may change these Terms when the service, providers or law change. Every publi
 
 Version history:
 
+- **Version 1.2 (effective 9 December 2026):** Business has 700 post credits per month instead of unlimited posts; buying more account sets is limited by plan (Pro 1 set, Business 5 sets; Starter and Basic cannot buy them).
 - **Version 1.1 (effective 8 December 2026):** you can now delete your account yourself in the app, and request deletion at https://postdee.link/account-deletion; one contact address is used throughout; technical descriptions are rewritten in plain language without changing the parties' rights and duties; the Business plan is on sale; Threads is added to the supported platforms (paid plans).
 - **Version 1.0 (effective 24 November 2026):** first published version.
 

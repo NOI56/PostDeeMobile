@@ -61,15 +61,16 @@ describe('extra account set limit formula', () => {
       subscription: paid, nowMs: t0 })).toMatchObject({ included: 1, bought: 0, limit: 1, max: 1, extraSetsEnabled: false });
   });
 
-  it('adds counted bought sets for paid plans and caps the total at 10', () => {
+  it('adds counted bought sets up to the plan cap: Pro 1, Business 5, Starter and Basic 0', () => {
     const read = (plan: 'BASIC' | 'STARTER' | 'PRO' | 'BUSINESS' | undefined, boughtSets: number) =>
       readSocialAccountSetAllowance({ plan, multiAccountEnabled: true, extraSetsEnabled: true,
         subscription: { ...paid, boughtSets }, nowMs: t0 });
-    expect(read('PRO', 2)).toEqual({ included: 1, paid: 2, bought: 2, limit: 3, max: 10, extraSetsEnabled: true });
-    expect(read('STARTER', 9)).toMatchObject({ bought: 9, limit: 10 });
-    // Every paid plan buys up to 9 sets (1 included + 9 = 10).
-    expect(read('BUSINESS', 9)).toMatchObject({ included: 1, paid: 9, bought: 9, limit: 10 });
-    expect(read('PRO', 9)).toMatchObject({ included: 1, bought: 9, limit: 10 });
+    expect(read('BUSINESS', 2)).toEqual({ included: 1, paid: 2, bought: 2, limit: 3, max: 10, extraSetsEnabled: true });
+    // Caps per plan (2026-12-09); before, every paid plan used up to 9.
+    expect(read('BUSINESS', 9)).toMatchObject({ included: 1, paid: 9, bought: 5, limit: 6 });
+    expect(read('PRO', 1)).toMatchObject({ paid: 1, bought: 1, limit: 2 });
+    expect(read('PRO', 9)).toMatchObject({ included: 1, paid: 9, bought: 1, limit: 2 });
+    expect(read('STARTER', 9)).toMatchObject({ paid: 9, bought: 0, limit: 1 });
     expect(read('BASIC', 2)).toMatchObject({ paid: 2, bought: 0, limit: 1, max: 10 });
     expect(read(undefined, 2)).toMatchObject({ bought: 0, limit: 1 });
   });
@@ -99,8 +100,22 @@ describe('extra account set limit formula', () => {
     expect(readExtraAccountSetEligibility({ enabled: true, plan: 'PRO', purchasedPlan: 'BASIC', allowance }).ineligibleReason).toBe('TRIAL_ONLY');
     expect(readExtraAccountSetEligibility({ enabled: true, plan: 'PRO', purchasedPlan: 'PRO', allowance: { included: 2, paid: 8 } }))
       .toEqual({ eligible: false, ineligibleReason: 'AT_MAXIMUM' });
-    expect(readExtraAccountSetEligibility({ enabled: true, plan: 'PRO', purchasedPlan: 'STARTER', allowance: { included: 2, paid: 7 } }))
+    // Caps per plan (2026-12-09): Starter none, Pro 1, Business 5; a trial never raises what is bought.
+    const one = { included: 1, paid: 0 };
+    expect(readExtraAccountSetEligibility({ enabled: true, plan: 'STARTER', purchasedPlan: 'STARTER', allowance: one }))
+      .toEqual({ eligible: false, ineligibleReason: 'PLAN_LIMIT' });
+    expect(readExtraAccountSetEligibility({ enabled: true, plan: 'PRO', purchasedPlan: 'STARTER', allowance: one }))
+      .toEqual({ eligible: false, ineligibleReason: 'PLAN_LIMIT' });
+    expect(readExtraAccountSetEligibility({ enabled: true, plan: 'PRO', purchasedPlan: 'PRO', allowance: one }))
       .toEqual({ eligible: true, ineligibleReason: null });
+    expect(readExtraAccountSetEligibility({ enabled: true, plan: 'PRO', purchasedPlan: 'PRO', allowance: { included: 1, paid: 1 } }))
+      .toEqual({ eligible: false, ineligibleReason: 'AT_MAXIMUM' });
+    expect(readExtraAccountSetEligibility({ enabled: true, plan: 'BUSINESS', purchasedPlan: 'PRO', allowance: { included: 1, paid: 1 } }))
+      .toEqual({ eligible: false, ineligibleReason: 'AT_MAXIMUM' });
+    expect(readExtraAccountSetEligibility({ enabled: true, plan: 'BUSINESS', purchasedPlan: 'BUSINESS', allowance: { included: 1, paid: 4 } }))
+      .toEqual({ eligible: true, ineligibleReason: null });
+    expect(readExtraAccountSetEligibility({ enabled: true, plan: 'BUSINESS', purchasedPlan: 'BUSINESS', allowance: { included: 1, paid: 5 } }))
+      .toEqual({ eligible: false, ineligibleReason: 'AT_MAXIMUM' });
   });
 });
 

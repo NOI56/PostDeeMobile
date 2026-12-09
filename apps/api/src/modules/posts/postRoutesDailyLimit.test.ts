@@ -116,7 +116,7 @@ describe('post routes: daily per-platform limit', () => {
       platformSettings: { YOUTUBE_SHORTS: youtubeSettings } }).expect(201);
   });
 
-  it('applies to Business too, whose monthly posts are unlimited', async () => {
+  it('applies to Business too, whatever its monthly posts', async () => {
     const { post, fillTikTok } = await createFixture({ plan: 'BUSINESS' });
     await fillTikTok();
     await post({ scheduledAt: at(2 * hour) }).expect(409);

@@ -84,9 +84,10 @@ ExtraAccountSetsStatus _status({
   String subscriptionStatus = 'ACTIVE',
   bool willRenew = true,
   DateTime? periodEnd,
+  int maxSets = 10,
 }) {
   final bought = counted ?? paid;
-  final maxBought = 10 - included - bought;
+  final maxBought = maxSets - included - bought;
   return ExtraAccountSetsStatus.fromJson({
     'status': 'ok',
     'enabled': true,
@@ -96,7 +97,7 @@ ExtraAccountSetsStatus _status({
     'boughtSets': bought,
     'paidSets': paid,
     'accountSetLimit': included + bought,
-    'maxSets': 10,
+    'maxSets': maxSets,
     'maxBoughtSets': maxBought,
     'subscription': paid == 0
         ? null
@@ -109,7 +110,7 @@ ExtraAccountSetsStatus _status({
             'willRenew': willRenew,
           },
     'products': [
-      for (var n = 1; n <= 9 && included + n <= 10; n++)
+      for (var n = 1; n <= 9 && included + n <= maxSets; n++)
         {
           'productId': _id(n),
           'boughtSets': n,
@@ -306,15 +307,21 @@ void main() {
 
   // While accounts are on sale, one account that cannot buy still shows the
   // selector, so the member learns more accounts exist and how to get one.
-  for (final (name, reason) in [
-    ('Basic', 'BASIC_PLAN'),
-    ('a trial', 'TRIAL_ONLY'),
+  // Since 2026-12-09 the server says Basic and Starter may have 1 account
+  // at most, which their one account already reaches: the plans row still
+  // comes before "all accounts · manage purchase".
+  for (final (name, reason, maxSets) in [
+    ('Basic', 'BASIC_PLAN', 10),
+    ('Basic with a maximum of 1', 'BASIC_PLAN', 1),
+    ('a trial', 'TRIAL_ONLY', 10),
+    ('Starter', 'PLAN_LIMIT', 1),
   ]) {
     testWidgets('one account on $name shows the selector and the plans row',
         (tester) async {
       final api = _Api(
           _sets(1, limit: 1, max: 10, included: 1, bought: 0),
-          extraSets: _status(included: 1, eligible: false, reason: reason));
+          extraSets: _status(
+              included: 1, eligible: false, reason: reason, maxSets: maxSets));
       var plans = 0;
       await _show(tester, api, openPlans: () => plans++);
       expect(_key('profile-account-set-selector'), findsOneWidget);
@@ -328,12 +335,32 @@ void main() {
       expect(_key('profile-account-set-2'), findsNothing);
       expect(_key('profile-account-set-add'), findsNothing);
       expect(_key('profile-account-set-manage'), findsNothing);
-      expect(findDisplayText('สมัคร Starter ขึ้นไปเพื่อซื้อบัญชีเพิ่ม'), findsOneWidget);
+      expect(find.textContaining('ครบ 1 บัญชีแล้ว'), findsNothing);
+      expect(findDisplayText('สมัคร Pro ขึ้นไปเพื่อซื้อบัญชีเพิ่ม'), findsOneWidget);
       await _tap(tester, _key('profile-account-set-subscribe'));
       expect(plans, 1);
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('Pro at its maximum of 2 accounts manages the purchase',
+      (tester) async {
+    final api = _Api(
+        _sets(2, limit: 2, max: 10, included: 1, bought: 1),
+        extraSets: _status(
+            included: 1,
+            paid: 1,
+            eligible: false,
+            reason: 'AT_MAXIMUM',
+            maxSets: 2));
+    final launched = await _show(tester, api);
+    await _openPicker(tester);
+    expect(_key('profile-account-set-add'), findsNothing);
+    expect(_key('profile-account-set-subscribe'), findsNothing);
+    expect(findDisplayText('ครบ 2 บัญชีแล้ว จัดการการซื้อ'), findsOneWidget);
+    await _tap(tester, _key('profile-account-set-manage'));
+    expect(launched.single.host, 'play.google.com');
+  });
 
   testWidgets('one account still offers the plans when billing is unknown',
       (tester) async {
@@ -364,7 +391,7 @@ void main() {
       await _openPicker(tester);
       expect(tester.takeException(), isNull);
       if (code == 'en') {
-        expect(findDisplayText('Subscribe to Starter or higher to buy more accounts'),
+        expect(findDisplayText('Subscribe to Pro or higher to buy more accounts'),
             findsOneWidget);
       }
       await tester.ensureVisible(_key('profile-account-set-subscribe'));
@@ -563,7 +590,7 @@ void main() {
     await _show(tester, api, openPlans: () => plans++);
     await _openPicker(tester);
     expect(_key('profile-account-set-add'), findsNothing);
-    expect(findDisplayText('สมัคร Starter ขึ้นไปเพื่อซื้อบัญชีเพิ่ม'), findsOneWidget);
+    expect(findDisplayText('สมัคร Pro ขึ้นไปเพื่อซื้อบัญชีเพิ่ม'), findsOneWidget);
     await _tap(tester, _key('profile-account-set-subscribe'));
     expect(plans, 1);
   });
@@ -657,7 +684,36 @@ void main() {
       await _show(tester, api);
       expect(_textIn(tester, _key('connections-extra-sets-paid-on-basic')),
           contains('คุณยังจ่ายค่าบัญชีที่ซื้อเพิ่ม 2 บัญชี แต่แพ็กเกจ Basic'));
+      expect(_textIn(tester, _key('connections-extra-sets-paid-on-basic')),
+          contains('สมัคร Pro ขึ้นไปเพื่อใช้ต่อ'));
       expect(_key('connections-extra-sets-above-max'), findsNothing);
+      expect(_key('connections-extra-sets-paid-on-plan-limit'), findsNothing);
+    });
+
+    testWidgets('paying on Starter says the accounts cannot be used',
+        (tester) async {
+      // Starter bought accounts before 2026-12-09; it can use none now, and
+      // the store still charges until the member lowers or cancels it.
+      final api = _Api(
+          _sets(3, limit: 1, max: 10, included: 1, bought: 0),
+          extraSets: _status(
+              included: 1,
+              paid: 2,
+              counted: 0,
+              eligible: false,
+              reason: 'PLAN_LIMIT',
+              maxSets: 1));
+      final launched = await _show(tester, api);
+      final notice = _key('connections-extra-sets-paid-on-plan-limit');
+      expect(
+          _textIn(tester, notice),
+          contains(
+              'คุณยังจ่ายค่าบัญชีที่ซื้อเพิ่ม 2 บัญชี แต่แพ็กเกจ Starter ใช้บัญชีที่ซื้อเพิ่มไม่ได้ อัปเกรดเป็น Pro ขึ้นไปเพื่อใช้ต่อ หรือยกเลิกในร้านค้าแอป'));
+      expect(_key('connections-extra-sets-paid-on-basic'), findsNothing);
+      expect(_key('connections-extra-sets-above-max'), findsNothing);
+      await _tap(tester,
+          find.descendant(of: notice, matching: find.byType(TextButton)));
+      expect(launched.single.host, 'play.google.com');
     });
 
     testWidgets('paying above the most accounts says how many count',
@@ -734,8 +790,8 @@ void main() {
       ('ซื้อบัญชีเพิ่ม', 'Buy more accounts'),
       ('ครบ 10 บัญชีแล้ว จัดการการซื้อ', 'You have all 10 accounts · Manage purchase'),
       (
-        'สมัคร Starter ขึ้นไปเพื่อซื้อบัญชีเพิ่ม',
-        'Subscribe to Starter or higher to buy more accounts'
+        'สมัคร Pro ขึ้นไปเพื่อซื้อบัญชีเพิ่ม',
+        'Subscribe to Pro or higher to buy more accounts'
       ),
       (
         'บัญชีนี้ล็อกอยู่ เพราะเกินจำนวนในแพ็กเกจ',
@@ -756,8 +812,8 @@ void main() {
         'Buy another account to connect another TikTok, YouTube, Instagram, Facebook and Threads.'
       ),
       (
-        'บัญชีเพิ่มซื้อได้ในแพ็กเกจที่ชำระเงิน แต่ละบัญชีเชื่อม TikTok, YouTube, Instagram, Facebook และ Threads',
-        'More accounts can be bought on a paid plan. Each account connects TikTok, YouTube, Instagram, Facebook and Threads.'
+        'บัญชีเพิ่มซื้อได้ในแพ็กเกจ Pro ขึ้นไป แต่ละบัญชีเชื่อม TikTok, YouTube, Instagram, Facebook และ Threads',
+        'More accounts can be bought on Pro or higher. Each account connects TikTok, YouTube, Instagram, Facebook and Threads.'
       ),
       ('ใช้บัญชีนี้แทน', 'Use this account instead'),
       (
@@ -799,8 +855,12 @@ void main() {
         'The app store could not take the payment for your extra accounts. Update your payment method there to keep them.'
       ),
       (
-        'คุณยังจ่ายค่าบัญชีที่ซื้อเพิ่ม 2 บัญชี แต่แพ็กเกจ Basic ใช้บัญชีที่ซื้อเพิ่มไม่ได้ สมัคร Starter ขึ้นไปเพื่อใช้ต่อ หรือยกเลิกในร้านค้าแอป',
-        'You still pay for 2 extra accounts, but the Basic plan cannot use them. Subscribe to Starter or higher to use them, or cancel in the app store.'
+        'คุณยังจ่ายค่าบัญชีที่ซื้อเพิ่ม 2 บัญชี แต่แพ็กเกจ Basic ใช้บัญชีที่ซื้อเพิ่มไม่ได้ สมัคร Pro ขึ้นไปเพื่อใช้ต่อ หรือยกเลิกในร้านค้าแอป',
+        'You still pay for 2 extra accounts, but the Basic plan cannot use them. Subscribe to Pro or higher to use them, or cancel in the app store.'
+      ),
+      (
+        'คุณยังจ่ายค่าบัญชีที่ซื้อเพิ่ม 2 บัญชี แต่แพ็กเกจ Starter ใช้บัญชีที่ซื้อเพิ่มไม่ได้ อัปเกรดเป็น Pro ขึ้นไปเพื่อใช้ต่อ หรือยกเลิกในร้านค้าแอป',
+        'You still pay for 2 extra accounts, but the Starter plan cannot use them. Upgrade to Pro or higher to use them, or cancel in the app store.'
       ),
       (
         'คุณจ่ายค่าบัญชีที่ซื้อเพิ่ม 9 บัญชี แต่ใช้ได้ 7 บัญชี เพราะมีได้สูงสุด 10 บัญชี ลดจำนวนได้ในร้านค้าแอป',
@@ -864,13 +924,20 @@ void main() {
         'This PostDee account is being deleted, so nothing can be bought.'
       ),
       (
-        'แพ็กเกจ Basic ซื้อบัญชีเพิ่มไม่ได้ สมัคร Starter ขึ้นไปก่อน',
-        'The Basic plan cannot buy more accounts. Subscribe to Starter or higher first.'
+        'แพ็กเกจ Basic ซื้อบัญชีเพิ่มไม่ได้ สมัคร Pro ขึ้นไปก่อน',
+        'The Basic plan cannot buy more accounts. Subscribe to Pro or higher first.'
       ),
       (
-        'แพ็กเกจที่ยังไม่ได้ชำระเงินซื้อบัญชีเพิ่มไม่ได้ สมัคร Starter ขึ้นไปก่อน',
-        'A plan you have not paid for cannot buy more accounts. Subscribe to Starter or higher first.'
+        'แพ็กเกจที่ยังไม่ได้ชำระเงินซื้อบัญชีเพิ่มไม่ได้ สมัคร Pro ขึ้นไปก่อน',
+        'A plan you have not paid for cannot buy more accounts. Subscribe to Pro or higher first.'
       ),
+      (
+        'แพ็กเกจ Starter ซื้อบัญชีเพิ่มไม่ได้ อัปเกรดเป็น Pro ขึ้นไปก่อน',
+        'The Starter plan cannot buy more accounts. Upgrade to Pro or higher first.'
+      ),
+      ('ซื้อบัญชีเพิ่มไม่ได้', 'Cannot buy more accounts'),
+      ('ซื้อบัญชีเพิ่มได้ 1 บัญชี', 'Buy up to 1 more account'),
+      ('ซื้อบัญชีเพิ่มได้ 5 บัญชี', 'Buy up to 5 more accounts'),
       ('ครบสูงสุด 10 บัญชีแล้ว', 'You have the maximum: 10 accounts.'),
       ('กำลังโหลดข้อมูลบัญชี', 'Loading accounts'),
       ('จำนวนที่ซื้อเพิ่ม', 'Extra accounts to buy'),

@@ -967,12 +967,18 @@ contract is unchanged.
 
 Paid extra account sets (2026-11-24, local candidate, behind
 `SOCIAL_EXTRA_SETS_ENABLED`, default off; it takes effect only with
-multi-account on, RevenueCat billing and the REST key): a member on a paid plan
-buys extra sets as a monthly subscription group (`postdee_extra_sets_<n>_monthly`,
-n = 1..9, append-only catalog `billing/extraAccountSetCatalog.ts`, entitlement
-`extra_account_sets`), up to 10 sets in total. `subscriptions/socialAccountSetLimit.ts`
-holds the one formula (included by plan plus counted bought sets, capped at 10;
-max 10 with the switch on, else 3) and `createSocialAccountSetAllowanceReader`,
+multi-account on, RevenueCat billing and the REST key): a member buys extra
+sets as a monthly subscription group (`postdee_extra_sets_<n>_monthly`, n =
+1..9, append-only catalog `billing/extraAccountSetCatalog.ts`, entitlement
+`extra_account_sets`). Since 2026-12-09 (owner) each plan's cap is
+`maxExtraAccountSetsByPlan` in `subscriptions/subscriptionEntitlements.ts`:
+Pro 1, Business 5, Starter and Basic 0, so only n = 1..5 are offered and
+6..9 stay only for members already billed. The buying cap
+(`readExtraAccountSetBuyingCap` in `billing/extraAccountSetRoutes.ts`) is the
+lower of the effective and purchased plans' caps, and a plan with cap 0
+answers `PLAN_LIMIT`. `subscriptions/socialAccountSetLimit.ts`
+holds the one formula (included by plan plus counted bought sets, capped by
+the plan's cap and at 10 in total; max 10 with the switch on, else 3) and `createSocialAccountSetAllowanceReader`,
 which app.ts builds once (through `createExtraAccountSetMemberReader` in
 `billing/extraAccountSetRoutes.ts`) and passes to the social connection routes,
 TikTok options, publishing readiness, `POST /posts`, PostProxy publishing, the
@@ -1727,9 +1733,10 @@ Rules:
   past, timezone-free, or malformed values for create and reschedule requests.
 - Starter is limited to 120 post units per month.
 - Pro is limited to 250 post units per month.
-- Business posting is unlimited since 2026-11-24 (billing status
-  `unlimitedPosts: true`, monthly limit/remaining fields `null`; it never uses
-  add-on credits). AI captions stay Starter 50 / Pro 120 / Business 220 a month;
+- Business is limited to 700 post units per month since 2026-12-09
+  (unlimited from 2026-11-24, 400 before); it uses leftover add-on credits like
+  Starter and Pro. `monthlyPostUnitLimits` keeps its `number | null` type and
+  the billing status keeps `unlimitedPosts` (now `false` for every plan). AI captions stay Starter 50 / Pro 120 / Business 220 a month;
   Basic has only the 5 one-time welcome caption credits above.
 - Every plan is limited to 15 posts per connected account (user, account set,
   platform) per platform in any rolling 24 hours, and 5 TikTok inbox drafts

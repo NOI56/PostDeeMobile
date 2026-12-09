@@ -217,6 +217,8 @@ describe('extra account sets sales switch', () => {
     expect(at({ enabled: false }).ineligibleReason).toBe('DISABLED');
     expect(at({ plan: 'BASIC', purchasedPlan: 'BASIC' }).ineligibleReason).toBe('BASIC_PLAN');
     expect(at({ purchasedPlan: 'BASIC' }).ineligibleReason).toBe('TRIAL_ONLY');
+    // A plan that cannot buy extra sets (Starter, 2026-12-09) says so before the sales switch.
+    expect(at({ plan: 'STARTER', purchasedPlan: 'STARTER' }).ineligibleReason).toBe('PLAN_LIMIT');
     expect(at({})).toEqual({ eligible: false, ineligibleReason: 'SALES_CLOSED' });
     expect(at({ allowance: { included: 2, paid: 8 } }).ineligibleReason).toBe('SALES_CLOSED');
     expect(at({ salesOpen: true, allowance: { included: 2, paid: 8 } }).ineligibleReason).toBe('AT_MAXIMUM');

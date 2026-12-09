@@ -14,6 +14,32 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Business 700 posts a month and extra account sets per plan (2026-12-09, local candidate)
+
+- Branch `claude/business-700-and-extra-set-caps`. Owner decision 2026-12-09:
+  Business gets 700 post credits a calendar month (UTC) instead of unlimited
+  posts (unlimited since 2026-11-24, 400 before); AI captions stay 220 a month
+  and the daily limit (15 posts per connected account per platform per 24 h,
+  TikTok 5 drafts) still applies to every plan. Leftover add-on credits are
+  now usable by Business too; add-on packs stay retired.
+- Extra account sets are capped per plan: Pro may buy 1 (2 sets in total),
+  Business up to 5 (6 in total), Starter and Basic none (every paid plan could
+  buy up to 9 before). Sets already bought above the cap stay connected but
+  locked, and the store keeps charging until the member lowers or cancels the
+  purchase there. Products `postdee_extra_sets_6_monthly` ...
+  `postdee_extra_sets_9_monthly` are no longer offered and stay in the catalog.
+- API: billing status gives Business `unlimitedPosts: false` and
+  `monthlyPostLimit: 700` and adds `extraAccountSetsByPlan` while extra sets
+  are on; `GET /billing/extra-account-sets` gains the `PLAN_LIMIT` reason,
+  plan-based `maxSets` / `maxBoughtSets` and `maxBoughtSetsByPlan`. See
+  `API.md`, "Package rules (2026-11-24)" and "Paid extra account sets".
+- Terms of Service 1.2 (Thai and English, effective 2026-12-09) describe the
+  set caps and drop the "unlimited Business" wording; the Privacy Policy stays
+  1.1.
+- No database migration and no new environment variable. Production needs an
+  owner-approved API deploy; installed app builds already read the server's
+  numbers for quotas, and a new app build is needed to show the new plan lines.
+
 ## One row for a send split per channel (2026-12-08, local candidate)
 
 - Owner decision 2026-12-08: a send that goes as one post per channel (a clip

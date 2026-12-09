@@ -7,6 +7,7 @@ import {
   createSocialAccountSetAllowanceReader,
   type SocialAccountSetAllowance
 } from '../subscriptions/socialAccountSetLimit.js';
+import { maxExtraAccountSetsByPlan, readMaxExtraAccountSets } from '../subscriptions/subscriptionEntitlements.js';
 import type { SubscriptionPlan, SubscriptionStore } from '../subscriptions/subscriptionStore.js';
 import { ManagedUploadServiceError } from '../uploads/managedUploadService.js';
 import type { UserStore } from '../users/userStore.js';
@@ -27,18 +28,33 @@ import {
 import type { RevenueCatSubscriptionPolicyConfig } from './revenueCatSubscriptionPolicy.js';
 import { readMemberPlanSalesOrOpen, type PlanSalesService } from '../capacity/planSales.js';
 
-export type ExtraAccountSetIneligibleReason = 'DISABLED' | 'BASIC_PLAN' | 'TRIAL_ONLY' | 'SALES_CLOSED' | 'AT_MAXIMUM';
+// PLAN_LIMIT (2026-12-09): the plan cannot buy extra sets at all (Starter).
+export type ExtraAccountSetIneligibleReason =
+  'DISABLED' | 'BASIC_PLAN' | 'TRIAL_ONLY' | 'PLAN_LIMIT' | 'SALES_CLOSED' | 'AT_MAXIMUM';
 
 export type ExtraAccountSetConfig = Pick<ServerConfig,
   'socialExtraSetsEnabled' | 'socialMultiAccountEnabled' | 'billingProvider' | 'revenueCatRestApiV1Key'
 > & RevenueCatSubscriptionPolicyConfig;
 
 /**
+ * The most extra sets a member may buy now: the plan's cap
+ * (maxExtraAccountSetsByPlan), never more than the purchased plan's, so an
+ * admin trial never raises what is bought, and never past 10 sets in total.
+ */
+export const readExtraAccountSetBuyingCap = (
+  plan: SubscriptionPlan,
+  purchasedPlan: SubscriptionPlan,
+  included: number
+) => Math.max(0, Math.min(readMaxExtraAccountSets(plan), readMaxExtraAccountSets(purchasedPlan),
+  maxSocialAccountSetsWithExtras - included));
+
+/**
  * Whether the member can buy (more) extra sets now. BASIC cannot buy; a trial
- * without a bought plan cannot buy (trial plans still count bought sets);
- * nobody can buy while an owner closed extra-set sales (salesOpen false; bought
- * sets stay and renew); a member already paying for every set the plan allows
- * to add cannot buy more.
+ * without a bought plan cannot buy (trial plans still count bought sets); a
+ * plan without extra sets (Starter, 2026-12-09) cannot buy; nobody can buy
+ * while an owner closed extra-set sales (salesOpen false; bought sets stay and
+ * renew); a member already paying for every set the plan allows to add cannot
+ * buy more.
  */
 export const readExtraAccountSetEligibility = ({
   enabled,
@@ -53,12 +69,14 @@ export const readExtraAccountSetEligibility = ({
   allowance: Pick<SocialAccountSetAllowance, 'included' | 'paid'>;
   salesOpen?: boolean;
 }): { eligible: boolean; ineligibleReason: ExtraAccountSetIneligibleReason | null } => {
+  const buyingCap = readExtraAccountSetBuyingCap(plan, purchasedPlan, allowance.included);
   const reason: ExtraAccountSetIneligibleReason | null = !enabled ? 'DISABLED'
     : plan === 'BASIC' ? 'BASIC_PLAN'
       : purchasedPlan === 'BASIC' ? 'TRIAL_ONLY'
-        : !salesOpen ? 'SALES_CLOSED'
-          : allowance.paid >= maxSocialAccountSetsWithExtras - allowance.included ? 'AT_MAXIMUM'
-            : null;
+        : buyingCap === 0 ? 'PLAN_LIMIT'
+          : !salesOpen ? 'SALES_CLOSED'
+            : allowance.paid >= buyingCap ? 'AT_MAXIMUM'
+              : null;
   return { eligible: reason === null, ineligibleReason: reason };
 };
 
@@ -124,13 +142,17 @@ export const createExtraAccountSetMemberReader = ({
 export type ExtraAccountSetMemberReader = ReturnType<typeof createExtraAccountSetMemberReader>;
 
 // GET /billing/extra-account-sets and the refresh answer. No prices: the
-// app shows the store's own price strings.
+// app shows the store's own price strings. maxSets and maxBoughtSets follow
+// the member's plan (2026-12-09; always 10 and 9 before); products list only
+// quantities the member may buy now.
 export const buildExtraAccountSetsBody = (
   member: MemberExtraAccountSets,
   config: Pick<ServerConfig, 'revenueCatExtraSetsEntitlementId'>
 ) => {
   const { allowance, subscription } = member;
-  const maxBoughtSets = Math.max(0, maxSocialAccountSetsWithExtras - allowance.included);
+  const maxBoughtSets = Math.max(0, Math.min(readMaxExtraAccountSets(member.plan),
+    maxSocialAccountSetsWithExtras - allowance.included));
+  const buyingCap = readExtraAccountSetBuyingCap(member.plan, member.purchasedPlan, allowance.included);
   const currentProductId = subscription && allowance.paid > 0 ? subscription.productId : undefined;
   return {
     status: 'ok' as const,
@@ -143,8 +165,9 @@ export const buildExtraAccountSetsBody = (
     boughtSets: allowance.bought,
     paidSets: allowance.paid,
     accountSetLimit: allowance.limit,
-    maxSets: maxSocialAccountSetsWithExtras,
+    maxSets: allowance.included + maxBoughtSets,
     maxBoughtSets,
+    maxBoughtSetsByPlan: { ...maxExtraAccountSetsByPlan },
     subscription: subscription ? {
       productId: subscription.productId,
       boughtSets: subscription.boughtSets,
@@ -154,7 +177,7 @@ export const buildExtraAccountSetsBody = (
       store: subscription.store
     } : null,
     products: member.eligible
-      ? extraAccountSetProducts.filter((product) => product.boughtSets <= maxBoughtSets).map((product) => ({
+      ? extraAccountSetProducts.filter((product) => product.boughtSets <= buyingCap).map((product) => ({
         productId: product.productId,
         boughtSets: product.boughtSets,
         totalSets: allowance.included + product.boughtSets,

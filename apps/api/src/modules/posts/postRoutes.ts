@@ -1780,7 +1780,7 @@ export const registerPostRoutes = (
       }
     }
 
-    // Null: unlimited (Business), which never takes add-on units.
+    // Null: unlimited (no plan since 2026-12-09), which never takes add-on units.
     let monthlyPostLimit = monthlyPostUnitLimits[subscriptionPlan];
     const idempotentInput: CreatePostWithinMonthlyLimitInput = {
       userId: authUser.id,

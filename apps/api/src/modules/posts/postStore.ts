@@ -220,8 +220,8 @@ export type CreatePostInput = {
 
 export type CreatePostWithinMonthlyLimitInput = CreatePostInput & {
   clientRequestId?: string;
-  // Null: unlimited (Business). The post is still counted, and never takes
-  // an add-on unit.
+  // Null: unlimited (no plan since 2026-12-09; Business was until then). The
+  // post is still counted, and never takes an add-on unit.
   monthlyPostUnitLimit: number | null;
   includeMonthlyAddons?: boolean;
   // Basic's welcome grant: the limit counts only posts created inside this

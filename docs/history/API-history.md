@@ -15,6 +15,34 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Business monthly post limit and extra account set caps (2026-12-09, local candidate)
+
+Branch `claude/business-700-and-extra-set-caps`. Owner decision 2026-12-09.
+
+- `monthlyPostUnitLimits.BUSINESS` is 700 (was `null`, unlimited, since
+  2026-11-24). The billing status keeps its shape: Business now answers
+  `unlimitedPosts: false`, `monthlyPostLimit: 700`, `baseMonthlyPostLimit:
+  700` and a numeric `remainingPostsThisMonth`; Business posts get the
+  monthly-quota refusal and use leftover add-on credits like Starter and Pro.
+- New `maxExtraAccountSetsByPlan = { BASIC: 0, STARTER: 0, PRO: 1, BUSINESS: 5
+  }`. Bought sets count up to the plan's cap; the buying cap is the lower of
+  the effective plan's and the purchased plan's cap (an admin trial never
+  raises it).
+- Billing status adds `extraAccountSetsByPlan` only while extra sets are on.
+- `GET /billing/extra-account-sets` (and the refresh answer): new
+  `ineligibleReason` `PLAN_LIMIT` (order `DISABLED`, `BASIC_PLAN`,
+  `TRIAL_ONLY`, `PLAN_LIMIT`, `SALES_CLOSED`, `AT_MAXIMUM`); `maxSets` =
+  1 + cap and `maxBoughtSets` = cap (were always 10 and 9); new
+  `maxBoughtSetsByPlan`; `products` list only quantities up to the buying cap;
+  `boughtSets` = min(`paidSets`, cap). `extraSetsPurchasable` in the
+  connections answer is false on Starter; `accountSetMax` stays 10.
+- Products `postdee_extra_sets_6_monthly` ... `_9_monthly` are no longer
+  offered; `productIds` still lists the whole catalog.
+- Older apps map the unknown `PLAN_LIMIT` reason to "cannot buy right now".
+- No database migration and no new environment variable. Production needs an
+  owner-approved API deploy; installed app builds already read the server's
+  numbers for quotas, and a new app build is needed to show the new plan lines.
+
 ## Post send groups (2026-12-08, local candidate)
 
 Branch `claude/post-send-group`. Owner decision 2026-12-08: a send that the

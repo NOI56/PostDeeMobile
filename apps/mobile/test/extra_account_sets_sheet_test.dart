@@ -453,8 +453,13 @@ void main() {
   });
 
   for (final (reason, thai) in [
-    ('BASIC_PLAN', 'แพ็กเกจ Basic ซื้อบัญชีเพิ่มไม่ได้'),
-    ('TRIAL_ONLY', 'แพ็กเกจที่ยังไม่ได้ชำระเงินซื้อบัญชีเพิ่มไม่ได้'),
+    ('BASIC_PLAN', 'แพ็กเกจ Basic ซื้อบัญชีเพิ่มไม่ได้ สมัคร Pro ขึ้นไปก่อน'),
+    (
+      'TRIAL_ONLY',
+      'แพ็กเกจที่ยังไม่ได้ชำระเงินซื้อบัญชีเพิ่มไม่ได้ สมัคร Pro ขึ้นไปก่อน'
+    ),
+    // Starter cannot buy extra accounts since 2026-12-09.
+    ('PLAN_LIMIT', 'แพ็กเกจ Starter ซื้อบัญชีเพิ่มไม่ได้ อัปเกรดเป็น Pro ขึ้นไปก่อน'),
     ('AT_MAXIMUM', 'ครบสูงสุด 10 บัญชีแล้ว'),
   ]) {
     testWidgets('$reason explains why nothing is on sale', (tester) async {

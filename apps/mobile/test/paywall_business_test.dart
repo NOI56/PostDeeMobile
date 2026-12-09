@@ -18,16 +18,20 @@ import 'package:postdee_mobile/features/billing/store_subscription_service.dart'
 const _owner = 'business-paywall-owner';
 const _businessSku = 'postdee_business_monthly';
 
+// Business has 700 post credits a month since 2026-12-09 (unlimited
+// before), so the server no longer sends unlimitedPosts for it.
 SubscriptionStatusResult _status(String plan,
-        {bool available = true, String? purchasedPlan}) =>
+        {bool available = true,
+        String? purchasedPlan,
+        Map<String, int>? extraSetsByPlan}) =>
     SubscriptionStatusResult(
         userId: _owner,
         plan: plan,
         status: 'ACTIVE',
         purchasedPlan: purchasedPlan,
         businessPlanAvailable: available,
-        monthlyPostLimit: plan == 'BUSINESS' ? null : 3,
-        unlimitedPosts: plan == 'BUSINESS',
+        monthlyPostLimit: plan == 'BUSINESS' ? 700 : 3,
+        extraAccountSetsByPlan: extraSetsByPlan,
         maxProfileLinks: plan == 'BUSINESS' ? 50 : 2,
         canSchedule: plan != 'BASIC',
         canUseAiCaptions: plan != 'BASIC',
@@ -159,6 +163,7 @@ class _Fixture {
   String plan = 'BASIC';
   String? purchasedPlan;
   bool available = true;
+  Map<String, int>? extraSetsByPlan;
   int reads = 0;
   final callbacks = <String>[];
   Widget app({String language = 'en', bool dark = false, double scale = 1}) {
@@ -186,7 +191,9 @@ class _Fixture {
             loadSubscription: () async {
               reads++;
               return _status(plan,
-                  available: available, purchasedPlan: purchasedPlan);
+                  available: available,
+                  purchasedPlan: purchasedPlan,
+                  extraSetsByPlan: extraSetsByPlan);
             }));
   }
 
@@ -212,6 +219,84 @@ Future<void> _reveal(WidgetTester tester, Finder target,
 void main() {
   final previewDirectory = Platform.environment['POSTDEE_BUSINESS_PREVIEW_DIR'];
   tearDown(() => AppTheme.applyThemeMode(ThemeMode.light));
+
+  // Extra accounts per plan (owner, 2026-12-09): Starter cannot buy, Pro
+  // can buy 1 and Business 5. The cards name them only when the server
+  // sends `extraAccountSetsByPlan`, with the server's numbers.
+  for (final (language, cannot, one, five) in [
+    ('th', 'ซื้อบัญชีเพิ่มไม่ได้', 'ซื้อบัญชีเพิ่มได้ 1 บัญชี',
+        'ซื้อบัญชีเพิ่มได้ 5 บัญชี'),
+    ('en', 'Cannot buy more accounts', 'Buy up to 1 more account',
+        'Buy up to 5 more accounts'),
+  ]) {
+    testWidgets('plan cards name the extra accounts each plan can buy ($language)',
+        (tester) async {
+      final fixture = _Fixture()
+        ..extraSetsByPlan = const {
+          'BASIC': 0,
+          'STARTER': 0,
+          'PRO': 1,
+          'BUSINESS': 5,
+        };
+      addTearDown(fixture.dispose);
+      await tester.pumpWidget(fixture.app(language: language));
+      await tester.pumpAndSettle();
+      // Starter: one greyed "cannot buy" line; Basic gets none.
+      await _reveal(tester, find.text(cannot));
+      expect(find.text(cannot), findsOneWidget);
+      final starterRow =
+          find.ancestor(of: find.text(cannot), matching: find.byType(Row)).first;
+      expect(find.descendant(of: starterRow, matching: find.byIcon(Icons.remove)),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: starterRow, matching: find.byIcon(Icons.check_circle)),
+          findsNothing);
+      await _reveal(tester, find.text(one));
+      expect(find.text(one), findsOneWidget);
+      await _reveal(tester, find.text(five));
+      expect(find.text(five), findsOneWidget);
+      final businessRow =
+          find.ancestor(of: find.text(five), matching: find.byType(Row)).first;
+      expect(
+          find.descendant(
+              of: businessRow, matching: find.byIcon(Icons.check_circle)),
+          findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('plan cards use the server numbers for extra accounts',
+      (tester) async {
+    final fixture = _Fixture()
+      ..extraSetsByPlan = const {'STARTER': 2, 'PRO': 3, 'BUSINESS': 7};
+    addTearDown(fixture.dispose);
+    await tester.pumpWidget(fixture.app());
+    await tester.pumpAndSettle();
+    for (final line in [
+      'Buy up to 2 more accounts',
+      'Buy up to 3 more accounts',
+      'Buy up to 7 more accounts',
+    ]) {
+      await _reveal(tester, find.text(line));
+      expect(find.text(line), findsOneWidget);
+    }
+    expect(find.text('Cannot buy more accounts'), findsNothing);
+    expect(find.text('Buy up to 1 more account'), findsNothing);
+  });
+
+  testWidgets('without the server field the cards name no extra accounts',
+      (tester) async {
+    final fixture = _Fixture();
+    addTearDown(fixture.dispose);
+    await tester.pumpWidget(fixture.app());
+    await tester.pumpAndSettle();
+    await _reveal(tester, find.text('Business'));
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -4000));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('more account'), findsNothing);
+    expect(find.text('Cannot buy more accounts'), findsNothing);
+  });
   for (final language in ['th', 'en']) {
     testWidgets('Business cancellation is quiet ($language)', (tester) async {
       final fixture = _Fixture();
@@ -295,7 +380,8 @@ void main() {
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
     await _reveal(tester, find.text('Business'));
-    expect(find.text('Unlimited posts'), findsOneWidget);
+    expect(find.text('700 post credits/month'), findsOneWidget);
+    expect(find.text('Unlimited posts'), findsNothing);
     expect(find.text('Each social account can post up to 15 times a day'),
         findsOneWidget);
     expect(find.text('400 multi-channel post units/month'), findsNothing);
@@ -524,14 +610,14 @@ void main() {
         for (final label in language == 'th'
             ? [
                 'Business',
-                'โพสต์ไม่จำกัด',
+                'โพสต์ 700 เครดิต/เดือน',
                 'บัญชีโซเชียลแต่ละบัญชีโพสต์ได้วันละไม่เกิน 15 โพสต์',
                 'ลิงก์ร้าน: ใส่ได้ 50 ลิงก์',
                 'AI แคปชั่น 220 เครดิต/เดือน'
               ]
             : [
                 'Business',
-                'Unlimited posts',
+                '700 post credits/month',
                 'Each social account can post up to 15 times a day',
                 'Store link: up to 50 links',
                 'AI captions: 220 credits/month'

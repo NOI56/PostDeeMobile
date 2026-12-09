@@ -831,7 +831,7 @@ describe('createPrismaPostRepository', () => {
     expect(transactionPost.create).not.toHaveBeenCalled();
   });
 
-  it('creates an unlimited (Business) post without counting monthly units or taking an add-on unit', async () => {
+  it('creates an unlimited (null limit) post without counting monthly units or taking an add-on unit', async () => {
     const createdPost = { id: 'post-unlimited', userId: 'seller-business', caption: 'Unlimited', videoS3Key: 'uploads/b.mp4',
       selectedPlatforms: ['TIKTOK'] as const, scheduledAt: null, status: 'QUEUED' as const, publishedAt: null,
       createdAt: new Date('2026-06-15T10:00:00.000Z') };

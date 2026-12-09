@@ -36,6 +36,7 @@ class SubscriptionStatusResult {
     this.socialAccountSetsBought,
     this.socialAccountSetsMax,
     this.extraAccountSetsAvailable = false,
+    this.extraAccountSetsByPlan,
     this.unlimitedPosts = false,
     this.platformDailyPostLimits,
     this.platformDailyDraftLimits,
@@ -109,10 +110,18 @@ class SubscriptionStatusResult {
   /// API while extra sets are switched off, mean false.
   final bool extraAccountSetsAvailable;
 
-  /// True when the plan has no monthly post limit (Business since
-  /// 2026-11-24). [monthlyPostLimit], [baseMonthlyPostLimit],
-  /// [remainingPostsThisMonth] and [availablePostUnits] are null then, and
-  /// the app never blocks on the monthly quota. Older APIs mean false.
+  /// The most extra account sets each plan code may buy and use
+  /// (`extraAccountSetsByPlan`, 2026-12-09+: Basic 0, Starter 0, Pro 1,
+  /// Business 5), sent only while extra account sets are on. Null otherwise
+  /// and from older APIs; malformed entries are dropped.
+  final Map<String, int>? extraAccountSetsByPlan;
+
+  /// True when the plan has no monthly post limit (Business from 2026-11-24
+  /// until 2026-12-09, when it became 700 post credits a month; servers
+  /// since then send false for every plan). [monthlyPostLimit],
+  /// [baseMonthlyPostLimit], [remainingPostsThisMonth] and
+  /// [availablePostUnits] are null then, and the app never blocks on the
+  /// monthly quota. Older APIs mean false.
   final bool unlimitedPosts;
 
   /// Posts each connected account may publish in any rolling 24 hours, by
@@ -213,6 +222,8 @@ class SubscriptionStatusResult {
         socialAccountSetsMax:
             readSocialAccountSetCount(json['socialAccountSetsMax']),
         extraAccountSetsAvailable: json['extraAccountSetsAvailable'] == true,
+        extraAccountSetsByPlan:
+            _readExtraAccountSetsPerPlan(json['extraAccountSetsByPlan']),
         unlimitedPosts: json['unlimitedPosts'] == true,
         platformDailyPostLimits:
             _readPlatformDailyLimits(json['platformDailyPostLimits']),
@@ -253,6 +264,18 @@ class SubscriptionStatusResult {
     return result.isEmpty ? null : Map.unmodifiable(result);
   }
 
+  /// Extra sets each plan may buy (0 to 9); like [_readAccountSetsPerPlan]
+  /// but 0 is a real answer ("cannot buy").
+  static Map<String, int>? _readExtraAccountSetsPerPlan(Object? value) {
+    if (value is! Map) return null;
+    final result = <String, int>{};
+    for (final plan in const ['BASIC', 'STARTER', 'PRO', 'BUSINESS']) {
+      final limit = readExtraAccountSetCount(value[plan]);
+      if (limit != null) result[plan] = limit;
+    }
+    return result.isEmpty ? null : Map.unmodifiable(result);
+  }
+
   static Map<String, int>? _readAccountSetsPerPlan(Object? value) {
     if (value is! Map) return null;
     final result = <String, int>{};
@@ -284,6 +307,11 @@ enum ExtraAccountSetsIneligibleReason {
 
   /// A trial alone (no bought plan) cannot buy extra sets.
   trialOnly,
+
+  /// The member's plan, or the plan they bought under a trial, cannot buy
+  /// extra sets at all (`PLAN_LIMIT`, 2026-12-09+: Starter). Pro and above
+  /// can. Older APIs never send it.
+  planLimit,
 
   /// An owner paused new extra set sales for now (`SALES_CLOSED`).
   salesClosed,
@@ -503,6 +531,7 @@ class ExtraAccountSetsStatus {
               'DISABLED' => ExtraAccountSetsIneligibleReason.disabled,
               'BASIC_PLAN' => ExtraAccountSetsIneligibleReason.basicPlan,
               'TRIAL_ONLY' => ExtraAccountSetsIneligibleReason.trialOnly,
+              'PLAN_LIMIT' => ExtraAccountSetsIneligibleReason.planLimit,
               'SALES_CLOSED' => ExtraAccountSetsIneligibleReason.salesClosed,
               'AT_MAXIMUM' => ExtraAccountSetsIneligibleReason.atMaximum,
               _ when !enabled => ExtraAccountSetsIneligibleReason.disabled,

@@ -14,6 +14,26 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Business 700 posts a month and extra account sets per plan (2026-12-09, owner decision, local candidate)
+
+The owner set Business to 700 post credits a month (it was unlimited since
+2026-11-24, 400 before) and capped buying extra account sets per plan: Pro 1
+more set (2 in total), Business up to 5 more (6 in total), Starter and Basic
+none (every paid plan could buy up to 9 before). AI captions stay 220 a month
+for Business, the daily per-platform limit stays for every plan, leftover
+add-on credits are usable by Business too, and add-on packs stay retired. Sets
+bought above the new cap stay connected but locked; the store keeps charging
+until the member lowers or cancels the purchase. Products
+`postdee_extra_sets_6_monthly` ... `postdee_extra_sets_9_monthly` are no longer
+offered, are never repurposed and must not be deleted. The API adds the
+`PLAN_LIMIT` reason and the `extraAccountSetsByPlan` / `maxBoughtSetsByPlan`
+fields; the Terms of Service move to version 1.2 (effective 2026-12-09) in
+Thai and English.
+
+- No database migration and no new environment variable. Production needs an
+  owner-approved API deploy; installed app builds already read the server's
+  numbers for quotas, and a new app build is needed to show the new plan lines.
+
 ## Free plan welcome credits (2026-12-07, owner decision, local candidate)
 
 The owner replaced the free plan's 3 post units a month with a one-time free

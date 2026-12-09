@@ -530,10 +530,37 @@ void main() {
     });
   }
 
+  // Business has a monthly limit again (2026-12-09), so it shows leftover
+  // credits like Pro; only a plan without a monthly limit (an older
+  // server's unlimited Business) has no use for them.
+  testWidgets('Business with a monthly limit shows leftover credits',
+      (tester) async {
+    final fixture = _Fixture()..subscription = _subscription('BUSINESS');
+    fixture.addons.postCredits = 30;
+    fixture.addons.aiCredits = 0;
+    addTearDown(fixture.dispose);
+    await tester.pumpWidget(fixture.app());
+    await tester.pumpAndSettle();
+    await _reveal(tester, _key('paywall-addon-balance'));
+    expect(find.text('Purchased credits left: 30 post · 0 AI'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final plan in ['PRO', 'BUSINESS']) {
-    testWidgets('no leftover credits line without a balance or on Business ($plan)',
+    testWidgets(
+        'no leftover credits line without a balance or without a monthly limit ($plan)',
         (tester) async {
-      final fixture = _Fixture()..subscription = _subscription(plan);
+      final fixture = _Fixture()
+        ..subscription = plan == 'BUSINESS'
+            ? const SubscriptionStatusResult(
+                userId: _owner,
+                plan: 'BUSINESS',
+                status: 'ACTIVE',
+                unlimitedPosts: true,
+                canSchedule: true,
+                canUseAiCaptions: true,
+                canUseAnalytics: false)
+            : _subscription(plan);
       fixture.addons.postCredits = plan == 'BUSINESS' ? 30 : 0;
       fixture.addons.aiCredits = 0;
       addTearDown(fixture.dispose);

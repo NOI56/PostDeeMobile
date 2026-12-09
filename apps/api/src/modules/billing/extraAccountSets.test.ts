@@ -29,6 +29,8 @@ const extraSets = (boughtSets: number, overrides: Partial<RevenueCatSubscription
 const pro: RevenueCatActiveEntitlement = {
   id: 'pro', productId: 'postdee_pro_monthly', isSandbox: true, store: 'TEST_STORE', expiresAt: iso(t0 + 30 * day)
 };
+const business: RevenueCatActiveEntitlement = { ...pro, id: 'business', productId: 'postdee_business_monthly' };
+const starter: RevenueCatActiveEntitlement = { ...pro, id: 'starter', productId: 'postdee_starter_monthly' };
 
 const createFixture = (overrides: Record<string, string> = {}) => {
   let observedAtMs = t0 + 1_000;
@@ -54,11 +56,14 @@ const createFixture = (overrides: Record<string, string> = {}) => {
     } });
   };
   const signIn = (userId: string) => request(app).get('/billing/subscription').set('x-postdee-user-id', userId).expect(200);
-  const buyPro = async (userId: string) => {
-    entitlements.set(userId, [pro]);
-    await webhook({ type: 'INITIAL_PURCHASE', app_user_id: userId, entitlement_ids: ['pro'], product_id: 'postdee_pro_monthly',
-      expiration_at_ms: t0 + 30 * day }).expect(200);
+  const buyPlan = async (userId: string, entitlement: RevenueCatActiveEntitlement) => {
+    entitlements.set(userId, [entitlement]);
+    await webhook({ type: 'INITIAL_PURCHASE', app_user_id: userId, entitlement_ids: [entitlement.id],
+      product_id: entitlement.productId, expiration_at_ms: t0 + 30 * day }).expect(200);
   };
+  const buyPro = (userId: string) => buyPlan(userId, pro);
+  const buyBusiness = (userId: string) => buyPlan(userId, business);
+  const buyStarter = (userId: string) => buyPlan(userId, starter);
   const buyExtraSets = (userId: string, boughtSets: number, overrides: Partial<RevenueCatSubscriptionRecord> = {}) => {
     subscriptions.set(userId, [extraSets(boughtSets, overrides)]);
     observedAtMs += 1_000;
@@ -66,7 +71,8 @@ const createFixture = (overrides: Record<string, string> = {}) => {
       product_id: `postdee_extra_sets_${boughtSets}_monthly` });
   };
   return {
-    app, loadSubscriber, subscriptions, entitlements, extraAccountSetStore, checkOwner, webhook, signIn, buyPro, buyExtraSets,
+    app, loadSubscriber, subscriptions, entitlements, extraAccountSetStore, checkOwner, webhook, signIn, buyPro, buyBusiness,
+    buyStarter, buyExtraSets,
     advance: (ms: number) => { observedAtMs += ms; },
     get observedAtMs() { return observedAtMs; }
   };
@@ -187,43 +193,94 @@ describe('paid extra account sets: member routes', () => {
     await fixture.signIn('seller');
     const basic = (await request(fixture.app).get('/billing/extra-account-sets').set('x-postdee-user-id', 'seller').expect(200)).body;
     expect(basic).toMatchObject({ enabled: true, eligible: false, ineligibleReason: 'BASIC_PLAN', products: [], subscription: null,
-      includedSets: 1, accountSetLimit: 1, maxSets: 10, entitlementId: 'extra_account_sets' });
+      includedSets: 1, accountSetLimit: 1, maxSets: 1, maxBoughtSets: 0, entitlementId: 'extra_account_sets',
+      maxBoughtSetsByPlan: { BASIC: 0, STARTER: 0, PRO: 1, BUSINESS: 5 } });
     expect(basic.productIds).toHaveLength(9);
 
-    await fixture.buyPro('seller');
+    await fixture.buyBusiness('seller');
     await fixture.buyExtraSets('seller', 2).expect(200);
     const body = (await request(fixture.app).get('/billing/extra-account-sets').set('x-postdee-user-id', 'seller').expect(200)).body;
-    // Every plan includes one set (2026-11-24), so a member buys up to 9.
+    // Every plan includes one set (2026-11-24); Business buys up to 5 (2026-12-09).
     expect(body).toMatchObject({ enabled: true, eligible: true, ineligibleReason: null, includedSets: 1, boughtSets: 2, paidSets: 2,
-      accountSetLimit: 3, maxBoughtSets: 9,
+      accountSetLimit: 3, maxSets: 6, maxBoughtSets: 5,
       subscription: { productId: 'postdee_extra_sets_2_monthly', boughtSets: 2, status: 'ACTIVE', willRenew: true, store: 'TEST_STORE' } });
-    expect(body.products).toHaveLength(9);
+    expect(body.products.map((product: { boughtSets: number }) => product.boughtSets)).toEqual([1, 2, 3, 4, 5]);
     expect(body.products[1]).toEqual({ productId: 'postdee_extra_sets_2_monthly', boughtSets: 2, totalSets: 3, current: true });
     expect(JSON.stringify(body)).not.toMatch(/price|thb/i);
 
     const subscription = (await fixture.signIn('seller')).body.subscription;
-    expect(subscription).toMatchObject({ plan: 'PRO', socialAccountSets: 3, socialAccountSetsIncluded: 1, socialAccountSetsBought: 2,
-      socialAccountSetsMax: 10, extraAccountSetsAvailable: true, socialAccountSetsByPlan: { BASIC: 1, STARTER: 1, PRO: 1, BUSINESS: 1 } });
+    expect(subscription).toMatchObject({ plan: 'BUSINESS', socialAccountSets: 3, socialAccountSetsIncluded: 1,
+      socialAccountSetsBought: 2, socialAccountSetsMax: 10, extraAccountSetsAvailable: true,
+      socialAccountSetsByPlan: { BASIC: 1, STARTER: 1, PRO: 1, BUSINESS: 1 },
+      extraAccountSetsByPlan: { BASIC: 0, STARTER: 0, PRO: 1, BUSINESS: 5 } });
     const connections = (await request(fixture.app).get('/social-connections').set('x-postdee-user-id', 'seller').expect(200)).body;
     expect(connections).toMatchObject({ accountSetLimit: 3, accountSetMax: 10, accountSetIncluded: 1, accountSetBought: 2,
       extraSetsPurchasable: true });
     expect(connections.accountSets.map((set: { setNumber: number }) => set.setNumber)).toEqual([1, 2, 3]);
   });
 
-  it('stops offering at the maximum', async () => {
+  it('stops offering at the plan maximum: Business 5 extra sets', async () => {
+    const fixture = createFixture();
+    await fixture.signIn('seller');
+    await fixture.buyBusiness('seller');
+    await fixture.buyExtraSets('seller', 5).expect(200);
+    const body = (await request(fixture.app).get('/billing/extra-account-sets').set('x-postdee-user-id', 'seller').expect(200)).body;
+    expect(body).toMatchObject({ eligible: false, ineligibleReason: 'AT_MAXIMUM', boughtSets: 5, paidSets: 5, accountSetLimit: 6,
+      maxSets: 6, products: [] });
+  });
+
+  it('lets Pro buy one extra set and offers only that quantity', async () => {
     const fixture = createFixture();
     await fixture.signIn('seller');
     await fixture.buyPro('seller');
-    await fixture.buyExtraSets('seller', 9).expect(200);
-    const body = (await request(fixture.app).get('/billing/extra-account-sets').set('x-postdee-user-id', 'seller').expect(200)).body;
-    expect(body).toMatchObject({ eligible: false, ineligibleReason: 'AT_MAXIMUM', boughtSets: 9, paidSets: 9, accountSetLimit: 10,
+    const before = (await request(fixture.app).get('/billing/extra-account-sets').set('x-postdee-user-id', 'seller').expect(200)).body;
+    expect(before).toMatchObject({ eligible: true, ineligibleReason: null, maxSets: 2, maxBoughtSets: 1 });
+    expect(before.products).toEqual([{ productId: 'postdee_extra_sets_1_monthly', boughtSets: 1, totalSets: 2, current: false }]);
+
+    await fixture.buyExtraSets('seller', 1).expect(200);
+    const after = (await request(fixture.app).get('/billing/extra-account-sets').set('x-postdee-user-id', 'seller').expect(200)).body;
+    expect(after).toMatchObject({ eligible: false, ineligibleReason: 'AT_MAXIMUM', boughtSets: 1, paidSets: 1, accountSetLimit: 2,
       products: [] });
+    const connections = (await request(fixture.app).get('/social-connections').set('x-postdee-user-id', 'seller').expect(200)).body;
+    expect(connections).toMatchObject({ accountSetLimit: 2, accountSetMax: 10, accountSetBought: 1, extraSetsPurchasable: false });
+  });
+
+  it('counts only the plan maximum of sets bought before the 2026-12-09 caps', async () => {
+    const fixture = createFixture();
+    await fixture.signIn('pro-seller');
+    await fixture.buyPro('pro-seller');
+    await fixture.buyExtraSets('pro-seller', 3).expect(200);
+    expect((await request(fixture.app).get('/billing/extra-account-sets').set('x-postdee-user-id', 'pro-seller').expect(200)).body)
+      .toMatchObject({ eligible: false, ineligibleReason: 'AT_MAXIMUM', boughtSets: 1, paidSets: 3, accountSetLimit: 2, maxSets: 2,
+        products: [] });
+    expect((await fixture.signIn('pro-seller')).body.subscription).toMatchObject({ socialAccountSets: 2, socialAccountSetsBought: 1 });
+
+    await fixture.signIn('business-seller');
+    await fixture.buyBusiness('business-seller');
+    await fixture.buyExtraSets('business-seller', 9).expect(200);
+    expect((await request(fixture.app).get('/billing/extra-account-sets').set('x-postdee-user-id', 'business-seller').expect(200))
+      .body).toMatchObject({ ineligibleReason: 'AT_MAXIMUM', boughtSets: 5, paidSets: 9, accountSetLimit: 6 });
+  });
+
+  it('never sells extra sets to Starter and does not count ones it still pays for', async () => {
+    const fixture = createFixture();
+    await fixture.signIn('seller');
+    await fixture.buyStarter('seller');
+    expect((await request(fixture.app).get('/billing/extra-account-sets').set('x-postdee-user-id', 'seller').expect(200)).body)
+      .toMatchObject({ eligible: false, ineligibleReason: 'PLAN_LIMIT', maxSets: 1, maxBoughtSets: 0, products: [] });
+    await fixture.buyExtraSets('seller', 2).expect(200);
+    expect((await request(fixture.app).get('/billing/extra-account-sets').set('x-postdee-user-id', 'seller').expect(200)).body)
+      .toMatchObject({ ineligibleReason: 'PLAN_LIMIT', boughtSets: 0, paidSets: 2, accountSetLimit: 1 });
+    expect((await fixture.signIn('seller')).body.subscription).toMatchObject({ plan: 'STARTER', socialAccountSets: 1,
+      socialAccountSetsBought: 0, extraAccountSetsAvailable: false });
+    const connections = (await request(fixture.app).get('/social-connections').set('x-postdee-user-id', 'seller').expect(200)).body;
+    expect(connections).toMatchObject({ accountSetLimit: 1, accountSetBought: 0, extraSetsPurchasable: false });
   });
 
   it('refreshes from RevenueCat on request', async () => {
     const fixture = createFixture();
     await fixture.signIn('seller');
-    await fixture.buyPro('seller');
+    await fixture.buyBusiness('seller');
     fixture.subscriptions.set('seller', [extraSets(3)]);
     const refreshed = await request(fixture.app).post('/billing/extra-account-sets/refresh').set('x-postdee-user-id', 'seller')
       .send({}).expect(200);
@@ -277,7 +334,8 @@ describe('paid extra account sets while the switch is off', () => {
 
     const subscription = (await off.signIn('seller')).body.subscription;
     expect(subscription.socialAccountSets).toBe(1);
-    for (const field of ['socialAccountSetsIncluded', 'socialAccountSetsBought', 'socialAccountSetsMax', 'extraAccountSetsAvailable']) {
+    for (const field of ['socialAccountSetsIncluded', 'socialAccountSetsBought', 'socialAccountSetsMax', 'extraAccountSetsAvailable',
+      'extraAccountSetsByPlan']) {
       expect(subscription).not.toHaveProperty(field);
     }
     const connections = (await request(off.app).get('/social-connections').set('x-postdee-user-id', 'seller').expect(200)).body;
@@ -288,7 +346,8 @@ describe('paid extra account sets while the switch is off', () => {
     // Key order of the subscription answer is unchanged: only the extra keys differ.
     const onKeys = Object.keys((await on.signIn('seller')).body.subscription);
     expect(Object.keys(subscription)).toEqual(onKeys.filter((key) =>
-      !['socialAccountSetsIncluded', 'socialAccountSetsBought', 'socialAccountSetsMax', 'extraAccountSetsAvailable'].includes(key)));
+      !['socialAccountSetsIncluded', 'socialAccountSetsBought', 'socialAccountSetsMax', 'extraAccountSetsAvailable',
+        'extraAccountSetsByPlan'].includes(key)));
 
     const resync = await request(off.app).post('/billing/revenuecat/resync').set('x-postdee-user-id', 'seller').send({}).expect(200);
     expect(resync.body).not.toHaveProperty('extraAccountSets');

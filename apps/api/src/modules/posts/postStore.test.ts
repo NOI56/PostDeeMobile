@@ -371,7 +371,7 @@ describe('createPostStore', () => {
     expect(readyPost?.scheduledAt).toBeUndefined();
   });
 
-  it('never refuses or takes an add-on unit for an unlimited (Business) post, and still counts it', async () => {
+  it('never refuses or takes an add-on unit for an unlimited (null limit) post, and still counts it', async () => {
     const store = createPostStore({ monthlyAddonStore: { readCredits: async () => ({ postUnits: 100, aiCaptions: 50 }) } });
     const now = '2026-06-15T10:00:00.000Z';
     for (let index = 0; index < 3; index += 1) {

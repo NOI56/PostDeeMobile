@@ -16,9 +16,10 @@ import {
 } from './socialConnectionStore.js';
 
 // Paid extra account sets (2026-11-23): the set limit is the plan's one set
-// (every plan since 2026-11-24) plus counted bought sets, up to 10. With the
-// switch off nothing is bought.
-const createFixture = ({ extraSetsEnabled = true, bought = 2, plan = 'PRO' as const }:
+// (every plan since 2026-11-24) plus counted bought sets, up to the plan's cap
+// (Business 5, Pro 1, Starter 0 since 2026-12-09); set numbers stay 1..10.
+// With the switch off nothing is bought.
+const createFixture = ({ extraSetsEnabled = true, bought = 2, plan = 'BUSINESS' as const }:
   { extraSetsEnabled?: boolean; bought?: number; plan?: 'BASIC' | 'STARTER' | 'PRO' | 'BUSINESS' } = {}) => {
   let clock = Date.parse('2026-11-24T01:00:00.000Z');
   const store = createInMemorySocialConnectionStore({ now: () => new Date((clock += 60_000)).toISOString() });

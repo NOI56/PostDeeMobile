@@ -182,10 +182,10 @@ const catalogGapUiTranslations = <String, (String, String)>{
     'Mua thêm tài khoản để kết nối thêm TikTok, YouTube, Instagram, Facebook và Threads.',
     'Bumili ng isa pang account para makapagkonekta ng isa pang TikTok, YouTube, Instagram, Facebook at Threads.'
   ),
-  'More accounts can be bought on a paid plan. Each account connects TikTok, YouTube, Instagram, Facebook and Threads.':
+  'More accounts can be bought on Pro or higher. Each account connects TikTok, YouTube, Instagram, Facebook and Threads.':
       (
-    'Có thể mua thêm tài khoản khi dùng gói trả phí. Mỗi tài khoản kết nối TikTok, YouTube, Instagram, Facebook và Threads.',
-    'Puwedeng bumili ng dagdag na account sa bayad na plan. Bawat account ay nakakapagkonekta ng TikTok, YouTube, Instagram, Facebook at Threads.'
+    'Có thể mua thêm tài khoản khi dùng gói Pro trở lên. Mỗi tài khoản kết nối TikTok, YouTube, Instagram, Facebook và Threads.',
+    'Puwedeng bumili ng dagdag na account sa Pro pataas. Bawat account ay nakakapagkonekta ng TikTok, YouTube, Instagram, Facebook at Threads.'
   ),
   'Copy post ID':
       (
@@ -525,8 +525,8 @@ const catalogGapJapaneseTranslations = <String, String>{
       '各アカウントにTikTok、YouTube、Instagram、Facebook、Threadsのチャンネルを1つずつ連携できます。',
   'Buy another account to connect another TikTok, YouTube, Instagram, Facebook and Threads.':
       'アカウントを追加購入すると、別のTikTok、YouTube、Instagram、Facebook、Threadsを連携できます。',
-  'More accounts can be bought on a paid plan. Each account connects TikTok, YouTube, Instagram, Facebook and Threads.':
-      '有料プランではアカウントを追加購入できます。各アカウントでTikTok、YouTube、Instagram、Facebook、Threadsを連携できます。',
+  'More accounts can be bought on Pro or higher. Each account connects TikTok, YouTube, Instagram, Facebook and Threads.':
+      'Pro以上のプランではアカウントを追加購入できます。各アカウントでTikTok、YouTube、Instagram、Facebook、Threadsを連携できます。',
   'Copy post ID':
       '投稿IDをコピー',
   'Could not copy the post ID. Please try again.':
@@ -713,8 +713,8 @@ const catalogGapSpanishTranslations = <String, String>{
       'Cada cuenta incluye un canal de TikTok, uno de YouTube, uno de Instagram, uno de Facebook y uno de Threads.',
   'Buy another account to connect another TikTok, YouTube, Instagram, Facebook and Threads.':
       'Compra otra cuenta para conectar otro TikTok, YouTube, Instagram, Facebook y Threads.',
-  'More accounts can be bought on a paid plan. Each account connects TikTok, YouTube, Instagram, Facebook and Threads.':
-      'Puedes comprar más cuentas con un plan de pago. Cada cuenta conecta TikTok, YouTube, Instagram, Facebook y Threads.',
+  'More accounts can be bought on Pro or higher. Each account connects TikTok, YouTube, Instagram, Facebook and Threads.':
+      'Puedes comprar más cuentas con Pro o superior. Cada cuenta conecta TikTok, YouTube, Instagram, Facebook y Threads.',
   'Copy post ID':
       'Copiar ID de la publicación',
   'Could not copy the post ID. Please try again.':
@@ -899,8 +899,8 @@ const catalogGapPortugueseTranslations = <String, String>{
       'Cada conta tem um canal do TikTok, um do YouTube, um do Instagram, um do Facebook e um do Threads.',
   'Buy another account to connect another TikTok, YouTube, Instagram, Facebook and Threads.':
       'Compre outra conta para conectar outro TikTok, YouTube, Instagram, Facebook e Threads.',
-  'More accounts can be bought on a paid plan. Each account connects TikTok, YouTube, Instagram, Facebook and Threads.':
-      'É possível comprar mais contas em um plano pago. Cada conta conecta TikTok, YouTube, Instagram, Facebook e Threads.',
+  'More accounts can be bought on Pro or higher. Each account connects TikTok, YouTube, Instagram, Facebook and Threads.':
+      'É possível comprar mais contas no Pro ou superior. Cada conta conecta TikTok, YouTube, Instagram, Facebook e Threads.',
   'Copy post ID':
       'Copiar ID do post',
   'Could not copy the post ID. Please try again.':

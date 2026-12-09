@@ -60,9 +60,13 @@ describe('public legal pages', () => {
     expect(thai.text).toContain('<a href="/terms">ข้อกำหนดการใช้บริการ</a>');
     expect(thai.text).toContain('<a href="/privacy/en">Privacy Policy</a>');
 
+    const thaiTerms = await request(app).get('/terms').expect(200);
+    expect(thaiTerms.text).toContain('วันที่มีผล: <strong>9 ธันวาคม 2026</strong>');
+    expect(thaiTerms.text).toContain('เวอร์ชัน: <strong>1.2</strong>');
+
     const english = await request(app).get('/terms/en').expect(200);
-    expect(english.text).toContain('Effective date: <strong>8 December 2026</strong>');
-    expect(english.text).toContain('Version: <strong>1.1</strong>');
+    expect(english.text).toContain('Effective date: <strong>9 December 2026</strong>');
+    expect(english.text).toContain('Version: <strong>1.2</strong>');
     expect(english.text).toContain('Khan Na Yao, Bangkok 10230, Thailand');
     expect(english.text).not.toMatch(/Draft 0\./);
     expect(english.text).toContain('<a href="/privacy/en">Privacy Policy</a>');
@@ -78,6 +82,21 @@ describe('public legal pages', () => {
       expect(page.html, page.path).toContain('https://postdee.link/account-deletion');
       expect(page.html.match(/10230/g)?.length ?? 0, page.path).toBeGreaterThanOrEqual(2);
     }
+  });
+
+  it('terms 1.2: Business has a monthly post limit and extra account sets are capped per plan', async () => {
+    // Owner decision 2026-12-09: Business 700 post credits a month, Pro may buy
+    // 1 more set, Business 5, Starter and Basic none.
+    const app = createApp();
+    const thai = await request(app).get('/terms').expect(200);
+    expect(thai.text).not.toContain('แพ็กเกจที่โพสต์ได้ไม่จำกัด');
+    expect(thai.text).not.toContain('รวมได้สูงสุด 10 ชุด');
+    expect(thai.text).toContain('Business ซื้อเพิ่มได้สูงสุด 5 ชุด');
+
+    const english = await request(app).get('/terms/en').expect(200);
+    expect(english.text).not.toContain('A plan with unlimited posts');
+    expect(english.text).not.toContain('up to 10 sets in total');
+    expect(english.text).toContain('members on the Business plan up to 5 more');
   });
 
   it('names provider categories, not the outside providers PostDee runs on', async () => {

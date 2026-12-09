@@ -14,6 +14,21 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Business monthly post limit and extra account set caps (2026-12-09, local candidate)
+
+- `apps/api/src/modules/subscriptions/subscriptionEntitlements.ts`:
+  `monthlyPostUnitLimits.BUSINESS` is 700 (owner decision 2026-12-09; it was
+  `null`, unlimited, since 2026-11-24) and the new
+  `maxExtraAccountSetsByPlan` (Pro 1, Business 5, Starter and Basic 0) with
+  `readMaxExtraAccountSets`.
+- `subscriptions/socialAccountSetLimit.ts` caps counted bought sets by the
+  plan's cap as well as by 10 sets in total; `billing/extraAccountSetRoutes.ts`
+  adds `readExtraAccountSetBuyingCap` (lower of the effective and purchased
+  plans' caps) and the `PLAN_LIMIT` reason.
+- No database migration and no new environment variable. Production needs an
+  owner-approved API deploy; installed app builds already read the server's
+  numbers for quotas, and a new app build is needed to show the new plan lines.
+
 ## Capacity alert push mode (2026-12-07, local candidate)
 
 - `apps/api/src/modules/capacity/capacityAlertPush.ts`: the owner's choice of

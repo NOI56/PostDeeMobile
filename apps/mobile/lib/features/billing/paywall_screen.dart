@@ -990,6 +990,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
           if (_subscription?.postStats.enabled == true)
             const _PlanFeature('สถิติโพสต์: ยอดวิว ไลก์ คอมเมนต์ และแชร์'),
           const _PlanFeature('ธีมลิงก์ร้าน: 3D การ์ตูน และพรีเมียม'),
+          if (_extraAccountsFeature('STARTER') case final feature?) feature,
         ],
       ),
       paid(
@@ -1003,6 +1004,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
           const _PlanFeature('รวมฟีเจอร์ใน Starter'),
           const _PlanFeature('ตั้งเวลาล่วงหน้า 30 วัน'),
           const _PlanFeature('AI แคปชั่น 120 เครดิต/เดือน'),
+          if (_extraAccountsFeature('PRO') case final feature?) feature,
         ],
       ),
       if (_showsBusinessPlan)
@@ -1010,18 +1012,40 @@ class _PaywallScreenState extends State<PaywallScreen> {
           'business',
           'Business',
           _service.businessProductId,
-          // Business has no monthly post limit (2026-11-24); every plan still
-          // caps posts at 15 per connected account per platform per day.
+          // Business has 700 post credits a month (2026-12-09; unlimited from
+          // 2026-11-24). Every plan also caps posts at 15 per connected
+          // account per platform per day.
           footnote: 'บัญชีโซเชียลแต่ละบัญชีโพสต์ได้วันละไม่เกิน 15 โพสต์',
           features: [
-            const _PlanFeature('โพสต์ไม่จำกัด'),
+            const _PlanFeature('โพสต์ 700 เครดิต/เดือน'),
             const _PlanFeature('ลิงก์ร้าน: ใส่ได้ 50 ลิงก์'),
             const _PlanFeature('รวมฟีเจอร์ใน Pro'),
             const _PlanFeature('ตั้งเวลาล่วงหน้า 30 วัน'),
             const _PlanFeature('AI แคปชั่น 220 เครดิต/เดือน'),
+            if (_extraAccountsFeature('BUSINESS') case final feature?) feature,
           ],
         ),
     ];
+  }
+
+  /// How many more accounts [plan] can buy, from the server's
+  /// `extraAccountSetsByPlan` (2026-12-09+): "buy up to N" for a plan that
+  /// can, a greyed "cannot buy" line for one that cannot. Null without the
+  /// field (older servers, or extra accounts switched off), so the cards
+  /// stay as before.
+  _PlanFeature? _extraAccountsFeature(String plan) {
+    final most = _subscription?.extraAccountSetsByPlan?[plan];
+    if (most == null) return null;
+    if (most <= 0) {
+      return _PlanFeature(
+          _paywallText(context, 'ซื้อบัญชีเพิ่มไม่ได้', 'Cannot buy more accounts'),
+          included: false);
+    }
+    return _PlanFeature(most == 1
+        ? _paywallText(
+            context, 'ซื้อบัญชีเพิ่มได้ 1 บัญชี', 'Buy up to 1 more account')
+        : _paywallText(context, 'ซื้อบัญชีเพิ่มได้ $most บัญชี',
+            'Buy up to $most more accounts'));
   }
 
   Future<void> _subscribe(_PlanOption plan) async {
@@ -1898,12 +1922,13 @@ class _PaywallScreenState extends State<PaywallScreen> {
     ));
   }
 
-  /// Leftover purchased credits, shown while any remain. Business posts
-  /// never use them, so Business shows none.
+  /// Leftover purchased credits, shown while any remain. Every paid plan,
+  /// Business included since it has a monthly limit again (2026-12-09), can
+  /// spend them; a plan without a monthly limit (an older server's
+  /// unlimited Business) shows none.
   String? _leftoverCreditsLine() {
     final subscription = _subscription;
-    if (subscription == null || subscription.isBusiness ||
-        subscription.unlimitedPosts) {
+    if (subscription == null || subscription.unlimitedPosts) {
       return null;
     }
     final catalog = _addonCatalog;
@@ -2546,7 +2571,7 @@ const _englishPaywallMessages = <String, String>{
   'จะลดแพ็กเกจ ให้เปลี่ยนหรือยกเลิกแพ็กเกจปัจจุบันในร้านค้าแอปก่อน':
       'To move to a lower plan, change or cancel your current subscription in the app store first.',
   'โหลดราคา Business อีกครั้ง': 'Reload Business price',
-  'โพสต์ไม่จำกัด': 'Unlimited posts',
+  'โพสต์ 700 เครดิต/เดือน': '700 post credits/month',
   'บัญชีโซเชียลแต่ละบัญชีโพสต์ได้วันละไม่เกิน 15 โพสต์':
       'Each social account can post up to 15 times a day',
   'ลิงก์ร้าน: ใส่ได้ 50 ลิงก์': 'Store link: up to 50 links',

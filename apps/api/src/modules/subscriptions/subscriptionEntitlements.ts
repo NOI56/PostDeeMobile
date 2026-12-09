@@ -1,18 +1,19 @@
 import type { AuthUser } from '../auth/authTypes.js';
 import type { SubscriptionPlan, SubscriptionStore } from './subscriptionStore.js';
 
-// Post units per calendar month; null means unlimited. Business has
-// unlimited posts (owner decision, 2026-11-24; it had 400 before). Its posts
-// are still counted and still follow the daily per-platform limit
-// (platformDailyPostLimits.ts). Basic has no monthly allowance: its posts and
-// AI captions come only from the one-time welcome grant after phone
-// verification (owner decision 2026-12-07; it had 3 posts a month before).
-// See freeWelcome/freeWelcomeGrant.ts.
+// Post units per calendar month; null would mean unlimited (no plan is
+// unlimited now; the null path stays for the billing answer's shape).
+// Business has 700 a month (owner decision, 2026-12-09; unlimited from
+// 2026-11-24, 400 before that). Every plan also follows the daily
+// per-platform limit (platformDailyPostLimits.ts). Basic has no monthly
+// allowance: its posts and AI captions come only from the one-time welcome
+// grant after phone verification (owner decision 2026-12-07; it had 3 posts a
+// month before). See freeWelcome/freeWelcomeGrant.ts.
 export const monthlyPostUnitLimits: Record<SubscriptionPlan, number | null> = {
   BASIC: 0,
   STARTER: 120,
   PRO: 250,
-  BUSINESS: null
+  BUSINESS: 700
 };
 
 export const hasUnlimitedPosts = (plan: SubscriptionPlan) => monthlyPostUnitLimits[plan] === null;
@@ -41,17 +42,32 @@ export const maxProfileLinksByPlan: Record<SubscriptionPlan, number> = {
 
 // Account sets ("account 1", "account 2", ...), each with up to one account
 // per platform (owner decision, 2026-11-14). Every plan includes exactly one
-// set; more sets are only bought (paid extra account sets, up to 10 in total;
-// owner decision 2026-11-24, before that Pro had 2 and Business 3). Sets a
-// member already holds beyond the limit stay connected but locked. Applies
-// only while SOCIAL_MULTI_ACCOUNT_ENABLED is on; otherwise every plan gets
-// one set.
+// set; more sets are only bought (paid extra account sets, see
+// maxExtraAccountSetsByPlan; owner decision 2026-11-24, before that Pro had 2
+// and Business 3). Sets a member already holds beyond the limit stay
+// connected but locked. Applies only while SOCIAL_MULTI_ACCOUNT_ENABLED is on;
+// otherwise every plan gets one set.
 export const maxSocialAccountSetsByPlan: Record<SubscriptionPlan, number> = {
   BASIC: 1,
   STARTER: 1,
   PRO: 1,
   BUSINESS: 1
 };
+
+// The most bought extra account sets each plan may buy and use (owner
+// decision, 2026-12-09: Pro 1, Business 5, Starter and Basic none; from
+// 2026-11-24 every paid plan could buy up to 9). Bought sets beyond this stay
+// connected but locked, and the store keeps charging for them until the
+// member lowers the purchase there.
+export const maxExtraAccountSetsByPlan: Record<SubscriptionPlan, number> = {
+  BASIC: 0,
+  STARTER: 0,
+  PRO: 1,
+  BUSINESS: 5
+};
+
+export const readMaxExtraAccountSets = (plan: SubscriptionPlan | undefined): number =>
+  plan ? maxExtraAccountSetsByPlan[plan] ?? 0 : 0;
 
 export const readSocialAccountSetLimit = (
   plan: SubscriptionPlan | undefined,

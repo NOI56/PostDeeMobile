@@ -1054,6 +1054,12 @@ const japaneseUiTranslations = <String, String>{
       '毎月{count}投稿クレジット',
   'AI captions: {count} credits/month':
       'AIキャプション：毎月{count}クレジット',
+  'Buy up to {count} more accounts':
+      'アカウントを最大{count}個まで追加購入可能',
+  'Buy up to 1 more account':
+      'アカウントを最大1個まで追加購入可能',
+  'Cannot buy more accounts':
+      'アカウントの追加購入不可',
   'Schedule up to {days} days ahead':
       '最大{days}日先まで予約投稿',
   '1 post credit = 1 post to 1 channel. One video to 3 channels uses 3 credits.':
@@ -1080,8 +1086,8 @@ const japaneseUiTranslations = <String, String>{
       'アカウントを追加購入（月額）',
   'You have all {count} accounts · Manage purchase':
       '{count}アカウントすべて保有中 · 購入を管理',
-  'Subscribe to Starter or higher to buy more accounts':
-      'アカウントを追加購入するには、Starter以上に登録してください',
+  'Subscribe to Pro or higher to buy more accounts':
+      'アカウントを追加購入するには、Pro以上に登録してください',
   'The new number of accounts starts at your next renewal.':
       '新しいアカウント数は次回の更新時から適用されます。',
   'You now have {count} accounts.':
@@ -1120,8 +1126,10 @@ const japaneseUiTranslations = <String, String>{
       '購入した追加アカウントの期間が終了したため、{set}のチャンネルは{date}に連携が解除されます。維持するには再度購入してください。',
   'The app store could not take the payment for your extra accounts. Update your payment method there to keep them.':
       'アプリストアで追加アカウントの支払いができませんでした。維持するには、アプリストアで支払い方法を更新してください。',
-  'You still pay for {count} extra accounts, but the Basic plan cannot use them. Subscribe to Starter or higher to use them, or cancel in the app store.':
-      '{count}個の追加アカウントの料金が引き続き発生していますが、Basicプランでは使用できません。使用するにはStarter以上に登録するか、アプリストアで解約してください。',
+  'You still pay for {count} extra accounts, but the Basic plan cannot use them. Subscribe to Pro or higher to use them, or cancel in the app store.':
+      '{count}個の追加アカウントの料金が引き続き発生していますが、Basicプランでは使用できません。使用するにはPro以上に登録するか、アプリストアで解約してください。',
+  'You still pay for {count} extra accounts, but the Starter plan cannot use them. Upgrade to Pro or higher to use them, or cancel in the app store.':
+      '{count}個の追加アカウントの料金が引き続き発生していますが、Starterプランでは使用できません。使用するにはPro以上にアップグレードするか、アプリストアで解約してください。',
   'You pay for {paid} extra accounts but can use {usable}, because the maximum is {max} accounts. You can lower the number in the app store.':
       '{paid}個の追加アカウントの料金を支払っていますが、上限が{max}アカウントのため、使えるのは{usable}個です。アプリストアで数を減らせます。',
   'Your extra accounts will not renew. They stay available until {date}.':
@@ -1136,10 +1144,12 @@ const japaneseUiTranslations = <String, String>{
       '追加アカウントのサブスクリプションを複数お支払い中です。先にアプリストアで使っていない方を解約してください。',
   'More accounts cannot be bought right now. Please try again later.':
       '現在アカウントを追加購入できません。しばらくしてからもう一度お試しください。',
-  'The Basic plan cannot buy more accounts. Subscribe to Starter or higher first.':
-      'Basicプランではアカウントを追加購入できません。先にStarter以上に登録してください。',
-  'A plan you have not paid for cannot buy more accounts. Subscribe to Starter or higher first.':
-      'お支払いが済んでいないプランではアカウントを追加購入できません。先にStarter以上に登録してください。',
+  'The Basic plan cannot buy more accounts. Subscribe to Pro or higher first.':
+      'Basicプランではアカウントを追加購入できません。先にPro以上に登録してください。',
+  'A plan you have not paid for cannot buy more accounts. Subscribe to Pro or higher first.':
+      'お支払いが済んでいないプランではアカウントを追加購入できません。先にPro以上に登録してください。',
+  'The Starter plan cannot buy more accounts. Upgrade to Pro or higher first.':
+      'Starterプランではアカウントを追加購入できません。先にPro以上にアップグレードしてください。',
   'Each account holds one TikTok, one YouTube, one Instagram and one Facebook channel.':
       '各アカウントにTikTok、YouTube、Instagram、Facebookのチャンネルを1つずつ連携できます。',
   'Loading accounts':

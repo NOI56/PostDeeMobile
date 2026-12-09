@@ -835,8 +835,8 @@ Important rules:
   transitions, but it should not be the main paid package promise.
 - Secret provider keys must stay on the backend, never inside the Flutter app.
 - Business (`BUSINESS`) is a fourth paid plan (399 THB/month or 3,990 THB/year
-  reference): unlimited post units (since 2026-11-24; 400 before, still
-  subject to the daily per-platform limit) and 220 AI
+  reference): 700 post units per month (since 2026-12-09; unlimited from
+  2026-11-24, 400 before; subject to the daily per-platform limit) and 220 AI
   caption credits per month, up to 50 profile links, and Pro's 30-day schedule
   window and caption mode. New Business sales are offered only when
   `subscription.businessPlanAvailable` is true (see
@@ -2200,8 +2200,9 @@ Rules:
   credits").
 - Starter is limited to 120 post units per month.
 - Pro is limited to 250 post units per month.
-- Business has unlimited post units (since 2026-11-24) and, like Pro, may
-  schedule up to 30 days ahead.
+- Business is limited to 700 post units per month (since 2026-12-09;
+  unlimited from 2026-11-24, 400 before) and, like Pro, may schedule up to 30
+  days ahead.
 - Every plan is limited to 15 posts per connected account per platform in any
   rolling 24 hours, and 5 TikTok inbox drafts within those
   (`409 PLATFORM_DAILY_LIMIT_REACHED`; see "Package rules (2026-11-24)").
@@ -2984,10 +2985,16 @@ of the same platform; that still needs a Staging check with real accounts.
 ### Paid extra account sets (`SOCIAL_EXTRA_SETS_ENABLED`, 2026-11-24, local candidate)
 
 Owner decision 2026-11-23 (design:
-`docs/superpowers/plans/2026-11-23-paid-extra-account-sets.md`): a member on a
-paid plan can buy extra account sets as a monthly add-on, up to 10 sets in total
-(the plan's sets plus bought sets). BASIC cannot buy; a trial without a bought
-plan cannot buy (`TRIAL_ONLY`) but a trial plan still counts bought sets.
+`docs/superpowers/plans/2026-11-23-paid-extra-account-sets.md`): a member can
+buy extra account sets as a monthly add-on. Since 2026-12-09 (owner) the most
+bought sets each plan may buy and use is `maxExtraAccountSetsByPlan` in
+`subscriptions/subscriptionEntitlements.ts`: Pro 1 (2 sets in total), Business
+5 (6 in total), Starter and Basic 0 (from 2026-11-24 every paid plan could buy
+up to 9, 10 in total). BASIC cannot buy (`BASIC_PLAN`); a trial without a
+bought plan cannot buy (`TRIAL_ONLY`) but a trial plan still counts bought sets;
+a plan whose cap is 0 cannot buy (`PLAN_LIMIT`, Starter). An admin trial never
+raises what a member may buy: the buying cap is the lower of the effective
+plan's cap and the purchased plan's cap; usable sets follow the effective plan.
 Selling and counting need `SOCIAL_EXTRA_SETS_ENABLED=true` (default `false`)
 together with `SOCIAL_MULTI_ACCOUNT_ENABLED=true`, `BILLING_PROVIDER=revenuecat`
 and `REVENUECAT_REST_API_V1_KEY`. While it is off every answer below is exactly
@@ -2995,7 +3002,9 @@ as before (tests compare the key lists) and nothing new is read.
 
 - **Store products.** One auto-renewing subscription group,
   `postdee_extra_sets_<n>_monthly` for n = 1..9 bought sets (Google Play base
-  plan suffixes such as `:monthly` are matched), entitlement
+  plan suffixes such as `:monthly` are matched; since 2026-12-09 only n = 1..5
+  are offered, and n = 6..9 stay in the catalog for members who already pay
+  for them and are never repurposed), entitlement
   `extra_account_sets` (`REVENUECAT_EXTRA_SETS_ENTITLEMENT_ID`). The catalog
   (`billing/extraAccountSetCatalog.ts`) is append-only; its THB reference prices
   (99, 188, 267, 346, 425, 504, 583, 662, 741) are for docs only and never sent:
@@ -3009,8 +3018,10 @@ as before (tests compare the key lists) and nothing new is read.
 - **Limit.** included = the plan table (multi-account off: 1); paid = the
   stored `boughtSets` while the status is not `EXPIRED` and the access end
   (including grace) is in the future; bought = 0 while the switch is off,
-  without a plan or on BASIC, else min(paid, 10 − included); limit = included +
-  bought; max = 10 with the switch on, else 3. Every limit check uses it:
+  without a plan or on BASIC, else min(paid, the plan's cap, 10 − included)
+  (cap: Pro 1, Business 5, Starter 0, since 2026-12-09); limit = included +
+  bought; max = 10 with the switch on, else 3 (the set numbers that may exist,
+  not what the plan allows). Every limit check uses it:
   connections, connect, TikTok options, publishing readiness, `POST /posts`,
   PostProxy publishing, the schedule guard, the PostPeer publisher (also the
   BullMQ worker) and group cleanup.
@@ -3020,8 +3031,9 @@ as before (tests compare the key lists) and nothing new is read.
   placeholders). A set above the limit is `locked`.
 - **`GET /social-connections`** (and every route answering the same body) adds,
   only while the switch is on: `accountSetIncluded`, `accountSetBought`,
-  `extraSetsPurchasable` (the member can buy more now); `accountSetMax` is 10
-  and `accountSetLimit` counts bought sets. Example:
+  `extraSetsPurchasable` (the member can buy more now; false on Starter since
+  2026-12-09); `accountSetMax` is 10 (the slot ceiling, not plan-based) and
+  `accountSetLimit` counts bought sets. Example:
   `{ "accountSetLimit": 4, "accountSetMax": 10, "accountSetIncluded": 2,
   "accountSetBought": 2, "extraSetsPurchasable": true, "accountSets": [...] }`.
   `cleanupWarnings` may carry `reason: "extra_set_ended"` (rule 4).
@@ -6875,11 +6887,17 @@ These rules replace the older per-plan numbers in this file where they differ
 - **Account sets.** Every plan includes exactly 1 account set (Basic, Starter,
   Pro and Business; it was Pro 2 and Business 3). More sets are bought only
   through the existing monthly products `postdee_extra_sets_1_monthly` ...
-  `postdee_extra_sets_9_monthly` (paid plans only; Basic and trial-only
-  members cannot buy), up to 10 sets in total. Thailand reference prices: the
-  2nd set 99 THB, the 3rd 89 THB, the 4th to 10th 79 THB each, so 1..9 bought
-  sets cost 99/188/267/346/425/504/583/662/741 THB/month; the payable price
-  always comes from the store. `subscription.socialAccountSetsByPlan` stays in
+  `postdee_extra_sets_5_monthly`. Since 2026-12-09 (owner) Pro may buy 1 set
+  (2 in total) and Business up to 5 (6 in total); Starter, Basic and
+  trial-only members cannot buy (before, every paid plan could buy up to 9, 10
+  in total). `postdee_extra_sets_6_monthly` ... `postdee_extra_sets_9_monthly`
+  are no longer offered; they stay in the catalog for anyone still billed and
+  are never repurposed. Bought sets above the plan's cap stay connected but
+  locked, and the store keeps charging until the member lowers or cancels the
+  purchase there. Thailand reference prices: the 2nd set 99 THB, the 3rd 89
+  THB, the 4th to 6th 79 THB each, so 1..5 bought sets cost
+  99/188/267/346/425 THB/month; the payable price always comes from the
+  store. `subscription.socialAccountSetsByPlan` stays in
   `GET /billing/subscription` while multi-account is on (now all 1) for older
   app builds. Members already holding more sets than the new limit keep them
   connected but locked (the existing downgrade behaviour); PostDee deletes
@@ -6888,22 +6906,24 @@ These rules replace the older per-plan numbers in this file where they differ
   `accountSets` in the connections body lists sets 1..limit plus any set that
   still holds an account (locked when over the limit); empty locked placeholder
   sets are no longer listed.
-- **Business posts are unlimited.** Monthly post units: Starter 120, Pro 250,
-  Business unlimited; Basic has none since 2026-12-07 (it had 3) and gets the
-  one-time welcome grant instead (see "Free plan welcome credits"). AI
-  captions are unchanged: Starter 50, Pro 120, Business 220 per month; Basic 0
-  per month plus the welcome grant. The billing status adds `unlimitedPosts:
-  boolean` (true only for Business); when it is true, `monthlyPostLimit`,
-  `baseMonthlyPostLimit`, `remainingPostsThisMonth` and `availablePostUnits`
-  are `null`, and `usedPostsThisMonth` is still counted. Any post response that
-  echoes remaining posts follows the same rule. Business posts never get a
-  monthly-quota refusal and never consume add-on credits.
+- **Monthly post units.** Starter 120, Pro 250, Business 700 (since
+  2026-12-09; unlimited from 2026-11-24, 400 before); Basic has none since
+  2026-12-07 (it had 3) and gets the one-time welcome grant instead (see "Free
+  plan welcome credits"). AI captions are unchanged: Starter 50, Pro 120,
+  Business 220 per month; Basic 0 per month plus the welcome grant. The
+  billing status keeps `unlimitedPosts: boolean`, now `false` for every plan;
+  `monthlyPostLimit`, `baseMonthlyPostLimit`, `remainingPostsThisMonth` and
+  `availablePostUnits` are numbers (Business `monthlyPostLimit: 700`). The
+  `null` shape for an unlimited plan stays in the contract but no plan uses it.
+  Business posts get the monthly-quota refusal like Starter and Pro and use
+  leftover add-on credits after the monthly units.
 - **Add-on packs are retired from sale** (see Retired Features in
   `AGENTS.md`). `GET /billing/addons` answers `enabled: false`, `eligible:
   false` and every product `enabled: false, eligible: false`, and still reports
   the leftover `addonPostUnits` / `addonAiCaptions`. `POST /billing/addons/confirm`
   and the RevenueCat webhook keep crediting a purchase that was already
-  charged. Leftover credits stay usable by Starter and Pro and never expire.
+  charged. Leftover credits stay usable by Starter, Pro and Business (Business
+  since 2026-12-09) and never expire.
 - **Daily posting limit (every plan).** Each connected account (user, account
   set, platform) may post at most 15 posts in any rolling 24 hours on every
   platform (TikTok, YouTube Shorts, Instagram Reels, Facebook Reels), and at
@@ -7468,7 +7488,11 @@ sets"), `subscription.socialAccountSets` counts bought sets too and the answer
 adds `socialAccountSetsIncluded`, `socialAccountSetsBought`,
 `socialAccountSetsMax` (10) and `extraAccountSetsAvailable` (the member can buy
 more now: `eligible` of `GET /billing/extra-account-sets`, so false while an
-owner closed extra-set sales). `socialAccountSetsByPlan` is unchanged. While
+owner closed extra-set sales or on Starter), and since 2026-12-09
+`extraAccountSetsByPlan` (`{ "BASIC": 0, "STARTER": 0, "PRO": 1, "BUSINESS": 5
+}`, the most extra sets each plan may buy and use, for the plans page; absent
+while extra sets are off and from older servers). `socialAccountSetsByPlan` is
+unchanged. While
 they are off the answer is exactly as before.
 
 ### `GET /billing/extra-account-sets`
@@ -7484,24 +7508,37 @@ empty. No prices are sent: the app reads the store's price strings for
   "status": "ok", "enabled": true, "eligible": true, "ineligibleReason": null,
   "entitlementId": "extra_account_sets",
   "productIds": ["postdee_extra_sets_1_monthly", "...", "postdee_extra_sets_9_monthly"],
-  "includedSets": 2, "boughtSets": 2, "paidSets": 2, "accountSetLimit": 4, "maxSets": 10, "maxBoughtSets": 8,
+  "includedSets": 1, "boughtSets": 2, "paidSets": 2, "accountSetLimit": 3, "maxSets": 6, "maxBoughtSets": 5,
+  "maxBoughtSetsByPlan": { "BASIC": 0, "STARTER": 0, "PRO": 1, "BUSINESS": 5 },
   "subscription": { "productId": "postdee_extra_sets_2_monthly", "boughtSets": 2, "status": "ACTIVE",
                     "periodEnd": "2026-12-24T00:00:00.000Z", "willRenew": true, "store": "TEST_STORE" },
-  "products": [{ "productId": "postdee_extra_sets_1_monthly", "boughtSets": 1, "totalSets": 3, "current": false }]
+  "products": [{ "productId": "postdee_extra_sets_1_monthly", "boughtSets": 1, "totalSets": 2, "current": false }]
 }
 ```
 
-- `boughtSets` counts toward the limit; `paidSets` is what the store still
-  bills (they differ on BASIC or above the 10-set cap). `subscription` is the
+- `boughtSets` counts toward the limit (min of `paidSets` and the plan's
+  cap); `paidSets` is what the store still bills (they differ on BASIC or above
+  the plan's cap: a Pro member paying for 3 sets has `paidSets: 3`,
+  `boughtSets: 1`, `maxSets: 2` and `AT_MAXIMUM`).
+- `maxBoughtSets` is the current plan's cap (Basic 0, Starter 0, Pro 1,
+  Business 5) and `maxSets` = `includedSets` + `maxBoughtSets` (Basic 1,
+  Starter 1, Pro 2, Business 6); both were always 9 and 10 before 2026-12-09.
+  `maxBoughtSetsByPlan` (2026-12-09) gives every plan's cap. `subscription` is the
   stored row, also after it ended (`status: "EXPIRED"`); `null` when the member
   never bought.
 - `ineligibleReason`, the first that applies: `DISABLED`, `BASIC_PLAN`,
-  `TRIAL_ONLY` (a trial without a bought plan), `SALES_CLOSED` (2026-12-04: an
+  `TRIAL_ONLY` (a trial without a bought plan), `PLAN_LIMIT` (2026-12-09: the
+  plan or the purchased plan cannot buy extra sets at all, Starter),
+  `SALES_CLOSED` (2026-12-04: an
   owner closed new extra-set sales, `subscription.planSales.EXTRA_ACCOUNT_SETS`
   is closed; sets already bought stay and renew) or `AT_MAXIMUM` (already
-  paying for 10 − included sets). Installed builds treat an unknown reason as
-  "cannot buy right now". `products` is empty unless `eligible`, and lists
-  quantities 1..`maxBoughtSets` with `current` on the product being billed.
+  paying for at least the buying cap: Pro 1, Business 5). The buying cap is the
+  lower of the effective plan's cap and the purchased plan's cap, so an admin
+  trial never raises it. Installed builds treat an unknown reason as "cannot
+  buy right now". `products` is empty unless `eligible`, and lists quantities
+  1..buying cap with `current` on the product being billed. `productIds`
+  still lists the whole catalog (1..9) so the app can read the store state of
+  a product a member already pays for.
   The refresh answer and the social connections' `extraSetsPurchasable`
   follow the same eligibility.
 

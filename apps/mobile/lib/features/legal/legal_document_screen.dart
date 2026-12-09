@@ -161,7 +161,7 @@ class PostDeeLegalDocuments {
         '- ให้ข้อมูลที่ถูกต้อง ดูแลอุปกรณ์ บัญชีที่ใช้เข้าสู่ระบบ และบัญชีโซเชียลให้ปลอดภัย และไม่ให้ผู้อื่นใช้บัญชีที่คุณเข้าสู่ระบบไว้\n'
         '- เชื่อมได้เฉพาะบัญชีโซเชียลที่คุณควบคุม โดยเข้าสู่ระบบและอนุญาตผ่านหน้าของแพลตฟอร์มนั้นเอง PostDee ไม่เก็บรหัสผ่านบัญชีโซเชียล\n'
         '- บัญชีโซเชียลหนึ่งบัญชีเชื่อมกับบัญชี PostDee ได้ครั้งละหนึ่งบัญชี หากสมาชิกคนอื่นเชื่อมบัญชีเดียวกันและยืนยันย้าย โพสต์ของคุณที่ยังรอส่งไปบัญชีนั้นจะถูกยกเลิก และคุณจะได้รับแจ้งโดยไม่ระบุว่าใครย้าย หากคุณไม่ได้ย้ายเอง ให้เชื่อมบัญชีนั้นใหม่ในหน้าเชื่อมต่อช่องทาง\n'
-        '- บัญชีโซเชียลจัดเป็นชุดบัญชี เช่น "บัญชี 1" และ "บัญชี 2" แต่ละชุดเชื่อมได้แพลตฟอร์มละหนึ่งบัญชี ทุกแพ็กเกจมาพร้อม 1 ชุด แพ็กเกจที่ชำระเงินซื้อชุดเพิ่มได้แบบรายเดือน รวมสูงสุด 10 ชุด (เมื่อเปิดใช้) และโพสต์หนึ่งส่งไปได้ชุดเดียว การโพสต์คลิปเดียวกันซ้ำหลายบัญชีต้องเป็นไปตามกฎของแต่ละแพลตฟอร์มและเป็นความรับผิดชอบของคุณ\n'
+        '- บัญชีโซเชียลจัดเป็นชุดบัญชี เช่น "บัญชี 1" และ "บัญชี 2" แต่ละชุดเชื่อมได้แพลตฟอร์มละหนึ่งบัญชี ทุกแพ็กเกจมาพร้อม 1 ชุด แพ็กเกจ Pro ซื้อชุดเพิ่มได้ 1 ชุด และ Business ซื้อเพิ่มได้สูงสุด 5 ชุด แบบรายเดือนในราคาที่ร้านค้าแสดง (เมื่อเปิดใช้) ส่วน Basic และ Starter ซื้อชุดเพิ่มไม่ได้ และโพสต์หนึ่งส่งไปได้ชุดเดียว การโพสต์คลิปเดียวกันซ้ำหลายบัญชีต้องเป็นไปตามกฎของแต่ละแพลตฟอร์มและเป็นความรับผิดชอบของคุณ\n'
         '- แจ้ง postdee.support@gmail.com โดยเร็วเมื่อสงสัยว่าบัญชีถูกใช้โดยไม่ได้รับอนุญาต\n\n'
         'การใช้งานบริการ\n'
         '- ใช้แอปเพื่อโพสต์คอนเทนต์ที่คุณมีสิทธิ์เผยแพร่เท่านั้น\n'
@@ -186,12 +186,12 @@ class PostDeeLegalDocuments {
         '- ซื้อผ่าน Apple App Store หรือ Google Play โดย PostDee ไม่ได้รับข้อมูลบัตรชำระเงินโดยตรง\n'
         '- สมาชิกอาจต่ออายุอัตโนมัติตามเงื่อนไขของร้านค้า จัดการหรือยกเลิกการสมัครได้จากการตั้งค่าบัญชี App Store หรือ Google Play\n'
         '- แพ็กเกจที่ชำระเงินคิดค่าบริการเป็นรายเดือน ขณะนี้ยังไม่มีแบบรายปี การเปลี่ยนเป็นแพ็กเกจที่สูงกว่ามีผลทันที ส่วนการเปลี่ยนเป็นแพ็กเกจที่ต่ำกว่ามีผลเมื่อรอบที่ชำระแล้วสิ้นสุด\n'
-        '- หากจำนวนชุดบัญชีที่ใช้ได้ลดลง (เช่น ยกเลิกชุดที่ซื้อเพิ่ม) ชุดที่เกินจะยังเชื่อมอยู่แต่ถูกล็อก ไม่ถูกลบ โพสต์ที่ตั้งเวลาไว้กับชุดนั้นจะไม่ถูกส่ง และกลับมาใช้ได้เมื่อมีชุดที่ใช้ได้พอ\n'
+        '- หากจำนวนชุดบัญชีที่ใช้ได้ลดลง (เช่น ยกเลิกชุดที่ซื้อเพิ่ม หรือเปลี่ยนเป็นแพ็กเกจที่ใช้ชุดได้น้อยกว่า) ชุดที่เกินจะยังเชื่อมอยู่แต่ถูกล็อก ไม่ถูกลบ โพสต์ที่ตั้งเวลาไว้กับชุดนั้นจะไม่ถูกส่ง และกลับมาใช้ได้เมื่อมีชุดที่ใช้ได้พอ ร้านค้ายังเรียกเก็บเงินค่าชุดที่ซื้อไว้จนกว่าคุณจะลดหรือยกเลิกการซื้อในร้านค้า\n'
         '- ขณะนี้ไม่มีช่วงทดลองใช้ฟรีผ่าน App Store หรือ Google Play\n'
         '- การคืนเงิน ภาษี รอบบิล และการเรียกเก็บที่ล้มเหลวเป็นไปตามกฎของร้านค้าและกฎหมายที่ใช้บังคับ\n'
         '- การลบบัญชี PostDee ไม่ยกเลิกสมาชิกในร้านค้า ควรยกเลิกก่อนลบบัญชีหากไม่ต้องการให้ต่ออายุ\n'
         '- หากซื้อสำเร็จแต่สิทธิยังไม่ขึ้น ใช้การกู้คืนการซื้อหรือติดต่อฝ่ายช่วยเหลือ\n'
-        '- แต่ละแพ็กเกจอาจจำกัดเครดิตโพสต์ การสร้างแคปชั่น AI การตั้งเวลา และจำนวนลิงก์ในลิงก์ร้าน ระบบนับเครดิตโพสต์ตามจำนวนแพลตฟอร์มเมื่อคุณยืนยันโพสต์ ทุกแพ็กเกจ รวมถึงแพ็กเกจที่โพสต์ได้ไม่จำกัด แต่ละบัญชีโพสต์ได้ไม่เกินวันละ 15 โพสต์ต่อช่องทาง และ TikTok รับร่างได้ไม่เกินวันละ 5 คลิปต่อบัญชี\n\n'
+        '- แต่ละแพ็กเกจอาจจำกัดเครดิตโพสต์ การสร้างแคปชั่น AI การตั้งเวลา และจำนวนลิงก์ในลิงก์ร้าน ระบบนับเครดิตโพสต์ตามจำนวนแพลตฟอร์มเมื่อคุณยืนยันโพสต์ ทุกแพ็กเกจ รวมถึง Business แต่ละบัญชีโพสต์ได้ไม่เกินวันละ 15 โพสต์ต่อช่องทาง และ TikTok รับร่างได้ไม่เกินวันละ 5 คลิปต่อบัญชี\n\n'
         'เนื้อหาและความรับผิดชอบ\n'
         '- คุณยังเป็นเจ้าของสิทธิในเนื้อหาที่อัปโหลด และอนุญาตให้ระบบทำสำเนาชั่วคราว แปลงรูปแบบ และส่งเนื้อหาไปยังผู้ให้บริการ AI ผู้ให้บริการเชื่อมต่อโซเชียล และแพลตฟอร์มที่คุณเลือก เท่าที่จำเป็นต่อคำสั่งของคุณ\n'
         '- คุณยืนยันว่ามีสิทธิใช้และเผยแพร่เนื้อหา ไม่ละเมิดลิขสิทธิ์ เครื่องหมายการค้า ความเป็นส่วนตัว หรือสิทธิของผู้อื่น และได้รับความยินยอมสำหรับข้อมูลส่วนบุคคลของผู้อื่นในเนื้อหา\n'
@@ -207,7 +207,7 @@ class PostDeeLegalDocuments {
         'การเปลี่ยนแปลง\n'
         '- เราอาจปรับปรุงบริการและข้อกำหนดเมื่อบริการ ผู้ให้บริการ หรือกฎหมายเปลี่ยน และจะแจ้งการเปลี่ยนแปลงสาระสำคัญล่วงหน้าตามสมควรเมื่อกฎหมายกำหนด\n\n'
         'ติดต่อ: postdee.support@gmail.com\n\n'
-        'ฉบับเต็ม: https://postdee.link/terms (มีผลตั้งแต่ 8 ธันวาคม 2026)',
+        'ฉบับเต็ม: https://postdee.link/terms (มีผลตั้งแต่ 9 ธันวาคม 2026)',
     englishTitle: 'Terms of service',
     englishBody: 'By using PostDee, you agree to the following terms and the privacy policy. If you do not agree, please do not use the service.\n\n'
         'Who may use PostDee\n'
@@ -218,7 +218,7 @@ class PostDeeLegalDocuments {
         '- Give accurate information, keep your device, sign-in account and social accounts secure, and do not let others use your signed-in account.\n'
         '- Only connect social accounts you control, by signing in and giving permission on that platform\'s own page. PostDee does not store social account passwords.\n'
         '- A social account can be connected to only one PostDee account at a time. If another member connects the same account and confirms the move, your posts still waiting to go to that account are canceled, and you are notified without being told who moved it. If you did not move it, connect it again on the channel connection page.\n'
-        '- Social accounts are grouped into account sets, such as "Account 1" and "Account 2", each holding one account per platform. Every plan includes 1 set, and paid plans can buy more sets monthly, up to 10 in total (once available). A post goes to one set only. Posting the same clip again to several accounts must follow each platform\'s rules and is your responsibility.\n'
+        '- Social accounts are grouped into account sets, such as "Account 1" and "Account 2", each holding one account per platform. Every plan includes 1 set. Pro can buy 1 more set and Business up to 5 more, monthly at the store price (once available); Basic and Starter cannot buy sets. A post goes to one set only. Posting the same clip again to several accounts must follow each platform\'s rules and is your responsibility.\n'
         '- Tell postdee.support@gmail.com quickly if you think your account was used without permission.\n\n'
         'Using the service\n'
         '- Only use the app to post content you have the right to publish.\n'
@@ -243,12 +243,12 @@ class PostDeeLegalDocuments {
         '- Purchases go through the Apple App Store or Google Play. PostDee does not receive payment card details directly.\n'
         '- Subscriptions may renew automatically under the store\'s terms. You can manage or cancel your subscription in your App Store or Google Play account settings.\n'
         '- Paid plans are billed monthly. There is no yearly billing at the moment. Moving to a higher plan takes effect at once; moving to a lower plan takes effect when your paid period ends.\n'
-        '- If the number of account sets you can use goes down (for example, you cancel sets you bought), the extra sets stay connected but locked, not deleted. Scheduled posts for a locked set are not sent, and the set works again once you have enough sets.\n'
+        '- If the number of account sets you can use goes down (for example, you cancel sets you bought or move to a plan that allows fewer), the extra sets stay connected but locked, not deleted. Scheduled posts for a locked set are not sent, and the set works again once you have enough sets. The store keeps charging for sets you bought until you lower or cancel the purchase there.\n'
         '- There is currently no free trial through the App Store or Google Play.\n'
         '- Refunds, taxes, billing periods and failed charges follow the store\'s rules and the applicable law.\n'
         '- Deleting your PostDee account does not cancel your store subscription. Cancel it before deleting your account if you do not want it to renew.\n'
         '- If a purchase succeeded but your plan has not updated, use restore purchases or contact support.\n'
-        '- Each plan may limit post credits, AI captions, scheduling and the number of links on your Store link page. Post credits are counted per platform when you confirm a post. On every plan, including unlimited posting, each connected account can post up to 15 times per day per platform, and TikTok accepts up to 5 drafts per account per day.\n\n'
+        '- Each plan may limit post credits, AI captions, scheduling and the number of links on your Store link page. Post credits are counted per platform when you confirm a post. On every plan, including Business, each connected account can post up to 15 times per day per platform, and TikTok accepts up to 5 drafts per account per day.\n\n'
         'Content and responsibility\n'
         '- You still own the rights to the content you upload, and you allow the service to make temporary copies, convert formats and send the content to AI providers, the social connection provider and the platforms you choose, only as far as your instructions need.\n'
         '- You confirm that you have the right to use and publish the content, that it does not infringe copyright, trademarks, privacy or other people\'s rights, and that you have consent for other people\'s personal data in it.\n'
@@ -264,7 +264,7 @@ class PostDeeLegalDocuments {
         'Changes\n'
         '- We may improve the service and update these terms when the service, providers or the law change. For material changes, we will give reasonable advance notice where the law requires it.\n\n'
         'Contact: postdee.support@gmail.com\n\n'
-        'Full terms: https://postdee.link/terms/en (effective 8 December 2026)',
+        'Full terms: https://postdee.link/terms/en (effective 9 December 2026)',
   );
 }
 

@@ -15,7 +15,9 @@ void main() {
   tearDown(PostDeeAuthSessionStore.instance.clear);
 
   Future<void> show(WidgetTester tester, _Addon addon,
-      {VoidCallback? onPurchased, String plan = 'PRO'}) async {
+      {VoidCallback? onPurchased,
+      String plan = 'PRO',
+      bool unlimitedPosts = false}) async {
     await tester.pumpWidget(MaterialApp(
         home: PaywallScreen(
             service: StoreSubscriptionService(
@@ -26,6 +28,7 @@ void main() {
                 userId: 'owner-a',
                 plan: plan,
                 status: 'ACTIVE',
+                unlimitedPosts: unlimitedPosts,
                 canSchedule: true,
                 canUseAiCaptions: true,
                 canUseAnalytics: true))));
@@ -63,10 +66,24 @@ void main() {
     expect(addon.purchaseCalls, 0);
   });
 
-  testWidgets('Business shows no purchased balance', (tester) async {
+  // Business has 700 post credits a month since 2026-12-09, so leftover
+  // credits are usable on Business like on Starter and Pro.
+  testWidgets('Business with a monthly limit shows its purchased balance',
+      (tester) async {
     final addon =
         _Addon(enabled: false, addonPostUnits: 70, addonAiCaptions: 25);
     await show(tester, addon, plan: 'BUSINESS');
+    final balance = find.byKey(const ValueKey('paywall-addon-balance'));
+    await tester.scrollUntilVisible(balance, 400);
+    expect(find.text('เครดิตซื้อเพิ่มคงเหลือ: โพสต์ 70 · AI 25'),
+        findsOneWidget);
+  });
+
+  testWidgets('unlimited Business from an older server shows no balance',
+      (tester) async {
+    final addon =
+        _Addon(enabled: false, addonPostUnits: 70, addonAiCaptions: 25);
+    await show(tester, addon, plan: 'BUSINESS', unlimitedPosts: true);
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -4000));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('paywall-addon-balance')), findsNothing);

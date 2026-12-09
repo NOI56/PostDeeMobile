@@ -96,7 +96,8 @@ describe.skipIf(!databaseUrl).sequential('extra account sets real PostgreSQL', (
     const observedAtMs = Date.now();
     const loadSubscriber = vi.fn(async () => ({
       observedAtMs,
-      activeEntitlements: [{ id: 'pro', productId: 'postdee_pro_monthly', isSandbox: true, store: 'TEST_STORE', expiresAt: iso(observedAtMs + 30 * day) }],
+      activeEntitlements: [{ id: 'business', productId: 'postdee_business_monthly', isSandbox: true, store: 'TEST_STORE',
+        expiresAt: iso(observedAtMs + 30 * day) }],
       subscriptions: [{ productId: 'postdee_extra_sets_2_monthly', expiresAt: iso(observedAtMs + 30 * day), willRenew: true,
         billingIssue: false, refunded: false, isSandbox: true, store: 'TEST_STORE' }]
     }));
@@ -105,11 +106,12 @@ describe.skipIf(!databaseUrl).sequential('extra account sets real PostgreSQL', (
       REVENUECAT_SUBSCRIPTION_ENVIRONMENT: 'SANDBOX', SOCIAL_MULTI_ACCOUNT_ENABLED: 'true', SOCIAL_EXTRA_SETS_ENABLED: 'true' }),
     prisma: prisma as never, revenueCatSubscriberClient: { loadSubscriber } });
     await request(app).post('/billing/revenuecat/resync').set('x-postdee-user-id', userId).send({}).expect(200)
-      .expect(({ body }) => { expect(body).toMatchObject({ plan: 'PRO', extraAccountSets: { boughtSets: 2, paidSets: 2 } }); });
+      .expect(({ body }) => { expect(body).toMatchObject({ plan: 'BUSINESS', extraAccountSets: { boughtSets: 2, paidSets: 2 } }); });
     await request(app).post('/billing/revenuecat/webhooks').set('Authorization', 'Bearer fixture').send({ event: {
       id: `extra-${randomUUID()}`, type: 'RENEWAL', app_user_id: userId, product_id: 'postdee_extra_sets_2_monthly',
       event_timestamp_ms: observedAtMs - 1, environment: 'SANDBOX', store: 'TEST_STORE' } }).expect(200);
     const body = (await request(app).get('/billing/extra-account-sets').set('x-postdee-user-id', userId).expect(200)).body;
-    expect(body).toMatchObject({ eligible: true, includedSets: 2, boughtSets: 2, accountSetLimit: 4 });
+    // One included set (2026-11-24); Business buys up to 5 extra sets (2026-12-09).
+    expect(body).toMatchObject({ eligible: true, includedSets: 1, boughtSets: 2, accountSetLimit: 3, maxSets: 6 });
   });
 });

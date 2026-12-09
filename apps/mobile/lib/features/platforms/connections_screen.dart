@@ -2144,8 +2144,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       sets.accountSets.length > 1 || sets.extraSetsEnabled;
 
   /// The sheet's last row and what it does: buy more accounts while that is
-  /// possible, manage the purchase at the maximum, or the plans for a plan
-  /// that cannot buy. Null when none applies.
+  /// possible, the plans for a plan that cannot buy, or manage the purchase
+  /// at the maximum. Null when none applies.
   ({AccountSetSheetFooter footer, Future<void> Function() action})?
       _setSheetFooter(SocialConnectionList sets) {
     if (_canAddSet) {
@@ -2161,8 +2161,16 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     if (!sets.extraSetsEnabled) return null;
     final status = _extraSetsStatus;
     final max = _maxSets;
-    if (sets.accountSetLimit >= max ||
-        status?.ineligibleReason == ExtraAccountSetsIneligibleReason.atMaximum) {
+    final reason = status?.ineligibleReason;
+    // A plan that cannot buy is checked before the maximum: since
+    // 2026-12-09 Basic and Starter have a maximum of 1, which their one
+    // account already reaches, and they need a plan that can buy.
+    final planCannotBuy = reason == ExtraAccountSetsIneligibleReason.basicPlan ||
+        reason == ExtraAccountSetsIneligibleReason.trialOnly ||
+        reason == ExtraAccountSetsIneligibleReason.planLimit;
+    if (!planCannotBuy &&
+        (sets.accountSetLimit >= max ||
+            reason == ExtraAccountSetsIneligibleReason.atMaximum)) {
       return (
         footer: AccountSetSheetFooter(
           key: const ValueKey('profile-account-set-manage'),
@@ -2174,17 +2182,14 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         },
       );
     }
-    final reason = status?.ineligibleReason;
     // Without the billing answer (still loading or failed), a member below
-    // the most accounts who cannot buy is on Basic or a trial.
-    if (status == null ||
-        reason == ExtraAccountSetsIneligibleReason.basicPlan ||
-        reason == ExtraAccountSetsIneligibleReason.trialOnly) {
+    // the most accounts who cannot buy is on a plan that cannot buy.
+    if (status == null || planCannotBuy) {
       return (
         footer: AccountSetSheetFooter(
           key: const ValueKey('profile-account-set-subscribe'),
-          label: _text('สมัคร Starter ขึ้นไปเพื่อซื้อบัญชีเพิ่ม',
-              'Subscribe to Starter or higher to buy more accounts'),
+          label: _text('สมัคร Pro ขึ้นไปเพื่อซื้อบัญชีเพิ่ม',
+              'Subscribe to Pro or higher to buy more accounts'),
           enabled: _busyPlatform == null,
         ),
         action: _openPlans,
@@ -2314,8 +2319,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
                 'ซื้อบัญชีเพิ่มเพื่อเชื่อม TikTok, YouTube, Instagram, Facebook และ Threads อีกบัญชี',
                 'Buy another account to connect another TikTok, YouTube, Instagram, Facebook and Threads.')
             : _text(
-                'บัญชีเพิ่มซื้อได้ในแพ็กเกจที่ชำระเงิน แต่ละบัญชีเชื่อม TikTok, YouTube, Instagram, Facebook และ Threads',
-                'More accounts can be bought on a paid plan. Each account connects TikTok, YouTube, Instagram, Facebook and Threads.');
+                'บัญชีเพิ่มซื้อได้ในแพ็กเกจ Pro ขึ้นไป แต่ละบัญชีเชื่อม TikTok, YouTube, Instagram, Facebook และ Threads',
+                'More accounts can be bought on Pro or higher. Each account connects TikTok, YouTube, Instagram, Facebook and Threads.');
     const plansKey = ValueKey('profile-account-set-plans');
     final onPlans = _busyPlatform != null ? null : _openPlans;
     final plansLabel = Text(_text('ดูแพ็กเกจ', 'See plans'));
@@ -2457,8 +2462,23 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       notices.add(PostDeeNotice(
         key: const ValueKey('connections-extra-sets-paid-on-basic'),
         message: keepWordsTogether(_text(
-            'คุณยังจ่ายค่าบัญชีที่ซื้อเพิ่ม ${status.paidSets} บัญชี แต่แพ็กเกจ Basic ใช้บัญชีที่ซื้อเพิ่มไม่ได้ สมัคร Starter ขึ้นไปเพื่อใช้ต่อ หรือยกเลิกในร้านค้าแอป',
-            'You still pay for ${status.paidSets} extra accounts, but the Basic plan cannot use them. Subscribe to Starter or higher to use them, or cancel in the app store.')),
+            'คุณยังจ่ายค่าบัญชีที่ซื้อเพิ่ม ${status.paidSets} บัญชี แต่แพ็กเกจ Basic ใช้บัญชีที่ซื้อเพิ่มไม่ได้ สมัคร Pro ขึ้นไปเพื่อใช้ต่อ หรือยกเลิกในร้านค้าแอป',
+            'You still pay for ${status.paidSets} extra accounts, but the Basic plan cannot use them. Subscribe to Pro or higher to use them, or cancel in the app store.')),
+        icon: Icons.info_outline,
+        color: AppTheme.warning,
+        actionLabel: manageLabel,
+        onAction: onManage,
+      ));
+    } else if (unused > 0 &&
+        status.boughtSets == 0 &&
+        status.ineligibleReason == ExtraAccountSetsIneligibleReason.planLimit) {
+      // Starter cannot use bought accounts since 2026-12-09; the store still
+      // charges for the ones bought before.
+      notices.add(PostDeeNotice(
+        key: const ValueKey('connections-extra-sets-paid-on-plan-limit'),
+        message: keepWordsTogether(_text(
+            'คุณยังจ่ายค่าบัญชีที่ซื้อเพิ่ม ${status.paidSets} บัญชี แต่แพ็กเกจ Starter ใช้บัญชีที่ซื้อเพิ่มไม่ได้ อัปเกรดเป็น Pro ขึ้นไปเพื่อใช้ต่อ หรือยกเลิกในร้านค้าแอป',
+            'You still pay for ${status.paidSets} extra accounts, but the Starter plan cannot use them. Upgrade to Pro or higher to use them, or cancel in the app store.')),
         icon: Icons.info_outline,
         color: AppTheme.warning,
         actionLabel: manageLabel,

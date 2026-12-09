@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   canSchedulePosts,
   hasUnlimitedPosts,
+  maxExtraAccountSetsByPlan,
   maxProfileLinksByPlan,
   maxSocialAccountSetsByPlan,
   maxScheduleAheadDaysByPlan,
@@ -15,10 +16,11 @@ import {
 import { createSubscriptionStore, type SubscriptionPlan } from './subscriptionStore.js';
 
 describe('Business monthly entitlements', () => {
-  it('keeps each existing allowance and gives Business unlimited posts', () => {
+  it('keeps each existing allowance and gives Business 700 posts a month', () => {
     // Basic has no monthly allowance since 2026-12-07 (one-time welcome grant).
-    expect(monthlyPostUnitLimits).toEqual({ BASIC: 0, STARTER: 120, PRO: 250, BUSINESS: null });
-    expect((['BASIC', 'STARTER', 'PRO', 'BUSINESS'] as const).filter(hasUnlimitedPosts)).toEqual(['BUSINESS']);
+    // Business: 700 since 2026-12-09 (unlimited from 2026-11-24); no plan is unlimited.
+    expect(monthlyPostUnitLimits).toEqual({ BASIC: 0, STARTER: 120, PRO: 250, BUSINESS: 700 });
+    expect((['BASIC', 'STARTER', 'PRO', 'BUSINESS'] as const).filter(hasUnlimitedPosts)).toEqual([]);
     expect(monthlyAiCaptionGenerationLimits).toEqual({ BASIC: 0, STARTER: 50, PRO: 120, BUSINESS: 220 });
     expect(maxProfileLinksByPlan).toEqual({ BASIC: 2, STARTER: 7, PRO: 20, BUSINESS: 50 });
   });
@@ -29,6 +31,10 @@ describe('Business monthly entitlements', () => {
       socialAccountSets: 1, socialAccountSetsByPlan: { BASIC: 1, STARTER: 1, PRO: 1, BUSINESS: 1 }
     });
     expect(readSocialAccountEntitlements('PRO', false)).toEqual({ socialAccountSets: 1 });
+  });
+
+  it('lets Pro buy 1 extra set and Business 5; Starter and Basic none (2026-12-09)', () => {
+    expect(maxExtraAccountSetsByPlan).toEqual({ BASIC: 0, STARTER: 0, PRO: 1, BUSINESS: 5 });
   });
 
   it('inherits the current Pro scheduling and real-clip caption capability', () => {

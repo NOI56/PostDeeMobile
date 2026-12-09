@@ -1,6 +1,6 @@
 import { maxSocialAccountSetsWithExtras } from '../billing/extraAccountSetCatalog.js';
 import { readPaidExtraAccountSets, type ExtraAccountSetSubscription } from '../billing/extraAccountSetStore.js';
-import { readSocialAccountSetLimit } from './subscriptionEntitlements.js';
+import { readMaxExtraAccountSets, readSocialAccountSetLimit } from './subscriptionEntitlements.js';
 import type { SubscriptionPlan } from './subscriptionStore.js';
 
 // The most sets anyone may use without bought extra sets: every plan
@@ -16,9 +16,11 @@ export const socialAccountSetMaxWithoutExtras = 1;
  * - included = the plan table, 1 (multi-account off: 1)
  * - paid = bought sets the store still counts (not expired, before the access
  *   end); 0 while extra sets are off
- * - bought = paid, capped at 10 sets in total (so up to 9); 0 without a plan
- *   or on BASIC
- * - limit = included + bought; max = 10 with extra sets on, else 1
+ * - bought = paid, capped by the plan's extra sets (maxExtraAccountSetsByPlan:
+ *   Pro 1, Business 5, Starter and Basic 0; 2026-12-09) and by 10 sets in
+ *   total; 0 without a plan
+ * - limit = included + bought; max = 10 with extra sets on, else 1 (the set
+ *   numbers that may exist, not what the plan allows)
  *
  * With extra sets off this is exactly the plan limit.
  */
@@ -50,7 +52,7 @@ export const readSocialAccountSetAllowance = ({
   const paid = enabled ? readPaidExtraAccountSets(subscription, nowMs) : 0;
   const bought = !enabled || !plan || plan === 'BASIC'
     ? 0
-    : Math.min(paid, Math.max(0, maxSocialAccountSetsWithExtras - included));
+    : Math.min(paid, readMaxExtraAccountSets(plan), Math.max(0, maxSocialAccountSetsWithExtras - included));
   return {
     included,
     paid,

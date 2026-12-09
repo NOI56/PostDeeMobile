@@ -1446,6 +1446,18 @@ const accountUiTranslations = <String, (String, String)>{
     '{count} lượt đăng/tháng',
     '{count} post credit/buwan'
   ),
+  'Buy up to {count} more accounts': (
+    'Mua thêm tối đa {count} tài khoản',
+    'Makakabili ng hanggang {count} pang account'
+  ),
+  'Buy up to 1 more account': (
+    'Mua thêm tối đa 1 tài khoản',
+    'Makakabili ng hanggang 1 pang account'
+  ),
+  'Cannot buy more accounts': (
+    'Không mua thêm tài khoản được',
+    'Hindi makakabili ng dagdag na account'
+  ),
   'AI captions: {count} credits/month': (
     'Chú thích AI: {count} lượt/tháng',
     'AI caption: {count} credit/buwan'
@@ -1515,9 +1527,9 @@ const accountUiTranslations = <String, (String, String)>{
     'Đã đủ {count} tài khoản · Quản lý giao dịch mua',
     'Kumpleto na ang {count} account · I-manage ang binili'
   ),
-  'Subscribe to Starter or higher to buy more accounts': (
-    'Đăng ký Starter trở lên để mua thêm tài khoản',
-    'Mag-subscribe sa Starter pataas para makabili ng dagdag na account'
+  'Subscribe to Pro or higher to buy more accounts': (
+    'Đăng ký Pro trở lên để mua thêm tài khoản',
+    'Mag-subscribe sa Pro pataas para makabili ng dagdag na account'
   ),
   'The new number of accounts starts at your next renewal.': (
     'Số tài khoản mới sẽ bắt đầu từ kỳ gia hạn tiếp theo.',
@@ -1605,10 +1617,15 @@ const accountUiTranslations = <String, (String, String)>{
     'Cửa hàng ứng dụng không thu được tiền cho các tài khoản mua thêm. Hãy cập nhật phương thức thanh toán tại đó để tiếp tục dùng.',
     'Hindi nakuha ng app store ang bayad para sa mga dagdag mong account. I-update doon ang paraan ng pagbabayad para manatili ang mga ito.'
   ),
-  'You still pay for {count} extra accounts, but the Basic plan cannot use them. Subscribe to Starter or higher to use them, or cancel in the app store.':
+  'You still pay for {count} extra accounts, but the Basic plan cannot use them. Subscribe to Pro or higher to use them, or cancel in the app store.':
       (
-    'Bạn vẫn đang trả tiền cho {count} tài khoản mua thêm, nhưng gói Basic không dùng được các tài khoản này. Hãy đăng ký Starter trở lên để dùng tiếp, hoặc hủy trong cửa hàng ứng dụng.',
-    'Nagbabayad ka pa rin para sa {count} dagdag na account, pero hindi ito magagamit ng Basic plan. Mag-subscribe sa Starter pataas para magamit ang mga ito, o kanselahin sa app store.'
+    'Bạn vẫn đang trả tiền cho {count} tài khoản mua thêm, nhưng gói Basic không dùng được các tài khoản này. Hãy đăng ký Pro trở lên để dùng tiếp, hoặc hủy trong cửa hàng ứng dụng.',
+    'Nagbabayad ka pa rin para sa {count} dagdag na account, pero hindi ito magagamit ng Basic plan. Mag-subscribe sa Pro pataas para magamit ang mga ito, o kanselahin sa app store.'
+  ),
+  'You still pay for {count} extra accounts, but the Starter plan cannot use them. Upgrade to Pro or higher to use them, or cancel in the app store.':
+      (
+    'Bạn vẫn đang trả tiền cho {count} tài khoản mua thêm, nhưng gói Starter không dùng được các tài khoản này. Hãy nâng cấp lên Pro trở lên để dùng tiếp, hoặc hủy trong cửa hàng ứng dụng.',
+    'Nagbabayad ka pa rin para sa {count} dagdag na account, pero hindi ito magagamit ng Starter plan. Mag-upgrade sa Pro pataas para magamit ang mga ito, o kanselahin sa app store.'
   ),
   'You pay for {paid} extra accounts but can use {usable}, because the maximum is {max} accounts. You can lower the number in the app store.':
       (
@@ -1640,15 +1657,20 @@ const accountUiTranslations = <String, (String, String)>{
     'Hiện chưa thể mua thêm tài khoản. Vui lòng thử lại sau.',
     'Hindi pa puwedeng bumili ng dagdag na account ngayon. Subukan muli mamaya.'
   ),
-  'The Basic plan cannot buy more accounts. Subscribe to Starter or higher first.':
+  'The Basic plan cannot buy more accounts. Subscribe to Pro or higher first.':
       (
-    'Gói Basic không thể mua thêm tài khoản. Hãy đăng ký Starter trở lên trước.',
-    'Hindi makakabili ng dagdag na account ang Basic plan. Mag-subscribe muna sa Starter pataas.'
+    'Gói Basic không thể mua thêm tài khoản. Hãy đăng ký Pro trở lên trước.',
+    'Hindi makakabili ng dagdag na account ang Basic plan. Mag-subscribe muna sa Pro pataas.'
   ),
-  'A plan you have not paid for cannot buy more accounts. Subscribe to Starter or higher first.':
+  'A plan you have not paid for cannot buy more accounts. Subscribe to Pro or higher first.':
       (
-    'Gói chưa thanh toán không thể mua thêm tài khoản. Hãy đăng ký Starter trở lên trước.',
-    'Hindi makakabili ng dagdag na account ang plan na hindi mo binayaran. Mag-subscribe muna sa Starter pataas.'
+    'Gói chưa thanh toán không thể mua thêm tài khoản. Hãy đăng ký Pro trở lên trước.',
+    'Hindi makakabili ng dagdag na account ang plan na hindi mo binayaran. Mag-subscribe muna sa Pro pataas.'
+  ),
+  'The Starter plan cannot buy more accounts. Upgrade to Pro or higher first.':
+      (
+    'Gói Starter không thể mua thêm tài khoản. Hãy nâng cấp lên Pro trở lên trước.',
+    'Hindi makakabili ng dagdag na account ang Starter plan. Mag-upgrade muna sa Pro pataas.'
   ),
   'You have the maximum: {count} accounts.': (
     'Bạn đã có số tài khoản tối đa: {count}.',

@@ -5,6 +5,11 @@
 /// Japanese, Spanish and Portuguese text of the same English keys follows,
 /// spread into each language's catalog.
 const freeWelcomeUiTranslations = <String, (String, String)>{
+  'Free credits are not offered in your country yet, but you can still post with a plan.':
+      (
+    'Quốc gia của bạn chưa có lượt miễn phí, nhưng bạn vẫn có thể đăng bài khi đăng ký gói.',
+    'Wala pang libreng credit sa bansa mo, pero makakapag-post ka pa rin kapag nag-subscribe ka sa plan.'
+  ),
   'Verify your phone to get {posts} free post credits and {captions} free AI caption credits for {days} days':
       (
     'Xác minh số điện thoại để nhận miễn phí {posts} lượt đăng và {captions} lượt AI viết chú thích, dùng trong {days} ngày',
@@ -62,6 +67,8 @@ const freeWelcomeUiTranslations = <String, (String, String)>{
 };
 
 const freeWelcomeJapaneseUiTranslations = <String, String>{
+  'Free credits are not offered in your country yet, but you can still post with a plan.':
+      'お住まいの国では無料クレジットをまだ提供していませんが、プランに登録すると投稿できます。',
   'Verify your phone to get {posts} free post credits and {captions} free AI caption credits for {days} days':
       '電話番号を認証すると、{posts}投稿クレジットとAIキャプション{captions}回分のクレジットを無料でもらえます（{days}日間有効）',
   'Free: {posts} posts + {captions} AI captions for {days} days after phone verification':
@@ -91,6 +98,8 @@ const freeWelcomeJapaneseUiTranslations = <String, String>{
 };
 
 const freeWelcomeSpanishUiTranslations = <String, String>{
+  'Free credits are not offered in your country yet, but you can still post with a plan.':
+      'Los créditos gratis aún no están disponibles en tu país, pero puedes publicar con un plan.',
   'Verify your phone to get {posts} free post credits and {captions} free AI caption credits for {days} days':
       'Verifica tu teléfono para obtener gratis {posts} créditos de publicación y {captions} créditos de descripciones con IA durante {days} días',
   'Free: {posts} posts + {captions} AI captions for {days} days after phone verification':
@@ -120,6 +129,8 @@ const freeWelcomeSpanishUiTranslations = <String, String>{
 };
 
 const freeWelcomePortugueseUiTranslations = <String, String>{
+  'Free credits are not offered in your country yet, but you can still post with a plan.':
+      'Os créditos grátis ainda não estão disponíveis no seu país, mas você pode postar com um plano.',
   'Verify your phone to get {posts} free post credits and {captions} free AI caption credits for {days} days':
       'Verifique seu celular para ganhar {posts} créditos de post e {captions} créditos de legendas com IA grátis por {days} dias',
   'Free: {posts} posts + {captions} AI captions for {days} days after phone verification':

@@ -203,6 +203,14 @@ typed number), while the Firebase policy allows the whole of `DO`.
 The app check runs on the phone and can be bypassed, so set the same list in
 every Firebase project that sends real SMS:
 
+Sale-only countries (owner decision 2026-12-10): Google Play also sells plans
+in Fiji, Tonga, Samoa, the Maldives, Trinidad and Tobago, Bermuda, the Cayman Islands, Saint Kitts and Nevis, Dominica, the Turks and Caicos Islands, Antigua and Barbuda, Saint Lucia, the British Virgin Islands and Grenada, but they stay out of this table and
+out of the SMS region policy because their fake-SMS fraud risk is high. The
+app reads their `+` prefixes (`phoneSaleOnlyCountryPrefixes`) only to tell
+the seller that free credits are not offered there and to open the plans
+page; it requests no SMS. Opening one of them for SMS means moving it into
+the table, the app list and the policy together.
+
 1. Firebase Console > Authentication > Settings > SMS region policy.
 2. Choose "Allow" and select exactly the countries in the table.
 3. Save, then send one OTP to an allowed number and confirm a number from a

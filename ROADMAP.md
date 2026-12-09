@@ -498,7 +498,10 @@ Current source state (verified baseline PR #64 and the pending-work integration)
   Dominican Republic, Panama, Guatemala, Honduras, El Salvador, Bolivia,
   Paraguay, Ecuador, Nicaragua and Brazil: 36 countries). It takes each country's local
   mobile format or a `+` number from one of them, shows that country's example
-  and sends E.164; a `+` code from elsewhere is named as not open yet. Firebase's
+  and sends E.164; a `+` code from elsewhere is named as not open yet. A `+`
+  number or device region from one of the 14 sale-only island countries
+  shows that free credits are not offered there and opens the plans page
+  (2026-12-10). Firebase's
   SMS region policy must allow the same list (`FIREBASE_SETUP.md`). From
   build 2014 the Android app carries the reCAPTCHA SDK for SMS fraud scoring
   (audit mode first, owner approval 2026-12-03).
@@ -539,8 +542,11 @@ Current source state (verified baseline PR #64 and the pending-work integration)
   Hong Kong, the Bahamas, the Solomon Islands, Vanuatu, Micronesia, Papua New
   Guinea and Belize (English works, no registration found; small markets with
   SMS-pumping risk, watched through the SMS fraud score and a monthly SMS
-  budget alert). Fourteen further Pacific and Caribbean islands wait for about
-  a week of SMS fraud scores. Google Play sells
+  budget alert). On 2026-12-10 the owner opened fourteen further
+  islands for paid plans only (Fiji, Tonga, Samoa, the Maldives, Trinidad and Tobago, Bermuda, the Cayman Islands, Saint Kitts and Nevis, Dominica, the Turks and Caicos Islands, Antigua and Barbuda, Saint Lucia, the British Virgin Islands and Grenada): Google Play sells the twelve
+  monthly products there, but with their high fake-SMS fraud risk they get
+  no verification SMS and so no free welcome credits; the phone screen says
+  so and links to the plans page. Google Play sells
   subscriptions in neither Brunei nor Timor-Leste (they sit only in its "Rest
   of the world" group, free downloads only), so on 2026-12-04 the owner closed
   phone verification there: no verification SMS where plans cannot be
@@ -556,8 +562,8 @@ Current source state (verified baseline PR #64 and the pending-work integration)
   policy was set to the 36 countries, and the `monthly` base plans of all
   twelve Play subscriptions got prices there with the same markups (plans
   Thai price + 50 baht, extra account sets Thai price + 20 baht, converted by
-  Google). The remaining release steps are listed under "Remaining gaps". No
-  other region is open. Before Indonesia is switched on
+  Google). The remaining release steps are listed under "Remaining gaps". Apart
+  from the fourteen sale-only islands, no other region is open. Before Indonesia is switched on
   in the store, PSE registration with Komdigi must be settled; whether an
   individual developer can register is still being asked. Users must
   have reached the age of majority where they live and be at least 18. The app

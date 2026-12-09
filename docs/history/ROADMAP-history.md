@@ -14,6 +14,19 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Plans in fourteen island countries without SMS (2026-12-10, app + legal drafts + store settings, build 2021 candidate)
+
+- Owner decision 2026-12-10 ("เปิดเลย"): Google Play sells the twelve monthly
+  products in Fiji, Tonga, Samoa, the Maldives, Trinidad and Tobago, Bermuda, the Cayman Islands, Saint Kitts and Nevis, Dominica, the Turks and Caicos Islands, Antigua and Barbuda, Saint Lucia, the British Virgin Islands and Grenada (USD, the same prices as Cambodia; 50 sale
+  countries in all). Their fake-SMS fraud risk is high, so they stay out of
+  the phone list and the Firebase SMS policy (36 countries) and get no free
+  welcome credits.
+- The phone screen names the free credits as not offered there and opens the
+  plans page instead of refusing the number; the Terms, the Privacy Policy and
+  the in-app summaries name the 14 (no version change).
+- Remaining: add the 14 to the Production track with build 2021, then
+  Production API and website deploys for the legal pages (owner approval).
+
 ## Thirteen Latin-American countries; Spanish and Portuguese for everyone (2026-12-09, app + website + legal drafts + store settings, build 2021 candidate)
 
 The owner said "do it all" to opening Mexico, Colombia, Chile, the Dominican

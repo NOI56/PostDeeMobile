@@ -14,6 +14,7 @@ import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/test_publish_draft_store.dart';
+import 'support/uploader_keep_post_test_actions.dart';
 import 'support/uploader_wizard_test_navigation.dart';
 
 void main() {
@@ -517,6 +518,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(ValueKey('publish-draft-${draft.id}')));
     await tester.pumpAndSettle();
+    await leaveUnsavedPostIfAsked(tester);
     await goToUploaderStep(tester, 2);
     expect(find.byKey(const ValueKey(
         'uploader-platform-validation-YOUTUBE_SHORTS')), findsNothing);

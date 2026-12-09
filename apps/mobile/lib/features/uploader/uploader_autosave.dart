@@ -135,8 +135,13 @@ extension _UploaderAutosaveFlow on _UploaderScreenState {
         _autosave.failures >= _backgroundAutosaveMaxFailures) {
       return _BackgroundAutosaveStep.none;
     }
+    // A clip set's caption composer saves through the set's own record.
+    if (_clipCaptionComposer case final composer?
+        when !widget.clipGroupEditor && !_isClipGroupSharedCaption) {
+      return _composerAutosaveStep(composer);
+    }
     // A clip set's parts are drafts from the moment it is split, and the
-    // set's editors save through the set's own record.
+    // set's other editors save through the set's own record.
     if (widget.clipGroupEditor ||
         _isClipGroupSharedCaption ||
         _clipCaptionComposer != null ||
@@ -176,6 +181,50 @@ extension _UploaderAutosaveFlow on _UploaderScreenState {
         : _BackgroundAutosaveStep.none;
   }
 
+  /// A split clip set's shared caption, per-channel captions and AI
+  /// guidance were saved only on a step move, Save or Save and exit
+  /// (2026-12-10 review). Leaving the app with them changed saves them
+  /// through the composer's own save ([_persistCaptionComposer]), quietly.
+  _BackgroundAutosaveStep _composerAutosaveStep(_ClipCaptionComposer c) {
+    // Another account's set, or the seller answering "keep this post?".
+    if (!c.owned || _isAskingToExit) return _BackgroundAutosaveStep.none;
+    // The review step keeps its own state; the captions were saved on the
+    // way there.
+    if (_currentStep == UploaderStep.review) {
+      return _BackgroundAutosaveStep.none;
+    }
+    // A save, a send, AI writing the caption or the seller's choice among
+    // its answers ends on its own; the save waits for it.
+    if (_formBusy ||
+        _isOpeningClipGroup ||
+        _isLoadingDrafts ||
+        _isGeneratingCaption ||
+        _isChoosingCaption) {
+      return _BackgroundAutosaveStep.wait;
+    }
+    if (!_draftStoreAvailable) return _BackgroundAutosaveStep.none;
+    return _formSnapshot != _savedFormSnapshot
+        ? _BackgroundAutosaveStep.save
+        : _BackgroundAutosaveStep.none;
+  }
+
+  /// The composer's quiet save; a save that ends with the set still unsaved
+  /// counts as a failure, as [_saveDraftQuietly]'s do.
+  Future<void> _saveComposerQuietly() async {
+    final c = _clipCaptionComposer;
+    if (c == null || _backgroundAutosaveStep != _BackgroundAutosaveStep.save) {
+      return;
+    }
+    final saved =
+        await _persistCaptionComposer(showSavedMessage: false, quiet: true);
+    if (saved == null &&
+        mounted &&
+        identical(c, _clipCaptionComposer) &&
+        _formSnapshot != _savedFormSnapshot) {
+      _autosave.failures++;
+    }
+  }
+
   bool get _hasClipFileForAutosave {
     final path = _localFilePathController.text.trim();
     if (path.isEmpty) return false;
@@ -191,7 +240,10 @@ extension _UploaderAutosaveFlow on _UploaderScreenState {
     final running = _autosave.inFlight;
     if (running != null) return running;
     late final Future<void> save;
-    save = _saveDraftQuietly().whenComplete(() {
+    save = (_clipCaptionComposer != null
+            ? _saveComposerQuietly()
+            : _saveDraftQuietly())
+        .whenComplete(() {
       if (identical(_autosave.inFlight, save)) _autosave.inFlight = null;
     });
     _autosave.inFlight = save;
@@ -356,6 +408,7 @@ extension _UploaderAutosaveFlow on _UploaderScreenState {
       clipGroupId: _activeClipGroupId,
       isClipGroupSource: _activeIsClipGroupSource,
       accountSet: _accountSetForDraft,
+      aiCaptionResult: _draftAiCaptionResult,
       isCancelled: isCancelled,
     );
   }

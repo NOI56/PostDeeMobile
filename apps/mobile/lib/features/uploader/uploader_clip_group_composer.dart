@@ -246,12 +246,17 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
     }
   }
 
+  /// [quiet]: the background save (uploader_autosave.dart), which changes
+  /// nothing the seller sees: no message, and the drafts list is read again
+  /// without starting another draft-list generation. It never runs on the
+  /// review step, whose own state was saved on the way there.
   Future<PublishDraft?> _persistCaptionComposer(
-      {required bool showSavedMessage}) async {
+      {required bool showSavedMessage, bool quiet = false}) async {
     final c = _clipCaptionComposer;
     if (c == null || _isSavingDraft || _isGeneratingCaption || _isSubmitting) {
       return null;
     }
+    if (quiet && _currentStep == UploaderStep.review) return null;
     if (_currentStep == 3 && !c.savingReview) {
       if (!await c.reviewController.save() || !mounted || !c.owned) return null;
       _updateClipGroupState(() {
@@ -264,7 +269,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
     }
     _updateClipGroupState(() {
       _isSavingDraft = true;
-      _errorMessage = null;
+      if (!quiet) _errorMessage = null;
     });
     try {
       _guardClipGroup(c.session, c.group.ownerUserId);
@@ -323,11 +328,20 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
       _updateClipGroupState(() {
         _clipGroupRecords = {..._clipGroupRecords, c.group.id: c.group};
         _savedFormSnapshot = _formSnapshot;
-        _successMessage = showSavedMessage
-            ? 'บันทึกร่างในเครื่องแล้ว ยังไม่โพสต์และไม่ใช้เครดิตโพสต์'
-            : null;
+        if (!quiet) {
+          _successMessage = showSavedMessage
+              ? 'บันทึกร่างในเครื่องแล้ว ยังไม่โพสต์และไม่ใช้เครดิตโพสต์'
+              : null;
+        }
       });
-      await _loadDrafts();
+      if (quiet) {
+        final drafts = await c.store.listDrafts();
+        _guardClipGroup(c.session, c.group.ownerUserId);
+        _updateClipGroupState(() => _drafts =
+            projectClipGroupDrafts(drafts, _clipGroupRecords.values));
+      } else {
+        await _loadDrafts();
+      }
       if (!mounted || !c.owned || !identical(c, _clipCaptionComposer)) {
         return null;
       }
@@ -344,7 +358,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
                 .where((d) => d.ownerUserId == c.group.ownerUserId)
                 .map((d) => MapEntry(d.id, d)));
         }
-        if (mounted) {
+        if (mounted && !quiet) {
           _updateClipGroupState(
               () => _errorMessage = clipGroupErrorText(context, error));
         }

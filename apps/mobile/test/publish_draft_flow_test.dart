@@ -18,6 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'support/drafts_grid_test_actions.dart';
 import 'support/post_thumbnail_fakes.dart';
 import 'support/publish_preflight_fixtures.dart';
+import 'support/uploader_keep_post_test_actions.dart';
 import 'support/uploader_wizard_test_navigation.dart';
 import 'support/test_publish_media_identity.dart';
 
@@ -317,6 +318,8 @@ Future<void> _openDraft(
   await tester.pumpAndSettle();
   await tester.tap(find.byKey(ValueKey('publish-draft-$id')));
   await tester.pumpAndSettle();
+  // The composer opens with a clip chosen, so it asks to keep that post.
+  await leaveUnsavedPostIfAsked(tester);
 }
 
 Future<void> _completeYouTubeSettings(WidgetTester tester) async {
@@ -570,6 +573,7 @@ void main() {
     await tester
         .tap(find.byKey(const ValueKey('publish-draft-draft-existing')));
     await tester.pumpAndSettle();
+    await leaveUnsavedPostIfAsked(tester);
 
     final captionFinder = find.byKey(const ValueKey('uploader-caption-field'));
     await goToUploaderStep(tester, 1);
@@ -730,6 +734,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('publish-draft-draft-past')));
     await tester.pumpAndSettle();
+    await leaveUnsavedPostIfAsked(tester);
     expect(find.textContaining('เวลาเดิมผ่านไปแล้ว'), findsOneWidget);
     await _completeYouTubeSettings(tester);
     await goToUploaderStep(tester, 3);

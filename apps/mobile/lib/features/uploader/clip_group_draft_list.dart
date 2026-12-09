@@ -70,6 +70,7 @@ List<PublishDraft> projectClipGroupDrafts(
           clipGroupId: groupId,
           isClipGroupSource: isSource,
           accountSet: draft.accountSet,
+          aiCaptionResult: draft.aiCaptionResult,
         );
       }(),
   ]);

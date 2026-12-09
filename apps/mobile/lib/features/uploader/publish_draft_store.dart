@@ -775,6 +775,9 @@ class FilePublishDraftStore
         'channelTrimPlan': request.channelTrimPlan!.toJson(),
       // Optional too, and not media: the fingerprint above ignores it.
       if (request.accountSet != null) 'accountSet': request.accountSet,
+      // Optional and not media, like the account set.
+      if (request.aiCaptionResult != null)
+        'aiCaptionResult': request.aiCaptionResult!.toJson(),
     };
   }
 
@@ -1071,6 +1074,9 @@ class FilePublishDraftStore
         // Likewise a damaged trim plan reads as no plan.
         channelTrimPlan: _readChannelTrimPlan(manifest['channelTrimPlan']),
         accountSet: _readAccountSet(manifest['accountSet']),
+        // A damaged answer reads as none instead of hiding the draft.
+        aiCaptionResult:
+            PublishDraftAiCaptionResult.fromJson(manifest['aiCaptionResult']),
       );
     } on FormatException {
       return null;

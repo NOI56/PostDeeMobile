@@ -359,6 +359,32 @@ void main() {
   });
 
   testWidgets(
+      'The last allowed day moves the time to the latest allowed one; a '
+      'later time picked by hand is still refused', (tester) async {
+    final fixture = _Fixture();
+    await _mount(tester, fixture);
+    await _later(tester);
+    expect(find.text('Post 3 Nov 2026 at 18:30'), findsOneWidget);
+    // Pro allows 15 days from 30 Oct 12:00, so 14 Nov ends at 12:00.
+    await _tap(tester, 'uploader-schedule-day-custom');
+    await _nativeButton(tester, '14');
+    await _nativeButton(tester, 'OK');
+    expect(find.text('Post 14 Nov 2026 at 12:00'), findsOneWidget);
+    await _tap(tester, 'uploader-save-draft-button');
+    expect(fixture.store.savedRequests.last.scheduledAt,
+        DateTime(2026, 11, 14, 12).toUtc());
+
+    await _tap(tester, 'uploader-schedule-time-custom');
+    await _wheels(tester, 18, 30);
+    await _tap(tester, 'postdee-time-confirm');
+    expect(find.text('Post 14 Nov 2026 at 18:30'), findsOneWidget);
+    await _tap(tester, 'publish-review-confirm');
+    expect(fixture.uploads, 0);
+    expect(fixture.posts, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
       'Schedule locale changes render only and keep saved UTC unchanged',
       (tester) async {
     final fixture = _Fixture();

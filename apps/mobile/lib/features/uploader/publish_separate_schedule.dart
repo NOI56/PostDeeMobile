@@ -371,8 +371,17 @@ class _PlatformScheduleSheetState extends State<_PlatformScheduleSheet> {
   }
 
   void _quickDay(int days) => setState(() {
-        _date = _dayFromToday(days);
-        _time ??= _defaultScheduleTime;
+        final date = _dayFromToday(days);
+        final time = _time ?? _defaultScheduleTime;
+        _date = date;
+        // The plan's last day allows only part of the day.
+        _time = TimeOfDay.fromDateTime(postScheduleTimeForPickedDay(
+            day: date,
+            hour: time.hour,
+            minute: time.minute,
+            now: widget.now(),
+            limit: postScheduleLimitForPlan(widget.schedulePlan,
+                maxAheadDays: widget.scheduleMaxAheadDays)));
       });
 
   void _quickTime(TimeOfDay time) => setState(() {

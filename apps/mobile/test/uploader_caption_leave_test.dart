@@ -20,6 +20,7 @@ import 'support/caption_test_navigation.dart';
 import 'support/drafts_grid_test_actions.dart';
 import 'support/publish_preflight_fixtures.dart';
 import 'support/test_publish_draft_store.dart';
+import 'support/uploader_keep_post_test_actions.dart';
 import 'support/uploader_wizard_test_navigation.dart';
 
 // Every seller action that would throw away a running AI caption asks the
@@ -547,6 +548,9 @@ void main() {
     await tapDraft();
     await _choose(tester, _confirm);
     await tester.pumpAndSettle();
+    // The typed caption is unsaved, so keeping this post is asked next.
+    expect(find.byKey(keepPostDialogKey), findsOneWidget);
+    await leaveUnsavedPostIfAsked(tester);
     expect(fixture.cancelCalls, hasLength(1));
     expect(closed(), isTrue);
     expect(_caption(tester), _draftCaption);
@@ -562,6 +566,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('publish-draft-$_draftId')));
     await tester.pumpAndSettle();
+    await leaveUnsavedPostIfAsked(tester);
     expect(find.byKey(_sheet), findsNothing,
         reason: 'Nothing is running, so nothing is asked');
     await goToUploaderStep(tester, 1);

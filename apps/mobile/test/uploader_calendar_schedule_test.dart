@@ -280,6 +280,27 @@ void main() {
     expect(store.savedRequests, isEmpty);
   });
 
+  testWidgets(
+      "a calendar day that is the plan's last suggests its latest allowed time",
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: UploaderScreen(
+      initialVideoPath: _calendarVideo.path,
+      probePublishMedia: probeValidPublishMedia,
+      loadSocialPublishingReadiness: connectedPublishingReadinessForTests,
+      // Pro schedules 15 days ahead: up to 26 Oct at 12:00.
+      initialScheduleDate: DateTime(2026, 10, 26),
+      now: () => DateTime(2026, 10, 11, 12, 3),
+      draftStore: TestPublishDraftStore(),
+      loadSocialConnections: _calendarConnections,
+      loadSubscription: () async => _subscription('PRO'),
+    ))));
+    await tester.pumpAndSettle();
+    await _chooseSchedule(tester);
+    expect(find.text('ลงโพสต์ 26 ต.ค. 2026 เวลา 12:00 น.'), findsOneWidget);
+  });
+
   testWidgets('calendar today suggests a future time after the default passed',
       (tester) async {
     await tester.pumpWidget(MaterialApp(

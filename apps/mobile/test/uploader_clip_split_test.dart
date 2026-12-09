@@ -28,6 +28,7 @@ import 'support/caption_test_navigation.dart';
 import 'support/drafts_grid_test_actions.dart';
 import 'support/line_break_expectations.dart';
 import 'support/publish_preflight_fixtures.dart';
+import 'support/uploader_keep_post_test_actions.dart';
 import 'support/uploader_wizard_test_navigation.dart';
 import 'uploader_video_english_test.dart';
 
@@ -1291,6 +1292,8 @@ void main() {
     await fixture.mount(tester);
     await _tap(tester, 'uploader-open-drafts');
     await _tap(tester, 'publish-draft-${group.sourceDraftId}');
+    // The composer opened with a clip, so it asks to keep that post first.
+    await leaveUnsavedPostIfAsked(tester);
     expect(_key('clip-group-caption-scopes'), findsNothing);
     expect(_key('uploader-step-caption'), findsNothing);
     expect(_key('uploader-ai-generate-button'), findsNothing);

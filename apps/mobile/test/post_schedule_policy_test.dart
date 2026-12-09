@@ -281,4 +281,57 @@ void main() {
       }
     });
   });
+
+  // 2026-12-10: the pickers offer the plan's last calendar day, but the limit
+  // is 24-hour days from now, so most of that day used to be refused.
+  group('picking the last allowed day', () {
+    final now = DateTime(2026, 11, 14, 10, 3);
+    const limit = Duration(days: 15);
+
+    test('the latest allowed time is rounded down to five minutes', () {
+      expect(latestPostScheduleTime(now: now, limit: limit),
+          DateTime(2026, 11, 29, 10, 0));
+      expect(latestPostScheduleTime(now: now.toUtc(), limit: limit),
+          DateTime(2026, 11, 29, 10, 0));
+    });
+
+    test('a later time on the last day becomes the latest allowed time', () {
+      final picked = postScheduleTimeForPickedDay(
+          day: DateTime(2026, 11, 29),
+          hour: 18,
+          minute: 30,
+          now: now,
+          limit: limit);
+      expect(picked, DateTime(2026, 11, 29, 10, 0));
+      expect(
+          isPostScheduleWithinLimit(
+              scheduledAt: picked.toUtc(), now: now, plan: 'PRO'),
+          isTrue);
+      // The time it replaced is refused, as a hand-picked one still is.
+      expect(
+          isPostScheduleWithinLimit(
+              scheduledAt: DateTime(2026, 11, 29, 18, 30).toUtc(),
+              now: now,
+              plan: 'PRO'),
+          isFalse);
+    });
+
+    test('every other case keeps the time', () {
+      DateTime pick(DateTime day, int hour, int minute,
+              {Duration? limit = limit}) =>
+          postScheduleTimeForPickedDay(
+              day: day, hour: hour, minute: minute, now: now, limit: limit);
+      // An allowed time on the last day.
+      expect(pick(DateTime(2026, 11, 29), 9, 15), DateTime(2026, 11, 29, 9, 15));
+      // Another day.
+      expect(
+          pick(DateTime(2026, 11, 28), 18, 30), DateTime(2026, 11, 28, 18, 30));
+      // A day past the limit is refused by the limit, not moved.
+      expect(
+          pick(DateTime(2026, 11, 30), 18, 30), DateTime(2026, 11, 30, 18, 30));
+      // No known plan.
+      expect(pick(DateTime(2026, 11, 29), 18, 30, limit: null),
+          DateTime(2026, 11, 29, 18, 30));
+    });
+  });
 }

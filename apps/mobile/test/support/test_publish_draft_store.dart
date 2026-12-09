@@ -63,6 +63,7 @@ class TestPublishDraftStore
       platformSchedulePlan: plan,
       channelTrimPlan: current.channelTrimPlan,
       accountSet: current.accountSet,
+      aiCaptionResult: current.aiCaptionResult,
     );
     drafts[draftId] = updated;
     return updated;
@@ -164,6 +165,7 @@ class TestPublishDraftStore
           ? null
           : request.channelTrimPlan,
       accountSet: request.accountSet,
+      aiCaptionResult: request.aiCaptionResult,
       mediaContentFingerprint: fingerprint,
       uploadedMedia:
           request.uploadedMedia?.mediaContentFingerprint == fingerprint

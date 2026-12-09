@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/publish_preflight_fixtures.dart';
 import 'support/test_publish_draft_store.dart';
+import 'support/uploader_keep_post_test_actions.dart';
 import 'support/uploader_wizard_test_navigation.dart';
 import 'uploader_caption_english_test.dart';
 
@@ -364,12 +365,19 @@ void main() {
     _leaveApp(tester);
     await tester.pump();
     expect(fixture.store.savedRequests.single.caption, 'My own words');
+    expect(fixture.store.savedRequests.single.aiCaptionResult, isNull);
     gate.complete(captionEnglishResult());
     await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(seconds: 5));
-    // The preview waits for the seller; the caption is unchanged.
-    expect(fixture.store.savedRequests, hasLength(1));
+    // The preview waits for the seller and the caption is unchanged, but the
+    // paid answer is a change: it is kept with the same draft (2026-12-10).
+    final requests = fixture.store.savedRequests;
+    expect(requests, hasLength(2));
+    expect(requests.last.id, requests.first.id);
+    expect(requests.last.caption, 'My own words');
+    expect(requests.last.aiCaptionResult!.choices.single,
+        contains('แคปชั่นจากบริการจำลอง'));
 
     _returnToApp(tester);
     await tester.pumpAndSettle();
@@ -379,6 +387,106 @@ void main() {
     await tester.pumpAndSettle();
     expect(_caption(tester), contains('แคปชั่นจากบริการจำลอง'));
     expect(fixture.requests, hasLength(1));
+  });
+
+  group('a paid AI answer not picked yet (2026-12-10)', () {
+    RealClipCaptionResult threeChoices() {
+      final base = captionEnglishResult();
+      return RealClipCaptionResult(
+          caption: base.caption,
+          isFallback: false,
+          platformCaptions: const {},
+          captionOptions: const ['ตัวเลือกที่สอง', 'ตัวเลือกที่สาม'],
+          hooks: const [],
+          hashtags: base.hashtags,
+          seoKeywords: base.seoKeywords,
+          searchTitle: base.searchTitle,
+          source: base.source,
+          quota: base.quota);
+    }
+
+    Future<void> expectChoicesOffered(WidgetTester tester) async {
+      await tapCaptionEnglishControl(tester, 'uploader-ai-reopen-result');
+      expect(find.byKey(const ValueKey('uploader-shared-ai-preview')),
+          findsOneWidget);
+      for (var index = 0; index < 3; index++) {
+        expect(
+            find.byKey(ValueKey('uploader-shared-ai-option-$index'),
+                skipOffstage: false),
+            findsOneWidget);
+      }
+    }
+
+    testWidgets(
+        'is kept with the draft and offered again after the app restarts',
+        (tester) async {
+      final gate = Completer<RealClipCaptionResult>();
+      final fixture = CaptionEnglishFixture()..aiGate = gate.future;
+      await _mount(tester, fixture);
+      await tapCaptionEnglishControl(tester, 'uploader-ai-generate-button');
+      _leaveApp(tester);
+      await tester.pump();
+      expect(fixture.store.savedRequests.single.aiCaptionResult, isNull);
+
+      // The answer lands while the app is away; three choices wait for the
+      // seller, so nothing is applied, yet the answer is saved.
+      gate.complete(threeChoices());
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 5));
+      final requests = fixture.store.savedRequests;
+      expect(requests, hasLength(2));
+      expect(requests.last.id, requests.first.id);
+      expect(requests.last.caption, isEmpty);
+      final kept = requests.last.aiCaptionResult!;
+      expect(kept.choices, hasLength(3));
+      expect(kept.choices.first, contains('แคปชั่นจากบริการจำลอง'));
+      expect(kept.creditsUsed, 1);
+
+      // The phone closes the app; the seller opens the draft again.
+      final draftId = requests.last.id;
+      await tester.pumpWidget(const SizedBox.shrink());
+      _returnToApp(tester);
+      await tester.pump();
+      fixture
+        ..initialVideo = null
+        ..initialDraftId = draftId;
+      await fixture.mount(tester);
+      expect(_caption(tester), isEmpty);
+      await expectChoicesOffered(tester);
+      await tester.tap(find.byKey(const ValueKey('uploader-shared-ai-option-1'),
+          skipOffstage: false));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('uploader-shared-ai-apply')));
+      await tester.pumpAndSettle();
+      expect(_caption(tester), contains('ตัวเลือกที่สอง'));
+      // Offered again without another AI request or charge.
+      expect(fixture.requests, hasLength(1));
+    });
+
+    testWidgets('stays with the draft after the seller saves it by hand',
+        (tester) async {
+      final fixture = CaptionEnglishFixture()..result = threeChoices();
+      await _mount(tester, fixture);
+      await tapCaptionEnglishControl(tester, 'uploader-ai-generate-button');
+      expect(find.byKey(const ValueKey('uploader-shared-ai-preview')),
+          findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('uploader-shared-ai-close')));
+      await tester.pumpAndSettle();
+
+      await _tapHeaderButton(tester, 'uploader-save-draft-button');
+      expect(fixture.store.savedRequests.single.aiCaptionResult!.choices,
+          hasLength(3));
+      // The saved draft holds its own clip copy now; the answer goes with it.
+      await _type(tester, 'Written after saving');
+      await _tapHeaderButton(tester, 'uploader-save-draft-button');
+      final requests = fixture.store.savedRequests;
+      expect(requests, hasLength(2));
+      expect(requests.last.caption, 'Written after saving');
+      expect(requests.last.aiCaptionResult!.choices, hasLength(3));
+      await expectChoicesOffered(tester);
+      expect(fixture.requests, hasLength(1));
+    });
   });
 
   testWidgets('Leave without saving deletes a draft only the quiet save made',
@@ -528,6 +636,8 @@ void main() {
     await _tapHeaderButton(tester, 'uploader-open-drafts');
     await tester.tap(find.byKey(const ValueKey('publish-draft-draft-ready')));
     await tester.pumpAndSettle();
+    // The composer opened with a clip, so it asks to keep that post first.
+    await leaveUnsavedPostIfAsked(tester);
     await _completeYouTubeSettings(tester);
     await goToUploaderStep(tester, 3);
     final post = find.byKey(const ValueKey('uploader-sticky-post-button'));

@@ -157,6 +157,64 @@ void main() {
     }
   });
 
+  // Release review 2026-12-10: at the maximum the server lists the
+  // quantities up to the one paid for now, so the member can lower it.
+  test('at the maximum the listed lower quantities can be chosen', () {
+    Map<String, Object?> body(List<Object?> products,
+            {String status = 'ACTIVE', int paid = 5}) =>
+        {
+          ..._eligibleBody,
+          'eligible': false,
+          'ineligibleReason': 'AT_MAXIMUM',
+          'includedSets': 1,
+          'boughtSets': paid,
+          'paidSets': paid,
+          'maxSets': 6,
+          'subscription': {
+            'productId': 'postdee_extra_sets_${paid}_monthly',
+            'boughtSets': paid,
+            'status': status,
+            'periodEnd': '2099-01-01T00:00:00.000Z',
+            'willRenew': true,
+          },
+          'products': products,
+        };
+    final listed = [
+      for (var n = 1; n <= 5; n++) _product(n, n + 1, current: n == 5),
+    ];
+
+    final lower = ExtraAccountSetsStatus.fromJson(body(listed));
+    expect(lower.eligible, isFalse);
+    expect(lower.ineligibleReason, ExtraAccountSetsIneligibleReason.atMaximum);
+    expect(lower.products.map((p) => p.boughtSets), [1, 2, 3, 4, 5]);
+    expect(lower.lowerOnly, isTrue);
+    expect(lower.canBuy, isTrue);
+    expect(lower.currentProduct?.boughtSets, 5);
+
+    // Never more than is paid for, even if the answer lists it.
+    final above = ExtraAccountSetsStatus.fromJson(
+        body([...listed.take(3), _product(4, 5), _product(5, 6)], paid: 3));
+    expect(above.products.map((p) => p.boughtSets), [1, 2, 3]);
+
+    // An older server lists nothing, and only the current one leaves
+    // nothing to lower.
+    for (final products in [<Object?>[], [listed.last]]) {
+      final status = ExtraAccountSetsStatus.fromJson(body(products));
+      expect(status.lowerOnly, isFalse);
+      expect(status.canBuy, isFalse);
+    }
+    // Only an active subscription is lowered.
+    final issue =
+        ExtraAccountSetsStatus.fromJson(body(listed, status: 'BILLING_ISSUE'));
+    expect(issue.products, isEmpty);
+    expect(issue.canBuy, isFalse);
+    // Other reasons still carry no products.
+    final plan = ExtraAccountSetsStatus.fromJson(
+        {...body(listed), 'ineligibleReason': 'PLAN_LIMIT'});
+    expect(plan.products, isEmpty);
+    expect(plan.lowerOnly, isFalse);
+  });
+
   test('switched off, malformed and mismatched answers never widen anything',
       () {
     final off = ExtraAccountSetsStatus.fromJson(

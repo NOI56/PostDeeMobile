@@ -356,4 +356,80 @@ void main() {
     expect(harness.posts, isEmpty);
     expect(tester.takeException(), isNull);
   });
+
+  // Release review 2026-12-10: Business is the top plan and credit packs are
+  // not sold, so a Business member is told when credits come back, with a
+  // plain OK instead of the plans.
+  group('Business out of post credits', () {
+    void expectNoUpgrade(String text) {
+      expect(text, isNot(contains('ดูแพ็กเกจ')));
+      expect(text, isNot(contains('อัปเกรด')));
+      expect(text, contains('รับทราบ'));
+    }
+
+    testWidgets('used up says next month and offers no plans', (tester) async {
+      final harness = await _harness(tester)
+        ..plan = 'BUSINESS'
+        ..savedUnits = 0
+        ..freshUnits = 0;
+      await harness.seed();
+      await harness.mount(tester);
+      await _openReviewAndConfirm(tester);
+
+      expect(harness.sendScreens, 0);
+      final text = _sheetText(tester);
+      expect(text, contains(postCreditsOutTitle));
+      expect(text, contains(postCreditsOutBusinessBody));
+      expect(text, isNot(contains(postCreditsOutPaidBody)));
+      expectNoUpgrade(text);
+
+      await _tapSheetButton(tester, 'uploader-business-credits-sheet-ok');
+      expect(_sheet, findsNothing);
+      expect(harness.paywalls, 0);
+      expect(harness.posts, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('too few for the channels says fewer channels or next month',
+        (tester) async {
+      final harness = await _harness(tester)
+        ..plan = 'BUSINESS'
+        ..savedUnits = 1
+        ..freshUnits = 1;
+      await harness.seed();
+      await harness.mount(tester);
+      await _openReviewAndConfirm(tester);
+
+      final text = _sheetText(tester);
+      expect(text, contains(postCreditsShortTitle));
+      expect(text, contains(postCreditShortageBusinessMessage));
+      expectNoUpgrade(text);
+      await _tapSheetButton(tester, 'uploader-business-credits-sheet-ok');
+      expect(harness.paywalls, 0);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a server refusal says next month and offers no plans',
+        (tester) async {
+      final harness = await _harness(tester)
+        ..plan = 'BUSINESS'
+        ..postError = const ApiException(
+          'Business included monthly post units are exhausted',
+          statusCode: 402,
+          code: 'POST_LIMIT_REACHED',
+        );
+      await harness.seed();
+      await harness.mount(tester);
+      await _openReviewAndConfirm(tester);
+
+      expect(harness.posts, hasLength(1));
+      final text = _sheetText(tester);
+      expect(text, contains(postCreditsShortTitle));
+      expect(text, contains(postCreditShortageBusinessMessage));
+      expectNoUpgrade(text);
+      await _tapSheetButton(tester, 'uploader-business-credits-sheet-ok');
+      expect(harness.paywalls, 0);
+      expect(tester.takeException(), isNull);
+    });
+  });
 }

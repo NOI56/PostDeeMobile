@@ -111,6 +111,56 @@ void main() {
       ),
     );
   });
+  // Release review 2026-12-10: the helper also refuses a store build without
+  // billing, without the Google sign-in client id, with the Staging switch, or
+  // without a version code above the last build (2020).
+  test('production helper refuses unsafe store-build settings', () async {
+    final contents =
+        await File('tool/postdee-production.ps1').readAsString();
+
+    expect(contents,
+        contains(r"if ($merged['ENABLE_REVENUECAT_BILLING'] -ne $true) {"));
+    expect(contents,
+        contains('ENABLE_REVENUECAT_BILLING must be true for production runs.'));
+
+    expect(contents, contains(r"-not $merged.Contains('GOOGLE_SERVER_CLIENT_ID')"));
+    expect(contents,
+        contains(r'[string]::IsNullOrWhiteSpace($googleServerClientId)'));
+    expect(contents, contains("EndsWith('.apps.googleusercontent.com'"));
+    expect(contents, contains('GOOGLE_SERVER_CLIENT_ID must be set'));
+
+    expect(contents,
+        contains(r"([string]$merged['POSTDEE_STAGING_BUILD']).Trim() -ieq 'true'"));
+    expect(contents, contains("-match 'POSTDEE_STAGING_BUILD=true'"));
+    expect(contents,
+        contains('POSTDEE_STAGING_BUILD must not be true for production runs.'));
+
+    expect(contents, contains(r'$minimumStoreBuildNumber = 2021'));
+    expect(contents, contains("StartsWith('--build-number='"));
+    expect(contents, contains(r"$argument -ceq '--build-number'"));
+    expect(contents, contains(r"$buildNumberText -notmatch '^[0-9]{1,10}\z'"));
+    expect(contents,
+        contains(r'[int64]$buildNumberText -lt $minimumStoreBuildNumber'));
+    expect(contents, contains('--build-number=<n> is required'));
+
+    // Values are never printed: no message interpolates a define's value.
+    for (final line in contents.split('\n')) {
+      if (!line.trimLeft().startsWith('throw')) continue;
+      expect(line, isNot(contains(r'$googleServerClientId')), reason: line);
+      expect(line, isNot(contains(r'$merged[')), reason: line);
+    }
+
+    // Every refusal comes before Flutter starts.
+    final flutterCall = contents.indexOf(r'& $flutter @flutterCommand');
+    for (final marker in [
+      'ENABLE_REVENUECAT_BILLING must be true',
+      'GOOGLE_SERVER_CLIENT_ID must be set',
+      'POSTDEE_STAGING_BUILD must not be true',
+      '--build-number must be at least',
+    ]) {
+      expect(contents.indexOf(marker), lessThan(flutterCall), reason: marker);
+    }
+  });
   test('production helper builds app bundles from production defines only',
       () async {
     final helper = File('tool/postdee-production.ps1');

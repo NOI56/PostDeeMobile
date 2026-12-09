@@ -446,6 +446,59 @@ void main() {
     }
   });
 
+  // Release review 2026-12-10: Business is the top plan and credit packs
+  // are not sold, so a Business shortage never says to upgrade and offers
+  // no plans; other plans keep their advice.
+  testWidgets('Business AI credit shortages say when credits come back',
+      (tester) async {
+    final usedUp = captionCreditShortageMessage(
+        tier: captionTierStandard,
+        availableCredits: 0,
+        freeWelcome: false,
+        business: true);
+    expect(usedUp, captionBusinessMonthlyCreditsUsedUpMessage);
+    expect(
+        captionCreditShortageMessage(
+            tier: captionTierSmart,
+            availableCredits: 0,
+            freeWelcome: false,
+            business: true),
+        captionBusinessMonthlyCreditsUsedUpMessage);
+    final smart = captionCreditShortageMessage(
+        tier: captionTierSmart,
+        availableCredits: 1,
+        freeWelcome: false,
+        business: true);
+    expect(smart, 'เครดิต AI ไม่พอ ต้องใช้ 2 เครดิต ใช้โหมดมาตรฐาน');
+    for (final message in [usedUp, smart]) {
+      expect(message, isNot(contains('อัปเกรด')));
+      // No plans button beside it.
+      expect(isCaptionCreditShortageMessage(message), isFalse);
+    }
+    // Other plans are unchanged.
+    expect(
+        captionCreditShortageMessage(
+            tier: captionTierStandard, availableCredits: 0, freeWelcome: false),
+        captionMonthlyCreditsUsedUpMessage);
+
+    final english = await _context(tester, 'en');
+    expect(localizeCaptionMessage(english, usedUp),
+        "This month's AI credits are used up. New credits arrive next month.");
+    expect(localizeCaptionMessage(english, smart),
+        'Not enough AI credits. 2 credits required. Use Standard mode.');
+    for (final language in ['vi', 'tl', 'ja', 'es', 'pt']) {
+      final context = await _context(tester, language);
+      for (final message in [usedUp, smart]) {
+        final shown = localizeCaptionMessage(context, message);
+        expect(shown, isNot(contains('Not enough')), reason: language);
+        expect(shown, isNot(contains("This month's")), reason: language);
+        expect(shown, isNot(contains('เครดิต')), reason: language);
+      }
+      expect(localizeCaptionMessage(context, smart), contains('2'),
+          reason: language);
+    }
+  });
+
   testWidgets('generation prices and current credit advice translate exactly',
       (tester) async {
     final context = await _context(tester, 'en');

@@ -1629,11 +1629,6 @@ const accountUiTranslations = <String, (String, String)>{
     'Bạn vẫn đang trả tiền cho {count} tài khoản mua thêm, nhưng gói Starter không dùng được các tài khoản này. Hãy nâng cấp lên Pro trở lên để dùng tiếp, hoặc hủy trong cửa hàng ứng dụng.',
     'Nagbabayad ka pa rin para sa {count} dagdag na account, pero hindi ito magagamit ng Starter plan. Mag-upgrade sa Pro pataas para magamit ang mga ito, o kanselahin sa app store.'
   ),
-  'You pay for {paid} extra accounts but can use {usable}, because the maximum is {max} accounts. You can lower the number in the app store.':
-      (
-    'Bạn trả tiền cho {paid} tài khoản mua thêm nhưng chỉ dùng được {usable}, vì tối đa là {max} tài khoản. Bạn có thể giảm số lượng trong cửa hàng ứng dụng.',
-    'Nagbabayad ka para sa {paid} dagdag na account pero {usable} lang ang magagamit, dahil hanggang {max} account lang ang puwede. Puwede mong bawasan ang bilang sa app store.'
-  ),
   'Your extra accounts will not renew. They stay available until {date}.': (
     'Các tài khoản mua thêm sẽ không tự gia hạn. Bạn vẫn dùng được đến {date}.',
     'Hindi na mare-renew ang mga dagdag mong account. Magagamit pa ang mga ito hanggang {date}.'

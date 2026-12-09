@@ -30,6 +30,7 @@ import '../auth/firebase_id_token_refresher.dart';
 import '../auth/phone_verification_screen.dart';
 import '../calendar/calendar_screen.dart';
 import '../billing/addon_pending_store.dart';
+import '../captions/ai_caption_consent.dart';
 import '../captions/caption_writing_style_store.dart';
 import '../captions/caption_settings_guide_store.dart';
 import '../captions/caption_tier_store.dart';
@@ -46,6 +47,7 @@ import '../notifications/push_messaging_gateway.dart';
 import '../notifications/push_notification.dart';
 import '../onboarding/onboarding_flow.dart';
 import '../platforms/connections_screen.dart';
+import '../profile/profile_draft_store.dart';
 import '../profile/profile_screen.dart';
 import '../posts/post_detail_screen.dart';
 import '../posts/posts_screen.dart';
@@ -1385,6 +1387,18 @@ class _PostDeeShellState extends State<PostDeeShell> {
         try {
           await const SharedPreferencesNotificationHistoryStore()
               .clearForDeletedAccount(capturedOwnerUserId);
+        } catch (_) {
+          localDraftCleanupFailed = true;
+        }
+        try {
+          await const SharedPreferencesProfileDraftStore()
+              .clearForDeletedAccount(capturedOwnerUserId);
+        } catch (_) {
+          localDraftCleanupFailed = true;
+        }
+        try {
+          await const SharedPreferencesAiCaptionConsentStore()
+              .withdrawConsent(capturedOwnerUserId);
         } catch (_) {
           localDraftCleanupFailed = true;
         }

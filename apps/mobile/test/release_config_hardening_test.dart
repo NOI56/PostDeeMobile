@@ -76,6 +76,21 @@ void main() {
     );
   });
 
+  // google_sign_in reads string default_web_client_id by name when the
+  // GOOGLE_SERVER_CLIENT_ID define is empty; release shrinking would remove
+  // it and Google sign-in would then fail on store builds only.
+  test('Android release keeps the Google sign-in web client id', () {
+    final xml =
+        File('android/app/src/main/res/raw/keep.xml').readAsStringSync();
+    final keep = RegExp(r'tools:keep="([^"]*)"').firstMatch(xml)?.group(1);
+    expect(keep, isNotNull);
+    expect(keep!.split(',').map((entry) => entry.trim()),
+        containsAll(<String>[
+          '@bool/com_crashlytics_RequireBuildId',
+          '@string/default_web_client_id',
+        ]));
+  });
+
   // RevenueCat's Amazon Appstore module ends its consumer keep rules with a
   // global -dontoptimize, which turned R8 optimization off for the whole app
   // (Play Console: DEX optimization 0% up to build 2019). The release build

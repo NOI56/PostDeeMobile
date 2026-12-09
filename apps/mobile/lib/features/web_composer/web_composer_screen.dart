@@ -31,6 +31,10 @@ import '../shared/postdee_skeleton.dart';
 import '../shared/postdee_status_sheet.dart';
 import '../shared/postdee_success_mark.dart';
 import '../shared/postdee_time_picker.dart';
+import '../uploader/caption_credit_shortage.dart'
+    show
+        captionBusinessMonthlyCreditsUsedUpEnglishMessage,
+        captionBusinessMonthlyCreditsUsedUpMessage;
 import '../uploader/caption_quota_strip.dart';
 import '../uploader/channel_localizations.dart';
 import '../uploader/instagram_hashtag_limit.dart';
@@ -848,6 +852,12 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
           if (_captionQuota?.usesFreeWelcome == true) {
             return _welcomeText(freeWelcomeUsedUpMessage);
           }
+          // Business is the top plan: nothing to upgrade to.
+          if (_captionQuota?.plan == 'BUSINESS' ||
+              _subscription?.isBusiness == true) {
+            return _t(captionBusinessMonthlyCreditsUsedUpMessage,
+                captionBusinessMonthlyCreditsUsedUpEnglishMessage);
+          }
           return _t(
               'ใช้เครดิต AI ของเดือนนี้ครบแล้ว รอรอบเดือนถัดไป หรืออัปเกรดแพ็กเกจในแอปมือถือ',
               'You have used this month’s AI credits. Wait for next month or upgrade your plan in the mobile app.');
@@ -1315,6 +1325,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     }
     return apiErrorMessage(error,
         languageCode: language,
+        business: _subscription?.isBusiness == true,
         fallbackMessage: _t('ส่งโพสต์ไม่สำเร็จ ลองอีกครั้ง',
             'Could not send the post. Please try again.'));
   }

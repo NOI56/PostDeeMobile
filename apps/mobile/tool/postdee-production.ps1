@@ -86,6 +86,59 @@ if ($merged['ALLOW_LOCAL_MOCK_AUTH'] -ne $false) {
   throw "ALLOW_LOCAL_MOCK_AUTH must be false for production runs."
 }
 
+# Plans are sold only through the stores; a store build without billing
+# cannot sell or restore them.
+if ($merged['ENABLE_REVENUECAT_BILLING'] -ne $true) {
+  throw "ENABLE_REVENUECAT_BILLING must be true for production runs."
+}
+
+# Google sign-in needs the Web OAuth client id. Only presence and shape are
+# checked here; the value is never printed.
+$googleServerClientId = ([string]$merged['GOOGLE_SERVER_CLIENT_ID']).Trim()
+if (
+  -not $merged.Contains('GOOGLE_SERVER_CLIENT_ID') -or
+  [string]::IsNullOrWhiteSpace($googleServerClientId) -or
+  -not $googleServerClientId.EndsWith('.apps.googleusercontent.com', [System.StringComparison]::Ordinal) -or
+  $googleServerClientId -eq '.apps.googleusercontent.com'
+) {
+  throw "GOOGLE_SERVER_CLIENT_ID must be set to the Google Web OAuth client id (ending in .apps.googleusercontent.com) for production runs."
+}
+
+# The Staging switch picks the Staging Firebase web app and shows the STAGING
+# strip; it never belongs in a production run, from the file or the command.
+$stagingBuildArguments = @($FlutterArgs | Where-Object { $_ -match 'POSTDEE_STAGING_BUILD=true' })
+if (([string]$merged['POSTDEE_STAGING_BUILD']).Trim() -ieq 'true' -or $stagingBuildArguments.Count -gt 0) {
+  throw "POSTDEE_STAGING_BUILD must not be true for production runs."
+}
+
+# Store builds need an explicit version code above every one already built
+# for Google Play (2020 was the last before this check). Flutter takes both
+# --build-number=<n> and --build-number <n>.
+$minimumStoreBuildNumber = 2021
+if ($Command -in @('build-apk', 'build-appbundle')) {
+  $buildNumberText = $null
+  for ($index = 0; $index -lt $FlutterArgs.Count; $index++) {
+    $argument = [string]$FlutterArgs[$index]
+    if ($argument.StartsWith('--build-number=', [System.StringComparison]::Ordinal)) {
+      $buildNumberText = $argument.Substring('--build-number='.Length)
+    } elseif ($argument -ceq '--build-number') {
+      $buildNumberText = if ($index + 1 -lt $FlutterArgs.Count) { [string]$FlutterArgs[$index + 1] } else { '' }
+    }
+  }
+
+  if ($null -eq $buildNumberText) {
+    throw "--build-number=<n> is required for production Android APK/AAB builds (at least $minimumStoreBuildNumber, above the last build)."
+  }
+
+  if ($buildNumberText -notmatch '^[0-9]{1,10}\z') {
+    throw "--build-number must be a whole number for production Android APK/AAB builds."
+  }
+
+  if ([int64]$buildNumberText -lt $minimumStoreBuildNumber) {
+    throw "--build-number must be at least $minimumStoreBuildNumber for production Android APK/AAB builds."
+  }
+}
+
 if ($merged['ENABLE_REVENUECAT_BILLING'] -eq $true) {
   $revenueCatKeyNames = @(
     'REVENUECAT_API_KEY',

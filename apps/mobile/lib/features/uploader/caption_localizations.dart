@@ -355,6 +355,8 @@ const _englishMessages = <String, String>{
       'AI did not return captions for all selected channels. Please try again later.',
   'เครดิต AI เดือนนี้หมดแล้ว อัปเกรดแพ็กเกจ หรือรอรอบเดือนถัดไป':
       "This month's AI credits are used up. Upgrade your plan or wait for the next monthly reset.",
+  captionBusinessMonthlyCreditsUsedUpMessage:
+      captionBusinessMonthlyCreditsUsedUpEnglishMessage,
   'กรุณาอัปเดตแอปหรือตรวจสอบช่องทางที่เลือก แล้วลองสร้างแคปชั่นใหม่':
       'Update the app or check your selected channels, then try generating captions again.',
   'อัปโหลดคลิปให้ AI ไม่สำเร็จ ลองเลือกคลิป MP4 ที่ไฟล์เล็กลง':

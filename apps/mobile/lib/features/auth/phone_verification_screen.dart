@@ -135,10 +135,11 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
   bool _saleOnlyTyped = false;
 
   /// Plans are sold in the seller's country but no verification SMS is sent
-  /// there: the number typed says so, or the device region does while no
-  /// country has been picked.
+  /// there: the number typed says so, the seller picked a sale-only country,
+  /// or the device region says so while no country has been picked.
   bool get _showsSaleOnlyNotice =>
       _saleOnlyTyped ||
+      _chosenCountry?.saleOnly == true ||
       (_chosenCountry == null &&
           phoneSaleOnlyDeviceRegion(
                   WidgetsBinding.instance.platformDispatcher.locales) !=
@@ -545,7 +546,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
             keyboardType: TextInputType.phone,
             decoration: InputDecoration(
               label: const _PhoneVerificationText('เบอร์โทร', softWrap: true),
-              hintText: country.example,
+              hintText: country.example.isEmpty ? null : country.example,
               helper: Text(
                 // Thai joins the two parts with a space, never a middle dot.
                 '$countryName${_phoneVerificationUsesThai(context) ? ' ' : ' · '}${_phoneVerificationText(context, 'แตะรหัสประเทศเพื่อเปลี่ยน', 'Tap the country code to change it')}',
@@ -872,48 +873,75 @@ class _PhoneCountrySheet extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: AppTheme.spaceLg),
               children: [
                 for (final country in phoneVerificationCountries)
-                  Semantics(
-                    selected: country == selected,
-                    button: true,
-                    child: PostDeePressFeedback(
-                      child: InkWell(
-                        key: ValueKey(
-                            'phone-verification-country-${country.isoCode}'),
-                        onTap: () => Navigator.of(context).pop(country),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: AppTheme.spaceLg,
-                              vertical: AppTheme.spaceMd),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: PostDeeBalancedWrap(child: Text(
-                                  country.nameFor(languageCode),
-                                  style: textTheme.bodyLarge
-                                      ?.copyWith(fontWeight: FontWeight.w600),
-                                )),
-                              ),
-                              const SizedBox(width: AppTheme.spaceMd),
-                              PostDeeBalancedWrap(child: Text(
-                                country.dialCodeText,
-                                style: textTheme.bodyMedium
-                                    ?.copyWith(color: AppTheme.textSecondary),
-                              )),
-                              const SizedBox(width: AppTheme.spaceMd),
-                              country == selected
-                                  ? Icon(Icons.check_circle,
-                                      color: AppTheme.accentCyanInk)
-                                  : const SizedBox(width: 24),
-                            ],
-                          ),
-                        ),
+                  _row(context, country, languageCode),
+                // Sale-only countries (release review 2026-12-10): plans are
+                // sold there, so the seller can find their country, but
+                // choosing one shows the plans and never sends an SMS.
+                Padding(
+                  key: const ValueKey('phone-verification-sale-only-heading'),
+                  padding: const EdgeInsets.fromLTRB(AppTheme.spaceLg,
+                      AppTheme.spaceLg, AppTheme.spaceLg, AppTheme.spaceXs),
+                  child: Semantics(
+                    header: true,
+                    child: PostDeeBalancedWrap(
+                      child: Text(
+                        _phoneVerificationText(
+                            context,
+                            'สมัครแพ็กเกจได้ ไม่มีเครดิตฟรี',
+                            'Plans only, no free credits'),
+                        style: textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.textSecondary),
                       ),
                     ),
                   ),
+                ),
+                for (final country in phoneSaleOnlyCountries)
+                  _row(context, country, languageCode),
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _row(BuildContext context, PhoneVerificationCountry country,
+      String languageCode) {
+    final textTheme = Theme.of(context).textTheme;
+    return Semantics(
+      selected: country == selected,
+      button: true,
+      child: PostDeePressFeedback(
+        child: InkWell(
+          key: ValueKey('phone-verification-country-${country.isoCode}'),
+          onTap: () => Navigator.of(context).pop(country),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+                horizontal: AppTheme.spaceLg, vertical: AppTheme.spaceMd),
+            child: Row(
+              children: [
+                Expanded(
+                  child: PostDeeBalancedWrap(child: Text(
+                    country.nameFor(languageCode),
+                    style: textTheme.bodyLarge
+                        ?.copyWith(fontWeight: FontWeight.w600),
+                  )),
+                ),
+                const SizedBox(width: AppTheme.spaceMd),
+                PostDeeBalancedWrap(child: Text(
+                  country.dialCodeText,
+                  style: textTheme.bodyMedium
+                      ?.copyWith(color: AppTheme.textSecondary),
+                )),
+                const SizedBox(width: AppTheme.spaceMd),
+                country == selected
+                    ? Icon(Icons.check_circle, color: AppTheme.accentCyanInk)
+                    : const SizedBox(width: 24),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

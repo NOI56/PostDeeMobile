@@ -66,13 +66,17 @@ void main() {
 
   test('the push channel is named in every interface language', () {
     // English is the default folder; Android uses "tl" for Filipino.
-    for (final folder in const [
+    // Spanish and Portuguese cover every country variant of each language.
+    const folders = [
       'values',
       'values-th',
       'values-vi',
       'values-tl',
       'values-ja',
-    ]) {
+      'values-es',
+      'values-pt',
+    ];
+    for (final folder in folders) {
       for (final name in const [
         'push_channel_name',
         'push_channel_description',
@@ -82,8 +86,14 @@ void main() {
         expect(value!.trim(), isNotEmpty, reason: '$folder: $name is empty');
       }
     }
+    // Translated, not copied from English.
+    for (final folder in const ['values-es', 'values-pt']) {
+      expect(_stringResource(folder, 'push_channel_description'),
+          isNot(_stringResource('values', 'push_channel_description')),
+          reason: folder);
+    }
     // Customer text never names an outside provider.
-    for (final folder in const ['values', 'values-th']) {
+    for (final folder in folders) {
       final xml = File('android/app/src/main/res/$folder/strings.xml')
           .readAsStringSync();
       expect(xml.toLowerCase(), isNot(contains('firebase')));

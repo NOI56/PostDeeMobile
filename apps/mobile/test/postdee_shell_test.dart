@@ -3407,6 +3407,22 @@ void main() {
       ).toJson(),
     );
     await preferences.setString(otherStyleKey, otherStyle);
+    // The profile draft and the AI-consent mark of each account.
+    const ownerProfileKeys = [
+      'postdee.profile.display_name.firebase-user-shell',
+      'postdee.profile.store_name.firebase-user-shell',
+      'postdee.profile.account_email.firebase-user-shell',
+    ];
+    for (final key in ownerProfileKeys) {
+      await preferences.setString(key, 'owner value');
+    }
+    await preferences.setString(
+        'postdee.profile.display_name.another-user', 'Other name');
+    const ownerConsentKey =
+        'postdee.ai_caption_consent.v1.firebase-user-shell';
+    const otherConsentKey = 'postdee.ai_caption_consent.v1.another-user';
+    await preferences.setBool(ownerConsentKey, true);
+    await preferences.setBool(otherConsentKey, true);
 
     final keysBeforeDefaults = preferences.getKeys();
     const defaultsStore = SharedPreferencesPlatformPublishDefaultsStore();
@@ -3489,6 +3505,13 @@ void main() {
     expect(preferences.getString(ownerStyleKey), isNull);
     expect(preferences.getString(otherStyleKey), otherStyle);
     expect(preferences.getKeys().intersection(rememberedKeys), isEmpty);
+    for (final key in ownerProfileKeys) {
+      expect(preferences.getString(key), isNull, reason: key);
+    }
+    expect(preferences.getString('postdee.profile.display_name.another-user'),
+        'Other name');
+    expect(preferences.getBool(ownerConsentKey), isNull);
+    expect(preferences.getBool(otherConsentKey), isTrue);
     expect(deletionCalls, [
       'capture-local-drafts',
       'ready',
@@ -3626,6 +3649,9 @@ void main() {
       ).toJson(),
     );
     await preferences.setString(otherStyleKey, otherStyle);
+    const ownerConsentKey =
+        'postdee.ai_caption_consent.v1.firebase-user-shell';
+    await preferences.setBool(ownerConsentKey, true);
     var localCleanupCalls = 0;
 
     await tester.pumpWidget(
@@ -3671,6 +3697,8 @@ void main() {
       CaptionWritingTone.friendly,
     );
     expect(preferences.getString(otherStyleKey), otherStyle);
+    // The account still exists, so its AI consent stays.
+    expect(preferences.getBool(ownerConsentKey), isTrue);
     expect(
       find.text('Could not delete your videos. Your account still exists. Please try again.'),
       findsOneWidget,

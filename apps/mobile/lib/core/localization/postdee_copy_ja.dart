@@ -2,8 +2,10 @@
 // `postDeeUiTranslations` in postdee_text.dart for the master list).
 // First translated 2026-11-29; edit entries in place. Keep every
 // {placeholder} exactly as in the English key.
+import 'postdee_copy_business_credits.dart';
 import 'postdee_copy_catalog_gaps.dart';
 import 'postdee_copy_draft_account_set.dart';
+import 'postdee_copy_extra_set_lowering.dart';
 import 'postdee_copy_free_welcome.dart';
 import 'postdee_copy_japan_seller.dart';
 import 'postdee_copy_plan_cards.dart';
@@ -24,6 +26,8 @@ const japaneseUiTranslations = <String, String>{
   ...planSalesJapaneseUiTranslations,
   ...planCardsJapaneseUiTranslations,
   ...freeWelcomeJapaneseUiTranslations,
+  ...businessCreditsJapaneseUiTranslations,
+  ...extraSetLoweringJapaneseUiTranslations,
   'Sign out?':
       'ログアウトしますか？',
   'You\'ll need to sign in again to use PostDee on this phone.':
@@ -1144,8 +1148,6 @@ const japaneseUiTranslations = <String, String>{
       '{count}個の追加アカウントの料金が引き続き発生していますが、Basicプランでは使用できません。使用するにはPro以上に登録するか、アプリストアで解約してください。',
   'You still pay for {count} extra accounts, but the Starter plan cannot use them. Upgrade to Pro or higher to use them, or cancel in the app store.':
       '{count}個の追加アカウントの料金が引き続き発生していますが、Starterプランでは使用できません。使用するにはPro以上にアップグレードするか、アプリストアで解約してください。',
-  'You pay for {paid} extra accounts but can use {usable}, because the maximum is {max} accounts. You can lower the number in the app store.':
-      '{paid}個の追加アカウントの料金を支払っていますが、上限が{max}アカウントのため、使えるのは{usable}個です。アプリストアで数を減らせます。',
   'Your extra accounts will not renew. They stay available until {date}.':
       '追加アカウントは更新されません。{date}まで利用できます。',
   '{total} accounts: {included} with your plan + {bought} extra':

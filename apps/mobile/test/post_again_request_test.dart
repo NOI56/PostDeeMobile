@@ -4,7 +4,8 @@ import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/posts/post_again_request.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_settings.dart';
 
-PostSummaryResult _post(Map<String, Object?> settings) => PostSummaryResult(
+PostSummaryResult _post(Map<String, Object?> settings, {int? accountSet}) =>
+    PostSummaryResult(
       id: 'previous-post',
       caption: 'Main caption',
       videoS3Key: 'previous-upload',
@@ -12,9 +13,23 @@ PostSummaryResult _post(Map<String, Object?> settings) => PostSummaryResult(
       status: 'PARTIAL_PUBLISHED',
       createdAt: DateTime(2026, 11, 1),
       platformSettings: settings,
+      accountSet: accountSet,
     );
 
 void main() {
+  test('carries the account set the earlier post went to', () {
+    expect(
+        PostAgainRequest.fromPost(
+                _post(const {}, accountSet: 2), {SocialPlatform.tiktok})
+            .accountSet,
+        2);
+    // Older APIs say nothing: the composer keeps its usual choice.
+    expect(
+        PostAgainRequest.fromPost(_post(const {}), {SocialPlatform.tiktok})
+            .accountSet,
+        isNull);
+  });
+
   test('only failed destinations carry captions, including explicit blanks',
       () {
     final request = PostAgainRequest.fromPost(

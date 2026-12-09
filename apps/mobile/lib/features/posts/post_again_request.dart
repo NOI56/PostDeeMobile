@@ -14,6 +14,7 @@ class PostAgainRequest {
     required this.caption,
     required Set<String> platformApiValues,
     this.platformSettings = const PlatformPublishSettings(),
+    this.accountSet,
   }) : platformApiValues = Set.unmodifiable(platformApiValues),
        session = PostDeeAuthSessionStore.instance.captureSession();
 
@@ -21,6 +22,13 @@ class PostAgainRequest {
   final Set<String> platformApiValues;
   final PlatformPublishSettings platformSettings;
   final AuthSessionBinding session;
+
+  /// The account set ("บัญชี N") the earlier post went to; null when the
+  /// server did not say (older APIs, the primary set). The composer posts to
+  /// this set again and, when it can no longer post, asks for a new choice
+  /// instead of falling back to the primary set (review 2026-12-10: a retry
+  /// of one shop's failed post reached another shop's channels).
+  final int? accountSet;
 
   factory PostAgainRequest.fromPost(
       PostSummaryResult post, Iterable<SocialPlatform> destinations) {
@@ -43,6 +51,7 @@ class PostAgainRequest {
     };
     return PostAgainRequest(
       caption: post.caption,
+      accountSet: post.accountSet,
       platformApiValues: {for (final platform in platforms) platform.apiValue},
       platformSettings: PlatformPublishSettings(
         usePlatformCaptions: captions.isNotEmpty,

@@ -705,6 +705,7 @@ class UploaderScreen extends StatefulWidget {
     this.beforeClipGroupMemberSave,
     this.initialScheduleDate,
     this.initialAccountSet,
+    this.initialAccountSetRequired = false,
     this.initialCaption,
     this.initialPlatformApiValues = const {},
     this.initialPlatformSettings,
@@ -834,6 +835,10 @@ class UploaderScreen extends StatefulWidget {
   /// always); the account picker can still change it. A clip-group member
   /// keeps its group's [clipGroupAccountSet].
   final int? initialAccountSet;
+
+  /// Post again: [initialAccountSet] is the earlier post's set and is kept
+  /// like a draft's remembered set (see uploader_account_sets.dart).
+  final bool initialAccountSetRequired;
 
   /// New attempt content only. No previous upload, schedule or receipt is reused.
   /// Ignored when opening an existing draft or a clip-group member.
@@ -3982,6 +3987,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       return;
     }
     _captionController.text = widget.initialCaption ?? '';
+    _rememberPostAgainAccountSet();
     final settings = widget.initialPlatformSettings;
     if (settings != null) {
       _platformSettings = settings;

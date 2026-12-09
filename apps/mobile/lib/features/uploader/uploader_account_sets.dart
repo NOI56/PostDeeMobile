@@ -43,6 +43,15 @@ extension _UploaderAccountSets on _UploaderScreenState {
   int? get _initialRequiredAccountSet =>
       widget.clipGroupEditor ? widget.clipGroupAccountSet : null;
 
+  /// "Post again" goes to the earlier post's set, remembered like a draft's:
+  /// while that set cannot post, sending waits for the member to choose
+  /// again instead of reaching the primary set's channels (review
+  /// 2026-12-10). Runs once from initState, before connections load.
+  void _rememberPostAgainAccountSet() {
+    if (!widget.initialAccountSetRequired) return;
+    _requiredAccountSet = widget.initialAccountSet;
+  }
+
   /// After the PostDee account changed: no draft is open any more.
   void _resetAccountSetChoice() {
     _chosenAccountSet = widget.clipGroupAccountSet;

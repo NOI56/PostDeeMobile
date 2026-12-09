@@ -193,10 +193,29 @@ class FilePublishDraftStore
               await _abandonCancelledSave(request, next);
               rethrow;
             } catch (_) {
-              if (hadTarget) await _deleteDirectoryIfExists(next);
+              if (hadTarget) {
+                await _deleteDirectoryIfExists(next);
+              } else {
+                await _dropUnfinishedFirstSave(request, next);
+              }
               rethrow;
             }
           }));
+
+  /// A first save that failed before its draft was complete (often a full
+  /// phone) leaves nothing to recover, so its partial clip is deleted and a
+  /// moved part goes back to the caller. A complete `.next` whose promotion
+  /// failed stays for [_recoverIfNeeded]. Never throws: the save's own
+  /// error is the one reported.
+  Future<void> _dropUnfinishedFirstSave(
+      PublishDraftSaveRequest request, Directory next) async {
+    try {
+      if (await _readDraft(next, request.id) != null) return;
+    } catch (_) {
+      return;
+    }
+    await _abandonCancelledSave(request, next);
+  }
 
   /// Throws [PublishDraftSaveCancelledException] once [request]'s caller has
   /// stopped the save; never for a request without a cancel check. A check
@@ -213,10 +232,10 @@ class FilePublishDraftStore
     if (stop) throw const PublishDraftSaveCancelledException();
   }
 
-  /// A stopped save keeps nothing new, unlike a failed first save whose
-  /// `.next` is left for recovery: a moved video goes back to the caller and
-  /// the folder, which may hold a copy of a whole clip, is deleted. The
-  /// draft folder itself was never touched.
+  /// A stopped save keeps nothing new, nor does a first save that failed
+  /// before its draft was complete ([_dropUnfinishedFirstSave]): a moved
+  /// video goes back to the caller and the folder, which may hold a copy of
+  /// a whole clip, is deleted. The draft folder itself was never touched.
   Future<void> _abandonCancelledSave(
       PublishDraftSaveRequest request, Directory next) async {
     final moved = File(_resolveRelative(next, _videoRelativePath(request)).path);
@@ -855,8 +874,37 @@ class FilePublishDraftStore
     if (backupDraft != null) {
       await _deleteDirectoryIfExists(target);
       await backup.rename(target.path);
+      return null;
     }
+    await _deleteUnfinishedNext(next);
     return null;
+  }
+
+  /// Deletes [next] when it never held a draft: a first save that stopped
+  /// while the clip was copied in (the app was closed, or the phone ran out
+  /// of space). No list shows such a folder, yet its partial clip kept the
+  /// space for good (review 2026-12-10). The manifest is written last, so a
+  /// folder without a readable one never held a draft; a folder whose
+  /// manifest parses stays, since a newer app may own it. Every store
+  /// operation of this owner runs in turn ([_runSerialized]), so no save is
+  /// writing [next] meanwhile. Best effort: a failed delete is tried again
+  /// the next time the drafts are read.
+  Future<void> _deleteUnfinishedNext(Directory next) async {
+    try {
+      if (!await next.exists()) return;
+      final manifest = File(_join(next.path, 'manifest.json'));
+      if (await manifest.exists()) {
+        try {
+          jsonDecode(await manifest.readAsString());
+          return;
+        } on FormatException {
+          // Cut off while it was written: the save never finished.
+        }
+      }
+      await next.delete(recursive: true);
+    } catch (_) {
+      // Listing and loading drafts must not fail over leftover files.
+    }
   }
 
   Future<PublishDraft?> _readDraft(

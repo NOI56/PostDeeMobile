@@ -12,6 +12,8 @@ import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../billing/paywall_screen.dart';
 import '../platforms/account_set_picker.dart';
+import '../platforms/social_account_choice_sheet.dart'
+    show socialAccountSetDefaultLabel, socialAccountSetLabel;
 import '../platforms/connections_screen.dart'
     show ConnectionsScreen, connectablePlatforms;
 import '../platforms/social_platform.dart';
@@ -32,13 +34,16 @@ import '../shared/postdee_time_picker.dart';
 import '../uploader/caption_quota_strip.dart';
 import '../uploader/channel_localizations.dart';
 import '../uploader/instagram_hashtag_limit.dart';
+import '../uploader/platform_caption_fields.dart'
+    show CaptionOptionsPreviewSheet;
 import '../uploader/platform_publish_preflight.dart';
 import '../uploader/platform_publish_settings.dart';
 import '../uploader/post_quota_strip.dart';
 import '../uploader/publish_schedule_panel.dart';
 import '../uploader/threads_topic.dart' show threadsCaptionMaxLength;
 import '../uploader/tiktok_publishing_settings_sheet.dart';
-import '../uploader/uploader_localizations.dart' show localizeUploaderMessage;
+import '../uploader/uploader_localizations.dart'
+    show accountSetUnavailableText, localizeUploaderMessage;
 import '../uploader/uploader_screen.dart'
     show aiCaptionStandardTimeLimit, aiCaptionWholeClipMaxBytes;
 import 'web_composer_gateway.dart';
@@ -86,6 +91,7 @@ class WebComposerScreen extends StatefulWidget {
     this.onOpenCalendar,
     this.initialScheduleDate,
     this.initialAccountSet,
+    this.initialAccountSetRequired = false,
     this.initialCaption,
     this.initialPlatformApiValues = const {},
     this.initialPlatformSettings,
@@ -105,6 +111,11 @@ class WebComposerScreen extends StatefulWidget {
   /// A day Calendar asked for; the time is chosen on the page.
   final DateTime? initialScheduleDate;
   final int? initialAccountSet;
+
+  /// "Post again": [initialAccountSet] is the earlier post's set. The page
+  /// posts only there; while it cannot post, the page asks the member to
+  /// choose an account instead of using the primary set (review 2026-12-10).
+  final bool initialAccountSetRequired;
 
   /// "Post again" prefill: the caption, channels and their settings.
   final String? initialCaption;
@@ -141,6 +152,8 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   int _connectionsGeneration = 0;
   bool _initialPlatformsApplied = false;
   int? _chosenAccountSet;
+  // The set "post again" must post to, until the member chooses one.
+  int? _requiredAccountSet;
 
   final Set<SocialPlatform> _selected = {};
   late PlatformPublishSettings _settings;
@@ -156,6 +169,8 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   int _captionGeneration = 0;
   String? _aiNote;
   String? _aiError;
+  // The last AI caption paid for on this video; it opens again for free.
+  ({String caption, String youtubeTitle})? _aiResult;
 
   bool _scheduled = false;
   DateTime? _scheduleDate;
@@ -180,6 +195,9 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     _caption.text = widget.initialCaption ?? '';
     _caption.addListener(_captionChanged);
     _chosenAccountSet = widget.initialAccountSet;
+    if (widget.initialAccountSetRequired) {
+      _requiredAccountSet = widget.initialAccountSet;
+    }
     final requested = widget.initialScheduleDate?.toLocal();
     if (requested != null) {
       final day = DateTime(requested.year, requested.month, requested.day);
@@ -300,9 +318,20 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
 
   SocialConnectionList? get _sets => socialAccountSetsOf(_connections);
 
+  /// The set this post goes to. "Post again" goes only to its earlier set
+  /// ([_requiredAccountSet]), and to none while that set cannot post;
+  /// otherwise the chosen active set, else the primary set. Null while
+  /// account sets are off.
   SocialAccountSet? get _postSet {
     final sets = _sets;
     if (sets == null) return null;
+    final required = _requiredAccountSet;
+    if (required != null) {
+      for (final set in sets.activeSets) {
+        if (set.setNumber == required) return set;
+      }
+      return null;
+    }
     final chosen = _chosenAccountSet;
     if (chosen != null) {
       for (final set in sets.activeSets) {
@@ -317,11 +346,22 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     return set != null && set.setNumber != _sets?.primarySet?.setNumber;
   }
 
-  /// The post's `accountSet`; null while account sets are off.
-  int? get _accountSetForRequest => _postSet?.setNumber;
+  /// The earlier set of "post again" while it cannot post (removed, beyond
+  /// the plan, or locked): nothing is sent until the member chooses an
+  /// account. Null while account sets are off.
+  int? get _unavailableRequiredAccountSet =>
+      _sets != null && _postSet == null ? _requiredAccountSet : null;
+
+  /// The post's `accountSet`; null while account sets are off. A required
+  /// set that cannot post is still sent, so the server refuses it instead of
+  /// using the primary set.
+  int? get _accountSetForRequest =>
+      _sets == null ? null : _postSet?.setNumber ?? _requiredAccountSet;
 
   List<SocialConnectionResult> get _postConnections =>
-      _postSet?.connections ?? _connections ?? const [];
+      _unavailableRequiredAccountSet != null
+          ? const []
+          : _postSet?.connections ?? _connections ?? const [];
 
   SocialConnectionResult? _connectionFor(SocialPlatform platform) {
     for (final connection in _postConnections) {
@@ -361,7 +401,9 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
         set != null && set.setNumber != sets?.primarySet?.setNumber
             ? set.setNumber
             : null;
-    if (!_initialPlatformsApplied) {
+    // "Post again" picks its channels once its account can post, so they are
+    // offered again on the account the member chooses instead.
+    if (!_initialPlatformsApplied && _unavailableRequiredAccountSet == null) {
       _initialPlatformsApplied = true;
       for (final platform in connectablePlatforms) {
         if (widget.initialPlatformApiValues.contains(platform.apiValue)) {
@@ -377,13 +419,19 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   Future<void> _chooseAccountSet() async {
     final sets = _sets;
     final current = _postSet;
-    if (sets == null || current == null || _busy) return;
+    // A "post again" set that cannot post opens the sheet with no account
+    // selected, so the member picks one on purpose.
+    if (sets == null ||
+        (current == null && _unavailableRequiredAccountSet == null) ||
+        _busy) {
+      return;
+    }
     bool canChoose(SocialAccountSet set) =>
-        set.hasAccounts || set.setNumber == current.setNumber;
+        set.hasAccounts || set.setNumber == current?.setNumber;
     final choice = await showAccountSetPickerSheet(
       context: context,
       sets: sets.activeSets,
-      selectedSetNumber: current.setNumber,
+      selectedSetNumber: current?.setNumber,
       keyPrefix: 'web-composer-account-set-option',
       canChoose: canChoose,
       subtitle: sets.activeSets.every(canChoose)
@@ -392,8 +440,10 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
               'Only accounts with a connected channel can be chosen.'),
     );
     final number = choice?.setNumber;
-    if (number == null || !mounted || number == current.setNumber) return;
+    if (number == null || !mounted || number == current?.setNumber) return;
     setState(() {
+      // The member's own choice replaces the earlier post's set.
+      _requiredAccountSet = null;
       _chosenAccountSet = number == sets.primarySet?.setNumber ? null : number;
       _applyConnections();
       _tikTokSavedBinding = null;
@@ -459,6 +509,8 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       _uploadedFile = null;
       _aiNote = null;
       _aiError = null;
+      // An AI caption describes the earlier video.
+      _aiResult = null;
       _submitError = null;
       _submitNote = null;
       // TikTok's confirmations were given for the earlier video.
@@ -708,16 +760,25 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
         ),
       );
       if (!mounted || !stillCurrent()) return;
+      // The answer is paid for, so it stays reachable for this video
+      // whatever the seller did meanwhile (review 2026-12-10).
+      final answer = (
+        caption: _formatCaption(result.caption, result.hashtags),
+        youtubeTitle: result.youtubeTitle?.trim() ?? '',
+      );
       final unchanged = _caption.text == textAtStart;
+      // It fills an empty caption at once; the seller's own words are
+      // replaced only when they choose it, as on the phone.
+      final fill = unchanged && textAtStart.trim().isEmpty;
       // Set outside setState: the caption listener rebuilds by itself.
-      if (unchanged) {
-        _caption.text = _formatCaption(result.caption, result.hashtags);
-      }
+      if (fill) _caption.text = answer.caption;
       setState(() {
         _generatingCaption = false;
-        if (unchanged) {
-          _settings = _settings.copyWith(
-              youtubeAiTitle: result.youtubeTitle?.trim() ?? '');
+        _aiResult = answer;
+        if (fill) {
+          _settings = _settings.copyWith(youtubeAiTitle: answer.youtubeTitle);
+          _aiNote = null;
+        } else if (unchanged) {
           _aiNote = null;
         } else {
           _aiNote = _t(
@@ -726,6 +787,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
         }
       });
       unawaited(_loadCaptionQuota());
+      if (!fill && unchanged) unawaited(_openAiResult());
     } on UploadCancelledException {
       // The video changed or the page closed; nothing was asked of the AI.
     } catch (error) {
@@ -740,6 +802,31 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
         setState(() => _generatingCaption = false);
       }
     }
+  }
+
+  /// Shows the AI caption this page already paid for, in the phone's own
+  /// "choose a caption" sheet; choosing it replaces the caption. Costs no
+  /// credit. Before, typing while AI worked threw the paid answer away
+  /// (review 2026-12-10).
+  Future<void> _openAiResult() async {
+    final answer = _aiResult;
+    if (answer == null || _busy || !mounted) return;
+    final chosen = await showPostDeeSheet<String>(
+      context: context,
+      builder: (_) => CaptionOptionsPreviewSheet(captions: [answer.caption]),
+    );
+    if (chosen == null ||
+        !mounted ||
+        _busy ||
+        !identical(_aiResult, answer)) {
+      return;
+    }
+    // Set outside setState: the caption listener rebuilds by itself.
+    _caption.text = chosen;
+    setState(() {
+      _settings = _settings.copyWith(youtubeAiTitle: answer.youtubeTitle);
+      _aiNote = null;
+    });
   }
 
   /// A Thai welcome-credit message from `api_error_message.dart` in the
@@ -996,6 +1083,9 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       return _t('เลือกวิดีโอก่อนโพสต์', 'Choose a video before posting.');
     }
     if (_probing) return _t('กำลังอ่านวิดีโอ...', 'Reading the video...');
+    if (_unavailableRequiredAccountSet != null) {
+      return localizeUploaderMessage(context, accountSetInvalidMessage);
+    }
     if (_selected.isEmpty) {
       return _t('เลือกอย่างน้อย 1 ช่องทาง', 'Choose at least one channel.');
     }
@@ -1043,6 +1133,30 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       'ยืนยันเบอร์โทรในแอปมือถือก่อน แล้วโพสต์ด้วยแพ็กเกจฟรีได้',
       'Verify your phone number in the mobile app first to post on the free plan.');
 
+  /// Reads the plan and post credits again right before a post is sent: the
+  /// count on the page may be old (an earlier post here or on the phone used
+  /// credits), and a whole clip would otherwise upload before the server
+  /// says the credits ran out (review 2026-12-10). False when the page moved
+  /// on, or when the fresh answer stops this post; its reason is then shown.
+  /// A failed read lets the post go ahead, as before: the server checks
+  /// every post.
+  Future<bool> _creditsStillAllowPost(bool Function() current) async {
+    try {
+      final subscription = await widget.gateway.loadSubscription();
+      if (!current()) return false;
+      setState(() => _subscription = subscription);
+    } catch (_) {
+      return current();
+    }
+    final problem = _blockingProblem();
+    if (problem == null) return true;
+    setState(() {
+      _phase = _SubmitPhase.idle;
+      _submitError = problem;
+    });
+    return false;
+  }
+
   Future<void> _submit() async {
     if (_busy || _blockingProblem() != null) return;
     final file = _file!;
@@ -1065,6 +1179,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       _uploadFraction = null;
     });
     try {
+      if (!await _creditsStillAllowPost(current)) return;
       var settings = _settings.resolvedForCaption(_caption.text);
       if (platforms.contains(SocialPlatform.tiktok) &&
           settings.tiktokPublishMode == TikTokPublishMode.directPost) {
@@ -1138,6 +1253,9 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
         _result =
             _WebComposerOutcome(platforms: platforms, scheduledAt: scheduledAt);
       });
+      // This post used credits: "สร้างโพสต์ใหม่" must not offer the next
+      // clip on the old count.
+      unawaited(_loadSubscription());
     } on UploadCancelledException {
       if (!mounted) return;
       setState(() {
@@ -1229,6 +1347,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       _scheduleError = null;
       _aiNote = null;
       _aiError = null;
+      _aiResult = null;
       _submitError = null;
       _submitNote = null;
       _submitErrorOffersCalendar = false;
@@ -1472,15 +1591,37 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
         ),
       );
     } else {
+      final unavailable = _unavailableRequiredAccountSet;
       final rows = <Widget>[
-        if (sets != null && sets.activeSets.length > 1 && postSet != null)
-          AccountSetSelectorTile(
-            key: const ValueKey('web-composer-account-set'),
-            set: postSet,
-            padding: const EdgeInsets.all(AppTheme.spaceLg),
-            onTap: _busy ? null : () => unawaited(_chooseAccountSet()),
-          ),
-        for (final platform in connectablePlatforms) _channelRow(platform),
+        if (unavailable != null)
+          // The earlier post's account cannot post: no channel rows until
+          // the member chooses where this post goes.
+          Padding(
+            padding: const EdgeInsets.all(AppTheme.spaceMd),
+            child: PostDeeNotice(
+              key: const ValueKey('web-composer-account-set-unavailable'),
+              message: accountSetUnavailableText(
+                  context,
+                  switch (sets?.setNumbered(unavailable)) {
+                    final set? => socialAccountSetLabel(context, set),
+                    null => socialAccountSetDefaultLabel(context, unavailable),
+                  },
+                  canChoose: true),
+              icon: Icons.link_off_outlined,
+              actionLabel: _t('เลือกบัญชี', 'Choose account'),
+              onAction: _busy ? null : () => unawaited(_chooseAccountSet()),
+            ),
+          )
+        else ...[
+          if (sets != null && sets.activeSets.length > 1 && postSet != null)
+            AccountSetSelectorTile(
+              key: const ValueKey('web-composer-account-set'),
+              set: postSet,
+              padding: const EdgeInsets.all(AppTheme.spaceLg),
+              onTap: _busy ? null : () => unawaited(_chooseAccountSet()),
+            ),
+          for (final platform in connectablePlatforms) _channelRow(platform),
+        ],
       ];
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1700,6 +1841,21 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
                       subtle: true,
                       icon: Icons.info_outline_rounded,
                       message: keepWordsTogether(note),
+                    ),
+                  ),
+                ],
+                if (_aiResult != null && !_generatingCaption) ...[
+                  const SizedBox(height: AppTheme.spaceXs),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton(
+                      key: const ValueKey('web-composer-ai-reopen-result'),
+                      onPressed:
+                          _busy ? null : () => unawaited(_openAiResult()),
+                      child: PostDeeBalancedWrap(
+                          child: Text(_t(
+                              'ดูผล AI ที่สร้างไว้ · ไม่ใช้เครดิตเพิ่ม',
+                              'View saved AI results · No extra credits'))),
                     ),
                   ),
                 ],

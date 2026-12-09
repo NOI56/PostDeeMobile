@@ -26,7 +26,8 @@ Pro 15 days (was 30), Business stays 30 and Basic cannot schedule.
 - The billing status answer adds `maxScheduleAheadDays` (0 on Basic), and every
   `SCHEDULE_LIMIT_EXCEEDED` body adds `maxScheduleAheadDays` next to the
   unchanged message. Older apps ignore both.
-- Terms of Service 1.4 (effective 9 December 2026, Thai and English) states
+- Terms of Service 1.4 (effective 10 December 2026, the day it reached
+  Production; Thai and English) states
   the new days in section 11. No migration or environment variable.
 
 ## Support helper named น้องดี / Dee and the support bot trace log (2026-12-09, local candidate)

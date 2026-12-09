@@ -61,11 +61,11 @@ describe('public legal pages', () => {
     expect(thai.text).toContain('<a href="/privacy/en">Privacy Policy</a>');
 
     const thaiTerms = await request(app).get('/terms').expect(200);
-    expect(thaiTerms.text).toContain('วันที่มีผล: <strong>9 ธันวาคม 2026</strong>');
+    expect(thaiTerms.text).toContain('วันที่มีผล: <strong>10 ธันวาคม 2026</strong>');
     expect(thaiTerms.text).toContain('เวอร์ชัน: <strong>1.4</strong>');
 
     const english = await request(app).get('/terms/en').expect(200);
-    expect(english.text).toContain('Effective date: <strong>9 December 2026</strong>');
+    expect(english.text).toContain('Effective date: <strong>10 December 2026</strong>');
     expect(english.text).toContain('Version: <strong>1.4</strong>');
     expect(english.text).toContain('Khan Na Yao, Bangkok 10230, Thailand');
     expect(english.text).not.toMatch(/Draft 0\./);

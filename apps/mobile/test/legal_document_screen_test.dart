@@ -328,7 +328,7 @@ void main() {
       expect(thai, contains('ร้านค้ายังเรียกเก็บเงินค่าชุดที่ซื้อไว้'));
       expect(thai, isNot(contains('ไม่จำกัด')));
       expect(thai, isNot(contains('10 ชุด')));
-      expect(thai, contains('https://postdee.link/terms (มีผลตั้งแต่ 9 ธันวาคม 2026)'));
+      expect(thai, contains('https://postdee.link/terms (มีผลตั้งแต่ 10 ธันวาคม 2026)'));
       expect(english,
           contains('Pro can buy 1 more set and Business up to 5 more'));
       expect(english, contains('Basic and Starter cannot buy sets'));
@@ -336,16 +336,16 @@ void main() {
       expect(english, contains('The store keeps charging for sets you bought'));
       expect(english.toLowerCase(), isNot(contains('unlimited')));
       expect(english, isNot(contains('up to 10 in total')));
-      expect(english, contains('(effective 9 December 2026)'));
-      // The Privacy Policy is version 1.2 (helper renamed), effective the same day.
+      expect(english, contains('(effective 10 December 2026)'));
+      // The Privacy Policy is version 1.2 (helper renamed), effective 9 December.
       expect(PostDeeLegalDocuments.privacyPolicy.body,
           contains('(มีผลตั้งแต่ 9 ธันวาคม 2026)'));
       for (final (code, unlimited, date) in [
-        ('vi', 'không giới hạn', 'ngày 9 tháng 12 năm 2026'),
-        ('tl', 'walang limitasyon', '9 Disyembre 2026'),
-        ('ja', '無制限', '2026年12月9日'),
-        ('es', 'ilimitad', '9 de diciembre de 2026'),
-        ('pt', 'ilimitad', '9 de dezembro de 2026'),
+        ('vi', 'không giới hạn', 'ngày 10 tháng 12 năm 2026'),
+        ('tl', 'walang limitasyon', '10 Disyembre 2026'),
+        ('ja', '無制限', '2026年12月10日'),
+        ('es', 'ilimitad', '10 de diciembre de 2026'),
+        ('pt', 'ilimitad', '10 de dezembro de 2026'),
       ]) {
         final body = postDeeLegalBody('Terms of service', code)!;
         expect(body, isNot(contains(unlimited)), reason: code);

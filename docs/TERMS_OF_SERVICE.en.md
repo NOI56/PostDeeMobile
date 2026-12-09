@@ -2,7 +2,7 @@
 
 > This is an English translation of the Thai original, [ข้อกำหนดการใช้บริการ PostDee](./TERMS_OF_SERVICE.md), version 1.4. If the two versions differ, the Thai version prevails as described in section 16.
 
-- Effective date: **9 December 2026**
+- Effective date: **10 December 2026**
 - Version: **1.4**
 - Service provider (the contracting party): Engkarat Khanyai (Thai: อิงครัต ขันใหญ่), an individual
 - Address: 1/87 Khu Bon 18, Ram Inthra, Khan Na Yao, Bangkok 10230, Thailand (Thai: 1/87 คู้บอน 18 แขวงรามอินทรา เขตคันนายาว กรุงเทพมหานคร 10230)
@@ -190,7 +190,7 @@ We may change these Terms when the service, providers or law change. Every publi
 
 Version history:
 
-- **Version 1.4 (effective 9 December 2026):** posts can be scheduled up to 10 days ahead on Starter (was 14), 15 days on Pro (was 30) and 30 days on Business (unchanged); posts already scheduled keep their time.
+- **Version 1.4 (effective 10 December 2026):** posts can be scheduled up to 10 days ahead on Starter (was 14), 15 days on Pro (was 30) and 30 days on Business (unchanged); posts already scheduled keep their time.
 - **Version 1.3 (effective 9 December 2026):** Sending messages in the in-app support chat is part of the paid plans; on the free plan, contact the team by email at `postdee.support@gmail.com`.
 - **Version 1.2 (effective 9 December 2026):** Business has 700 post credits per month instead of unlimited posts; buying more account sets is limited by plan (Pro 1 set, Business 5 sets; Starter and Basic cannot buy them).
 - **Version 1.1 (effective 8 December 2026):** you can now delete your account yourself in the app, and request deletion at https://postdee.link/account-deletion; one contact address is used throughout; technical descriptions are rewritten in plain language without changing the parties' rights and duties; the Business plan is on sale; Threads is added to the supported platforms (paid plans).

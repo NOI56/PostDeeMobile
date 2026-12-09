@@ -240,7 +240,7 @@ Thay đổi
 
 Liên hệ: postdee.support@gmail.com
 
-Bản đầy đủ bằng tiếng Anh: https://postdee.link/terms/en (có hiệu lực từ ngày 9 tháng 12 năm 2026)''';
+Bản đầy đủ bằng tiếng Anh: https://postdee.link/terms/en (có hiệu lực từ ngày 10 tháng 12 năm 2026)''';
 
 const _termsFilipino =
     '''Sa paggamit ng PostDee, sumasang-ayon ka sa mga sumusunod na tuntunin at sa patakaran sa privacy. Kung hindi ka sang-ayon, huwag gamitin ang serbisyo.
@@ -309,7 +309,7 @@ Mga pagbabago
 
 Makipag-ugnayan: postdee.support@gmail.com
 
-Buong bersyon sa Ingles: https://postdee.link/terms/en (may bisa mula 9 Disyembre 2026)''';
+Buong bersyon sa Ingles: https://postdee.link/terms/en (may bisa mula 10 Disyembre 2026)''';
 
 const _privacyJapanese =
     '''この簡潔なポリシーでは、お客様が動画を選ぶとき、AIでキャプションを作成するとき、SNSアカウントを連携するとき、投稿や予約投稿を行うとき、チームに問い合わせるとき、プランを管理するときに、PostDeeがどのような情報を、なぜ使用し、誰がそれを受け取るのかを説明します。
@@ -448,7 +448,7 @@ AI
 
 お問い合わせ：postdee.support@gmail.com
 
-規約全文：https://postdee.link/terms/en（2026年12月9日発効）''';
+規約全文：https://postdee.link/terms/en（2026年12月10日発効）''';
 
 const _privacySpanish =
     '''Esta política resumida explica qué información usa PostDee, por qué y quién la recibe cuando eliges videos, escribes descripciones con IA, conectas cuentas de redes sociales, publicas o programas publicaciones, contactas al equipo y administras tu plan.
@@ -587,7 +587,7 @@ Cambios
 
 Contacto: postdee.support@gmail.com
 
-Términos completos (en inglés): https://postdee.link/terms/en (vigentes desde el 9 de diciembre de 2026)''';
+Términos completos (en inglés): https://postdee.link/terms/en (vigentes desde el 10 de diciembre de 2026)''';
 
 const _privacyPortuguese =
     '''Esta política resumida explica quais informações a PostDee usa, por quê e quem as recebe quando você escolhe vídeos, escreve legendas com IA, conecta contas de redes sociais, publica ou agenda posts, fala com a equipe e gerencia seu plano.
@@ -726,4 +726,4 @@ Alterações
 
 Contato: postdee.support@gmail.com
 
-Termos completos (em inglês): https://postdee.link/terms/en (em vigor desde 9 de dezembro de 2026)''';
+Termos completos (em inglês): https://postdee.link/terms/en (em vigor desde 10 de dezembro de 2026)''';

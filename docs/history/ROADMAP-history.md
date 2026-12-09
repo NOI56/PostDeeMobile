@@ -47,6 +47,15 @@ Ecuador, Nicaragua and Brazil.
   and consumer-law check for the new countries, and the SMS-pumping watch
   (budget alert in place, reCAPTCHA SMS defense not yet on).
 
+## Schedule-ahead days and a clearer plans page (2026-12-09, local candidate)
+
+- Owner decision: Starter schedules up to 10 days ahead (was 14), Pro 15 days
+  (was 30), Business 30 days. Terms of Service 1.4 states it.
+- The owner found the plan cards confusing. The plans page now lists the same
+  facts in the same order on every paid card, says who each plan is for, and
+  shows the daily 15-post rule once for every plan instead of under Business
+  only.
+
 ## Business 700 posts a month and extra account sets per plan (2026-12-09, owner decision, local candidate)
 
 The owner set Business to 700 post credits a month (it was unlimited since

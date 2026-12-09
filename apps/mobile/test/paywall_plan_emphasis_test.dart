@@ -316,7 +316,7 @@ void main() {
   for (final language in ['th', 'en']) {
     final th = language == 'th';
     final upgrade = th
-        ? 'อัปเกรดเพื่อปลดล็อกการตั้งเวลาและ AI แคปชั่น'
+        ? 'อัปเกรดเพื่อปลดล็อกการตั้งเวลาและแคปชั่น AI'
         : 'Upgrade to unlock scheduling and AI captions';
     final choose = th
         ? 'เลือกแพ็กเกจที่เหมาะกับการใช้งานของคุณ'

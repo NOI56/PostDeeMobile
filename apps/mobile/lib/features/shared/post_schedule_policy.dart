@@ -6,7 +6,18 @@ const schedulePaidPlanMessage =
     'การตั้งเวลาโพสต์ต้องใช้แพ็กเกจแบบชำระเงิน (Starter ขึ้นไป)';
 const scheduleSubscriptionUnavailableMessage =
     'ตรวจสอบแพ็กเกจไม่สำเร็จ กรุณาลองใหม่ก่อนตั้งเวลา';
-const schedulePlanSummary = 'Starter ตั้งเวลาล่วงหน้าได้ 14 วัน · Pro 30 วัน';
+const schedulePlanSummary =
+    'Starter ตั้งเวลาล่วงหน้าได้ 10 วัน · Pro 15 วัน · Business 30 วัน';
+
+/// How many days ahead each paid plan may schedule (owner, 2026-12-09:
+/// Starter 10, Pro 15, Business 30; Basic cannot schedule). The server's
+/// own number (`maxScheduleAheadDays`) wins when it sends one; this table
+/// covers older servers.
+const postScheduleDaysByPlan = <String, int>{
+  'STARTER': 10,
+  'PRO': 15,
+  'BUSINESS': 30,
+};
 
 String getSchedulePaidPlanMessage({String languageCode = 'th'}) =>
     postDeeTextForLocale(languageCode, schedulePaidPlanMessage,
@@ -19,37 +30,79 @@ String getScheduleSubscriptionUnavailableMessage(
 
 String getSchedulePlanSummary({String languageCode = 'th'}) =>
     postDeeTextForLocale(languageCode, schedulePlanSummary,
-        'Starter: schedule up to 14 days ahead · Pro: 30 days');
+        'Starter: schedule up to 10 days ahead · Pro: 15 days · Business: 30 days');
 
-Duration? postScheduleLimitForPlan(String? plan) => switch (plan) {
-      'STARTER' => const Duration(days: 14),
-      'PRO' => const Duration(days: 30),
-      'BUSINESS' => const Duration(days: 30),
-      _ => null,
-    };
+/// How far ahead [plan] may schedule, or null when it cannot schedule.
+///
+/// [maxAheadDays] is the server's number for the member's plan
+/// (`SubscriptionStatusResult.maxScheduleAheadDays`); when it is a readable
+/// value it replaces the local table, and 0 means no scheduling. A plan
+/// that is not paid never schedules, whatever the number says.
+Duration? postScheduleLimitForPlan(String? plan, {int? maxAheadDays}) {
+  final local = postScheduleDaysByPlan[plan];
+  if (local == null) return null;
+  final days = readMaxScheduleAheadDays(maxAheadDays) ?? local;
+  return days > 0 ? Duration(days: days) : null;
+}
 
 bool isPostScheduleWithinLimit({
   required DateTime scheduledAt,
   required DateTime now,
   required String? plan,
+  int? maxAheadDays,
 }) {
-  final limit = postScheduleLimitForPlan(plan);
+  final limit = postScheduleLimitForPlan(plan, maxAheadDays: maxAheadDays);
   return limit != null &&
       scheduledAt.isAfter(now) &&
       !scheduledAt.isAfter(now.add(limit));
 }
 
+/// The schedule rules of a loaded plan: the server's own number when it
+/// sends one (`maxScheduleAheadDays`), else [postScheduleDaysByPlan].
+extension SubscriptionSchedulePolicy on SubscriptionStatusResult {
+  /// How far ahead this plan may schedule, or null when it cannot.
+  Duration? get scheduleAheadLimit =>
+      postScheduleLimitForPlan(plan, maxAheadDays: maxScheduleAheadDays);
+
+  /// Whether [scheduledAt] is in the future and inside [scheduleAheadLimit].
+  bool allowsScheduleAt(DateTime scheduledAt, {required DateTime now}) =>
+      isPostScheduleWithinLimit(
+          scheduledAt: scheduledAt,
+          now: now,
+          plan: plan,
+          maxAheadDays: maxScheduleAheadDays);
+
+  /// [postScheduleLimitMessage] for this plan.
+  String scheduleLimitMessage(
+          {bool rescheduling = false, String languageCode = 'th'}) =>
+      postScheduleLimitMessage(plan,
+          maxAheadDays: maxScheduleAheadDays,
+          rescheduling: rescheduling,
+          languageCode: languageCode);
+}
+
 String postScheduleLimitMessage(String? plan,
-    {bool rescheduling = false, String languageCode = 'th'}) =>
-    translatePostDeeEnglish(languageCode, _postScheduleLimitMessage(plan,
-        rescheduling: rescheduling, languageCode: languageCode));
+        {int? maxAheadDays,
+        bool rescheduling = false,
+        String languageCode = 'th'}) =>
+    translatePostDeeEnglish(
+        languageCode,
+        _postScheduleLimitMessage(plan,
+            maxAheadDays: maxAheadDays,
+            rescheduling: rescheduling,
+            languageCode: languageCode));
 
 String _postScheduleLimitMessage(String? plan,
-    {bool rescheduling = false, String languageCode = 'th'}) {
-  final days = postScheduleLimitForPlan(plan)?.inDays;
+    {int? maxAheadDays, bool rescheduling = false, String languageCode = 'th'}) {
+  final days =
+      postScheduleLimitForPlan(plan, maxAheadDays: maxAheadDays)?.inDays;
   if (days == null) {
     return getSchedulePaidPlanMessage(languageCode: languageCode);
   }
+  return _scheduleDaysMessage(days, rescheduling, languageCode);
+}
+
+String _scheduleDaysMessage(int days, bool rescheduling, String languageCode) {
   if (languageCode != 'th') {
     return rescheduling
         ? 'You can reschedule up to $days days ahead. Choose another time.'
@@ -65,6 +118,18 @@ String? postScheduleApiErrorMessage(ApiException error,
   final message = _postScheduleApiErrorMessage(error, plan: plan,
       rescheduling: rescheduling, languageCode: languageCode);
   return message == null ? null : translatePostDeeEnglish(languageCode, message);
+}
+
+/// The days a `SCHEDULE_LIMIT_EXCEEDED` answer allows: its
+/// `maxScheduleAheadDays` (API 2026-12-09+), else the number in its message
+/// ("Posts can be scheduled up to N days in advance"), else null. Only a
+/// whole number from 1 to 365 counts.
+int? _scheduleLimitDaysFrom(ApiException error) {
+  final days = error.maxScheduleAheadDays;
+  if (days != null && days > 0) return days;
+  final match = RegExp(r'\b(\d{1,3}) days\b').firstMatch(error.message);
+  final parsed = int.tryParse(match?.group(1) ?? '');
+  return parsed != null && parsed >= 1 && parsed <= 365 ? parsed : null;
 }
 
 String? _postScheduleApiErrorMessage(ApiException error,
@@ -89,20 +154,16 @@ String? _postScheduleApiErrorMessage(ApiException error,
         : 'เวลาตั้งโพสต์ต้องเป็นเวลาในอนาคต';
   }
   if (error.code != 'SCHEDULE_LIMIT_EXCEEDED') return null;
-  // The server may have observed a newer entitlement than this screen.
-  // Accept only the two known policy limits, never a cached Pro allowance.
-  final days = RegExp(r'\b(14|30) days\b').firstMatch(error.message)?.group(1);
+  // The server may have observed a newer entitlement than this screen, so
+  // its own number wins over the plan this screen cached.
+  if (error.maxScheduleAheadDays == 0) {
+    return getSchedulePaidPlanMessage(languageCode: languageCode);
+  }
+  final days = _scheduleLimitDaysFrom(error);
   if (days != null) {
-    if (languageCode != 'th') {
-      return rescheduling
-          ? 'You can reschedule up to $days days ahead. Choose another time.'
-          : 'You can schedule posts up to $days days ahead. Choose another time.';
-    }
-    final action =
-        rescheduling ? 'เลื่อนเวลาได้ล่วงหน้า' : 'ตั้งเวลาโพสต์ล่วงหน้าได้';
-    return '$actionสูงสุด $days วัน กรุณาเลือกเวลาใหม่';
+    return _scheduleDaysMessage(days, rescheduling, languageCode);
   }
   return languageCode == 'th'
-      ? 'Starter ตั้งเวลาล่วงหน้าได้ 14 วัน · Pro และ Business 30 วัน กรุณาเลือกเวลาใหม่'
-      : 'Starter can schedule up to 14 days ahead, Pro and Business up to 30 days. Choose another time.';
+      ? 'Starter ตั้งเวลาล่วงหน้าได้ 10 วัน · Pro 15 วัน · Business 30 วัน กรุณาเลือกเวลาใหม่'
+      : 'Starter can schedule up to 10 days ahead, Pro up to 15 days and Business up to 30 days. Choose another time.';
 }

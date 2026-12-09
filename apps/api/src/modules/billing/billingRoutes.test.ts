@@ -80,6 +80,7 @@ describe('billing routes', () => {
         requiresPhoneVerification: true,
         canUseFreePostQuota: false,
         canSchedule: false,
+        maxScheduleAheadDays: 0,
         canUseAiCaptions: false,
         canUsePremiumProfileThemes: false,
         postStats: { enabled: false, included: false },
@@ -194,6 +195,7 @@ describe('billing routes', () => {
         requiresPhoneVerification: false,
         canUseFreePostQuota: false,
         canSchedule: true,
+        maxScheduleAheadDays: 15,
         canUseAiCaptions: true,
         canUsePremiumProfileThemes: true,
         postStats: { enabled: false, included: true },
@@ -266,6 +268,7 @@ describe('billing routes', () => {
         requiresPhoneVerification: false,
         canUseFreePostQuota: false,
         canSchedule: true,
+        maxScheduleAheadDays: 10,
         canUseAiCaptions: true,
         canUsePremiumProfileThemes: true,
         postStats: { enabled: false, included: true },
@@ -310,7 +313,8 @@ describe('billing routes', () => {
       monthlyPostLimit: 120,
       usedPostsThisMonth: 3,
       remainingPostsThisMonth: 117,
-      canSchedule: true
+      canSchedule: true,
+      maxScheduleAheadDays: 10
     });
   });
 

@@ -61,6 +61,7 @@ Future<_SheetProbe> _openSheet(
   SocialPlatform platform = SocialPlatform.tiktok,
   DateTime? scheduledAt,
   String? plan = 'PRO',
+  int? maxAheadDays,
   Locale locale = const Locale('th'),
   bool dark = false,
   double textScale = 1,
@@ -77,6 +78,7 @@ Future<_SheetProbe> _openSheet(
             scheduledAt: scheduledAt,
             now: _clock,
             schedulePlan: plan,
+            scheduleMaxAheadDays: maxAheadDays,
           );
           probe.completed = true;
         },
@@ -294,9 +296,51 @@ void main() {
           plan: 'STARTER',
           scheduledAt: DateTime(2026, 12, 10, 12, 0).toUtc());
       expect(find.byKey(_errorKey), findsOneWidget);
-      expect(find.text('ตั้งเวลาโพสต์ล่วงหน้าได้สูงสุด 14 วัน กรุณาเลือกเวลาใหม่'),
+      expect(find.text('ตั้งเวลาโพสต์ล่วงหน้าได้สูงสุด 10 วัน กรุณาเลือกเวลาใหม่'),
           findsOneWidget);
       expect(_confirm(tester).onPressed, isNull);
+    });
+
+    // _now is 2026-11-14 10:00 local. The app table: Starter 10 days, Pro
+    // 15, Business 30; a server number (maxScheduleAheadDays) wins.
+    for (final (plan, serverDays, at, allowed, days) in [
+      ('STARTER', null, DateTime(2026, 11, 24, 9), true, 10),
+      ('STARTER', null, DateTime(2026, 11, 25, 12), false, 10),
+      ('PRO', null, DateTime(2026, 11, 29, 9), true, 15),
+      ('PRO', null, DateTime(2026, 11, 30, 12), false, 15),
+      ('BUSINESS', null, DateTime(2026, 12, 14, 9), true, 30),
+      ('STARTER', 20, DateTime(2026, 12, 2, 12), true, 20),
+      ('BUSINESS', 5, DateTime(2026, 11, 21, 12), false, 5),
+    ]) {
+      testWidgets(
+          '$plan (server days $serverDays) ${allowed ? 'allows' : 'refuses'} $at',
+          (tester) async {
+        await _openSheet(tester,
+            plan: plan,
+            maxAheadDays: serverDays,
+            scheduledAt: at.toUtc());
+        final name = '${plan[0]}${plan.substring(1).toLowerCase()}';
+        expect(find.text('แพ็กเกจ $name ตั้งเวลาล่วงหน้าได้สูงสุด $days วัน'),
+            findsOneWidget);
+        if (allowed) {
+          expect(find.byKey(_errorKey), findsNothing);
+          expect(_confirm(tester).onPressed, isNotNull);
+        } else {
+          expect(
+              find.text(
+                  'ตั้งเวลาโพสต์ล่วงหน้าได้สูงสุด $days วัน กรุณาเลือกเวลาใหม่'),
+              findsOneWidget);
+          expect(_confirm(tester).onPressed, isNull);
+        }
+      });
+    }
+
+    testWidgets('the plan limit line reads in English', (tester) async {
+      await _openSheet(tester,
+          plan: 'PRO',
+          locale: const Locale('en'),
+          scheduledAt: DateTime(2026, 11, 16, 12, 0).toUtc());
+      expect(find.text('Pro: schedule up to 15 days ahead'), findsOneWidget);
     });
 
     testWidgets('returns null when dismissed', (tester) async {

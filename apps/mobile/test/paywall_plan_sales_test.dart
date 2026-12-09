@@ -170,14 +170,14 @@ void main() {
       'เต็มชั่วคราว',
       'ยังไม่รับสมาชิกใหม่ในแพ็กเกจนี้',
       'แนะนำ',
-      'โพสต์ 250 เครดิต/เดือน'
+      'เครดิตโพสต์ 250 ต่อเดือน'
     ),
     (
       'en',
       'Full for now',
       'Not taking new members on this plan yet',
       'Recommended',
-      '250 post credits/month'
+      '250 post credits a month'
     ),
     (
       'vi',
@@ -248,7 +248,7 @@ void main() {
     await f.open(tester);
     expect(_key('paywall-subscribe-business'), findsNothing);
     expect(_filled(tester, 'paywall-sales-closed-business').onPressed, isNull);
-    expect(find.text('โพสต์ 700 เครดิต/เดือน'), findsOneWidget);
+    expect(find.text('เครดิตโพสต์ 700 ต่อเดือน'), findsOneWidget);
     // Pro is still open and keeps its recommended badge.
     expect(find.text('แนะนำ'), findsOneWidget);
     expect(_filled(tester, 'paywall-subscribe-pro').onPressed, isNotNull);

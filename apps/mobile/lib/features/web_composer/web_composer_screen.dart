@@ -880,8 +880,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       }
     }
     if (!mounted) return null;
-    if (!subscription.canSchedule ||
-        postScheduleLimitForPlan(subscription.plan) == null) {
+    if (!subscription.canSchedule || subscription.scheduleAheadLimit == null) {
       return getSchedulePaidPlanMessage(
           languageCode: postDeeLanguageCode(context));
     }
@@ -945,7 +944,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
 
   Future<void> _pickScheduleDate() async {
     if (_busy) return;
-    final limit = postScheduleLimitForPlan(_subscription?.plan);
+    final limit = _subscription?.scheduleAheadLimit;
     if (limit == null) {
       await _startSchedule();
       return;
@@ -981,10 +980,9 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       return _t('เวลาตั้งโพสต์ต้องเป็นเวลาในอนาคต',
           'The posting time must be in the future.');
     }
-    final plan = _subscription?.plan;
-    if (_subscription != null &&
-        !isPostScheduleWithinLimit(scheduledAt: at, now: now, plan: plan)) {
-      return postScheduleLimitMessage(plan,
+    final subscription = _subscription;
+    if (subscription != null && !subscription.allowsScheduleAt(at, now: now)) {
+      return subscription.scheduleLimitMessage(
           languageCode: postDeeLanguageCode(context));
     }
     return null;
@@ -1752,6 +1750,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
                 selectedTime: _scheduleTime,
                 scheduled: _scheduled,
                 schedulePlan: _subscription?.plan,
+                scheduleMaxAheadDays: _subscription?.maxScheduleAheadDays,
                 enabled: !_busy,
                 showTitle: false,
                 keyPrefix: 'web-composer',

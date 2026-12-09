@@ -837,8 +837,8 @@ Important rules:
 - Business (`BUSINESS`) is a fourth paid plan (399 THB/month or 3,990 THB/year
   reference): 700 post units per month (since 2026-12-09; unlimited from
   2026-11-24, 400 before; subject to the daily per-platform limit) and 220 AI
-  caption credits per month, up to 50 profile links, and Pro's 30-day schedule
-  window and caption mode. New Business sales are offered only when
+  caption credits per month, up to 50 profile links, a 30-day schedule window
+  and Pro's caption mode. New Business sales are offered only when
   `subscription.businessPlanAvailable` is true (see
   `POST /billing/purchase-readiness`).
 - Launch sells monthly billing only (owner decision 2026-11-29). The yearly
@@ -2191,8 +2191,9 @@ Rules:
 - If `scheduledAt` is present, it must use the RFC 3339 shape
   `YYYY-MM-DDTHH:mm:ss(.fraction)?(Z|±HH:mm)` with a valid calendar date and
   timezone. The API normalizes it to UTC. It must be strictly after the server's
-  current time, cannot be more than 14 days ahead for Starter or 30 days for
-  Pro, and the user must have one of those paid plans. The window is a rolling
+  current time, cannot be more than 10 days ahead for Starter, 15 days for Pro
+  or 30 days for Business (since 2026-12-09; 14, 30 and 30 before), and the
+  user must have one of those paid plans. The window is a rolling
   number of 24-hour days, inclusive at its upper boundary.
 - Basic users must have a verified phone number before using the free quota.
 - Basic has no monthly allowance (since 2026-12-07; 3 a month before): after
@@ -2561,12 +2562,15 @@ history. The route returns the updated `post`,
 returns `404` for a missing/non-queued user-owned post, and returns `503` when
 the publish queue cannot be rescheduled. The timestamp uses the same strict RFC
 3339 contract as post creation, must be in the future, and must be no more than
-14 days ahead for the current Starter plan or 30 days for Pro; Basic cannot
+10 days ahead for the current Starter plan, 15 days for Pro or 30 days for
+Business (since 2026-12-09); Basic cannot
 create a new schedule or reschedule a queued post. Existing accepted
 schedules retain their original time after a policy change or plan downgrade;
 only a new scheduling request applies the current limit. `SCHEDULE_LIMIT_EXCEEDED`
-keeps its existing error shape, with a message naming the plan's 14- or 30-day
-limit. When social publishing is disabled it
+(`400`) has the message `Posts can be scheduled up to N days in advance` and,
+since 2026-12-09, `maxScheduleAheadDays` (the number N), so an app reads the
+limit without parsing the message; the create route (`POST /posts`) answers
+the same way. When social publishing is disabled it
 returns `503 SOCIAL_PUBLISHING_UNAVAILABLE` before reading or changing the post
 or queue schedule.
 
@@ -7461,6 +7465,7 @@ Basic response example:
     "requiresPhoneVerification": true,
     "canUseFreePostQuota": false,
     "canSchedule": false,
+    "maxScheduleAheadDays": 0,
     "canUseAiCaptions": false,
     "canUseAnalytics": false,
     "canUseAiAudioReview": false,
@@ -7506,6 +7511,7 @@ Starter response sets:
   "remainingPostsThisMonth": 120,
   "canUseAiCaptions": true,
   "canSchedule": true,
+  "maxScheduleAheadDays": 10,
   "canUseAnalytics": false,
   "canUseAiAudioReview": false,
   "canUseAiVideoReview": false
@@ -7524,6 +7530,7 @@ Pro response sets:
   "remainingPostsThisMonth": 250,
   "canUseAiCaptions": true,
   "canSchedule": true,
+  "maxScheduleAheadDays": 15,
   "canUseAnalytics": false,
   "canUseAiAudioReview": false,
   "canUseAiVideoReview": false
@@ -7552,7 +7559,10 @@ owner closed extra-set sales or on Starter), and since 2026-12-09
 `extraAccountSetsByPlan` (`{ "BASIC": 0, "STARTER": 0, "PRO": 1, "BUSINESS": 5
 }`, the most extra sets each plan may buy and use, for the plans page; absent
 while extra sets are off and from older servers). `socialAccountSetsByPlan` is
-unchanged. While
+unchanged. Every answer also carries `maxScheduleAheadDays` (since
+2026-12-09): how many days ahead the member's current plan may schedule (0 on
+Basic, 10 Starter, 15 Pro, 30 Business), absent from older servers, where an
+app keeps its own table. While
 they are off the answer is exactly as before.
 
 ### `GET /billing/extra-account-sets`

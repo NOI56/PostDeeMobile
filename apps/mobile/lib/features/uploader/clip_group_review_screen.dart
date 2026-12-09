@@ -676,7 +676,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
       if (!mounted || !_owned) return false;
       if (subscription.userId != _group.ownerUserId ||
           !subscription.canSchedule ||
-          postScheduleLimitForPlan(subscription.plan) == null) {
+          subscription.scheduleAheadLimit == null) {
         setState(() => _error = _scheduleNeedsPlanText);
         return false;
       }
@@ -742,18 +742,15 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
       if (next.year != date.year ||
           next.month != date.month ||
           next.day != date.day) {
-        setState(() => _error = postScheduleLimitMessage(_subscription!.plan,
+        setState(() => _error = _subscription!.scheduleLimitMessage(
             languageCode: postDeeLanguageCode(context)));
         return;
       }
       time = TimeOfDay.fromDateTime(next);
       at = DateTime(date.year, date.month, date.day, time.hour, time.minute);
     }
-    if (!isPostScheduleWithinLimit(
-        scheduledAt: at.toUtc(),
-        now: widget.now(),
-        plan: _subscription!.plan)) {
-      setState(() => _error = postScheduleLimitMessage(_subscription!.plan,
+    if (!_subscription!.allowsScheduleAt(at.toUtc(), now: widget.now())) {
+      setState(() => _error = _subscription!.scheduleLimitMessage(
           languageCode: postDeeLanguageCode(context)));
       return;
     }
@@ -778,9 +775,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
     final date = _dates[item.draftId]!;
     final at = DateTime(date.year, date.month, date.day, time.hour, time.minute)
         .toUtc();
-    if (!isPostScheduleWithinLimit(
-        scheduledAt: at, now: widget.now(), plan: _subscription!.plan)) {
-      setState(() => _error = postScheduleLimitMessage(_subscription!.plan,
+    if (!_subscription!.allowsScheduleAt(at, now: widget.now())) {
+      setState(() => _error = _subscription!.scheduleLimitMessage(
           languageCode: postDeeLanguageCode(context)));
       return;
     }
@@ -800,8 +796,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
     }
     final now = widget.now().toLocal();
     final first = DateTime(now.year, now.month, now.day);
-    final last = addCalendarDays(
-        first, postScheduleLimitForPlan(_subscription!.plan)!.inDays);
+    final last =
+        addCalendarDays(first, _subscription!.scheduleAheadLimit!.inDays);
     final selected = _dates[item.draftId] ?? addCalendarDays(first, 1);
     final initial = selected.isBefore(first)
         ? first
@@ -860,9 +856,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
         return _text('เลือกวันและเวลาของทุกคลิปให้ครบ',
             'Choose a date and time for every clip.');
       }
-      if (!isPostScheduleWithinLimit(
-          scheduledAt: at, now: widget.now(), plan: _subscription!.plan)) {
-        return postScheduleLimitMessage(_subscription!.plan,
+      if (!_subscription!.allowsScheduleAt(at, now: widget.now())) {
+        return _subscription!.scheduleLimitMessage(
             languageCode: postDeeLanguageCode(context));
       }
     }
@@ -1572,6 +1567,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
           selectedDate: null,
           selectedTime: null,
           schedulePlan: _subscription?.plan,
+          scheduleMaxAheadDays: _subscription?.maxScheduleAheadDays,
           scheduleAvailable: _quota?.canSchedule,
           enabled: controlsEnabled,
           modeEnabled: controlsEnabled && !_hasUnresolved,
@@ -1676,8 +1672,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
         if (!at.isAfter(current)) {
           problem = reviewText(context, 'เวลาผ่านไปแล้ว', 'Time has passed');
         } else if (_subscription != null &&
-            !isPostScheduleWithinLimit(
-                scheduledAt: at, now: current, plan: _subscription!.plan)) {
+            !_subscription!.allowsScheduleAt(at, now: current)) {
           problem =
               _text('เกินช่วงที่ตั้งเวลาได้', 'Beyond the scheduling limit');
         }
@@ -1879,6 +1874,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                   selectedDate: _dates[item.draftId],
                   selectedTime: _times[item.draftId],
                   schedulePlan: _subscription?.plan,
+                  scheduleMaxAheadDays: _subscription?.maxScheduleAheadDays,
                   scheduleAvailable: _quota?.canSchedule,
                   enabled: _editable(item),
                   modeEnabled: false,
@@ -1974,6 +1970,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
         firstScheduledAt: targets.first.scheduledAt,
         now: widget.now,
         schedulePlan: _subscription?.plan,
+        scheduleMaxAheadDays: _subscription?.maxScheduleAheadDays,
         scheduleAvailable: _quota?.canSchedule,
         pickDate: widget.pickDate,
         pickTime: widget.pickTime,
@@ -1993,14 +1990,16 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
     // Time kept moving while the sheet was open.
     final now = widget.now();
     final plan = _subscription?.plan;
+    final maxAheadDays = _subscription?.maxScheduleAheadDays;
     if (times.any((at) => !at.isAfter(now))) {
       setState(() => _error =
           localizeReviewMessage(context, 'เวลาตั้งโพสต์ต้องเป็นเวลาในอนาคต'));
       return;
     }
-    if (times.any((at) =>
-        !isPostScheduleWithinLimit(scheduledAt: at, now: now, plan: plan))) {
+    if (times.any((at) => !isPostScheduleWithinLimit(
+        scheduledAt: at, now: now, plan: plan, maxAheadDays: maxAheadDays))) {
       setState(() => _error = postScheduleLimitMessage(plan,
+          maxAheadDays: maxAheadDays,
           languageCode: postDeeLanguageCode(context)));
       return;
     }

@@ -10,6 +10,7 @@ import 'postdee_copy_catalog_gaps.dart';
 import 'postdee_copy_pt_account.dart';
 import 'postdee_copy_pt_create.dart';
 import 'postdee_copy_free_welcome.dart';
+import 'postdee_copy_plan_cards.dart';
 import 'postdee_copy_plan_sales.dart';
 import 'postdee_copy_youtube_channel.dart';
 
@@ -18,6 +19,7 @@ const portugueseUiTranslations = <String, String>{
   ...portugueseCreatePostUiTranslations,
   ...portugueseAccountUiTranslations,
   ...planSalesPortugueseUiTranslations,
+  ...planCardsPortugueseUiTranslations,
   ...freeWelcomePortugueseUiTranslations,
   ...youTubeChannelPortugueseUiTranslations,
   'Privacy Policy':
@@ -770,8 +772,8 @@ const portugueseUiTranslations = <String, String>{
       'A legenda não é enviada com o rascunho no TikTok. Escreva no app do TikTok quando for postar.',
   'Unlimited posts':
       'Posts ilimitados',
-  'Each social account can post up to 15 times a day':
-      'Cada conta de rede social pode postar até 15 vezes por dia',
+  'On every plan, each social account can post up to 15 times a day per channel.':
+      'Em todos os planos, cada conta de rede social pode postar até 15 vezes por dia em cada canal.',
   '{platform} allows up to {limit} posts per account each day. Choose another time.':
       'O {platform} permite até {limit} posts por conta por dia. Escolha outro horário.',
   '{platform} accepts up to {limit} drafts per account each day. Choose another time.':

@@ -1699,8 +1699,10 @@ Rules:
   without an active grant Basic cannot post or use AI captions
   (`402 POST_LIMIT_REACHED` or `402 PAID_PLAN_REQUIRED` with
   `freeWelcomeStatus`). Existing free members get the grant lazily the same way.
-- Starter can schedule posts up to 14 days in advance; Pro can schedule up to
-  30 days. The mobile date picker and post API enforce the current plan's limit
+- Starter can schedule posts up to 10 days in advance, Pro up to 15 days and
+  Business up to 30 days (since 2026-12-09; 14, 30 and 30 before). The billing
+  status sends the member's number as `maxScheduleAheadDays`, which the app
+  prefers over its own table. The mobile date picker and post API enforce the current plan's limit
   for new schedules and reschedules. Previously accepted queue entries retain
   their time after a policy change or a downgrade between paid plans, without
   data migration. Since 2026-10-24 the worker re-reads the owner's plan

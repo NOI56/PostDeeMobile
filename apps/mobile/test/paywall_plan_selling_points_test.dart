@@ -17,7 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 const _channelsTh =
     'โพสต์ได้ทุกช่องทาง รวม Instagram Reels, Facebook Reels, Threads';
 const _statsTh = 'สถิติโพสต์: ยอดวิว ไลก์ คอมเมนต์ และแชร์';
-const _themesTh = 'ธีมลิงก์ร้าน: 3D การ์ตูน และพรีเมียม';
+const _themesTh = 'ธีมลิงก์ร้าน 3D การ์ตูน และพรีเมียม';
 
 void _tallView(WidgetTester tester) {
   tester.view.physicalSize = const Size(393, 2400);

@@ -33,10 +33,10 @@ const accountUiTranslations = <String, (String, String)>{
     'Tôi có thể lên lịch bài đăng không?',
     'Maaari ba akong mag-iskedyul ng post?'
   ),
-  'Yes, on a paid plan: Starter up to 14 days ahead, Pro and Business up to 30 days. Basic cannot schedule.':
+  'Yes, on a paid plan: Starter up to 10 days ahead, Pro up to 15 days and Business up to 30 days. Basic cannot schedule.':
       (
-    'Có, với gói trả phí: Starter tối đa 14 ngày tới, Pro và Business tối đa 30 ngày tới. Gói Basic không lên lịch được.',
-    'Oo, sa bayad na plan: Starter hanggang 14 araw mula ngayon, Pro at Business hanggang 30 araw mula ngayon. Hindi puwede sa Basic.'
+    'Có, với gói trả phí: Starter tối đa 10 ngày tới, Pro tối đa 15 ngày tới và Business tối đa 30 ngày tới. Gói Basic không lên lịch được.',
+    'Oo, sa bayad na plan: Starter hanggang 10 araw mula ngayon, Pro hanggang 15 araw mula ngayon at Business hanggang 30 araw mula ngayon. Hindi puwede sa Basic.'
   ),
   "Why can't I watch an older post's video in the app?": (
     'Vì sao tôi không xem được video của bài đăng cũ trong ứng dụng?',
@@ -712,9 +712,9 @@ const accountUiTranslations = <String, (String, String)>{
     'Không thể xác minh gói. Hãy thử lại trước khi lên lịch.',
     'Hindi ma-verify ang plan. Subukan muli bago mag-iskedyul.'
   ),
-  'Starter: schedule up to 14 days ahead · Pro: 30 days': (
-    'Starter: lên lịch trong vòng 14 ngày tới · Pro: 30 ngày tới',
-    'Starter: hanggang 14 araw mula ngayon · Pro: 30 araw mula ngayon'
+  'Starter: schedule up to 10 days ahead · Pro: 15 days · Business: 30 days': (
+    'Starter: lên lịch trong vòng 10 ngày tới · Pro: 15 ngày tới · Business: 30 ngày tới',
+    'Starter: hanggang 10 araw mula ngayon · Pro: 15 araw mula ngayon · Business: 30 araw mula ngayon'
   ),
   'You can reschedule up to {days} days ahead. Choose another time.': (
     'Bạn có thể đổi lịch đăng sang thời điểm trong vòng {days} ngày tới. Hãy chọn thời gian khác.',
@@ -732,10 +732,10 @@ const accountUiTranslations = <String, (String, String)>{
     'Giờ đăng phải ở tương lai.',
     'Dapat nasa hinaharap ang oras ng pag-post.'
   ),
-  'Starter can schedule up to 14 days ahead, Pro and Business up to 30 days. Choose another time.':
+  'Starter can schedule up to 10 days ahead, Pro up to 15 days and Business up to 30 days. Choose another time.':
       (
-    'Starter lên lịch tối đa 14 ngày tới, Pro và Business 30 ngày. Hãy chọn thời gian khác.',
-    'Hanggang 14 araw sa Starter, at 30 araw sa Pro at Business. Pumili ng ibang oras.'
+    'Starter lên lịch tối đa 10 ngày tới, Pro 15 ngày và Business 30 ngày. Hãy chọn thời gian khác.',
+    'Hanggang 10 araw sa Starter, 15 araw sa Pro at 30 araw sa Business. Pumili ng ibang oras.'
   ),
   'Display mode': ('Chế độ hiển thị', 'Display mode'),
   'Light': ('Sáng', 'Maliwanag'),
@@ -1436,21 +1436,21 @@ const accountUiTranslations = <String, (String, String)>{
     'Suriin muli ang pagbili ng credit pack'
   ),
   'Purchase canceled': ('Đã hủy giao dịch mua', 'Nakansela ang pagbili'),
-  'Includes Starter features': (
-    'Bao gồm tính năng của Starter',
-    'Kasama ang mga feature ng Starter'
+  'Everything in Starter': (
+    'Mọi tính năng của Starter',
+    'Lahat ng nasa Starter'
   ),
-  'Includes Pro features': (
-    'Bao gồm tính năng của Pro',
-    'Kasama ang mga feature ng Pro'
+  'Everything in Pro': (
+    'Mọi tính năng của Pro',
+    'Lahat ng nasa Pro'
   ),
   'Store link page: up to {count} links': (
     'Link cửa hàng: tối đa {count} liên kết',
     'Store link: hanggang {count} link'
   ),
-  '{count} post credits/month': (
-    '{count} lượt đăng/tháng',
-    '{count} post credit/buwan'
+  '{count} post credits a month': (
+    '{count} lượt đăng mỗi tháng',
+    '{count} post credit bawat buwan'
   ),
   'Buy up to {count} more accounts': (
     'Mua thêm tối đa {count} tài khoản',
@@ -1464,17 +1464,13 @@ const accountUiTranslations = <String, (String, String)>{
     'Không mua thêm tài khoản được',
     'Hindi makakabili ng dagdag na account'
   ),
-  'AI captions: {count} credits/month': (
-    'Chú thích AI: {count} lượt/tháng',
-    'AI caption: {count} credit/buwan'
+  '{count} AI caption credits a month': (
+    '{count} lượt chú thích AI mỗi tháng',
+    '{count} AI caption credit bawat buwan'
   ),
   'Schedule up to {days} days ahead': (
     'Lên lịch trong vòng {days} ngày tới',
     'Mag-iskedyul hanggang {days} araw mula ngayon'
-  ),
-  'Schedule up to 14 days ahead': (
-    'Lên lịch trong vòng 14 ngày tới',
-    'Mag-iskedyul hanggang 14 araw mula ngayon'
   ),
   // What a paid plan adds on the Starter card (2026-12-03).
   'Posts to every channel, including {platforms}': (
@@ -1489,10 +1485,10 @@ const accountUiTranslations = <String, (String, String)>{
     'Giao diện Link cửa hàng: 3D, Hoạt hình và Cao cấp',
     'Mga tema ng Store link: 3D, Cartoon at Premium'
   ),
-  '1 post credit = 1 post to 1 channel. One video to 3 channels uses 3 credits.':
+  '1 post credit = 1 clip to 1 channel. One clip to 3 channels uses 3 credits.':
       (
-    '1 lượt đăng = 1 bài đăng lên 1 kênh. Một video lên 3 kênh dùng 3 lượt.',
-    '1 post credit = 1 post sa 1 channel. Ang isang video sa 3 channel ay gumagamit ng 3 credit.'
+    '1 lượt đăng = 1 video lên 1 kênh. Một video lên 3 kênh dùng 3 lượt.',
+    '1 post credit = 1 clip sa 1 channel. Ang isang clip sa 3 channel ay gumagamit ng 3 credit.'
   ),
   // Accounts ("บัญชี", formerly "account sets"): the selector, the
   // "Choose account" sheet and the buy sheet (2026-11-24).

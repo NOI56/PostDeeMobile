@@ -14,6 +14,15 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Schedule-ahead days 10 / 15 / 30 (2026-12-09, local candidate)
+
+- The plan table `maxScheduleAheadDaysByPlan` now allows Starter 10 days, Pro
+  15 and Business 30 (Starter 14 and Pro 30 before). The billing status and
+  the `SCHEDULE_LIMIT_EXCEEDED` body send the member's number as
+  `maxScheduleAheadDays`, and the app prefers it over its own table, so a
+  later change of days needs no new app build.
+- Accepted schedules keep their time; no data migration.
+
 ## Business monthly post limit and extra account set caps (2026-12-09, local candidate)
 
 - `apps/api/src/modules/subscriptions/subscriptionEntitlements.ts`:

@@ -15,6 +15,20 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Schedule-ahead days 10 / 15 / 30 and `maxScheduleAheadDays` (2026-12-09, local candidate)
+
+Owner decision 2026-12-09: Starter may schedule up to 10 days ahead (was 14),
+Pro 15 days (was 30), Business stays 30 and Basic cannot schedule.
+
+- `maxScheduleAheadDaysByPlan` is BASIC 0, STARTER 10, PRO 15, BUSINESS 30.
+  Accepted queue entries keep their time; only new schedules and reschedules
+  (`POST /posts`, `PATCH /posts/:id`) use the new window.
+- The billing status answer adds `maxScheduleAheadDays` (0 on Basic), and every
+  `SCHEDULE_LIMIT_EXCEEDED` body adds `maxScheduleAheadDays` next to the
+  unchanged message. Older apps ignore both.
+- Terms of Service 1.4 (effective 9 December 2026, Thai and English) states
+  the new days in section 11. No migration or environment variable.
+
 ## Support helper named น้องดี / Dee and the support bot trace log (2026-12-09, local candidate)
 
 Owner decision 2026-12-09: the AI support helper's member-facing name is

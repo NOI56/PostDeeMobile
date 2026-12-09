@@ -3202,11 +3202,6 @@ const _reviewAndPreviewCopy = <String, (String, String)>{
     'Thời gian cũ đã qua. Chọn giờ mới hoặc Đăng ngay.',
     'Lumipas na ang dating oras. Pumili ng bagong oras o I-post ngayon.'
   ),
-  'Starter allows scheduling up to 14 days ahead and Pro up to 30 days. Choose another time.':
-      (
-    'Starter cho phép lên lịch trong vòng 14 ngày tới, còn Pro là 30 ngày tới. Hãy chọn thời gian khác.',
-    'Maaari kang mag-iskedyul hanggang 14 araw mula ngayon sa Starter at 30 araw sa Pro. Pumili ng ibang oras.'
-  ),
   'Could not check channels': (
     'Không kiểm tra được kênh',
     'Hindi masuri ang mga channel'
@@ -3368,17 +3363,9 @@ const _reviewAndPreviewCopy = <String, (String, String)>{
   'Choose date': ('Chọn ngày', 'Pumili ng petsa'),
   'Choose time': ('Chọn giờ', 'Pumili ng oras'),
   'Custom': ('Tùy chỉnh', 'Custom'),
-  'Starter: schedule up to 14 days ahead': (
-    'Starter: lên lịch trong vòng 14 ngày tới',
-    'Starter: mag-iskedyul hanggang 14 araw mula ngayon'
-  ),
-  'Pro: schedule up to 30 days ahead': (
-    'Pro: lên lịch trong vòng 30 ngày tới',
-    'Pro: mag-iskedyul hanggang 30 araw mula ngayon'
-  ),
-  'Business: schedule up to 30 days ahead': (
-    'Business: lên lịch trong vòng 30 ngày tới',
-    'Business: mag-iskedyul hanggang 30 araw mula ngayon'
+  '{plan}: schedule up to {days} days ahead': (
+    '{plan}: lên lịch trong vòng {days} ngày tới',
+    '{plan}: mag-iskedyul hanggang {days} araw mula ngayon'
   ),
   'Choose a cover frame': (
     'Chọn khung hình làm bìa',

@@ -550,8 +550,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'La hora programada no es válida. Elige otra hora.',
   'The previous time has passed. Choose a new time or Post now.':
       'La hora anterior ya pasó. Elige una nueva hora o Publicar ahora.',
-  'Starter allows scheduling up to 14 days ahead and Pro up to 30 days. Choose another time.':
-      'Starter permite programar hasta con 14 días de anticipación y Pro hasta con 30 días. Elige otra hora.',
   'No channels selected':
       'No hay canales seleccionados',
   'Select at least 1 channel before posting.':
@@ -668,12 +666,8 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Elegir hora',
   'Custom':
       'Personalizado',
-  'Starter: schedule up to 14 days ahead':
-      'Starter: programa con hasta 14 días de anticipación',
-  'Pro: schedule up to 30 days ahead':
-      'Pro: programa con hasta 30 días de anticipación',
-  'Business: schedule up to 30 days ahead':
-      'Business: programa con hasta 30 días de anticipación',
+  '{plan}: schedule up to {days} days ahead':
+      '{plan}: programa con hasta {days} días de anticipación',
   'Choose a cover frame':
       'Elige un fotograma de portada',
   'Slide to choose a frame from your video':

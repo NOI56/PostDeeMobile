@@ -10,6 +10,7 @@ import 'postdee_copy_catalog_gaps.dart';
 import 'postdee_copy_es_account.dart';
 import 'postdee_copy_es_create.dart';
 import 'postdee_copy_free_welcome.dart';
+import 'postdee_copy_plan_cards.dart';
 import 'postdee_copy_plan_sales.dart';
 import 'postdee_copy_youtube_channel.dart';
 
@@ -18,6 +19,7 @@ const spanishUiTranslations = <String, String>{
   ...spanishCreatePostUiTranslations,
   ...spanishAccountUiTranslations,
   ...planSalesSpanishUiTranslations,
+  ...planCardsSpanishUiTranslations,
   ...freeWelcomeSpanishUiTranslations,
   ...youTubeChannelSpanishUiTranslations,
   'Privacy Policy':
@@ -770,8 +772,8 @@ const spanishUiTranslations = <String, String>{
       'La descripción no se envía con el borrador en TikTok. Escríbela en la app de TikTok cuando publiques.',
   'Unlimited posts':
       'Publicaciones ilimitadas',
-  'Each social account can post up to 15 times a day':
-      'Cada cuenta de red social puede publicar hasta 15 veces al día',
+  'On every plan, each social account can post up to 15 times a day per channel.':
+      'En todos los planes, cada cuenta de red social puede publicar hasta 15 veces al día por canal.',
   '{platform} allows up to {limit} posts per account each day. Choose another time.':
       '{platform} permite hasta {limit} publicaciones por cuenta al día. Elige otro horario.',
   '{platform} accepts up to {limit} drafts per account each day. Choose another time.':

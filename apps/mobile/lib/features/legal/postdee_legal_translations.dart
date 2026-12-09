@@ -196,7 +196,7 @@ Sử dụng dịch vụ
 - Với YouTube Shorts, bạn chọn chế độ hiển thị Private, Unlisted hoặc Public và trả lời các câu hỏi về nội dung dành cho trẻ em và hình ảnh hoặc âm thanh do AI tạo trông như thật.
 - Instagram đăng lên tài khoản đã kết nối, với tùy chọn chia sẻ lên bảng tin. Với Facebook Page Reels, bạn có thể chọn đăng hoặc lưu làm bản nháp. Threads (gói trả phí) không có tùy chọn lưu bản nháp. Nếu chưa xác định được chế độ gửi, đừng xác nhận bài đăng.
 - Kết quả phụ thuộc vào tài khoản, nền tảng đích và sự phê duyệt mà nền tảng đó cấp cho PostDee. PostDee không bảo đảm nền tảng sẽ phê duyệt, hiển thị hoặc giữ nội dung của bạn.
-- Bài đăng lên lịch phải có thời gian trong tương lai: Starter cho phép tối đa 14 ngày, Pro tối đa 30 ngày, Business giống Pro. Đặt thời gian mới hoặc đổi lịch sử dụng quyền lợi của gói hiện tại. Bài đăng đã được nhận vào hàng đợi giữ thời gian ban đầu nếu quy định thay đổi hoặc bạn chuyển xuống gói thấp hơn.
+- Bài đăng lên lịch phải có thời gian trong tương lai: Starter cho phép tối đa 10 ngày, Pro tối đa 15 ngày, Business tối đa 30 ngày. Đặt thời gian mới hoặc đổi lịch sử dụng quyền lợi của gói hiện tại. Bài đăng đã được nhận vào hàng đợi giữ thời gian ban đầu nếu quy định thay đổi hoặc bạn chuyển xuống gói thấp hơn.
 - Bài đăng lên lịch có thể bị chậm hoặc thất bại. Kiểm tra trạng thái sau thời gian đã đặt, nhất là bài đăng thương mại hoặc cần đúng hạn.
 
 AI
@@ -265,7 +265,7 @@ Paggamit ng serbisyo
 - Para sa YouTube Shorts, pipili ka ng Private, Unlisted, o Public na visibility at sasagot sa mga tanong tungkol sa content para sa mga bata at mga larawan o audio na gawa ng AI na mukhang totoo.
 - Nagpo-post ang Instagram sa nakakonektang account at may opsyong i-share sa feed. Para sa Facebook Page Reels, maaari mong piliing i-publish o i-save bilang draft. Walang opsyong draft ang Threads (para sa mga bayad na plan). Kung hindi pa matukoy ang paraan ng pagpapadala, huwag kumpirmahin ang post.
 - Nakadepende ang resulta sa account, sa platform na patutunguhan, at sa mga pag-aprubang ibinibigay ng platform na iyon sa PostDee. Hindi ipinapangako ng PostDee na aaprubahan, ipapakita, o pananatilihin ng platform ang content mo.
-- Dapat nasa hinaharap ang oras ng naka-iskedyul na post: hanggang 14 na araw para sa Starter at hanggang 30 araw para sa Pro, at katulad ng Pro ang Business. Ang pagtatakda ng bagong oras o pagbabago ng iskedyul ay batay sa mga benepisyong kasama sa kasalukuyang plan mo. Mananatili ang orihinal na oras ng mga post na natanggap na sa pila kahit magbago ang mga tuntunin o lumipat ka sa mas mababang plan.
+- Dapat nasa hinaharap ang oras ng naka-iskedyul na post: hanggang 10 araw para sa Starter, hanggang 15 araw para sa Pro, at hanggang 30 araw para sa Business. Ang pagtatakda ng bagong oras o pagbabago ng iskedyul ay batay sa mga benepisyong kasama sa kasalukuyang plan mo. Mananatili ang orihinal na oras ng mga post na natanggap na sa pila kahit magbago ang mga tuntunin o lumipat ka sa mas mababang plan.
 - Maaaring maantala o hindi maipadala ang mga naka-iskedyul na post. Suriin ang status matapos ang nakatakdang oras, lalo na para sa komersyal na post o post na kailangang maipadala sa tamang oras.
 
 AI
@@ -404,7 +404,7 @@ PostDeeを利用できる方
 - YouTube Shortsでは、非公開、限定公開、公開のいずれかの公開設定を選択し、子ども向けのコンテンツと、本物のように見えるAI生成の画像や音声に関する質問に回答します。
 - Instagramでは、連携済みのアカウントに投稿され、フィードにもシェアするオプションがあります。Facebook Reels（Facebookページ）では、公開するか下書きとして保存するかを選択できます。Threads（有料プラン）には下書きのオプションはありません。配信方法がまだ確定できない場合は、投稿を確定しないでください。
 - 結果は、アカウント、投稿先のプラットフォーム、そのプラットフォームがPostDeeに与える承認によって異なります。PostDeeは、プラットフォームがお客様のコンテンツを承認、表示、または保持することを約束するものではありません。
-- 予約投稿は将来の日時に設定する必要があります。Starterでは最大14日先まで、Proでは最大30日先まで設定できます（BusinessはProと同じです）。新しい日時の設定や予約の変更には、現在のプランの利用権限が適用されます。すでにキューに受け付けられた投稿は、ルールが変わった場合や下位のプランに移行した場合でも、元の日時が維持されます。
+- 予約投稿は将来の日時に設定する必要があります。Starterでは最大10日先まで、Proでは最大15日先まで、Businessでは最大30日先まで設定できます。新しい日時の設定や予約の変更には、現在のプランの利用権限が適用されます。すでにキューに受け付けられた投稿は、ルールが変わった場合や下位のプランに移行した場合でも、元の日時が維持されます。
 - 予約投稿は遅延したり失敗したりすることがあります。特に商用の投稿や時間が重要な投稿は、設定した日時の後に状態を確認してください。
 
 AI
@@ -543,7 +543,7 @@ Uso del servicio
 - En YouTube Shorts, eliges la visibilidad Privado, No listado o Público y respondes preguntas sobre contenido para niños y sobre imágenes o audio hechos con IA que parecen reales.
 - Instagram publica en la cuenta conectada, con la opción de compartir en el feed. En los Reels de una página de Facebook, puedes elegir publicar o guardar como borrador. Threads (planes de pago) no tiene opción de borrador. Si todavía no se puede determinar el modo de envío, no confirmes la publicación.
 - Los resultados dependen de la cuenta, la plataforma de destino y las aprobaciones que esa plataforma da a PostDee. PostDee no promete que una plataforma vaya a aprobar, mostrar o conservar tu contenido.
-- Las publicaciones programadas deben configurarse para una hora futura: Starter permite hasta 14 días de anticipación y Pro hasta 30 días (Business es igual que Pro). Configurar una nueva hora o reprogramar usa los beneficios de tu plan actual. Las publicaciones ya aceptadas en la cola conservan su hora original si las reglas cambian o si cambias a un plan inferior.
+- Las publicaciones programadas deben configurarse para una hora futura: Starter permite hasta 10 días de anticipación, Pro hasta 15 días y Business hasta 30 días. Configurar una nueva hora o reprogramar usa los beneficios de tu plan actual. Las publicaciones ya aceptadas en la cola conservan su hora original si las reglas cambian o si cambias a un plan inferior.
 - Las publicaciones programadas pueden retrasarse o fallar. Revisa su estado después de la hora configurada, sobre todo en publicaciones comerciales o con horario crítico.
 
 IA
@@ -682,7 +682,7 @@ Uso do serviço
 - No YouTube Shorts, você escolhe a visibilidade Privado, Não listado ou Público e responde a perguntas sobre conteúdo para crianças e sobre imagens ou áudio feitos com IA que parecem reais.
 - O Instagram posta na conta conectada, com uma opção de compartilhar no feed. Nos Reels de uma página do Facebook, você pode escolher publicar ou salvar como rascunho. O Threads (planos pagos) não tem opção de rascunho. Se o modo de envio ainda não puder ser determinado, não confirme o post.
 - Os resultados dependem da conta, da plataforma de destino e das aprovações que essa plataforma dá à PostDee. A PostDee não promete que uma plataforma vai aprovar, mostrar ou manter seu conteúdo.
-- Os posts agendados precisam ser definidos para um horário futuro: o Starter permite até 14 dias de antecedência e o Pro até 30 dias (o Business é igual ao Pro). Definir um novo horário ou reagendar usa os benefícios do seu plano atual. Os posts já aceitos na fila mantêm o horário original se as regras mudarem ou se você mudar para um plano inferior.
+- Os posts agendados precisam ser definidos para um horário futuro: o Starter permite até 10 dias de antecedência, o Pro até 15 dias e o Business até 30 dias. Definir um novo horário ou reagendar usa os benefícios do seu plano atual. Os posts já aceitos na fila mantêm o horário original se as regras mudarem ou se você mudar para um plano inferior.
 - Os posts agendados podem atrasar ou falhar. Confira o status depois do horário definido, principalmente em posts comerciais ou com horário crítico.
 
 IA

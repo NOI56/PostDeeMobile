@@ -160,8 +160,8 @@ Current status:
   API/R2/provider/queue/quota
   effect when saving. Drafts do not sync across devices and OS backup may include
   them. Destination selection now starts empty, review states each platform's
-  outcome, schedules must be future and within 14 days for Starter or 30 days
-  for Pro, and queued schedules have
+  outcome, schedules must be future and within the plan's window (Starter 10
+  days, Pro 15, Business 30 since 2026-12-09), and queued schedules have
   a dedicated publish-now command. The result UI distinguishes queued,
   publishing, published, and partial outcomes and retains a draft for an unknown
   status. Focused automated coverage exists; the final combined suites,
@@ -766,8 +766,8 @@ drafts within those. API details: "Package rules (2026-11-24)" in `API.md`.
 | Tier | Monthly | Yearly (built 2026-11-14; not on sale at launch, see below) | Main Value | Intended Limits |
 | --- | ---: | ---: | --- | --- |
 | Basic | Free | — | Try posting and AI captions, and publish a profile page | Phone verification unlocks one free welcome grant: 5 real-time post units and 5 AI caption credits, usable for 30 days, once per phone number, never refilled (since 2026-12-07; it was 3 posts every month); one profile page with up to 2 links |
-| Starter | 199 THB/month | 1,990 THB/year | Practical daily posting plus AI caption from the real clip audio and still frames | 120 post units/month, no extra account sets (since 2026-12-09), scheduling up to 14 days ahead, calendar, EP clip splitting UI, one profile page with up to 7 links, and 50 real-clip AI caption credits/month |
-| Pro | 299 THB/month | 2,990 THB/year | More posting, longer scheduling, and AI captions from audio plus still frames; growth and team tools are planned | 250 post units/month, up to 1 bought extra account set (since 2026-12-09), scheduling up to 30 days ahead, calendar, EP clip splitting, one profile page with up to 20 links, and 120 real-clip AI caption credits/month. Planned, not built: hashtag radar, AI comment center, viral alert, Team & Editor Access |
+| Starter | 199 THB/month | 1,990 THB/year | Practical daily posting plus AI caption from the real clip audio and still frames | 120 post units/month, no extra account sets (since 2026-12-09), scheduling up to 10 days ahead (14 before 2026-12-09), calendar, EP clip splitting UI, one profile page with up to 7 links, and 50 real-clip AI caption credits/month |
+| Pro | 299 THB/month | 2,990 THB/year | More posting, longer scheduling, and AI captions from audio plus still frames; growth and team tools are planned | 250 post units/month, up to 1 bought extra account set (since 2026-12-09), scheduling up to 15 days ahead (30 before 2026-12-09), calendar, EP clip splitting, one profile page with up to 20 links, and 120 real-clip AI caption credits/month. Planned, not built: hashtag radar, AI comment center, viral alert, Team & Editor Access |
 | Business | 399 THB/month reference | 3,990 THB/year reference | The most posting, the most account sets and higher caption capacity | 700 post units/month (since 2026-12-09; unlimited 2026-11-24 to 2026-12-09, 400 before), up to 5 bought extra account sets, scheduling up to 30 days ahead, audio plus selected-frame AI captions (220 credits/month), and one profile page with up to 50 links; real-store sales require their separate release gate |
 
 Package rules:
@@ -857,7 +857,8 @@ Package rules:
   504, 583, 662, 741 THB); only 1–5 are offered now, and 6–9 stay for members
   already billed (never delete or repurpose them). The products were created by the owner first;
   design in `docs/superpowers/plans/2026-11-22-postproxy-switch.md` §6.
-- Starter can schedule up to 14 days ahead; Pro and Business up to 30 days.
+- Starter can schedule up to 10 days ahead, Pro up to 15 days and Business up
+  to 30 days (owner decision 2026-12-09; Starter 14 and Pro 30 before).
   Previously accepted schedules retain their time after this policy change or
   a downgrade. New schedules and reschedules use the current plan's limit;
   these limits do not define R2 file retention. Hashtag radar,

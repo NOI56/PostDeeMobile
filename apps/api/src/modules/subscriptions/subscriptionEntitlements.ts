@@ -26,10 +26,13 @@ export const monthlyAiCaptionGenerationLimits: Record<SubscriptionPlan, number> 
   BUSINESS: 220
 };
 
+// Days ahead a post may be scheduled (owner decision 2026-12-09: Starter 10
+// and Pro 15, from 14 and 30; Business stays 30). Posts already scheduled
+// further ahead keep their time; only new times and reschedules are checked.
 export const maxScheduleAheadDaysByPlan: Record<SubscriptionPlan, number> = {
   BASIC: 0,
-  STARTER: 14,
-  PRO: 30,
+  STARTER: 10,
+  PRO: 15,
   BUSINESS: 30
 };
 

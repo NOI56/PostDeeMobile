@@ -114,7 +114,7 @@ if (([string]$merged['POSTDEE_STAGING_BUILD']).Trim() -ieq 'true' -or $stagingBu
 # Store builds need an explicit version code above every one already built
 # for Google Play (2020 was the last before this check). Flutter takes both
 # --build-number=<n> and --build-number <n>.
-$minimumStoreBuildNumber = 2021
+$minimumStoreBuildNumber = 2022
 if ($Command -in @('build-apk', 'build-appbundle')) {
   $buildNumberText = $null
   for ($index = 0; $index -lt $FlutterArgs.Count; $index++) {
@@ -148,6 +148,18 @@ if ($merged.Contains('TIKTOK_APP_ID')) {
     throw 'TIKTOK_APP_ID must be the TikTok App ID from TikTok Ads Manager (digits only), or empty to keep TikTok ad measurement off.'
   }
   $merged['TIKTOK_APP_ID'] = $tiktokAppId
+}
+
+# TikTok's SDK signs every event upload with the App Secret that Events
+# Manager shows once, so a TikTok App ID needs it too. The message never
+# repeats the value.
+$tiktokAppIdSet = $merged.Contains('TIKTOK_APP_ID') -and $merged['TIKTOK_APP_ID'] -ne ''
+$tiktokAppSecret = if ($merged.Contains('TIKTOK_APP_SECRET')) { ([string]$merged['TIKTOK_APP_SECRET']).Trim() } else { '' }
+if ($tiktokAppIdSet -and $tiktokAppSecret -notmatch '^[A-Za-z0-9_-]{16,128}$') {
+  throw 'TIKTOK_APP_SECRET must be the App Secret from TikTok Events Manager (letters and digits) whenever TIKTOK_APP_ID is set.'
+}
+if ($merged.Contains('TIKTOK_APP_SECRET') -or $tiktokAppIdSet) {
+  $merged['TIKTOK_APP_SECRET'] = if ($tiktokAppIdSet) { $tiktokAppSecret } else { '' }
 }
 
 if ($merged['ENABLE_REVENUECAT_BILLING'] -eq $true) {

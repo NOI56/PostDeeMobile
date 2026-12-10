@@ -63,11 +63,13 @@ flowchart LR
   Scheduler --> DB
   Mobile -.->|"opt-in Dart errors only"| Sentry["Sentry (errors only)"]
   API -.->|"opt-in errors only"| Sentry
-  Mobile -.->|"Android store builds with TIKTOK_APP_ID, after sign-in + 18+"| TikTokAds["TikTok App Events (ad measurement)"]
+  Mobile -.->|"Android store builds with TIKTOK_APP_ID + TIKTOK_APP_SECRET, after sign-in + 18+"| TikTokAds["TikTok App Events (ad measurement)"]
 ```
 
 TikTok ad measurement (2026-12-10) runs only in Android store builds whose
-`production.local.json` sets `TIKTOK_APP_ID`; empty keeps it off, and Staging,
+`production.local.json` sets `TIKTOK_APP_ID` and the App Secret Events Manager
+showed for it as `TIKTOK_APP_SECRET` (the SDK signs each event upload with it;
+the build refuses an ID without a secret); an empty ID keeps it off, and Staging,
 iOS and the website never run it. `lib/core/monitoring/postdee_ad_measurement.dart`
 starts TikTok's App Events SDK (`TikTokAdMeasurement.kt`, from JitPack, group
 limited to `com.github.tiktok`) once per app run after a signed-in member passes

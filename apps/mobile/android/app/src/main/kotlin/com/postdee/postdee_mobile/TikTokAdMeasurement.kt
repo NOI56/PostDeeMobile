@@ -12,9 +12,9 @@ import io.flutter.plugin.common.MethodChannel
  * TikTok ads led to an install, a sign-up or a purchase
  * (core/monitoring/postdee_ad_measurement.dart decides when it runs).
  *
- * Flutter calls "start" only in a store build that has a TikTok App ID and
- * only after a signed-in member passed the 18+ confirmation, so nothing reaches
- * TikTok before that. The SDK then logs install, launch and second-day
+ * Flutter calls "start" only in a store build that has a TikTok App ID and its
+ * App Secret, and only after a signed-in member passed the 18+ confirmation,
+ * so nothing reaches TikTok before that. The SDK then logs install, launch and second-day
  * retention by itself; Flutter adds "Registration" and "Purchase".
  *
  * Requested off: automatic in-app purchase tracking (it would read Google Play
@@ -35,6 +35,10 @@ class TikTokAdMeasurement(private val application: Application) {
         // TikTok App IDs are digits; the SDK accepts several, comma separated.
         private val TIKTOK_APP_ID = Regex("^\\d{1,32}(,\\d{1,32}){0,4}$")
 
+        // The App Secret Events Manager shows once when the app is added; the
+        // SDK signs every event upload with it (X-TT-Signature).
+        private val TIKTOK_APP_SECRET = Regex("^[A-Za-z0-9_-]{16,128}$")
+
         // Only the events Flutter is meant to send; anything else is dropped.
         private val EVENT_NAMES = setOf("Registration", "Purchase")
         private val PROPERTY_KEYS = setOf("value", "currency", "content_id", "content_type")
@@ -46,7 +50,9 @@ class TikTokAdMeasurement(private val application: Application) {
 
     fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
-            "start" -> result.success(start(call.argument<String>("tiktokAppId")))
+            "start" -> result.success(
+                start(call.argument<String>("tiktokAppId"), call.argument<String>("tiktokAppSecret")),
+            )
             "track" -> result.success(
                 track(call.argument<String>("name"), call.argument<Map<String, Any?>>("properties")),
             )
@@ -54,12 +60,13 @@ class TikTokAdMeasurement(private val application: Application) {
         }
     }
 
-    private fun start(tiktokAppId: String?): Boolean {
+    private fun start(tiktokAppId: String?, tiktokAppSecret: String?): Boolean {
         if (started) return true
         val id = tiktokAppId?.trim().orEmpty()
-        if (!TIKTOK_APP_ID.matches(id)) return false
+        val secret = tiktokAppSecret?.trim().orEmpty()
+        if (!TIKTOK_APP_ID.matches(id) || !TIKTOK_APP_SECRET.matches(secret)) return false
         return try {
-            val config = TikTokBusinessSdk.TTConfig(application, null)
+            val config = TikTokBusinessSdk.TTConfig(application, secret)
                 .setAppId(application.packageName)
                 .setTTAppId(id)
                 .disableAutoIapTrack()

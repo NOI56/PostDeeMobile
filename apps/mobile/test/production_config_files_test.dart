@@ -76,6 +76,7 @@ void main() {
     expect(defines.containsKey('APP_CHECK_DEBUG_TOKEN'), isFalse);
     // TikTok ad measurement stays off until the owner fills in the ID.
     expect(defines['TIKTOK_APP_ID'], '');
+    expect(defines['TIKTOK_APP_SECRET'], '');
   });
   test('production helper refuses a TikTok App ID that is not digits',
       () async {
@@ -84,6 +85,14 @@ void main() {
     expect(contents, contains(r"$merged.Contains('TIKTOK_APP_ID')"));
     expect(contents, contains(r"-notmatch '^\d{1,32}(,\d{1,32}){0,4}$'"));
     expect(contents, contains('TIKTOK_APP_ID must be the TikTok App ID'));
+  });
+  test('production helper needs the TikTok App Secret with a TikTok App ID',
+      () async {
+    final contents =
+        await File('tool/postdee-production.ps1').readAsString();
+    expect(contents, contains(r"-notmatch '^[A-Za-z0-9_-]{16,128}$'"));
+    expect(contents,
+        contains('TIKTOK_APP_SECRET must be the App Secret from TikTok'));
   });
   test('production helper blocks non-production RevenueCat SDK keys', () async {
     final helper = File('tool/postdee-production.ps1');
@@ -145,7 +154,7 @@ void main() {
     expect(contents,
         contains('POSTDEE_STAGING_BUILD must not be true for production runs.'));
 
-    expect(contents, contains(r'$minimumStoreBuildNumber = 2021'));
+    expect(contents, contains(r'$minimumStoreBuildNumber = 2022'));
     expect(contents, contains("StartsWith('--build-number='"));
     expect(contents, contains(r"$argument -ceq '--build-number'"));
     expect(contents, contains(r"$buildNumberText -notmatch '^[0-9]{1,10}\z'"));

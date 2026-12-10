@@ -14,6 +14,15 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## TikTok ad measurement needs the App Secret (2026-12-10, local candidate)
+
+- TikTok Events Manager gave PostDee's Android app a TikTok App ID and an App
+  Secret that it shows only once. TikTok's SDK signs every event upload with
+  that secret, so Android store builds now need `TIKTOK_APP_SECRET` beside
+  `TIKTOK_APP_ID`; the Production build refuses an ID without it, and the next
+  store build must be numbered 2022 or higher. See `ARCHITECTURE.md`, "System
+  Overview".
+
 ## TikTok ad measurement (2026-12-10, local candidate)
 
 - So the owner can run TikTok App Install ads, Android store builds can tell

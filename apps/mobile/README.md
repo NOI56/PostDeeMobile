@@ -1,5 +1,31 @@
 # PostDee Mobile
 
+## TikTok ad measurement needs the App Secret (2026-12-10)
+
+Branch `claude/tiktok-app-secret`. TikTok Events Manager made the TikTok App
+ID for `com.postdee.postdee_mobile` (PR #613) and showed an App Secret once.
+The cached TikTok SDK 1.7.1 signs every event upload with that secret
+(`X-TT-Signature`, HMAC-SHA256 keyed by the `TTConfig` access token), while
+`TikTokAdMeasurement.kt` passed `null`, so its uploads would have carried an
+empty signature.
+
+- `AppConfig.tiktokAppSecret` reads the `TIKTOK_APP_SECRET` define.
+  `PostDeeAdMeasurement` stays off unless both the App ID and a secret of 16
+  to 128 letters, digits, `_` or `-` are present, and sends both in `start`;
+  the Kotlin side checks the same shapes and passes the secret to `TTConfig`.
+- `tool/postdee-production.ps1` refuses a `TIKTOK_APP_ID` without a
+  well-formed `TIKTOK_APP_SECRET` (the message never repeats the value) and
+  clears the secret when the ID is empty. `production.local.example.json` has
+  an empty `TIKTOK_APP_SECRET`. Store builds now start at 2022, because 2021
+  is published.
+- **Tests.** `test/postdee_ad_measurement_test.dart` (off without the secret
+  or with a malformed one; `start` carries both values) and
+  `test/production_config_files_test.dart` (example key, script check,
+  minimum build number).
+- **Not done.** No build carries the ID and secret yet, so the SDK has never
+  run on a phone; the owner puts both values in `production.local.json` of
+  the build checkout.
+
 ## A clip kept only in Google Photos says it is downloading (2026-12-10)
 
 Branch `claude/google-photos-clip-download`. The owner found that picking a

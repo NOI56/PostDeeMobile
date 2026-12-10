@@ -15,6 +15,16 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Refresh without a nonce completes a lost connect (2026-12-10, local candidate)
+
+An outside review (2026-12-10, item 2) found that a social account connect is lost when Android stops PostDee while the seller authorizes in the browser: the connect nonce lived only in the stopped Connections screen, and only `POST /social-connections/refresh` with that nonce saved the account. The owner chose a server-only fix so installed builds benefit without a new Play build.
+
+- `POST /social-connections/refresh` without a nonce now also reads the caller's own unexpired connect attempts (at most one per platform) of the provider the refresh uses and completes one only on a clean success. PostPeer: the attempt is bound to the caller's current profile and exactly one integration of its platform is outside its baseline. PostProxy: the attempt's group is still its set's group and its platform profile is `active`, not already saved by the member (a re-authorization waits for its nonce) and has a `platform_id`; Facebook needs a finished Page sync with exactly one Page. The account saves into the attempt's set through the existing compare-and-set completion, which consumes the attempt.
+- Every other outcome leaves the attempt untouched for its nonce and answers exactly as before: nothing new yet, several new integrations, a Facebook Page choice, syncing Pages, an account another member holds (no transfer offer, and no Page noted on the attempt), PostProxy's `account_is_already_connected` (Staging and Production share one PostProxy account), reported failures, expired attempts and direct TikTok attempts. Provider or store errors during the completion are reported to error monitoring and the refresh continues as before.
+- No response shape or error code changes; a refresh without a nonce still carries no `connectAttemptConsumed`. The trace log adds the outcome `completed_without_nonce` with `platform` (the first) and `completedWithoutNonce` (a count).
+- Store: new optional `listLiveConnectAttempts` (in-memory; Prisma through `socialConnectAttempt.findMany` on `userId` and `expiresAt > now`). No migration, no environment variable, no app change. Deploy: API only.
+- Known limits: builds up to 2021 send a refresh without a nonce only from the Connections screen's refresh button (opening the screen reads `GET /social-connections`, which completes nothing, and connecting again replaces the attempt as before). A refresh without a nonce from another device or screen can complete the attempt before the initiating screen's nonce refresh, which then answers `409 SOCIAL_CONNECTION_ATTEMPT_EXPIRED` although the account is connected.
+
 ## Release review fixes: renewal grace, returned units by month, welcome posts, extra-set lowering, helper notices (2026-12-10, local candidate)
 
 A read-only review before Play build 2021 (owner: "แก้เลย", then "รวมทั้งสองข้อ") found these and the owner approved fixing them.

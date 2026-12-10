@@ -289,19 +289,118 @@ describe('social connection linking security regression', () => {
       .resolves.toBeUndefined();
   });
 
-  it('requires the attempt nonce even while a valid connect attempt is pending', async () => {
+  // 2026-12-10: Android may stop PostDee while the member authorizes in the
+  // browser, and the nonce lived only in the stopped screen. A refresh
+  // without it completes the caller's own live attempt, but only when
+  // exactly one new integration of that platform appeared in the caller's
+  // own profile. Another member never completes it.
+  it('completes the caller\'s own pending attempt without the nonce on one clean new integration', async () => {
     const { app, store, integrationsByProfile } = createLinkingFixture();
     const connect = await request(app).post('/social-connections/TIKTOK/connect')
       .set('x-postdee-user-id', 'caller').expect(200);
-    integrationsByProfile.set('profile-caller', [{ id: 'new-tiktok', platform: 'TIKTOK' }]);
-    await request(app).post('/social-connections/refresh')
-      .set('x-postdee-user-id', 'caller').expect(200);
-    await expect(store.getConnection({ userId: 'caller', platform: 'TIKTOK' }))
-      .resolves.toBeUndefined();
+    integrationsByProfile.set('profile-caller', [{
+      id: 'new-tiktok', platform: 'TIKTOK', platformUserId: 'caller-tiktok', displayName: '@caller'
+    }]);
+    // Another member's plain refresh never touches it.
+    await request(app).post('/social-connections/refresh').set('x-postdee-user-id', 'someone-else').expect(200);
+    await expect(store.getConnection({ userId: 'someone-else', platform: 'TIKTOK' })).resolves.toBeUndefined();
 
-    const refresh = await request(app).post('/social-connections/refresh')
-      .set('x-postdee-user-id', 'caller').send({ nonce: connect.body.nonce }).expect(200);
-    expect(refresh.body.connectAttemptConsumed).toBe(true);
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    let plain: request.Response;
+    try {
+      plain = await request(app).post('/social-connections/refresh')
+        .set('x-postdee-user-id', 'caller').expect(200);
+      expect(info).toHaveBeenCalledWith('Social connection trace', expect.stringContaining(
+        '"action":"refresh","attempt":false,"platform":"TIKTOK","completedWithoutNonce":1,"status":200,"outcome":"completed_without_nonce"'
+      ));
+    } finally {
+      info.mockRestore();
+    }
+    // The response keeps its shape: no connectAttemptConsumed without a nonce.
+    expect(plain.body).not.toHaveProperty('connectAttemptConsumed');
+    expect(plain.body.connections).toContainEqual(expect.objectContaining({
+      platform: 'TIKTOK', connected: true, displayName: '@caller'
+    }));
+    await expect(store.getConnection({ userId: 'caller', platform: 'TIKTOK' }))
+      .resolves.toMatchObject({ postPeerAccountId: 'new-tiktok', externalAccountId: 'caller-tiktok' });
+
+    // The attempt is used up, as after a completion with the nonce.
+    const replay = await request(app).post('/social-connections/refresh')
+      .set('x-postdee-user-id', 'caller').send({ nonce: connect.body.nonce }).expect(409);
+    expect(replay.body.code).toBe('SOCIAL_CONNECTION_ATTEMPT_EXPIRED');
+  });
+
+  it('leaves a pending attempt alone without the nonce when no clean new integration exists', async () => {
+    const { app, store, integrationsByProfile } = createLinkingFixture();
+    const tiktok = await request(app).post('/social-connections/TIKTOK/connect')
+      .set('x-postdee-user-id', 'caller').expect(200);
+    // Nothing new yet.
+    await request(app).post('/social-connections/refresh').set('x-postdee-user-id', 'caller').expect(200);
+    // Two new integrations: ambiguous. A plain refresh answers as before, not 409.
+    integrationsByProfile.set('profile-caller', [
+      { id: 'new-tiktok-1', platform: 'TIKTOK', platformUserId: 'tiktok-1' },
+      { id: 'new-tiktok-2', platform: 'TIKTOK', platformUserId: 'tiktok-2' }
+    ]);
+    const plain = await request(app).post('/social-connections/refresh').set('x-postdee-user-id', 'caller').expect(200);
+    expect(plain.body).not.toHaveProperty('connectAttemptConsumed');
+    await expect(store.getConnection({ userId: 'caller', platform: 'TIKTOK' })).resolves.toBeUndefined();
+    // The attempt still answers with its nonce.
+    const ambiguous = await request(app).post('/social-connections/refresh')
+      .set('x-postdee-user-id', 'caller').send({ nonce: tiktok.body.nonce }).expect(409);
+    expect(ambiguous.body.code).toBe('SOCIAL_CONNECTION_COMPLETION_AMBIGUOUS');
+    integrationsByProfile.set('profile-caller', [{ id: 'new-tiktok-2', platform: 'TIKTOK', platformUserId: 'tiktok-2' }]);
+    const completed = await request(app).post('/social-connections/refresh')
+      .set('x-postdee-user-id', 'caller').send({ nonce: tiktok.body.nonce }).expect(200);
+    expect(completed.body.connectAttemptConsumed).toBe(true);
+  });
+
+  it('ignores an account another member holds quietly and keeps the attempt for its nonce', async () => {
+    const { app, store, integrationsByProfile } = createLinkingFixture();
+    await store.upsert({
+      userId: 'holder', platform: 'TIKTOK', postPeerAccountId: 'holder-integration', externalAccountId: 'shared-tiktok'
+    });
+    const connect = await request(app).post('/social-connections/TIKTOK/connect')
+      .set('x-postdee-user-id', 'caller').expect(200);
+    integrationsByProfile.set('profile-caller', [{ id: 'caller-integration', platform: 'TIKTOK', platformUserId: 'shared-tiktok' }]);
+    const plain = await request(app).post('/social-connections/refresh').set('x-postdee-user-id', 'caller').expect(200);
+    expect(plain.body.status).toBe('ok');
+    await expect(store.getConnection({ userId: 'caller', platform: 'TIKTOK' })).resolves.toBeUndefined();
+    await expect(store.getAccountId({ userId: 'holder', platform: 'TIKTOK' })).resolves.toBe('holder-integration');
+    // Unchanged: the nonce still reaches the already-linked answer.
+    const withNonce = await request(app).post('/social-connections/refresh')
+      .set('x-postdee-user-id', 'caller').send({ nonce: connect.body.nonce }).expect(409);
+    expect(withNonce.body.code).toBe('SOCIAL_ACCOUNT_ALREADY_LINKED');
+  });
+
+  it('never completes an expired attempt or one of another profile without the nonce', async () => {
+    let instant = new Date('2026-10-23T09:00:00.000Z');
+    const { app, store, integrationsByProfile } = createLinkingFixture({ now: () => instant });
+    const connect = await request(app).post('/social-connections/TIKTOK/connect')
+      .set('x-postdee-user-id', 'caller').expect(200);
+    // An attempt bound to a profile that is not the caller's current one.
+    await store.beginConnectAttempt({
+      userId: 'caller', platform: 'YOUTUBE_SHORTS', setNumber: 1, profileId: 'profile-elsewhere',
+      nonceHash: 'c'.repeat(64), expiresAt: connect.body.expiresAt, baselineIntegrationIds: []
+    });
+    // An attempt another provider issued is not PostPeer's to finish.
+    await store.beginConnectAttempt({
+      userId: 'caller', platform: 'INSTAGRAM_REELS', setNumber: 1, profileId: 'profile-caller', provider: 'POSTPROXY',
+      nonceHash: 'e'.repeat(64), expiresAt: connect.body.expiresAt, baselineIntegrationIds: []
+    });
+    integrationsByProfile.set('profile-caller', [
+      { id: 'new-youtube', platform: 'YOUTUBE_SHORTS', platformUserId: 'youtube-account' },
+      { id: 'new-instagram', platform: 'INSTAGRAM_REELS', platformUserId: 'instagram-account' }
+    ]);
+    instant = new Date('2026-10-23T09:05:00.000Z');
+    await request(app).post('/social-connections/refresh').set('x-postdee-user-id', 'caller').expect(200);
+    await expect(store.getConnection({ userId: 'caller', platform: 'YOUTUBE_SHORTS' })).resolves.toBeUndefined();
+    await expect(store.getConnection({ userId: 'caller', platform: 'INSTAGRAM_REELS' })).resolves.toBeUndefined();
+
+    // The TikTok account arrives only once the attempt has expired.
+    integrationsByProfile.set('profile-caller', [{ id: 'late-tiktok', platform: 'TIKTOK', platformUserId: 'tiktok-account' }]);
+    instant = new Date(connect.body.expiresAt);
+    await request(app).post('/social-connections/refresh').set('x-postdee-user-id', 'caller').expect(200);
+    await expect(store.getConnection({ userId: 'caller', platform: 'TIKTOK' })).resolves.toBeUndefined();
   });
 
   it('keeps zero-candidate polling pending and consumes the nonce exactly once', async () => {

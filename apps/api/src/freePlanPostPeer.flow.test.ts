@@ -322,6 +322,27 @@ describe('SOCIAL_FREE_PLAN_PUBLISHER=postpeer', () => {
     expect(postPeer.client.disconnectIntegration).not.toHaveBeenCalled();
   });
 
+  // 2026-12-10: the app lost the nonce (Android stopped it during sign-in).
+  it('completes a lost connect without the nonce through the provider that issued it', async () => {
+    const fixture = createFreePlanApp();
+    const { app, fake, postPeer, socialConnectionStore } = fixture;
+    await as('free')(request(app).post('/social-connections/TIKTOK/connect')).send({}).expect(200);
+    postPeer.listed.push({ id: 'postpeer-int-free', platform: 'TIKTOK', platformUserId: 'tt-free', displayName: '@free' });
+    const free = await as('free')(request(app).post('/social-connections/refresh')).send({}).expect(200);
+    expect(free.body).not.toHaveProperty('connectAttemptConsumed');
+    expect(statusOf(free.body.connections, 'TIKTOK')).toMatchObject({ connected: true, displayName: '@free' });
+    expect((await socialConnectionStore.listConnections({ userId: 'free' }))[0]).not.toHaveProperty('provider');
+
+    await as('paid', 'PRO')(request(app).post('/social-connections/YOUTUBE_SHORTS/connect')).send({}).expect(200);
+    const group = (await socialConnectionStore.listPostProxyGroups!('paid'))[0]!;
+    fake.simulateConnection({ groupId: group.groupId, platform: 'youtube', platformId: 'yt-paid', name: 'Paid Shop' });
+    const paid = await as('paid', 'PRO')(request(app).post('/social-connections/refresh')).send({}).expect(200);
+    expect(paid.body).not.toHaveProperty('connectAttemptConsumed');
+    expect(statusOf(paid.body.connections, 'YOUTUBE_SHORTS')).toMatchObject({ connected: true });
+    expect((await socialConnectionStore.listConnections({ userId: 'paid' }))[0])
+      .toMatchObject({ provider: 'POSTPROXY', externalAccountId: 'yt-paid' });
+  });
+
   it('sends BASIC posts to the due-post loop and paid posts to PostProxy in one poll', async () => {
     const fixture = createFreePlanApp();
     const { app, fake, postStore, scheduler, published, platformPublishStore } = fixture;

@@ -443,6 +443,12 @@ export type SocialConnectionStore = {
   setProfileId: (input: { userId: string; profileId: string }) => Promise<string>;
   beginConnectAttempt: (input: SocialConnectAttempt) => Promise<void>;
   getConnectAttempt: (input: { userId: string; nonceHash: string }) => Promise<SocialConnectAttempt | undefined>;
+  // The member's attempts that expire after `now` (at most one per platform),
+  // in platform order. A refresh without a nonce (the app lost it, for
+  // example when Android stopped PostDee during sign-in) may complete one on
+  // a clean success. Optional so older test doubles still fit; without it a
+  // refresh without a nonce only reconciles saved rows.
+  listLiveConnectAttempts?: (input: { userId: string; now: string }) => Promise<SocialConnectAttempt[]>;
   completeConnectAttempt: (input: CompleteSocialConnectAttemptInput) => Promise<SocialConnection | undefined>;
   cancelConnectAttempt: (input: { userId: string; platform: SocialConnectionPlatform; nonceHash?: string }) => Promise<void>;
   // Transfer support (2026-11-12). Optional so older test doubles still fit;
@@ -782,6 +788,10 @@ export const createInMemorySocialConnectionStore = ({
       }
       return undefined;
     },
+    listLiveConnectAttempts: async ({ userId, now: at }) => supportedSocialConnectionPlatforms.flatMap((platform) => {
+      const attempt = attempts.get(attemptKey({ userId, platform }));
+      return attempt && Date.parse(attempt.expiresAt) > Date.parse(at) ? [copyAttempt(attempt)] : [];
+    }),
     completeConnectAttempt: async (input) => {
       assertCredentialMatchesProvider(input);
       const key = attemptKey(input);

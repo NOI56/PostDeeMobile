@@ -17,6 +17,9 @@ import {
 export type SocialConnectionTraceOutcome =
   | 'connect_url_issued'
   | 'completed'
+  // A refresh without a nonce completed the member's own live attempt (the
+  // app lost its nonce, for example when Android stopped PostDee).
+  | 'completed_without_nonce'
   | 'no_new_integration'
   | 'no_profile'
   | 'reconciled'
@@ -71,6 +74,9 @@ export type SocialConnectionTraceFields = {
   existingIntegrations?: number;
   removedLeftovers?: number;
   newIntegrations?: number;
+  // Refresh without a nonce: how many of the member's live attempts it
+  // completed (`platform` names the first).
+  completedWithoutNonce?: number;
   // Transfer only: counts of the previous holder's posts and the result of
   // removing their PostPeer integration. Never ids.
   removedPosts?: number;

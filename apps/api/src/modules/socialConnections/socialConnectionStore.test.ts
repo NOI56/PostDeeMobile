@@ -103,6 +103,25 @@ describe('createInMemorySocialConnectionStore', () => {
     expect((await store.getConnectAttempt({ userId: 'owner-a', nonceHash: 'hash-a' }))?.baselineIntegrationIds).toEqual(['integration-old']);
   });
 
+  // A refresh without the nonce (the app lost it) reads these.
+  it('lists only the owner\'s unexpired attempts, as copies sorted by platform', async () => {
+    const store = createInMemorySocialConnectionStore();
+    const youtube = { ...connectAttempt, platform: 'YOUTUBE_SHORTS' as const, nonceHash: 'hash-yt' };
+    await store.beginConnectAttempt(youtube);
+    await store.beginConnectAttempt(connectAttempt);
+    // Expires exactly now: not live.
+    await store.beginConnectAttempt({
+      ...connectAttempt, platform: 'INSTAGRAM_REELS', nonceHash: 'hash-ig', expiresAt: '2026-10-23T10:01:00.000Z'
+    });
+    await store.beginConnectAttempt({ ...connectAttempt, userId: 'owner-b', nonceHash: 'hash-b' });
+    const live = await store.listLiveConnectAttempts!({ userId: 'owner-a', now: completion.now });
+    expect(live).toEqual([connectAttempt, youtube]);
+    live[0]!.baselineIntegrationIds.push('integration-new');
+    expect((await store.listLiveConnectAttempts!({ userId: 'owner-a', now: completion.now }))[0]?.baselineIntegrationIds)
+      .toEqual(['integration-old']);
+    await expect(store.listLiveConnectAttempts!({ userId: 'owner-c', now: completion.now })).resolves.toEqual([]);
+  });
+
   it('replacing an attempt makes an old completion and stale failure cleanup harmless', async () => {
     const store = createInMemorySocialConnectionStore();
     await store.beginConnectAttempt(connectAttempt);

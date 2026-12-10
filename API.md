@@ -2941,7 +2941,9 @@ of the same platform; that still needs a Staging check with real accounts.
   and `409 SOCIAL_ACCOUNT_SET_LOCKED` (body adds `accountSetLimit`). The
   leftover cleanup keeps every saved account's integration.
 - **Refresh** reconciles every saved account in every set; it removes only an
-  account whose integration is missing.
+  account whose integration is missing. A refresh without a nonce that
+  completes the caller's lost attempt (since 2026-12-10) saves into that
+  attempt's set.
 - **Transfer** saves into the set of the caller's pending attempt and moves
   only the one account; the previous holder keeps their other sets, and only
   `QUEUED` posts bound to the moved account are cancelled.
@@ -3190,7 +3192,11 @@ Route shapes stay as documented above; only these behaviours differ:
   it: the return URL alone never offers one, because anyone holding the URL can
   edit its `platform_id`. Every refresh also removes PostProxy connections
   whose profile left its group and updates their display names; saved PostPeer
-  connections are left as they are.
+  connections are left as they are. A refresh without a nonce (since
+  2026-12-10) also completes the caller's own unexpired PostProxy attempt when
+  its group's profile is active, unsaved and has a `platform_id` (Facebook:
+  one Page after a finished sync) and saves without a conflict; every other
+  case above is left for the nonce (see `POST /social-connections/refresh`).
 - **`POST /social-connections/FACEBOOK/page`** (the path says `FACEBOOK`, not
   `FACEBOOK_REELS`) with `{ "nonce": "<connect nonce>", "pageId": "<Page id>" }`
   completes a Facebook attempt with one of the account's Pages and answers the
@@ -3333,7 +3339,7 @@ default `postproxy` nothing below exists and every answer is unchanged.
   `displayName` TikTok's display name, and its sealed tokens in the same
   write. When a different account replaces the slot, its TikTok grant is
   revoked and its waiting posts are cancelled. A plain refresh (no nonce)
-  never touches direct TikTok rows.
+  never touches direct TikTok rows or completes a direct TikTok attempt.
 - **Tokens** are never returned or logged. Access tokens refresh when they
   expire within 5 minutes (one refresh per connection at a time; the rotated
   refresh token is saved with a compare-and-swap). TikTok refusing the refresh
@@ -3975,7 +3981,8 @@ names either provider.
   profile, leftover cleanup, baseline, `appId` for TikTok), or PostProxy's as
   today. Refresh and transfer with a nonce complete the attempt with the
   provider that issued it; a refresh without a nonce reconciles the member's
-  provider's rows only. A completed connect replaces the other provider's row
+  provider's rows only, and completes a lost attempt only when that same
+  provider issued it. A completed connect replaces the other provider's row
   in the same slot (account set and platform); the other provider's account is
   not disconnected remotely in this version (a remote revoke could end the new
   grant, both providers using PostDee's TikTok app). A transfer from a holder
@@ -4199,9 +4206,33 @@ It returns `{ status: "ok", connections, connectAttemptConsumed }` for requests
 with a nonce; `connectAttemptConsumed` is false while pending and true only
 after successful atomic completion. Retrying a consumed nonce is rejected.
 
-With `{}` or no nonce, the API only updates metadata/removes already-saved
-exact provider/external identities. It never imports new integrations, including
-ones found through profile recovery, or silently rotates an account identity.
+With `{}` or no nonce, the API updates metadata/removes already-saved exact
+provider/external identities, and since 2026-12-10 it may also complete the
+caller's own lost connect attempt (the app lost the nonce, for example because
+Android stopped PostDee while the member signed in at the platform). It reads
+the caller's unexpired attempts (at most one per platform) of the provider
+this refresh uses and completes one only on a clean success:
+
+- **PostPeer:** the attempt is bound to the caller's current PostPeer profile
+  and exactly one integration of its platform is absent from its baseline.
+- **PostProxy:** the attempt's group is still its set's group, the group's
+  profile for its platform is `active` and is not an account the member
+  already saved (a re-authorization waits for its nonce), and it has a
+  `platform_id`; Facebook needs a finished Page sync with exactly one Page.
+
+The account saves into the attempt's own account set through the same
+compare-and-set write as a completion with the nonce, which consumes the
+attempt. Every other outcome leaves the attempt untouched for its nonce and
+the refresh answers exactly as before: nothing new yet, several new
+integrations, a Facebook Page choice, syncing Pages, an account another member
+holds (no transfer offer without the nonce), PostProxy keeping the account in
+another group (`account_is_already_connected`; Staging and Production share
+one PostProxy account), a reported failure, an expired attempt, or a provider
+or store error (reported to error monitoring, never to the caller). Direct
+TikTok attempts are never completed without their nonce. The answer keeps its
+shape: no `connectAttemptConsumed` without a nonce, and no new error code. It
+never imports an integration outside a live attempt of the caller (including
+ones found through profile recovery) or silently rotates an account identity.
 Provider snapshots are applied conditionally so a slow refresh cannot overwrite
 or remove a newer completed link or cancel its pending attempt.
 
@@ -4218,7 +4249,18 @@ completion/owner switch/disconnect/terminal attempt errors, and retains it for
 pending responses or transient network failure until expiry. A lost completion
 response can yield an expired/replayed error even though linking succeeded;
 use the ordinary status refresh before reconnecting. A process restart loses
-the nonce. Pre-existing unbound integrations cannot be adopted by starting
+the nonce; since 2026-12-10 a refresh without a nonce after the restart
+completes the lost attempt on a clean success while it is unexpired (10
+minutes), with no app change. In builds up to 2021 that is the Connections
+screen's refresh button: opening the screen reads `GET /social-connections`,
+which completes nothing, and "Connect" again starts a new attempt (removing
+the unsaved account the member just authorized, as before). A Facebook Page choice, a
+transfer offer and every failure still need the nonce, so after a restart
+those ask the member to connect again, as before. A refresh without a nonce
+from another device or screen can complete the attempt first; the initiating
+screen's own nonce refresh then answers `409
+SOCIAL_CONNECTION_ATTEMPT_EXPIRED` although the account is connected, like a
+lost completion response above. Pre-existing unbound integrations cannot be adopted by starting
 another attempt; an unbound integration with a reused provider ID requires operator/provider
 resolution rather than bypassing the baseline check. Thai conflict guidance
 asks the user to disconnect from the original PostDee account or choose another
@@ -4309,8 +4351,11 @@ Social connection trace {"action":"connect","platform":"TIKTOK","returnTarget":"
   says whether a refresh carried a connect nonce (always `true` for
   `transfer`).
 - **`outcome`:** `connect_url_issued`, `completed` (refresh saved the new
-  account), `no_new_integration` (PostPeer had no new account for the attempt
-  yet; the attempt stays pending), `reconciled` (refresh without a nonce),
+  account), `completed_without_nonce` (since 2026-12-10: a refresh without a
+  nonce completed the caller's lost attempt; `platform` names the first and
+  `completedWithoutNonce` counts them), `no_new_integration` (PostPeer had no
+  new account for the attempt yet; the attempt stays pending), `reconciled`
+  (refresh without a nonce that completed nothing),
   `no_profile`, `disconnected`, `not_connected`, `already_linked`
   (`SOCIAL_ACCOUNT_ALREADY_LINKED`), `profile_conflict`, `ambiguous`,
   `attempt_not_found` (unknown, replaced or already-used nonce),

@@ -20,6 +20,7 @@ import {
   type PostPeerConnectClient,
   type PostPeerIntegration
 } from './postPeerConnectClient.js';
+import { completeLostPostPeerAttempts } from './lostPostPeerConnectAttempts.js';
 import {
   createPostProxyConnectionFlow,
   postProxyReturnPath,
@@ -911,6 +912,9 @@ export const registerSocialConnectionRoutes = (
 
   // The app retains the nonce from connect in its authenticated session. A
   // browser return URI alone never authorizes importing an integration.
+  // Without a nonce (the app lost it), only the caller's own live attempt
+  // completes, and only on a clean success; every other answer is as before
+  // (lostPostPeerConnectAttempts.ts, postProxyConnectionFlow.ts).
   router.post('/social-connections/refresh', authMiddleware, async (request, response) => {
     const trace = startSocialConnectionTrace(response, 'refresh');
     const authUser = readAuthUser(response.locals);
@@ -991,6 +995,13 @@ export const registerSocialConnectionRoutes = (
         const integrations = (await connectClient.listIntegrations({ profileId })).filter(
           (integration) => integration.platform !== undefined
         );
+        // Slots this refresh completed; reconciliation below leaves them.
+        const completedSlots: Array<{ platform: SocialConnectionPlatform; setNumber: number }> = [];
+        if (nonceHash === undefined) {
+          completedSlots.push(...await completeLostPostPeerAttempts({
+            store, now: now(), userId: authUser.id, profileId, integrations
+          }));
+        }
         if (attempt && nonceHash) {
           const candidates = integrations.filter((integration) =>
             integration.platform === attempt.platform &&
@@ -1048,11 +1059,20 @@ export const registerSocialConnectionRoutes = (
               return;
             }
             connectAttemptConsumed = true;
+            completedSlots.push({ platform: attempt.platform, setNumber: attempt.setNumber ?? defaultSocialAccountSet });
           }
         }
-        trace.set({
-          outcome: !attempt ? 'reconciled' : connectAttemptConsumed ? 'completed' : 'no_new_integration'
-        });
+        if (!attempt && completedSlots[0]) {
+          trace.set({
+            platform: completedSlots[0].platform,
+            completedWithoutNonce: completedSlots.length,
+            outcome: 'completed_without_nonce'
+          });
+        } else {
+          trace.set({
+            outcome: !attempt ? 'reconciled' : connectAttemptConsumed ? 'completed' : 'no_new_integration'
+          });
+        }
 
         // Legacy refreshes remain useful for known connections, but cannot
         // import or silently replace any provider/external account identity.
@@ -1061,8 +1081,8 @@ export const registerSocialConnectionRoutes = (
           // "reconnect needed" while PostPeer is the active provider.
           if (readConnectionProvider(existing) !== 'POSTPEER') continue;
           // The completed connect already replaced this set's old account.
-          if (connectAttemptConsumed && existing.platform === attempt?.platform &&
-              readConnectionSetNumber(existing) === (attempt.setNumber ?? defaultSocialAccountSet)) {
+          if (completedSlots.some((slot) => slot.platform === existing.platform &&
+              slot.setNumber === readConnectionSetNumber(existing))) {
             continue;
           }
           const integration = integrations.find((candidate) =>

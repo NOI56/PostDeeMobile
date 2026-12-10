@@ -788,7 +788,10 @@ Important models:
   and `activeSelectedAt` (the member's choice of active sets after a
   downgrade). A set without a row is unnamed and unchosen.
 - `SocialConnectAttempt`: expiring per-user/platform connection admission state,
-  with a hashed nonce and baseline provider integration IDs.
+  with a hashed nonce and baseline provider integration IDs. A refresh with
+  the nonce completes it; since 2026-12-10 a refresh without the nonce (the
+  app lost it) may complete the caller's own live attempt on a clean success
+  (`lostPostPeerConnectAttempts.ts`, `postProxyConnectionFlow.ts`).
 - `SocialConnectionTransfer`: one row per social account moved from one member
   (`fromUserId`) to another (`toUserId`), with platform, account display name
   and `kind` (`USER_TRANSFER`). It backs the previous holder's moved-away

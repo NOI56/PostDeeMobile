@@ -297,6 +297,8 @@ void main() {
   test('account deletion forgets the kept note', () async {
     StorePaymentPendingNotes.note(_owner, 'pro');
     StorePaymentPendingNotes.note('another-owner', 'starter');
+    // The notes are written to the phone in the background.
+    await Future<void>.delayed(const Duration(milliseconds: 20));
     await StorePaymentPendingNotes.forget(_owner);
     StorePaymentPendingNotes.resetForTest();
     await StorePaymentPendingNotes.restore();

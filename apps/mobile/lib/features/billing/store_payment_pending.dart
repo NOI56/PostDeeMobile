@@ -123,11 +123,30 @@ class StorePaymentPendingNotes {
     }
   }
 
-  /// Forgets [owner]'s note, on this phone too (account deletion).
+  /// Forgets [owner]'s note, on this phone too (account deletion). It reads
+  /// the phone itself, so it never waits on an earlier session's read.
   static Future<void> forget(String? owner) async {
     if (owner == null) return;
-    await restore();
-    if (_notes.remove(owner) != null) await _save();
+    _notes.remove(owner);
+    try {
+      final preferences = await _loadPreferences();
+      final raw = preferences.getString(_preferencesKey);
+      if (raw == null) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map || !decoded.containsKey(owner)) return;
+      decoded.remove(owner);
+      if (decoded.isEmpty) {
+        await preferences.remove(_preferencesKey);
+      } else {
+        await preferences.setString(_preferencesKey, jsonEncode(decoded));
+      }
+    } catch (_) {
+      // A damaged value: drop it, nothing else is kept there.
+      try {
+        final preferences = await _loadPreferences();
+        await preferences.remove(_preferencesKey);
+      } catch (_) {}
+    }
   }
 
   @visibleForTesting

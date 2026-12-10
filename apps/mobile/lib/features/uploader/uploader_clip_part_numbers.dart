@@ -10,7 +10,9 @@ extension _UploaderClipPartNumbers on _UploaderScreenState {
   ClipPartNumbering _composerPartNumbering(
           _ClipCaptionComposer c, ClipGroupItem item) =>
       ClipPartNumbering.forItem(c.group, item,
-          enabled: c.partNumbers, captionLanguage: _captionLanguage);
+          enabled: c.partNumbers,
+          captionLanguage: _captionLanguage,
+          openings: c.openingTexts);
 
   /// The switch, under "use separate captions by channel", when some channel
   /// of the set gets two or more parts. Empty otherwise and outside a set.
@@ -60,6 +62,7 @@ extension _UploaderClipPartNumbers on _UploaderScreenState {
         ),
       ),
       const SizedBox(height: AppTheme.spaceMd),
+      ..._composerPartOpeningFields(context, c),
     ];
   }
 

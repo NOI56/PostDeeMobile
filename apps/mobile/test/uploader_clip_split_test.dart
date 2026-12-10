@@ -1094,7 +1094,10 @@ void main() {
     await _tap(tester, 'uploader-save-draft-button');
     expect(fixture.store.drafts[last.draftId]!.caption, '');
     await _tap(tester, 'uploader-wizard-next');
-    expect(_key('uploader-step-caption'), findsOneWidget);
+    // Still on the caption step; its title may be scrolled above the part
+    // opening fields.
+    expect(find.byKey(const ValueKey('uploader-step-caption'), skipOffstage: false),
+        findsOneWidget);
     await revealVideoEnglishControl(tester, _key('clip-group-unify-captions'));
     await _tap(tester, 'clip-group-unify-captions');
     await _tap(tester, 'uploader-save-draft-button');

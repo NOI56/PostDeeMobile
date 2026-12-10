@@ -29,6 +29,21 @@ class CaptionResult {
       );
 }
 
+/// One part of a split set, for an opening line per part (2026-12-10).
+/// [id] is `p1`, `p2`, ... in source order; the times are in the clip the AI
+/// sees, which for a split set is the whole original clip.
+class RealClipCaptionPart {
+  const RealClipCaptionPart(
+      {required this.id, required this.startSeconds, required this.endSeconds});
+
+  final String id;
+  final double startSeconds;
+  final double endSeconds;
+
+  Map<String, Object?> toJson() =>
+      {'id': id, 'startSeconds': startSeconds, 'endSeconds': endSeconds};
+}
+
 class GenerateRealClipCaptionRequest {
   const GenerateRealClipCaptionRequest({
     this.audioS3Key,
@@ -46,6 +61,8 @@ class GenerateRealClipCaptionRequest {
     this.clientTimeout,
     this.cancelSignal,
     this.clientRequestId,
+    this.parts = const [],
+    this.selectedFrameSeconds = const [],
   }) : assert(
           (audioS3Key == null) != (videoS3Key == null),
           'Provide exactly one of audioS3Key or videoS3Key',
@@ -72,6 +89,16 @@ class GenerateRealClipCaptionRequest {
   /// The app's id for this one generation (16-64 URL-safe characters), so a
   /// confirmed Cancel can name it. Older servers ignore it.
   final String? clientRequestId;
+
+  /// A split set's parts (2 to 30): the AI also writes one opening line for
+  /// each ([RealClipCaptionResult.partOpenings]) at no extra cost. Older
+  /// servers ignore it and answer without lines.
+  final List<RealClipCaptionPart> parts;
+
+  /// The second in the clip each of [selectedFrameKeys] was taken at, so the
+  /// AI can tell which part a frame shows. Sent only with [parts] and only
+  /// when it names every frame.
+  final List<double> selectedFrameSeconds;
 
   /// Extracted M4A audio; preferred over uploading the full video.
   final String? audioS3Key;
@@ -106,6 +133,12 @@ class GenerateRealClipCaptionRequest {
         if (pricingModel != null) 'pricingModel': pricingModel,
         if (captionTier != captionTierStandard) 'captionTier': captionTier,
         if (clientRequestId != null) 'clientRequestId': clientRequestId,
+        if (parts.length >= 2) ...{
+          'parts': [for (final part in parts) part.toJson()],
+          if (selectedFrameSeconds.isNotEmpty &&
+              selectedFrameSeconds.length == selectedFrameKeys.length)
+            'selectedFrameSeconds': selectedFrameSeconds,
+        },
         if (clientTimeout != null && clientTimeout! > Duration.zero)
           'clientTimeoutMs': clientTimeout!.inMilliseconds,
       };
@@ -391,7 +424,13 @@ class RealClipCaptionResult {
     this.captionTier,
     this.answeredBy,
     this.youtubeTitle,
+    this.partOpenings = const {},
   });
+
+  /// One opening line per part id of the request's `parts` (2026-12-10).
+  /// Empty when none was asked for, the server is older, or the AI had
+  /// nothing it could ground for a part.
+  final Map<String, String> partOpenings;
 
   /// A separate YouTube Shorts title the AI wrote for this clip (2026-11-27).
   /// Null when the server sent none or one that fails the app's own check.
@@ -444,6 +483,7 @@ class RealClipCaptionResult {
       seoKeywords: _readStringList(json['seoKeywords']),
       searchTitle: json['searchTitle'] as String,
       youtubeTitle: readAiYoutubeTitle(json['youtubeTitle']),
+      partOpenings: readAiPartOpenings(json['partOpenings']),
       model: json['model'] as String?,
       isFallback: json['isFallback'] as bool? ?? false,
       platformCaptions: json.containsKey('platformCaptions')
@@ -456,6 +496,26 @@ class RealClipCaptionResult {
           : RealClipCaptionContext.fallback,
     );
   }
+}
+
+/// The usable opening lines in a caption answer's `partOpenings`: string
+/// values of `p1`-style ids, one line, at most 80 characters. Anything else
+/// is dropped, never an error, because the caption itself is still good.
+Map<String, String> readAiPartOpenings(Object? value) {
+  if (value is! Map) return const {};
+  final lines = <String, String>{};
+  for (final entry in value.entries) {
+    final id = entry.key;
+    final text = entry.value;
+    if (id is! String || !RegExp(r'^p[0-9]{1,2}$').hasMatch(id) ||
+        text is! String) {
+      continue;
+    }
+    final line = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (line.isEmpty || line.runes.length > 80 || line.contains('#')) continue;
+    lines[id] = line;
+  }
+  return Map.unmodifiable(lines);
 }
 
 /// A usable AI YouTube title, or null. Whitespace is collapsed; the title must

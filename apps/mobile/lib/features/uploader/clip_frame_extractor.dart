@@ -40,6 +40,12 @@ List<double> captionFrameTimestamps(double? duration, int maxFrames) {
   ];
 }
 
+/// The second in the clip each extracted frame was taken at, set by
+/// [FfmpegClipFrameExtractor]. A split set's AI caption sends it with the
+/// frames so the AI can tell which part a frame shows; a frame made another
+/// way has none.
+final captionFrameSeconds = Expando<double>('captionFrameSeconds');
+
 /// Returned frames are disposable outputs; the selected source clip is retained.
 Future<void> cleanupExtractedCaptionFrames(
     List<File> frames, File source) async {
@@ -148,6 +154,7 @@ class FfmpegClipFrameExtractor {
           ));
           if (succeededFrame && await output.exists()) {
             extracted[index] = output;
+            captionFrameSeconds[output] = timestamps[index];
           } else if (await output.exists()) {
             await output.delete();
           }

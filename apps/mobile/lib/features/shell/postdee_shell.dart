@@ -30,6 +30,7 @@ import '../auth/firebase_id_token_refresher.dart';
 import '../auth/phone_verification_screen.dart';
 import '../calendar/calendar_screen.dart';
 import '../billing/addon_pending_store.dart';
+import '../billing/store_payment_pending.dart';
 import '../captions/ai_caption_consent.dart';
 import '../captions/caption_writing_style_store.dart';
 import '../captions/caption_settings_guide_store.dart';
@@ -1342,6 +1343,11 @@ class _PostDeeShellState extends State<PostDeeShell> {
           await addonPendingStore.clearForDeletedAccount();
         } catch (_) {
           localDraftCleanupFailed = true;
+        }
+        try {
+          await StorePaymentPendingNotes.forget(capturedOwnerUserId);
+        } catch (_) {
+          // Only a pay-later note that expires by itself within days.
         }
         try {
           await clearLinkInBioDraftForUser(capturedOwnerUserId);

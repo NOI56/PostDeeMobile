@@ -11,6 +11,7 @@ import 'postdee_copy_free_welcome.dart';
 import 'postdee_copy_ja.dart';
 import 'postdee_copy_japan_seller.dart';
 import 'postdee_copy_notifications.dart';
+import 'postdee_copy_payment_pending.dart';
 import 'postdee_copy_plan_cards.dart';
 import 'postdee_copy_plan_sales.dart';
 import 'postdee_copy_account.dart';
@@ -91,6 +92,7 @@ final postDeeUiTranslations = Map<String, (String, String)>.unmodifiable({
   ...freeWelcomeUiTranslations,
   ...businessCreditsUiTranslations,
   ...extraSetLoweringUiTranslations,
+  ...paymentPendingUiTranslations,
   ...youTubeChannelUiTranslations,
   ...catalogGapUiTranslations,
   ...commonUiTranslations,

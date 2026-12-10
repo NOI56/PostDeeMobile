@@ -25,6 +25,7 @@ import '../web/web_page_header.dart';
 import '../web/web_shell_scope.dart';
 import 'free_welcome_copy.dart';
 import 'paid_plan_platforms.dart';
+import 'paywall_payment_pending_warning.dart';
 import 'paywall_plan_sales.dart';
 import 'plan_change_reconnect.dart';
 import 'plan_sales_errors.dart';
@@ -181,6 +182,18 @@ class _PaywallScreenState extends State<PaywallScreen> {
     _loadYearlyPrices();
     _loadCurrentProduct();
     _loadAddon();
+    unawaited(_restorePendingPayment());
+  }
+
+  /// A pay-later purchase noted in an earlier app session on this phone
+  /// (outside review 2026-12-10).
+  Future<void> _restorePendingPayment() async {
+    await StorePaymentPendingNotes.restore();
+    if (_canUpdateScreen && _pendingPaymentPlan != null) {
+      final subscription = _subscription;
+      if (subscription != null) _settlePendingPayment(subscription);
+      setState(() {});
+    }
   }
 
   /// Reads the credit pack catalog. Loading it also restores an unfinished
@@ -439,7 +452,6 @@ class _PaywallScreenState extends State<PaywallScreen> {
         !_isBillingInProgress &&
         !_service.hasPendingConfirmation &&
         !_addonService.hasPendingPurchase &&
-        _pendingPaymentPlan == null &&
         _subscriptionLoadError == null &&
         _subscription != null &&
         _canChangeToPlan(planId) &&
@@ -888,6 +900,14 @@ class _PaywallScreenState extends State<PaywallScreen> {
 
   Future<void> _subscribe(_PlanOption plan) async {
     if (!_canUpdateScreen || !_canStartPlan(plan.id)) return;
+    // A pay-later purchase may still be paid: warn, never block (owner,
+    // 2026-12-10). The member may have cancelled it at the store.
+    final waitingPlan = _pendingPaymentPlan;
+    if (waitingPlan != null) {
+      final buy = await confirmPurchaseWhilePaymentPending(context,
+          pendingPlanName: _planDisplayName(waitingPlan));
+      if (!buy || !_canUpdateScreen || !_canStartPlan(plan.id)) return;
+    }
     // The tab at the moment of the tap decides the product.
     final period = _effectivePeriod;
 
@@ -1457,7 +1477,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
           ),
           const SizedBox(height: 13),
         ],
-        // A pay-later payment: calm, not red, and no second purchase.
+        // A pay-later payment: calm, not red; a second purchase asks first.
         if (_screenBinding.isCurrent && _pendingPaymentPlan != null) ...[
           _PaywallSubscriptionStatus(
             key: const ValueKey('paywall-payment-pending'),

@@ -467,7 +467,12 @@ class FirebasePushMessagingGateway
       type: message.type,
       messageId: message.messageId,
     );
-    _center.add(notification);
+    if (opened) {
+      // Opened from the notification shade: the member has seen it.
+      _center.addOpened(notification);
+    } else {
+      _center.add(notification);
+    }
     if (!opened) {
       _playResultSound(message);
       if (message.type == _publishResultPushType) {

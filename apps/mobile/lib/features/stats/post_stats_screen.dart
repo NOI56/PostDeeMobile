@@ -79,6 +79,11 @@ class _PostStatsScreenState extends State<PostStatsScreen> {
   /// The member's account sets, kept only when there are two or more.
   SocialConnectionList? _accountSets;
 
+  /// Whether the account sets were read once. A failed read (for example
+  /// offline) is tried again on refresh, so the choice comes back without
+  /// leaving the screen (outside review 2026-12-10).
+  bool _accountSetsRead = false;
+
   /// The account set on screen; null shows every set together.
   int? _accountSet;
 
@@ -115,12 +120,21 @@ class _PostStatsScreenState extends State<PostStatsScreen> {
     if (loader == null) return;
     try {
       final sets = socialAccountSetsOf(await loader());
-      if (!mounted || sets == null || sets.accountSets.length < 2) return;
+      if (!mounted) return;
+      _accountSetsRead = true;
+      if (sets == null || sets.accountSets.length < 2) return;
       setState(() => _accountSets = sets);
     } catch (_) {
       // Keeps every account together.
     }
   }
+
+  /// Pull to refresh and "try again": the numbers, and the account sets
+  /// while they were never read.
+  Future<void> _refresh() => Future.wait<void>([
+        _load(),
+        if (!_accountSetsRead) _loadAccountSets(),
+      ]);
 
   SocialConnectionList? get _shownAccountSets =>
       _accountChoiceUnsupported ? null : _accountSets;
@@ -267,7 +281,7 @@ class _PostStatsScreenState extends State<PostStatsScreen> {
           top: false,
           child: RefreshIndicator(
             color: AppTheme.accent,
-            onRefresh: _load,
+            onRefresh: _refresh,
             child: ListView(
               key: const ValueKey('post-stats-list'),
               physics: const AlwaysScrollableScrollPhysics(),
@@ -322,7 +336,7 @@ class _PostStatsScreenState extends State<PostStatsScreen> {
           key: const ValueKey('post-stats-error'),
           message: _text('โหลดสถิติโพสต์ไม่สำเร็จ', 'Could not load post stats'),
           actionLabel: _text('ลองใหม่', 'Try again'),
-          onAction: () => unawaited(_load()),
+          onAction: () => unawaited(_refresh()),
         ),
       ];
     }
@@ -352,7 +366,7 @@ class _PostStatsScreenState extends State<PostStatsScreen> {
         PostDeeNotice(
           message: _text('โหลดสถิติโพสต์ไม่สำเร็จ', 'Could not load post stats'),
           actionLabel: _text('ลองใหม่', 'Try again'),
-          onAction: () => unawaited(_load()),
+          onAction: () => unawaited(_refresh()),
         ),
         const SizedBox(height: AppTheme.spaceMd),
       ],

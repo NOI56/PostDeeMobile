@@ -806,6 +806,76 @@ void main() {
     await gateway.dispose();
   });
 
+  // Outside review 2026-12-10: a push opened from the phone's notification
+  // shade left the bell showing it unread.
+  test('a push opened from the notification shade is already read', () async {
+    final store = PostDeeAuthSessionStore(initialSession: owner);
+    final center = PostDeeNotificationCenter();
+    final client = FakeFirebaseMessagingClient();
+    final openedPosts = <String>[];
+    final gateway = FirebasePushMessagingGateway(
+      client: client,
+      center: center,
+      sessionStore: store,
+      onOpenPost: openedPosts.add,
+    );
+    await gateway.start();
+
+    client.opened.add(const PushNotificationMessage(
+        title: 'Video delivered',
+        body: 'done',
+        postId: 'post-1',
+        userId: 'owner',
+        type: 'publish_result',
+        messageId: 'm-opened'));
+    await Future<void>.delayed(Duration.zero);
+    expect(openedPosts, ['post-1']);
+    expect(center.items, hasLength(1));
+    expect(center.hasUnread, isFalse);
+
+    // One that arrives while the app is open still waits in the bell.
+    client.foreground.add(const PushNotificationMessage(
+        title: 'Video delivered',
+        body: 'done',
+        postId: 'post-2',
+        userId: 'owner',
+        type: 'publish_result',
+        messageId: 'm-foreground'));
+    await Future<void>.delayed(Duration.zero);
+    expect(center.items, hasLength(2));
+    expect(center.hasUnread, isTrue);
+    expect(center.isUnread(center.items.last), isFalse);
+    await gateway.dispose();
+  });
+
+  test('opening a push already listed marks that entry read, once', () {
+    final center = PostDeeNotificationCenter();
+    final saved = PostDeeNotification(
+        title: 'Video delivered',
+        body: 'done',
+        receivedAt: DateTime.utc(2026, 12, 10, 3),
+        postId: 'post-1',
+        messageId: 'm-1');
+    center.add(saved);
+    expect(center.hasUnread, isTrue);
+
+    center.addOpened(PostDeeNotification(
+        title: 'Video delivered',
+        body: 'done',
+        receivedAt: DateTime.utc(2026, 12, 10, 3, 5),
+        postId: 'post-1',
+        messageId: 'm-1'));
+    expect(center.items, [saved]);
+    expect(center.hasUnread, isFalse);
+
+    // Opening it again changes nothing.
+    var changes = 0;
+    center.addListener(() => changes += 1);
+    center.addOpened(saved);
+    expect(changes, 0);
+    expect(center.items, hasLength(1));
+  });
+
   test('only a capacity alert opens the admin console', () {
     PostDeeNotification notice(String? type) => PostDeeNotification(
         title: 't', body: 'b', receivedAt: DateTime(2026, 12, 7), type: type);

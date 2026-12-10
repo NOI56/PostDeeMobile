@@ -153,6 +153,27 @@ class PostDeeNotificationCenter extends ChangeNotifier {
     _saveHistory();
   }
 
+  /// A push the member opened from the phone's notification shade: in the
+  /// list and already read, like a tap on it in the list (outside review
+  /// 2026-12-10). The copy saved while the app was in the background is the
+  /// same message and becomes read too.
+  void addOpened(PostDeeNotification notification) {
+    final messageId = notification.messageId;
+    final shown = messageId == null
+        ? null
+        : _items.where((item) => item.messageId == messageId).firstOrNull;
+    if (shown != null) {
+      if (!isUnread(shown)) return;
+      _readItems.add(shown);
+    } else {
+      _items.insert(0, notification);
+      _readItems.add(notification);
+      if (_history != null) _trimToLimit();
+    }
+    notifyListeners();
+    _saveHistory();
+  }
+
   /// Forgets the list shown now. Called when the signed-in account changes;
   /// with history attached, the now signed-in account's saved list follows.
   void clear() {

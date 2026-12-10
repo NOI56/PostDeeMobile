@@ -1,5 +1,42 @@
 # PostDee Mobile
 
+## Landscape clips can fill the screen (2026-12-10)
+
+Branch `claude/landscape-fill-choice`, on top of the no-squeeze fix. The
+owner asked that a landscape clip let the seller choose, as TikTok's editor
+does, between the whole picture with black above and below (picture 1) and
+filling the vertical screen (picture 2, left and right edges cut), with
+picture 1 for a seller who never chooses.
+
+- **The choice.** The clip step shows "คลิปนี้เป็นแนวนอน" with two tiles,
+  "เห็นภาพครบ" (มีขอบดำบนล่าง) and "เต็มจอ" (ตัดขอบซ้ายขวาออก), each a small
+  9:16 screen drawn from the clip's own still
+  (`lib/features/uploader/picture_fit_choice.dart`, glued in
+  `uploader_picture_fit.dart`). It replaces the old landscape note; the
+  not-9:16 note for other shapes stays. A newly picked clip starts at the
+  whole picture; an edit of the same clip keeps the choice. The clip card
+  and the full-screen preview show the fill.
+- **The files.** With fill, every channel gets one 1080x1920 file cut from
+  the middle of the picture (FFmpeg and Media3 make the same cut), encoded
+  with or without TikTok. The whole picture is unchanged.
+- **Drafts.** `pictureFit: "fill"` is stored only when chosen, split parts
+  keep it, and it changes the media fingerprint only then, so an earlier
+  letterboxed upload is never reused.
+- **Copy.** Six new strings in all seven catalogs; the old landscape note's
+  strings were removed.
+- **Tests.** `test/publish_picture_fit_test.dart` (plan, filters, Media3
+  cut), `test/publish_draft_store_test.dart` (round trip and fingerprint),
+  `test/posting_readiness_ux_test.dart` (the choice on the clip step, five
+  languages) and `test/post_video_preview_screen_test.dart` (filled
+  preview). FFmpeg run on real clips: a 1920x1080 clip comes out 1080x1920
+  from its middle with circles still round, and a 400:81 anamorphic file is
+  cut by the shape viewers see.
+- **Not done.** No phone check yet. The trim-to-fit cut planner does not
+  know the choice, so a filled trimmed part may be cut by FFmpeg where a
+  stream copy would have done; the result is the same, only slower. The web
+  composer has no choice (it uploads the original). Older installed builds
+  ignore the stored choice and send the whole picture.
+
 ## Landscape clips are no longer squeezed (2026-12-10)
 
 Branch `claude/no-squeeze-landscape`. The owner sent a Facebook Reel and a
@@ -34,7 +71,8 @@ reproduces the post exactly; the app ignored that ratio.
   available, so the 400:81 file is a reproduction, not their clip. A file
   whose rotation FFprobe cannot see but Android can would still be read as
   portrait; it is now fitted on black instead of squeezed. A "fill the
-  screen" choice for landscape clips (owner request) is the next step.
+  screen" choice for landscape clips (owner request) follows in its own
+  change.
 
 ## TikTok ad measurement needs the App Secret (2026-12-10)
 

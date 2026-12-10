@@ -1658,6 +1658,25 @@ which locks with the rest of the set's caption once a part may have reached
 PostDee. The caption cards show the number as the field's prefix and the
 review rows show the text as sent; the server contract is unchanged.
 
+Part opening lines (2026-12-10, Mobile and API): after its number, each part's
+captions carry one short line about that part, then the shared caption on the
+next line ("(ตอน 2/3) บอสเริ่มป้องกันสูงขึ้น\n…"). When AI writes a set's
+caption, `_composerCaptionParts` (`uploader_clip_part_openings.dart`) sends
+the numbered parts' time ranges in the original clip as `parts` (`p1`…, 2–30,
+none with the switch off, once a part may have been sent, or when the AI is
+not shown the set's original clip) and, when every uploaded frame has one,
+`selectedFrameSeconds` (recorded by `FfmpegClipFrameExtractor` in
+`captionFrameSeconds`). The server's evidence stage notes what each part's
+time range holds, the writing stage answers `partOpenings`, and the audit
+checks them; a missing or unusable line never fails or re-prices the caption
+(see `API.md`). An accepted answer fills one field per numbered part;
+`ClipGroupDraft.partOpenings` saves each line with its part's time range
+(`ClipPartOpening`, `clip_part_openings.dart`) and a line whose part has
+since moved is not used. `ClipPartNumbering` puts the line after the number
+in the same request-level step as the number, so the receipt lookup repeats
+it, and leaves it out when it would pass the channel's limit or the caption
+already starts with it. The YouTube title gets only the number.
+
 The inline summary reuses the standalone review's account-identity,
 `canSubmit` and known-outcome checks. Its optional schedule row is hidden when
 the fourth-step schedule panel already displays the same choice. TikTok inbox

@@ -1,4 +1,5 @@
 import 'clip_group_caption_context.dart';
+import 'clip_part_openings.dart';
 
 const _keepClipGroupValue = Object();
 final _clipGroupIdPattern = RegExp(r'^[A-Za-z0-9_-]{1,80}$');
@@ -128,7 +129,9 @@ class ClipGroupDraft {
     Set<String>? selectedPlatformApiValues,
     this.accountSet,
     this.numberPartsInCaptions = true,
+    Map<String, ClipPartOpening> partOpenings = const {},
   })  : items = List.unmodifiable(items),
+        partOpenings = Map.unmodifiable(partOpenings),
         _selectedPlatformApiValues = selectedPlatformApiValues == null
             ? null
             : Set.unmodifiable(selectedPlatformApiValues);
@@ -158,6 +161,21 @@ class ClipGroupDraft {
   /// sets saved before it existed read as on. An older build ignores the
   /// saved "off" and sends without numbers, as it always did.
   final bool numberPartsInCaptions;
+
+  /// Each part's opening line by its draft id, written by AI with the set's
+  /// caption or by the seller (see `clip_part_openings.dart`). A part's
+  /// captions start with it after the part number. Sets saved before it
+  /// existed have none; an older build ignores the saved lines.
+  final Map<String, ClipPartOpening> partOpenings;
+
+  /// [item]'s opening line, or null when it has none or the line was
+  /// written for another time range.
+  String? partOpeningFor(ClipGroupItem item) {
+    final opening = partOpenings[item.draftId];
+    if (opening == null || !opening.fits(item)) return null;
+    final text = normalizeClipPartOpening(opening.text);
+    return text.isEmpty ? null : text;
+  }
 
   /// Media destinations prepared by the split plan never change. The user's
   /// current selection is a subset, so deselecting a channel preserves files.
@@ -201,6 +219,7 @@ class ClipGroupDraft {
     Set<String>? selectedPlatformApiValues,
     Object? accountSet = _keepClipGroupValue,
     bool? numberPartsInCaptions,
+    Map<String, ClipPartOpening>? partOpenings,
   }) =>
       ClipGroupDraft(
         id: id,
@@ -223,6 +242,7 @@ class ClipGroupDraft {
             : accountSet as int?,
         numberPartsInCaptions:
             numberPartsInCaptions ?? this.numberPartsInCaptions,
+        partOpenings: partOpenings ?? this.partOpenings,
       );
 
   Map<String, Object?> toJson() => {
@@ -241,6 +261,11 @@ class ClipGroupDraft {
         'deliveryMode': deliveryMode.name,
         if (accountSet != null) 'accountSet': accountSet,
         if (!numberPartsInCaptions) 'numberPartsInCaptions': false,
+        if (partOpenings.isNotEmpty)
+          'partOpenings': {
+            for (final entry in partOpenings.entries)
+              entry.key: entry.value.toJson()
+          },
         'items': items.map((item) => item.toJson()).toList(),
         'createdAt': createdAt.toUtc().toIso8601String(),
         'updatedAt': updatedAt.toUtc().toIso8601String(),
@@ -256,6 +281,7 @@ class ClipGroupDraft {
     final selected = json['selectedPlatformApiValues'];
     final accountSet = json['accountSet'];
     final numberParts = json['numberPartsInCaptions'];
+    final openings = json['partOpenings'];
     if (!const {1, 2}.contains(json['version']) ||
         (json['version'] == 1 && selected != null) ||
         (json['version'] == 2 &&
@@ -270,6 +296,8 @@ class ClipGroupDraft {
         json['revision'] is! int ||
         (accountSet != null && accountSet is! int) ||
         (numberParts != null && numberParts is! bool) ||
+        (openings != null &&
+            (openings is! Map<String, dynamic> || openings.length > 64)) ||
         (captionContext != null && captionContext is! Map<String, dynamic>) ||
         mode == null ||
         items is! List ||
@@ -298,6 +326,11 @@ class ClipGroupDraft {
           selected == null ? null : (selected as List).cast<String>().toSet(),
       accountSet: accountSet as int?,
       numberPartsInCaptions: numberParts as bool? ?? true,
+      partOpenings: {
+        if (openings is Map<String, dynamic>)
+          for (final entry in openings.entries)
+            entry.key: ClipPartOpening.fromJson(entry.value),
+      },
     );
     validateClipGroupDraft(group);
     return group;

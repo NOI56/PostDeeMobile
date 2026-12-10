@@ -74,6 +74,62 @@ reproduces the post exactly; the app ignored that ratio.
   screen" choice for landscape clips (owner request) follows in its own
   change.
 
+## Part opening lines in clip-set captions (2026-12-10)
+
+Branch `claude/split-part-openings`, on top of the part numbers below. The
+owner chose option B: besides its number, each part starts with its own line
+about what happens in that part, so parts of one set do not read alike after
+the number.
+
+- When AI writes a split set's caption, the request names each numbered
+  part's time range in the original clip (`parts`) and, when every uploaded
+  frame has one, the second each frame was taken at
+  (`selectedFrameSeconds`). The answer's `partOpenings` fill one field per
+  part under the part-number switch (`uploader_clip_part_openings.dart`).
+  No extra credit: one generation costs what it did.
+- Each part's captions read "(ตอน 2/3) <line>" with the shared caption on the
+  next line. The line is saved per part with its time range
+  (`ClipGroupDraft.partOpenings`, `clip_part_openings.dart`); a part whose
+  start or end moved loses its old line. It is left out when it would pass a
+  channel's limit or the caption already starts with it, and is added at
+  request level like the number, so the receipt lookup repeats it. The
+  YouTube title gets only the number.
+- The seller can edit or clear each line (one line, up to 80 characters).
+  New copy in all seven interface languages (`postdee_copy_part_numbers.dart`).
+- **Tests.** `test/clip_part_openings_test.dart` (line placement, limits,
+  moved parts, saved set, request and answer parsing) and a "part opening
+  lines" group in `test/uploader_clip_group_submission_test.dart` (AI fills
+  the fields and each part goes out with its line, seller edits and clears,
+  a moved part's line, switch off sends no parts).
+- **Not done.** No phone check and no real AI run on Staging yet; how well
+  the AI places what it hears and sees into each part is unverified.
+
+## The connect guide says to switch accounts in account 2 or later (2026-12-10)
+
+Branch `claude/connect-set-account-hint`. The owner asked how a member with
+several accounts (account sets) connects account 2 and 3. A social account
+can sit in only one account, but the platform's connection page reuses the
+account the browser is already signed in to, so connecting TikTok in account
+2 can silently pick account 1's TikTok and end in "already connected in
+account 1". The owner asked for a tip on the connect guide, only from
+account 2 on, per platform.
+
+- When Connect channels shows account 2 or later, the guide that opens before
+  the connection page adds a warning-coloured line under its steps
+  (`connect-guide-other-account-note`): use a social account not connected in
+  your other accounts, and how to switch on that platform's page. TikTok:
+  sign out of TikTok in the browser first, because TikTok approves the
+  signed-in account at once. YouTube: choose "use another account" in
+  Google's chooser. Instagram and Threads: switch accounts on the page or
+  sign out in the browser. Facebook: choose a Page not connected in another
+  account; switch Facebook accounts the same way when the Page belongs to
+  another login. The text says "browser", not Chrome, because the phone's
+  default browser opens the page and the website uses its own tab.
+- Account 1, members without account sets, and the future destinations that
+  cannot be connected yet see the guide as before.
+- Copy in all seven languages (`postdee_copy_connect_other_account.dart`).
+  Not checked on a device; not in a Play build yet (next build after 2022).
+
 ## Part numbers in clip-set captions (2026-12-10)
 
 Branch `claude/split-part-caption-numbers`. The owner's screenshots showed a

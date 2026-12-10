@@ -1,6 +1,7 @@
 import '../../core/models/caption_language.dart';
 import '../platforms/social_platform.dart';
 import 'clip_group_draft.dart';
+import 'clip_part_openings.dart';
 import 'platform_publish_preflight.dart';
 import 'platform_publish_settings.dart';
 
@@ -16,6 +17,10 @@ import 'platform_publish_settings.dart';
 /// is added to the request that sends the part ([ClipPartNumbering.apply]),
 /// the same way each time, so a receipt's recovery sends the same text. The
 /// review and the caption cards show the same numbers through this class.
+///
+/// A part may also have an opening line (clip_part_openings.dart), which
+/// goes right after its number: "(ตอน 2/3) บอสเริ่มป้องกันสูงขึ้น" and then
+/// the shared caption on the next line.
 
 /// Where a part sits among the clips one channel gets from a set: [number]
 /// of [total], counted from 1 in source order.
@@ -135,14 +140,21 @@ String? captionScriptLanguage(String text) {
 /// The part numbers one part of a split set carries, per channel.
 class ClipPartNumbering {
   const ClipPartNumbering(
-      {required this.parts, this.captionLanguage = 'auto'});
+      {required this.parts, this.captionLanguage = 'auto', this.opening});
 
-  /// [item]'s numbers in [group]. [enabled] and [captionLanguage] default to
-  /// the saved set's; the composer passes its live choices.
+  /// [item]'s numbers in [group]. [enabled], [captionLanguage] and the
+  /// part's opening line default to the saved set's; the composer passes its
+  /// live choices ([openings] by draft id).
   factory ClipPartNumbering.forItem(ClipGroupDraft group, ClipGroupItem item,
-      {bool? enabled, String? captionLanguage}) {
+      {bool? enabled,
+      String? captionLanguage,
+      Map<String, String>? openings}) {
     if (!(enabled ?? group.numberPartsInCaptions)) return none;
+    final opening = openings == null
+        ? group.partOpeningFor(item)
+        : normalizeClipPartOpening(openings[item.draftId] ?? '');
     return ClipPartNumbering(
+      opening: opening == null || opening.isEmpty ? null : opening,
       parts: {
         for (final platform in SocialPlatform.values)
           if (item.platformApiValues.contains(platform.apiValue))
@@ -165,6 +177,12 @@ class ClipPartNumbering {
   /// The set's caption output language ('auto' when AI chooses).
   final String captionLanguage;
 
+  /// The part's opening line, which follows its number; null for none.
+  final String? opening;
+
+  ClipPartNumbering get _numbersOnly =>
+      ClipPartNumbering(parts: parts, captionLanguage: captionLanguage);
+
   bool get isEmpty => parts.isEmpty;
 
   String? _language(String sample) {
@@ -173,25 +191,35 @@ class ClipPartNumbering {
   }
 
   /// "(ตอน 1/3) " when [caption] would start with it on [platform], else
-  /// null: the caption step shows it in front of the part's text.
+  /// null: the caption step shows it in front of the part's text. The
+  /// opening line has its own field there, so it is not part of this.
   String? prefixFor(SocialPlatform platform, String caption) {
-    final numbered = this.caption(platform, caption);
+    final numbered = _numbersOnly.caption(platform, caption);
     return numbered == caption
         ? null
         : numbered.substring(0, numbered.length - caption.trimLeft().length);
   }
 
-  /// [text] as [platform] gets it: the part number first. Left as it is when
-  /// the channel gets no number, the text is empty (a YouTube Short may have
-  /// only a title), the seller already wrote this part's number in its first
-  /// line, or the number would take the caption past the channel's limit.
+  /// [text] as [platform] gets it: the part number first, then the part's
+  /// opening line, then [text] on the next line. Left as it is when the
+  /// channel gets no number, the text is empty (a YouTube Short may have
+  /// only a title), or the seller already wrote this part's number in its
+  /// first line. The opening line is left out when the text already starts
+  /// with it or it would take the caption past the channel's limit, and the
+  /// number too when even the number alone would.
   String caption(SocialPlatform platform, String text) {
     final part = parts[platform];
     final body = text.trimLeft();
     if (part == null || body.trim().isEmpty || _numbered(body, part)) {
       return text;
     }
-    final numbered = '${clipPartMarker(part, language: _language(body))} $body';
+    final marker = clipPartMarker(part, language: _language(body));
+    final line = opening;
+    if (line != null && body.split('\n').first.trim() != line) {
+      final opened = '$marker $line\n$body';
+      if (_fits(platform, opened)) return opened;
+    }
+    final numbered = '$marker $body';
     return _fits(platform, numbered) ? numbered : text;
   }
 

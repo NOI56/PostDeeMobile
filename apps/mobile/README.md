@@ -1,5 +1,41 @@
 # PostDee Mobile
 
+## Landscape clips are no longer squeezed (2026-12-10)
+
+Branch `claude/no-squeeze-landscape`. The owner sent a Facebook Reel and a
+YouTube Short of a landscape game recording that PostDee had posted squeezed
+into a tall 9:16 frame (round shapes became tall ovals). Measured on the
+Facebook file: 1080x1920 with an 864x1920 picture between 108-pixel black
+bars, which is exactly the portrait file the app plans for a clip it read as
+portrait 1080x2400. The clip's real picture was landscape, so the render
+stretched it into that box. A file stored as 1080x2400 with 400:81 pixels
+(FFprobe `sample_aspect_ratio`), which every player shows as 2400x1080,
+reproduces the post exactly; the app ignored that ratio.
+
+- **Reading the shape.** The publish probes and the picker now measure the
+  picture in square pixels (ratio applied before the rotation, as Media3
+  does; `lib/features/uploader/publish_picture_shape.dart`). Such a file is
+  always re-encoded in square pixels and never sent untouched.
+- **Never stretching.** Every publish render (FFmpeg and Media3) and every
+  FFmpeg split part scales to the planned size only when the picture's shape
+  is within 1% of it; any other picture is fitted on black. A wrong reading
+  now costs black bars, never a squeezed post. Cover frames and the clip
+  editor's FFmpeg export draw non-square pixels square first.
+- **Result for that clip.** Facebook Reels and YouTube Shorts get the whole
+  landscape picture across the width of a 1080x1920 frame with black above
+  and below; TikTok and Instagram get the landscape file. Ordinary clips are
+  unchanged: the new FFmpeg filter gave byte-identical frames for a portrait
+  1080x1920 clip and for a 16:9 clip on the portrait canvas.
+- **Tests.** `test/publish_picture_shape_test.dart` (the 2026-12-10 clip from
+  probe to plan, the filters and the Media3 request), the updated filter
+  expectations in the preparer, segmenter, editor and cover tests, and
+  `MediaRenderGeometryTest.kt` for `shapeKeepingResizeMatrix`.
+- **Not done.** No phone check yet, and the customer's original file was not
+  available, so the 400:81 file is a reproduction, not their clip. A file
+  whose rotation FFprobe cannot see but Android can would still be read as
+  portrait; it is now fitted on black instead of squeezed. A "fill the
+  screen" choice for landscape clips (owner request) is the next step.
+
 ## TikTok ad measurement needs the App Secret (2026-12-10)
 
 Branch `claude/tiktok-app-secret`. TikTok Events Manager made the TikTok App

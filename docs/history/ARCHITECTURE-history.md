@@ -14,6 +14,12 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Clips are never squeezed when their shape is misread (2026-12-10, local candidate)
+
+- Owner report: a landscape game recording posted to Facebook Reels and YouTube Shorts came out squeezed into 9:16. The Facebook file (1080x1920) held an 864x1920 picture between 108-pixel bars, exactly the portrait plan for a source read as portrait 1080x2400. A file stored as 1080x2400 in 400:81 pixels (a 2400x1080 picture) reproduces it with today's FFmpeg filter; Media3 widens such pixels itself and stretched the result into the planned box.
+- Probes (`readPublishMediaMetadata`, `readTikTokVideoMetadata`, `displayOrientedVideoDimensions`) now size clips in square pixels from `sample_aspect_ratio`, before the rotation; `PublishMediaMetadata`, `TikTokVideoMetadata` and `PublishVideoSource` carry `pixelAspectRatio` (null = square; written to saved receipts only when set). A non-square source never passes through and always gets a prepared main. The picker does not ask the video player for such a file (the player reports stored pixels).
+- Publish renders fit instead of stretch when the decoded shape differs from the plan by more than 1% (`publish_picture_shape.dart`, Media3 `fitWhenShapeDiffers` / `ShapeKeepingResize`); split parts too. Cover frames and the clip editor's FFmpeg export draw non-square pixels square first. For correctly read clips the FFmpeg output was checked byte-identical to the old filter.
+
 ## TikTok App Secret for ad measurement (2026-12-10, local candidate)
 
 - TikTok's Android SDK 1.7.1 signs each event upload (`X-TT-Signature`, HMAC-SHA256 keyed by the `TTConfig` access token); `TikTokAdMeasurement.kt` passed `null`, so uploads carried an empty signature. It now passes the App Secret from Events Manager (`TIKTOK_APP_SECRET`, 16 to 128 letters, digits, `_` or `-`) through the `start` call of `com.postdee.postdee_mobile/ad_measurement`, and both the Dart side and the Kotlin side stay off without it.

@@ -1239,13 +1239,18 @@ copy. `publishMainSize` applies the cap; the web composer still uploads the
 original untouched because a browser cannot re-encode.
 
 - `features/uploader/publish_video_plan.dart` plans the files from the probed
-  source, which is upright after rotation. It makes at most three files:
+  source, which is upright after rotation and measured in square pixels: a
+  file whose FFprobe `sample_aspect_ratio` is not 1:1 is widened (ratio above
+  1) or heightened (below 1) before the rotation, as Media3 does
+  (`publish_picture_shape.dart`). It makes at most three files:
   - **Main:** `videoS3Key`. TikTok always uses it. Other destinations use it
     when it satisfies them.
     - Without TikTok, main is the untouched original,
       except for an HDR original, which is always re-encoded to SDR (see
-      "HDR clips" below), and a source above 1080p class, which is always
-      re-encoded at 1080p class. Both go through the remux-only request,
+      "HDR clips" below), a source above 1080p class, which is always
+      re-encoded at 1080p class, and a source stored in non-square pixels,
+      which is always re-encoded in square pixels (it never passes
+      through, because a destination may show its stored pixels squeezed). Both go through the remux-only request,
       also for a source that is not the original, such as a stream-copied
       4K cut.
     - With TikTok, it is a constant-frame-rate H.264 file. An already
@@ -1269,6 +1274,15 @@ original untouched because a browser cannot re-encode.
   - **Hardware fallback:** a failed >1080p hardware encode retries once at
     1080p class. Planned files are 1080p class already, so this only guards
     a larger spec.
+  - **Never stretched:** every publish render (FFmpeg `publishFitScaleFilter`
+    + `publishFitPadFilter`, Media3 `MediaRenderFit.fitWhenShapeDiffers` /
+    `ShapeKeepingResize` in `MediaRenderer.kt`, and the FFmpeg split parts of
+    `clip_segmenter.dart`) scales the picture to the planned size only when
+    its shape as decoded is within 1% of it; a picture of another shape (a
+    source whose shape was read wrongly) is fitted inside the planned size
+    on black. Correctly read clips render exactly as before. Cover frames
+    and the clip editor's FFmpeg export first redraw non-square pixels as
+    square (`publishSquarePixelsFilter`).
 - Extra files upload like main. `POST /posts.platformVideoS3Keys` maps each
   destination to its file. The worker publishes
   `platformVideoS3Keys[platform] ?? videoS3Key`, and media retention deletes

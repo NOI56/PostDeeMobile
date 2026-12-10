@@ -478,14 +478,9 @@ void main() {
     expect(summary.platformSettings.platformCaptions, _platformCaptions);
     expect(summary.platformSettings.youtubeTitle, 'ชื่อ YouTube ที่ตั้งไว้เอง');
     await goToUploaderStep(tester, 1);
-    expect(_key('uploader-caption-field'), findsOneWidget);
-    expect(
-        tester
-            .widget<TextField>(_key('uploader-caption-field'))
-            .controller!
-            .text,
-        draft.caption,
-        reason: 'Separate captions preserve a nonempty main caption');
+    // Separate captions hide the main caption (2026-12-11); the summary
+    // above shows its text is kept.
+    expect(_key('uploader-caption-field'), findsNothing);
     final youtube = _key('uploader-caption-YOUTUBE_SHORTS');
     await revealCaptionControl(tester, youtube);
     expect(tester.widget<TextField>(youtube).controller!.text,

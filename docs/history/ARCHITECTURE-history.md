@@ -26,6 +26,10 @@ Dated delivery records that used to sit at the top of the root
 - Probes (`readPublishMediaMetadata`, `readTikTokVideoMetadata`, `displayOrientedVideoDimensions`) now size clips in square pixels from `sample_aspect_ratio`, before the rotation; `PublishMediaMetadata`, `TikTokVideoMetadata` and `PublishVideoSource` carry `pixelAspectRatio` (null = square; written to saved receipts only when set). A non-square source never passes through and always gets a prepared main. The picker does not ask the video player for such a file (the player reports stored pixels).
 - Publish renders fit instead of stretch when the decoded shape differs from the plan by more than 1% (`publish_picture_shape.dart`, Media3 `fitWhenShapeDiffers` / `ShapeKeepingResize`); split parts too. Cover frames and the clip editor's FFmpeg export draw non-square pixels square first. For correctly read clips the FFmpeg output was checked byte-identical to the old filter.
 
+## Part numbers in clip-set captions (2026-12-10, local candidate)
+
+- New `features/uploader/clip_group_part_numbers.dart`: `clipGroupPartNumber`, `clipPartMarker`, `captionScriptLanguage` and `ClipPartNumbering`, which numbers a part's request (`_createPostWhileLocked` through `_sendingClipPartNumbers`) and its receipt lookup the same way, with one retry of the lookup without numbers on `IDEMPOTENCY_KEY_REUSED` for parts sent by earlier builds. `ClipGroupDraft.numberPartsInCaptions` stores the switch. Drafts and the shared caption are unchanged; see "Part numbers in clip-set captions" in `ARCHITECTURE.md`.
+
 ## TikTok App Secret for ad measurement (2026-12-10, local candidate)
 
 - TikTok's Android SDK 1.7.1 signs each event upload (`X-TT-Signature`, HMAC-SHA256 keyed by the `TTConfig` access token); `TikTokAdMeasurement.kt` passed `null`, so uploads carried an empty signature. It now passes the App Secret from Events Manager (`TIKTOK_APP_SECRET`, 16 to 128 letters, digits, `_` or `-`) through the `start` call of `com.postdee.postdee_mobile/ad_measurement`, and both the Dart side and the Kotlin side stay off without it.

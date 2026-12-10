@@ -12,6 +12,7 @@ import 'postdee_copy_extra_set_lowering.dart';
 import 'postdee_copy_pt_account.dart';
 import 'postdee_copy_pt_create.dart';
 import 'postdee_copy_free_welcome.dart';
+import 'postdee_copy_payment_pending.dart';
 import 'postdee_copy_plan_cards.dart';
 import 'postdee_copy_plan_sales.dart';
 import 'postdee_copy_youtube_channel.dart';
@@ -25,6 +26,7 @@ const portugueseUiTranslations = <String, String>{
   ...freeWelcomePortugueseUiTranslations,
   ...businessCreditsPortugueseUiTranslations,
   ...extraSetLoweringPortugueseUiTranslations,
+  ...paymentPendingPortugueseUiTranslations,
   ...youTubeChannelPortugueseUiTranslations,
   'Privacy Policy':
       'Política de privacidade',

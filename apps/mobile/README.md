@@ -1,5 +1,34 @@
 # PostDee Mobile
 
+## Outside review, round 2: pay-later warning, read notifications, stats account choice (2026-12-10)
+
+Branch `claude/rc2021-review-round2`. An outside review listed four real-use
+problems; all four were confirmed in the code. The owner chose to fix three
+in the app before build 2021 and to leave the fourth (a connect attempt lost
+when Android stops PostDee during the browser authorization, a documented
+limit in `API.md`) for a separate server change.
+
+- **Pay-later purchases:** the "waiting for the store" note (B8) is now also
+  kept on the phone per account for 7 days, so reopening the app no longer
+  forgets it. It warns and never blocks (owner): plan buttons stay on, and a
+  purchase while a note exists first asks "A plan is waiting for payment"
+  with Cancel / Buy anyway, because Play sells each plan as its own
+  subscription and paying both would run two plans. The note clears when the
+  waiting plan becomes active, after 7 days, or on account deletion
+  (`store_payment_pending.dart`, `paywall_payment_pending_warning.dart`,
+  copy in `postdee_copy_payment_pending.dart`, all seven languages).
+- **Notifications:** a push opened from the phone's notification shade is
+  added to the bell's list already read, and the copy saved while the app was
+  in the background becomes read too (`PostDeeNotificationCenter.addOpened`).
+  Read state stays per phone; there is no server notification list.
+- **Post stats:** when the account sets could not be read (for example
+  offline), pull to refresh and "try again" read them again, so the choice of
+  account comes back without leaving the screen; once read they are not read
+  again.
+
+Tests: `paywall_payment_pending_test.dart`, `push_messaging_test.dart`,
+`post_stats_account_sets_test.dart`. Not device-checked; no APK built.
+
 ## Release review before build 2021: drafts, AI captions, island countries, Business credits, extra-set lowering (2026-12-10)
 
 Branch `claude/rc2021-release-fixes`. A read-only review of main `496fa814`

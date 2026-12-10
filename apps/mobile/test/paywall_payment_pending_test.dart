@@ -17,7 +17,9 @@ import 'support/line_break_expectations.dart';
 // Japan or Southeast Asia) showed a red "your previous payment is still
 // pending, do not buy again" even on a first purchase, with no way to check.
 // It is now a calm note that the plan starts once the store has the money,
-// with a "check again" button, and still no second purchase.
+// with a "check again" button. Outside review 2026-12-10: the note now
+// survives reopening the app (kept on the phone for 7 days), and a second
+// purchase asks first instead of being blocked (owner: warn, never block).
 
 const _owner = 'pay-later-owner';
 
@@ -209,21 +211,109 @@ void main() {
     expect(find.textContaining('ครั้งก่อน'), findsNothing);
   });
 
-  testWidgets('no second purchase starts while the payment is pending',
+  testWidgets('a second purchase while the payment is pending asks first',
       (tester) async {
     await _buyProPayLater(tester, fixture);
-    await _tapVisible(tester, find.text('Subscribe Pro'));
     await _tapVisible(tester, find.text('Subscribe Starter'));
-    expect(fixture.service.calls, ['pro']);
-    expect(find.byType(SnackBar), findsNothing);
+    expect(_key('paywall-payment-pending-warning'), findsOneWidget);
+    expect(find.text('A plan is waiting for payment'), findsOneWidget);
+    expect(
+        findDisplayText(
+            'Your Pro plan is still waiting for a pay-later payment. If you buy now and also pay the first one later, you may be charged twice.'),
+        findsOneWidget);
 
-    // Opening the plans again in the same app session keeps the guard.
-    await tester.pumpWidget(const SizedBox());
-    await tester.pumpWidget(fixture.app(key: const ValueKey('again')));
+    // Cancel: nothing is bought.
+    await tester.tap(_key('paywall-payment-pending-cancel'));
     await tester.pumpAndSettle();
-    expect(_key('paywall-payment-pending'), findsOneWidget);
-    await _tapVisible(tester, find.text('Subscribe Starter'));
+    expect(_key('paywall-payment-pending-warning'), findsNothing);
     expect(fixture.service.calls, ['pro']);
+
+    // Buy anyway: the member decides, nothing is blocked.
+    await _tapVisible(tester, find.text('Subscribe Starter'));
+    await tester.tap(_key('paywall-payment-pending-buy'));
+    await tester.pumpAndSettle();
+    expect(fixture.service.calls, ['pro', 'starter']);
+  });
+
+  testWidgets('Thai warning copy', (tester) async {
+    await _buyProPayLater(tester, fixture, languageCode: 'th');
+    await _tapVisible(tester, find.text('สมัคร Starter'));
+    expect(find.text('มีแพ็กเกจที่รอชำระเงินอยู่'), findsOneWidget);
+    expect(
+        findDisplayText(
+            'แพ็กเกจ Pro ที่เลือกจ่ายทีหลังยังรอชำระเงินอยู่ ถ้าซื้อตอนนี้แล้วไปจ่ายรายการแรกภายหลังด้วย อาจถูกเก็บเงินซ้ำ'),
+        findsOneWidget);
+    expect(find.text('ซื้อต่อ'), findsOneWidget);
+    expect(find.text('ยกเลิก'), findsOneWidget);
+  });
+
+  testWidgets('the note survives reopening the app', (tester) async {
+    await _buyProPayLater(tester, fixture);
+    // A new app session: memory is gone, the phone kept the note.
+    await tester.pumpWidget(const SizedBox());
+    StorePaymentPendingNotes.resetForTest();
+    expect(StorePaymentPendingNotes.planFor(_owner), isNull);
+    await tester.pumpWidget(fixture.app(key: const ValueKey('reopened')));
+    await tester.pumpAndSettle();
+    await _top(tester);
+    expect(_key('paywall-payment-pending'), findsOneWidget);
+    expect(StorePaymentPendingNotes.planFor(_owner), 'PRO');
+
+    await _tapVisible(tester, find.text('Subscribe Starter'));
+    expect(_key('paywall-payment-pending-warning'), findsOneWidget);
+    expect(fixture.service.calls, ['pro']);
+  });
+
+  testWidgets('a kept note ends after seven days', (tester) async {
+    var now = DateTime.utc(2026, 12, 10, 9);
+    StorePaymentPendingNotes.resetForTest(now: () => now);
+    await _buyProPayLater(tester, fixture);
+    await tester.pumpWidget(const SizedBox());
+
+    now = now.add(const Duration(days: 7));
+    StorePaymentPendingNotes.resetForTest(now: () => now);
+    await tester.pumpWidget(fixture.app(key: const ValueKey('week-later')));
+    await tester.pumpAndSettle();
+    await _top(tester);
+    expect(_key('paywall-payment-pending'), findsNothing);
+    await _tapVisible(tester, find.text('Subscribe Starter'));
+    expect(_key('paywall-payment-pending-warning'), findsNothing);
+    expect(fixture.service.calls, ['pro', 'starter']);
+  });
+
+  testWidgets('a kept note clears once the paid plan loads', (tester) async {
+    await _buyProPayLater(tester, fixture);
+    await tester.pumpWidget(const SizedBox());
+    StorePaymentPendingNotes.resetForTest();
+    fixture.plan = 'PRO';
+    await tester.pumpWidget(fixture.app(key: const ValueKey('paid')));
+    await tester.pumpAndSettle();
+    expect(_key('paywall-payment-pending'), findsNothing);
+    expect(StorePaymentPendingNotes.planFor(_owner), isNull);
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getString('postdee_store_payment_pending_v1'), isNull);
+  });
+
+  test('account deletion forgets the kept note', () async {
+    StorePaymentPendingNotes.note(_owner, 'pro');
+    StorePaymentPendingNotes.note('another-owner', 'starter');
+    // The notes are written to the phone in the background.
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await StorePaymentPendingNotes.forget(_owner);
+    StorePaymentPendingNotes.resetForTest();
+    await StorePaymentPendingNotes.restore();
+    expect(StorePaymentPendingNotes.planFor(_owner), isNull);
+    expect(StorePaymentPendingNotes.planFor('another-owner'), 'STARTER');
+  });
+
+  test('a damaged saved value reads as no note', () async {
+    SharedPreferences.setMockInitialValues(
+        {'postdee_store_payment_pending_v1': '{not json'});
+    StorePaymentPendingNotes.resetForTest();
+    await StorePaymentPendingNotes.restore();
+    expect(StorePaymentPendingNotes.planFor(_owner), isNull);
+    StorePaymentPendingNotes.note(_owner, 'pro');
+    expect(StorePaymentPendingNotes.planFor(_owner), 'PRO');
   });
 
   testWidgets('check again confirms the plan once the store has the money',

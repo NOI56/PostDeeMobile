@@ -8,6 +8,7 @@ import 'postdee_copy_draft_account_set.dart';
 import 'postdee_copy_extra_set_lowering.dart';
 import 'postdee_copy_free_welcome.dart';
 import 'postdee_copy_japan_seller.dart';
+import 'postdee_copy_payment_pending.dart';
 import 'postdee_copy_plan_cards.dart';
 import 'postdee_copy_plan_sales.dart';
 import 'postdee_copy_post_stats.dart';
@@ -28,6 +29,7 @@ const japaneseUiTranslations = <String, String>{
   ...freeWelcomeJapaneseUiTranslations,
   ...businessCreditsJapaneseUiTranslations,
   ...extraSetLoweringJapaneseUiTranslations,
+  ...paymentPendingJapaneseUiTranslations,
   'Sign out?':
       'ログアウトしますか？',
   'You\'ll need to sign in again to use PostDee on this phone.':

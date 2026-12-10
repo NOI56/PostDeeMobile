@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -124,6 +126,14 @@ Widget _app(Widget home,
     );
 
 Finder _key(String key) => find.byKey(ValueKey(key));
+
+/// The same refresh a pull-down starts.
+Future<void> _pullToRefresh(WidgetTester tester) async {
+  unawaited(tester
+      .state<RefreshIndicatorState>(find.byType(RefreshIndicator))
+      .show());
+  await tester.pumpAndSettle();
+}
 
 bool _selected(WidgetTester tester, String key) =>
     tester.widget<ChoiceChip>(_key(key)).selected;
@@ -308,6 +318,49 @@ void main() {
     expect(_key('post-stats-account-sets'), findsNothing);
     expect(_key('post-stats-totals'), findsOneWidget);
     expect(_key('post-stats-error'), findsNothing);
+  });
+
+  // Outside review 2026-12-10: opened offline, the choice of account never
+  // came back on refresh; the member had to leave the screen.
+  testWidgets('refresh brings the account choice back after a failed read',
+      (tester) async {
+    await _view(tester);
+    var reads = 0;
+    await tester.pumpWidget(_app(PostStatsScreen(
+      loadSummary: (range, [accountSet]) async => _summary(range, accountSet),
+      loadPosts: (range, [accountSet]) async => _posts(range, accountSet),
+      loadSocialConnections: () async {
+        reads += 1;
+        if (reads == 1) throw const ApiException('offline');
+        return _twoSets;
+      },
+    )));
+    await tester.pumpAndSettle();
+    expect(_key('post-stats-account-sets'), findsNothing);
+    expect(reads, 1);
+
+    await _pullToRefresh(tester);
+    expect(reads, 2);
+    expect(_key('post-stats-account-sets'), findsOneWidget);
+    expect(_key('post-stats-totals'), findsOneWidget);
+  });
+
+  testWidgets('refresh does not read the accounts again once read',
+      (tester) async {
+    await _view(tester);
+    var reads = 0;
+    await tester.pumpWidget(_app(PostStatsScreen(
+      loadSummary: (range, [accountSet]) async => _summary(range, accountSet),
+      loadPosts: (range, [accountSet]) async => _posts(range, accountSet),
+      loadSocialConnections: () async {
+        reads += 1;
+        return _oneSet;
+      },
+    )));
+    await tester.pumpAndSettle();
+    await _pullToRefresh(tester);
+    expect(reads, 1);
+    expect(_key('post-stats-account-sets'), findsNothing);
   });
 
   testWidgets(

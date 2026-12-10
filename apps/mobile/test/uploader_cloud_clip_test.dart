@@ -1,0 +1,153 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/features/uploader/android_clip_picker.dart';
+
+import 'uploader_video_english_test.dart'
+    show
+        PreparingClipFake,
+        VideoEnglishFixture,
+        openVideoEnglishClipStep,
+        tapVideoEnglishControl;
+
+// Owner request 2026-12-10: a clip kept only online (Google Photos) takes a
+// while to arrive because the phone downloads it first. The preparing card
+// marks where the clip comes from and the bar says it is downloading, with
+// the percentage, so the wait does not look like a hang.
+
+const _sourceKey = ValueKey('uploader-clip-preparing-source');
+const _noteKey = ValueKey('uploader-clip-preparing-note');
+
+Future<PreparingClipFake> _pickPreparing(
+  WidgetTester tester, {
+  required String locale,
+  required PickedClipSource source,
+  String name = 'คลิปออนไลน์.mp4',
+}) async {
+  final preparing = PreparingClipFake(name, source: source);
+  final fixture = VideoEnglishFixture(locale: Locale(locale))
+    ..pickClip = () async => preparing.clip;
+  addTearDown(fixture.dispose);
+  await fixture.mount(tester);
+  await openVideoEnglishClipStep(tester);
+  await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
+  return preparing;
+}
+
+Future<void> _finish(WidgetTester tester, PreparingClipFake preparing) async {
+  preparing.clip.cancel();
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('a Google Photos clip is marked and says it is downloading',
+      (tester) async {
+    final preparing = await _pickPreparing(tester,
+        locale: 'th', source: PickedClipSource.googlePhotos);
+
+    expect(find.byKey(const ValueKey('uploader-clip-preparing')),
+        findsOneWidget);
+    final badge = find.byKey(_sourceKey);
+    expect(badge, findsOneWidget);
+    expect(find.descendant(of: badge, matching: find.text('Google Photos')),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(_noteKey),
+            matching: find.text('กำลังดาวน์โหลดคลิปจาก Google Photos...')),
+        findsOneWidget);
+    expect(find.text('กำลังดาวน์โหลดคลิปจาก Google Photos 0%'), findsOneWidget);
+    expect(find.text('กำลังเตรียมคลิป...'), findsNothing);
+
+    preparing.progress.value = 0.45;
+    await tester.pump();
+    expect(find.text('กำลังดาวน์โหลดคลิปจาก Google Photos 45%'),
+        findsOneWidget);
+    expect(find.text('45%'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await _finish(tester, preparing);
+  });
+
+  testWidgets('the mark goes away once the clip is in the app',
+      (tester) async {
+    final preparing = PreparingClipFake('คลิปออนไลน์.mp4',
+        source: PickedClipSource.googlePhotos);
+    final fixture = VideoEnglishFixture(locale: const Locale('th'))
+      ..pickClip = () async => preparing.clip;
+    addTearDown(fixture.dispose);
+    await fixture.mount(tester);
+    await openVideoEnglishClipStep(tester);
+    await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
+    expect(find.byKey(_sourceKey), findsOneWidget);
+
+    preparing.ready.complete(fixture.makeVideo('คลิปออนไลน์.mp4'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(_sourceKey), findsNothing);
+    expect(find.textContaining('Google Photos'), findsNothing);
+    expect(find.text('เลือกคลิปแล้ว'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('without a known size the bar still says it is downloading',
+      (tester) async {
+    final preparing = await _pickPreparing(tester,
+        locale: 'th', source: PickedClipSource.googlePhotos);
+
+    preparing.progress.value = null;
+    await tester.pump();
+    expect(find.text('กำลังดาวน์โหลดคลิปจาก Google Photos...'),
+        findsNWidgets(2));
+    await _finish(tester, preparing);
+  });
+
+  testWidgets('a clip on the phone keeps the plain preparing state',
+      (tester) async {
+    final preparing = await _pickPreparing(tester,
+        locale: 'th', source: PickedClipSource.phone);
+
+    expect(find.byKey(const ValueKey('uploader-clip-preparing')),
+        findsOneWidget);
+    expect(find.byKey(_sourceKey), findsNothing);
+    expect(find.byKey(_noteKey), findsNothing);
+    expect(find.text('กำลังเตรียมคลิป...'), findsOneWidget);
+    expect(find.textContaining('ดาวน์โหลด'), findsNothing);
+    await _finish(tester, preparing);
+  });
+
+  testWidgets('another online storage is not called Google Photos',
+      (tester) async {
+    final preparing = await _pickPreparing(tester,
+        locale: 'th', source: PickedClipSource.online);
+
+    expect(
+        find.descendant(
+            of: find.byKey(_sourceKey), matching: find.text('คลิปออนไลน์')),
+        findsOneWidget);
+    expect(find.text('กำลังดาวน์โหลดคลิปจากที่เก็บออนไลน์ 0%'),
+        findsOneWidget);
+    expect(find.textContaining('Google Photos'), findsNothing);
+    await _finish(tester, preparing);
+  });
+
+  for (final (locale, badge, bar) in [
+    ('en', 'Google Photos', 'Downloading the clip from Google Photos 45%'),
+    ('ja', 'Google フォト', 'Google フォトからクリップをダウンロード中 45%'),
+    ('es', 'Google Fotos', 'Descargando el clip de Google Fotos 45%'),
+  ]) {
+    testWidgets('Google Photos download reads in $locale', (tester) async {
+      final preparing = await _pickPreparing(tester,
+          locale: locale,
+          source: PickedClipSource.googlePhotos,
+          name: 'clip.mp4');
+
+      preparing.progress.value = 0.45;
+      await tester.pump();
+      expect(
+          find.descendant(of: find.byKey(_sourceKey), matching: find.text(badge)),
+          findsOneWidget);
+      expect(find.text(bar), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await _finish(tester, preparing);
+    });
+  }
+}

@@ -104,6 +104,72 @@ void main() {
     expect(video.durationSeconds, 61.4);
   });
 
+  test('a clip on the phone says it comes from the phone', () async {
+    final clip = await const AndroidClipPicker().pick();
+
+    expect(clip!.source, PickedClipSource.phone);
+    clip.cancel();
+  });
+
+  test('a clip kept only in Google Photos says so', () async {
+    pickResult = {
+      'uri': 'content://media/picker/0/com.google.android.apps.photos.cloudpicker/media/a1',
+      'name': 'clip.mp4',
+      'size': 200,
+    };
+    final clip = await const AndroidClipPicker().pick();
+
+    expect(clip!.source, PickedClipSource.googlePhotos);
+    clip.cancel();
+  });
+
+  group('pickedClipSourceFromUri', () {
+    for (final (uri, source) in [
+      (
+        'content://media/picker/0/com.android.providers.media.photopicker/media/26',
+        PickedClipSource.phone
+      ),
+      (
+        'content://media/picker_get_content/0/com.android.providers.media.photopicker/media/26',
+        PickedClipSource.phone
+      ),
+      (
+        'content://media/picker/0/com.google.android.apps.photos.cloudpicker/media/a1',
+        PickedClipSource.googlePhotos
+      ),
+      (
+        'content://media/picker_get_content/10/com.google.android.apps.photos.cloudpicker/media/a1',
+        PickedClipSource.googlePhotos
+      ),
+      (
+        'content://media/picker/0/10@com.google.android.apps.photos.cloudpicker/media/a1',
+        PickedClipSource.googlePhotos
+      ),
+      (
+        'content://media/picker/0/com.example.cloud.media/media/7',
+        PickedClipSource.online
+      ),
+      // Another picker or a format this code does not know: no claim.
+      (
+        'content://com.android.providers.media.documents/document/video%3A12',
+        PickedClipSource.phone
+      ),
+      (
+        'content://com.google.android.apps.photos.contentprovider/0/1/x',
+        PickedClipSource.phone
+      ),
+      ('content://media/external/video/media/12', PickedClipSource.phone),
+      ('content://media/picker/0', PickedClipSource.phone),
+      ('content://x/1', PickedClipSource.phone),
+      ('', PickedClipSource.phone),
+      ('not a :// uri', PickedClipSource.phone),
+    ]) {
+      test(uri.isEmpty ? '(empty)' : uri, () {
+        expect(pickedClipSourceFromUri(uri), source);
+      });
+    }
+  });
+
   test('progress stays unknown when the phone does not know the size',
       () async {
     pickResult = {'uri': 'content://x/1', 'name': 'clip.mp4'};
@@ -167,6 +233,7 @@ void main() {
     final clip = PendingPickedClip.ready(video);
 
     expect(clip.progress.value, 1);
+    expect(clip.source, PickedClipSource.phone);
     expect(await clip.ready, same(video));
   });
 }

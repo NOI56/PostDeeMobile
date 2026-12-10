@@ -1,5 +1,37 @@
 # PostDee Mobile
 
+## A clip kept only in Google Photos says it is downloading (2026-12-10)
+
+Branch `claude/google-photos-clip-download`. The owner found that picking a
+clip that is not on the phone (kept only online in Google Photos) takes a
+long time, because the phone downloads the whole clip before PostDee can use
+it, while the clip step only said "Preparing clip...". The owner asked for a
+mark showing the clip comes from Google Photos and a "downloading from Google
+Photos 45%" message.
+
+- The Android clip picker reads where the clip lives from the link the system
+  photo picker returns (`content://media/picker/<user>/<provider>/media/<id>`,
+  or `picker_get_content`): the photo picker's own provider is the phone,
+  a Google Photos provider is Google Photos, any other provider is "online"
+  (`pickedClipSourceFromUri`, `PendingPickedClip.source`). Any other link
+  counts as the phone, so the app never claims a download it cannot see.
+- While such a clip copies in, the preparing card shows a white mark at its
+  bottom with a cloud and the words "Google Photos" (or "Online clip"), and
+  "Downloading the clip from Google Photos..." under the ring; the action
+  bar says "Downloading the clip from Google Photos 45%" and follows the
+  percentage. Clips on the phone look as before. The mark is text, not the
+  Google Photos logo: Google's guidelines ask other apps to name Google
+  Photos in text in their UI. Japanese, Spanish and Portuguese use Google's
+  own name for it (Google フォト, Google Fotos); copy in
+  `postdee_copy_cloud_clip.dart`, all seven languages.
+- The preparing card moved out of `uploader_screen.dart` into
+  `uploader_preparing_clip.dart` (ceiling lowered to 12000 lines).
+- Not changed: the clip editor's "add clip" still waits without this message,
+  and iPhone and the website pick clips as before.
+
+Tests: `android_clip_picker_test.dart`, `uploader_cloud_clip_test.dart`. Not
+device-checked with a real Google Photos clip; no APK built.
+
 ## Outside review, round 2: pay-later warning, read notifications, stats account choice (2026-12-10)
 
 Branch `claude/rc2021-review-round2`. An outside review listed four real-use

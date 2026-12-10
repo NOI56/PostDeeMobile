@@ -83,6 +83,19 @@ extension _UploaderActionBar on _UploaderScreenState {
               !_isGeneratingCaption &&
               (_currentStep != 3 || canConfirm)),
     );
+    final statusStyle = Theme.of(context)
+        .textTheme
+        .bodySmall
+        ?.copyWith(color: AppTheme.textSecondary);
+    // A clip kept only online says it is downloading, with its percentage.
+    final preparingClip = _preparingClip;
+    final onlineClip = reviewController == null &&
+            !_formBusy &&
+            _currentStep == 0 &&
+            preparingClip != null &&
+            preparingClip.source != PickedClipSource.phone
+        ? preparingClip
+        : null;
     return DecoratedBox(
       key: const ValueKey('uploader-sticky-action-bar'),
       decoration: BoxDecoration(
@@ -103,7 +116,10 @@ extension _UploaderActionBar on _UploaderScreenState {
             key: const ValueKey('uploader-sticky-summary'),
             children: [
               Expanded(
-                child: UploaderText(
+                child: onlineClip != null
+                    ? UploaderPreparingClipStatus(
+                        clip: onlineClip, style: statusStyle)
+                    : UploaderText(
                     reviewController != null
                         ? uploaderText(context,
                             'ครั้งนี้ใช้ ${reviewController.freshUnits} เครดิตโพสต์',
@@ -132,10 +148,7 @@ extension _UploaderActionBar on _UploaderScreenState {
                                         : _captionLimitError != null
                                             ? 'แก้แคปชั่นก่อนส่ง'
                                             : 'ตรวจปลายทางก่อนส่ง'),
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodySmall
-                        ?.copyWith(color: AppTheme.textSecondary)),
+                    style: statusStyle),
               ),
             ],
           ),

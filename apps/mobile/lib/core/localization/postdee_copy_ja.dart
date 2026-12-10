@@ -4,6 +4,7 @@
 // {placeholder} exactly as in the English key.
 import 'postdee_copy_business_credits.dart';
 import 'postdee_copy_catalog_gaps.dart';
+import 'postdee_copy_cloud_clip.dart';
 import 'postdee_copy_draft_account_set.dart';
 import 'postdee_copy_extra_set_lowering.dart';
 import 'postdee_copy_free_welcome.dart';
@@ -19,6 +20,7 @@ import 'postdee_copy_youtube_channel.dart';
 const japaneseUiTranslations = <String, String>{
   ...catalogGapJapaneseTranslations,
   ...youTubeChannelJapaneseUiTranslations,
+  ...cloudClipJapaneseUiTranslations,
   ...postStatsJapaneseTranslations,
   ...draftAccountSetJapaneseTranslations,
   ...threadsJapaneseUiTranslations,

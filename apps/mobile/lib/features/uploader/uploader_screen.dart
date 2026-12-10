@@ -117,6 +117,7 @@ import 'uploader_localizations.dart';
 import 'uploader_plan_locked_channels.dart';
 import 'uploader_step_order.dart';
 import 'android_clip_picker.dart';
+import 'uploader_preparing_clip.dart';
 import 'video_picker_service.dart';
 import 'threads_settings_panel.dart';
 import 'video_duration_guide.dart';
@@ -9703,7 +9704,8 @@ class _VideoPreviewCard extends StatelessWidget {
         child: SizedBox(
           width: 174,
           height: 260,
-          child: _buildPreparing(context, preparing),
+          child: UploaderPreparingClipCard(
+              clip: preparing, imagePath: preparingImagePath),
         ),
       );
     }
@@ -9729,103 +9731,6 @@ class _VideoPreviewCard extends StatelessWidget {
                   : onPickVideo,
           child: hasVideo ? _buildSelected(context) : _buildEmpty(context),
         )),
-      ),
-    );
-  }
-
-  Widget _buildPreparing(BuildContext context, PendingPickedClip clip) {
-    final imagePath = preparingImagePath;
-    final hasImage = imagePath != null && File(imagePath).existsSync();
-    return Container(
-      key: const ValueKey('uploader-clip-preparing'),
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF1F3A2C), Color(0xFF0E9F6E)],
-        ),
-      ),
-      child: Stack(
-        children: [
-          if (hasImage)
-            Positioned.fill(
-              child: Image.file(
-                File(imagePath),
-                key: const ValueKey('uploader-clip-preparing-image'),
-                fit: BoxFit.cover,
-              ),
-            ),
-          Positioned.fill(
-            child: ColoredBox(color: Colors.black.withValues(alpha: 0.45)),
-          ),
-          Center(
-            child: ValueListenableBuilder<double?>(
-              valueListenable: clip.progress,
-              builder: (context, progress, _) {
-                final percent =
-                    progress == null ? null : (progress * 100).floor();
-                return Semantics(
-                  label: uploaderText(
-                    context,
-                    percent == null
-                        ? 'กำลังเตรียมคลิป'
-                        : 'กำลังเตรียมคลิป $percent%',
-                    percent == null
-                        ? 'Preparing clip'
-                        : 'Preparing clip $percent%',
-                  ),
-                  child: SizedBox(
-                    width: 64,
-                    height: 64,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        Positioned.fill(
-                          child: CircularProgressIndicator(
-                            value: progress,
-                            strokeWidth: 4,
-                            color: Colors.white,
-                            backgroundColor:
-                                Colors.white.withValues(alpha: 0.25),
-                          ),
-                        ),
-                        if (percent != null)
-                          ExcludeSemantics(
-                            child: PostDeeBalancedWrap(child: Text(
-                              '$percent%',
-                              style: const TextStyle(
-                                fontSize: AppTheme.fontMicro,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
-                              ),
-                            )),
-                          ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          Positioned(
-            top: AppTheme.spaceSm,
-            left: AppTheme.spaceSm,
-            right: AppTheme.spaceSm,
-            child: Text(
-              clip.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: AppTheme.fontMicro,
-                fontWeight: FontWeight.w700,
-                color: Colors.white.withValues(alpha: 0.9),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

@@ -104,6 +104,25 @@ export type RealClipCaptionWritingStyle = {
   examples: string[];
 };
 
+/**
+ * One part of a clip the seller splits into several posts, as a time range of
+ * the original clip the AI sees whole (2026-12-10). `id` is `p` plus 1-2 digits.
+ */
+export type RealClipCaptionPart = {
+  id: string;
+  startSeconds: number;
+  endSeconds: number;
+};
+
+export const minRealClipCaptionParts = 2;
+export const maxRealClipCaptionParts = 30;
+// Six hours: far past any clip the app can split, but keeps the numbers sane.
+export const maxRealClipCaptionClipSeconds = 6 * 60 * 60;
+const realClipCaptionPartIdPattern = /^p[0-9]{1,2}$/;
+// The app adds the part number and this line before each part's caption; the
+// AI is asked for at most 60 characters and anything longer is dropped.
+export const maxRealClipPartOpeningCharacters = 80;
+
 export type RealClipCaptionRequest = {
   // Clip media key: the extracted M4A when mediaKind is 'audio', else the video.
   videoS3Key: string;
@@ -117,7 +136,17 @@ export type RealClipCaptionRequest = {
   writingStyle?: RealClipCaptionWritingStyle;
   /** Omitted means Standard, so older apps keep their price and behavior. */
   captionTier?: RealClipCaptionTier;
+  /**
+   * Parts of a split clip set. The AI then also writes one opening line per
+   * part (`partOpenings`); the price is unchanged. Omitted keeps the legacy flow.
+   */
+  parts?: RealClipCaptionPart[];
   selectedFrameKeys: string[];
+  /**
+   * Second in the clip each selected frame was taken at, aligned with
+   * `selectedFrameKeys`. Kept only together with `parts`.
+   */
+  selectedFrameSeconds?: number[];
   deleteAfterUse: boolean;
 };
 
@@ -152,6 +181,12 @@ export type RealClipCaptionResult = {
    * local fallback template. Older apps ignore it.
    */
   youtubeTitle?: string;
+  /**
+   * One opening sentence per requested part id, written only from what is
+   * heard or seen in that part. Present only when the request had `parts`;
+   * ids without a valid, grounded opening are left out, so it may be `{}`.
+   */
+  partOpenings?: Record<string, string>;
   affiliateLinkPlaceholder: string;
   context: RealClipCaptionContext;
   source: {
@@ -191,6 +226,29 @@ export const readRealClipPlatformCaptions = (value: unknown, platforms: readonly
     captions[platform] = { caption: normalizedCaption, hashtags: normalizedHashtags };
   }
   return captions;
+};
+
+const graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+const countGraphemes = (text: string) => {
+  let count = 0;
+  for (const _segment of graphemeSegmenter.segment(text)) count += 1;
+  return count;
+};
+
+// The route's last check on any provider's openings: requested ids only,
+// non-empty trimmed text within the length limit. Anything else is left out;
+// missing or invalid openings never fail or refund a caption.
+export const readRealClipPartOpenings = (value: unknown, parts: readonly RealClipCaptionPart[]): Record<string, string> => {
+  const openings: Record<string, string> = {};
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return openings;
+  const input = value as Record<string, unknown>;
+  for (const { id } of parts) {
+    const text = Object.hasOwn(input, id) ? input[id] : undefined;
+    if (typeof text !== 'string') continue;
+    const trimmed = text.trim();
+    if (trimmed && countGraphemes(trimmed) <= maxRealClipPartOpeningCharacters) openings[id] = trimmed;
+  }
+  return openings;
 };
 
 const readRequiredString = (value: unknown) => {
@@ -257,6 +315,53 @@ const validateWritingStyle = (value: unknown) => {
   return { ok: true as const, style: { tone, length, emoji, examples: normalizedExamples } };
 };
 
+const isClipSecond = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= maxRealClipCaptionClipSeconds;
+
+const validateParts = (value: unknown) => {
+  if (value === undefined) return { ok: true as const, parts: undefined };
+  const invalid = {
+    ok: false as const,
+    message: `parts must contain ${minRealClipCaptionParts} to ${maxRealClipCaptionParts} entries, each with a unique id ` +
+      `("p" and 1-2 digits) and 0 <= startSeconds < endSeconds <= ${maxRealClipCaptionClipSeconds}`
+  };
+  if (!Array.isArray(value) || value.length < minRealClipCaptionParts || value.length > maxRealClipCaptionParts) return invalid;
+  const parts: RealClipCaptionPart[] = [];
+  const ids = new Set<string>();
+  for (const entry of value) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return invalid;
+    const { id, startSeconds, endSeconds } = entry as Record<string, unknown>;
+    if (typeof id !== 'string' || !realClipCaptionPartIdPattern.test(id) || ids.has(id)) return invalid;
+    if (!isClipSecond(startSeconds) || !isClipSecond(endSeconds) || endSeconds <= startSeconds) return invalid;
+    ids.add(id);
+    parts.push({ id, startSeconds, endSeconds });
+  }
+  return { ok: true as const, parts };
+};
+
+// One second per raw `selectedFrameKeys` entry, then kept for the same
+// entries `normalizeStringList` keeps (first copy of each trimmed key).
+const validateFrameSeconds = (value: unknown, rawFrameKeys: unknown) => {
+  const keys = Array.isArray(rawFrameKeys) ? rawFrameKeys as unknown[] : [];
+  if (!Array.isArray(value) || value.length !== keys.length || !value.every(isClipSecond)) {
+    return {
+      ok: false as const,
+      code: 'AI_CAPTION_FRAME_INVALID',
+      message: `selectedFrameSeconds must hold one second (0 to ${maxRealClipCaptionClipSeconds}) for each selectedFrameKeys entry`
+    };
+  }
+  const seen = new Set<string>();
+  const seconds: number[] = [];
+  keys.forEach((key, index) => {
+    if (typeof key !== 'string') return;
+    const trimmed = key.trim();
+    if (!trimmed || seen.has(trimmed)) return;
+    seen.add(trimmed);
+    seconds.push(value[index] as number);
+  });
+  return { ok: true as const, seconds };
+};
+
 export const validateRealClipCaptionRequest = (body: unknown) => {
   const payload = body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
   const audioS3Key = readRequiredString(payload.audioS3Key);
@@ -306,6 +411,9 @@ export const validateRealClipCaptionRequest = (body: unknown) => {
     return { ok: false as const, message: `platforms must contain 1 to ${captionPlatforms.length} unique supported platforms` };
   }
 
+  const parts = validateParts(payload.parts);
+  if (!parts.ok) return parts;
+
   const selectedFrameKeys = normalizeStringList(payload.selectedFrameKeys);
   if (selectedFrameKeys.length > maxRealClipCaptionFrames) {
     return {
@@ -321,6 +429,12 @@ export const validateRealClipCaptionRequest = (body: unknown) => {
       message: 'selectedFrameKeys must reference JPEG, PNG or WebP images'
     };
   }
+  // Frame times only matter for part openings; a request without parts keeps
+  // ignoring the field, as servers did before it existed.
+  const frameSeconds = parts.parts && payload.selectedFrameSeconds !== undefined
+    ? validateFrameSeconds(payload.selectedFrameSeconds, payload.selectedFrameKeys)
+    : undefined;
+  if (frameSeconds && !frameSeconds.ok) return frameSeconds;
 
   const rawCaptionTier = payload.captionTier;
   if (rawCaptionTier !== undefined && !realClipCaptionTiers.includes(rawCaptionTier as RealClipCaptionTier)) {
@@ -343,7 +457,9 @@ export const validateRealClipCaptionRequest = (body: unknown) => {
       ...(appLanguage ? { appLanguage } : {}),
       ...(writingStyle.style ? { writingStyle: writingStyle.style } : {}),
       ...(captionTier !== undefined ? { captionTier } : {}),
+      ...(parts.parts ? { parts: parts.parts } : {}),
       selectedFrameKeys,
+      ...(frameSeconds?.ok ? { selectedFrameSeconds: frameSeconds.seconds } : {}),
       deleteAfterUse: readBoolean(payload.deleteAfterUse)
     }
   };
@@ -430,6 +546,8 @@ export const generateLocalRealClipCaption = ({
       [platform, { caption, hashtags: [] }])) as RealClipPlatformCaptions } : {}),
     seoKeywords: [],
     searchTitle: '',
+    // The template has no evidence for any part, so it writes no openings.
+    ...(request.parts ? { partOpenings: {} } : {}),
     affiliateLinkPlaceholder,
     context,
     source: {

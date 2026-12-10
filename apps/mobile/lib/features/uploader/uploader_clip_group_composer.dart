@@ -10,7 +10,14 @@ class _ClipCaptionComposer {
       required this.store,
       required this.groupStore,
       required this.session,
-      required VoidCallback onChanged}) {
+      required VoidCallback onChanged})
+      : _onChanged = onChanged {
+    for (final item in group.items) {
+      if (group.partOpeningFor(item) case final line?) {
+        openings[item.draftId] = TextEditingController(text: line)
+          ..addListener(onChanged);
+      }
+    }
     for (final item in group.items) {
       final draft = drafts[item.draftId];
       if (draft == null) continue;
@@ -39,6 +46,24 @@ class _ClipCaptionComposer {
   final custom = <String>{};
   final platformOverrides = <(String, SocialPlatform)>{};
   final reviewController = ClipGroupReviewController();
+  final VoidCallback _onChanged;
+
+  /// Each part's opening line field by draft id
+  /// (uploader_clip_part_openings.dart).
+  final openings = <String, TextEditingController>{};
+  TextEditingController opening(String draftId) => openings.putIfAbsent(
+      draftId, () => TextEditingController()..addListener(_onChanged));
+  Map<String, String> get openingTexts =>
+      {for (final entry in openings.entries) entry.key: entry.value.text};
+
+  /// The filled lines only, in a fixed order, so building an empty field
+  /// does not read as an edit (the set is not saved when the app leaves).
+  Map<String, String> get _openingSnapshot => {
+        for (final id in openings.keys.toList()..sort())
+          if (normalizeClipPartOpening(openings[id]!.text) case final text
+              when text.isNotEmpty)
+            id: text,
+      };
   bool legacyCaptions = false;
   bool savingReview = false;
   bool submittingReview = false;
@@ -72,6 +97,7 @@ class _ClipCaptionComposer {
         group.revision,
         reviewController.hasUnsavedChanges,
         partNumbers,
+        _openingSnapshot,
         [
           for (final (id, platform) in platformOverrides)
             [id, platform.apiValue]
@@ -86,7 +112,11 @@ class _ClipCaptionComposer {
       ]);
   void dispose() {
     reviewController.dispose();
-    for (final c in [...captions.values, ...platformCaptions.values]) {
+    for (final c in [
+      ...captions.values,
+      ...platformCaptions.values,
+      ...openings.values
+    ]) {
       c.dispose();
     }
   }
@@ -293,6 +323,8 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
           accountSet: c.sharedLocked ? c.group.accountSet : _accountSetForDraft,
           numberPartsInCaptions:
               c.sharedLocked ? c.group.numberPartsInCaptions : c.partNumbers,
+          partOpenings:
+              c.sharedLocked ? c.group.partOpenings : _composerPartOpenings(c),
           sharedCaption:
               c.sharedLocked ? c.group.sharedCaption : _captionController.text,
           captionContext: c.sharedLocked
@@ -842,6 +874,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
       throw const ClipGroupDraftException('เปิดชุดคลิปนี้ไม่ได้ กรุณาเปิดจากหน้าฉบับร่างอีกครั้ง');
     }
     c.group = group;
+    _dropMovedComposerOpenings(c);
     c.drafts
       ..clear()
       ..addEntries(drafts

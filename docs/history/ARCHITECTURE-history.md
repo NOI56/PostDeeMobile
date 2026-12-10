@@ -14,6 +14,10 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Part opening lines in clip-set captions (2026-12-10, local candidate)
+
+- After its number, each part of a split set gets one short opening line that the AI writes with the set's caption from what that part's time range holds (`parts`, `selectedFrameSeconds` and `partOpenings` on `POST /captions/generate-from-clip`, no extra credit). Saved per part with its time range (`ClipGroupDraft.partOpenings`, `clip_part_openings.dart`), editable on the caption step (`uploader_clip_part_openings.dart`), and added at request level by `ClipPartNumbering` like the number.
+
 ## Part numbers in clip-set captions (2026-12-10, local candidate)
 
 - New `features/uploader/clip_group_part_numbers.dart`: `clipGroupPartNumber`, `clipPartMarker`, `captionScriptLanguage` and `ClipPartNumbering`, which numbers a part's request (`_createPostWhileLocked` through `_sendingClipPartNumbers`) and its receipt lookup the same way, with one retry of the lookup without numbers on `IDEMPOTENCY_KEY_REUSED` for parts sent by earlier builds. `ClipGroupDraft.numberPartsInCaptions` stores the switch. Drafts and the shared caption are unchanged; see "Part numbers in clip-set captions" in `ARCHITECTURE.md`.

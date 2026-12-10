@@ -472,6 +472,10 @@ String _groupSnapshot(ClipGroupDraft group) => jsonEncode([
       group.captionContext?.toJson(),
       group.deliveryMode.name,
       group.numberPartsInCaptions,
+      {
+        for (final entry in group.partOpenings.entries)
+          entry.key: entry.value.toJson()
+      },
       (group.selectedPlatformApiValues.toList()..sort()),
       _date(group.createdAt),
       _date(group.updatedAt),

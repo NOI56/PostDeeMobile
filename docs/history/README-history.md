@@ -14,6 +14,10 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Part opening lines in clip-set captions (2026-12-10, local candidate)
+
+- After its number, each part of a split set now starts with one short line about that part, which the AI writes together with the set's caption at no extra credit; the seller can edit or clear each line on the caption step (owner decision 2026-12-10, option B). App and API; see `README.md`, "Mobile", `ARCHITECTURE.md` and `API.md`.
+
 ## Part numbers in clip-set captions (2026-12-10, local candidate)
 
 - Every part a channel gets from a split clip used to carry the same caption

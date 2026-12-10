@@ -4,6 +4,20 @@
 แผนการตั้งค่าสำหรับการทดสอบแบบปิดบน Google Play อยู่ที่
 `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`
 
+## สร้างแอปรุ่น 2022 จาก main `afa39529` (เปิดวัดผลโฆษณา TikTok) — 10 ธันวาคม 2026
+
+- **ที่มา:** เจ้าของตอบ "ทำให้ฉันหน่อย" กับขั้น "ทำแอปรุ่นถัดไป (สูงกว่า 2021) ที่ใส่รหัสแอปและ App Secret ลองบนมือถือจริงว่า TikTok ได้รับข้อมูล แล้วส่งขึ้น Play ซึ่งการส่งขึ้น Play ต้องรอคุณอนุมัติก่อน"; PR #614 ให้แอปส่ง App Secret ให้ชุดวัดผลของ TikTok (รวมเข้า main จากผลตรวจในเครื่องครบทุกขั้น เพราะ GitHub Actions ยังเริ่มงานไม่ได้)
+- **ค่าตั้งของรุ่นนี้:** เจ้าของบันทึก App Secret ลงใน `production.local.json` ของ root checkout เอง (สคริปต์อ่านจากคลิปบอร์ดหลังเจ้าของกด Enter ไม่แสดงค่า) พร้อม `TIKTOK_APP_ID` `7717622325583069236`
+- **แอปรุ่น 2022:**
+  - สร้างจาก main `afa39529` ใน worktree แยก `E:/PostDeeBuild/prod-2022` แบบ detached (`.tools` เป็น junction ไปยัง SDK ของ root checkout ถ้าจะลบให้ลบเป็นลิงก์) ด้วย `tool/postdee-production.ps1 -Command build-appbundle --build-number=2022`
+  - สิ่งที่ต่างจากรุ่น 2021 (`bf9d1167`): PR #603 (กดรีเฟรชแล้วการเชื่อมบัญชีที่ค้างเสร็จได้; ส่วน API อยู่บน Production แล้วตาม #608), #612 (คลิปที่อยู่แค่ใน Google Photos ขึ้นว่ากำลังดาวน์โหลด), #614 (ส่ง App Secret ให้ TikTok)
+  - versionCode 2022 / versionName 1.0.0, minSdk 24, targetSdk 36 เซ็นด้วย upload key SHA-1 `42:1E:22:8A…`; สิทธิ์ 12 ตัวเหมือนรุ่น 2021 ทุกตัว (รวม `AD_ID`)
+  - ตรวจใน `libapp.so`: มี TikTok App ID และ App Secret (ค้นแบบไบต์ ไม่แสดงค่า), ชี้ API `postdee-api.onrender.com` ไม่ใช่ Staging; `resources.txt` เก็บ `com_crashlytics_RequireBuildId` และ `default_web_client_id`; กฎ R8 มี `-dontoptimize` เฉพาะในคอมเมนต์; DEX 9,490,416 ไบต์ใน `classes.dex` ไฟล์เดียว
+  - SHA-256 `230b0d4fc38de4f32bbd6089dce38a827880419fc456092731cab1c7025f99f5` (181,994,963 ไบต์) เก็บพร้อม `mapping.txt`, symbols, `permissions.txt`, `SHA256SUMS.txt` และ `SOURCE.txt` ที่ `E:/PostDeeBuild/aab-prod-2022`; สำเนาสำหรับลากเข้า Play อยู่ที่ `output/play-store/postdee-2022.aab`
+  - ลบสำเนา `production.local.json`, `key.properties` และ upload keystore ใน worktree ที่ใช้ build ทันทีหลังเสร็จ
+- **ยังไม่ได้ทำ / ยังไม่พิสูจน์:** ยังไม่ได้อัปโหลดเข้า Google Play (ต้องถามเจ้าของก่อน); ชุดวัดผลของ TikTok ยังไม่เคยเริ่มทำงานบนมือถือ รุ่นนี้เป็นรุ่นแรกที่เปิด จึงควรลองบนมือถือจริงก่อนปล่อยให้ทุกคน
+- **ข้อควรรู้:** เลขรุ่นถัดไปต้องสูงกว่า 2022
+
 ## สร้างรหัสแอป TikTok (TikTok App ID) สำหรับวัดผลโฆษณา — 10 ธันวาคม 2026
 
 - **ที่มา:** หลังแอปขึ้นร้านแล้ว เจ้าของถามว่าตอนนี้ขาดแค่รหัสแอป TikTok ใช่ไหม ผมถาม "ให้ผมเปิดหน้า Events Manager ในบัญชีโฆษณา TikTok ของคุณ แล้วสร้างรหัสแอปสำหรับ PostDee เลยไหมครับ?" เจ้าของตอบ "สร้างเลย" ทำในเบราว์เซอร์ของแอปที่ล็อกอิน TikTok Ads Manager อยู่แล้ว (advertiser 7717532516674109447)

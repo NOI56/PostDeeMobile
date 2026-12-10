@@ -14,6 +14,11 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## TikTok App Secret for ad measurement (2026-12-10, local candidate)
+
+- TikTok's Android SDK 1.7.1 signs each event upload (`X-TT-Signature`, HMAC-SHA256 keyed by the `TTConfig` access token); `TikTokAdMeasurement.kt` passed `null`, so uploads carried an empty signature. It now passes the App Secret from Events Manager (`TIKTOK_APP_SECRET`, 16 to 128 letters, digits, `_` or `-`) through the `start` call of `com.postdee.postdee_mobile/ad_measurement`, and both the Dart side and the Kotlin side stay off without it.
+- `tool/postdee-production.ps1` refuses a `TIKTOK_APP_ID` without a well-formed `TIKTOK_APP_SECRET` (its message never repeats the value) and clears the secret when the ID is empty; store builds start at 2022 because 2021 is published.
+
 ## Release review fixes (2026-12-10, local candidate)
 
 - Scheduled publishing reads the plan with a 24-hour renewal grace for a paid period (or renewing extra set) still `ACTIVE` past its stored end (`workers/scheduledPublishPlan.ts`, `subscriptionStore.readStoredSubscription`, `extraAccountSetStore` grace, `readScheduledPublishLimit`); group cleanup and post stats keep the plain read.

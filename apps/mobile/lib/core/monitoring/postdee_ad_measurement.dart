@@ -12,20 +12,23 @@ typedef AdMeasurementInvoker = Future<Object?> Function(
 /// a purchase, through TikTok's App Events SDK
 /// (android/app/src/main/kotlin/.../TikTokAdMeasurement.kt).
 ///
-/// Off unless an Android store build sets the `TIKTOK_APP_ID` define; the
-/// website, iOS and Staging builds never run it. It starts only after a
-/// signed-in member passed the 18+ confirmation (age_confirmation_gate.dart),
-/// so someone who never signs in, or says they are under age, sends nothing.
+/// Off unless an Android store build sets the `TIKTOK_APP_ID` and
+/// `TIKTOK_APP_SECRET` defines; the website, iOS and Staging builds never run
+/// it. It starts only after a signed-in member passed the 18+ confirmation
+/// (age_confirmation_gate.dart), so someone who never signs in, or says they
+/// are under age, sends nothing.
 /// It never sends a name, email, phone number, account id or content; the
 /// privacy policy lists what the SDK itself adds. Failures never reach the
 /// member.
 class PostDeeAdMeasurement {
   PostDeeAdMeasurement({
     String tiktokAppId = AppConfig.tiktokAppId,
+    String tiktokAppSecret = AppConfig.tiktokAppSecret,
     bool isStagingBuild = AppConfig.isStagingBuild,
     bool? isSupportedPlatform,
     AdMeasurementInvoker? invoke,
   })  : _tiktokAppId = tiktokAppId.trim(),
+        _tiktokAppSecret = tiktokAppSecret.trim(),
         _isStagingBuild = isStagingBuild,
         _isSupportedPlatform = isSupportedPlatform ??
             (!kIsWeb && defaultTargetPlatform == TargetPlatform.android),
@@ -37,10 +40,12 @@ class PostDeeAdMeasurement {
       MethodChannel('com.postdee.postdee_mobile/ad_measurement');
 
   static final _tiktokAppIdPattern = RegExp(r'^\d{1,32}(,\d{1,32}){0,4}$');
+  static final _tiktokAppSecretPattern = RegExp(r'^[A-Za-z0-9_-]{16,128}$');
   static final _productIdPattern = RegExp(r'^[a-z0-9_.]{1,64}$');
   static final _currencyPattern = RegExp(r'^[A-Z]{3}$');
 
   final String _tiktokAppId;
+  final String _tiktokAppSecret;
   final bool _isStagingBuild;
   final bool _isSupportedPlatform;
   final AdMeasurementInvoker _invoke;
@@ -51,7 +56,8 @@ class PostDeeAdMeasurement {
   bool get isEnabled =>
       _isSupportedPlatform &&
       !_isStagingBuild &&
-      _tiktokAppIdPattern.hasMatch(_tiktokAppId);
+      _tiktokAppIdPattern.hasMatch(_tiktokAppId) &&
+      _tiktokAppSecretPattern.hasMatch(_tiktokAppSecret);
 
   /// A signed-in member passed the 18+ confirmation. Starts measurement once
   /// per app run; [newAccount] (the member just confirmed on the age screen)
@@ -88,7 +94,10 @@ class PostDeeAdMeasurement {
 
   Future<bool> _startOnce() async {
     try {
-      final started = await _invoke('start', {'tiktokAppId': _tiktokAppId});
+      final started = await _invoke('start', {
+        'tiktokAppId': _tiktokAppId,
+        'tiktokAppSecret': _tiktokAppSecret,
+      });
       _started = started == true;
     } catch (_) {
       _started = false;

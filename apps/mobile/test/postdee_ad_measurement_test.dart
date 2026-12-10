@@ -35,14 +35,19 @@ class _Channel {
       ];
 }
 
+// A made-up App Secret in the shape Events Manager issues.
+const _testSecret = 'TestSecret0123456789abcdefABCDEF';
+
 PostDeeAdMeasurement _measurement(
   _Channel channel, {
   String tiktokAppId = '7300000000000000001',
+  String tiktokAppSecret = _testSecret,
   bool isStagingBuild = false,
   bool isSupportedPlatform = true,
 }) =>
     PostDeeAdMeasurement(
       tiktokAppId: tiktokAppId,
+      tiktokAppSecret: tiktokAppSecret,
       isStagingBuild: isStagingBuild,
       isSupportedPlatform: isSupportedPlatform,
       invoke: channel.invoke,
@@ -72,6 +77,10 @@ void main() {
       ('without a TikTok App ID', (c) => _measurement(c, tiktokAppId: '')),
       ('with a malformed TikTok App ID',
           (c) => _measurement(c, tiktokAppId: 'abc-123')),
+      ('without the TikTok App Secret',
+          (c) => _measurement(c, tiktokAppSecret: '')),
+      ('with a malformed TikTok App Secret',
+          (c) => _measurement(c, tiktokAppSecret: 'short secret')),
       ('in Staging builds', (c) => _measurement(c, isStagingBuild: true)),
       ('off Android (iOS and the website)',
           (c) => _measurement(c, isSupportedPlatform: false)),
@@ -94,14 +103,19 @@ void main() {
   });
 
   group('PostDeeAdMeasurement after the 18+ confirmation', () {
-    test('starts once per run with the TikTok App ID and no account data',
+    test(
+        'starts once per run with the TikTok App ID and App Secret and no '
+        'account data',
         () async {
       final channel = _Channel();
       final measurement = _measurement(channel);
       await measurement.memberConfirmedAdult(newAccount: false);
       await measurement.memberConfirmedAdult(newAccount: false);
       expect(channel.methods, ['start']);
-      expect(channel.calls.single.$2, {'tiktokAppId': '7300000000000000001'});
+      expect(channel.calls.single.$2, {
+        'tiktokAppId': '7300000000000000001',
+        'tiktokAppSecret': _testSecret,
+      });
     });
 
     test('a member who just confirmed is recorded as a sign-up', () async {

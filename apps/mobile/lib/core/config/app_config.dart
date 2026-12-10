@@ -34,6 +34,11 @@ class AppConfig {
   /// builds ignore it (core/monitoring/postdee_ad_measurement.dart).
   static const tiktokAppId = String.fromEnvironment('TIKTOK_APP_ID');
 
+  /// App Secret that TikTok Events Manager shows once when the app is added.
+  /// TikTok's SDK signs every event upload with it, so measurement stays off
+  /// without it. It ships inside the app like the TikTok App ID.
+  static const tiktokAppSecret = String.fromEnvironment('TIKTOK_APP_SECRET');
+
   static const storeProMonthlyProductId = String.fromEnvironment(
     'STORE_PRO_MONTHLY_PRODUCT_ID',
     defaultValue: 'postdee_pro_monthly',

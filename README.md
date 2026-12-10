@@ -1074,7 +1074,7 @@ Current mobile pieces:
 - TikTok ad measurement for Android store builds (2026-12-10): TikTok's App
   Events SDK tells TikTok Ads Manager which of PostDee's TikTok ads led to an
   install, a sign-up or a purchase. It is off until `production.local.json`
-  sets `TIKTOK_APP_ID`, never runs in Staging, iOS or the website, and starts
+  sets `TIKTOK_APP_ID` with its `TIKTOK_APP_SECRET`, never runs in Staging, iOS or the website, and starts
   only after a signed-in member passes the age confirmation. The app shows no
   ads. See `ARCHITECTURE.md`, "System Overview".
 - Home dashboard with a compact current-plan row, an owner-local saved-draft or

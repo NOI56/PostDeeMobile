@@ -2442,8 +2442,18 @@ const japaneseUiTranslations = <String, String>{
       '元の動画を下書きとして保存中 · アップロードや投稿はされておらず、投稿クレジットも使用されていません',
   'Getting ready to cut...':
       'カットの準備中...',
-  'Landscape videos can be posted. Facebook and YouTube get black bars above and below automatically.':
-      '横向きの動画も投稿できます。FacebookとYouTubeでは上下に黒い帯が自動で追加されます。',
+  'This video is landscape':
+      'この動画は横向きです',
+  'Choose how it shows on vertical screens':
+      '縦長の画面での表示方法を選んでください',
+  'Whole picture':
+      '全体を表示',
+  'Black bars above and below':
+      '上下に黒い帯が入ります',
+  'Fill the screen':
+      '画面いっぱい',
+  'Left and right edges cut off':
+      '左右の端が切れます',
   'This video is not 9:16. Facebook gets black bars added automatically.':
       'この動画は9:16ではありません。Facebookでは黒い帯が自動で追加されます。',
   'Kept on this phone only · No post credits used':

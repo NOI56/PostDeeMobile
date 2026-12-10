@@ -646,6 +646,7 @@ class FilePublishDraftStore
     final mediaContentFingerprint = await publishMediaContentFingerprint(
       videoFile: videoTarget,
       watermarkEnabled: request.watermarkEnabled,
+      fillsScreen: request.pictureFit == PublishPictureFit.fill,
       coverImageFile: usesCover && cover != null
           ? _resolveRelative(next, cover['imageRelativePath']! as String)
           : null,
@@ -778,6 +779,10 @@ class FilePublishDraftStore
       // Optional and not media, like the account set.
       if (request.aiCaptionResult != null)
         'aiCaptionResult': request.aiCaptionResult!.toJson(),
+      // Optional: only "fill" is written, so a draft that keeps the whole
+      // picture looks as before. It changes the files, so the fingerprint
+      // above covers it.
+      if (request.pictureFit.draftValue case final fit?) 'pictureFit': fit,
     };
   }
 
@@ -1077,6 +1082,7 @@ class FilePublishDraftStore
         // A damaged answer reads as none instead of hiding the draft.
         aiCaptionResult:
             PublishDraftAiCaptionResult.fromJson(manifest['aiCaptionResult']),
+        pictureFit: PublishPictureFit.fromDraftValue(manifest['pictureFit']),
       );
     } on FormatException {
       return null;

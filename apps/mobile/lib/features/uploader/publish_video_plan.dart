@@ -602,6 +602,28 @@ class PublishVideoCanvas {
   final int y;
 }
 
+/// How a landscape clip is shown on the vertical (9:16) screens every
+/// destination plays Reels and Shorts on, as the seller chose on the clip
+/// step (owner request 2026-12-10). It changes nothing for a clip that is
+/// not landscape.
+enum PublishPictureFit {
+  /// The whole picture, with black above and below on a vertical screen.
+  /// The default, also for a seller who never opens the choice.
+  whole,
+
+  /// The middle of the picture fills a 9:16 frame; the left and right edges
+  /// are cut off.
+  fill;
+
+  /// The value a draft stores, or null for [whole], which drafts leave out.
+  String? get draftValue => this == fill ? name : null;
+
+  /// [fill] only for the stored `fill`; anything else (absent, unknown, or
+  /// from a later build) is [whole].
+  static PublishPictureFit fromDraftValue(Object? value) =>
+      value == fill.name ? fill : whole;
+}
+
 /// One encode. Every output is H.264 video at a constant [frameRate] with
 /// AAC audio when the source has audio, in an MP4 with faststart.
 class PublishVideoEncodeSpec {
@@ -618,15 +640,21 @@ class PublishVideoEncodeSpec {
     this.toneMapHdr = false,
     required this.maxFileBytes,
     this.maxVideoBitsPerSecond,
+    this.cropToFill = false,
   });
 
   final PublishVideoVariant variant;
 
-  /// The picture after scaling, never cropped. It is the whole output frame
-  /// unless [canvas] pads it with black.
+  /// The picture after scaling. It is the whole output frame unless
+  /// [canvas] pads it with black.
   final int width;
   final int height;
   final PublishVideoCanvas? canvas;
+
+  /// The middle of the source's picture is cut to this spec's shape before
+  /// it is scaled, so it fills [width] x [height] ([PublishPictureFit.fill]).
+  /// False keeps the whole picture, never cropped.
+  final bool cropToFill;
   final int frameRate;
   final int videoBitsPerSecond;
   final int audioBitsPerSecond;
@@ -674,6 +702,7 @@ class PublishVideoEncodeSpec {
         toneMapHdr: toneMapHdr ?? this.toneMapHdr,
         maxFileBytes: maxFileBytes,
         maxVideoBitsPerSecond: maxVideoBitsPerSecond,
+        cropToFill: cropToFill,
       );
 }
 
@@ -739,6 +768,7 @@ PublishVideoEncodeSpec? publishVideoSpecAtLowerFrameRate(
     toneMapHdr: spec.toneMapHdr,
     maxFileBytes: spec.maxFileBytes,
     maxVideoBitsPerSecond: spec.maxVideoBitsPerSecond,
+    cropToFill: spec.cropToFill,
   );
 }
 
@@ -795,6 +825,7 @@ PublishVideoEncodeSpec _encodeSpec({
 }) {
   final audio = source.hasAudio ? publishAudioBitsPerSecond : 0;
   return PublishVideoEncodeSpec(
+    cropToFill: source is _FilledPublishVideoSource,
     variant: variant,
     width: size.width,
     height: size.height,
@@ -983,6 +1014,32 @@ bool facebookReelsAcceptsVideo(PublishMediaMetadata media) {
       (media.videoCodec == 'h264' || media.videoCodec == 'hevc');
 }
 
+/// [source] as [PublishPictureFit.fill] renders it: the middle of its
+/// picture cut to 9:16 and scaled to the 1080x1920 portrait canvas, in
+/// square pixels. Every spec planned from it crops to fill
+/// ([PublishVideoEncodeSpec.cropToFill]), and it never passes through.
+class _FilledPublishVideoSource extends PublishVideoSource {
+  _FilledPublishVideoSource(PublishVideoSource source)
+      : super(
+          width: publishPortraitCanvasWidth,
+          height: publishPortraitCanvasHeight,
+          durationSeconds: source.durationSeconds,
+          sizeBytes: source.sizeBytes,
+          averageFrameRate: source.averageFrameRate,
+          realFrameRate: source.realFrameRate,
+          videoCodec: source.videoCodec,
+          videoBitRate: source.videoBitRate,
+          formatBitRate: source.formatBitRate,
+          hasAudio: source.hasAudio,
+          audioCodec: source.audioCodec,
+          audioBitRate: source.audioBitRate,
+          audioSampleRate: source.audioSampleRate,
+          audioChannels: source.audioChannels,
+          container: source.container,
+          colorTransfer: source.colorTransfer,
+        );
+}
+
 /// Which files to make for one post and which file each destination gets.
 class PublishVideoPlan {
   const PublishVideoPlan({
@@ -1042,16 +1099,25 @@ class PublishVideoPlan {
 /// is not 9:16, else main when main suits Facebook, else compact. YouTube
 /// gets portrait for a landscape clip, else main. Every other destination,
 /// TikTok included, gets main.
+///
+/// With [PublishPictureFit.fill] a landscape [source] is planned as the
+/// 1080x1920 picture its cut middle makes ([_FilledPublishVideoSource]):
+/// main is always prepared, never passed through, and every destination
+/// takes that one 9:16 file unless Instagram's limits need compact.
 PublishVideoPlan planPublishVideos({
   required PublishVideoSource source,
   required Set<SocialPlatform> platforms,
   required bool mainMustBePrepared,
+  PublishPictureFit fit = PublishPictureFit.whole,
   int uploadMaxBytes = publishUploadMaxBytes,
 }) {
+  final fills = fit == PublishPictureFit.fill && source.isLandscape;
+  if (fills) source = _FilledPublishVideoSource(source);
   final frameRate = targetFrameRate(
       averageFrameRate: source.averageFrameRate,
       realFrameRate: source.realFrameRate);
-  var main = mainMustBePrepared ||
+  var main = fills ||
+          mainMustBePrepared ||
           source.isHdr ||
           source.isAbove1080Class ||
           !source.hasSquarePixels
@@ -1068,6 +1134,7 @@ PublishVideoPlan planPublishVideos({
         videoBitrateLimit: instagramReelsMaxVideoBitsPerSecond);
   }
   final passThrough = main != null &&
+      !fills &&
       isPublishVideoPassthroughEligible(source, uploadMaxBytes: uploadMaxBytes);
   final mainMedia = main == null || passThrough
       ? _sourceMedia(source)

@@ -484,7 +484,9 @@ extension _UploaderPublishFiles on _UploaderScreenState {
   /// false: files made ahead are noted when a send uses them). Without
   /// [showStatus] the render lines go only to [report], so files made ahead
   /// leave the status line of the clip being sent alone. Nothing is
-  /// uploaded. The caller
+  /// uploaded. With [fit] fill a landscape source's main is the 9:16 file
+  /// cut from its middle ([PublishPictureFit.fill]), which every destination
+  /// takes and which is encoded with or without TikTok. The caller
   /// counts this source as one render in [budget]; once its files are
   /// planned, that count becomes the renders it really makes, each taking
   /// its slice of the bar.
@@ -506,6 +508,7 @@ extension _UploaderPublishFiles on _UploaderScreenState {
     Future<void> Function(TikTokPreparedVideoResult prepared)? afterTikTok,
     bool noteToneMapSkips = true,
     bool showStatus = true,
+    PublishPictureFit fit = PublishPictureFit.whole,
   }) async {
     void noteToneMapSkipped(bool skipped) {
       if (noteToneMapSkips) _noteHdrToneMapSkipped(skipped);
@@ -565,7 +568,8 @@ extension _UploaderPublishFiles on _UploaderScreenState {
         : planPublishVideos(
             source: videoSource,
             platforms: planned,
-            mainMustBePrepared: prepareTikTok);
+            mainMustBePrepared: prepareTikTok,
+            fit: fit);
     final files = _PublishFiles(
       mainFile: source,
       mainFileName: sourceName,
@@ -619,7 +623,12 @@ extension _UploaderPublishFiles on _UploaderScreenState {
     // Without TikTok, main is rewritten when it is the seller's original (a
     // stream copy as MP4) or when the plan prepares it anyway: an HDR or
     // above-1080p-class source, such as a 4K cut, is encoded at 1080p class.
+    // A landscape clip the seller chose to fill the screen with is always
+    // cut and encoded: that 9:16 main is every destination's file, with or
+    // without TikTok.
+    final fillsMain = !prepareTikTok && plan?.main?.cropToFill == true;
     final rewritesOriginal = !prepareTikTok &&
+        !fillsMain &&
         (sourceIsOriginal || plan?.main != null) &&
         (widget.prepareTikTokVideo != null ||
             Platform.isAndroid ||
@@ -628,7 +637,8 @@ extension _UploaderPublishFiles on _UploaderScreenState {
     // each file's render starts at 0%, so the line says it is a new file.
     var step = 0;
     int renderTotal() =>
-        (prepareTikTok || rewritesOriginal ? 1 : 0) + copiesToMake().length;
+        (prepareTikTok || rewritesOriginal || fillsMain ? 1 : 0) +
+        copiesToMake().length;
     ({int current, int total}) nextStep() =>
         (current: ++step, total: renderTotal());
     // The renders of this source counted in [budget] so far: the caller's
@@ -694,6 +704,35 @@ extension _UploaderPublishFiles on _UploaderScreenState {
         ..mainContentType = prepared.contentType;
       await afterTikTok?.call(prepared);
       ensureOwned();
+    } else if (fillsMain) {
+      ensureOwned();
+      final progress = renderProgress(mainProgress);
+      final TikTokPreparedVideoResult prepared;
+      try {
+        prepared = await prepare(TikTokVideoPreparationRequest(
+          inputFile: source,
+          fileName: sourceName,
+          isCancelled: isCancelled,
+          spec: plan!.main,
+          allowPassthrough: false,
+          onProgress: progress.onProgress,
+          onAttempt: progress.onAttempt,
+        ));
+      } finally {
+        progress.close();
+      }
+      temporaries.add(prepared);
+      noteToneMapSkipped(prepared.hdrToneMapSkipped);
+      ensureOwned();
+      files
+        ..mainFile = prepared.file
+        ..mainFileName = prepared.fileName
+        ..mainSizeBytes = prepared.sizeBytes
+        ..mainWidth = prepared.width
+        ..mainHeight = prepared.height
+        ..mainContentType = prepared.contentType
+        ..mainReencoded = true
+        ..mainMeasured = prepared.measuredMedia;
     } else if (rewritesOriginal) {
       // The original may be a MOV or keep its index at the end. Only the
       // phone engine can copy it; elsewhere it would return the original.

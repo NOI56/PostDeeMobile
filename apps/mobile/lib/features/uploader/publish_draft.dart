@@ -6,8 +6,10 @@ import 'platform_publish_settings.dart';
 import 'platform_publish_preflight.dart';
 import 'platform_schedule_plan.dart';
 import 'publish_draft_ai_caption.dart';
+import 'publish_video_plan.dart';
 
 export 'publish_draft_ai_caption.dart';
+export 'publish_video_plan.dart' show PublishPictureFit;
 
 const publishDraftManifestVersion = 3;
 const legacyPublishDraftManifestVersion = 2;
@@ -91,6 +93,7 @@ class PublishDraft {
     this.channelTrimPlan,
     this.accountSet,
     this.aiCaptionResult,
+    this.pictureFit = PublishPictureFit.whole,
   });
 
   final int version;
@@ -134,6 +137,12 @@ class PublishDraft {
   /// charge; null when it has none, including drafts saved before it was
   /// kept. Not media either.
   final PublishDraftAiCaptionResult? aiCaptionResult;
+
+  /// How a landscape clip fills a vertical screen. Drafts store only
+  /// [PublishPictureFit.fill], so older drafts and builds read
+  /// [PublishPictureFit.whole]. It changes the files, so [fill] enters the
+  /// fingerprint.
+  final PublishPictureFit pictureFit;
 }
 
 /// One uploaded video file of a [PublishDraftUploadedMedia] receipt.
@@ -305,6 +314,7 @@ class PublishDraftSaveRequest {
     this.channelTrimPlan,
     this.accountSet,
     this.aiCaptionResult,
+    this.pictureFit = PublishPictureFit.whole,
     this.isCancelled,
   });
 
@@ -357,4 +367,8 @@ class PublishDraftSaveRequest {
 
   /// The post's latest AI caption answer; null when it has none.
   final PublishDraftAiCaptionResult? aiCaptionResult;
+
+  /// How a landscape clip fills a vertical screen; see
+  /// [PublishDraft.pictureFit].
+  final PublishPictureFit pictureFit;
 }

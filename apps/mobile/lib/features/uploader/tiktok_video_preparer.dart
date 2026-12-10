@@ -628,8 +628,9 @@ Future<void> _deleteTemporaryDirectory(Directory directory) async {
 }
 
 /// The `-vf` filter chain [publishVideoEncodeArguments] renders [spec] with:
-/// constant frame rate, scale without cropping, optional tone-map and SDR
-/// tag, square pixels and black padding. A picture whose shape is not the
+/// constant frame rate, the middle cut to the spec's shape only when it
+/// fills ([PublishVideoEncodeSpec.cropToFill]), scale, optional tone-map and
+/// SDR tag, square pixels and black padding. A picture whose shape is not the
 /// spec's (a source read with the wrong shape) is fitted inside
 /// `spec.width` x `spec.height` on black, never stretched
 /// ([publishFitScaleFilter]). A Media3 render of [spec] is compared with a
@@ -640,6 +641,10 @@ String publishVideoEncodeFilter(PublishVideoEncodeSpec spec,
   final marksSdr = spec.toneMapHdr || sourceIsHdr;
   return [
     'fps=${spec.frameRate}',
+    if (spec.cropToFill) ...[
+      publishSquarePixelsFilter,
+      publishFillCropFilter(spec.width, spec.height),
+    ],
     publishFitScaleFilter(spec.width, spec.height),
     if (spec.toneMapHdr) publishHdrToneMapFilter,
     if (marksSdr) publishSdrColorFilter,
@@ -1011,6 +1016,8 @@ class FfmpegTikTokVideoPreparer {
             spec: spec,
             sourceDurationSeconds: probed.durationSeconds,
             sourceHasAudio: probed.hasAudio,
+            sourceWidth: source.width,
+            sourceHeight: source.height,
           ),
           publishMedia3Expectation(
             spec: spec,

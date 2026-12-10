@@ -1,5 +1,6 @@
 import 'media3_render_check.dart';
 import 'native_media_render.dart';
+import 'publish_picture_shape.dart';
 import 'publish_video_plan.dart';
 
 // How a per-channel publish file is asked of Android's Media3 engine: the
@@ -47,7 +48,10 @@ int _endMicroseconds(double durationSeconds) =>
 /// does, centred on the black [PublishVideoCanvas] when there is one, at the
 /// constant `spec.frameRate` and today's first-attempt video bitrate. The sound is
 /// encoded as AAC at the spec's bitrate, sample rate and channels, as
-/// FFmpeg does; a silent source stays silent.
+/// FFmpeg does; a silent source stays silent. A spec that fills
+/// ([PublishVideoEncodeSpec.cropToFill]) first cuts the middle of the
+/// [sourceWidth] x [sourceHeight] upright picture to its shape, as
+/// [publishFillCropFilter] does.
 MediaRenderRequest publishMedia3Request({
   required String id,
   required String inputPath,
@@ -55,6 +59,8 @@ MediaRenderRequest publishMedia3Request({
   required PublishVideoEncodeSpec spec,
   required double sourceDurationSeconds,
   required bool sourceHasAudio,
+  int? sourceWidth,
+  int? sourceHeight,
 }) =>
     MediaRenderRequest(
       id: id,
@@ -64,6 +70,9 @@ MediaRenderRequest publishMedia3Request({
           inputPath: inputPath,
           startMicroseconds: 0,
           endMicroseconds: _endMicroseconds(sourceDurationSeconds),
+          crop: spec.cropToFill
+              ? _fillCrop(spec, sourceWidth, sourceHeight)
+              : null,
         ),
       ],
       fit: MediaRenderFit.fitWhenShapeDiffers,
@@ -82,6 +91,23 @@ MediaRenderRequest publishMedia3Request({
             )
           : MediaRenderAudio.none,
     );
+
+MediaRenderCrop _fillCrop(
+    PublishVideoEncodeSpec spec, int? sourceWidth, int? sourceHeight) {
+  if (sourceWidth == null ||
+      sourceHeight == null ||
+      sourceWidth < 2 ||
+      sourceHeight < 2) {
+    throw ArgumentError('A filled render needs the upright source size');
+  }
+  final cut = publishFillCropFractions(
+      sourceWidth: sourceWidth,
+      sourceHeight: sourceHeight,
+      width: spec.width,
+      height: spec.height);
+  return MediaRenderCrop(
+      left: cut.left, top: cut.top, width: cut.width, height: cut.height);
+}
 
 /// What the Media3 render of [spec] must be: the output frame, the constant
 /// rate, the source's length, sound exactly when the source has it (with

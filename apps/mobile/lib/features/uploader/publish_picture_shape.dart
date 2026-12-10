@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 // The shape of a clip's picture as viewers (and Android's Media3 engine)
 // see it, and FFmpeg filters that keep that shape when a render resizes it.
 //
@@ -83,3 +85,31 @@ String publishFitPadFilter(int width, int height) =>
 /// see. A square-pixel picture keeps its size and passes through.
 const publishSquarePixelsFilter =
     "scale=w='iw*max(1,sar)':h='ih*max(1,1/sar)',setsar=1";
+
+/// FFmpeg's cut of the middle of a square-pixel picture to the shape of
+/// [width] x [height], for the seller's "fill the screen" choice: the full
+/// height of a wider picture, or the full width of a taller one, at even
+/// sides. FFmpeg's `crop` centres the cut by default. Put
+/// [publishSquarePixelsFilter] before it so a picture stored in non-square
+/// pixels is cut by the shape viewers see.
+String publishFillCropFilter(int width, int height) =>
+    "crop=w='min(iw,max(2,trunc(ih*$width/$height/2)*2))'"
+    ":h='min(ih,max(2,trunc(iw*$height/$width/2)*2))'";
+
+/// The same cut as [publishFillCropFilter] as fractions of a
+/// [sourceWidth] x [sourceHeight] upright picture in square pixels:
+/// `(left, top, width, height)`, centred.
+({double left, double top, double width, double height}) publishFillCropFractions({
+  required int sourceWidth,
+  required int sourceHeight,
+  required int width,
+  required int height,
+}) {
+  final shape = width / height;
+  if (sourceWidth / sourceHeight > shape) {
+    final part = math.min(1.0, sourceHeight * shape / sourceWidth);
+    return (left: (1 - part) / 2, top: 0.0, width: part, height: 1.0);
+  }
+  final part = math.min(1.0, sourceWidth / shape / sourceHeight);
+  return (left: 0.0, top: (1 - part) / 2, width: 1.0, height: part);
+}

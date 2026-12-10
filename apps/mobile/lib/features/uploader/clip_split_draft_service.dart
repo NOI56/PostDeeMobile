@@ -23,6 +23,7 @@ class ClipSplitDraftRequest {
     this.aiGuidance = '',
     this.captionLanguage = 'auto',
     this.watermarkEnabled = false,
+    this.pictureFit = PublishPictureFit.whole,
     this.platformSettings = const PlatformPublishSettings(),
     this.sourceMetadata,
     this.isCancelled,
@@ -40,6 +41,10 @@ class ClipSplitDraftRequest {
   final String aiGuidance;
   final String captionLanguage;
   final bool watermarkEnabled;
+
+  /// How the clip fills a vertical screen. Every part is cut from the same
+  /// picture, so each part's draft keeps the seller's choice.
+  final PublishPictureFit pictureFit;
   final PlatformPublishSettings platformSettings;
   final PublishMediaMetadata? sourceMetadata;
   final bool Function()? isCancelled;
@@ -256,6 +261,7 @@ class ClipSplitDraftService {
           captionLanguage: request.captionLanguage,
           aiGuidance: request.aiGuidance,
           watermarkEnabled: request.watermarkEnabled,
+          pictureFit: request.pictureFit,
           platformApiValues: part.platforms.map((p) => p.apiValue).toSet(),
           platformSettings: request.platformSettings.copyWith(
             tiktokMusicUsageConfirmed: false,
@@ -500,6 +506,7 @@ class ClipSplitDraftService {
       clipGroupId: clipGroupId,
       isClipGroupSource: isSource,
       accountSet: source.accountSet,
+      pictureFit: source.pictureFit,
     );
   }
 

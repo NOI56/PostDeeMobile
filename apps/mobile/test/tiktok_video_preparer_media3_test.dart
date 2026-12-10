@@ -6,6 +6,7 @@ import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/uploader/media3_render_check.dart';
 import 'package:postdee_mobile/features/uploader/native_media_render.dart';
 import 'package:postdee_mobile/features/uploader/publish_media3_render.dart';
+import 'package:postdee_mobile/features/uploader/publish_picture_shape.dart';
 import 'package:postdee_mobile/features/uploader/publish_video_plan.dart';
 import 'package:postdee_mobile/features/uploader/tiktok_video_preparer.dart';
 
@@ -85,7 +86,7 @@ void main() {
             '-map',
             '0:a?',
             '-vf',
-            'fps=30,scale=1080:1920',
+            'fps=30,${publishFitScaleFilter(1080, 1920)},${publishFitPadFilter(1080, 1920)}',
             '-c:v',
             'h264_mediacodec',
             '-flags:v',
@@ -137,7 +138,7 @@ void main() {
             '-map',
             '0:a:0?',
             '-vf',
-            'fps=60,scale=1080:1920',
+            'fps=60,${publishFitScaleFilter(1080, 1920)},${publishFitPadFilter(1080, 1920)}',
             '-c:v',
             'h264_videotoolbox',
             '-b:v',
@@ -195,7 +196,7 @@ void main() {
             '-map',
             '0:a:0?',
             '-vf',
-            'fps=30,scale=1080:608,setsar=1,pad=1080:1920:0:656:black',
+            'fps=30,${publishFitScaleFilter(1080, 608)},${publishFitPadFilter(1080, 608)},pad=1080:1920:0:656:black',
             '-c:v',
             'h264_mediacodec',
             '-flags:v',
@@ -258,8 +259,8 @@ void main() {
               '0:a?',
               '-vf',
               toneMapHdr
-                  ? 'fps=30,scale=1080:1920,$toneMap,$sdr'
-                  : 'fps=30,scale=1080:1920,$sdr',
+                  ? 'fps=30,${publishFitScaleFilter(1080, 1920)},$toneMap,$sdr,${publishFitPadFilter(1080, 1920)}'
+                  : 'fps=30,${publishFitScaleFilter(1080, 1920)},$sdr,${publishFitPadFilter(1080, 1920)}',
               '-c:v',
               'h264_mediacodec',
               '-flags:v',
@@ -475,7 +476,7 @@ void main() {
       expect(item.inputPath, input.path);
       expect((item.startMicroseconds, item.endMicroseconds), (0, 1000000));
       expect(item.crop, isNull);
-      expect(request.fit, MediaRenderFit.stretch);
+      expect(request.fit, MediaRenderFit.fitWhenShapeDiffers);
       expect((request.width, request.height), (720, 1280));
       expect((request.canvasWidth, request.canvasHeight), (null, null));
       expect(request.frameRate, 30);
@@ -497,7 +498,7 @@ void main() {
       expect(expectation.maxSizeBytes, publishUploadMaxBytes);
       final reference = expectation.references.single;
       expect(reference.sourcePath, input.path);
-      expect(reference.ffmpegVideoFilter, 'fps=30,scale=720:1280',
+      expect(reference.ffmpegVideoFilter, 'fps=30,${publishFitScaleFilter(720, 1280)},${publishFitPadFilter(720, 1280)}',
           reason: "today's exact -vf for this render");
       expect((reference.sourceSeconds, reference.outputSeconds), (.5, .5));
       expect(media3.timeouts.single, const Duration(seconds: 1));
@@ -615,7 +616,7 @@ void main() {
       expect(expectation.maxVideoBitsPerSecond, 25000000);
       expect(expectation.maxSizeBytes, instagramReelsMaxFileBytes);
       expect(expectation.references.single.ffmpegVideoFilter,
-          'fps=30,scale=1080:1920');
+          'fps=30,${publishFitScaleFilter(1080, 1920)},${publishFitPadFilter(1080, 1920)}');
       expect(result.variant, PublishVideoVariant.compact);
       expect(result.fileName, 'a_compact.mp4');
       expect(commands, isEmpty);
@@ -638,7 +639,7 @@ void main() {
           .call(TikTokVideoPreparationRequest(
               inputFile: input, fileName: 'wide.mov', spec: spec));
       final request = media3.requests.single;
-      expect(request.fit, MediaRenderFit.stretch);
+      expect(request.fit, MediaRenderFit.fitWhenShapeDiffers);
       expect((request.width, request.height), (1080, 608));
       expect((request.canvasWidth, request.canvasHeight), (1080, 1920));
       expect((request.outputWidth, request.outputHeight), (1080, 1920));
@@ -646,7 +647,7 @@ void main() {
       final expectation = media3.expectations.single;
       expect((expectation.width, expectation.height), (1080, 1920));
       expect(expectation.references.single.ffmpegVideoFilter,
-          'fps=30,scale=1080:608,setsar=1,pad=1080:1920:0:656:black');
+          'fps=30,${publishFitScaleFilter(1080, 608)},${publishFitPadFilter(1080, 608)},pad=1080:1920:0:656:black');
       expect(result.variant, PublishVideoVariant.portrait);
       expect(result.fileName, 'wide_portrait.mp4');
       expect(commands, isEmpty);
@@ -922,7 +923,7 @@ void main() {
             .call(TikTokVideoPreparationRequest(
                 inputFile: input, fileName: 'a.mp4'));
         expect(commands.single,
-            containsAllInOrder(['-vf', 'fps=30,scale=720:1280']));
+            containsAllInOrder(['-vf', 'fps=30,${publishFitScaleFilter(720, 1280)},${publishFitPadFilter(720, 1280)}']));
         await result.cleanupTemporaryFiles();
       });
     });
@@ -1117,7 +1118,7 @@ void main() {
             onAttempt: (attempt, total) => attempts.add('$attempt/$total')));
         expect(media3.requests.single.frameRate, 60);
         expect(commands.map((command) => command[command.indexOf('-vf') + 1]),
-            ['fps=60,scale=1080:1920', 'fps=30,scale=1080:1920']);
+            ['fps=60,${publishFitScaleFilter(1080, 1920)},${publishFitPadFilter(1080, 1920)}', 'fps=30,${publishFitScaleFilter(1080, 1920)},${publishFitPadFilter(1080, 1920)}']);
         expect(attempts, ['2/3', '3/3']);
         await result.cleanupTemporaryFiles();
       });

@@ -53,8 +53,10 @@ void main() {
     PublishDraftUploadedMedia? uploadedMedia,
     bool moveVideoFile = false,
     PlatformSchedulePlan? platformSchedulePlan,
+    PublishPictureFit pictureFit = PublishPictureFit.whole,
   }) {
     return PublishDraftSaveRequest(
+      pictureFit: pictureFit,
       moveVideoFile: moveVideoFile,
       platformSchedulePlan: platformSchedulePlan,
       id: id,
@@ -137,6 +139,51 @@ void main() {
       platformSettings: active,
     ));
     expect((await store.loadDraft('draft-1'))!.platformSettings, active);
+  });
+
+  test('keeps a fill-the-screen choice, which makes the clip another upload',
+      () async {
+    final video = await fixture('landscape.mp4', [1, 2, 3, 4]);
+    final store = storeFor('firebase-user-a');
+    final manifestFile =
+        File('${root.path}/store/firebase-user-a/draft-1/manifest.json');
+    Future<Map<String, dynamic>> manifest() async =>
+        jsonDecode(await manifestFile.readAsString()) as Map<String, dynamic>;
+
+    final whole = await store.saveDraft(request(video: video));
+    expect(whole.pictureFit, PublishPictureFit.whole);
+    expect((await manifest()).containsKey('pictureFit'), isFalse,
+        reason: 'a draft that keeps the whole picture is stored as before');
+    expect(whole.mediaContentFingerprint,
+        await publishMediaContentFingerprint(
+            videoFile: video, watermarkEnabled: true));
+    final receipt = PublishDraftUploadedMedia(
+        mediaContentFingerprint: whole.mediaContentFingerprint!,
+        videoS3Key: 'uploads/firebase-user-a/whole.mp4');
+    await store.saveDraft(request(video: video, uploadedMedia: receipt));
+
+    final fill = await store.saveDraft(request(
+        video: video,
+        pictureFit: PublishPictureFit.fill,
+        uploadedMedia: receipt));
+    expect(fill.pictureFit, PublishPictureFit.fill);
+    expect(fill.mediaContentFingerprint, isNot(whole.mediaContentFingerprint));
+    expect(
+        fill.mediaContentFingerprint,
+        await publishMediaContentFingerprint(
+            videoFile: video, watermarkEnabled: true, fillsScreen: true));
+    expect(fill.uploadedMedia, isNull,
+        reason: 'the letterboxed upload is not the filled clip');
+    expect((await store.loadDraft('draft-1'))!.pictureFit,
+        PublishPictureFit.fill);
+    final stored = await manifest();
+    expect(stored['pictureFit'], 'fill');
+
+    // A value from a later build reads as the whole picture.
+    stored['pictureFit'] = 'future-fit';
+    await manifestFile.writeAsString(jsonEncode(stored), flush: true);
+    expect((await store.loadDraft('draft-1'))!.pictureFit,
+        PublishPictureFit.whole);
   });
 
   test('retains chosen caption output language and defaults old drafts to auto',

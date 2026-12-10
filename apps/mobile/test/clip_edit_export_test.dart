@@ -9,6 +9,7 @@ import 'package:postdee_mobile/features/uploader/clip_segmenter.dart';
 import 'package:postdee_mobile/features/uploader/media3_render_check.dart';
 import 'package:postdee_mobile/features/uploader/native_media_render.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_preflight.dart';
+import 'package:postdee_mobile/features/uploader/publish_picture_shape.dart';
 import 'package:postdee_mobile/features/uploader/publish_video_plan.dart';
 import 'package:postdee_mobile/features/uploader/tiktok_video_preparer.dart';
 
@@ -100,14 +101,14 @@ void main() {
           'pad=1080:1920:(ow-iw)/2:(oh-ih)/2:black,setsar=1,format=yuv420p';
       expect(
           _graph(arguments),
-          '[0:v:0]setpts=PTS-STARTPTS,fps=30,'
+          '[0:v:0]setpts=PTS-STARTPTS,fps=30,$publishSquarePixelsFilter,'
           'crop=trunc(iw*0.562500/2)*2:trunc(ih*1.000000/2)*2'
           ':trunc(iw*0.218750):trunc(ih*0.000000),'
           '$fit[v0];'
           '[0:a:0]asetpts=PTS-STARTPTS,aresample=48000,'
           'aformat=sample_fmts=fltp:channel_layouts=stereo,'
           'apad,atrim=0:2.250000[a0];'
-          '[1:v:0]setpts=PTS-STARTPTS,fps=30,$fit[v1];'
+          '[1:v:0]setpts=PTS-STARTPTS,fps=30,$publishSquarePixelsFilter,$fit[v1];'
           'anullsrc=r=48000:cl=stereo,atrim=0:3.000000[a1];'
           '[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]');
       expect(arguments.sublist(arguments.indexOf('-filter_complex') + 2), [
@@ -883,11 +884,13 @@ void main() {
           ':trunc(iw*0.000000):trunc(ih*0.218750)';
 
       const goldenGraph =
-          '[0:v:0]setpts=PTS-STARTPTS,fps=30,$squareCrop,$squareFit[v0];'
+          '[0:v:0]setpts=PTS-STARTPTS,fps=30,$publishSquarePixelsFilter,'
+          '$squareCrop,$squareFit[v0];'
           '[0:a:0]asetpts=PTS-STARTPTS,aresample=48000,'
           'aformat=sample_fmts=fltp:channel_layouts=stereo,'
           'apad,atrim=0:10.000000[a0];'
-          '[1:v:0]setpts=PTS-STARTPTS,fps=30,$squareFit[v1];'
+          '[1:v:0]setpts=PTS-STARTPTS,fps=30,$publishSquarePixelsFilter,'
+          '$squareFit[v1];'
           'anullsrc=r=48000:cl=stereo,atrim=0:4.500000[a1];'
           '[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]';
 
@@ -1048,11 +1051,13 @@ void main() {
         expect(references[0].sourcePath, clipA.path);
         expect(references[0].sourceSeconds, 5);
         expect(references[0].outputSeconds, 5);
-        expect(references[0].ffmpegVideoFilter, '$squareCrop,$squareFit');
+        expect(references[0].ffmpegVideoFilter,
+            '$publishSquarePixelsFilter,$squareCrop,$squareFit');
         expect(references[1].sourcePath, clipB.path);
         expect(references[1].sourceSeconds, 3.75);
         expect(references[1].outputSeconds, 12.25);
-        expect(references[1].ffmpegVideoFilter, squareFit);
+        expect(references[1].ffmpegVideoFilter,
+            '$publishSquarePixelsFilter,$squareFit');
         await result.cleanupTemporaryFiles();
       });
 

@@ -18,6 +18,7 @@ import 'postdee_copy_payment_pending.dart';
 import 'postdee_copy_plan_cards.dart';
 import 'postdee_copy_plan_sales.dart';
 import 'postdee_copy_youtube_channel.dart';
+import 'postdee_copy_connect_other_account.dart';
 
 const portugueseUiTranslations = <String, String>{
   ...catalogGapPortugueseTranslations,
@@ -31,6 +32,7 @@ const portugueseUiTranslations = <String, String>{
   ...paymentPendingPortugueseUiTranslations,
   ...partNumbersPortugueseUiTranslations,
   ...youTubeChannelPortugueseUiTranslations,
+  ...connectOtherAccountPortugueseUiTranslations,
   ...cloudClipPortugueseUiTranslations,
   'Privacy Policy':
       'Política de privacidade',

@@ -17,10 +17,12 @@ import 'postdee_copy_post_stats.dart';
 import 'postdee_copy_support_media.dart';
 import 'postdee_copy_threads.dart';
 import 'postdee_copy_youtube_channel.dart';
+import 'postdee_copy_connect_other_account.dart';
 
 const japaneseUiTranslations = <String, String>{
   ...catalogGapJapaneseTranslations,
   ...youTubeChannelJapaneseUiTranslations,
+  ...connectOtherAccountJapaneseUiTranslations,
   ...cloudClipJapaneseUiTranslations,
   ...postStatsJapaneseTranslations,
   ...draftAccountSetJapaneseTranslations,

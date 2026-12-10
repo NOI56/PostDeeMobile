@@ -14,6 +14,10 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Simpler caption page for split clip sets (2026-12-11, local candidate)
+
+- Owner: the part-number switch and the per-part line fields made the caption page too long, and the AI's captions for the parts should simply not read alike; separate captions should replace the main caption as they used to. The switch and the fields are gone: parts always get their numbers and the AI's lines, which with separate captions are the first line of each part's own text. Turning on separate captions hides the main caption again (it showed whenever it had text since 2026-11-11). App only; see `README.md`, "Mobile", and `ARCHITECTURE.md`.
+
 ## Part opening lines in clip-set captions (2026-12-10, local candidate)
 
 - After its number, each part of a split set now starts with one short line about that part, which the AI writes together with the set's caption at no extra credit; the seller can edit or clear each line on the caption step (owner decision 2026-12-10, option B). App and API; see `README.md`, "Mobile", `ARCHITECTURE.md` and `API.md`.

@@ -57,7 +57,7 @@ void main() {
       expect(numbering.opening, 'บอสเริ่มป้องกันสูงขึ้น');
       expect(numbering.caption(SocialPlatform.facebookReels, 'เก้าหาง #เกม'),
           '(ตอน 2/2) บอสเริ่มป้องกันสูงขึ้น\nเก้าหาง #เกม');
-      // The caption card shows only the number; the line has its own field.
+      // The caption card shows only the number in front of the text.
       expect(numbering.prefixFor(SocialPlatform.facebookReels, 'เก้าหาง'),
           '(ตอน 2/2) ');
     });
@@ -125,6 +125,50 @@ void main() {
               platforms: const [SocialPlatform.facebookReels]);
       expect(settings.platformCaptions[SocialPlatform.facebookReels],
           '(ตอน 2/2) บอสเริ่มป้องกันสูงขึ้น\nเก้าหาง');
+    });
+
+    // Since 2026-12-11 a part's separate caption carries its line as its
+    // first line, where the seller may change it.
+    test('with separate captions the line is the first line of the text',
+        () {
+      final group = _group(openings: {'part-2': _line});
+      final numbering = ClipPartNumbering.forItem(group, _item(group, 'part-2'));
+      final opened =
+          numbering.withOpening(SocialPlatform.facebookReels, 'เก้าหาง');
+      expect(opened, 'บอสเริ่มป้องกันสูงขึ้น\nเก้าหาง');
+      expect(numbering.withOpening(SocialPlatform.facebookReels, opened),
+          opened);
+      expect(numbering.withoutOpening(SocialPlatform.facebookReels, opened),
+          'เก้าหาง');
+      expect(numbering.withoutOpening(SocialPlatform.facebookReels, 'เก้าหาง'),
+          'เก้าหาง');
+      // No line for a channel that gets the whole clip, an empty text, or a
+      // part without a line.
+      expect(numbering.withOpening(SocialPlatform.youtubeShorts, 'เก้าหาง'),
+          'เก้าหาง');
+      expect(numbering.withOpening(SocialPlatform.facebookReels, ''), '');
+      expect(
+          ClipPartNumbering.forItem(group, _item(group, 'part-1'))
+              .withOpening(SocialPlatform.facebookReels, 'เก้าหาง'),
+          'เก้าหาง');
+      // Past the channel's limit the text stays as it is.
+      final full = 'ก' * 480;
+      expect(numbering.withOpening(SocialPlatform.threads, full), full);
+    });
+
+    test('separate captions are sent with the number only', () {
+      final group = _group(openings: {'part-2': _line});
+      final settings = ClipPartNumbering.forItem(group, _item(group, 'part-2'))
+          .apply(
+              const PlatformPublishSettings(
+                  usePlatformCaptions: true,
+                  platformCaptions: {
+                    SocialPlatform.facebookReels: 'เปิดเรื่องเอง\nเก้าหาง',
+                  }),
+              caption: 'เก้าหาง',
+              platforms: const [SocialPlatform.facebookReels]);
+      expect(settings.platformCaptions[SocialPlatform.facebookReels],
+          '(ตอน 2/2) เปิดเรื่องเอง\nเก้าหาง');
     });
 
     test('numbers off means no line either', () {

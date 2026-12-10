@@ -20,7 +20,9 @@ import 'platform_publish_settings.dart';
 ///
 /// A part may also have an opening line (clip_part_openings.dart), which
 /// goes right after its number: "(ตอน 2/3) บอสเริ่มป้องกันสูงขึ้น" and then
-/// the shared caption on the next line.
+/// the shared caption on the next line. With separate captions the line is
+/// instead the first line of the part's own text ([withOpening]), which the
+/// seller sees and can change, so sending adds only the number.
 
 /// Where a part sits among the clips one channel gets from a set: [number]
 /// of [total], counted from 1 in source order.
@@ -192,7 +194,7 @@ class ClipPartNumbering {
 
   /// "(ตอน 1/3) " when [caption] would start with it on [platform], else
   /// null: the caption step shows it in front of the part's text. The
-  /// opening line has its own field there, so it is not part of this.
+  /// opening line is part of that text ([withOpening]), not of this.
   String? prefixFor(SocialPlatform platform, String caption) {
     final numbered = _numbersOnly.caption(platform, caption);
     return numbered == caption
@@ -223,6 +225,36 @@ class ClipPartNumbering {
     return _fits(platform, numbered) ? numbered : text;
   }
 
+  /// [text] with the part's opening line as its first line, as a split
+  /// set's separate caption for [platform] starts. Left as it is when the
+  /// channel gets no number, the part has no line, the text is empty or
+  /// already starts with the line, or the numbered result would pass the
+  /// channel's limit ([caption] then leaves the line out too).
+  String withOpening(SocialPlatform platform, String text) {
+    final part = parts[platform];
+    final line = opening;
+    final body = text.trimLeft();
+    if (part == null ||
+        line == null ||
+        body.trim().isEmpty ||
+        _numbered(body, part) ||
+        body.split('\n').first.trim() == line) {
+      return text;
+    }
+    final opened = '$line\n$body';
+    final marker = clipPartMarker(part, language: _language(body));
+    return _fits(platform, '$marker $opened') ? opened : text;
+  }
+
+  /// [text] without the opening line [withOpening] put on top of it, so the
+  /// caption the parts of a channel share can be read back from a part.
+  String withoutOpening(SocialPlatform platform, String text) {
+    final line = opening;
+    if (parts[platform] == null || line == null) return text;
+    final body = text.trimLeft();
+    return body.startsWith('$line\n') ? body.substring(line.length + 1) : text;
+  }
+
   /// [title] with YouTube's part number in front, read in the language of
   /// [description] (the YouTube caption) when there is one. Left as it is
   /// when the result would pass YouTube's 100-character limit.
@@ -237,11 +269,14 @@ class ClipPartNumbering {
 
   /// The settings a part is sent with: every channel's caption written out
   /// (numbered where it has a number) and the YouTube title numbered.
-  /// [caption] is the part's shared caption; [platforms] its channels.
+  /// [caption] is the part's shared caption; [platforms] its channels. A
+  /// part with separate captions gets only the number: its opening line is
+  /// already in its text, where the seller may have changed it.
   PlatformPublishSettings apply(PlatformPublishSettings settings,
       {required String caption, required Iterable<SocialPlatform> platforms}) {
     final targets = platforms.toSet();
     if (!targets.any(parts.containsKey)) return settings;
+    final numbering = settings.usePlatformCaptions ? _numbersOnly : this;
     final resolved = settings.resolvedForCaption(caption);
     final youtube = SocialPlatform.youtubeShorts;
     return resolved.copyWith(
@@ -249,7 +284,7 @@ class ClipPartNumbering {
       platformCaptions: {
         ...resolved.platformCaptions,
         for (final platform in targets)
-          platform: this.caption(
+          platform: numbering.caption(
               platform, resolved.effectiveCaption(platform, caption)),
       },
       youtubeTitle: targets.contains(youtube)

@@ -815,7 +815,13 @@ extension _UploaderCaptionControls on _UploaderScreenState {
           ),
           const SizedBox(height: AppTheme.spaceMd),
           PlatformCaptionFields(
-            captions: _platformSettings.platformCaptions,
+            // The main caption is hidden here, so a channel without its own
+            // text shows the main caption it would be sent with.
+            captions: {
+              for (final platform in captionPlatforms)
+                platform: _platformSettings.platformCaptions[platform] ??
+                    _captionController.text,
+            },
             visiblePlatforms: [_captionEditingPlatform],
             readOnly: _formBusy,
             onChanged: _editPlatformCaption,

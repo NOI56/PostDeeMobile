@@ -10,7 +10,6 @@ import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
-import 'package:postdee_mobile/features/shared/postdee_card.dart';
 import 'package:postdee_mobile/features/uploader/caption_quota_strip.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_review_screen.dart';
@@ -371,30 +370,19 @@ void main() {
           expect(tester.state(find.byType(UploaderScreen)), same(wizard));
           expect(_key('uploader-caption-limits'), findsNothing);
           final layout = await _captionLayout(tester);
+          // A set's caption page has no part-number switch or line fields
+          // (removed 2026-12-11), so it lays out like a single clip's.
+          expect(_key('clip-group-part-numbers-toggle'), findsNothing);
+          expect(_key('clip-group-part-openings'), findsNothing);
           if (normalLayout == null) {
             normalLayout = layout;
-            expect(_key('clip-group-part-numbers-toggle'), findsNothing);
           } else {
-            // A set adds its part-number switch and the parts' opening
-            // lines (2026-12-10) under "separate captions", which moves only
-            // the quota strip down.
-            final partNumbers = tester.getSize(find
-                        .ancestor(
-                            of: _key('clip-group-part-numbers-toggle'),
-                            matching: find.byType(PostDeeCard))
-                        .first)
-                    .height +
-                AppTheme.spaceMd +
-                tester.getSize(_key('clip-group-part-openings')).height;
             for (final control in layout.keys) {
               final actual = layout[control]!;
               final expected = normalLayout[control]!;
-              final shift = control == 'quota'
-                  ? partNumbers + AppTheme.spaceMd
-                  : 0.0;
               for (final edge in [
                 (actual.left, expected.left),
-                (actual.top, expected.top + shift),
+                (actual.top, expected.top),
                 (actual.width, expected.width),
                 (actual.height, expected.height),
               ]) {
@@ -525,8 +513,8 @@ void main() {
                 ? 'แคปชั่นตอนที่ ${part + 1}'
                 : 'Caption for part ${part + 1}');
       }
-      await revealVideoEnglishControl(tester, _key('uploader-caption-field'));
-      await tester.enterText(_key('uploader-caption-field'), '');
+      // Separate captions replace the main caption on screen (2026-12-11).
+      expect(_key('uploader-caption-field'), findsNothing);
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
       await revealVideoEnglishControl(
@@ -547,6 +535,10 @@ void main() {
       await _capture(tester, '${mode.name}-ai-settings');
       await _tap(tester, 'uploader-ai-settings-close');
       expect(_key('uploader-ai-settings-sheet'), findsNothing);
+      // The hidden main caption keeps its text for when separate captions
+      // are turned off again.
+      expect(_key('uploader-caption-field'), findsNothing);
+      await _tap(tester, 'uploader-platform-captions-toggle');
       await revealVideoEnglishControl(tester, _key('uploader-caption-field'));
       expect(
           tester
@@ -554,6 +546,7 @@ void main() {
               .controller!
               .text,
           customFull);
+      await _tap(tester, 'uploader-platform-captions-toggle');
       expect(tester.state(find.byType(UploaderScreen)), same(state));
       expect(fixture.store.savedRequests, hasLength(writes));
       // The set's channels step comes first in the order; the header

@@ -243,13 +243,16 @@ void main() {
         AuthSession.authenticated(userId: 'owner-a', idToken: 'token-a'));
   });
 
-  testWidgets('advanced keeps the nonempty shared caption and all four drafts',
-      (tester) async {
+  // Owner 2026-12-11: separate captions replace the main caption on screen,
+  // as before 2026-11-11. Its text is kept for when they are turned off.
+  testWidgets(
+      'advanced hides the nonempty shared caption but keeps it and all four '
+      'drafts', (tester) async {
     final fixture = _Fixture();
     await _start(tester, fixture);
     await tester.enterText(find.byKey(_main), 'แคปชั่นหลักเดิม');
     await _toggle(tester);
-    expect(find.byKey(_main), findsOneWidget);
+    expect(find.byKey(_main), findsNothing);
     for (final platform in _platforms) {
       await _show(tester, _field(platform));
       expect(await _text(tester, _field(platform)), 'แคปชั่นหลักเดิม');

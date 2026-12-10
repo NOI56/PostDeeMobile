@@ -14,6 +14,12 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Simpler caption page for split clip sets (2026-12-11, local candidate)
+
+- Owner request: remove the part-number switch and the opening-line fields from a split set's caption step, keep the AI's per-part lines so parts do not read alike, and hide the main caption while separate captions are on.
+- `_ClipCaptionComposer.partNumbers` is now always on unless a part may have been sent; the switch, the line card and `postdee_copy_part_numbers.dart` are removed. Lines stay in the composer's controllers and `ClipGroupDraft.partOpenings`; an AI undo puts the previous lines back (`openingsBeforeAi`).
+- With separate captions each numbered part's text is the channel's caption under its line (`ClipPartNumbering.withOpening`, `_composerOpenings`); a set read back strips it (`withoutOpening`) to find the channel caption and to tell the seller's own text apart. `ClipPartNumbering.apply` adds only the number for separate captions, so an edited line is not added twice. Sets sent with separate captions by build 12321 or earlier relied on the line being added at sending; only Staging builds had the lines.
+
 ## Landscape clips can fill the screen (2026-12-10, local candidate)
 
 - Owner request: when a clip is landscape, let the seller choose between the whole picture with black above and below (picture 1, the default for a seller who never chooses) and filling the vertical screen with the middle of the picture (picture 2, left and right edges cut), as TikTok's own editor offers.

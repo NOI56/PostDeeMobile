@@ -10,10 +10,7 @@ import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 import '../../core/localization/postdee_text.dart';
 import 'package:flutter/services.dart'
-    show
-        FilteringTextInputFormatter,
-        LengthLimitingTextInputFormatter,
-        PlatformException;
+    show LengthLimitingTextInputFormatter, PlatformException;
 
 import '../../core/auth/auth_session.dart';
 import '../../core/config/app_config.dart';
@@ -70,7 +67,6 @@ import 'clip_group_review_screen.dart';
 import 'clip_group_submission.dart';
 import 'clip_segmenter.dart';
 import 'clip_split_draft_service.dart';
-import 'clip_split_localizations.dart' show formatClipSplitTime;
 import 'fast_clip_segmenter.dart';
 import 'clip_split_plan.dart';
 import 'clip_split_progress.dart';
@@ -4857,6 +4853,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       }
       _platformCaptionsBeforeAi = null;
       _platformCaptionUndoPlatforms = const {};
+      _undoComposerPartOpenings();
       _clearCaptionLearningBaseline();
       _clearCaptionValidation();
       _clearDraftSavedFeedback();
@@ -4880,6 +4877,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _platformSettings =
           _platformSettings.copyWith(youtubeAiTitle: previous.youtubeAiTitle);
       _sharedCaptionBeforeAi = null;
+      _undoComposerPartOpenings();
       _clearCaptionLearningBaseline();
       _clearCaptionValidation();
       _clearDraftSavedFeedback();
@@ -9353,9 +9351,8 @@ class _UploaderScreenState extends State<UploaderScreen>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _buildCaptionActions(context),
-          if (!_platformSettings.usePlatformCaptions ||
-              _captionController.text.trim().isNotEmpty)
-          _UploaderStepEntrance(
+          // Separate captions replace the main one on screen (owner 2026-12-11).
+          if (!_platformSettings.usePlatformCaptions) _UploaderStepEntrance(
             key: const ValueKey('uploader-caption-reveal'),
             animate: _aiCaptionReady && _appIsResumed,
             replayToken: _captionRevealRevision,
@@ -9451,7 +9448,6 @@ class _UploaderScreenState extends State<UploaderScreen>
             ),
           _buildCaptionModeToggle(),
           const SizedBox(height: AppTheme.spaceMd),
-          ..._composerPartNumberToggle(context),
           if (_platformSettings.usePlatformCaptions) ...[
             if (_clipCaptionComposer != null)
               _buildComposerPlatformCaptions(context)

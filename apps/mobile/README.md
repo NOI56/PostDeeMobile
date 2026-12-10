@@ -1,5 +1,38 @@
 # PostDee Mobile
 
+## Part numbers in clip-set captions (2026-12-10)
+
+Branch `claude/split-part-caption-numbers`. The owner's screenshots showed a
+4-minute clip split for Facebook Reels (3 parts) and YouTube Shorts (2
+parts) with the same caption on every part, and asked whether the parts
+should differ even on the same app. Agreed option A: each part starts with
+its number, at no extra AI cost.
+
+- `features/uploader/clip_group_part_numbers.dart`: a part's number among the
+  parts its channel gets (the numbers the app's part labels already show),
+  the marker in the caption language ("(ตอน 1/3)", "(Part 1/3)", "(Phần
+  1/3)", "(パート1/3)", "(Parte 1/3)"; for Automatic captions the script
+  decides, and a bare "(1/3)" is used when it does not), and the settings a
+  part is sent with. It goes first because feeds cut captions short.
+- The number is added only to the request that sends a part and to its
+  receipt lookup; drafts and the shared caption are unchanged. A lookup the
+  server refuses as a changed request is asked once more without numbers,
+  for a part an earlier build sent. A number that would pass a channel's
+  limit (Threads 500, Instagram 2,200, YouTube title 100) is left out, and so
+  is one the seller already wrote in the first line.
+- Caption step: a `ใส่เลขตอนในแคปชั่น` switch (on by default, saved with the
+  set as `numberPartsInCaptions`), shown when some channel gets two or more
+  parts; per-channel part cards show the number in front of the text, and
+  the review rows show each part's text as it will be sent. New copy in all
+  seven interface languages (`postdee_copy_part_numbers.dart`).
+- **Tests.** `test/clip_group_part_numbers_test.dart` (numbering, words,
+  script detection, limits, YouTube title, settings, saved flag) and a "part
+  numbers" group in `test/uploader_clip_group_submission_test.dart` (sent
+  text, switch off, card prefixes, an earlier build's receipt). The existing
+  lost-response tests check that the lookup repeats the numbered request.
+- **Not done.** No phone check yet, and no real post: how each platform shows
+  the number is unverified.
+
 ## TikTok ad measurement needs the App Secret (2026-12-10)
 
 Branch `claude/tiktok-app-secret`. TikTok Events Manager made the TikTok App

@@ -14,6 +14,10 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Part numbers in clip-set captions (2026-12-10, local candidate)
+
+- New `features/uploader/clip_group_part_numbers.dart`: `clipGroupPartNumber`, `clipPartMarker`, `captionScriptLanguage` and `ClipPartNumbering`, which numbers a part's request (`_createPostWhileLocked` through `_sendingClipPartNumbers`) and its receipt lookup the same way, with one retry of the lookup without numbers on `IDEMPOTENCY_KEY_REUSED` for parts sent by earlier builds. `ClipGroupDraft.numberPartsInCaptions` stores the switch. Drafts and the shared caption are unchanged; see "Part numbers in clip-set captions" in `ARCHITECTURE.md`.
+
 ## TikTok App Secret for ad measurement (2026-12-10, local candidate)
 
 - TikTok's Android SDK 1.7.1 signs each event upload (`X-TT-Signature`, HMAC-SHA256 keyed by the `TTConfig` access token); `TikTokAdMeasurement.kt` passed `null`, so uploads carried an empty signature. It now passes the App Secret from Events Manager (`TIKTOK_APP_SECRET`, 16 to 128 letters, digits, `_` or `-`) through the `start` call of `com.postdee.postdee_mobile/ad_measurement`, and both the Dart side and the Kotlin side stay off without it.

@@ -29,6 +29,35 @@ what the seller ticked so it is ticked again next time.
 - Tests: `test/caption_ai_target_memory_test.dart`. Tests elsewhere use a
   store that remembers nothing (`test/flutter_test_config.dart`).
 
+## Notification permission is asked at the start, not while sending (2026-12-10)
+
+Branch `claude/notification-ask-at-start`. The owner saw Android's "allow
+notifications" prompt appear in the middle of sending a post and wants it at
+the start instead. Since 2026-11-12 the shell asked through the uploader's
+`onPostAccepted`, which fires when the server accepts a post, while the send
+screen is still running (for a clip set, while later parts still upload).
+
+- **Asked once at entry.** `PostDeeShell` asks the first time a signed-in
+  member reaches the main app on a phone, after sign-in, the age check and
+  onboarding (`_scheduleNotificationEntryAsk`; it waits until the onboarding
+  flag has loaded, because Home builds while it loads).
+  `NotificationEntryPromptStore` in `notification_entry_prompt.dart`
+  (notifications feature) keeps a per-phone
+  `postdee_notifications_asked_on_entry` flag so later launches do not ask
+  again; when storage fails it does not ask. Members updating from an older
+  build are asked once on their next launch; Android shows nothing if they
+  already allowed or blocked notifications. The website does not ask at
+  entry.
+- **Never while sending.** The shell no longer passes `onPostAccepted` to
+  the uploader. The support chat ask (2026-12-03) and the bell on Home stay
+  as the retries.
+- **Tests.** `test/postdee_shell_test.dart`: first entry asks once and a
+  second launch does not; a failed ask stays quiet; the sign-in screen does
+  not ask; onboarding finishes before the ask; the composer has no
+  `onPostAccepted`; a scheduled post does not ask.
+- **Not done.** Not yet checked on a phone; it reaches customers in the next
+  Play build.
+
 ## Create post: the channels step cannot be skipped (2026-12-10)
 
 Branch `claude/channels-step-gate`. The owner saw the header on the caption

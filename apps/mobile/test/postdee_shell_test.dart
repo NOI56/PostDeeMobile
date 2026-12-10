@@ -29,6 +29,7 @@ import 'package:postdee_mobile/features/shared/postdee_motion.dart';
 import 'package:postdee_mobile/features/shell/postdee_shell.dart';
 import 'package:postdee_mobile/features/notifications/push_messaging_gateway.dart';
 import 'package:postdee_mobile/features/notifications/firebase_push_messaging_gateway.dart';
+import 'package:postdee_mobile/features/notifications/notification_entry_prompt.dart';
 import 'package:postdee_mobile/features/notifications/notifications_screen.dart';
 import 'package:postdee_mobile/features/legal/legal_document_screen.dart';
 import 'package:postdee_mobile/features/templates/templates_screen.dart';
@@ -95,8 +96,13 @@ Widget _shellApp(
       home: shell,
     );
 
-PostDeeLanguageController _signInShell() {
-  SharedPreferences.setMockInitialValues({'postdee_onboarding_seen': true});
+/// Signs in a member who already saw onboarding and, unless [asked] is false,
+/// the one-time notification ask at entry.
+PostDeeLanguageController _signInShell({bool asked = true}) {
+  SharedPreferences.setMockInitialValues({
+    'postdee_onboarding_seen': true,
+    if (asked) NotificationEntryPromptStore.askedKey: true,
+  });
   final sessionStore = PostDeeAuthSessionStore.instance;
   final languageController = PostDeeLanguageController(
     initialLocale: const Locale('en'),
@@ -2198,9 +2204,81 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('startup does not request permission and the bell requests it',
+  testWidgets('the first entry asks for notifications once on this phone',
+      (tester) async {
+    final language = _signInShell(asked: false);
+    final first = _FakePushMessagingGateway();
+    await tester.pumpWidget(_shellApp(PostDeeShell(
+      key: const ValueKey('first-launch'),
+      languageController: language,
+      uploaderDraftStore: _ShellDraftStore(),
+      pushMessagingGateway: first,
+    )));
+    await tester.pumpAndSettle();
+    expect(first.initializeCalls, 1);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool(NotificationEntryPromptStore.askedKey), isTrue);
+
+    // The next launch on the same phone does not ask again.
+    final next = _FakePushMessagingGateway();
+    await tester.pumpWidget(_shellApp(PostDeeShell(
+      key: const ValueKey('next-launch'),
+      languageController: language,
+      uploaderDraftStore: _ShellDraftStore(),
+      pushMessagingGateway: next,
+    )));
+    await tester.pumpAndSettle();
+    expect(next.initializeCalls, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a failed entry ask stays quiet and keeps Home usable',
+      (tester) async {
+    final language = _signInShell(asked: false);
+    final initialization = Completer<void>();
+    final gateway = _FakePushMessagingGateway()
+      ..initialization = initialization.future;
+    await tester.pumpWidget(_shellApp(PostDeeShell(
+      languageController: language,
+      uploaderDraftStore: _ShellDraftStore(),
+      pushMessagingGateway: gateway,
+    )));
+    await tester.pump();
+    initialization.completeError(StateError('optional push failed'));
+    await tester.pumpAndSettle();
+    expect(gateway.initializeCalls, 1);
+    expect(_referenceNav(), findsOneWidget);
+    expect(find.text('Could not turn on notifications. Please try again.'),
+        findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the sign-in screen does not ask for notifications',
       (tester) async {
     SharedPreferences.setMockInitialValues({'postdee_onboarding_seen': true});
+    PostDeeAuthSessionStore.instance.clear();
+    final language =
+        PostDeeLanguageController(initialLocale: const Locale('en'));
+    addTearDown(language.dispose);
+    final gateway = _FakePushMessagingGateway();
+    await tester.pumpWidget(_shellApp(PostDeeShell(
+      languageController: language,
+      uploaderDraftStore: _ShellDraftStore(),
+      pushMessagingGateway: gateway,
+    )));
+    await tester.pumpAndSettle();
+    expect(_referenceNav(), findsNothing);
+    expect(gateway.initializeCalls, 0);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool(NotificationEntryPromptStore.askedKey), isNull);
+  });
+
+  testWidgets('a member already asked at entry is asked again only by the bell',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'postdee_onboarding_seen': true,
+      NotificationEntryPromptStore.askedKey: true,
+    });
     final sessionStore = PostDeeAuthSessionStore.instance;
     final languageController = PostDeeLanguageController(
       initialLocale: const Locale('en'),
@@ -4303,12 +4381,10 @@ void main() {
     }
   }
 
-  testWidgets('post acceptance requests notifications without blocking publishing',
+  testWidgets('sending a post never asks for notification permission',
       (tester) async {
     final language = _signInShell();
-    final initialization = Completer<void>();
-    final gateway = _FakePushMessagingGateway()
-      ..initialization = initialization.future;
+    final gateway = _FakePushMessagingGateway();
     await tester.pumpWidget(_shellApp(PostDeeShell(
       languageController: language,
       uploaderDraftStore: _ShellDraftStore(),
@@ -4317,55 +4393,19 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(_referenceNavButton('Create post'));
     await tester.pumpAndSettle();
-    expect(gateway.initializeCalls, 0);
+    // Owner 2026-12-10: the prompt comes at the start, not mid-upload.
     final uploader = tester.widget<UploaderScreen>(find.byType(UploaderScreen));
-    uploader.onPostAccepted!(const QueuedPostResult(
-      id: 'accepted', videoS3Key: 'uploads/accepted.mp4',
-      platforms: ['TIKTOK'], status: 'QUEUED',
-    ));
-    initialization.completeError(StateError('optional push failed'));
-    await tester.pumpAndSettle();
-    expect(gateway.initializeCalls, 1);
-    expect(find.byType(UploaderScreen), findsOneWidget);
+    expect(uploader.onPostAccepted, isNull);
+    expect(gateway.initializeCalls, 0);
     expect(tester.takeException(), isNull);
   });
 
-  for (final staleRoute in ['closed', 'owner changed']) {
-    testWidgets('stale $staleRoute composer cannot request notification permission',
-        (tester) async {
-      final language = _signInShell();
-      final gateway = _FakePushMessagingGateway();
-      await tester.pumpWidget(_shellApp(PostDeeShell(
-        languageController: language,
-        uploaderDraftStore: _ShellDraftStore(),
-        pushMessagingGateway: gateway,
-      )));
-      await tester.pumpAndSettle();
-      await tester.tap(_referenceNavButton('Create post'));
-      await tester.pumpAndSettle();
-      final uploader = tester.widget<UploaderScreen>(find.byType(UploaderScreen));
-      final accepted = uploader.onPostAccepted!;
-      if (staleRoute == 'closed') {
-        Navigator.of(tester.element(find.byType(UploaderScreen))).pop();
-      } else {
-        PostDeeAuthSessionStore.instance.signIn(
-          const AuthSession(userId: 'replacement-owner', idToken: 'new-token'),
-        );
-      }
-      await tester.pumpAndSettle();
-      accepted(const QueuedPostResult(
-        id: 'stale', videoS3Key: 'uploads/stale.mp4',
-        platforms: ['TIKTOK'], status: 'QUEUED',
-      ));
-      await tester.pumpAndSettle();
-      expect(gateway.initializeCalls, 0);
-      expect(tester.takeException(), isNull);
-    });
-  }
-
   testWidgets('opens and refreshes calendar after a scheduled post succeeds',
       (tester) async {
-    SharedPreferences.setMockInitialValues({'postdee_onboarding_seen': true});
+    SharedPreferences.setMockInitialValues({
+      'postdee_onboarding_seen': true,
+      NotificationEntryPromptStore.askedKey: true,
+    });
 
     final sessionStore = PostDeeAuthSessionStore.instance;
     final languageController = PostDeeLanguageController(
@@ -4531,8 +4571,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(createdPostRequest?.scheduledAt, isNotNull);
-    // The accepted schedule gives the background result prompt clear context.
-    expect(pushGateway.initializeCalls, 1);
+    // The permission prompt belongs to the start, never to sending.
+    expect(pushGateway.initializeCalls, 0);
     expect(preparationCalls, 1);
     expect(find.text('Post scheduled'), findsOneWidget);
     expect(find.text('ตั้งเวลาโพสต์แล้ว'), findsNothing);
@@ -4788,6 +4828,7 @@ void main() {
   testWidgets('shows first-run onboarding once, then goes to home',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
+    final pushGateway = _FakePushMessagingGateway();
 
     final sessionStore = PostDeeAuthSessionStore.instance;
     final languageController = PostDeeLanguageController(
@@ -4818,13 +4859,16 @@ void main() {
         supportedLocales: PostDeeLocalizations.supportedLocales,
         home: PostDeeShell(
             uploaderDraftStore: _ShellDraftStore(),
-            languageController: languageController),
+            languageController: languageController,
+            pushMessagingGateway: pushGateway),
       ),
     );
     await tester.pumpAndSettle();
 
     // First run: the three-step intro shows before the main shell.
     expect(find.text('Connect your channels once'), findsOneWidget);
+    expect(pushGateway.initializeCalls, 0,
+        reason: 'the notification ask waits until onboarding ends');
     expect(find.text('เชื่อมช่องทางครั้งเดียว'), findsNothing);
     expect(_referenceNav(), findsNothing);
 
@@ -4845,6 +4889,8 @@ void main() {
     expect(_referenceNav(), findsOneWidget);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool('postdee_onboarding_seen'), isTrue);
+    // Home asks for notification permission once, right at the start.
+    expect(pushGateway.initializeCalls, 1);
   });
 }
 

@@ -33,6 +33,7 @@ export const createCaptionRequestTrace = (base: {
   const requests: Omit<Extract<RealClipCaptionTraceEvent, { type: 'request' }>, 'type'>[] = [];
   const models: Omit<Extract<RealClipCaptionTraceEvent, { type: 'model' }>, 'type'>[] = [];
   const languages: Omit<Extract<RealClipCaptionTraceEvent, { type: 'language' }>, 'type'>[] = [];
+  const openingChecks: Omit<Extract<RealClipCaptionTraceEvent, { type: 'openings' }>, 'type'>[] = [];
   let outcome: CaptionTraceOutcome | undefined;
   let logged = false;
 
@@ -59,6 +60,7 @@ export const createCaptionRequestTrace = (base: {
       if (event.type === 'request') requests.push(fields as (typeof requests)[number]);
       else if (event.type === 'model') models.push(fields as (typeof models)[number]);
       else if (event.type === 'language') languages.push(fields as (typeof languages)[number]);
+      else if (event.type === 'openings') openingChecks.push(fields as (typeof openingChecks)[number]);
       else details.backup = fields;
     },
     setOutcome: (value: CaptionTraceOutcome, answer?: { answeredBy?: string; model?: string }) => {
@@ -77,7 +79,8 @@ export const createCaptionRequestTrace = (base: {
         ...details,
         requests,
         models,
-        ...(languages.length > 0 ? { languages } : {})
+        ...(languages.length > 0 ? { languages } : {}),
+        ...(openingChecks.length > 0 ? { openingChecks } : {})
       }));
     }
   };

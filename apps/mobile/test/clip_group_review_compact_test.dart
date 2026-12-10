@@ -300,13 +300,14 @@ void main() {
               of: _key('clip-group-part-preview-$id'),
               matching: find.text('พรีวิว')),
           findsOneWidget);
-      // Its caption and where it sits in the clip.
+      // Its caption as sent, with its part number (2026-12-10), and where it
+      // sits in the clip.
       expect(find.descendant(of: part, matching: find.text('แคปชั่น')),
           findsOneWidget);
       expect(
           find.descendant(
               of: _key('clip-group-part-caption-$id'),
-              matching: find.text('Caption')),
+              matching: find.text('(${index + 1}/3) Caption')),
           findsOneWidget);
       expect(tester.widget<Text>(_key('clip-group-part-range-$id')).data,
           '${formatClipSplitTime(index * 60)}–${formatClipSplitTime((index + 1) * 60)}');
@@ -389,12 +390,12 @@ void main() {
     expect(
         find.descendant(
             of: _key('clip-group-part-caption-part-0-FACEBOOK_REELS'),
-            matching: find.text('Facebook words')),
+            matching: find.text('(1/2) Facebook words')),
         findsOneWidget);
     expect(
         find.descendant(
             of: _key('clip-group-part-caption-part-1-INSTAGRAM_REELS'),
-            matching: find.text('Instagram words')),
+            matching: find.text('(2/2) Instagram words')),
         findsOneWidget);
     expect(tester.takeException(), isNull);
   });

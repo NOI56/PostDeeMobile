@@ -42,6 +42,10 @@ class _ClipCaptionComposer {
   bool legacyCaptions = false;
   bool savingReview = false;
   bool submittingReview = false;
+
+  /// The part-number switch (uploader_clip_part_numbers.dart), saved with
+  /// the set as [ClipGroupDraft.numberPartsInCaptions].
+  late bool partNumbers = group.numberPartsInCaptions;
   String? selectedDraftId;
   SocialPlatform? selectedPlatform;
   bool get owned => session.isCurrent && session.userId == group.ownerUserId;
@@ -67,6 +71,7 @@ class _ClipCaptionComposer {
         group.id,
         group.revision,
         reviewController.hasUnsavedChanges,
+        partNumbers,
         [
           for (final (id, platform) in platformOverrides)
             [id, platform.apiValue]
@@ -286,6 +291,8 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
       final proposed = c.group.copyWith(
           // Once a part may have been sent, the rest follow its set.
           accountSet: c.sharedLocked ? c.group.accountSet : _accountSetForDraft,
+          numberPartsInCaptions:
+              c.sharedLocked ? c.group.numberPartsInCaptions : c.partNumbers,
           sharedCaption:
               c.sharedLocked ? c.group.sharedCaption : _captionController.text,
           captionContext: c.sharedLocked
@@ -741,6 +748,12 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
                 : 'clip-group-platform-caption-${item.draftId}',
             visiblePlatforms: [platform],
             captions: {platform: _composerPlatformText(c, item, platform)},
+            prefixes: {
+              if (_composerPartNumbering(c, item).prefixFor(
+                      platform, _composerPlatformText(c, item, platform))
+                  case final prefix?)
+                platform: prefix,
+            },
             readOnly: _formBusy || c.sharedLocked || !c.editable(item),
             onChanged: (target, value) {
               if (!c.owned ||

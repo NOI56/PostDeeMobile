@@ -61,6 +61,7 @@ import 'clip_group_draft_store.dart';
 import 'clip_group_draft_edit.dart';
 import 'clip_group_draft_list.dart';
 import 'clip_group_localizations.dart';
+import 'clip_group_part_numbers.dart';
 import 'clip_group_review_screen.dart';
 import 'clip_group_submission.dart';
 import 'clip_segmenter.dart';
@@ -151,6 +152,7 @@ part 'uploader_platform_settings.dart';
 part 'uploader_autosave.dart';
 part 'uploader_open_draft.dart';
 part 'uploader_caption_draft.dart';
+part 'uploader_clip_part_numbers.dart';
 
 typedef UploaderSubscriptionLoader = Future<SubscriptionStatusResult>
     Function();
@@ -1160,6 +1162,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   bool _isOpeningClipGroup = false;
   int _clipGroupRouteGeneration = 0;
   Future<void> Function(QueuedPostResult)? _clipGroupAcceptedCheckpoint;
+  ClipPartNumbering _sendingClipPartNumbers = ClipPartNumbering.none;
 
   void _updateClipGroupState(VoidCallback update) {
     if (mounted) setState(update);
@@ -7141,8 +7144,11 @@ class _UploaderScreenState extends State<UploaderScreen>
     // uploaded. A passthrough result is the source and is never deleted.
     final generatedVideos = <TikTokPreparedVideoResult>[];
     double? preparedDurationSeconds;
-    var requestSettings = submittedDraft.platformSettings
-        .resolvedForCaption(submittedDraft.caption);
+    var requestSettings = _sendingClipPartNumbers.apply(
+        submittedDraft.platformSettings
+            .resolvedForCaption(submittedDraft.caption),
+        caption: submittedDraft.caption,
+        platforms: _selectedPlatforms);
     // Temporary files of a send with trimmed channels.
     final trimWork = _TrimSendWork();
     // The whole clip's prepared files while some are still to be uploaded:
@@ -9410,6 +9416,7 @@ class _UploaderScreenState extends State<UploaderScreen>
             ),
           _buildCaptionModeToggle(),
           const SizedBox(height: AppTheme.spaceMd),
+          ..._composerPartNumberToggle(context),
           if (_platformSettings.usePlatformCaptions) ...[
             if (_clipCaptionComposer != null)
               _buildComposerPlatformCaptions(context)

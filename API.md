@@ -5131,8 +5131,11 @@ original clip (audio or preview video, plus frames).
   `#`, `<` or `>`, no part number (a clean prefix such as `(ตอน 1/3)`,
   `ตอนที่ 2:`, `[Part 1]` or `1. ` is stripped; any other leading part number
   drops the opening), no emoji when `writingStyle.emoji` is `none`, and not
-  the same as an earlier part's opening. A part whose evidence notes are empty
-  gets no opening. Openings that break a rule are left out; they never fail,
+  the same as the opening of an earlier part whose range it does not overlap.
+  Parts that overlap belong to different channels of the set (for example
+  TikTok in three parts and Instagram in two), whose viewers never see both,
+  so they may share an opening; parts that only touch at a boundary do not
+  overlap. A part whose evidence notes are empty gets no opening. Openings that break a rule are left out; they never fail,
   refund or change a caption.
 - **How it is grounded:** the evidence stage also returns up to 3 short notes
   per part of what is heard or seen between that part's start and end (given
@@ -5144,8 +5147,11 @@ original clip (audio or preview video, plus frames).
 - **Price:** unchanged. A generation with `parts` costs the same 1 credit
   (Standard) or 2 (Smart) as one without them, however many parts it covers.
 - **Trace log:** a request with `parts` adds `parts` (how many were asked for)
-  and `partOpenings` (how many were answered) to the caption trace line;
-  opening text and notes are never logged.
+  and `partOpenings` (how many were answered) to the caption trace line, and
+  `openingChecks`, one entry per model whose draft reached the final check:
+  `written` (openings the audited draft held), `withoutNotes`, `rejected`
+  (a content rule) and `repeats` (left out as a repeat). Opening text and
+  notes are never logged.
 - **Compatibility:** older apps never send `parts`, so they never see
   `partOpenings` and their prompts are unchanged. Older servers ignore `parts`
   and `selectedFrameSeconds` and answer without `partOpenings`, so the app must

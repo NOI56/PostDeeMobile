@@ -10,7 +10,10 @@ import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 import '../../core/localization/postdee_text.dart';
 import 'package:flutter/services.dart'
-    show LengthLimitingTextInputFormatter, PlatformException;
+    show
+        FilteringTextInputFormatter,
+        LengthLimitingTextInputFormatter,
+        PlatformException;
 
 import '../../core/auth/auth_session.dart';
 import '../../core/config/app_config.dart';
@@ -62,10 +65,12 @@ import 'clip_group_draft_edit.dart';
 import 'clip_group_draft_list.dart';
 import 'clip_group_localizations.dart';
 import 'clip_group_part_numbers.dart';
+import 'clip_part_openings.dart';
 import 'clip_group_review_screen.dart';
 import 'clip_group_submission.dart';
 import 'clip_segmenter.dart';
 import 'clip_split_draft_service.dart';
+import 'clip_split_localizations.dart' show formatClipSplitTime;
 import 'fast_clip_segmenter.dart';
 import 'clip_split_plan.dart';
 import 'clip_split_progress.dart';
@@ -153,6 +158,7 @@ part 'uploader_autosave.dart';
 part 'uploader_open_draft.dart';
 part 'uploader_caption_draft.dart';
 part 'uploader_clip_part_numbers.dart';
+part 'uploader_clip_part_openings.dart';
 
 typedef UploaderSubscriptionLoader = Future<SubscriptionStatusResult>
     Function();
@@ -623,7 +629,7 @@ class _GeneratedCaptionResult {
     required this.sourcePath, required this.creditsUsed,
     required List<String> choices, required Map<SocialPlatform, String> captions,
     required List<String> seoKeywords, this.youtubeTitle, this.draftId,
-    this.draftFit, int? serial})
+    this.draftFit, int? serial, this.partOpenings = const {}})
       : choices = List.unmodifiable(choices), captions = Map.unmodifiable(captions),
         seoKeywords = List.unmodifiable(seoKeywords),
         serial = serial ?? ++_serials;
@@ -643,6 +649,9 @@ class _GeneratedCaptionResult {
   final List<String> choices;
   final Map<SocialPlatform, String> captions;
   final List<String> seoKeywords;
+  /// A split set's opening line per part, by draft id
+  /// (uploader_clip_part_openings.dart).
+  final Map<String, String> partOpenings;
 }
 
 bool _isRetryablePublishApiError(ApiException error) {
@@ -4737,6 +4746,9 @@ class _UploaderScreenState extends State<UploaderScreen>
                 stillCurrent: stillCurrent,
               );
               frameKeys[index] = upload.videoS3Key;
+              if (captionFrameSeconds[frame] case final seconds?) {
+                _captionFrameSecondsByKey[upload.videoS3Key] = seconds;
+              }
               break;
             } on _ObsoleteCaptionException {
               rethrow;
@@ -5025,6 +5037,9 @@ class _UploaderScreenState extends State<UploaderScreen>
         _platformSettings = _platformSettings.copyWith(
             youtubeAiTitle: result.youtubeTitle ?? '');
       }
+      if (advanced || selectedCaption != null) {
+        _applyComposerPartOpenings(result.partOpenings);
+      }
       _acceptedAiCaptionOwner = result.session.userId;
       _acceptedAiCaptionSource = result.sourcePath;
       final aiOwner = result.session.userId;
@@ -5302,6 +5317,8 @@ class _UploaderScreenState extends State<UploaderScreen>
       if (!mounted || !stillCurrent()) return;
       final appLanguage = postDeeLanguageCode(context);
       final requestContext = _captionInputContext();
+      final captionParts = _composerCaptionParts();
+      final frameSeconds = _captionFrameSecondsFor(selectedFrameKeys);
       // Checked in the same synchronous step as the send: a confirmed Cancel
       // either stopped the flow before this point or names a sent request.
       if (cancellation.isClosed) throw const _CaptionCancelledException();
@@ -5343,6 +5360,9 @@ class _UploaderScreenState extends State<UploaderScreen>
             clientTimeout: remaining(),
             cancelSignal: cancellation.closed,
             clientRequestId: cancellation.clientRequestId,
+            parts: captionParts?.parts ?? const [],
+            selectedFrameSeconds:
+                captionParts == null ? const [] : frameSeconds,
           ),
         ));
       } finally {
@@ -5411,7 +5431,9 @@ class _UploaderScreenState extends State<UploaderScreen>
             .where((keyword) => keyword.isNotEmpty)
             .toSet()
             .toList(),
-          youtubeTitle: caption.youtubeTitle);
+          youtubeTitle: caption.youtubeTitle,
+          partOpenings:
+              captionParts?.openingsFrom(caption.partOpenings) ?? const {});
       setState(() => _latestGeneratedCaption = generated);
       if (!textUnchanged()) {
         setState(() => _aiCaptionErrorMessage =

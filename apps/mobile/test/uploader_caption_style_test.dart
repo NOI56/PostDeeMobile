@@ -1262,8 +1262,8 @@ void main() {
 
   testWidgets('per-channel captions learn only the most edited channel',
       (tester) async {
-    // Every channel is connected so the AI writes for all four; only TikTok
-    // is posted to.
+    // Every channel is connected; the post goes to TikTok and Instagram, so
+    // the AI writes for those two, the only channels it offers.
     final fixture = _Fixture()
       ..generatedResult = _platformResult()
       ..loadQuota = true
@@ -1277,13 +1277,11 @@ void main() {
           _connection(platform)
       ];
     await _showAiPanel(tester, fixture, select: 'TIKTOK');
+    await goToUploaderStep(tester, 2);
+    await _tap(tester, 'uploader-platform-INSTAGRAM_REELS');
+    await goToUploaderStep(tester, 1);
     await _enableAdvancedCaptions(tester);
-    for (final platform in const [
-      'TIKTOK',
-      'YOUTUBE_SHORTS',
-      'INSTAGRAM_REELS',
-      'FACEBOOK_REELS'
-    ]) {
+    for (final platform in const ['TIKTOK', 'INSTAGRAM_REELS']) {
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
       final chip = find.byKey(ValueKey('ai-caption-target-$platform'));

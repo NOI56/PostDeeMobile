@@ -33,6 +33,7 @@ import '../billing/addon_pending_store.dart';
 import '../billing/store_payment_pending.dart';
 import '../captions/ai_caption_consent.dart';
 import '../captions/caption_writing_style_store.dart';
+import '../captions/caption_ai_target_memory_store.dart';
 import '../captions/caption_settings_guide_store.dart';
 import '../captions/caption_tier_store.dart';
 import '../home/home_screen.dart';
@@ -1383,6 +1384,12 @@ class _PostDeeShellState extends State<PostDeeShell> {
               .clearForDeletedAccount(capturedOwnerUserId);
         } catch (_) {
           // Only a "guide seen" mark; nothing for the seller to remove.
+        }
+        try {
+          await const SharedPreferencesCaptionAiTargetMemoryStore()
+              .clearForDeletedAccount(capturedOwnerUserId);
+        } catch (_) {
+          // Only which channels were ticked; nothing for the seller to remove.
         }
         try {
           await const SharedPreferencesLongClipGuideStore()

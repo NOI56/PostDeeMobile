@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:postdee_mobile/features/captions/ai_caption_consent.dart';
+import 'package:postdee_mobile/features/captions/caption_ai_target_memory_store.dart';
 import 'package:postdee_mobile/features/captions/caption_settings_guide_store.dart';
+import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/uploader/long_clip_guide_store.dart';
 import 'package:postdee_mobile/features/uploader/uploader_step_order.dart';
 
@@ -21,6 +23,10 @@ import 'support/short_line_audit.dart';
 /// so it does not cover a too-long clip. `uploader_long_clip_test.dart`
 /// passes its own store to test the guide.
 ///
+/// The seller has never chosen channels for AI captions, so the choice
+/// sheet opens with the post's own choice, as before it remembered.
+/// `caption_ai_target_memory_test.dart` passes its own store to test it.
+///
 /// Create post's header may leave the channels step without its check, as
 /// it could before 2026-12-10, so tests about the clip and caption steps
 /// need not choose a channel first. `uploader_channels_first_test.dart`
@@ -32,6 +38,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   debugAiCaptionConsentStoreOverride = const _AlreadyAgreedConsentStore();
   debugCaptionSettingsGuideStoreOverride = const _AlreadySeenGuideStore();
   debugLongClipGuideStoreOverride = const _AlreadySeenLongClipGuideStore();
+  debugCaptionAiTargetMemoryStoreOverride = const _NoAiTargetMemoryStore();
   debugUploaderChannelsSkippable = true;
   installShortLineAudit();
   await testMain();
@@ -68,4 +75,15 @@ class _AlreadySeenLongClipGuideStore implements LongClipGuideStore {
 
   @override
   Future<void> markSeen(String ownerUserId) async {}
+}
+
+class _NoAiTargetMemoryStore implements CaptionAiTargetMemoryStore {
+  const _NoAiTargetMemoryStore();
+
+  @override
+  Future<Map<SocialPlatform, bool>> load(String ownerUserId) async => const {};
+
+  @override
+  Future<void> remember(
+      String ownerUserId, Map<SocialPlatform, bool> choices) async {}
 }

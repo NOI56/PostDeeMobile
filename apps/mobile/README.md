@@ -1,5 +1,34 @@
 # PostDee Mobile
 
+## Choose channels for AI: the post's channels, select all, and memory (2026-12-11)
+
+Branch `claude/caption-channel-picker-memory`. With separate captions per
+channel on, "สร้างแคปชั่น" opens "เลือกช่องทางให้ AI เขียน", which listed all
+five caption channels even when the post went to two, and opened with
+nothing ticked each time. The owner asked for three things: show only the
+channels chosen for the post, a way to tick them all at once, and remember
+what the seller ticked so it is ticked again next time.
+
+- The sheet offers only the post's own caption channels (chosen on the
+  channels step, which now comes first and cannot be skipped). A post with
+  no channel yet still sees all five.
+- Above the channels, "เลือกทั้งหมด" and "ล้างทั้งหมด" as on the channels
+  step (`ai-caption-target-select-all`, `ai-caption-target-clear-all`), only
+  when more than one channel is offered. A post with one channel opens with
+  it ticked.
+- Each confirm remembers, per signed-in account on this phone, each offered
+  channel's answer (`caption_ai_target_memory_store.dart`, key
+  `postdee.caption_ai_targets.v1.<account>`). The next time the sheet opens,
+  a channel answered before gets that answer back; a channel never answered
+  keeps the post's own choice (nothing, for a new post). A channel the post
+  does not have keeps its older answer. A missing or broken preference only
+  means nothing is ticked in advance; deleting the account removes it.
+- The price line and the credits per use do not change: AI still charges
+  once however many channels are ticked.
+- Copy reuses "Select all" / "Clear all", already in all seven languages.
+- Tests: `test/caption_ai_target_memory_test.dart`. Tests elsewhere use a
+  store that remembers nothing (`test/flutter_test_config.dart`).
+
 ## Notification permission is asked at the start, not while sending (2026-12-10)
 
 Branch `claude/notification-ask-at-start`. The owner saw Android's "allow

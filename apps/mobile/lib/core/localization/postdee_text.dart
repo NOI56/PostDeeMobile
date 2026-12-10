@@ -25,6 +25,7 @@ import 'postdee_copy_pt.dart';
 import 'postdee_copy_post_stats.dart';
 import 'postdee_copy_trim.dart';
 import 'postdee_copy_youtube_channel.dart';
+import 'postdee_copy_connect_other_account.dart';
 import 'postdee_localizations.dart';
 import 'postdee_ui_languages.dart';
 
@@ -95,6 +96,7 @@ final postDeeUiTranslations = Map<String, (String, String)>.unmodifiable({
   ...extraSetLoweringUiTranslations,
   ...paymentPendingUiTranslations,
   ...youTubeChannelUiTranslations,
+  ...connectOtherAccountUiTranslations,
   ...cloudClipUiTranslations,
   ...catalogGapUiTranslations,
   ...commonUiTranslations,

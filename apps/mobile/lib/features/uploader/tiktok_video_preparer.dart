@@ -1213,9 +1213,10 @@ class FfmpegTikTokVideoPreparer {
   /// TikTok is not selected. Nothing here blocks the post except a cancel,
   /// an ownership change, or a clip longer than a given duration limit.
   ///
-  /// A probed HDR source, or one above 1080p class, is first encoded as main
-  /// within the request's caps ([publishMainSpecWithinCaps]), so it becomes
-  /// an SDR file of 1080p class at most. When no main fits its shape, or
+  /// A probed HDR source, one above 1080p class, or one stored in non-square
+  /// pixels is first encoded as main within the request's caps
+  /// ([publishMainSpecWithinCaps]), so it becomes an SDR file of 1080p class
+  /// at most, in square pixels. When no main fits its shape, or
   /// that encode fails, the source goes out as [_passThrough] sends it
   /// (without its own encode, which was just tried); an HDR source is then
   /// marked [TikTokPreparedVideoResult.hdrToneMapSkipped].
@@ -1241,7 +1242,9 @@ class FfmpegTikTokVideoPreparer {
     }
     if (probed == null) return _original(request, sizeBytes, null);
     final source = probed.toPublishVideoSource(sizeBytes: sizeBytes);
-    if (!source.isHdr && !source.isAbove1080Class) {
+    if (!source.isHdr &&
+        !source.isAbove1080Class &&
+        source.hasSquarePixels) {
       return _passThrough(request, probed, source, sizeBytes, null);
     }
     final spec = publishMainSpecWithinCaps(source,

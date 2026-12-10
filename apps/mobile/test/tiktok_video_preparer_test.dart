@@ -919,8 +919,10 @@ void main() {
       String? colorTransfer,
       int? videoBitRate,
       String? majorBrand,
+      double? pixelAspectRatio,
     }) =>
         TikTokVideoMetadata(
+          pixelAspectRatio: pixelAspectRatio,
           videoCodec: codec,
           averageFrameRate: fps,
           realFrameRate: fps,
@@ -1809,6 +1811,31 @@ void main() {
       expect(result.hdrToneMapSkipped, isFalse);
       expect(input.readAsBytesSync(), [1, 2, 3]);
       await result.cleanupTemporaryFiles();
+    });
+
+    test('remuxOnly encodes a source in non-square pixels instead of copying it',
+        () async {
+      // The 2026-12-10 clip: stored 1080x2400 in 400:81 pixels, a 2400x1080
+      // picture. A stream copy would keep the stored pixels, which a
+      // destination may show squeezed.
+      final stored = compliant(
+          width: 2400,
+          height: 1080,
+          videoBitRate: 8000000,
+          pixelAspectRatio: 400 / 81);
+      final result = await processor(
+        sourceVideo: stored,
+        output: compliant(
+            width: 2400, height: 1080, frames: 30, videoBitRate: 8000000),
+      ).call(TikTokVideoPreparationRequest(
+          inputFile: input, fileName: 'game.mp4', remuxOnly: true));
+      expect(commands, hasLength(1), reason: 'no stream copy is made first');
+      expect(filters(commands.single),
+          'fps=30,${publishFitScaleFilter(2400, 1080)},${publishFitPadFilter(2400, 1080)}');
+      expect(result.isPassthrough, isFalse);
+      expect((result.width, result.height), (2400, 1080));
+      await result.cleanupTemporaryFiles();
+      expect(input.readAsBytesSync(), [1, 2, 3]);
     });
 
     test('when the 1080p encode of a 4K source fails, remuxOnly sends a copy '

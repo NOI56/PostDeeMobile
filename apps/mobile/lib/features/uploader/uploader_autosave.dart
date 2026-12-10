@@ -409,6 +409,7 @@ extension _UploaderAutosaveFlow on _UploaderScreenState {
       isClipGroupSource: _activeIsClipGroupSource,
       accountSet: _accountSetForDraft,
       aiCaptionResult: _draftAiCaptionResult,
+      pictureFit: _pictureFitForPost,
       isCancelled: isCancelled,
     );
   }

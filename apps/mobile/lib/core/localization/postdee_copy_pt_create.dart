@@ -1284,8 +1284,18 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Salvando o original como rascunho · Nada foi enviado nem postado, nenhum crédito de post usado',
   'Getting ready to cut...':
       'Preparando o corte...',
-  'Landscape videos can be posted. Facebook and YouTube get black bars above and below automatically.':
-      'Vídeos na horizontal podem ser postados. No Facebook e no YouTube, barras pretas são adicionadas em cima e embaixo automaticamente.',
+  'This video is landscape':
+      'Este vídeo é horizontal',
+  'Choose how it shows on vertical screens':
+      'Escolha como ele aparece em telas verticais',
+  'Whole picture':
+      'Imagem inteira',
+  'Black bars above and below':
+      'Com faixas pretas em cima e embaixo',
+  'Fill the screen':
+      'Preencher a tela',
+  'Left and right edges cut off':
+      'As bordas esquerda e direita são cortadas',
   'This video is not 9:16. Facebook gets black bars added automatically.':
       'Este vídeo não é 9:16. No Facebook, barras pretas são adicionadas automaticamente.',
   'Kept on this phone only · No post credits used':

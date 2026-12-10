@@ -34,6 +34,7 @@ class PostVideoPreviewScreen extends StatefulWidget {
     this.ownerSession,
     this.probeHdr,
     this.offerClipEdit = false,
+    this.fillsScreen = false,
   })  : assert(videoFile != null),
         videoUrl = null,
         networkControllerFactory = null;
@@ -51,7 +52,8 @@ class PostVideoPreviewScreen extends StatefulWidget {
         controllerFactory = null,
         ownerSession = null,
         probeHdr = null,
-        offerClipEdit = false;
+        offerClipEdit = false,
+        fillsScreen = false;
 
   final File? videoFile;
   final Uri? videoUrl;
@@ -70,6 +72,10 @@ class PostVideoPreviewScreen extends StatefulWidget {
   /// Shows the scissors in the top-right corner (owner request 2026-12-02),
   /// so a clip of any length can be edited from the composer's preview.
   final bool offerClipEdit;
+
+  /// The seller chose to fill the screen with this landscape clip: it plays
+  /// in a 9:16 frame filled by its middle, as it will be posted.
+  final bool fillsScreen;
 
   @override
   State<PostVideoPreviewScreen> createState() => _PostVideoPreviewScreenState();
@@ -551,16 +557,39 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
       );
     }
     final aspectRatio = controller.value.aspectRatio;
+    final validAspect = aspectRatio.isFinite && aspectRatio > 0;
+    final player = VideoPlayer(
+      controller,
+      key: const ValueKey('post-video-preview-player'),
+    );
+    if (widget.fillsScreen && validAspect) {
+      // The middle of the picture fills a 9:16 frame, as the posted file.
+      return ColoredBox(
+        color: Colors.black,
+        child: Center(
+          child: AspectRatio(
+            key: const ValueKey('post-video-preview-filled'),
+            aspectRatio: 9 / 16,
+            child: ClipRect(
+              child: FittedBox(
+                fit: BoxFit.cover,
+                child: SizedBox(
+                  width: 1000 * aspectRatio,
+                  height: 1000,
+                  child: player,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return ColoredBox(
       color: Colors.black,
       child: Center(
         child: AspectRatio(
-          aspectRatio:
-              aspectRatio.isFinite && aspectRatio > 0 ? aspectRatio : 9 / 16,
-          child: VideoPlayer(
-            controller,
-            key: const ValueKey('post-video-preview-player'),
-          ),
+          aspectRatio: validAspect ? aspectRatio : 9 / 16,
+          child: player,
         ),
       ),
     );

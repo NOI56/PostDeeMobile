@@ -8,7 +8,6 @@ import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/platforms/connections_screen.dart';
-import 'package:postdee_mobile/features/shared/postdee_notice.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -169,8 +168,21 @@ void main() {
   }
 
   group('clip ratio', () {
-    testWidgets('a landscape clip gets a quiet note, not a posting block',
-        (tester) async {
+    final fitChoice = find.byKey(const ValueKey('uploader-picture-fit-choice'));
+    final whole = find.byKey(const ValueKey('uploader-picture-fit-whole'));
+    final fill = find.byKey(const ValueKey('uploader-picture-fit-fill'));
+    bool chosen(WidgetTester tester, Finder tile) => tester
+        .widget<Semantics>(find.descendant(
+            of: tile,
+            matching: find.byWidgetPredicate((widget) =>
+                widget is Semantics &&
+                widget.properties.inMutuallyExclusiveGroup == true)))
+        .properties
+        .selected!;
+
+    testWidgets(
+        'a landscape clip offers the whole picture or filling the screen, '
+        'whole by default', (tester) async {
       await pump(tester, picked: clip(width: 1920, height: 1080));
       await goToUploaderStep(tester, 0);
       final picker = find.byKey(const ValueKey('uploader-video-preview-picker'));
@@ -179,21 +191,44 @@ void main() {
       await tester.pumpAndSettle();
 
       // Inspect the preview badge before scrolling it outside ListView's
-      // cache to read the inline note and the duration guide below it.
+      // cache to read the choice and the duration guide below it.
       expect(find.byKey(const ValueKey('uploader-video-ratio-ok')),
           findsOneWidget);
-      final notice = find.byKey(const ValueKey('uploader-aspect-notice'));
-      await show(tester, notice);
+      await show(tester, fitChoice);
+      expect(find.byKey(const ValueKey('uploader-aspect-notice')),
+          findsNothing);
       expect(
           find.descendant(
-              of: notice,
-              matching: find.text(
-                  'โพสต์คลิปแนวนอนได้ Facebook และ YouTube จะเติมแถบดำบนล่างให้อัตโนมัติ')),
+              of: fitChoice, matching: find.text('คลิปนี้เป็นแนวนอน')),
           findsOneWidget);
-      expect(tester.widget<PostDeeNotice>(notice).subtle, isTrue);
+      expect(find.descendant(of: whole, matching: find.text('เห็นภาพครบ')),
+          findsOneWidget);
+      expect(find.descendant(of: fill, matching: find.text('เต็มจอ')),
+          findsOneWidget);
+      expect(chosen(tester, whole), isTrue);
+      expect(chosen(tester, fill), isFalse);
+
+      await tester.tap(fill);
+      await tester.pumpAndSettle();
+      expect(chosen(tester, fill), isTrue);
+      expect(chosen(tester, whole), isFalse);
       expect(find.textContaining('โพสต์ไม่ได้'), findsNothing);
+
+      // Another clip starts from the whole picture again.
+      final change = find.byKey(const ValueKey('uploader-video-preview-picker'));
+      await show(tester, change);
+      await tester.tap(change);
+      await tester.pumpAndSettle();
+      await show(tester, fitChoice);
+      expect(chosen(tester, whole), isTrue);
       await goToUploaderStep(tester, 1);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a vertical clip offers no picture choice', (tester) async {
+      await pump(tester, initialClip: clip(width: 1080, height: 1350));
+      await goToUploaderStep(tester, 0);
+      expect(fitChoice, findsNothing);
     });
 
     testWidgets('the clip card hides a picker id name and shows a real one',
@@ -251,30 +286,36 @@ void main() {
           findsOneWidget);
     });
 
-    for (final (code, landscape, other) in const [
+    for (final (code, landscape, fillTitle, other) in const [
       (
         'en',
-        'Landscape videos can be posted. Facebook and YouTube get black bars above and below automatically.',
+        'This video is landscape',
+        'Fill the screen',
         'This video is not 9:16. Facebook gets black bars added automatically.'
       ),
       (
         'vi',
-        'Có thể đăng video ngang. Bản gửi lên Facebook và YouTube sẽ được tự động thêm viền đen trên và dưới.',
+        'Video này quay ngang',
+        'Đầy màn hình',
         'Video này không phải 9:16. Bản gửi lên Facebook sẽ được tự động thêm viền đen.'
       ),
       (
         'tl',
-        'Puwedeng i-post ang landscape na video. Awtomatikong lalagyan ng itim na bar sa itaas at ibaba para sa Facebook at YouTube.',
+        'Naka-landscape ang video na ito',
+        'Punuin ang screen',
         'Hindi 9:16 ang video na ito. Awtomatikong lalagyan ng itim na bar para sa Facebook.'
       ),
+      ('ja', 'この動画は横向きです', '画面いっぱい',
+          'この動画は9:16ではありません。Facebookでは黒い帯が自動で追加されます。'),
     ]) {
-      testWidgets('the ratio note is translated to $code', (tester) async {
+      testWidgets('the picture choice is translated to $code', (tester) async {
         await pump(tester,
             initialClip: clip(width: 1280, height: 720), locale: Locale(code));
         await goToUploaderStep(tester, 0);
-        final notice = find.byKey(const ValueKey('uploader-aspect-notice'));
-        await show(tester, notice);
-        expect(find.descendant(of: notice, matching: find.text(landscape)),
+        await show(tester, fitChoice);
+        expect(find.descendant(of: fitChoice, matching: find.text(landscape)),
+            findsOneWidget);
+        expect(find.descendant(of: fill, matching: find.text(fillTitle)),
             findsOneWidget);
       });
       testWidgets('the not-9:16 note is translated to $code', (tester) async {

@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
+import 'package:postdee_mobile/features/uploader/publish_picture_shape.dart';
 import 'package:postdee_mobile/features/uploader/publish_video_plan.dart';
 import 'package:postdee_mobile/features/uploader/tiktok_video_preparer.dart';
 
@@ -462,7 +463,7 @@ void main() {
       expect(result.width, 360);
       expect(result.height, 640);
       expect(
-          commands.single, containsAllInOrder(['-vf', 'fps=30,scale=360:640']));
+          commands.single, containsAllInOrder(['-vf', 'fps=30,${publishFitScaleFilter(360, 640)},${publishFitPadFilter(360, 640)}']));
       expect(input.readAsBytesSync(), [1, 2, 3]);
       await result.cleanupTemporaryFiles();
     });
@@ -548,7 +549,12 @@ void main() {
             commands.single,
             containsAllInOrder([
               '-vf',
-              'fps=30,scale=${dimensions.outWidth}:${dimensions.outHeight}',
+              [
+                'fps=30',
+                publishFitScaleFilter(
+                    dimensions.outWidth, dimensions.outHeight),
+                publishFitPadFilter(dimensions.outWidth, dimensions.outHeight),
+              ].join(','),
             ]));
         // A 100 Mbps source gets the cap for its output size instead of a
         // fixed 6 Mbps.
@@ -595,7 +601,7 @@ void main() {
       expect(result.width, 360);
       expect(result.height, 640);
       expect(
-          commands.single, containsAllInOrder(['-vf', 'fps=30,scale=360:640']));
+          commands.single, containsAllInOrder(['-vf', 'fps=30,${publishFitScaleFilter(360, 640)},${publishFitPadFilter(360, 640)}']));
       expect(input.readAsBytesSync(), [1, 2, 3]);
       await result.cleanupTemporaryFiles();
     });
@@ -665,7 +671,7 @@ void main() {
             '-map',
             '0:a?',
             '-vf',
-            'fps=30,scale=720:1280',
+            'fps=30,${publishFitScaleFilter(720, 1280)},${publishFitPadFilter(720, 1280)}',
             '-c:v',
             'h264_mediacodec',
           ]));
@@ -913,8 +919,10 @@ void main() {
       String? colorTransfer,
       int? videoBitRate,
       String? majorBrand,
+      double? pixelAspectRatio,
     }) =>
         TikTokVideoMetadata(
+          pixelAspectRatio: pixelAspectRatio,
           videoCodec: codec,
           averageFrameRate: fps,
           realFrameRate: fps,
@@ -1190,7 +1198,7 @@ void main() {
                 return TikTokVideoTask(
                     result: Future.value(source), cancel: () async {});
               }
-              final size = RegExp(r'scale=(\d+):(\d+)')
+              final size = RegExp(r'pad=(\d+):(\d+)')
                   .firstMatch(filters(commands.last))!;
               return TikTokVideoTask(
                   result: Future.value(compliant(
@@ -1211,9 +1219,9 @@ void main() {
 
       final (fixed, _) = await prepare([26000000, 26000000, 9000000]);
       expect(commands.map(filters), [
-        'fps=30,scale=1440:2560',
-        'fps=30,scale=1440:2560',
-        'fps=30,scale=1080:1920',
+        'fps=30,${publishFitScaleFilter(1440, 2560)},${publishFitPadFilter(1440, 2560)}',
+        'fps=30,${publishFitScaleFilter(1440, 2560)},${publishFitPadFilter(1440, 2560)}',
+        'fps=30,${publishFitScaleFilter(1080, 1920)},${publishFitPadFilter(1080, 1920)}',
       ]);
       expect((fixed!.width, fixed.height), (1080, 1920));
       await fixed.cleanupTemporaryFiles();
@@ -1257,7 +1265,7 @@ void main() {
           commands.last,
           containsAllInOrder([
             '-vf',
-            'fps=60,scale=1080:1920',
+            'fps=60,${publishFitScaleFilter(1080, 1920)},${publishFitPadFilter(1080, 1920)}',
             // The 1080p60 recommendation, under the caps' 20 Mbps target.
             '-b:v',
             '12000000',
@@ -1334,7 +1342,7 @@ void main() {
           TikTokVideoPreparationRequest(inputFile: input, fileName: 'a.mp4'));
       expect(probeCancels, 1);
       expect(commands.map(filters),
-          ['fps=60,scale=1080:1920', 'fps=30,scale=1080:1920']);
+          ['fps=60,${publishFitScaleFilter(1080, 1920)},${publishFitPadFilter(1080, 1920)}', 'fps=30,${publishFitScaleFilter(1080, 1920)},${publishFitPadFilter(1080, 1920)}']);
       expect(result.frameRate, 30);
       await result.cleanupTemporaryFiles();
     });
@@ -1347,7 +1355,7 @@ void main() {
       ).call(
           TikTokVideoPreparationRequest(inputFile: input, fileName: 'a.mp4'));
       expect(commands.map(filters),
-          ['fps=50,scale=1080:1920', 'fps=25,scale=1080:1920']);
+          ['fps=50,${publishFitScaleFilter(1080, 1920)},${publishFitPadFilter(1080, 1920)}', 'fps=25,${publishFitScaleFilter(1080, 1920)},${publishFitPadFilter(1080, 1920)}']);
       expect(commands.last, containsAllInOrder(['-r', '25']));
       expect(result.frameRate, 25);
       await result.cleanupTemporaryFiles();
@@ -1462,7 +1470,7 @@ void main() {
           inputFile: input, fileName: 'a.mp4', onProgress: reported.add));
       expect(cancellations, [0], reason: 'only the stalled session is stopped');
       expect(commands.map(filters),
-          ['fps=60,scale=1080:1920', 'fps=30,scale=1080:1920']);
+          ['fps=60,${publishFitScaleFilter(1080, 1920)},${publishFitPadFilter(1080, 1920)}', 'fps=30,${publishFitScaleFilter(1080, 1920)},${publishFitPadFilter(1080, 1920)}']);
       expect(result.frameRate, 30);
       expect(reported.last, 1);
       await result.cleanupTemporaryFiles();
@@ -1714,7 +1722,7 @@ void main() {
       expect(commands.single, isNot(contains('copy')));
       expect(commands.single, contains('h264_mediacodec'));
       expect(filters(commands.single),
-          'fps=30,scale=1080:1920,$publishHdrToneMapFilter,$publishSdrColorFilter');
+          'fps=30,${publishFitScaleFilter(1080, 1920)},$publishHdrToneMapFilter,$publishSdrColorFilter,${publishFitPadFilter(1080, 1920)}');
       expect(result.isPassthrough, isFalse);
       expect(result.hdrToneMapSkipped, isFalse);
       expect(result.variant, PublishVideoVariant.main);
@@ -1759,8 +1767,8 @@ void main() {
       ).call(TikTokVideoPreparationRequest(
           inputFile: input, fileName: 'hdr.mp4', remuxOnly: true));
       expect(commands.map(filters), [
-        'fps=30,scale=1080:1920,$publishHdrToneMapFilter,$publishSdrColorFilter',
-        'fps=30,scale=1080:1920,$publishSdrColorFilter',
+        'fps=30,${publishFitScaleFilter(1080, 1920)},$publishHdrToneMapFilter,$publishSdrColorFilter,${publishFitPadFilter(1080, 1920)}',
+        'fps=30,${publishFitScaleFilter(1080, 1920)},$publishSdrColorFilter,${publishFitPadFilter(1080, 1920)}',
       ]);
       expect(result.isPassthrough, isFalse);
       expect(result.hdrToneMapSkipped, isTrue);
@@ -1796,13 +1804,38 @@ void main() {
           inputFile: input, fileName: 'clip.mp4', remuxOnly: true));
       expect(commands, hasLength(1),
           reason: 'no stream copy of the 4K file is made first');
-      expect(filters(commands.single), 'fps=30,scale=1080:1920');
+      expect(filters(commands.single), 'fps=30,${publishFitScaleFilter(1080, 1920)},${publishFitPadFilter(1080, 1920)}');
       expect(commands.single, containsAllInOrder(['-b:v', '8000000']));
       expect(result.isPassthrough, isFalse);
       expect((result.width, result.height), (1080, 1920));
       expect(result.hdrToneMapSkipped, isFalse);
       expect(input.readAsBytesSync(), [1, 2, 3]);
       await result.cleanupTemporaryFiles();
+    });
+
+    test('remuxOnly encodes a source in non-square pixels instead of copying it',
+        () async {
+      // The 2026-12-10 clip: stored 1080x2400 in 400:81 pixels, a 2400x1080
+      // picture. A stream copy would keep the stored pixels, which a
+      // destination may show squeezed.
+      final stored = compliant(
+          width: 2400,
+          height: 1080,
+          videoBitRate: 8000000,
+          pixelAspectRatio: 400 / 81);
+      final result = await processor(
+        sourceVideo: stored,
+        output: compliant(
+            width: 2400, height: 1080, frames: 30, videoBitRate: 8000000),
+      ).call(TikTokVideoPreparationRequest(
+          inputFile: input, fileName: 'game.mp4', remuxOnly: true));
+      expect(commands, hasLength(1), reason: 'no stream copy is made first');
+      expect(filters(commands.single),
+          'fps=30,${publishFitScaleFilter(2400, 1080)},${publishFitPadFilter(2400, 1080)}');
+      expect(result.isPassthrough, isFalse);
+      expect((result.width, result.height), (2400, 1080));
+      await result.cleanupTemporaryFiles();
+      expect(input.readAsBytesSync(), [1, 2, 3]);
     });
 
     test('when the 1080p encode of a 4K source fails, remuxOnly sends a copy '
@@ -1814,7 +1847,7 @@ void main() {
         run: onlyCopySucceeds(),
       ).call(TikTokVideoPreparationRequest(
           inputFile: input, fileName: 'clip.mp4', remuxOnly: true));
-      expect(filters(commands.first), 'fps=30,scale=1080:1920');
+      expect(filters(commands.first), 'fps=30,${publishFitScaleFilter(1080, 1920)},${publishFitPadFilter(1080, 1920)}');
       expect(commands.last, containsAllInOrder(['-c', 'copy']));
       expect(result.isPassthrough, isTrue);
       expect(result.hdrToneMapSkipped, isFalse);
@@ -1917,7 +1950,7 @@ void main() {
               output: compliant(fps: 60, frames: 60))
           .call(TikTokVideoPreparationRequest(
               inputFile: input, fileName: 'sixty.mp4'));
-      expect(filters(commands.single), 'fps=60,scale=1080:1920');
+      expect(filters(commands.single), 'fps=60,${publishFitScaleFilter(1080, 1920)},${publishFitPadFilter(1080, 1920)}');
       expect(commands.single,
           containsAllInOrder(['-r', '60', '-fps_mode', 'cfr']));
       // 8 Mbps plus 25 percent, under the 12 Mbps 1080p60 recommendation.
@@ -1935,7 +1968,7 @@ void main() {
           .call(TikTokVideoPreparationRequest(
               inputFile: input, fileName: 'sixty.mp4'));
       expect(commands.map(filters),
-          ['fps=60,scale=1080:1920', 'fps=30,scale=1080:1920']);
+          ['fps=60,${publishFitScaleFilter(1080, 1920)},${publishFitPadFilter(1080, 1920)}', 'fps=30,${publishFitScaleFilter(1080, 1920)},${publishFitPadFilter(1080, 1920)}']);
       expect(
           commands.last, containsAllInOrder(['-b:v', '8000000', '-r', '30']));
       expect(result.frameRate, 30);
@@ -1974,7 +2007,7 @@ void main() {
               inputFile: input, fileName: 'a.mp4'));
       expect(cancellations, 1);
       expect(commands.map(filters),
-          ['fps=60,scale=1080:1920', 'fps=30,scale=1080:1920']);
+          ['fps=60,${publishFitScaleFilter(1080, 1920)},${publishFitPadFilter(1080, 1920)}', 'fps=30,${publishFitScaleFilter(1080, 1920)},${publishFitPadFilter(1080, 1920)}']);
       expect(commands.last.last, isNot(commands.first.last),
           reason: 'the retry never writes where the cancelled session wrote');
       expect(result.frameRate, 30);
@@ -2017,8 +2050,8 @@ void main() {
               inputFile: input, fileName: 'uhd.mp4')),
           throwsA(isA<TikTokVideoPreparationException>()));
       expect(commands.map(filters), [
-        'fps=60,scale=1920:1080',
-        'fps=30,scale=1920:1080',
+        'fps=60,${publishFitScaleFilter(1920, 1080)},${publishFitPadFilter(1920, 1080)}',
+        'fps=30,${publishFitScaleFilter(1920, 1080)},${publishFitPadFilter(1920, 1080)}',
       ]);
       expect(commands.map((command) => command[command.indexOf('-b:v') + 1]),
           ['12000000', '8000000']);
@@ -2063,7 +2096,7 @@ void main() {
             '-map',
             '0:a:0?',
             '-vf',
-            'fps=30,scale=1080:608,setsar=1,pad=1080:1920:0:656:black',
+            'fps=30,${publishFitScaleFilter(1080, 608)},${publishFitPadFilter(1080, 608)},pad=1080:1920:0:656:black',
           ]));
       expect(
           commands.single,
@@ -2097,9 +2130,9 @@ void main() {
           TikTokVideoPreparationRequest(inputFile: input, fileName: 'hdr.mp4'));
       expect(commands, hasLength(2));
       expect(filters(commands.first),
-          'fps=30,scale=1080:1920,$publishHdrToneMapFilter,$publishSdrColorFilter');
+          'fps=30,${publishFitScaleFilter(1080, 1920)},$publishHdrToneMapFilter,$publishSdrColorFilter,${publishFitPadFilter(1080, 1920)}');
       expect(filters(commands.last),
-          'fps=30,scale=1080:1920,$publishSdrColorFilter',
+          'fps=30,${publishFitScaleFilter(1080, 1920)},$publishSdrColorFilter,${publishFitPadFilter(1080, 1920)}',
           reason: 'an untoned 8-bit file is still tagged SDR, never HDR');
       for (final command in commands) {
         expect(command, containsAllInOrder(publishSdrColorArguments));
@@ -2152,7 +2185,7 @@ void main() {
         output: compliant(width: 1920, height: 1080, frames: 30),
       ).call(
           TikTokVideoPreparationRequest(inputFile: input, fileName: 'uhd.mp4'));
-      expect(commands.map(filters), ['fps=30,scale=1920:1080']);
+      expect(commands.map(filters), ['fps=30,${publishFitScaleFilter(1920, 1080)},${publishFitPadFilter(1920, 1080)}']);
       expect(commands.single, containsAllInOrder(['-b:v', '8000000']));
       expect((result.width, result.height), (1920, 1080));
       await result.cleanupTemporaryFiles();
@@ -2167,7 +2200,7 @@ void main() {
       ).call(
           TikTokVideoPreparationRequest(inputFile: input, fileName: 'uhd.mp4'));
       expect(result.isPassthrough, isFalse);
-      expect(filters(commands.single), 'fps=30,scale=1080:1920');
+      expect(filters(commands.single), 'fps=30,${publishFitScaleFilter(1080, 1920)},${publishFitPadFilter(1080, 1920)}');
       expect((result.width, result.height), (1080, 1920));
       await result.cleanupTemporaryFiles();
     });
@@ -2190,9 +2223,9 @@ void main() {
               'message',
               'เตรียมวิดีโอสำหรับ TikTok ไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่หรือใช้โทรศัพท์เครื่องอื่น')));
       expect(commands.map(filters), [
-        'fps=60,scale=1920:1080,$publishHdrToneMapFilter,$publishSdrColorFilter',
-        'fps=30,scale=1920:1080,$publishHdrToneMapFilter,$publishSdrColorFilter',
-        'fps=30,scale=1920:1080,$publishSdrColorFilter',
+        'fps=60,${publishFitScaleFilter(1920, 1080)},$publishHdrToneMapFilter,$publishSdrColorFilter,${publishFitPadFilter(1920, 1080)}',
+        'fps=30,${publishFitScaleFilter(1920, 1080)},$publishHdrToneMapFilter,$publishSdrColorFilter,${publishFitPadFilter(1920, 1080)}',
+        'fps=30,${publishFitScaleFilter(1920, 1080)},$publishSdrColorFilter,${publishFitPadFilter(1920, 1080)}',
       ]);
       expect(temporary.existsSync(), isFalse);
       expect(input.readAsBytesSync(), [1, 2, 3]);

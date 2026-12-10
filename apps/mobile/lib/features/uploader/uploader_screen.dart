@@ -115,6 +115,7 @@ import 'publish_review_screen.dart';
 import 'publish_schedule_panel.dart';
 import 'publish_separate_schedule.dart';
 import 'publish_post_preview.dart';
+import 'picture_fit_choice.dart';
 import 'publish_video_plan.dart';
 import 'post_video_preview_screen.dart';
 import 'tiktok_video_preparer.dart';
@@ -157,6 +158,7 @@ part 'uploader_platform_settings.dart';
 part 'uploader_autosave.dart';
 part 'uploader_open_draft.dart';
 part 'uploader_caption_draft.dart';
+part 'uploader_picture_fit.dart';
 part 'uploader_clip_part_numbers.dart';
 part 'uploader_clip_part_openings.dart';
 
@@ -1410,6 +1412,8 @@ class _UploaderScreenState extends State<UploaderScreen>
   int _posterGeneration = 0;
   int _captionGeneration = 0;
   String _captionLanguage = 'auto';
+  // See [_UploaderPictureFit].
+  PublishPictureFit _pictureFit = PublishPictureFit.whole;
   bool _isChoosingCaption = false;
   CaptionWritingStyleProfile _captionWritingProfile =
       const CaptionWritingStyleProfile();
@@ -2212,6 +2216,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         _platformSettings.toDraftJson(),
         _coverResult?.localImagePath,
         _requiredAccountSet,
+        _pictureFitForPost.name,
         if (_channelTrimPlanForDraft case final plan?) plan.toJson(),
         // A new AI answer is kept with the draft, so it is a change.
         _aiCaptionDraftToken,
@@ -2584,6 +2589,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           caption: _captionController.text,
           aiGuidance: _aiGuidanceController.text,
           captionLanguage: _captionLanguage,
+          pictureFit: _pictureFitForPost,
           platformSettings: _platformSettings,
           sourceMetadata: PublishMediaMetadata(
             durationSeconds: sourceDuration,
@@ -3538,6 +3544,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _captionNeedsReview = false;
       _aiGuidanceController.clear();
       _captionLanguage = 'auto';
+      _pictureFit = PublishPictureFit.whole;
       _fileNameController.clear();
       _localFilePathController.clear();
       _sizeBytesController.clear();
@@ -3869,9 +3876,10 @@ class _UploaderScreenState extends State<UploaderScreen>
     unawaited(_loadPostQuota());
   }
 
-  // Any shape can be posted. A clip that is not 9:16 gets a quiet note on
-  // the clip step about the padded copy Facebook (and, for landscape,
-  // YouTube) receives.
+  // Any shape can be posted. A landscape clip gets the choice between its
+  // whole picture and filling the screen ([_UploaderPictureFit]); another
+  // clip that is not 9:16 gets a quiet note about the padded copy Facebook
+  // receives.
   Widget _buildAspectNotice() {
     final width = _readPositiveInt(_widthController);
     final height = _readPositiveInt(_heightController);
@@ -3880,19 +3888,15 @@ class _UploaderScreenState extends State<UploaderScreen>
         isVerticalNineBySixteen(width: width, height: height)) {
       return const SizedBox.shrink();
     }
+    if (width > height) return _buildPictureFitChoice();
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: PostDeeNotice(
         key: const ValueKey('uploader-aspect-notice'),
-        message: width > height
-            ? uploaderText(
-                context,
-                'โพสต์คลิปแนวนอนได้ Facebook และ YouTube จะเติมแถบดำบนล่างให้อัตโนมัติ',
-                'Landscape videos can be posted. Facebook and YouTube get black bars above and below automatically.')
-            : uploaderText(
-                context,
-                'คลิปนี้ไม่ใช่ 9:16 Facebook จะเติมแถบดำให้อัตโนมัติ',
-                'This video is not 9:16. Facebook gets black bars added automatically.'),
+        message: uploaderText(
+            context,
+            'คลิปนี้ไม่ใช่ 9:16 Facebook จะเติมแถบดำให้อัตโนมัติ',
+            'This video is not 9:16. Facebook gets black bars added automatically.'),
         icon: Icons.info_outline_rounded,
         subtle: true,
       ),
@@ -5728,6 +5732,9 @@ class _UploaderScreenState extends State<UploaderScreen>
     _pickedThumbnail = thumbnailPath == null
         ? null
         : (videoPath: video.path, imagePath: thumbnailPath);
+    // A new clip starts with its whole picture; an edit of the same clip
+    // (see _useEditedClip) keeps the seller's choice.
+    _pictureFit = PublishPictureFit.whole;
     await _applyPickedVideo(video);
   }
 
@@ -6275,6 +6282,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     _captionNeedsReview = false;
     _aiGuidanceController.clear();
     _captionLanguage = 'auto';
+    _pictureFit = PublishPictureFit.whole;
     _fileNameController.clear();
     _localFilePathController.clear();
     _sizeBytesController.clear();
@@ -6360,6 +6368,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _sizeBytesController.text = draft.videoSizeBytes.toString();
       _widthController.text = draft.videoWidth?.toString() ?? '';
       _heightController.text = draft.videoHeight?.toString() ?? '';
+      _pictureFit = draft.pictureFit;
       if (!_isClipGroupSharedCaption) _captionController.text = draft.caption;
       _captionNeedsReview = draft.captionNeedsReview;
       _aiGuidanceController.text = _isClipGroupSharedCaption
@@ -7283,6 +7292,8 @@ class _UploaderScreenState extends State<UploaderScreen>
           await publishMediaContentFingerprint(
               videoFile: localVideoFile,
               watermarkEnabled: submittedDraft.watermarkEnabled,
+              fillsScreen:
+                  submittedDraft.pictureFit == PublishPictureFit.fill,
               coverImageFile:
                   usesCover ? File(submittedDraft.cover!.imagePath) : null);
       // A receipt binds its uploads to this exact source.
@@ -7472,6 +7483,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           sent: submittedPlatforms,
           prepareTikTok: needsTikTokPreparation,
           tikTokMaxDurationSeconds: tikTokMaxDurationSeconds,
+          fit: submittedDraft.pictureFit,
           temporaries: generatedVideos,
           report: report,
           budget: renderBudget,
@@ -8709,6 +8721,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                     videoHeight:
                                         _readPositiveInt(_heightController),
                                     showsChosenCover: _coverResult != null,
+                                    fillsScreen: _previewFillsScreen,
                                     isSubmitting: _formBusy,
                                     onPickVideo: _pickVideoFile,
                                     onPreview: _openVideoPreview,
@@ -9699,6 +9712,7 @@ class _VideoPreviewCard extends StatelessWidget {
     this.videoWidth,
     this.videoHeight,
     this.showsChosenCover = false,
+    this.fillsScreen = false,
     required this.isSubmitting,
     required this.onPickVideo,
     required this.onPreview,
@@ -9721,6 +9735,10 @@ class _VideoPreviewCard extends StatelessWidget {
   /// The image is the seller's chosen 9:16 cover rather than the clip's
   /// full-frame still, so it fills the card as it is.
   final bool showsChosenCover;
+
+  /// The seller chose to fill the screen with a landscape clip, so its
+  /// still fills the card the way the post will.
+  final bool fillsScreen;
   final bool isSubmitting;
   final VoidCallback onPickVideo;
   final VoidCallback onPreview;
@@ -9814,6 +9832,7 @@ class _VideoPreviewCard extends StatelessWidget {
     // Facebook and YouTube receive it, instead of a centre crop.
     final letterbox = hasCoverImage &&
         !showsChosenCover &&
+        !fillsScreen &&
         width != null &&
         height != null &&
         !isVerticalNineBySixteen(width: width, height: height);

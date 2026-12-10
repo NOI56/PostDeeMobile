@@ -14,6 +14,18 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Landscape clips can fill the screen (2026-12-10, local candidate)
+
+- Owner request: when a clip is landscape, let the seller choose between the whole picture with black above and below (picture 1, the default for a seller who never chooses) and filling the vertical screen with the middle of the picture (picture 2, left and right edges cut), as TikTok's own editor offers.
+- `PublishPictureFit` (`whole`, `fill`) in `publish_video_plan.dart`; `planPublishVideos(fit:)` plans a filled landscape clip as a 1080x1920 picture whose specs carry `cropToFill`. FFmpeg cuts the middle in square pixels before scaling (`publishSquarePixelsFilter`, `publishFillCropFilter`); Media3 gets the same cut as `MediaRenderItem.crop` from the probed upright size (`publishFillCropFractions`). Without TikTok, `_preparePublishFiles` still encodes that main instead of remuxing.
+- The clip step shows `PictureFitChoice` (two small 9:16 screens drawn from the clip's own still) in place of the old landscape note; the clip card and the full-screen preview show the fill. Drafts store `pictureFit: "fill"` only when chosen; split parts, clip set edits and the group list carry it; the media fingerprint hashes it only when "fill".
+
+## Clips are never squeezed when their shape is misread (2026-12-10, local candidate)
+
+- Owner report: a landscape game recording posted to Facebook Reels and YouTube Shorts came out squeezed into 9:16. The Facebook file (1080x1920) held an 864x1920 picture between 108-pixel bars, exactly the portrait plan for a source read as portrait 1080x2400. A file stored as 1080x2400 in 400:81 pixels (a 2400x1080 picture) reproduces it with today's FFmpeg filter; Media3 widens such pixels itself and stretched the result into the planned box.
+- Probes (`readPublishMediaMetadata`, `readTikTokVideoMetadata`, `displayOrientedVideoDimensions`) now size clips in square pixels from `sample_aspect_ratio`, before the rotation; `PublishMediaMetadata`, `TikTokVideoMetadata` and `PublishVideoSource` carry `pixelAspectRatio` (null = square; written to saved receipts only when set). A non-square source never passes through and always gets a prepared main. The picker does not ask the video player for such a file (the player reports stored pixels).
+- Publish renders fit instead of stretch when the decoded shape differs from the plan by more than 1% (`publish_picture_shape.dart`, Media3 `fitWhenShapeDiffers` / `ShapeKeepingResize`); split parts too. Cover frames and the clip editor's FFmpeg export draw non-square pixels square first. For correctly read clips the FFmpeg output was checked byte-identical to the old filter.
+
 ## Part opening lines in clip-set captions (2026-12-10, local candidate)
 
 - After its number, each part of a split set gets one short opening line that the AI writes with the set's caption from what that part's time range holds (`parts`, `selectedFrameSeconds` and `partOpenings` on `POST /captions/generate-from-clip`, no extra credit). Saved per part with its time range (`ClipGroupDraft.partOpenings`, `clip_part_openings.dart`), editable on the caption step (`uploader_clip_part_openings.dart`), and added at request level by `ClipPartNumbering` like the number.

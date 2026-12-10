@@ -4,6 +4,8 @@ import 'package:ffmpeg_kit_flutter_new_video/ffprobe_kit.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 
+import 'publish_picture_shape.dart';
+
 typedef UploaderVideoPicker = Future<PickedVideoFile?> Function();
 typedef VideoMetadataReader =
     Future<VideoDimensions?> Function(String videoPath);
@@ -71,19 +73,24 @@ double? preferredVideoDurationSeconds({
       positive(formatDuration);
 }
 
+/// The picture's size as viewers see it: the stored [width] x [height] in
+/// square pixels ([squarePixelVideoSize] with the stream's
+/// `sample_aspect_ratio`), then turned by the stream's rotation.
 VideoDimensions displayOrientedVideoDimensions({
   required int width,
   required int height,
   Map<dynamic, dynamic>? streamProperties,
   double? durationSeconds,
 }) {
+  final square = squarePixelVideoSize(
+      width, height, readVideoPixelAspectRatio(streamProperties));
   final rotation = _readVideoRotationDegrees(streamProperties);
   final normalizedRotation = ((rotation.round() % 360) + 360) % 360;
   final swapsDimensions = normalizedRotation == 90 || normalizedRotation == 270;
 
   return VideoDimensions(
-    width: swapsDimensions ? height : width,
-    height: swapsDimensions ? width : height,
+    width: swapsDimensions ? square.height : square.width,
+    height: swapsDimensions ? square.width : square.height,
     durationSeconds: durationSeconds,
   );
 }
@@ -106,7 +113,10 @@ Future<VideoDimensions> resolveVideoDimensionsForDisplay({
     durationSeconds: durationSeconds,
   );
 
+  // A picture in non-square pixels has its shape from FFprobe's pixel ratio,
+  // which the player's size leaves out, so the player is not asked.
   if (_readVideoRotationDegreesOrNull(streamProperties) != null ||
+      readVideoPixelAspectRatio(streamProperties) != null ||
       width <= height) {
     return ffprobeDimensions;
   }

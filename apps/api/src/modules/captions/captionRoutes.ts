@@ -36,6 +36,7 @@ import type { CaptionGenerator } from './captionGeneratorFactory.js';
 import {
   generateLocalAffiliateCaption,
   generateLocalRealClipCaption,
+  readRealClipPartOpenings,
   readRealClipPlatformCaptions,
   realClipCaptionCreditsPerChannel,
   realClipCaptionCreditsPerGeneration,
@@ -251,15 +252,17 @@ const releaseFailedCaptionUsage = async (
 };
 
 // Keeps the frames that fit next to the main media in Gemini's inline request
-// budget, dropping from the end. Missing (oversized) frames are skipped.
+// budget, dropping from the end. Missing (oversized) frames are skipped. Each
+// kept frame keeps its index in selectedFrameKeys, so its time in the clip
+// (selectedFrameSeconds) still matches it.
 const fitFramesToInlineBudget = (frames: Array<RealClipMediaPart | undefined>, mainMediaBytes: number) => {
-  const fitted: RealClipMediaPart[] = [];
+  const fitted: Array<{ frame: RealClipMediaPart; index: number }> = [];
   let total = mainMediaBytes;
-  for (const frame of frames) {
+  for (const [index, frame] of frames.entries()) {
     if (!frame) continue;
     if (total + frame.data.length > realClipCaptionClipMaxBytes) break;
     total += frame.data.length;
-    fitted.push(frame);
+    fitted.push({ frame, index });
   }
   return fitted;
 };
@@ -1034,6 +1037,7 @@ export const registerCaptionRoutes = (
               throw error;
             });
             let frames: RealClipMediaPart[] | undefined;
+            let frameSeconds: number[] | undefined;
 
             if (
               mode === 'AUDIO_WITH_FRAMES' &&
@@ -1055,7 +1059,11 @@ export const registerCaptionRoutes = (
                   })
                 )
               ));
-              frames = fitFramesToInlineBudget(downloaded, realClipMediaSize(audio));
+              const fitted = fitFramesToInlineBudget(downloaded, realClipMediaSize(audio));
+              frames = fitted.map(({ frame }) => frame);
+              // Present only with parts: the AI then knows when each frame is from.
+              const seconds = validation.request.selectedFrameSeconds;
+              if (seconds) frameSeconds = fitted.map(({ index }) => seconds[index]!);
             }
             trace.mediaReady(
               realClipMediaSize(audio) + (frames ?? []).reduce((total, frame) => total + frame.data.length, 0),
@@ -1069,6 +1077,7 @@ export const registerCaptionRoutes = (
               mode,
               audio,
               frames,
+              ...(frameSeconds ? { frameSeconds } : {}),
               signal: deadline.signal,
               onTrace: trace.onProviderEvent
             }));
@@ -1190,9 +1199,16 @@ export const registerCaptionRoutes = (
           model: caption.model
         });
       }
+      // Part openings answer only a request with parts (possibly `{}`); they
+      // never change the price, and missing ones never fail the caption.
+      const { partOpenings: answeredPartOpenings, ...captionFields } = caption;
+      const requestedParts = validation.request.parts;
+      const partOpenings = requestedParts ? readRealClipPartOpenings(answeredPartOpenings, requestedParts) : undefined;
+      if (requestedParts && partOpenings) trace.partOpenings(requestedParts.length, Object.keys(partOpenings).length);
       response.json({
         status: 'ok',
-        ...caption,
+        ...captionFields,
+        ...(partOpenings ? { partOpenings } : {}),
         captionTier,
         ...(isFallback ? { isFallback: true } : {}),
         ...(isFallback ? {} : { answeredBy: 'answeredBy' in caption && caption.answeredBy ? caption.answeredBy : 'primary' }),

@@ -49,6 +49,11 @@ export const createCaptionRequestTrace = (base: {
     providerStarted: () => {
       details.providerStartMs = at();
     },
+    // Counts only, for a request with parts: parts asked for and openings
+    // answered. The opening text is never logged.
+    partOpenings: (parts: number, written: number) => {
+      Object.assign(details, { parts, partOpenings: written });
+    },
     onProviderEvent: (event: RealClipCaptionTraceEvent) => {
       const { type, ...fields } = event;
       if (event.type === 'request') requests.push(fields as (typeof requests)[number]);

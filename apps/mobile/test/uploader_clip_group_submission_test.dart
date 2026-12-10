@@ -8,6 +8,7 @@ import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/features/shared/postdee_notice.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft_edit.dart';
+import 'package:postdee_mobile/features/uploader/clip_part_openings.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/tiktok_video_preparer.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
@@ -1582,6 +1583,140 @@ void main() {
       final group = fixture.store.groups[_groupId]!;
       expect(group.items.first.acceptedPostId, 'earlier-${_partIds.first}');
       expect(group.isComplete, isTrue);
+      expect(tester.takeException(), isNull);
+    });
+  });
+  group('part opening lines', () {
+    const shared = 'Caption for the reviewed set';
+    const aiShared = 'Shared caption from the entire original';
+    Finder line(int part) =>
+        _key('clip-group-part-opening-${_partIds[part]}');
+    String lineText(WidgetTester tester, int part) =>
+        tester.widget<TextField>(line(part)).controller!.text;
+
+    RealClipCaptionResult answer(Map<String, String> openings) =>
+        RealClipCaptionResult(
+          caption: aiShared,
+          captionOptions: const [aiShared],
+          hooks: const [],
+          hashtags: const [],
+          seoKeywords: const [],
+          searchTitle: 'Entire original',
+          source: const RealClipCaptionSource(
+              videoS3Key: 'uploads/reviewed-1.mp4',
+              mode: 'AUDIO_ONLY',
+              selectedFrameCount: 0),
+          quota: const RealClipCaptionQuota(
+              limit: 120,
+              usedThisMonth: 1,
+              remainingThisMonth: 119,
+              charged: true),
+          partOpenings: openings,
+        );
+
+    testWidgets(
+        'AI writes a line per part from its time range, and each part goes '
+        'out with its own line after its number', (tester) async {
+      final fixture = _Fixture();
+      addTearDown(fixture.dispose);
+      await fixture.seed();
+      fixture.aiGate = Completer<RealClipCaptionResult>()
+        ..complete(answer(const {
+          'p1': 'The boss fight starts',
+          'p2': 'The boss raises its guard',
+        }));
+      await fixture.mount(tester);
+      await revealVideoEnglishControl(tester, line(0));
+      expect(lineText(tester, 0), isEmpty);
+      await _tap(tester, 'uploader-ai-generate-button');
+      final request = fixture.aiRequests.single;
+      expect([for (final part in request.parts) part.id], ['p1', 'p2']);
+      expect([for (final part in request.parts) part.startSeconds], [0, 10]);
+      expect([for (final part in request.parts) part.endSeconds], [10, 20]);
+      expect(request.toJson()['parts'], hasLength(2));
+      await _tap(tester, 'uploader-shared-ai-apply');
+      await revealVideoEnglishControl(tester, line(1));
+      expect(lineText(tester, 0), 'The boss fight starts');
+      expect(lineText(tester, 1), 'The boss raises its guard');
+      await _reviewToFinalConfirmation(tester);
+      expect(
+          find.descendant(
+              of: _key('clip-group-part-caption-${_partIds[1]}'),
+              matching: find.textContaining('(2/2) The boss raises its guard')),
+          findsOneWidget);
+      await _tap(tester, 'clip-group-confirm');
+      expect(fixture.postRequests.map((request) => request.caption), [
+        '(1/2) The boss fight starts\n$aiShared',
+        '(2/2) The boss raises its guard\n$aiShared',
+      ]);
+      final group = fixture.store.groups[_groupId]!;
+      expect(group.sharedCaption, aiShared);
+      expect(group.partOpenings[_partIds.first]!.text, 'The boss fight starts');
+      expect(group.partOpenings[_partIds.first]!.sourceEndSeconds, 10);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the seller edits or clears a line before sending',
+        (tester) async {
+      final fixture = _Fixture();
+      addTearDown(fixture.dispose);
+      await fixture.seed();
+      await fixture.mount(tester);
+      await revealVideoEnglishControl(tester, line(0));
+      await tester.enterText(line(0), 'My own\nopening');
+      await tester.pumpAndSettle();
+      // One line: a new line typed or pasted is left out.
+      expect(lineText(tester, 0), 'My ownopening');
+      await tester.enterText(line(0), 'My own opening');
+      await tester.pumpAndSettle();
+      await _reviewToFinalConfirmation(tester);
+      await _tap(tester, 'clip-group-confirm');
+      expect(fixture.postRequests.map((request) => request.caption),
+          ['(1/2) My own opening\n$shared', '(2/2) $shared']);
+      expect(fixture.store.groups[_groupId]!.partOpenings.keys,
+          [_partIds.first]);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a line written for a part\'s earlier times is not used',
+        (tester) async {
+      final fixture = _Fixture();
+      addTearDown(fixture.dispose);
+      await fixture.seed();
+      final group = fixture.store.groups[_groupId]!;
+      fixture.store.groups[_groupId] = group.copyWith(partOpenings: {
+        _partIds.first: const ClipPartOpening(
+            text: 'Written for 0:00-0:05',
+            sourceStartSeconds: 0,
+            sourceEndSeconds: 5),
+        _partIds.last: const ClipPartOpening(
+            text: 'Still the second part',
+            sourceStartSeconds: 10,
+            sourceEndSeconds: 20),
+      });
+      await fixture.mount(tester);
+      await revealVideoEnglishControl(tester, line(1));
+      expect(lineText(tester, 0), isEmpty);
+      expect(lineText(tester, 1), 'Still the second part');
+      await _reviewToFinalConfirmation(tester);
+      await _tap(tester, 'clip-group-confirm');
+      expect(fixture.postRequests.map((request) => request.caption),
+          ['(1/2) $shared', '(2/2) Still the second part\n$shared']);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'with part numbers off there are no line fields and the AI is not '
+        'asked for lines', (tester) async {
+      final fixture = _Fixture();
+      addTearDown(fixture.dispose);
+      await fixture.seed();
+      await fixture.mount(tester);
+      await _tap(tester, 'clip-group-part-numbers-toggle');
+      expect(_key('clip-group-part-openings'), findsNothing);
+      await _tap(tester, 'uploader-ai-generate-button');
+      expect(fixture.aiRequests.single.parts, isEmpty);
+      expect(fixture.aiRequests.single.toJson().containsKey('parts'), isFalse);
       expect(tester.takeException(), isNull);
     });
   });

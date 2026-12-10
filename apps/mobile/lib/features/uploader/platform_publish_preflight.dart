@@ -24,6 +24,7 @@ class PublishMediaMetadata {
     this.formatBitRate,
     this.audioBitRate,
     this.colorTransfer,
+    this.pixelAspectRatio,
   });
 
   final double? durationSeconds;
@@ -54,6 +55,11 @@ class PublishMediaMetadata {
   /// Video `color_transfer`, such as `smpte2084` or `arib-std-b67` for HDR.
   final String? colorTransfer;
 
+  /// The width-to-height ratio of one stored pixel when the file's pixels
+  /// are not square (`readVideoPixelAspectRatio`); null for square pixels.
+  /// [width] and [height] are already the square-pixel picture's size.
+  final double? pixelAspectRatio;
+
   // Fields added after drafts began storing this metadata are written only
   // when known, so a receipt without them keeps its original JSON shape.
   Map<String, Object?> toJson() => {
@@ -74,6 +80,7 @@ class PublishMediaMetadata {
         if (formatBitRate != null) 'formatBitRate': formatBitRate,
         if (audioBitRate != null) 'audioBitRate': audioBitRate,
         if (colorTransfer != null) 'colorTransfer': colorTransfer,
+        if (pixelAspectRatio != null) 'pixelAspectRatio': pixelAspectRatio,
       };
 
   factory PublishMediaMetadata.fromJson(Map<String, Object?> json) {
@@ -95,6 +102,7 @@ class PublishMediaMetadata {
       'formatBitRate',
       'audioBitRate',
       'colorTransfer',
+      'pixelAspectRatio',
     };
     if (json.keys.any((key) => !keys.contains(key)) ||
         json['sizeBytes'] is! int ||
@@ -144,6 +152,7 @@ class PublishMediaMetadata {
       formatBitRate: positiveInt('formatBitRate'),
       audioBitRate: positiveInt('audioBitRate'),
       colorTransfer: boundedString('colorTransfer'),
+      pixelAspectRatio: positiveDouble('pixelAspectRatio'),
     );
   }
 }

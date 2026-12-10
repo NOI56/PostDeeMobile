@@ -13,6 +13,7 @@ import 'media3_render_check.dart';
 import 'native_media_render.dart' show nativeMediaRenderEnabled;
 import 'platform_publish_preflight.dart';
 import 'publish_media3_render.dart';
+import 'publish_picture_shape.dart';
 import 'publish_video_plan.dart';
 
 /// Receipt policy for files prepared under the publish-video rules: the
@@ -213,6 +214,7 @@ class TikTokVideoMetadata {
     this.container,
     this.colorTransfer,
     this.majorBrand,
+    this.pixelAspectRatio,
   });
   final String videoCodec;
   final double? averageFrameRate;
@@ -238,6 +240,11 @@ class TikTokVideoMetadata {
   /// and the like for MP4. FFprobe reports one format name for both.
   final String? majorBrand;
 
+  /// The width-to-height ratio of one stored pixel when the pixels are not
+  /// square; null for square pixels. [width] and [height] are already the
+  /// square-pixel picture's size.
+  final double? pixelAspectRatio;
+
   /// The same measurement in the shape the publish preflight checks.
   PublishMediaMetadata toPublishMediaMetadata({required int sizeBytes}) =>
       PublishMediaMetadata(
@@ -257,6 +264,7 @@ class TikTokVideoMetadata {
         formatBitRate: formatBitRate,
         audioBitRate: audioBitRate,
         colorTransfer: colorTransfer,
+        pixelAspectRatio: pixelAspectRatio,
       );
 
   PublishVideoSource toPublishVideoSource({required int sizeBytes}) =>
@@ -277,6 +285,7 @@ class TikTokVideoMetadata {
         audioChannels: audioChannels,
         container: container,
         colorTransfer: colorTransfer,
+        pixelAspectRatio: pixelAspectRatio,
       );
 }
 
@@ -344,8 +353,9 @@ bool isCompatibleTikTokPreparedVideo(
           output.audioChannels == channels);
 }
 
-/// Reads the actual stream, including phone rotation, rather than trusting the
-/// requested encoder or the container's successful return code.
+/// Reads the actual stream, including phone rotation and non-square pixels
+/// (the size is the picture viewers see), rather than trusting the requested
+/// encoder or the container's successful return code.
 TikTokVideoMetadata? readTikTokVideoMetadata(Map<dynamic, dynamic> properties) {
   final streams = properties['streams'];
   if (streams is! List) return null;
@@ -370,6 +380,10 @@ TikTokVideoMetadata? readTikTokVideoMetadata(Map<dynamic, dynamic> properties) {
       duration <= 0) {
     return null;
   }
+  final pixelAspectRatio = readVideoPixelAspectRatio(video);
+  final square = squarePixelVideoSize(width, height, pixelAspectRatio);
+  width = square.width;
+  height = square.height;
   final tags = video['tags'];
   var rotation = double.tryParse('${tags is Map ? tags['rotate'] : null}') ?? 0;
   final sideData = video['side_data_list'];
@@ -410,6 +424,7 @@ TikTokVideoMetadata? readTikTokVideoMetadata(Map<dynamic, dynamic> properties) {
     container: text(format is Map ? format['format_name'] : null),
     colorTransfer: text(video['color_transfer']),
     majorBrand: text(formatTags is Map ? formatTags['major_brand'] : null),
+    pixelAspectRatio: pixelAspectRatio,
   );
 }
 
@@ -614,7 +629,10 @@ Future<void> _deleteTemporaryDirectory(Directory directory) async {
 
 /// The `-vf` filter chain [publishVideoEncodeArguments] renders [spec] with:
 /// constant frame rate, scale without cropping, optional tone-map and SDR
-/// tag, and black padding. A Media3 render of [spec] is compared with a
+/// tag, square pixels and black padding. A picture whose shape is not the
+/// spec's (a source read with the wrong shape) is fitted inside
+/// `spec.width` x `spec.height` on black, never stretched
+/// ([publishFitScaleFilter]). A Media3 render of [spec] is compared with a
 /// frame made with this same filter.
 String publishVideoEncodeFilter(PublishVideoEncodeSpec spec,
     {bool sourceIsHdr = false}) {
@@ -622,13 +640,12 @@ String publishVideoEncodeFilter(PublishVideoEncodeSpec spec,
   final marksSdr = spec.toneMapHdr || sourceIsHdr;
   return [
     'fps=${spec.frameRate}',
-    'scale=${spec.width}:${spec.height}',
+    publishFitScaleFilter(spec.width, spec.height),
     if (spec.toneMapHdr) publishHdrToneMapFilter,
     if (marksSdr) publishSdrColorFilter,
-    if (canvas != null) ...[
-      'setsar=1',
+    publishFitPadFilter(spec.width, spec.height),
+    if (canvas != null)
       'pad=${canvas.width}:${canvas.height}:${canvas.x}:${canvas.y}:black',
-    ],
   ].join(',');
 }
 

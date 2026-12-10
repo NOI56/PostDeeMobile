@@ -168,6 +168,7 @@ class PublishVideoSource {
     this.audioChannels,
     this.container,
     this.colorTransfer,
+    this.pixelAspectRatio,
   });
 
   final int width;
@@ -198,6 +199,16 @@ class PublishVideoSource {
 
   /// Video stream `color_transfer`.
   final String? colorTransfer;
+
+  /// The width-to-height ratio of one stored pixel when the file's pixels
+  /// are not square; null for square pixels. [width] and [height] are
+  /// already the square-pixel picture's size.
+  final double? pixelAspectRatio;
+
+  /// The file stores square pixels. Such a file may go out untouched; one
+  /// that does not is always re-encoded in square pixels, because a
+  /// destination may show its stored pixels as they are (squeezed).
+  bool get hasSquarePixels => pixelAspectRatio == null;
 
   /// PQ (HDR10) or HLG video, which is tone-mapped to SDR when re-encoded.
   bool get isHdr => isHdrColorTransfer(colorTransfer);
@@ -270,6 +281,7 @@ class PublishVideoSource {
       audioChannels: media.channels,
       container: media.container,
       colorTransfer: media.colorTransfer,
+      pixelAspectRatio: media.pixelAspectRatio,
     );
   }
 }
@@ -765,6 +777,7 @@ bool isPublishVideoPassthroughEligible(PublishVideoSource source,
       inRange(source.height) &&
       !source.isAbove1080Class &&
       !source.isHdr &&
+      source.hasSquarePixels &&
       source._isMp4OrMov &&
       source.sizeBytes > 0 &&
       source.sizeBytes <= uploadMaxBytes;
@@ -931,6 +944,7 @@ PublishMediaMetadata _sourceMedia(PublishVideoSource source) =>
       container: source.container,
       videoBitRate: source.estimatedVideoBitsPerSecond,
       colorTransfer: source.colorTransfer,
+      pixelAspectRatio: source.pixelAspectRatio,
     );
 
 /// Instagram takes this file: the publish preflight passes (a duration
@@ -1018,9 +1032,10 @@ class PublishVideoPlan {
 /// [mainMustBePrepared] is true when TikTok is selected: main is then the
 /// prepared file (or the source passed through when it already complies).
 /// Every prepared main is 1080p class at most ([publishMainSize]). An HDR
-/// source, or one above 1080p class, is prepared as well when TikTok is not
-/// selected, so every destination gets the SDR 1080p-class main and its file
-/// is chosen from that main; when no uniform TikTok scale fits, such a clip
+/// source, one above 1080p class, or one stored in non-square pixels is
+/// prepared as well when TikTok is not selected, so every destination gets
+/// the SDR 1080p-class square-pixel main and its file is chosen from that
+/// main; when no uniform TikTok scale fits, such a clip
 /// stays untouched and is not reported as unsupported. Otherwise main is the
 /// source untouched. Instagram gets main when main
 /// passes its preflight, else compact. Facebook gets portrait when the clip
@@ -1036,7 +1051,10 @@ PublishVideoPlan planPublishVideos({
   final frameRate = targetFrameRate(
       averageFrameRate: source.averageFrameRate,
       realFrameRate: source.realFrameRate);
-  var main = mainMustBePrepared || source.isHdr || source.isAbove1080Class
+  var main = mainMustBePrepared ||
+          source.isHdr ||
+          source.isAbove1080Class ||
+          !source.hasSquarePixels
       ? _mainSpec(source, frameRate, uploadMaxBytes)
       : null;
   // A prepared main narrow enough for Instagram may be Instagram's file, so

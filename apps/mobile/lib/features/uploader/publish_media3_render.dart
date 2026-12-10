@@ -41,10 +41,11 @@ bool publishSpecFitsMedia3(PublishVideoEncodeSpec spec) {
 int _endMicroseconds(double durationSeconds) =>
     (durationSeconds * Duration.microsecondsPerSecond).ceil();
 
-/// The Media3 render of [spec] from the whole of [inputPath]: stretched to
-/// exactly `spec.width` x `spec.height` (FFmpeg's `scale=W:H`), centred on
-/// the black [PublishVideoCanvas] when there is one, at the constant
-/// `spec.frameRate` and today's first-attempt video bitrate. The sound is
+/// The Media3 render of [spec] from the whole of [inputPath]: scaled to
+/// exactly `spec.width` x `spec.height` when the picture has that shape, or
+/// fitted inside it on black when it does not, as `publishVideoEncodeFilter`
+/// does, centred on the black [PublishVideoCanvas] when there is one, at the
+/// constant `spec.frameRate` and today's first-attempt video bitrate. The sound is
 /// encoded as AAC at the spec's bitrate, sample rate and channels, as
 /// FFmpeg does; a silent source stays silent.
 MediaRenderRequest publishMedia3Request({
@@ -65,7 +66,7 @@ MediaRenderRequest publishMedia3Request({
           endMicroseconds: _endMicroseconds(sourceDurationSeconds),
         ),
       ],
-      fit: MediaRenderFit.stretch,
+      fit: MediaRenderFit.fitWhenShapeDiffers,
       width: spec.width,
       height: spec.height,
       canvasWidth: spec.canvas?.width,

@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'platform_publish_preflight.dart';
 import 'publish_media_probe.dart';
+import 'publish_picture_shape.dart';
 import 'publish_video_plan.dart';
 import 'tiktok_video_preparer.dart' show FfmpegRenderWatch;
 
@@ -821,10 +822,13 @@ class FfmpegClipSegmenter {
                       '0:a?',
                       '-vf',
                       [
-                        ('fps=$attemptFrameRate,'
-                            'scale=${size.width}:${size.height}'),
+                        'fps=$attemptFrameRate',
+                        // A picture of another shape than the planned size
+                        // is fitted on black, never stretched.
+                        publishFitScaleFilter(size.width, size.height),
                         if (attemptToneMap) publishHdrToneMapFilter,
                         if (isHdr) publishSdrColorFilter,
+                        publishFitPadFilter(size.width, size.height),
                       ].join(','),
                       '-c:v',
                       isAndroid ? 'h264_mediacodec' : 'h264_videotoolbox',

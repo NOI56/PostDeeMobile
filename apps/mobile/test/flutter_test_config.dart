@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:postdee_mobile/features/captions/ai_caption_consent.dart';
 import 'package:postdee_mobile/features/captions/caption_settings_guide_store.dart';
 import 'package:postdee_mobile/features/uploader/long_clip_guide_store.dart';
+import 'package:postdee_mobile/features/uploader/uploader_step_order.dart';
 
 import 'support/short_line_audit.dart';
 
@@ -20,12 +21,18 @@ import 'support/short_line_audit.dart';
 /// so it does not cover a too-long clip. `uploader_long_clip_test.dart`
 /// passes its own store to test the guide.
 ///
+/// Create post's header may leave the channels step without its check, as
+/// it could before 2026-12-10, so tests about the clip and caption steps
+/// need not choose a channel first. `uploader_channels_first_test.dart`
+/// turns the rule back on to test it.
+///
 /// `support/short_line_audit.dart` adds an opt-in check for text that ends on
 /// a lone short line; it does nothing unless the run asks for it.
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   debugAiCaptionConsentStoreOverride = const _AlreadyAgreedConsentStore();
   debugCaptionSettingsGuideStoreOverride = const _AlreadySeenGuideStore();
   debugLongClipGuideStoreOverride = const _AlreadySeenLongClipGuideStore();
+  debugUploaderChannelsSkippable = true;
   installShortLineAudit();
   await testMain();
 }

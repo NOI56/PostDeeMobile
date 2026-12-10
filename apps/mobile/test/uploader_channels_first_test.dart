@@ -15,6 +15,7 @@ import 'package:postdee_mobile/features/uploader/platform_publish_preflight.dart
 import 'package:postdee_mobile/features/uploader/platform_publish_settings.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
+import 'package:postdee_mobile/features/uploader/uploader_step_order.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -315,7 +316,14 @@ Future<void> _tapProgress(WidgetTester tester, int step) async {
 }
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    // flutter_test_config.dart lets other tests skip the channels step;
+    // these test the rule itself.
+    final skippable = debugUploaderChannelsSkippable;
+    debugUploaderChannelsSkippable = false;
+    addTearDown(() => debugUploaderChannelsSkippable = skippable);
+  });
 
   group('the header', () {
     testWidgets('draws channels, clip, caption, review with their places',
@@ -439,6 +447,85 @@ void main() {
       await _tapProgress(tester, _caption);
       _expectOnStep(_caption);
       _expectCompleted({_channels, _clip});
+    });
+
+    testWidgets(
+        'the channels cannot be skipped: the header keeps the seller there '
+        'until a channel is chosen', (tester) async {
+      const message = 'เชื่อมและเลือกอย่างน้อย 1 ช่องทางก่อน';
+      final wizard = await _wizard(tester);
+      await wizard.mount(tester);
+      for (final step in [_clip, _caption, _review]) {
+        await _tapProgress(tester, step);
+        _expectOnStep(_channels);
+        expect(find.text(message), findsOneWidget, reason: 'step $step');
+        _expectCompleted({});
+      }
+      await _select(tester, 'TIKTOK');
+      expect(find.text(message), findsNothing);
+      await _tapProgress(tester, _caption);
+      _expectOnStep(_caption);
+      _expectCompleted({_channels});
+      expect(wizard.apiWrites, 0);
+    });
+
+    testWidgets('the header does not skip a channel with an unknown account',
+        (tester) async {
+      final wizard = await _wizard(tester)..identities = false;
+      await wizard.mount(tester);
+      await _select(tester, 'TIKTOK');
+      await _tapProgress(tester, _clip);
+      _expectOnStep(_channels);
+      expect(find.textContaining('ยังตรวจไม่ได้ว่าจะโพสต์ลงบัญชีหรือเพจไหน'),
+          findsOneWidget);
+      _expectCompleted({});
+    });
+
+    testWidgets(
+        'the header leaves the channels as Next does: remembered settings '
+        'first, and a failed read stays there', (tester) async {
+      const failed =
+          'โหลดค่าที่จำไว้ไม่สำเร็จ กรุณาเปิดตั้งค่าช่องทางเพื่อตรวจสอบก่อน';
+      final wizard = await _signedInWizard(tester);
+      wizard.defaults.loadError = StateError('storage');
+      await wizard.mount(tester);
+      await _select(tester, 'TIKTOK');
+      await _tapProgress(tester, _caption);
+      _expectOnStep(_channels);
+      expect(find.text(failed), findsOneWidget);
+
+      wizard.defaults.loadError = null;
+      await _tapProgress(tester, _caption);
+      _expectOnStep(_caption);
+      expect(wizard.defaults.loads, 2);
+      // The remembered Direct Post applied on the way out.
+      await goToUploaderStep(tester, _channels);
+      expect(find.text('ต้องตั้งค่าโพสต์ตรง'), findsOneWidget);
+      expect(wizard.apiWrites, 0);
+    });
+
+    testWidgets(
+        'removing every channel later locks the steps after the channels '
+        'again', (tester) async {
+      const message = 'เชื่อมและเลือกอย่างน้อย 1 ช่องทางก่อน';
+      final wizard = await _wizard(tester);
+      await wizard.mount(tester);
+      await _select(tester, 'TIKTOK');
+      await _next(tester);
+      await _pick(tester);
+      await _next(tester);
+      await _write(tester, 'มีแคปชั่นแล้ว');
+      await goToUploaderStep(tester, _channels);
+      await _select(tester, 'TIKTOK');
+      for (final step in [_clip, _caption, _review]) {
+        await _tapProgress(tester, step);
+        _expectOnStep(_channels);
+        expect(find.text(message), findsOneWidget, reason: 'step $step');
+      }
+      await _next(tester);
+      _expectOnStep(_channels);
+      expect(find.text(message), findsOneWidget);
+      expect(wizard.apiWrites, 0);
     });
 
     for (final (locale, label, next) in const [
@@ -673,15 +760,11 @@ void main() {
   });
 
   group('the review gate', () {
-    testWidgets('no channel: back to channels with its message',
+    testWidgets('no channel: review stays on channels with its message',
         (tester) async {
       final wizard = await _wizard(tester);
       await wizard.mount(tester);
-      await goToUploaderStep(tester, _clip);
-      await _pick(tester);
-      await goToUploaderStep(tester, _caption);
-      await _write(tester, 'มีแคปชั่นแล้ว');
-      await _next(tester);
+      await _tapProgress(tester, _review);
       _expectOnStep(_channels);
       expect(find.text('เชื่อมและเลือกอย่างน้อย 1 ช่องทางก่อน'), findsOneWidget);
       _expectCompleted({});
@@ -968,10 +1051,35 @@ void main() {
       // Named once: the notice, not the form's top box as well.
       expect(find.textContaining('ฉบับร่างนี้มีช่องทางที่ยังไม่ได้เชื่อม'),
           findsOneWidget);
-      // The move saved the set: its caption is still there on the way back.
+      // The channels cannot be skipped: the header keeps the seller there
+      // with the same notice until the channel is connected or removed.
+      for (final step in [_clip, _caption]) {
+        await _tapProgress(tester, step);
+        _expectOnStep(_channels);
+        expect(
+            find.textContaining('ฉบับร่างนี้มีช่องทางที่ยังไม่ได้เชื่อม'),
+            findsOneWidget,
+            reason: 'step $step');
+      }
+      await _next(tester);
+      _expectOnStep(_channels);
+      expect(fixture.apiWrites, 0);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'chosen, connected channels are done even while a part still needs '
+        'its channel settings', (tester) async {
+      // Facebook has no Page choice yet, which only review asks for.
+      final fixture = ChannelsEnglishFixture(locale: const Locale('th'))
+        ..initialVideo = null;
+      await _mountSet(tester, fixture, platform: 'FACEBOOK_REELS');
+      _expectOnStep(_caption);
+      expect(_key('uploader-progress-complete-$_channels'), findsOneWidget);
+      // Back on the channels, the header goes on past them.
+      await goToUploaderStep(tester, _channels);
       await _tapProgress(tester, _caption);
       _expectOnStep(_caption);
-      expect(find.text('แคปชั่นของชุด'), findsWidgets);
       expect(fixture.apiWrites, 0);
       expect(tester.takeException(), isNull);
     });
@@ -1034,9 +1142,10 @@ Future<(VideoEnglishFixture, PublishDraft)> _seedDraft(
   return (fixture, draft);
 }
 
-/// Saves a one-part clip set sent to Instagram Reels and opens it, the way
-/// Create post opens a set after a split.
-Future<void> _mountSet(WidgetTester tester, VideoEnglishFixture fixture) async {
+/// Saves a one-part clip set sent to [platform] (Instagram Reels unless
+/// named) and opens it, the way Create post opens a set after a split.
+Future<void> _mountSet(WidgetTester tester, VideoEnglishFixture fixture,
+    {String platform = 'INSTAGRAM_REELS'}) async {
   SharedPreferences.setMockInitialValues({});
   PostDeeAuthSessionStore.instance.signIn(const AuthSession(
       userId: videoEnglishOwner, idToken: 'channels-first-set-token'));
@@ -1064,7 +1173,7 @@ Future<void> _mountSet(WidgetTester tester, VideoEnglishFixture fixture) async {
         caption: 'แคปชั่นของชุด',
         aiGuidance: '',
         watermarkEnabled: false,
-        platformApiValues: const {'INSTAGRAM_REELS'},
+        platformApiValues: {platform},
         clipGroupId: 'order-group',
         isClipGroupSource: id == 'order-source'));
   }
@@ -1084,7 +1193,7 @@ Future<void> _mountSet(WidgetTester tester, VideoEnglishFixture fixture) async {
                 index: 0,
                 sourceStartSeconds: 0,
                 sourceEndSeconds: 10,
-                platformApiValues: const {'INSTAGRAM_REELS'})
+                platformApiValues: {platform})
           ]),
       expectedRevision: null);
   await tester.pumpWidget(fixture.app());

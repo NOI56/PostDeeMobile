@@ -23,6 +23,7 @@ import '../../core/monitoring/postdee_analytics.dart';
 import '../../core/theme/app_theme.dart';
 import '../billing/paywall_screen.dart';
 import '../captions/ai_caption_consent.dart';
+import '../captions/caption_ai_target_memory_store.dart';
 import '../captions/caption_settings_guide_store.dart';
 import '../captions/caption_writing_style_store.dart';
 import '../captions/caption_tier_store.dart';

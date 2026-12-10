@@ -57,15 +57,26 @@ class PlatformCaptionAiTargets extends StatelessWidget {
     required this.selectedPlatforms,
     required this.onChanged,
     this.enabled = true,
+    this.platforms = captionPlatforms,
+    this.showBulkActions = false,
   });
 
   final Set<SocialPlatform> selectedPlatforms;
   final ValueChanged<Set<SocialPlatform>> onChanged;
   final bool enabled;
 
+  /// The channels offered, such as only the post's own channels (owner
+  /// request 2026-12-11). They keep the order of [captionPlatforms].
+  final Iterable<SocialPlatform> platforms;
+
+  /// "Select all" and "Clear all" above the channels, like the channels
+  /// step, when more than one channel is offered.
+  final bool showBulkActions;
+
   @override
   Widget build(BuildContext context) {
-    final selected = captionPlatforms.where(selectedPlatforms.contains).toSet();
+    final offered = captionPlatforms.where(platforms.contains).toList();
+    final selected = offered.where(selectedPlatforms.contains).toSet();
     final colors = Theme.of(context).colorScheme;
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -130,22 +141,45 @@ class PlatformCaptionAiTargets extends StatelessWidget {
           ));
         }
 
+        Widget bulkAction(String key, String label, Set<SocialPlatform>? to) =>
+            TextButton(
+              key: ValueKey(key),
+              onPressed: enabled && to != null ? () => onChanged(to) : null,
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 9),
+              ),
+              child: CaptionText(label),
+            );
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (var index = 0; index < captionPlatforms.length; index += 2)
+            if (showBulkActions && offered.length > 1) ...[
+              Wrap(
+                alignment: WrapAlignment.end,
+                children: [
+                  bulkAction('ai-caption-target-select-all', 'เลือกทั้งหมด',
+                      selected.length < offered.length ? offered.toSet() : null),
+                  bulkAction('ai-caption-target-clear-all', 'ล้างทั้งหมด',
+                      selected.isEmpty ? null : const {}),
+                ],
+              ),
+              const SizedBox(height: 4),
+            ],
+            for (var index = 0; index < offered.length; index += 2)
               Padding(
-                padding: EdgeInsets.only(
-                    bottom: index + 2 < captionPlatforms.length ? 8 : 0),
+                padding:
+                    EdgeInsets.only(bottom: index + 2 < offered.length ? 8 : 0),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(child: target(captionPlatforms[index])),
+                    Expanded(child: target(offered[index])),
                     const SizedBox(width: 8),
                     // An odd last channel keeps half the row, like the rest.
                     Expanded(
-                        child: index + 1 < captionPlatforms.length
-                            ? target(captionPlatforms[index + 1])
+                        child: index + 1 < offered.length
+                            ? target(offered[index + 1])
                             : const SizedBox.shrink()),
                   ],
                 ),

@@ -33,6 +33,7 @@ import '../billing/addon_pending_store.dart';
 import '../billing/store_payment_pending.dart';
 import '../captions/ai_caption_consent.dart';
 import '../captions/caption_writing_style_store.dart';
+import '../captions/caption_ai_target_memory_store.dart';
 import '../captions/caption_settings_guide_store.dart';
 import '../captions/caption_tier_store.dart';
 import '../home/home_screen.dart';
@@ -40,6 +41,7 @@ import '../link_in_bio/link_in_bio_draft_store.dart';
 import '../link_in_bio/link_in_bio_screen.dart';
 import '../notifications/admin_console_link.dart';
 import '../notifications/firebase_push_messaging_gateway.dart';
+import '../notifications/notification_entry_prompt.dart';
 import '../notifications/notification_history_store.dart';
 import '../notifications/notifications_screen.dart';
 import '../notifications/post_result_banner.dart';
@@ -179,6 +181,8 @@ class PostDeeShell extends StatefulWidget {
 
 class _PostDeeShellState extends State<PostDeeShell> {
   static const _onboardingStore = OnboardingSeenStore();
+  static const _notificationEntryPrompt = NotificationEntryPromptStore();
+  bool _notificationEntryAskScheduled = false;
 
   late final PostDeeAuthController _authController;
   late final AccountAccessRevoker _accountAccessRevoker;
@@ -468,10 +472,24 @@ class _PostDeeShellState extends State<PostDeeShell> {
     unawaited(_openNotificationsAfterPermission());
   }
 
-  // A queued post or a support message gives notification permission clear
-  // context: its result or the team's reply may arrive while the app is
-  // closed. Asking here keeps sign-in uninterrupted. The system decides
+  // Asked once on this phone when a signed-in member first reaches the app,
+  // after sign-in, the age check and onboarding (owner 2026-12-10: at the
+  // start, never while a post is being sent), and after a support message,
+  // whose reply may arrive while the app is closed. The system decides
   // whether a prompt appears again; the bell remains the explicit retry.
+  void _scheduleNotificationEntryAsk() {
+    if (_notificationEntryAskScheduled || PostDeeLayout.isWeb) return;
+    _notificationEntryAskScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted || !_authController.session.isSignedIn) {
+        _notificationEntryAskScheduled = false;
+        return;
+      }
+      if (!await _notificationEntryPrompt.claimFirstAsk() || !mounted) return;
+      await _requestOptionalNotifications();
+    });
+  }
+
   Future<void> _requestOptionalNotifications() async {
     try {
       await _pushMessagingGateway.initialize();
@@ -1047,11 +1065,6 @@ class _PostDeeShellState extends State<PostDeeShell> {
                   _handleScheduledPostCreated(post);
                 }
               },
-              onPostAccepted: (_) {
-                if (_composerBelongsToCurrentOwner(route)) {
-                  unawaited(_requestOptionalNotifications());
-                }
-              },
               onPublishFinished: () => _finishPostComposer(route, 0),
               verifyPhone: _verifyPhoneFromComposer,
             ),
@@ -1373,6 +1386,12 @@ class _PostDeeShellState extends State<PostDeeShell> {
           // Only a "guide seen" mark; nothing for the seller to remove.
         }
         try {
+          await const SharedPreferencesCaptionAiTargetMemoryStore()
+              .clearForDeletedAccount(capturedOwnerUserId);
+        } catch (_) {
+          // Only which channels were ticked; nothing for the seller to remove.
+        }
+        try {
           await const SharedPreferencesLongClipGuideStore()
               .clearForDeletedAccount(capturedOwnerUserId);
         } catch (_) {
@@ -1674,6 +1693,9 @@ class _PostDeeShellState extends State<PostDeeShell> {
               onLocaleChanged: widget.languageController.setLocale));
         }
 
+        // Home shows while the onboarding flag still loads; ask only once
+        // it is known that no intro comes first.
+        if (_showOnboarding == false) _scheduleNotificationEntryAsk();
         return _buildMainShell(context);
       },
     );

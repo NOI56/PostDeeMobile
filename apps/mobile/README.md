@@ -35,6 +35,64 @@ screen with separate captions on, which used to replace it.
   a set's caption page to lay out like a single clip's.
 - **Not done.** No phone check.
 
+## Choose channels for AI: the post's channels, select all, and memory (2026-12-11)
+
+Branch `claude/caption-channel-picker-memory`. With separate captions per
+channel on, "สร้างแคปชั่น" opens "เลือกช่องทางให้ AI เขียน", which listed all
+five caption channels even when the post went to two, and opened with
+nothing ticked each time. The owner asked for three things: show only the
+channels chosen for the post, a way to tick them all at once, and remember
+what the seller ticked so it is ticked again next time.
+
+- The sheet offers only the post's own caption channels (chosen on the
+  channels step, which now comes first and cannot be skipped). A post with
+  no channel yet still sees all five.
+- Above the channels, "เลือกทั้งหมด" and "ล้างทั้งหมด" as on the channels
+  step (`ai-caption-target-select-all`, `ai-caption-target-clear-all`), only
+  when more than one channel is offered. A post with one channel opens with
+  it ticked.
+- Each confirm remembers, per signed-in account on this phone, each offered
+  channel's answer (`caption_ai_target_memory_store.dart`, key
+  `postdee.caption_ai_targets.v1.<account>`). The next time the sheet opens,
+  a channel answered before gets that answer back; a channel never answered
+  keeps the post's own choice (nothing, for a new post). A channel the post
+  does not have keeps its older answer. A missing or broken preference only
+  means nothing is ticked in advance; deleting the account removes it.
+- The price line and the credits per use do not change: AI still charges
+  once however many channels are ticked.
+- Copy reuses "Select all" / "Clear all", already in all seven languages.
+- Tests: `test/caption_ai_target_memory_test.dart`. Tests elsewhere use a
+  store that remembers nothing (`test/flutter_test_config.dart`).
+
+## Notification permission is asked at the start, not while sending (2026-12-10)
+
+Branch `claude/notification-ask-at-start`. The owner saw Android's "allow
+notifications" prompt appear in the middle of sending a post and wants it at
+the start instead. Since 2026-11-12 the shell asked through the uploader's
+`onPostAccepted`, which fires when the server accepts a post, while the send
+screen is still running (for a clip set, while later parts still upload).
+
+- **Asked once at entry.** `PostDeeShell` asks the first time a signed-in
+  member reaches the main app on a phone, after sign-in, the age check and
+  onboarding (`_scheduleNotificationEntryAsk`; it waits until the onboarding
+  flag has loaded, because Home builds while it loads).
+  `NotificationEntryPromptStore` in `notification_entry_prompt.dart`
+  (notifications feature) keeps a per-phone
+  `postdee_notifications_asked_on_entry` flag so later launches do not ask
+  again; when storage fails it does not ask. Members updating from an older
+  build are asked once on their next launch; Android shows nothing if they
+  already allowed or blocked notifications. The website does not ask at
+  entry.
+- **Never while sending.** The shell no longer passes `onPostAccepted` to
+  the uploader. The support chat ask (2026-12-03) and the bell on Home stay
+  as the retries.
+- **Tests.** `test/postdee_shell_test.dart`: first entry asks once and a
+  second launch does not; a failed ask stays quiet; the sign-in screen does
+  not ask; onboarding finishes before the ask; the composer has no
+  `onPostAccepted`; a scheduled post does not ask.
+- **Not done.** Not yet checked on a phone; it reaches customers in the next
+  Play build.
+
 ## Create post: the channels step cannot be skipped (2026-12-10)
 
 Branch `claude/channels-step-gate`. The owner saw the header on the caption

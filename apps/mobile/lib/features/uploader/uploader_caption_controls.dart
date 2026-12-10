@@ -274,6 +274,40 @@ extension _UploaderCaptionControls on _UploaderScreenState {
         onOpenSettings: _openCaptionSettingsFromGuide,
       );
 
+  /// The channels "choose channels for AI" offers: only the post's own
+  /// (owner request 2026-12-11), or every caption channel before any is
+  /// chosen.
+  List<SocialPlatform> get _aiCaptionTargetChoices {
+    final own = captionPlatforms.where(_selectedPlatforms.contains).toList();
+    return own.isEmpty ? captionPlatforms : own;
+  }
+
+  /// The seller's last answer per channel on this device. A missing or
+  /// broken preference only means nothing is ticked in advance.
+  Future<Map<SocialPlatform, bool>> _rememberedAiCaptionTargets(
+      String? owner) async {
+    if (owner == null || owner.isEmpty) return const {};
+    try {
+      return await resolveCaptionAiTargetMemoryStore().load(owner);
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  void _rememberAiCaptionTargets(String? owner, List<SocialPlatform> offered,
+      Set<SocialPlatform> chosen) {
+    if (owner == null || owner.isEmpty) return;
+    unawaited(() async {
+      try {
+        await resolveCaptionAiTargetMemoryStore().remember(owner, {
+          for (final platform in offered) platform: chosen.contains(platform),
+        });
+      } catch (_) {
+        // Not remembered this time; the choice still applies to this post.
+      }
+    }());
+  }
+
   Future<void> _onGenerateCaptionPressed() async {
     if (_captionControlsBusy) return;
     FocusManager.instance.primaryFocus?.unfocus();
@@ -288,11 +322,23 @@ extension _UploaderCaptionControls on _UploaderScreenState {
       final session = PostDeeAuthSessionStore.instance.captureSession();
       final source = _localFilePathController.text;
       final generation = _captionGeneration;
-      var selected =
-          Set<SocialPlatform>.of(_platformSettings.aiCaptionPlatforms);
+      final owner = PostDeeAuthSessionStore.instance.session.stableUserId;
+      final offered = _aiCaptionTargetChoices;
       _updateCaptionState(() => _captionControlsOpen = true);
       Set<SocialPlatform>? confirmed;
       try {
+        final remembered = await _rememberedAiCaptionTargets(owner);
+        if (!mounted ||
+            !session.isCurrent ||
+            source != _localFilePathController.text ||
+            generation != _captionGeneration ||
+            !_platformSettings.usePlatformCaptions) {
+          return;
+        }
+        var selected = preselectAiCaptionTargets(
+            offered: offered,
+            remembered: remembered,
+            current: _platformSettings.aiCaptionPlatforms);
         confirmed = await showPostDeeSheet<Set<SocialPlatform>>(
           context: context,
           builder: (sheetContext) {
@@ -325,6 +371,8 @@ extension _UploaderCaptionControls on _UploaderScreenState {
                           children: [
                             const SizedBox(height: AppTheme.spaceXs),
                             PlatformCaptionAiTargets(
+                                platforms: offered,
+                                showBulkActions: true,
                                 selectedPlatforms: selected,
                                 onChanged: (value) =>
                                     refresh(() => selected = value)),
@@ -363,6 +411,7 @@ extension _UploaderCaptionControls on _UploaderScreenState {
         return;
       }
       _setAiCaptionPlatforms(confirmed);
+      _rememberAiCaptionTargets(owner, offered, confirmed);
     }
     if (mounted && quotedTier != _effectiveCaptionTier) {
       _updateCaptionState(() => _aiCaptionInfoMessage =

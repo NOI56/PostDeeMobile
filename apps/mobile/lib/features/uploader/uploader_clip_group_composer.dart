@@ -55,6 +55,15 @@ class _ClipCaptionComposer {
       draftId, () => TextEditingController()..addListener(_onChanged));
   Map<String, String> get openingTexts =>
       {for (final entry in openings.entries) entry.key: entry.value.text};
+
+  /// The filled lines only, in a fixed order, so building an empty field
+  /// does not read as an edit (the set is not saved when the app leaves).
+  Map<String, String> get _openingSnapshot => {
+        for (final id in openings.keys.toList()..sort())
+          if (normalizeClipPartOpening(openings[id]!.text) case final text
+              when text.isNotEmpty)
+            id: text,
+      };
   bool legacyCaptions = false;
   bool savingReview = false;
   bool submittingReview = false;
@@ -88,7 +97,7 @@ class _ClipCaptionComposer {
         group.revision,
         reviewController.hasUnsavedChanges,
         partNumbers,
-        openingTexts,
+        _openingSnapshot,
         [
           for (final (id, platform) in platformOverrides)
             [id, platform.apiValue]

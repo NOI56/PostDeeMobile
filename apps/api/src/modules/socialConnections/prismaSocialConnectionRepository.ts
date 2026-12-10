@@ -188,6 +188,8 @@ type SocialConnectAttemptDelegate = {
     where: { returnTokenHash: string; expiresAt: { gt: Date } };
     data: { providerResult: Prisma.InputJsonValue };
   }) => Promise<{ count: number }>;
+  // Optional so older test doubles fit; a refresh without a nonce needs it.
+  findMany?: (args: { where: { userId: string; expiresAt: { gt: Date } } }) => Promise<PrismaSocialConnectAttempt[]>;
 };
 
 type PrismaPostProxyProfileGroup = { userId?: string; setNumber: number; groupId: string; createdAt: Date };
@@ -649,6 +651,17 @@ export const createPrismaSocialConnectionRepository = ({
     const attempt = mapAttempt(await prisma.socialConnectAttempt.findUnique({ where: { nonceHash } }));
     return attempt?.userId === userId ? attempt : undefined;
   },
+  ...(prisma.socialConnectAttempt?.findMany ? {
+    // One row per member and platform (primary key), so at most one each.
+    listLiveConnectAttempts: async ({ userId, now }: { userId: string; now: string }) => {
+      const rows = await prisma.socialConnectAttempt.findMany!({ where: { userId, expiresAt: { gt: new Date(now) } } });
+      return rows
+        .map(mapAttempt)
+        .filter((attempt): attempt is SocialConnectAttempt => attempt?.userId === userId)
+        .sort((left, right) => supportedSocialConnectionPlatforms.indexOf(left.platform) -
+          supportedSocialConnectionPlatforms.indexOf(right.platform));
+    }
+  } : {}),
   completeConnectAttempt: async (input) => {
     assertCredentialMatchesProvider(input);
     try {

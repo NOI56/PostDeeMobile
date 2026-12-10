@@ -554,11 +554,14 @@ export const createPostProxyConnectionFlow = ({
 
   // Saves the attempt's account. An account another member's connection
   // holds answers the transfer offer when the caller's own group proves it.
+  // Without `offerTransfer` (a refresh without the nonce) that conflict
+  // rethrows instead, and nothing is noted on the attempt.
   const complete = async (
     attempt: SocialConnectAttempt,
     nonceHash: string,
     profile: PostProxyProfile,
-    page?: PlacementWithId
+    page?: PlacementWithId,
+    { offerTransfer = true }: { offerTransfer?: boolean } = {}
   ): Promise<PostProxyFlowOutcome> => {
     // Without the platform account id the one-account-per-member rule cannot
     // apply, so wait until PostProxy reports it (Facebook rows use the Page).
@@ -582,7 +585,7 @@ export const createPostProxyConnectionFlow = ({
         setNumber: attempt.setNumber ?? defaultSocialAccountSet
       });
     } catch (error) {
-      if (error instanceof SocialAccountAlreadyLinkedError && integration.externalAccountId &&
+      if (offerTransfer && error instanceof SocialAccountAlreadyLinkedError && integration.externalAccountId &&
           await findTransferableHolder(attempt.userId, attempt.platform, {
             id: profile.id, platformUserId: integration.externalAccountId
           })) {
@@ -610,13 +613,14 @@ export const createPostProxyConnectionFlow = ({
   const completeFacebook = async (
     attempt: SocialConnectAttempt,
     nonceHash: string,
-    profile: PostProxyProfile
+    profile: PostProxyProfile,
+    options?: { offerTransfer?: boolean }
   ): Promise<PostProxyFlowOutcome> => {
     const pages = readPages(await client.listPlacements(profile.id));
     if (profile.placementsSyncStatus === null || profile.placementsSyncStatus === 'syncing') {
       return connectionPending({ pages: pages.length });
     }
-    if (pages.length === 1) return complete(attempt, nonceHash, profile, pages[0]);
+    if (pages.length === 1) return complete(attempt, nonceHash, profile, pages[0], options);
     if (pages.length > 1) {
       return errorOutcome(409, {
         code: 'SOCIAL_FACEBOOK_PAGE_CHOICE_REQUIRED',
@@ -690,20 +694,66 @@ export const createPostProxyConnectionFlow = ({
     return 'continue';
   };
 
+  // A refresh without the nonce: the app lost it (for example Android
+  // stopped PostDee while the member signed in at the platform). The
+  // caller's own live PostProxy attempts into their sets' current groups
+  // complete only on a clean success: the attempt's profile is active, it is
+  // not an account the member already saved (a re-authorization waits for
+  // its nonce), and the account saves without a conflict. Anything else
+  // (waiting, a Facebook Page choice, an account another member holds, a
+  // failure) leaves the attempt untouched for its nonce, and the refresh
+  // answers as before. Returns the slots completed.
+  const completeLostAttempts = async (
+    userId: string,
+    groups: PostProxyProfileGroupRecord[],
+    profilesByGroup: Map<string, PostProxyProfile[]>,
+    connections: SocialConnection[]
+  ): Promise<Array<{ platform: SocialConnectionPlatform; setNumber: number }>> => {
+    if (!store.listLiveConnectAttempts) return [];
+    const attempts = await store.listLiveConnectAttempts({ userId, now: now().toISOString() });
+    const completed: Array<{ platform: SocialConnectionPlatform; setNumber: number }> = [];
+    for (const attempt of attempts) {
+      const setNumber = attempt.setNumber ?? defaultSocialAccountSet;
+      if (attempt.userId !== userId || attempt.provider !== 'POSTPROXY' || !isLive(attempt) ||
+          !groups.some((group) => group.setNumber === setNumber && group.groupId === attempt.profileId)) {
+        continue;
+      }
+      const profile = attemptProfile(attempt, profilesByGroup.get(attempt.profileId) ?? []);
+      if (profile?.status !== 'active' || connections.some((connection) =>
+        readConnectionProvider(connection) === 'POSTPROXY' && connection.postPeerAccountId === profile.id)) {
+        continue;
+      }
+      try {
+        const outcome = attempt.platform === 'FACEBOOK_REELS'
+          ? await completeFacebook(attempt, attempt.nonceHash, profile, { offerTransfer: false })
+          : await complete(attempt, attempt.nonceHash, profile, undefined, { offerTransfer: false });
+        if (outcome.kind === 'ok' && outcome.connectAttemptConsumed) completed.push({ platform: attempt.platform, setNumber });
+      } catch (error) {
+        // The attempt stays for its nonce. Another member's account is the
+        // nonce's to answer (a transfer offer), so it is not reported.
+        if (!(error instanceof SocialAccountAlreadyLinkedError)) {
+          reportMonitoringError(error, { operation: 'postproxy.refresh.lostAttempt' });
+        }
+      }
+    }
+    return completed;
+  };
+
   // Ordinary refresh upkeep: a PostProxy row whose profile left its group is
   // removed; a renamed account updates its display name. PostPeer rows stay
-  // untouched (they read as "reconnect needed").
+  // untouched (they read as "reconnect needed"). `skip` holds the slots this
+  // refresh just completed.
   const reconcile = async (
     userId: string,
     connections: SocialConnection[],
     groups: PostProxyProfileGroupRecord[],
     profilesByGroup: Map<string, PostProxyProfile[]>,
-    skip?: { platform: SocialConnectionPlatform; setNumber: number }
+    skip: Array<{ platform: SocialConnectionPlatform; setNumber: number }> = []
   ) => {
     for (const existing of connections) {
       if (readConnectionProvider(existing) !== 'POSTPROXY') continue;
       const setNumber = readConnectionSetNumber(existing);
-      if (skip && skip.platform === existing.platform && skip.setNumber === setNumber) continue;
+      if (skip.some((slot) => slot.platform === existing.platform && slot.setNumber === setNumber)) continue;
       const group = groups.find((candidate) => candidate.setNumber === setNumber);
       const profile = (group ? profilesByGroup.get(group.groupId) ?? [] : []).find((candidate) =>
         candidate.id === existing.postPeerAccountId &&
@@ -758,6 +808,17 @@ export const createPostProxyConnectionFlow = ({
 
     let consumed = false;
     let trace: SocialConnectionTraceFields = { outcome: attempt ? 'no_new_integration' : 'reconciled' };
+    let completedSlots: Array<{ platform: SocialConnectionPlatform; setNumber: number }> = [];
+    if (nonceHash === undefined) {
+      completedSlots = await completeLostAttempts(userId, groups, profilesByGroup, connections);
+      if (completedSlots[0]) {
+        trace = {
+          platform: completedSlots[0].platform,
+          completedWithoutNonce: completedSlots.length,
+          outcome: 'completed_without_nonce'
+        };
+      }
+    }
     if (attempt && nonceHash) {
       const attemptProfiles = profilesByGroup.get(attempt.profileId) ?? [];
       const decision = await decideAttempt(attempt, nonceHash, attemptProfiles, connections);
@@ -771,11 +832,10 @@ export const createPostProxyConnectionFlow = ({
         consumed = decision.connectAttemptConsumed === true;
         trace = decision.trace;
         // A cancelled attempt still reconciles below.
+        if (consumed) completedSlots = [{ platform: attempt.platform, setNumber: attempt.setNumber ?? defaultSocialAccountSet }];
       }
     }
-    await reconcile(userId, connections, groups, profilesByGroup, consumed && attempt
-      ? { platform: attempt.platform, setNumber: attempt.setNumber ?? defaultSocialAccountSet }
-      : undefined);
+    await reconcile(userId, connections, groups, profilesByGroup, completedSlots);
     return { kind: 'ok', ...(nonceHash === undefined ? {} : { connectAttemptConsumed: consumed }), trace };
   };
 

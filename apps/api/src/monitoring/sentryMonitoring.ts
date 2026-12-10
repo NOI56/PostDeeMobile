@@ -22,6 +22,7 @@ export const monitoringOperations: ReadonlySet<string> = new Set([
   'tiktok.client', 'tiktok.sync.lateSend',
   'postStats.postDetail', 'postStats.sync', 'postStats.sync.getPostStats', 'postStats.sync.plan',
   'postStats.sync.record',
+  'postpeer.refresh.lostAttempt', 'postproxy.refresh.lostAttempt',
   'postproxy.connect.unkeptGroupDelete', 'postproxy.groupCleanup', 'postproxy.groupCleanup.cursor',
   'postproxy.groupCleanup.extraSetsRead', 'postproxy.groupCleanup.notify',
   'postproxy.forbidden', 'postproxy.groupCleanup.recordEvent', 'postproxy.legacy', 'postproxy.legacyRefund',

@@ -909,6 +909,31 @@ describe('Prisma PostProxy connection state', () => {
       .resolves.toBeUndefined();
   });
 
+  // A refresh without the nonce (the app lost it) reads these.
+  it('lists the owner\'s unexpired attempts in one query, and only with findMany', async () => {
+    const findMany = vi.fn().mockResolvedValue([
+      { ...attemptRow, platform: 'YOUTUBE_SHORTS', setNumber: 2, provider: 'POSTPROXY', baselineIntegrationIds: [],
+        returnTokenHash: 'return-hash', returnTarget: null, providerResult: null },
+      { ...attemptRow, setNumber: 1, provider: 'POSTPEER', returnTokenHash: null, returnTarget: null, providerResult: null },
+      // A platform this build does not know is skipped.
+      { ...attemptRow, platform: 'SHOPEE_VIDEO', nonceHash: 'hash-shopee' }
+    ]);
+    const { repository } = withGroups({}, { findMany });
+    await expect(repository.listLiveConnectAttempts!({ userId: 'owner-a', now: '2026-10-23T10:01:00.000Z' }))
+      .resolves.toEqual([
+        { userId: 'owner-a', platform: 'TIKTOK', setNumber: 1, profileId: 'profile-a', nonceHash: 'hash-a',
+          expiresAt: '2026-10-23T10:15:00.000Z', baselineIntegrationIds: ['integration-old'] },
+        { userId: 'owner-a', platform: 'YOUTUBE_SHORTS', setNumber: 2, profileId: 'profile-a', nonceHash: 'hash-a',
+          expiresAt: '2026-10-23T10:15:00.000Z', baselineIntegrationIds: [], provider: 'POSTPROXY',
+          returnTokenHash: 'return-hash' }
+      ]);
+    expect(findMany).toHaveBeenCalledExactlyOnceWith({
+      where: { userId: 'owner-a', expiresAt: { gt: new Date('2026-10-23T10:01:00.000Z') } }
+    });
+    // Older test doubles without findMany keep a refresh as it was.
+    expect(createPrismaSocialConnectionRepository({ prisma: createPrisma({}) }).listLiveConnectAttempts).toBeUndefined();
+  });
+
   it.each(['ios', 'ios-staging'])('reads a stored iPhone %s return target back', async (returnTarget) => {
     const stored = {
       ...attemptRow, baselineIntegrationIds: [], provider: 'POSTPROXY', returnTokenHash: 'return-hash', returnTarget,

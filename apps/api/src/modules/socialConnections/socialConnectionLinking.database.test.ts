@@ -432,4 +432,26 @@ describe.skipIf(!databaseUrl).sequential('social linking real PostgreSQL transac
     expect(await prisma.tikTokCredential.count({ where: { userId: second } })).toBe(0);
     expect(await prisma.tikTokCredential.count({ where: { userId: first } })).toBe(1);
   });
+
+  // A refresh without the nonce (2026-12-10) reads these and completes by
+  // the stored hash.
+  it('lists only the member\'s unexpired attempts, and their stored hash completes one once', async () => {
+    const [userId, other] = await Promise.all([member(), member()]);
+    const live = await attempt(userId);
+    await store.beginConnectAttempt({
+      userId, platform: 'YOUTUBE_SHORTS', setNumber: 2, profileId: 'grp-lost', provider: 'POSTPROXY',
+      nonceHash: createHash('sha256').update(randomUUID()).digest('hex'), returnTokenHash: `return-${randomUUID()}`,
+      expiresAt: new Date(Date.now() - 1_000).toISOString(), baselineIntegrationIds: []
+    });
+    await attempt(other);
+    const listed = await store.listLiveConnectAttempts!({ userId, now: new Date().toISOString() });
+    // Like getConnectAttempt, the row's own timestamps ride along unused.
+    expect(listed).toEqual([expect.objectContaining({ ...live, setNumber: 1 })]);
+    expect(listed[0]).not.toHaveProperty('provider');
+    const input = { ...completion(live), nonceHash: listed[0]!.nonceHash };
+    const results = await Promise.all([store.completeConnectAttempt(input), store.completeConnectAttempt(input)]);
+    expect(results.filter(Boolean)).toHaveLength(1);
+    await expect(store.listLiveConnectAttempts!({ userId, now: new Date().toISOString() })).resolves.toEqual([]);
+    expect(await store.listLiveConnectAttempts!({ userId: other, now: new Date().toISOString() })).toHaveLength(1);
+  });
 });

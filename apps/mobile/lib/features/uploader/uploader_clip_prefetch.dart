@@ -92,6 +92,7 @@ extension _UploaderClipPrefetch on _UploaderScreenState {
       platforms: platforms,
       prepareTikTok: prepareTikTok,
       tikTokMaxDurationSeconds: tikTokMaxDurationSeconds,
+      fit: draft.pictureFit,
       stopped: stopped,
     );
   }
@@ -106,6 +107,7 @@ extension _UploaderClipPrefetch on _UploaderScreenState {
     required Set<SocialPlatform> platforms,
     required bool prepareTikTok,
     required int tikTokMaxDurationSeconds,
+    required PublishPictureFit fit,
     required bool Function() stopped,
   }) async {
     final temporaries = <TikTokPreparedVideoResult>[];
@@ -118,6 +120,7 @@ extension _UploaderClipPrefetch on _UploaderScreenState {
         sent: platforms,
         prepareTikTok: prepareTikTok,
         tikTokMaxDurationSeconds: tikTokMaxDurationSeconds,
+        fit: fit,
         temporaries: temporaries,
         report: (stage, fraction, {detail, followsBytes = false}) {},
         budget: PublishRenderBudget()..expect(1),

@@ -8,6 +8,7 @@ import 'clip_segmenter.dart';
 import 'device_storage_full.dart';
 import 'fast_clip_segmenter.dart';
 import 'media3_render_check.dart';
+import 'publish_picture_shape.dart';
 import 'publish_video_plan.dart';
 import 'tiktok_video_preparer.dart';
 
@@ -215,6 +216,9 @@ List<String> _pictureFilters(
 }) {
   final crop = _cropFilter(input.crop);
   return [
+    // Non-square pixels first become the shape viewers see, as Media3 does,
+    // so the crop and the fit below work on that picture.
+    publishSquarePixelsFilter,
     if (crop != null) crop,
     ('scale=$width:$height:force_original_aspect_ratio=decrease'
         ':force_divisible_by=2'),

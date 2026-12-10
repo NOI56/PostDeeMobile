@@ -71,6 +71,7 @@ List<PublishDraft> projectClipGroupDrafts(
           isClipGroupSource: isSource,
           accountSet: draft.accountSet,
           aiCaptionResult: draft.aiCaptionResult,
+          pictureFit: draft.pictureFit,
         );
       }(),
   ]);

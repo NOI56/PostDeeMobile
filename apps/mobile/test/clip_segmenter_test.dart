@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/features/uploader/clip_segmenter.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_preflight.dart';
+import 'package:postdee_mobile/features/uploader/publish_picture_shape.dart';
 import 'package:postdee_mobile/features/uploader/publish_video_plan.dart';
 
 void main() {
@@ -156,7 +157,7 @@ void main() {
       ],
     ));
     expect(result.parts.single.metadata.width, 1080);
-    expect(commands.single, contains('fps=30,scale=1080:1920'));
+    expect(commands.single, contains('fps=30,${publishFitScaleFilter(1080, 1920)},${publishFitPadFilter(1080, 1920)}'));
   });
 
   test('a composer size for a different video is not trusted', () async {
@@ -176,7 +177,7 @@ void main() {
       ],
     ));
     expect(result.parts, hasLength(1));
-    expect(commands.single, contains('fps=30,scale=720:1280'));
+    expect(commands.single, contains('fps=30,${publishFitScaleFilter(720, 1280)},${publishFitPadFilter(720, 1280)}'));
   });
 
   test('a last part may not end after the probed video track', () async {
@@ -452,7 +453,7 @@ void main() {
       expect(commands, hasLength(2));
       for (final command in commands) {
         expect(filters(command),
-            'fps=30,scale=720:1280,$publishHdrToneMapFilter,$publishSdrColorFilter');
+            'fps=30,${publishFitScaleFilter(720, 1280)},$publishHdrToneMapFilter,$publishSdrColorFilter,${publishFitPadFilter(720, 1280)}');
         expect(command, containsAllInOrder(publishSdrColorArguments));
       }
       expect(result.hdrToneMapSkipped, isFalse);
@@ -472,9 +473,9 @@ void main() {
               source: media(colorTransfer: 'smpte2084'), run: runFailing(1))
           .call(request());
       expect(commands.map(filters), [
-        'fps=30,scale=720:1280,$publishHdrToneMapFilter,$publishSdrColorFilter',
-        'fps=30,scale=720:1280,$publishSdrColorFilter',
-        'fps=30,scale=720:1280,$publishSdrColorFilter',
+        'fps=30,${publishFitScaleFilter(720, 1280)},$publishHdrToneMapFilter,$publishSdrColorFilter,${publishFitPadFilter(720, 1280)}',
+        'fps=30,${publishFitScaleFilter(720, 1280)},$publishSdrColorFilter,${publishFitPadFilter(720, 1280)}',
+        'fps=30,${publishFitScaleFilter(720, 1280)},$publishSdrColorFilter,${publishFitPadFilter(720, 1280)}',
       ]);
       for (final command in commands) {
         // An untoned 8-bit part is still tagged SDR, so nothing later
@@ -499,9 +500,9 @@ void main() {
                 result: Future.value(succeeded), cancel: () async {});
           }).call(request());
       expect(commands.map(filters), [
-        'fps=30,scale=720:1280,$publishHdrToneMapFilter,$publishSdrColorFilter',
-        'fps=30,scale=720:1280,$publishHdrToneMapFilter,$publishSdrColorFilter',
-        'fps=30,scale=720:1280,$publishSdrColorFilter',
+        'fps=30,${publishFitScaleFilter(720, 1280)},$publishHdrToneMapFilter,$publishSdrColorFilter,${publishFitPadFilter(720, 1280)}',
+        'fps=30,${publishFitScaleFilter(720, 1280)},$publishHdrToneMapFilter,$publishSdrColorFilter,${publishFitPadFilter(720, 1280)}',
+        'fps=30,${publishFitScaleFilter(720, 1280)},$publishSdrColorFilter,${publishFitPadFilter(720, 1280)}',
       ]);
       expect(result.parts, hasLength(2));
       expect(result.hdrToneMapSkipped, isTrue);
@@ -539,7 +540,7 @@ void main() {
       await expectLater(processor(run: runFailing(99)).call(request()),
           throwsA(isA<ClipSegmentException>()));
       expect(commands, hasLength(1));
-      expect(filters(commands.single), 'fps=30,scale=720:1280');
+      expect(filters(commands.single), 'fps=30,${publishFitScaleFilter(720, 1280)},${publishFitPadFilter(720, 1280)}');
       expect(commands.single, isNot(contains('-color_trc')));
     });
 
@@ -552,9 +553,9 @@ void main() {
               .call(request()),
           throwsA(isA<ClipSegmentException>()));
       expect(commands.map(filters), [
-        'fps=60,scale=720:1280,$publishHdrToneMapFilter,$publishSdrColorFilter',
-        'fps=30,scale=720:1280,$publishHdrToneMapFilter,$publishSdrColorFilter',
-        'fps=30,scale=720:1280,$publishSdrColorFilter',
+        'fps=60,${publishFitScaleFilter(720, 1280)},$publishHdrToneMapFilter,$publishSdrColorFilter,${publishFitPadFilter(720, 1280)}',
+        'fps=30,${publishFitScaleFilter(720, 1280)},$publishHdrToneMapFilter,$publishSdrColorFilter,${publishFitPadFilter(720, 1280)}',
+        'fps=30,${publishFitScaleFilter(720, 1280)},$publishSdrColorFilter,${publishFitPadFilter(720, 1280)}',
       ]);
       expect(temporary.existsSync(), isFalse);
     });
@@ -576,9 +577,9 @@ void main() {
                 command[command.indexOf('-b:v') + 1],
               )),
           [
-            ('fps=60,scale=720:1280', '60', '7500000'),
-            ('fps=30,scale=720:1280', '30', '5000000'),
-            ('fps=30,scale=720:1280', '30', '5000000'),
+            ('fps=60,${publishFitScaleFilter(720, 1280)},${publishFitPadFilter(720, 1280)}', '60', '7500000'),
+            ('fps=30,${publishFitScaleFilter(720, 1280)},${publishFitPadFilter(720, 1280)}', '30', '5000000'),
+            ('fps=30,${publishFitScaleFilter(720, 1280)},${publishFitPadFilter(720, 1280)}', '30', '5000000'),
           ]);
       expect(result.parts.map((part) => part.metadata.fps), [30, 30]);
       expect(result.parts.map((part) => part.file.uri.pathSegments.last),
@@ -891,7 +892,7 @@ void main() {
                 fps: partFps.toDouble(),
                 realFps: partFps.toDouble())).call(request());
         for (final command in commands) {
-          expect(command, contains('fps=$partFps,scale=720:1280'));
+          expect(command, contains('fps=$partFps,${publishFitScaleFilter(720, 1280)},${publishFitPadFilter(720, 1280)}'));
           expect(command,
               containsAllInOrder(['-r', '$partFps', '-fps_mode', 'cfr']));
         }
@@ -949,7 +950,7 @@ void main() {
               width: 1080,
               height: 1920)).call(request());
       for (final command in commands) {
-        expect(command, contains('fps=30,scale=1080:1920'));
+        expect(command, contains('fps=30,${publishFitScaleFilter(1080, 1920)},${publishFitPadFilter(1080, 1920)}'));
       }
       expect(result.parts.first.metadata.width, 1080);
       expect(result.parts.first.metadata.height, 1920);

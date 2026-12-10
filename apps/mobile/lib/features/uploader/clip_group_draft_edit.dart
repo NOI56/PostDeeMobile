@@ -71,5 +71,6 @@ PublishDraftSaveRequest clipGroupMemberSaveRequest(
     // Inert in clip sets; kept so the draft's data survives the edit.
     channelTrimPlan: draft.channelTrimPlan,
     accountSet: draft.accountSet,
+    pictureFit: draft.pictureFit,
   );
 }

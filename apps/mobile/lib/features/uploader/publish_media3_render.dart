@@ -1,5 +1,6 @@
 import 'media3_render_check.dart';
 import 'native_media_render.dart';
+import 'publish_picture_shape.dart';
 import 'publish_video_plan.dart';
 
 // How a per-channel publish file is asked of Android's Media3 engine: the
@@ -41,12 +42,16 @@ bool publishSpecFitsMedia3(PublishVideoEncodeSpec spec) {
 int _endMicroseconds(double durationSeconds) =>
     (durationSeconds * Duration.microsecondsPerSecond).ceil();
 
-/// The Media3 render of [spec] from the whole of [inputPath]: stretched to
-/// exactly `spec.width` x `spec.height` (FFmpeg's `scale=W:H`), centred on
-/// the black [PublishVideoCanvas] when there is one, at the constant
-/// `spec.frameRate` and today's first-attempt video bitrate. The sound is
+/// The Media3 render of [spec] from the whole of [inputPath]: scaled to
+/// exactly `spec.width` x `spec.height` when the picture has that shape, or
+/// fitted inside it on black when it does not, as `publishVideoEncodeFilter`
+/// does, centred on the black [PublishVideoCanvas] when there is one, at the
+/// constant `spec.frameRate` and today's first-attempt video bitrate. The sound is
 /// encoded as AAC at the spec's bitrate, sample rate and channels, as
-/// FFmpeg does; a silent source stays silent.
+/// FFmpeg does; a silent source stays silent. A spec that fills
+/// ([PublishVideoEncodeSpec.cropToFill]) first cuts the middle of the
+/// [sourceWidth] x [sourceHeight] upright picture to its shape, as
+/// [publishFillCropFilter] does.
 MediaRenderRequest publishMedia3Request({
   required String id,
   required String inputPath,
@@ -54,6 +59,8 @@ MediaRenderRequest publishMedia3Request({
   required PublishVideoEncodeSpec spec,
   required double sourceDurationSeconds,
   required bool sourceHasAudio,
+  int? sourceWidth,
+  int? sourceHeight,
 }) =>
     MediaRenderRequest(
       id: id,
@@ -63,9 +70,12 @@ MediaRenderRequest publishMedia3Request({
           inputPath: inputPath,
           startMicroseconds: 0,
           endMicroseconds: _endMicroseconds(sourceDurationSeconds),
+          crop: spec.cropToFill
+              ? _fillCrop(spec, sourceWidth, sourceHeight)
+              : null,
         ),
       ],
-      fit: MediaRenderFit.stretch,
+      fit: MediaRenderFit.fitWhenShapeDiffers,
       width: spec.width,
       height: spec.height,
       canvasWidth: spec.canvas?.width,
@@ -81,6 +91,23 @@ MediaRenderRequest publishMedia3Request({
             )
           : MediaRenderAudio.none,
     );
+
+MediaRenderCrop _fillCrop(
+    PublishVideoEncodeSpec spec, int? sourceWidth, int? sourceHeight) {
+  if (sourceWidth == null ||
+      sourceHeight == null ||
+      sourceWidth < 2 ||
+      sourceHeight < 2) {
+    throw ArgumentError('A filled render needs the upright source size');
+  }
+  final cut = publishFillCropFractions(
+      sourceWidth: sourceWidth,
+      sourceHeight: sourceHeight,
+      width: spec.width,
+      height: spec.height);
+  return MediaRenderCrop(
+      left: cut.left, top: cut.top, width: cut.width, height: cut.height);
+}
 
 /// What the Media3 render of [spec] must be: the output frame, the constant
 /// rate, the source's length, sound exactly when the source has it (with

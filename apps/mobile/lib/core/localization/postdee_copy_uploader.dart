@@ -2603,9 +2603,29 @@ const _clipCopy = <String, (String, String)>{
     'Đang chuẩn bị cắt video...',
     'Inihahanda ang paghati ng clip...'
   ),
-  'Landscape videos can be posted. Facebook and YouTube get black bars above and below automatically.': (
-    'Có thể đăng video ngang. Bản gửi lên Facebook và YouTube sẽ được tự động thêm viền đen trên và dưới.',
-    'Puwedeng i-post ang landscape na video. Awtomatikong lalagyan ng itim na bar sa itaas at ibaba para sa Facebook at YouTube.'
+  'This video is landscape': (
+    'Video này quay ngang',
+    'Naka-landscape ang video na ito'
+  ),
+  'Choose how it shows on vertical screens': (
+    'Chọn cách hiển thị trên màn hình dọc',
+    'Piliin kung paano ito lalabas sa patayong screen'
+  ),
+  'Whole picture': (
+    'Trọn khung hình',
+    'Buong larawan'
+  ),
+  'Black bars above and below': (
+    'Có viền đen trên và dưới',
+    'May itim na guhit sa itaas at ibaba'
+  ),
+  'Fill the screen': (
+    'Đầy màn hình',
+    'Punuin ang screen'
+  ),
+  'Left and right edges cut off': (
+    'Cắt bớt hai bên trái và phải',
+    'Mapuputol ang kaliwa at kanang gilid'
   ),
   'This video is not 9:16. Facebook gets black bars added automatically.': (
     'Video này không phải 9:16. Bản gửi lên Facebook sẽ được tự động thêm viền đen.',

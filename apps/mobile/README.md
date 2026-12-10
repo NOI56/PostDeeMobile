@@ -30,6 +30,32 @@ the number.
 - **Not done.** No phone check and no real AI run on Staging yet; how well
   the AI places what it hears and sees into each part is unverified.
 
+## The connect guide says to switch accounts in account 2 or later (2026-12-10)
+
+Branch `claude/connect-set-account-hint`. The owner asked how a member with
+several accounts (account sets) connects account 2 and 3. A social account
+can sit in only one account, but the platform's connection page reuses the
+account the browser is already signed in to, so connecting TikTok in account
+2 can silently pick account 1's TikTok and end in "already connected in
+account 1". The owner asked for a tip on the connect guide, only from
+account 2 on, per platform.
+
+- When Connect channels shows account 2 or later, the guide that opens before
+  the connection page adds a warning-coloured line under its steps
+  (`connect-guide-other-account-note`): use a social account not connected in
+  your other accounts, and how to switch on that platform's page. TikTok:
+  sign out of TikTok in the browser first, because TikTok approves the
+  signed-in account at once. YouTube: choose "use another account" in
+  Google's chooser. Instagram and Threads: switch accounts on the page or
+  sign out in the browser. Facebook: choose a Page not connected in another
+  account; switch Facebook accounts the same way when the Page belongs to
+  another login. The text says "browser", not Chrome, because the phone's
+  default browser opens the page and the website uses its own tab.
+- Account 1, members without account sets, and the future destinations that
+  cannot be connected yet see the guide as before.
+- Copy in all seven languages (`postdee_copy_connect_other_account.dart`).
+  Not checked on a device; not in a Play build yet (next build after 2022).
+
 ## Part numbers in clip-set captions (2026-12-10)
 
 Branch `claude/split-part-caption-numbers`. The owner's screenshots showed a

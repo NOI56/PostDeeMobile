@@ -38,6 +38,33 @@ the channels, so a post could reach the caption with no channel chosen.
   back on.
 - Not checked on a phone.
 
+## Create-post header no longer speeds up the content after a flick (2026-12-10)
+
+Branch `claude/create-post-scroll-smooth`. A friend of the owner found that
+scrolling a create-post step down did not feel smooth where the header
+shrinks. Measured frame by frame, a drag was one to one with the finger, but
+a flick was not: once the finger lifted, the fling scrolled the step and the
+header kept shrinking on top of it, so the content moved about twice as fast
+as the finger had (31 px a frame after a 16 px a frame flick) until the
+header was small, then dropped to the fling's own pace. A release part way
+without a flick had a second jolt: the header's finish jumped from rest
+straight to full speed.
+
+- `UploaderCollapsingHeader` now treats the fling after the seller's drag
+  like the drag: the header's change in height comes out of the step's
+  scroll (`correctBy` in the header's layout, as during a drag), so the
+  content glides on at the pace the finger left it, in both directions.
+  Scrolls the app makes by itself still leave the header alone, and a fling
+  that reaches the top still shows the whole header at once.
+- The finish after a release part way uses `Curves.fastOutSlowIn` instead of
+  `Curves.easeOutCubic` (same 200 ms), so it eases in from rest. Which way it
+  finishes is unchanged: the way the seller was scrolling, never back.
+- **Tests.** Three new cases in `test/uploader_collapsing_header_test.dart`
+  on a long step: a flick down and a flick back up never move the content
+  faster than the finger left it and never speed it up again, and the finish
+  after a slow release starts gently. All three fail on the previous header.
+- Not device-checked; no APK built.
+
 ## Landscape clips can fill the screen (2026-12-10)
 
 Branch `claude/landscape-fill-choice`, on top of the no-squeeze fix. The

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -305,6 +306,148 @@ void main() {
     expect(height(), moreOrLessEquals(100, epsilon: 0.5),
         reason: 'pulling the step down still grows the header back');
     expect(tester.takeException(), isNull);
+  });
+
+  /// A 140 px header that shrinks to 60 px above a long step, for measuring
+  /// how far the step content moves on screen in each frame.
+  Future<ScrollController> openLongStep(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: UploaderCollapsingHeader(
+      scrollController: controller,
+      header: (context, collapse) => SizedBox(
+          key: const ValueKey('long-header'), height: 140 - 80 * collapse),
+      body: ListView(
+        key: const ValueKey('long-step'),
+        controller: controller,
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          for (var row = 0; row < 60; row++)
+            SizedBox(height: 50, child: Text('row $row')),
+        ],
+      ),
+    ))));
+    return controller;
+  }
+
+  double longHeader(WidgetTester tester) =>
+      tester.getSize(key('long-header')).height;
+
+  /// Where the top of the step content is on screen.
+  double contentTop(WidgetTester tester, ScrollController controller) =>
+      longHeader(tester) - controller.position.pixels;
+
+  /// Flicks the long step: the finger moves [step] px every 16 ms frame and
+  /// lifts while still moving. Returns how far the content moved on screen
+  /// in each of the next [frames] frames.
+  Future<List<double>> flick(
+      WidgetTester tester, ScrollController controller, double step,
+      {int frames = 12}) async {
+    final gesture = await tester.createGesture();
+    var time = const Duration(seconds: 10);
+    await gesture.down(tester.getCenter(key('long-step')), timeStamp: time);
+    for (final move in [step * 1.25, step, step]) {
+      time += const Duration(milliseconds: 16);
+      await gesture.moveBy(Offset(0, move), timeStamp: time);
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await gesture.up(timeStamp: time);
+    final moves = <double>[];
+    var last = contentTop(tester, controller);
+    for (var frame = 0; frame < frames; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      final now = contentTop(tester, controller);
+      moves.add(now - last);
+      last = now;
+    }
+    return moves;
+  }
+
+  /// The content glides on after the finger lifts: never faster than the
+  /// finger left it and never speeding up again.
+  void expectGlide(List<double> moves, double fingerStep) {
+    final speeds = [for (final move in moves) move.abs()];
+    for (var frame = 0; frame < speeds.length; frame++) {
+      expect(speeds[frame], lessThanOrEqualTo(fingerStep.abs() + 0.5),
+          reason: 'frame $frame moved ${speeds[frame]} px, faster than the '
+              'finger (${fingerStep.abs()} px a frame): $speeds');
+      if (frame > 1) {
+        expect(speeds[frame], lessThanOrEqualTo(speeds[frame - 1] + 0.5),
+            reason: 'the content sped up again at frame $frame: $speeds');
+      }
+    }
+    expect(speeds.reduce(math.max), greaterThan(fingerStep.abs() / 2),
+        reason: 'the flick carried on after the finger lifted: $speeds');
+  }
+
+  testWidgets('a flick down glides on while the header shrinks',
+      (tester) async {
+    final controller = await openLongStep(tester);
+    expect(longHeader(tester), 140);
+
+    final moves = await flick(tester, controller, -16);
+
+    expectGlide(moves, -16);
+    await tester.pumpAndSettle();
+    expect(longHeader(tester), moreOrLessEquals(60, epsilon: 0.5));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a flick back up glides on while the header grows',
+      (tester) async {
+    final controller = await openLongStep(tester);
+    controller.jumpTo(900);
+    await tester.drag(key('long-step'), const Offset(0, -200));
+    await tester.pumpAndSettle();
+    expect(longHeader(tester), moreOrLessEquals(60, epsilon: 0.5));
+
+    final moves = await flick(tester, controller, 16);
+
+    expectGlide(moves, 16);
+    await tester.pumpAndSettle();
+    expect(longHeader(tester), moreOrLessEquals(140, epsilon: 0.5));
+    expect(controller.position.pixels, greaterThan(600),
+        reason: 'the header came back mid-step');
+  });
+
+  testWidgets('the finish after a slow release eases in from rest',
+      (tester) async {
+    final controller = await openLongStep(tester);
+    final gesture = await tester.createGesture();
+    var time = const Duration(seconds: 10);
+    await gesture.down(tester.getCenter(key('long-step')), timeStamp: time);
+    for (final move in [-24.0, -8.0, -8.0]) {
+      time += const Duration(milliseconds: 100);
+      await gesture.moveBy(Offset(0, move), timeStamp: time);
+      await tester.pump();
+    }
+    // The finger rests before it lifts, so nothing is moving any more.
+    time += const Duration(milliseconds: 300);
+    await gesture.up(timeStamp: time);
+    final released = longHeader(tester);
+    expect(released, inExclusiveRange(61, 139),
+        reason: 'the finger left the header part way');
+
+    final moves = <double>[];
+    var last = contentTop(tester, controller);
+    for (var frame = 0; frame < 4; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      final now = contentTop(tester, controller);
+      moves.add((now - last).abs());
+      last = now;
+    }
+    final remaining = released - 60;
+    expect(moves.take(2).every((move) => move < remaining * 0.1), isTrue,
+        reason: 'the header starts finishing gently, not at full speed: '
+            '$moves of $remaining px');
+    await tester.pumpAndSettle();
+    expect(longHeader(tester), moreOrLessEquals(60, epsilon: 0.5));
   });
 
   testWidgets('scrolling the app does by itself leaves the header alone',

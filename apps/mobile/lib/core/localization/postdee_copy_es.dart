@@ -8,6 +8,7 @@
 // copy lives with the other languages in postdee_copy_plan_sales.dart).
 import 'postdee_copy_business_credits.dart';
 import 'postdee_copy_catalog_gaps.dart';
+import 'postdee_copy_cloud_clip.dart';
 import 'postdee_copy_es_account.dart';
 import 'postdee_copy_es_create.dart';
 import 'postdee_copy_extra_set_lowering.dart';
@@ -28,6 +29,7 @@ const spanishUiTranslations = <String, String>{
   ...extraSetLoweringSpanishUiTranslations,
   ...paymentPendingSpanishUiTranslations,
   ...youTubeChannelSpanishUiTranslations,
+  ...cloudClipSpanishUiTranslations,
   'Privacy Policy':
       'Política de privacidad',
   'Terms of Service':

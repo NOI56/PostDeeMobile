@@ -16,6 +16,7 @@ class PendingPickedClip {
     this.durationSeconds,
     required this.ready,
     this.thumbnailPath,
+    this.source = PickedClipSource.phone,
     ValueListenable<double?>? progress,
     VoidCallback? onCancel,
   })  : progress = progress ?? ValueNotifier<double?>(null),
@@ -39,6 +40,10 @@ class PendingPickedClip {
 
   /// A still of the clip, when the phone can make one quickly.
   final Future<String?>? thumbnailPath;
+
+  /// Where the clip was kept. An online clip is downloaded during the copy,
+  /// so its wait depends on the internet connection.
+  final PickedClipSource source;
   final Future<PickedVideoFile> ready;
   final VoidCallback? _onCancel;
   bool _cancelled = false;
@@ -50,6 +55,51 @@ class PendingPickedClip {
     _cancelled = true;
     _onCancel?.call();
   }
+}
+
+/// Where a picked clip was kept before it was copied into the app.
+enum PickedClipSource {
+  /// On the phone, or a place this code cannot tell apart from it.
+  phone,
+
+  /// Only online in Google Photos: the copy downloads it.
+  googlePhotos,
+
+  /// Only online with another storage app: the copy downloads it.
+  online,
+}
+
+/// The Android photo picker's own provider for clips on the phone.
+const _localPickerProvider = 'com.android.providers.media.photopicker';
+
+/// Google Photos' providers start with its package name.
+const _googlePhotosPackage = 'com.google.android.apps.photos';
+
+/// Reads where a clip lives from the link the Android photo picker gives:
+/// `content://media/picker/<user>/<provider>/media/<id>` (or
+/// `picker_get_content`), where `<provider>` is the photo picker itself for a
+/// clip on the phone and the cloud storage app for a clip kept only online.
+/// Any other link says [PickedClipSource.phone], so the app never claims a
+/// download it cannot see.
+PickedClipSource pickedClipSourceFromUri(String uri) {
+  final parsed = Uri.tryParse(uri);
+  if (parsed == null || parsed.scheme != 'content' || parsed.host != 'media') {
+    return PickedClipSource.phone;
+  }
+  final segments = parsed.pathSegments;
+  if (segments.length < 3 ||
+      (segments[0] != 'picker' && segments[0] != 'picker_get_content')) {
+    return PickedClipSource.phone;
+  }
+  // A provider of another phone user is written "<user>@<provider>".
+  final provider = segments[2].substring(segments[2].indexOf('@') + 1);
+  if (provider.isEmpty || provider == _localPickerProvider) {
+    return PickedClipSource.phone;
+  }
+  return provider == _googlePhotosPackage ||
+          provider.startsWith('$_googlePhotosPackage.')
+      ? PickedClipSource.googlePhotos
+      : PickedClipSource.online;
 }
 
 class ClipPreparationCancelled implements Exception {
@@ -116,6 +166,7 @@ class AndroidClipPicker {
       durationSeconds: durationMs == null ? null : durationMs / 1000,
       progress: progress,
       thumbnailPath: _thumbnail(uri),
+      source: pickedClipSourceFromUri(uri),
       ready: ready,
       onCancel: () => unawaited(_channel
           .invokeMethod<void>('cancelCopy', {'id': id})

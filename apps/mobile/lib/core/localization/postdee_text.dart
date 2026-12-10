@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import 'postdee_copy_business_credits.dart';
 import 'postdee_copy_catalog_gaps.dart';
+import 'postdee_copy_cloud_clip.dart';
 import 'postdee_copy_clip_edit.dart';
 import 'postdee_copy_common.dart';
 import 'postdee_copy_draft_account_set.dart';
@@ -94,6 +95,7 @@ final postDeeUiTranslations = Map<String, (String, String)>.unmodifiable({
   ...extraSetLoweringUiTranslations,
   ...paymentPendingUiTranslations,
   ...youTubeChannelUiTranslations,
+  ...cloudClipUiTranslations,
   ...catalogGapUiTranslations,
   ...commonUiTranslations,
 });

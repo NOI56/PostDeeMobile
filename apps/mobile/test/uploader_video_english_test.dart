@@ -270,10 +270,12 @@ Future<void> scrollToVideoEnglishClipCard(WidgetTester tester) async {
 
 /// A clip the Android picker answered with, still copying into the app.
 class PreparingClipFake {
-  PreparingClipFake(this.name, {this.sizeBytes = 119248807});
+  PreparingClipFake(this.name,
+      {this.sizeBytes = 119248807, this.source = PickedClipSource.phone});
 
   final String name;
   final int sizeBytes;
+  final PickedClipSource source;
   final progress = ValueNotifier<double?>(0);
   final ready = Completer<PickedVideoFile>();
   int cancels = 0;
@@ -282,6 +284,7 @@ class PreparingClipFake {
     name: name,
     sizeBytes: sizeBytes,
     durationSeconds: 60,
+    source: source,
     progress: progress,
     ready: ready.future,
     onCancel: () {

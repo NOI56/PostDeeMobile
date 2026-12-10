@@ -96,6 +96,9 @@ class _Fixture extends VideoEnglishFixture {
   bool refuseSecondByDailyLimit = false;
   final dailyChecks = <List<PlatformDailyLimitCheckPost>>[];
   Future<bool> Function(List<PlatformDailyLimitCheckPost> posts)? onDailyCheck;
+
+  /// Answers a lookup instead of [recoverFound] when set.
+  Future<QueuedPostResult?> Function(CreatePostRequest request)? onRecover;
   DateTime currentTime = _now;
   // Destinations saved in the drafts and the set. Only Instagram is connected.
   Set<String> platforms = const {_platform};
@@ -310,6 +313,7 @@ class _Fixture extends VideoEnglishFixture {
         },
         recoverPostSubmission: (request) async {
           recoveryRequests.add(request);
+          if (onRecover case final recover?) return recover(request);
           if (corruptRecoveryResponse) {
             return QueuedPostResult(
                 id: 'corrupt-recovered-post',
@@ -1453,5 +1457,132 @@ void main() {
     expect(group.isComplete, isTrue);
     expect(group.updatedAt.isAtSameMomentAs(_now), isTrue);
     expect(tester.takeException(), isNull);
+  });
+
+  // Owner decision 2026-12-10: every part a channel gets from a set starts
+  // its caption with its part number, so the parts do not read as one post
+  // repeated. This caption is English text in Automatic mode, which gets the
+  // bare number.
+  group('part numbers', () {
+    const shared = 'Caption for the reviewed set';
+    Finder toggle() => _key('clip-group-part-numbers-toggle');
+    Finder inToggle(String text) =>
+        find.descendant(of: toggle(), matching: find.textContaining(text));
+
+    testWidgets(
+        'each part goes out with its number while the saved caption stays '
+        'shared', (tester) async {
+      final fixture = _Fixture();
+      addTearDown(fixture.dispose);
+      await fixture.seed();
+      await fixture.mount(tester);
+      await revealVideoEnglishControl(tester, toggle());
+      expect(tester.widget<SwitchListTile>(toggle()).value, isTrue);
+      expect(inToggle('Each part starts with (1/2)'), findsOneWidget);
+      await _reviewToFinalConfirmation(tester);
+      for (var i = 0; i < _partIds.length; i++) {
+        expect(
+            find.descendant(
+                of: _key('clip-group-part-caption-${_partIds[i]}'),
+                matching: find.textContaining('(${i + 1}/2) $shared')),
+            findsOneWidget);
+      }
+      await _tap(tester, 'clip-group-confirm');
+      expect(fixture.postRequests, hasLength(2));
+      for (var i = 0; i < _partIds.length; i++) {
+        final request = fixture.postRequests[i];
+        expect(request.caption, '(${i + 1}/2) $shared');
+        expect(
+            (request.platformSettings[_platform]!
+                as Map<String, Object?>)['caption'],
+            '(${i + 1}/2) $shared');
+      }
+      final group = fixture.store.groups[_groupId]!;
+      expect(group.sharedCaption, shared);
+      expect(group.numberPartsInCaptions, isTrue);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('turned off, every part sends the shared caption as it is',
+        (tester) async {
+      final fixture = _Fixture();
+      addTearDown(fixture.dispose);
+      await fixture.seed();
+      await fixture.mount(tester);
+      await _tap(tester, 'clip-group-part-numbers-toggle');
+      expect(tester.widget<SwitchListTile>(toggle()).value, isFalse);
+      expect(inToggle('Every part uses the same caption'), findsOneWidget);
+      await _reviewToFinalConfirmation(tester);
+      expect(fixture.store.groups[_groupId]!.numberPartsInCaptions, isFalse);
+      await _tap(tester, 'clip-group-confirm');
+      expect(fixture.postRequests, hasLength(2));
+      for (final request in fixture.postRequests) {
+        expect(request.caption, shared);
+        expect(
+            (request.platformSettings[_platform]! as Map<String, Object?>)
+                .containsKey('caption'),
+            isFalse);
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('each part\'s caption card shows the number it will get',
+        (tester) async {
+      final fixture = _Fixture();
+      addTearDown(fixture.dispose);
+      await fixture.seed();
+      await fixture.mount(tester);
+      await _tap(tester, 'uploader-platform-captions-toggle');
+      Finder field(int part) => _key(
+          'clip-group-platform-caption-${_partIds[part]}-$_platform');
+      for (var i = 0; i < _partIds.length; i++) {
+        await revealVideoEnglishControl(tester, field(i));
+        expect(tester.widget<TextField>(field(i)).decoration!.prefixText,
+            '(${i + 1}/2) ');
+        // The number is added on sending; the text the seller edits stays.
+        expect(tester.widget<TextField>(field(i)).controller!.text, shared);
+      }
+      await _tap(tester, 'clip-group-part-numbers-toggle');
+      for (var i = 0; i < _partIds.length; i++) {
+        await revealVideoEnglishControl(tester, field(i));
+        expect(
+            tester.widget<TextField>(field(i)).decoration!.prefixText, isNull);
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'a part an earlier build sent without a number is still found and '
+        'not sent again', (tester) async {
+      final fixture = _Fixture();
+      addTearDown(fixture.dispose);
+      await fixture.seed();
+      final key = await fixture.seedUnknownReceipt(_partIds.first);
+      // The server holds the earlier request, which carried no number.
+      fixture.onRecover = (request) async {
+        if (request.caption != shared) {
+          throw const ApiException('Request changed',
+              statusCode: 409, code: 'IDEMPOTENCY_KEY_REUSED');
+        }
+        return QueuedPostResult(
+            id: 'earlier-${_partIds.first}',
+            videoS3Key: request.videoS3Key,
+            platforms: request.platforms,
+            status: 'QUEUED');
+      };
+      await fixture.mount(tester);
+      await _reviewToFinalConfirmation(tester);
+      await _tap(tester, 'clip-group-confirm');
+      expect(fixture.recoveryRequests.map((request) => request.caption),
+          ['(1/2) $shared', shared]);
+      expect(fixture.recoveryRequests.map((request) => request.videoS3Key),
+          [key, key]);
+      expect(fixture.postRequests.map((request) => request.caption),
+          ['(2/2) $shared']);
+      final group = fixture.store.groups[_groupId]!;
+      expect(group.items.first.acceptedPostId, 'earlier-${_partIds.first}');
+      expect(group.isComplete, isTrue);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

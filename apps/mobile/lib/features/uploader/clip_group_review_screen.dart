@@ -24,6 +24,7 @@ import '../posts/posts_screen.dart';
 import 'clip_group_draft.dart';
 import 'clip_group_caption_chrome.dart';
 import 'clip_group_localizations.dart';
+import 'clip_group_part_numbers.dart';
 import 'clip_group_review_parts.dart';
 import 'clip_group_send_art.dart';
 import 'clip_group_submission.dart';
@@ -920,7 +921,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
       ClipGroupItem item, PublishDraft draft) {
     final caption = _caption(item);
     final platforms = _platforms(item);
-    final settings = draft.platformSettings.resolvedForCaption(caption);
+    final settings =
+        _sentSettings(item, draft).resolvedForCaption(caption);
     final cover = draft.cover?.toEditorResult();
     return PublishPostPreviewData(
       caption: caption,
@@ -943,6 +945,14 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
       .where((platform) =>
           _group.effectivePlatformApiValues(item).contains(platform.apiValue))
       .toList();
+
+  /// [draft]'s settings as [item] goes out: each channel's caption and the
+  /// YouTube title carry the part's number ("(ตอน 1/3)") when the set adds
+  /// them, as the send does (clip_group_part_numbers.dart).
+  PlatformPublishSettings _sentSettings(
+          ClipGroupItem item, PublishDraft draft) =>
+      ClipPartNumbering.forItem(_group, item).apply(draft.platformSettings,
+          caption: _caption(item), platforms: _platforms(item));
   String? _captionProblem() {
     for (final item in _pending.where((item) => !_hasReceipt(item))) {
       final caption = _caption(item);
@@ -1716,7 +1726,17 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                 : (null, ClipGroupPartNoteTone.quiet);
     final platforms = _platforms(item);
     final caption = draft == null ? null : _caption(item);
-    final settings = draft?.platformSettings;
+    final settings = draft == null ? null : _sentSettings(item, draft);
+    final texts = caption == null || settings == null
+        ? const <SocialPlatform, String>{}
+        : {
+            for (final platform in platforms)
+              platform: settings.effectiveCaption(platform, caption)
+          };
+    // One line when every channel gets the same text; a numbered part of a
+    // shared caption differs per channel only when its numbers do.
+    final perChannel = draft?.platformSettings.usePlatformCaptions == true ||
+        texts.values.toSet().length > 1;
     return ClipGroupPartRowData(
       id: item.draftId,
       label: _label(item),
@@ -1726,15 +1746,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
       timeProblem: problem,
       note: note,
       noteTone: tone,
-      caption: caption,
-      platformCaptions: caption != null &&
-              settings != null &&
-              settings.usePlatformCaptions
-          ? {
-              for (final platform in platforms)
-                platform: settings.effectiveCaption(platform, caption)
-            }
-          : const {},
+      caption: !perChannel && texts.isNotEmpty ? texts.values.first : caption,
+      platformCaptions: perChannel ? texts : const {},
       youtubeTitle: caption != null &&
               settings != null &&
               platforms.contains(SocialPlatform.youtubeShorts)
@@ -2139,7 +2152,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                     "Couldn't read the account name yet"),
             style: TextStyle(color: AppTheme.textSecondary))),
         if (draft != null) ...[
-          PostDeeBalancedWrap(child: Text(draft.platformSettings
+          PostDeeBalancedWrap(child: Text(_sentSettings(item, draft)
               .effectiveCaption(platform, _caption(item)))),
           PostDeeBalancedWrap(child: Text(localizeReviewMessage(
               context,

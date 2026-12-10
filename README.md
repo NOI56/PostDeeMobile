@@ -1141,6 +1141,13 @@ Current mobile pieces:
   parts stay read-only. Every schedule picker counts dates in calendar days,
   so "Tomorrow", a picked date and the plan's last day stay right across a
   daylight-saving change (Australia, New Zealand).
+  Each part's captions and YouTube title start with its number among the
+  parts that channel gets, such as "(ตอน 1/3)" or "(Part 1/3)" in the caption
+  language ("(1/3)" when the language is not clear), so the parts do not
+  read as one post repeated (owner decision 2026-12-10). A channel that gets
+  the whole clip gets no number, and a number that would pass the channel's
+  length limit is left out. The caption step's `ใส่เลขตอนในแคปชั่น` switch
+  turns it off for the set; the part cards and the review show the numbers.
   Saved drafts and clip sets remember the account set ("Account N") they were
   made for, on the phone only: a reopened draft and every part of a clip set,
   also when resumed, post to that set; if it was removed or is beyond the plan,

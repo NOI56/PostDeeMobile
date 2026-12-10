@@ -14,6 +14,14 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Part numbers in clip-set captions (2026-12-10, local candidate)
+
+- Every part a channel gets from a split clip used to carry the same caption
+  word for word. Each part's captions and YouTube title now start with its
+  part number, such as "(ตอน 1/3)", in the caption language, and the caption
+  step has a switch to turn it off for the set (owner decision 2026-12-10).
+  App only; see `README.md`, "Mobile", and `ARCHITECTURE.md`.
+
 ## TikTok ad measurement needs the App Secret (2026-12-10, local candidate)
 
 - TikTok Events Manager gave PostDee's Android app a TikTok App ID and an App

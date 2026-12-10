@@ -125,6 +125,7 @@ Widget _testApp({
   PublishPostPreviewData? postPreview,
   AuthSessionBinding? ownerSession,
   VideoHdrProbe? probeHdr,
+  bool fillsScreen = false,
 }) =>
     MaterialApp(
       theme: theme ?? AppTheme.light,
@@ -141,6 +142,7 @@ Widget _testApp({
         postPreview: postPreview,
         ownerSession: ownerSession,
         probeHdr: probeHdr,
+        fillsScreen: fillsScreen,
       ),
     );
 
@@ -234,6 +236,35 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await _settleNativeDisposal(tester);
     expect(platform.disposeCounts, {1: 1});
+  });
+
+  testWidgets('a clip the seller fills the screen with plays in a filled 9:16',
+      (tester) async {
+    await tester.pumpWidget(_testApp(postPreview: previewData()));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('post-video-preview-filled')),
+        findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await _settleNativeDisposal(tester);
+
+    await tester.pumpWidget(
+        _testApp(postPreview: previewData(), fillsScreen: true));
+    await tester.pumpAndSettle();
+    final filled = find.byKey(const ValueKey('post-video-preview-filled'));
+    expect(tester.widget<AspectRatio>(filled).aspectRatio, 9 / 16);
+    expect(
+        find.descendant(
+            of: filled,
+            matching: find.byKey(const ValueKey('post-video-preview-player'))),
+        findsOneWidget);
+    expect(
+        tester
+            .widget<FittedBox>(
+                find.descendant(of: filled, matching: find.byType(FittedBox)))
+            .fit,
+        BoxFit.cover);
+    await tester.pumpWidget(const SizedBox());
+    await _settleNativeDisposal(tester);
   });
 
   testWidgets('a preview shows no scissors unless the caller offers editing',

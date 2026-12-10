@@ -10,7 +10,10 @@ import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 import '../../core/localization/postdee_text.dart';
 import 'package:flutter/services.dart'
-    show LengthLimitingTextInputFormatter, PlatformException;
+    show
+        FilteringTextInputFormatter,
+        LengthLimitingTextInputFormatter,
+        PlatformException;
 
 import '../../core/auth/auth_session.dart';
 import '../../core/config/app_config.dart';
@@ -62,10 +65,12 @@ import 'clip_group_draft_edit.dart';
 import 'clip_group_draft_list.dart';
 import 'clip_group_localizations.dart';
 import 'clip_group_part_numbers.dart';
+import 'clip_part_openings.dart';
 import 'clip_group_review_screen.dart';
 import 'clip_group_submission.dart';
 import 'clip_segmenter.dart';
 import 'clip_split_draft_service.dart';
+import 'clip_split_localizations.dart' show formatClipSplitTime;
 import 'fast_clip_segmenter.dart';
 import 'clip_split_plan.dart';
 import 'clip_split_progress.dart';
@@ -110,6 +115,7 @@ import 'publish_review_screen.dart';
 import 'publish_schedule_panel.dart';
 import 'publish_separate_schedule.dart';
 import 'publish_post_preview.dart';
+import 'picture_fit_choice.dart';
 import 'publish_video_plan.dart';
 import 'post_video_preview_screen.dart';
 import 'tiktok_video_preparer.dart';
@@ -152,7 +158,9 @@ part 'uploader_platform_settings.dart';
 part 'uploader_autosave.dart';
 part 'uploader_open_draft.dart';
 part 'uploader_caption_draft.dart';
+part 'uploader_picture_fit.dart';
 part 'uploader_clip_part_numbers.dart';
+part 'uploader_clip_part_openings.dart';
 
 typedef UploaderSubscriptionLoader = Future<SubscriptionStatusResult>
     Function();
@@ -623,7 +631,7 @@ class _GeneratedCaptionResult {
     required this.sourcePath, required this.creditsUsed,
     required List<String> choices, required Map<SocialPlatform, String> captions,
     required List<String> seoKeywords, this.youtubeTitle, this.draftId,
-    this.draftFit, int? serial})
+    this.draftFit, int? serial, this.partOpenings = const {}})
       : choices = List.unmodifiable(choices), captions = Map.unmodifiable(captions),
         seoKeywords = List.unmodifiable(seoKeywords),
         serial = serial ?? ++_serials;
@@ -643,6 +651,9 @@ class _GeneratedCaptionResult {
   final List<String> choices;
   final Map<SocialPlatform, String> captions;
   final List<String> seoKeywords;
+  /// A split set's opening line per part, by draft id
+  /// (uploader_clip_part_openings.dart).
+  final Map<String, String> partOpenings;
 }
 
 bool _isRetryablePublishApiError(ApiException error) {
@@ -1401,6 +1412,8 @@ class _UploaderScreenState extends State<UploaderScreen>
   int _posterGeneration = 0;
   int _captionGeneration = 0;
   String _captionLanguage = 'auto';
+  // See [_UploaderPictureFit].
+  PublishPictureFit _pictureFit = PublishPictureFit.whole;
   bool _isChoosingCaption = false;
   CaptionWritingStyleProfile _captionWritingProfile =
       const CaptionWritingStyleProfile();
@@ -2203,6 +2216,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         _platformSettings.toDraftJson(),
         _coverResult?.localImagePath,
         _requiredAccountSet,
+        _pictureFitForPost.name,
         if (_channelTrimPlanForDraft case final plan?) plan.toJson(),
         // A new AI answer is kept with the draft, so it is a change.
         _aiCaptionDraftToken,
@@ -2575,6 +2589,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           caption: _captionController.text,
           aiGuidance: _aiGuidanceController.text,
           captionLanguage: _captionLanguage,
+          pictureFit: _pictureFitForPost,
           platformSettings: _platformSettings,
           sourceMetadata: PublishMediaMetadata(
             durationSeconds: sourceDuration,
@@ -3529,6 +3544,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _captionNeedsReview = false;
       _aiGuidanceController.clear();
       _captionLanguage = 'auto';
+      _pictureFit = PublishPictureFit.whole;
       _fileNameController.clear();
       _localFilePathController.clear();
       _sizeBytesController.clear();
@@ -3860,9 +3876,10 @@ class _UploaderScreenState extends State<UploaderScreen>
     unawaited(_loadPostQuota());
   }
 
-  // Any shape can be posted. A clip that is not 9:16 gets a quiet note on
-  // the clip step about the padded copy Facebook (and, for landscape,
-  // YouTube) receives.
+  // Any shape can be posted. A landscape clip gets the choice between its
+  // whole picture and filling the screen ([_UploaderPictureFit]); another
+  // clip that is not 9:16 gets a quiet note about the padded copy Facebook
+  // receives.
   Widget _buildAspectNotice() {
     final width = _readPositiveInt(_widthController);
     final height = _readPositiveInt(_heightController);
@@ -3871,19 +3888,15 @@ class _UploaderScreenState extends State<UploaderScreen>
         isVerticalNineBySixteen(width: width, height: height)) {
       return const SizedBox.shrink();
     }
+    if (width > height) return _buildPictureFitChoice();
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: PostDeeNotice(
         key: const ValueKey('uploader-aspect-notice'),
-        message: width > height
-            ? uploaderText(
-                context,
-                'โพสต์คลิปแนวนอนได้ Facebook และ YouTube จะเติมแถบดำบนล่างให้อัตโนมัติ',
-                'Landscape videos can be posted. Facebook and YouTube get black bars above and below automatically.')
-            : uploaderText(
-                context,
-                'คลิปนี้ไม่ใช่ 9:16 Facebook จะเติมแถบดำให้อัตโนมัติ',
-                'This video is not 9:16. Facebook gets black bars added automatically.'),
+        message: uploaderText(
+            context,
+            'คลิปนี้ไม่ใช่ 9:16 Facebook จะเติมแถบดำให้อัตโนมัติ',
+            'This video is not 9:16. Facebook gets black bars added automatically.'),
         icon: Icons.info_outline_rounded,
         subtle: true,
       ),
@@ -4737,6 +4750,9 @@ class _UploaderScreenState extends State<UploaderScreen>
                 stillCurrent: stillCurrent,
               );
               frameKeys[index] = upload.videoS3Key;
+              if (captionFrameSeconds[frame] case final seconds?) {
+                _captionFrameSecondsByKey[upload.videoS3Key] = seconds;
+              }
               break;
             } on _ObsoleteCaptionException {
               rethrow;
@@ -5025,6 +5041,9 @@ class _UploaderScreenState extends State<UploaderScreen>
         _platformSettings = _platformSettings.copyWith(
             youtubeAiTitle: result.youtubeTitle ?? '');
       }
+      if (advanced || selectedCaption != null) {
+        _applyComposerPartOpenings(result.partOpenings);
+      }
       _acceptedAiCaptionOwner = result.session.userId;
       _acceptedAiCaptionSource = result.sourcePath;
       final aiOwner = result.session.userId;
@@ -5302,6 +5321,8 @@ class _UploaderScreenState extends State<UploaderScreen>
       if (!mounted || !stillCurrent()) return;
       final appLanguage = postDeeLanguageCode(context);
       final requestContext = _captionInputContext();
+      final captionParts = _composerCaptionParts();
+      final frameSeconds = _captionFrameSecondsFor(selectedFrameKeys);
       // Checked in the same synchronous step as the send: a confirmed Cancel
       // either stopped the flow before this point or names a sent request.
       if (cancellation.isClosed) throw const _CaptionCancelledException();
@@ -5343,6 +5364,9 @@ class _UploaderScreenState extends State<UploaderScreen>
             clientTimeout: remaining(),
             cancelSignal: cancellation.closed,
             clientRequestId: cancellation.clientRequestId,
+            parts: captionParts?.parts ?? const [],
+            selectedFrameSeconds:
+                captionParts == null ? const [] : frameSeconds,
           ),
         ));
       } finally {
@@ -5411,7 +5435,9 @@ class _UploaderScreenState extends State<UploaderScreen>
             .where((keyword) => keyword.isNotEmpty)
             .toSet()
             .toList(),
-          youtubeTitle: caption.youtubeTitle);
+          youtubeTitle: caption.youtubeTitle,
+          partOpenings:
+              captionParts?.openingsFrom(caption.partOpenings) ?? const {});
       setState(() => _latestGeneratedCaption = generated);
       if (!textUnchanged()) {
         setState(() => _aiCaptionErrorMessage =
@@ -5706,6 +5732,9 @@ class _UploaderScreenState extends State<UploaderScreen>
     _pickedThumbnail = thumbnailPath == null
         ? null
         : (videoPath: video.path, imagePath: thumbnailPath);
+    // A new clip starts with its whole picture; an edit of the same clip
+    // (see _useEditedClip) keeps the seller's choice.
+    _pictureFit = PublishPictureFit.whole;
     await _applyPickedVideo(video);
   }
 
@@ -6253,6 +6282,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     _captionNeedsReview = false;
     _aiGuidanceController.clear();
     _captionLanguage = 'auto';
+    _pictureFit = PublishPictureFit.whole;
     _fileNameController.clear();
     _localFilePathController.clear();
     _sizeBytesController.clear();
@@ -6338,6 +6368,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _sizeBytesController.text = draft.videoSizeBytes.toString();
       _widthController.text = draft.videoWidth?.toString() ?? '';
       _heightController.text = draft.videoHeight?.toString() ?? '';
+      _pictureFit = draft.pictureFit;
       if (!_isClipGroupSharedCaption) _captionController.text = draft.caption;
       _captionNeedsReview = draft.captionNeedsReview;
       _aiGuidanceController.text = _isClipGroupSharedCaption
@@ -7261,6 +7292,8 @@ class _UploaderScreenState extends State<UploaderScreen>
           await publishMediaContentFingerprint(
               videoFile: localVideoFile,
               watermarkEnabled: submittedDraft.watermarkEnabled,
+              fillsScreen:
+                  submittedDraft.pictureFit == PublishPictureFit.fill,
               coverImageFile:
                   usesCover ? File(submittedDraft.cover!.imagePath) : null);
       // A receipt binds its uploads to this exact source.
@@ -7450,6 +7483,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           sent: submittedPlatforms,
           prepareTikTok: needsTikTokPreparation,
           tikTokMaxDurationSeconds: tikTokMaxDurationSeconds,
+          fit: submittedDraft.pictureFit,
           temporaries: generatedVideos,
           report: report,
           budget: renderBudget,
@@ -8687,6 +8721,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                     videoHeight:
                                         _readPositiveInt(_heightController),
                                     showsChosenCover: _coverResult != null,
+                                    fillsScreen: _previewFillsScreen,
                                     isSubmitting: _formBusy,
                                     onPickVideo: _pickVideoFile,
                                     onPreview: _openVideoPreview,
@@ -9677,6 +9712,7 @@ class _VideoPreviewCard extends StatelessWidget {
     this.videoWidth,
     this.videoHeight,
     this.showsChosenCover = false,
+    this.fillsScreen = false,
     required this.isSubmitting,
     required this.onPickVideo,
     required this.onPreview,
@@ -9699,6 +9735,10 @@ class _VideoPreviewCard extends StatelessWidget {
   /// The image is the seller's chosen 9:16 cover rather than the clip's
   /// full-frame still, so it fills the card as it is.
   final bool showsChosenCover;
+
+  /// The seller chose to fill the screen with a landscape clip, so its
+  /// still fills the card the way the post will.
+  final bool fillsScreen;
   final bool isSubmitting;
   final VoidCallback onPickVideo;
   final VoidCallback onPreview;
@@ -9792,6 +9832,7 @@ class _VideoPreviewCard extends StatelessWidget {
     // Facebook and YouTube receive it, instead of a centre crop.
     final letterbox = hasCoverImage &&
         !showsChosenCover &&
+        !fillsScreen &&
         width != null &&
         height != null &&
         !isVerticalNineBySixteen(width: width, height: height);

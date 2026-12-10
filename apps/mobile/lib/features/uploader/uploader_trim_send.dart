@@ -473,6 +473,7 @@ extension _UploaderTrimSend on _UploaderScreenState {
         sourceIsOriginal: need.range == null,
         planned: need.platforms,
         sent: need.platforms,
+        fit: draft.pictureFit,
         prepareTikTok: need.needsTikTokPreparation,
         tikTokMaxDurationSeconds: tikTokMaxDurationSeconds,
         temporaries: work.prepared,

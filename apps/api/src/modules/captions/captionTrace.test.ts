@@ -170,8 +170,24 @@ describe('caption route trace log', () => {
       languages: [{ model: 'gemini-test', atMs: 7, spoken: 'und', onScreen: 'en', rule: 'on_screen_english', written: 'fil' }]
     });
     for (const field of ['totalMs', 'mediaMs', 'providerStartMs']) expect(typeof trace[field]).toBe('number');
+    expect(trace).not.toHaveProperty('openingChecks');
     expect(raw).not.toContain('trace-owner');
     expect(raw).not.toContain('uploads/');
+  });
+
+  it('logs the part opening check counts under openingChecks', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const post = routeFixture(async (input) => {
+      input.onTrace?.({ type: 'openings', model: 'gemini-test', atMs: 8, written: 5, withoutNotes: 0, rejected: 1, repeats: 1 });
+      return { ...generateLocalRealClipCaption(input), model: 'gemini-test' };
+    });
+
+    await post().expect(200);
+
+    const { trace } = await traceLine(info);
+    expect(trace.openingChecks).toEqual([
+      { model: 'gemini-test', atMs: 8, written: 5, withoutNotes: 0, rejected: 1, repeats: 1 }
+    ]);
   });
 
   it('logs a timed-out request that otherwise leaves no trace', async () => {

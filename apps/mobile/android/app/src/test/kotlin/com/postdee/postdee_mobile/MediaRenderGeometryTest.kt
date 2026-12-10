@@ -89,4 +89,32 @@ class MediaRenderGeometryTest {
         assertEquals(14f, oddLeft, 1e-3f)
         assertEquals(194f, oddTop, 1e-3f)
     }
+
+    @Test
+    fun shapeKeepingResizeFillsTheBoxWhenTheShapesAgree() {
+        // A 1920x1080 picture into today's 1080x608 portrait box (16:9 rounded
+        // to even pixels) is stretched by under 1%, exactly as FFmpeg's scale.
+        val matrix = shapeKeepingResizeMatrix(1920, 1080, 1080, 608)
+        assertEquals(1f, matrix[0], 0f)
+        assertEquals(1f, matrix[5], 0f)
+        val same = shapeKeepingResizeMatrix(1080, 1920, 1080, 1920)
+        assertEquals(1f, same[0], 0f)
+        assertEquals(1f, same[5], 0f)
+    }
+
+    @Test
+    fun shapeKeepingResizeFitsAPictureOfAnotherShapeOnBlack() {
+        // The 2026-12-10 Reel: a 2400x1080 game picture into the 864x1920
+        // box planned for a clip read as 1080x2400 keeps its shape: full
+        // width, 864 * 1080 / 2400 = 388.8 of 1920 rows tall, centred.
+        val landscape = shapeKeepingResizeMatrix(2400, 1080, 864, 1920)
+        assertEquals(1f, landscape[0], 0f)
+        assertEquals(388.8f / 1920f, landscape[5], 1e-6f)
+        assertEquals(0f, landscape[12], 0f)
+        assertEquals(0f, landscape[13], 0f)
+        // A portrait picture into a landscape box: full height, narrower.
+        val portrait = shapeKeepingResizeMatrix(1080, 1920, 1920, 1080)
+        assertEquals((1080.0 / 1920 / (1920.0 / 1080)).toFloat(), portrait[0], 1e-6f)
+        assertEquals(1f, portrait[5], 0f)
+    }
 }

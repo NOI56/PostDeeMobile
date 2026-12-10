@@ -15,6 +15,24 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Part openings on overlapping parts of different channels (2026-12-11, local candidate)
+
+A Staging run of a 25-minute clip split as TikTok 3 parts and Instagram 2 parts answered openings for the three TikTok parts only. An Instagram part covers the same minutes as TikTok parts, so it got the same line, and the final check dropped it as a repeat although each channel's viewers see only their own parts.
+
+- The final check now drops an opening as a repeat only when an earlier part with that line does not overlap it. Parts that overlap belong to different channels and may share a line; parts that only touch at a boundary do not overlap.
+- When the request's parts overlap, the writing prompt says overlapping parts go to different channels and may share an opening, while parts that do not overlap must differ. A request whose parts do not overlap keeps the earlier wording.
+- The caption trace line adds `openingChecks` (`written`, `withoutNotes`, `rejected`, `repeats` per model), counts only, so a missing opening can be explained from the log.
+
+## Part openings for split clip sets (2026-12-10, local candidate)
+
+Owner request 2026-12-10: when a seller splits one long clip into parts, the app already starts each part's caption with its number (`(ตอน 1/3) `); the AI should also write one short opening sentence per part from what happens in that part, so the parts no longer start the same way. The shared caption stays one set for every part, and the price does not change.
+
+- `POST /captions/generate-from-clip` accepts optional `parts` (2-30 `{ id, startSeconds, endSeconds }`, `id` like `p1`, `0 <= start < end <= 21600`; invalid shape is `400` with a message naming `parts`, no code) and optional `selectedFrameSeconds` (read only with `parts`: one second per `selectedFrameKeys` entry; invalid is `400 AI_CAPTION_FRAME_INVALID`).
+- The evidence stage is told each part's range (m:ss) and returns up to 3 notes per part (`partNotes`, never counted as enough evidence); with frame seconds each frame is labelled with its minute. The writing stage writes `partOpenings` from each part's notes only; the grounding audit checks them and may correct one part at a time (`""` removes one, no new openings).
+- After the audit an opening is dropped, never repaired, when its notes are empty, it is empty, past 80 visible characters, holds `#`, `<` or `>`, has a part number that cannot be stripped cleanly, is in the wrong script, or repeats an earlier opening; emoji are removed when the seller chose none. Openings never fail or refund a caption.
+- The response adds `partOpenings` (possibly `{}`) only for a request with `parts`; fallbacks answer `{}`. The trace line adds the counts `parts` and `partOpenings`, never text.
+- Requests without `parts` keep their prompts and answers. No migration, environment variable or price change. Deploy order: API first, then Mobile; an app on an older API gets no `partOpenings` and treats that as none.
+
 ## Refresh without a nonce completes a lost connect (2026-12-10, local candidate)
 
 An outside review (2026-12-10, item 2) found that a social account connect is lost when Android stops PostDee while the seller authorizes in the browser: the connect nonce lived only in the stopped Connections screen, and only `POST /social-connections/refresh` with that nonce saved the account. The owner chose a server-only fix so installed builds benefit without a new Play build.

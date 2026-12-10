@@ -137,8 +137,10 @@ void main() {
 
     _returnToApp(tester);
     await tester.pumpAndSettle();
-    // Same step, same text, no message.
-    expect(find.byKey(const ValueKey('uploader-step-caption')), findsOneWidget);
+    // Same step, same text, no message. The step title may be scrolled
+    // above the part opening fields, so it is looked for off screen too.
+    expect(find.byKey(const ValueKey('uploader-step-caption'), skipOffstage: false),
+        findsOneWidget);
     expect(_screenTexts(tester), before);
     expect(find.byType(SnackBar), findsNothing);
 

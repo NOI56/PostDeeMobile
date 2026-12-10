@@ -8,6 +8,7 @@ import 'package:ffmpeg_kit_flutter_new_video/ffprobe_session.dart';
 import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
 import 'package:flutter/services.dart';
 
+import 'publish_picture_shape.dart';
 import 'publish_video_plan.dart';
 import 'video_hdr_probe.dart';
 
@@ -315,6 +316,9 @@ List<String> buildCoverImageArguments({
   final filters = [
     if (toneMapHdr && sourceKind == CoverSourceKind.videoFrame)
       publishHdrToneMapFilter,
+    // A frame stored in non-square pixels is drawn the shape viewers see
+    // before it is fitted or cropped; an image's pixels are square.
+    if (sourceKind == CoverSourceKind.videoFrame) publishSquarePixelsFilter,
     if (fullFrame)
       'scale=1080:1920:force_original_aspect_ratio=decrease'
           ':force_divisible_by=2'

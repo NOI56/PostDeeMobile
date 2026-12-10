@@ -22,11 +22,16 @@ import 'social_platform_logo.dart';
 ///
 /// [opensInBrowserTab] is true on the website, where the page opens in a new
 /// browser tab and the seller comes back to this tab, not to an app.
+///
+/// [connectsAnotherAccountSet] is true when the account joins account 2 or
+/// later; the guide then says to use another social account and how to
+/// switch on the platform's page.
 Future<bool> showConnectGuideSheet({
   required BuildContext context,
   required SocialPlatform platform,
   required bool returnsAutomatically,
   bool opensInBrowserTab = false,
+  bool connectsAnotherAccountSet = false,
 }) async {
   final continued = await showPostDeeSheet<bool>(
     context: context,
@@ -34,6 +39,7 @@ Future<bool> showConnectGuideSheet({
       platform: platform,
       returnsAutomatically: returnsAutomatically,
       opensInBrowserTab: opensInBrowserTab,
+      connectsAnotherAccountSet: connectsAnotherAccountSet,
     ),
   );
   return continued ?? false;
@@ -50,6 +56,7 @@ class ConnectGuideSheet extends StatefulWidget {
     required this.platform,
     required this.returnsAutomatically,
     this.opensInBrowserTab = false,
+    this.connectsAnotherAccountSet = false,
   });
 
   final SocialPlatform platform;
@@ -58,6 +65,9 @@ class ConnectGuideSheet extends StatefulWidget {
   /// Words the steps for the website: a new tab opens and the seller comes
   /// back to this one ([showConnectGuideSheet]).
   final bool opensInBrowserTab;
+
+  /// The account joins account 2 or later ([showConnectGuideSheet]).
+  final bool connectsAnotherAccountSet;
 
   @override
   State<ConnectGuideSheet> createState() => _ConnectGuideSheetState();
@@ -155,8 +165,38 @@ class _ConnectGuideSheetState extends State<ConnectGuideSheet>
             'Sign in to ${platform.label} and allow PostDee'),
       };
 
+  /// Account 2 or later needs a social account that no other account holds,
+  /// but the platform's page reuses the account the browser is signed in to
+  /// (owner request 2026-12-10). Says how to switch on each platform's page;
+  /// null for the future destinations, which cannot be connected yet.
+  String? _otherAccountNote(BuildContext context) => switch (platform) {
+        SocialPlatform.tiktok => _text(
+            context,
+            'ใช้บัญชี TikTok ที่ยังไม่ได้เชื่อมในบัญชีอื่นของคุณ ถ้าหน้าเชื่อมเลือกบัญชีเดิมให้เอง ให้ออกจากระบบ TikTok ในเบราว์เซอร์ก่อน แล้วเชื่อมอีกครั้ง',
+            'Use a TikTok account that is not connected in your other accounts. If the page picks your other TikTok account by itself, sign out of TikTok in your browser first, then connect again.'),
+        SocialPlatform.youtubeShorts => _text(
+            context,
+            'ใช้บัญชี Google ที่ยังไม่ได้เชื่อมในบัญชีอื่นของคุณ ถ้าหน้าขึ้นบัญชีเดิม ให้เลือกใช้บัญชีอื่น',
+            'Use a Google account that is not connected in your other accounts. If the page shows your other account, choose to use another account.'),
+        SocialPlatform.instagramReels => _text(
+            context,
+            'ใช้บัญชี Instagram ที่ยังไม่ได้เชื่อมในบัญชีอื่นของคุณ ถ้าหน้าขึ้นบัญชีเดิม ให้กดเปลี่ยนบัญชีในหน้านั้น หรือออกจากระบบ Instagram ในเบราว์เซอร์ก่อน',
+            'Use an Instagram account that is not connected in your other accounts. If the page shows your other account, switch accounts on that page or sign out of Instagram in your browser first.'),
+        SocialPlatform.facebookReels => _text(
+            context,
+            'เลือกเพจที่ยังไม่ได้เชื่อมในบัญชีอื่นของคุณ ถ้าเพจอยู่ใน Facebook อีกบัญชี ให้กดเปลี่ยนบัญชีในหน้านั้น หรือออกจากระบบ Facebook ในเบราว์เซอร์ก่อน',
+            'Choose a Page that is not connected in your other accounts. If the Page belongs to another Facebook account, switch accounts on that page or sign out of Facebook in your browser first.'),
+        SocialPlatform.threads => _text(
+            context,
+            'ใช้บัญชี Threads ที่ยังไม่ได้เชื่อมในบัญชีอื่นของคุณ ถ้าหน้าขึ้นบัญชีเดิม ให้กดเปลี่ยนบัญชีในหน้านั้น หรือออกจากระบบ Threads ในเบราว์เซอร์ก่อน',
+            'Use a Threads account that is not connected in your other accounts. If the page shows your other account, switch accounts on that page or sign out of Threads in your browser first.'),
+        _ => null,
+      };
+
   @override
   Widget build(BuildContext context) {
+    final otherAccountNote =
+        widget.connectsAnotherAccountSet ? _otherAccountNote(context) : null;
     // A browser tab has no app to come back to, so the website names the
     // tabs instead of PostDee.
     final steps = [
@@ -204,6 +244,17 @@ class _ConnectGuideSheetState extends State<ConnectGuideSheet>
                 number: index + 1,
                 text: steps[index],
                 beat: _beat,
+              ),
+            if (otherAccountNote != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(AppTheme.spaceLg,
+                    AppTheme.spaceXs, AppTheme.spaceLg, 0),
+                child: PostDeeNotice(
+                  key: const ValueKey('connect-guide-other-account-note'),
+                  message: keepWordsTogether(otherAccountNote),
+                  color: AppTheme.warning,
+                  subtle: true,
+                ),
               ),
             // Google lets an account without a YouTube channel approve, but
             // no account comes back to PostDee (owner report 2026-12-06).

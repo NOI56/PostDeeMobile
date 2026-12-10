@@ -5057,6 +5057,8 @@ charges nothing otherwise or when the grant cannot be read.
 | `appLanguage` | Optional app interface language, reduced like `POST /devices` `language` (`th`, `en`, `vi`, `tl`, `ja`, `es`, `pt`, with `fil` aliasing `tl`). With Automatic output it is the final fallback after clip speech, main readable text and guidance; explicit output always wins. UI `tl` uses the caption catalog's `fil` output. Missing keeps the former Thai default |
 | `guidance`, `writingStyle`, `deleteAfterUse` | Optional; see the notes below |
 | `clientTimeoutMs` | Optional positive number: how long the app still waits for this answer. The route deadline becomes the smaller of the tier budget and this value minus 3,000 ms (2026-11-27, see "App time left sets the deadline" below). Other values are ignored |
+| `parts` | Optional, since 2026-12-10: 2-30 parts of a split clip set, each `{ "id", "startSeconds", "endSeconds" }`; the response then adds `partOpenings`. Rules in "Part openings for split clip sets" below |
+| `selectedFrameSeconds` | Optional, only read with `parts` (ignored without them): one number per `selectedFrameKeys` entry, the second in the clip that frame was taken at. Rules below |
 
 An explicit `captionLanguage` applies to the caption, its options, the YouTube
 title, hashtags, SEO keywords and every platform caption. `context.selectedCaptionLanguage` reports
@@ -5091,6 +5093,71 @@ deadline the route returns `504 CAPTION_GENERATION_TIMEOUT` with
 reservation. A client that disconnects cancels the pending media and provider
 work and is refunded. A seller's confirmed Cancel sent by id keeps the charge;
 see "Seller cancel keeps the charge (2026-11-16)" below.
+
+#### Part openings for split clip sets (2026-12-10)
+
+When a seller splits one long clip into parts (for example three Facebook Reels
+parts), the app starts each part's caption with its number, such as
+`(ตอน 1/3) `. With `parts` the AI also writes one short opening sentence per
+part, from what is heard or seen during that part only, so every part starts
+differently. The shared caption, options, hashtags, YouTube title and
+`platformCaptions` stay one set for all parts; the app puts the number and the
+opening before each part's caption itself. The AI still receives the whole
+original clip (audio or preview video, plus frames).
+
+- **`parts`:** an array of 2 to 30 objects `{ "id": string, "startSeconds":
+  number, "endSeconds": number }`. `id` matches `^p[0-9]{1,2}$` (for example
+  `p1`) and is unique. Both times are finite numbers of seconds in the original
+  clip with `0 <= startSeconds < endSeconds <= 21600` (6 hours). Parts may come
+  in any order and are not checked for gaps or overlap. Anything else returns
+  `400` with `status: "error"` and a message naming `parts` (no `code`, like
+  `platforms` and `writingStyle`), before media download, provider work or
+  charging.
+- **`selectedFrameSeconds`:** optional, read only together with `parts`; a
+  request without `parts` ignores it as older servers do. It must be an array
+  with exactly one finite number from 0 to 21600 for each raw
+  `selectedFrameKeys` entry (same order; duplicate keys are removed together
+  with their seconds). Anything else returns
+  `400 AI_CAPTION_FRAME_INVALID` before any media or credit work. When given,
+  the evidence request puts a short label such as `ภาพที่ 3 (นาที 1:05)` before
+  each frame it sends; frames dropped for size keep the right labels.
+  Without it, frames stay unlabeled.
+- **Response `partOpenings`:** present only when the request had `parts`: an
+  object from part id to one opening sentence. It holds only ids that got a
+  valid, grounded opening, so it may be `{}`; the template fallback and the
+  local template always answer `{}`. A request without `parts` never gets the
+  field. Each opening is trimmed text of at most 80 visible characters
+  (graphemes; the prompt asks for about 60), in the caption language, with no
+  `#`, `<` or `>`, no part number (a clean prefix such as `(ตอน 1/3)`,
+  `ตอนที่ 2:`, `[Part 1]` or `1. ` is stripped; any other leading part number
+  drops the opening), no emoji when `writingStyle.emoji` is `none`, and not
+  the same as the opening of an earlier part whose range it does not overlap.
+  Parts that overlap belong to different channels of the set (for example
+  TikTok in three parts and Instagram in two), whose viewers never see both,
+  so they may share an opening; parts that only touch at a boundary do not
+  overlap. A part whose evidence notes are empty gets no opening. Openings that break a rule are left out; they never fail,
+  refund or change a caption.
+- **How it is grounded:** the evidence stage also returns up to 3 short notes
+  per part of what is heard or seen between that part's start and end (given
+  as m:ss), `[]` when unsure; the notes never count as enough evidence for the
+  caption itself. The writing stage writes each opening from its own part's
+  notes only, and the grounding audit checks each opening against them. An
+  audit correction replaces only the openings it names (`""` removes one) and
+  cannot add an opening the draft did not have.
+- **Price:** unchanged. A generation with `parts` costs the same 1 credit
+  (Standard) or 2 (Smart) as one without them, however many parts it covers.
+- **Trace log:** a request with `parts` adds `parts` (how many were asked for)
+  and `partOpenings` (how many were answered) to the caption trace line, and
+  `openingChecks`, one entry per model whose draft reached the final check:
+  `written` (openings the audited draft held), `withoutNotes`, `rejected`
+  (a content rule) and `repeats` (left out as a repeat). Opening text and
+  notes are never logged.
+- **Compatibility:** older apps never send `parts`, so they never see
+  `partOpenings` and their prompts are unchanged. Older servers ignore `parts`
+  and `selectedFrameSeconds` and answer without `partOpenings`, so the app must
+  treat a missing `partOpenings` as no openings. No migration or environment
+  variable. Deploy order: API first, then Mobile (an app on an older API
+  simply gets no openings).
 
 #### Caption tiers, visual evidence and time limits (2026-11-08)
 
@@ -5293,9 +5360,12 @@ AI caption trace {"tier":"smart","mode":"AUDIO_WITH_FRAMES","channels":1,"status
   and `written` is the language the writing stage declared. Each value is a
   short language code or `und`; anything else a model returns is logged as
   `und`.
+- **`parts` and `partOpenings` (2026-12-10):** only on a request with `parts`
+  that answered `200`: how many parts were asked for and how many openings the
+  response carries. See "Part openings for split clip sets".
 - **Never logged:** user or account ids, storage keys, media, transcripts,
-  caption text, guidance, API keys and error messages. No response field
-  changes.
+  caption text, part openings and notes, guidance, API keys and error
+  messages. No response field changes.
 - If no trace line exists for a seller's attempt, the request never reached the
   API: the app ran out of time while preparing or uploading the clip, or the
   seller cancelled before it was sent.

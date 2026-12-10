@@ -1084,6 +1084,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       platform: platform,
       returnsAutomatically: returnTarget != null,
       opensInBrowserTab: isWeb,
+      connectsAnotherAccountSet: (_selectedSet?.setNumber ?? 1) > 1,
     );
     if (!continued ||
         !_operationIsCurrent(guideGeneration, guideOwner) ||

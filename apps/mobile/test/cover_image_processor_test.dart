@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/features/uploader/cover_image_processor.dart';
+import 'package:postdee_mobile/features/uploader/publish_picture_shape.dart';
 import 'package:postdee_mobile/features/uploader/publish_video_plan.dart';
 
 void main() {
@@ -45,6 +46,7 @@ void main() {
     final filter = executedArguments![executedArguments!.indexOf('-vf') + 1];
     expect(
         filter,
+        '$publishSquarePixelsFilter,'
         'scale=1080:1920:force_original_aspect_ratio=increase,'
         'crop=1080:1920');
     expect(
@@ -163,7 +165,7 @@ void main() {
     final filter = arguments[arguments.indexOf('-vf') + 1];
 
     expect(filter,
-        'scale=1080:1920:force_original_aspect_ratio=decrease:force_divisible_by=2');
+        '$publishSquarePixelsFilter,scale=1080:1920:force_original_aspect_ratio=decrease:force_divisible_by=2');
     expect(filter, isNot(contains('crop=')));
   });
 
@@ -614,7 +616,7 @@ void main() {
 
       expect(
         filterOf(arguments),
-        '$publishHdrToneMapFilter,'
+        '$publishHdrToneMapFilter,$publishSquarePixelsFilter,'
         'scale=1080:1920:force_original_aspect_ratio=increase,'
         'crop=1080:1920',
       );
@@ -632,7 +634,7 @@ void main() {
 
       expect(
         filterOf(arguments),
-        '$publishHdrToneMapFilter,'
+        '$publishHdrToneMapFilter,$publishSquarePixelsFilter,'
         'scale=1080:1920:force_original_aspect_ratio=decrease'
         ':force_divisible_by=2',
       );

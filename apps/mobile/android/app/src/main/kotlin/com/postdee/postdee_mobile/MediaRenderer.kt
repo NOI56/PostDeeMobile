@@ -252,17 +252,21 @@ class MediaRenderer(context: Context) {
                 add(CanvasPadding(canvasWidth, canvasHeight))
             }
         }
-        // Transformer applies each source's rotation first, so these sizes
-        // and crops are of the upright picture.
-        val presentation = Presentation.createForWidthAndHeight(
-            request.width,
-            request.height,
-            if (request.fit == MediaRenderRequest.Fit.STRETCH) {
-                Presentation.LAYOUT_STRETCH_TO_FIT
-            } else {
-                Presentation.LAYOUT_SCALE_TO_FIT
-            },
-        )
+        // Transformer applies each source's rotation (and widens non-square
+        // pixels) first, so these sizes and crops are of the upright picture.
+        val presentation: GlMatrixTransformation = when (request.fit) {
+            MediaRenderRequest.Fit.STRETCH -> Presentation.createForWidthAndHeight(
+                request.width,
+                request.height,
+                Presentation.LAYOUT_STRETCH_TO_FIT,
+            )
+            MediaRenderRequest.Fit.FIT -> Presentation.createForWidthAndHeight(
+                request.width,
+                request.height,
+                Presentation.LAYOUT_SCALE_TO_FIT,
+            )
+            MediaRenderRequest.Fit.FIT_WHEN_SHAPE_DIFFERS -> ShapeKeepingResize(request.width, request.height)
+        }
         // Equal crops share one effect, so pieces with the same effects keep
         // the same shader programs across the join.
         val crops = HashMap<MediaRenderRequest.Crop, Crop>()
@@ -528,6 +532,61 @@ class CanvasPadding(private val canvasWidth: Int, private val canvasHeight: Int)
 
     override fun isNoOp(inputWidth: Int, inputHeight: Int): Boolean =
         inputWidth == canvasWidth && inputHeight == canvasHeight
+}
+
+/**
+ * Shapes (width / height) this close count as the same: Flutter's
+ * `publishPictureShapeTolerance`, used by FFmpeg's publish filter.
+ */
+const val PICTURE_SHAPE_TOLERANCE = 0.01
+
+/**
+ * Scales every frame to [width] x [height]. A frame of that shape (within
+ * [PICTURE_SHAPE_TOLERANCE]) fills it exactly, as FFmpeg's `scale=W:H`; a
+ * frame of any other shape is fitted inside it, centred on black, so a
+ * source whose shape was read wrongly is never squeezed (see
+ * [shapeKeepingResizeMatrix]).
+ */
+@OptIn(UnstableApi::class)
+class ShapeKeepingResize(private val width: Int, private val height: Int) : GlMatrixTransformation {
+    private var matrix = shapeKeepingResizeMatrix(width, height, width, height)
+
+    override fun configure(inputWidth: Int, inputHeight: Int): Size {
+        matrix = shapeKeepingResizeMatrix(inputWidth, inputHeight, width, height)
+        return Size(width, height)
+    }
+
+    override fun getGlMatrixArray(presentationTimeUs: Long): FloatArray = matrix
+
+    override fun isNoOp(inputWidth: Int, inputHeight: Int): Boolean =
+        inputWidth == width && inputHeight == height
+}
+
+/**
+ * The column-major 4x4 matrix (normalised device coordinates) that draws an
+ * [inputWidth] x [inputHeight] frame into a [width] x [height] box: the
+ * identity (fill the box) when the shapes agree within
+ * [PICTURE_SHAPE_TOLERANCE], else the full-frame quad shrunk on one axis so
+ * the frame keeps its shape, centred, with black around it.
+ */
+fun shapeKeepingResizeMatrix(inputWidth: Int, inputHeight: Int, width: Int, height: Int): FloatArray {
+    val inputShape = inputWidth.toDouble() / inputHeight
+    val boxShape = width.toDouble() / height
+    var scaleX = 1f
+    var scaleY = 1f
+    if (kotlin.math.abs(inputShape / boxShape - 1) > PICTURE_SHAPE_TOLERANCE) {
+        if (inputShape > boxShape) {
+            scaleY = (boxShape / inputShape).toFloat()
+        } else {
+            scaleX = (inputShape / boxShape).toFloat()
+        }
+    }
+    return floatArrayOf(
+        scaleX, 0f, 0f, 0f,
+        0f, scaleY, 0f, 0f,
+        0f, 0f, 1f, 0f,
+        0f, 0f, 0f, 1f,
+    )
 }
 
 /**
@@ -862,7 +921,7 @@ class MediaRenderRequest private constructor(
     val audio: Audio,
     val overlay: Overlay?,
 ) {
-    enum class Fit { STRETCH, FIT }
+    enum class Fit { STRETCH, FIT, FIT_WHEN_SHAPE_DIFFERS }
 
     enum class AudioMode { COPY, AAC, NONE }
 
@@ -928,7 +987,8 @@ class MediaRenderRequest private constructor(
             val fit = when (args["fit"]) {
                 "stretch" -> Fit.STRETCH
                 "fit" -> Fit.FIT
-                else -> invalid("fit must be stretch or fit")
+                "fitWhenShapeDiffers" -> Fit.FIT_WHEN_SHAPE_DIFFERS
+                else -> invalid("fit must be stretch, fit or fitWhenShapeDiffers")
             }
             val width = evenSize(args["width"]) ?: invalid("width must be even, 2 to $MAX_SIZE")
             val height = evenSize(args["height"]) ?: invalid("height must be even, 2 to $MAX_SIZE")

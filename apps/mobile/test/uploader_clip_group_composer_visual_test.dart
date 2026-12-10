@@ -375,14 +375,17 @@ void main() {
             normalLayout = layout;
             expect(_key('clip-group-part-numbers-toggle'), findsNothing);
           } else {
-            // A set adds its part-number switch (2026-12-10) under
-            // "separate captions", which moves only the quota strip down.
+            // A set adds its part-number switch and the parts' opening
+            // lines (2026-12-10) under "separate captions", which moves only
+            // the quota strip down.
             final partNumbers = tester.getSize(find
-                    .ancestor(
-                        of: _key('clip-group-part-numbers-toggle'),
-                        matching: find.byType(PostDeeCard))
-                    .first)
-                .height;
+                        .ancestor(
+                            of: _key('clip-group-part-numbers-toggle'),
+                            matching: find.byType(PostDeeCard))
+                        .first)
+                    .height +
+                AppTheme.spaceMd +
+                tester.getSize(_key('clip-group-part-openings')).height;
             for (final control in layout.keys) {
               final actual = layout[control]!;
               final expected = normalLayout[control]!;

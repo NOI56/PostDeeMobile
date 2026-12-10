@@ -1148,6 +1148,11 @@ Current mobile pieces:
   the whole clip gets no number, and a number that would pass the channel's
   length limit is left out. The caption step's `ใส่เลขตอนในแคปชั่น` switch
   turns it off for the set; the part cards and the review show the numbers.
+  When AI writes the set's caption it also writes one short opening line per
+  numbered part from what is heard and seen in that part, at no extra credit,
+  and each part's captions read "(ตอน 2/3) <that part's line>" with the
+  shared caption on the next line. Each line has its own field on the
+  caption step, where the seller can edit or clear it.
   Saved drafts and clip sets remember the account set ("Account N") they were
   made for, on the phone only: a reopened draft and every part of a clip set,
   also when resumed, post to that set; if it was removed or is beyond the plan,

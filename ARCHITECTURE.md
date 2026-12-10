@@ -1608,6 +1608,28 @@ returns to the review. The reviews pass `showsSendProgress: false`, so they
 keep their layout and only add a notice; Done calls the composer's
 `onPublishFinished` as after a single post.
 
+Part numbers in clip-set captions (2026-12-10, Mobile only): each part's
+captions and YouTube title start with its place among the parts its channel
+gets, such as "(ตอน 1/3)" (`features/uploader/clip_group_part_numbers.dart`).
+`clipGroupPartNumber` counts a channel's parts in source order, the same
+numbers `clipGroupPartLabel` shows; a channel that gets the whole clip has
+none. The word follows the set's caption output language, or for Automatic
+the caption's script (`captionScriptLanguage`), and is bare ("(1/3)") when
+neither names a known word. Nothing saved changes: drafts keep the shared
+caption (`ClipGroupSubmission` still checks that), and
+`ClipPartNumbering.apply` writes every channel's caption out with the number
+only in the request that sends a part (`_sendingClipPartNumbers`, read by
+`_createPostWhileLocked`) and in its receipt lookup
+(`_recoverClipGroupMember`), so both send the same text. A lookup that the
+server answers `IDEMPOTENCY_KEY_REUSED` is asked once more without numbers,
+for a part an earlier build sent. A number that would pass the channel's
+caption limit (or YouTube's 100-character title) is left out, as is one the
+seller already wrote in the first line. `ClipGroupDraft.numberPartsInCaptions`
+(saved only when off; older sets read as on) holds the caption step's switch,
+which locks with the rest of the set's caption once a part may have reached
+PostDee. The caption cards show the number as the field's prefix and the
+review rows show the text as sent; the server contract is unchanged.
+
 The inline summary reuses the standalone review's account-identity,
 `canSubmit` and known-outcome checks. Its optional schedule row is hidden when
 the fourth-step schedule panel already displays the same choice. TikTok inbox

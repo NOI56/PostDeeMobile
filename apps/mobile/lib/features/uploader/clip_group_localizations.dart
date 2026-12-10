@@ -9,6 +9,7 @@ import '../platforms/social_platform.dart';
 import '../shared/postdee_date_format.dart';
 import 'clip_group_draft.dart';
 import 'clip_group_draft_store.dart';
+import 'clip_group_part_numbers.dart';
 import 'clip_group_submission.dart';
 import 'clip_split_localizations.dart';
 import 'publish_draft.dart';
@@ -24,20 +25,12 @@ String clipGroupPartLabel(
   for (final platform in platformApiValue == null
       ? item.platformApiValues
       : [platformApiValue]) {
-    final parts = group.items
-        .where((part) => part.platformApiValues.contains(platform))
-        .toList()
-      ..sort((a, b) {
-        final start = a.sourceStartSeconds.compareTo(b.sourceStartSeconds);
-        return start != 0
-            ? start
-            : a.sourceEndSeconds.compareTo(b.sourceEndSeconds);
-      });
-    final index = parts.indexWhere((part) => part.draftId == item.draftId);
-    labels[platform] = parts.length <= 1
+    // The same numbers the part's captions carry (clip_group_part_numbers).
+    final part = clipGroupPartNumber(group, item, platform);
+    labels[platform] = part == null
         ? clipGroupText(context, 'คลิปเต็ม', 'Full clip')
-        : clipGroupText(context, 'ตอน ${index + 1}/${parts.length}',
-            'Part ${index + 1}/${parts.length}');
+        : clipGroupText(context, 'ตอน ${part.number}/${part.total}',
+            'Part ${part.number}/${part.total}');
   }
   if (labels.values.toSet().length == 1) return labels.values.first;
   return labels.entries.map((entry) {

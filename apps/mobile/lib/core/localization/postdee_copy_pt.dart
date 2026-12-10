@@ -13,6 +13,7 @@ import 'postdee_copy_extra_set_lowering.dart';
 import 'postdee_copy_pt_account.dart';
 import 'postdee_copy_pt_create.dart';
 import 'postdee_copy_free_welcome.dart';
+import 'postdee_copy_part_numbers.dart';
 import 'postdee_copy_payment_pending.dart';
 import 'postdee_copy_plan_cards.dart';
 import 'postdee_copy_plan_sales.dart';
@@ -28,6 +29,7 @@ const portugueseUiTranslations = <String, String>{
   ...businessCreditsPortugueseUiTranslations,
   ...extraSetLoweringPortugueseUiTranslations,
   ...paymentPendingPortugueseUiTranslations,
+  ...partNumbersPortugueseUiTranslations,
   ...youTubeChannelPortugueseUiTranslations,
   ...cloudClipPortugueseUiTranslations,
   'Privacy Policy':

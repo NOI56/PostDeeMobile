@@ -10,6 +10,7 @@ import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
+import 'package:postdee_mobile/features/shared/postdee_card.dart';
 import 'package:postdee_mobile/features/uploader/caption_quota_strip.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_review_screen.dart';
@@ -372,13 +373,25 @@ void main() {
           final layout = await _captionLayout(tester);
           if (normalLayout == null) {
             normalLayout = layout;
+            expect(_key('clip-group-part-numbers-toggle'), findsNothing);
           } else {
+            // A set adds its part-number switch (2026-12-10) under
+            // "separate captions", which moves only the quota strip down.
+            final partNumbers = tester.getSize(find
+                    .ancestor(
+                        of: _key('clip-group-part-numbers-toggle'),
+                        matching: find.byType(PostDeeCard))
+                    .first)
+                .height;
             for (final control in layout.keys) {
               final actual = layout[control]!;
               final expected = normalLayout[control]!;
+              final shift = control == 'quota'
+                  ? partNumbers + AppTheme.spaceMd
+                  : 0.0;
               for (final edge in [
                 (actual.left, expected.left),
-                (actual.top, expected.top),
+                (actual.top, expected.top + shift),
                 (actual.width, expected.width),
                 (actual.height, expected.height),
               ]) {

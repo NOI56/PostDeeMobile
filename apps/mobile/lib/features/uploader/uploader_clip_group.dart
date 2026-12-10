@@ -629,7 +629,8 @@ extension _UploaderClipGroups on _UploaderScreenState {
           guard();
           if (draft.uploadedMedia != null) {
             activity(item, ClipGroupSubmissionActivity.recovering);
-            final recovered = await _recoverClipGroupMember(draft);
+            final recovered = await _recoverClipGroupMember(
+                draft, ClipPartNumbering.forItem(group, item));
             guard();
             if (recovered != null) {
               if (recovered.videoS3Key != draft.uploadedMedia!.videoS3Key) {
@@ -689,6 +690,8 @@ extension _UploaderClipGroups on _UploaderScreenState {
           await _requireClipGroupQuota(group.effectivePlatformApiValues(item).length, session);
           guard();
           _clipGroupAcceptedCheckpoint = checkpoint;
+          // The post adds this part's number to its captions.
+          _sendingClipPartNumbers = ClipPartNumbering.forItem(group, item);
           // Once this clip's files are made and its upload starts, the next
           // clip's files are made beside it (see _ClipPrefetch).
           var prefetchStarted = false;
@@ -764,6 +767,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
             return post;
           } finally {
             _clipGroupAcceptedCheckpoint = null;
+            _sendingClipPartNumbers = ClipPartNumbering.none;
           }
         },
       )(group, session: session, onProgress: report);
@@ -867,7 +871,22 @@ extension _UploaderClipGroups on _UploaderScreenState {
     }
   }
 
-  Future<QueuedPostResult?> _recoverClipGroupMember(PublishDraft draft) async {
+  /// Looks up a part whose upload was saved. [numbering] is the part's
+  /// numbers, which its post carried when this build sent it. A part an
+  /// earlier build sent carried none, so a mismatch is asked once more
+  /// without them; the lookup never creates a post.
+  Future<QueuedPostResult?> _recoverClipGroupMember(
+      PublishDraft draft, ClipPartNumbering numbering) async {
+    try {
+      return await _recoverClipGroupMemberWith(draft, numbering);
+    } on ApiException catch (error) {
+      if (numbering.isEmpty || error.code != 'IDEMPOTENCY_KEY_REUSED') rethrow;
+      return _recoverClipGroupMemberWith(draft, ClipPartNumbering.none);
+    }
+  }
+
+  Future<QueuedPostResult?> _recoverClipGroupMemberWith(
+      PublishDraft draft, ClipPartNumbering numbering) async {
     final receipt = draft.uploadedMedia!;
     final platforms = draft.platformApiValues
         .map(_platformFromApiValue)
@@ -883,6 +902,8 @@ extension _UploaderClipGroups on _UploaderScreenState {
       settings = settings.copyWith(
           tiktokVideoDurationSeconds: receipt.videoDurationSeconds);
     }
+    settings = numbering.apply(settings,
+        caption: draft.caption, platforms: platforms);
     return (widget.recoverPostSubmission ??
         _apiClient.recoverPostSubmission)(CreatePostRequest(
       clientRequestId: draft.submissionRequestId,

@@ -19,7 +19,8 @@ extension _UploaderVideoPreview on _UploaderScreenState {
                     uploaderText(context, 'คลิปของคุณ', 'Your video'),
                 postPreview: preview,
                 ownerSession: ownerSession,
-                offerClipEdit: _clipEditorAvailable)));
+                offerClipEdit: _clipEditorAvailable,
+                fillsScreen: _previewFillsScreen)));
     await _afterVideoPreview(action, path);
   }
 
@@ -39,6 +40,7 @@ extension _UploaderVideoPreview on _UploaderScreenState {
           postPreview: preview,
           ownerSession: ownerSession,
           offerClipEdit: _clipEditorAvailable,
+          fillsScreen: _previewFillsScreen,
         ),
       ),
     );

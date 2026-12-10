@@ -8,6 +8,7 @@ import 'package:ffmpeg_kit_flutter_new_video/ffprobe_session.dart';
 import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
 
 import 'platform_publish_preflight.dart';
+import 'publish_picture_shape.dart';
 import 'video_picker_service.dart';
 
 typedef PublishMediaProbe = Future<PublishMediaMetadata> Function(File file);
@@ -96,6 +97,7 @@ PublishMediaMetadata readPublishMediaMetadata(Map<dynamic, dynamic> properties,
     formatBitRate: _positiveInteger(format is Map ? format['bit_rate'] : null),
     audioBitRate: _positiveInteger(audio?['bit_rate']),
     colorTransfer: _metadataString(video?['color_transfer']),
+    pixelAspectRatio: readVideoPixelAspectRatio(video),
   );
 }
 
@@ -106,7 +108,7 @@ Future<PublishMediaProbeTask> _nativeProbe(String path) async {
     '-print_format',
     'json',
     '-show_entries',
-    'format=duration,format_name,bit_rate:stream=codec_type,codec_name,width,height,avg_frame_rate,r_frame_rate,duration,sample_rate,channels,bit_rate,color_transfer:stream_tags=rotate:stream_side_data=rotation:stream_disposition=attached_pic',
+    'format=duration,format_name,bit_rate:stream=codec_type,codec_name,width,height,sample_aspect_ratio,avg_frame_rate,r_frame_rate,duration,sample_rate,channels,bit_rate,color_transfer:stream_tags=rotate:stream_side_data=rotation:stream_disposition=attached_pic',
     '-i',
     path,
   ]);

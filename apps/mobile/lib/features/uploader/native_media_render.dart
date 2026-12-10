@@ -29,6 +29,13 @@ enum MediaRenderFit {
 
   /// Scaled to fit inside it, keeping its shape, centred on black.
   fit,
+
+  /// Scaled to exactly that size when the picture's shape is within
+  /// `publishPictureShapeTolerance` (1%) of it, like [stretch]; a picture of
+  /// any other shape is fitted on black like [fit], never squeezed. The
+  /// publish files use this: their size is planned from the source's shape,
+  /// so a wrong reading of that shape costs black bars, not a squeezed post.
+  fitWhenShapeDiffers,
 }
 
 /// What happens to the sound.

@@ -38,6 +38,80 @@ the channels, so a post could reach the caption with no channel chosen.
   back on.
 - Not checked on a phone.
 
+## Landscape clips can fill the screen (2026-12-10)
+
+Branch `claude/landscape-fill-choice`, on top of the no-squeeze fix. The
+owner asked that a landscape clip let the seller choose, as TikTok's editor
+does, between the whole picture with black above and below (picture 1) and
+filling the vertical screen (picture 2, left and right edges cut), with
+picture 1 for a seller who never chooses.
+
+- **The choice.** The clip step shows "คลิปนี้เป็นแนวนอน" with two tiles,
+  "เห็นภาพครบ" (มีขอบดำบนล่าง) and "เต็มจอ" (ตัดขอบซ้ายขวาออก), each a small
+  9:16 screen drawn from the clip's own still
+  (`lib/features/uploader/picture_fit_choice.dart`, glued in
+  `uploader_picture_fit.dart`). It replaces the old landscape note; the
+  not-9:16 note for other shapes stays. A newly picked clip starts at the
+  whole picture; an edit of the same clip keeps the choice. The clip card
+  and the full-screen preview show the fill.
+- **The files.** With fill, every channel gets one 1080x1920 file cut from
+  the middle of the picture (FFmpeg and Media3 make the same cut), encoded
+  with or without TikTok. The whole picture is unchanged.
+- **Drafts.** `pictureFit: "fill"` is stored only when chosen, split parts
+  keep it, and it changes the media fingerprint only then, so an earlier
+  letterboxed upload is never reused.
+- **Copy.** Six new strings in all seven catalogs; the old landscape note's
+  strings were removed.
+- **Tests.** `test/publish_picture_fit_test.dart` (plan, filters, Media3
+  cut), `test/publish_draft_store_test.dart` (round trip and fingerprint),
+  `test/posting_readiness_ux_test.dart` (the choice on the clip step, five
+  languages) and `test/post_video_preview_screen_test.dart` (filled
+  preview). FFmpeg run on real clips: a 1920x1080 clip comes out 1080x1920
+  from its middle with circles still round, and a 400:81 anamorphic file is
+  cut by the shape viewers see.
+- **Not done.** No phone check yet. The trim-to-fit cut planner does not
+  know the choice, so a filled trimmed part may be cut by FFmpeg where a
+  stream copy would have done; the result is the same, only slower. The web
+  composer has no choice (it uploads the original). Older installed builds
+  ignore the stored choice and send the whole picture.
+
+## Landscape clips are no longer squeezed (2026-12-10)
+
+Branch `claude/no-squeeze-landscape`. The owner sent a Facebook Reel and a
+YouTube Short of a landscape game recording that PostDee had posted squeezed
+into a tall 9:16 frame (round shapes became tall ovals). Measured on the
+Facebook file: 1080x1920 with an 864x1920 picture between 108-pixel black
+bars, which is exactly the portrait file the app plans for a clip it read as
+portrait 1080x2400. The clip's real picture was landscape, so the render
+stretched it into that box. A file stored as 1080x2400 with 400:81 pixels
+(FFprobe `sample_aspect_ratio`), which every player shows as 2400x1080,
+reproduces the post exactly; the app ignored that ratio.
+
+- **Reading the shape.** The publish probes and the picker now measure the
+  picture in square pixels (ratio applied before the rotation, as Media3
+  does; `lib/features/uploader/publish_picture_shape.dart`). Such a file is
+  always re-encoded in square pixels and never sent untouched.
+- **Never stretching.** Every publish render (FFmpeg and Media3) and every
+  FFmpeg split part scales to the planned size only when the picture's shape
+  is within 1% of it; any other picture is fitted on black. A wrong reading
+  now costs black bars, never a squeezed post. Cover frames and the clip
+  editor's FFmpeg export draw non-square pixels square first.
+- **Result for that clip.** Facebook Reels and YouTube Shorts get the whole
+  landscape picture across the width of a 1080x1920 frame with black above
+  and below; TikTok and Instagram get the landscape file. Ordinary clips are
+  unchanged: the new FFmpeg filter gave byte-identical frames for a portrait
+  1080x1920 clip and for a 16:9 clip on the portrait canvas.
+- **Tests.** `test/publish_picture_shape_test.dart` (the 2026-12-10 clip from
+  probe to plan, the filters and the Media3 request), the updated filter
+  expectations in the preparer, segmenter, editor and cover tests, and
+  `MediaRenderGeometryTest.kt` for `shapeKeepingResizeMatrix`.
+- **Not done.** No phone check yet, and the customer's original file was not
+  available, so the 400:81 file is a reproduction, not their clip. A file
+  whose rotation FFprobe cannot see but Android can would still be read as
+  portrait; it is now fitted on black instead of squeezed. A "fill the
+  screen" choice for landscape clips (owner request) follows in its own
+  change.
+
 ## Part opening lines in clip-set captions (2026-12-10)
 
 Branch `claude/split-part-openings`, on top of the part numbers below. The

@@ -147,9 +147,15 @@ class _DigestSink implements Sink<Digest> {
 /// 2026-12-02; nothing applies it). It stays in the hashed input so the
 /// fingerprints that drafts saved by earlier builds hold still match their
 /// upload receipts; new saves and sends pass false.
+///
+/// [fillsScreen] is the seller's "fill the screen" choice for a landscape
+/// clip (`PublishPictureFit.fill`), which makes other files from the same
+/// clip. It is hashed only when true, so every other fingerprint is the one
+/// earlier builds made.
 Future<String> publishMediaContentFingerprint({
   required File videoFile,
   required bool watermarkEnabled,
+  bool fillsScreen = false,
   File? coverImageFile,
   bool Function()? isCancelled,
 }) async {
@@ -165,6 +171,7 @@ Future<String> publishMediaContentFingerprint({
         videoDigest,
         watermarkEnabled,
         coverDigest?.toString(),
+        if (fillsScreen) 'picture-fit:fill',
       ])))
       .toString();
 }

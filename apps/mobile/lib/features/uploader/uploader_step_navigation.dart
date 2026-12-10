@@ -54,6 +54,17 @@ extension _UploaderStepNavigation on _UploaderScreenState {
       step = UploaderStep.caption;
     }
     if (_formBusy) return;
+    // The channels come first and cannot be skipped (owner decision
+    // 2026-12-10): leaving them for a later step through the header runs
+    // the same check as their Next. Review runs every check below.
+    if (validateReview &&
+        UploaderStepOrder.channelsCannotBeSkipped &&
+        _currentStep == UploaderStep.channels &&
+        step != UploaderStep.review &&
+        UploaderStepOrder.isAfter(step, UploaderStep.channels) &&
+        !await _channelsLetSellerLeave()) {
+      return;
+    }
     // Earlier sections remain freely editable. Review runs every check and
     // takes the seller directly to the first missing prerequisite.
     if (step == UploaderStep.review &&
@@ -91,27 +102,18 @@ extension _UploaderStepNavigation on _UploaderScreenState {
     if (_formBusy) return;
     final next = UploaderStepOrder.next(_currentStep);
     if (next == null || !mounted) return;
-    final refusal = switch (_currentStep) {
-      UploaderStep.channels => _channelsRefusal(),
-      UploaderStep.clip => _clipRefusal(forReview: false),
-      UploaderStep.caption => _captionRefusal(),
-      _ => null,
-    };
-    if (refusal != null) {
-      await _refuse(refusal);
-      return;
-    }
-    // Remembered channel settings apply as the channels are left, so the
-    // clip step's length checks already use TikTok's remembered mode. A
-    // failed read stays on the channels step, as at the review gate.
     if (_currentStep == UploaderStep.channels) {
-      if (!await _ensurePlatformDefaultsForReview()) {
-        if (mounted && _currentStep == UploaderStep.channels) {
-          _revealFormError();
-        }
+      if (!await _channelsLetSellerLeave()) return;
+    } else {
+      final refusal = switch (_currentStep) {
+        UploaderStep.clip => _clipRefusal(forReview: false),
+        UploaderStep.caption => _captionRefusal(),
+        _ => null,
+      };
+      if (refusal != null) {
+        await _refuse(refusal);
         return;
       }
-      if (!mounted || _currentStep != UploaderStep.channels) return;
     }
     // A clip longer than a listed channel allows is trimmed or split from
     // the clip step's long-clip box; a chosen channel it is too long for
@@ -121,6 +123,25 @@ extension _UploaderStepNavigation on _UploaderScreenState {
     } else {
       await _goToStep(next, validateReview: false);
     }
+  }
+
+  /// Leaving the channels step for a later one, by Next or the header: the
+  /// channels step's own check, then the remembered channel settings, so
+  /// the clip step's length checks already use TikTok's remembered mode. A
+  /// problem or a failed read keeps the seller on the channels step. True
+  /// when the seller may go on.
+  Future<bool> _channelsLetSellerLeave() async {
+    if (_channelsRefusal() case final refusal?) {
+      await _refuse(refusal);
+      return false;
+    }
+    if (!await _ensurePlatformDefaultsForReview()) {
+      if (mounted && _currentStep == UploaderStep.channels) {
+        _revealFormError();
+      }
+      return false;
+    }
+    return mounted && _currentStep == UploaderStep.channels;
   }
 
   /// What only the channels decide. With no clip chosen yet nothing is too

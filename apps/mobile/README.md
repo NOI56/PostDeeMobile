@@ -1,5 +1,43 @@
 # PostDee Mobile
 
+## Create post: the channels step cannot be skipped (2026-12-10)
+
+Branch `claude/channels-step-gate`. The owner saw the header on the caption
+step with "ช่องทาง" still unfinished and asked that the channels be finished
+before the seller can go on ("ให้เลือกตั้งค่าให้เสร็จก่อนถึงจะถัดไปได้"; of the
+two choices offered they picked "ห้ามข้าม", leaving each channel's settings
+sheet at review). The header let a seller tap "คลิป" or "แคปชั่น" on the
+channels step without any check, and the clip step's Next does not look at
+the channels, so a post could reach the caption with no channel chosen.
+
+- Single post (`uploader_step_navigation.dart`): tapping a later step in the
+  header while on the channels step runs `_channelsLetSellerLeave`, the same
+  check the channels step's Next runs (a channel chosen, connected, its
+  account known and ready, then this device's remembered channel settings).
+  A problem keeps the seller on the channels step with that step's message.
+  Review in the header already ran the channels check first. Once past the
+  channels, the later steps still move freely among themselves.
+- Clip set composer (`uploader_clip_group_composer.dart`): leaving its
+  channels step for any later step, by Next or the header, runs the set's
+  channels check (`_composerChannelsRefused`), which review already ran. The
+  composer's "ช่องทาง" check mark now follows that check: before, it also
+  needed every part's channel settings (for example Facebook's Page choice,
+  which only review asks), so a fresh set opened on the caption with
+  "ช่องทาง" unfinished.
+- Tests (`uploader_channels_first_test.dart`): the header cannot skip an
+  empty, unknown-account or failed-to-read channels step; removing every
+  channel later locks the later steps again; the review gate's no-channel
+  case starts from the channels step; a set whose channel is unconnected
+  stays on the channels step from the header; a set whose part still needs
+  Facebook's Page choice shows "ช่องทาง" done.
+- About 990 older tests walk to the clip or caption step through the header
+  without choosing a channel. As with the first-time guides,
+  `flutter_test_config.dart` sets the test-only
+  `debugUploaderChannelsSkippable` (read only inside an `assert`, so release
+  builds ignore it) and `uploader_channels_first_test.dart` turns the rule
+  back on.
+- Not checked on a phone.
+
 ## TikTok ad measurement needs the App Secret (2026-12-10)
 
 Branch `claude/tiktok-app-secret`. TikTok Events Manager made the TikTok App

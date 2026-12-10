@@ -400,6 +400,10 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
         }));
   }
 
+  /// The channels step's check mark: the set's channels pass the check
+  /// that leaving that step runs ([_composerChannelsRefused]). Each part's
+  /// channel settings and length are checked on review, as for a single
+  /// post, so a fresh set does not show its chosen channels as unfinished.
   bool get _composerDestinationsReady {
     final c = _clipCaptionComposer;
     if (c == null ||
@@ -411,46 +415,56 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
       return false;
     }
     final selected = _composerSelectedPlatforms(c);
-    if (selected.isEmpty ||
-        selected.difference(_connectedPlatforms).isNotEmpty) {
+    return selected.isNotEmpty &&
+        selected.difference(_connectedPlatforms).isEmpty;
+  }
+
+  /// The set's channels problems, which the channels step owns: true when
+  /// one was found, and then the seller is on the channels step, where the
+  /// unconnected channels' own notice turns into the error and the rest
+  /// use the top box.
+  Future<bool> _composerChannelsRefused(_ClipCaptionComposer c) async {
+    final selected = _composerSelectedPlatforms(c);
+    final unavailable = selected.difference(_connectedPlatforms);
+    if (selected.isNotEmpty &&
+        unavailable.isEmpty &&
+        _selectedPlatformWithoutIdentity == null &&
+        _selectedReadinessIssue == null) {
       return false;
     }
-    return c.group.activeItems.every((item) {
-      final draft = c.drafts[item.draftId];
-      if (item.isAccepted || draft?.uploadedMedia != null) return true;
-      final savedSettings = c.settings[item.draftId];
-      if (draft == null || savedSettings == null) return false;
-      final settings = savedSettings
-          .copyWith(
-              usePlatformCaptions: _platformSettings.usePlatformCaptions,
-              platformCaptions: _composerPlatformValues(c, item),
-              youtubeAiTitle: _composerYoutubeAiTitle(c, item))
-          .resolvedForCaption(c.caption(item.draftId, _captionController.text));
-      final platforms = _composerItemPlatforms(c, item);
-      return publishReviewCanConfirm(
-              platforms: platforms.toList(),
-              platformSettings: settings,
-              connectionDisplayNames: _reviewIdentities,
-              scheduledAt:
-                  c.group.deliveryMode == ClipGroupDeliveryMode.scheduled
-                      ? item.scheduledAt
-                      : null) &&
-          platforms.every((platform) =>
-              validatePlatformVideoDuration(
-                  platform: platform,
-                  durationSeconds: item.durationSeconds,
-                  tikTokMaxDurationSeconds:
-                      settings.tiktokPublishMode == TikTokPublishMode.directPost
-                          ? _tikTokGuideMaximum
-                          : null) ==
-              null);
+    // The composer keeps unconnected channels in _selectedPlatforms, so
+    // name them before their readiness issue would.
+    final draftUnavailable = unavailable.isNotEmpty &&
+        !_isLoadingConnections &&
+        _connectionsErrorMessage == null;
+    final message = draftUnavailable
+        ? null
+        : _selectedReadinessIssue ?? 'เชื่อมและเลือกอย่างน้อย 1 ช่องทางก่อน';
+    if (_currentStep != UploaderStep.channels &&
+        !await _composerMoveTo(c, UploaderStep.channels)) {
+      return true;
+    }
+    _updateClipGroupState(() {
+      _errorMessage = message;
+      _draftUnavailableBlockedPlatforms = draftUnavailable ? unavailable : null;
     });
+    if (draftUnavailable) _revealDraftUnavailableNotice();
+    return true;
   }
 
   Future<void> _composerGoToStep(int step) async {
     final c = _clipCaptionComposer;
     if (c == null || _formBusy || _isGeneratingCaption) return;
     step = step.clamp(0, 3);
+    // The channels cannot be skipped (owner decision 2026-12-10): leaving
+    // them for any later step needs the set's channels to be ready.
+    if (UploaderStepOrder.channelsCannotBeSkipped &&
+        _currentStep == UploaderStep.channels &&
+        UploaderStepOrder.isAfter(step, UploaderStep.channels) &&
+        !c.sharedLocked &&
+        await _composerChannelsRefused(c)) {
+      return;
+    }
     // Only a step after the caption needs a caption; earlier ones stay free.
     final pastCaption = UploaderStepOrder.isAfter(step, UploaderStep.caption);
     if (pastCaption &&
@@ -468,35 +482,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
       return;
     }
     if (step == 3 && !c.sharedLocked) {
-      final selected = _composerSelectedPlatforms(c);
-      final unavailable = selected.difference(_connectedPlatforms);
-      if (selected.isEmpty ||
-          unavailable.isNotEmpty ||
-          _selectedPlatformWithoutIdentity != null ||
-          _selectedReadinessIssue != null) {
-        // The composer keeps unconnected channels in _selectedPlatforms, so
-        // name them before their readiness issue would. The channels own
-        // these problems: the seller is taken there, where the unconnected
-        // channels' own notice turns into the error and the rest use the
-        // top box.
-        final draftUnavailable = unavailable.isNotEmpty &&
-            !_isLoadingConnections &&
-            _connectionsErrorMessage == null;
-        final message = draftUnavailable
-            ? null
-            : _selectedReadinessIssue ?? 'เชื่อมและเลือกอย่างน้อย 1 ช่องทางก่อน';
-        if (_currentStep != UploaderStep.channels &&
-            !await _composerMoveTo(c, UploaderStep.channels)) {
-          return;
-        }
-        _updateClipGroupState(() {
-          _errorMessage = message;
-          _draftUnavailableBlockedPlatforms =
-              draftUnavailable ? unavailable : null;
-        });
-        if (draftUnavailable) _revealDraftUnavailableNotice();
-        return;
-      }
+      if (await _composerChannelsRefused(c)) return;
       final textIssue = _platformSettings.usePlatformCaptions
           ? _composerPlatformTextError(c)
           : _postTextValidationError();

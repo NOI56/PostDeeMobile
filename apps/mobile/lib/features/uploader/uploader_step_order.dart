@@ -51,4 +51,21 @@ abstract final class UploaderStepOrder {
 
   /// Whether [step] comes after [other] in the order.
   static bool isAfter(int step, int other) => position(step) > position(other);
+
+  /// Whether leaving the channels step for a later one, through the header
+  /// as well as Next, must pass the channels step's check (owner decision
+  /// 2026-12-10: the channels cannot be skipped).
+  static bool get channelsCannotBeSkipped {
+    var skippable = false;
+    assert(() {
+      skippable = debugUploaderChannelsSkippable;
+      return true;
+    }());
+    return !skippable;
+  }
 }
+
+/// Test-only: lets the header leave the channels step without its check, as
+/// before 2026-12-10, so tests about the later steps need not choose a
+/// channel first. Release builds ignore it.
+bool debugUploaderChannelsSkippable = false;

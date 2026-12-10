@@ -1,5 +1,40 @@
 # PostDee Mobile
 
+## Simpler caption page for split clip sets (2026-12-11)
+
+Branch `claude/split-caption-cleanup`. The owner looked at a split set's
+caption step on APK 12321 and asked to remove the `ใส่เลขตอนในแคปชั่น` switch
+and the per-part line fields: the page had too much on it and grew long
+when the switch was on. What they want is only that the AI's captions for
+the parts do not read alike. They also asked why the main caption stayed on
+screen with separate captions on, which used to replace it.
+
+- The switch and the "ประโยคเปิดของแต่ละตอน" card are gone, with their copy
+  (`postdee_copy_part_numbers.dart`). Parts always get their numbers; a set
+  saved with numbers off gets them back, unless a part may have been sent.
+- With one caption for the set, each part still goes out as "(ตอน 2/3)
+  <line>" with the shared caption on the next line; the review shows it.
+- With separate captions, each numbered part's text is the channel's
+  caption under that part's line (`ClipPartNumbering.withOpening`), so the
+  part fields differ and the seller can change a line in place. Sending
+  then adds only the number, so a changed line is not added twice. Lines AI
+  wrote for one caption carry over when separate captions are turned on.
+- Undoing an AI caption puts the previous lines back too (this was a known
+  gap).
+- Separate captions hide the main caption again. Since 2026-11-11 it stayed
+  whenever it had text, although each channel posts its own text. The main
+  caption keeps its text for when separate captions are turned off, and a
+  single post's channel without its own text shows the main caption it
+  would be sent with.
+- **Tests.** The "part numbers" and "part opening lines" groups in
+  `test/uploader_clip_group_submission_test.dart` (no switch, a saved off set
+  numbered again, the hidden main caption, lines in separate captions with an
+  edit, carried lines, undo), the single-post check in
+  `test/uploader_platform_captions_test.dart`, and the layout comparison in
+  `test/uploader_clip_group_composer_visual_test.dart`, which again expects
+  a set's caption page to lay out like a single clip's.
+- **Not done.** No phone check.
+
 ## Choose channels for AI: the post's channels, select all, and memory (2026-12-11)
 
 Branch `claude/caption-channel-picker-memory`. With separate captions per

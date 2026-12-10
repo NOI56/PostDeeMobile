@@ -1653,10 +1653,11 @@ server answers `IDEMPOTENCY_KEY_REUSED` is asked once more without numbers,
 for a part an earlier build sent. A number that would pass the channel's
 caption limit (or YouTube's 100-character title) is left out, as is one the
 seller already wrote in the first line. `ClipGroupDraft.numberPartsInCaptions`
-(saved only when off; older sets read as on) holds the caption step's switch,
-which locks with the rest of the set's caption once a part may have reached
-PostDee. The caption cards show the number as the field's prefix and the
-review rows show the text as sent; the server contract is unchanged.
+(saved only when off; older sets read as on) held the caption step's switch,
+removed on 2026-12-11: the composer now saves it as on, and only a set a part
+of which may have reached PostDee keeps a saved off. The caption cards show
+the number as the field's prefix and the review rows show the text as sent;
+the server contract is unchanged.
 
 Part opening lines (2026-12-10, Mobile and API): after its number, each part's
 captions carry one short line about that part, then the shared caption on the
@@ -1669,13 +1670,22 @@ not shown the set's original clip) and, when every uploaded frame has one,
 `captionFrameSeconds`). The server's evidence stage notes what each part's
 time range holds, the writing stage answers `partOpenings`, and the audit
 checks them; a missing or unusable line never fails or re-prices the caption
-(see `API.md`). An accepted answer fills one field per numbered part;
+(see `API.md`). The lines have no fields of their own since 2026-12-11: an
+accepted answer is kept in the composer (`_ClipCaptionComposer.openings`,
+put back when the seller undoes the caption), and
 `ClipGroupDraft.partOpenings` saves each line with its part's time range
-(`ClipPartOpening`, `clip_part_openings.dart`) and a line whose part has
-since moved is not used. `ClipPartNumbering` puts the line after the number
-in the same request-level step as the number, so the receipt lookup repeats
-it, and leaves it out when it would pass the channel's limit or the caption
-already starts with it. The YouTube title gets only the number.
+(`ClipPartOpening`, `clip_part_openings.dart`); a line whose part has since
+moved is not used. With one caption for the set, `ClipPartNumbering` puts the
+line after the number in the same request-level step as the number, so the
+receipt lookup repeats it, and leaves it out when it would pass the channel's
+limit or the caption already starts with it. With separate captions the line
+is instead the first line of each numbered part's own text
+(`ClipPartNumbering.withOpening`, shown and saved per part; reading a set back
+strips it with `withoutOpening` to find the channel's caption), and `apply`
+adds only the number, so a line the seller changed is not added again. The
+YouTube title gets only the number. The caption step hides the main caption
+while separate captions are on; it keeps its text, and a single post's
+channel without its own text shows the main caption it would be sent with.
 
 The inline summary reuses the standalone review's account-identity,
 `canSubmit` and known-outcome checks. Its optional schedule row is hidden when

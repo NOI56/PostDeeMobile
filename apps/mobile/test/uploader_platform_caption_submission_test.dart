@@ -313,8 +313,8 @@ void main() {
     await _tap(
         tester, find.byKey(const ValueKey('uploader-video-preview-picker')));
     await goToUploaderStep(tester, 1);
-    expect(
-        find.byKey(const ValueKey('uploader-caption-field')), findsOneWidget);
+    // Separate captions replace the main caption on screen (2026-12-11).
+    expect(find.byKey(const ValueKey('uploader-caption-field')), findsNothing);
     await _tap(
         tester, find.byKey(const ValueKey('uploader-ai-generate-button')));
     // The sheet offers only the post's channels (TikTok and Facebook) and

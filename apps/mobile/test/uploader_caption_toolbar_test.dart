@@ -60,7 +60,7 @@ void main() {
   });
 
   testWidgets(
-      'separate mode hides only an empty main caption and preserves text',
+      'separate mode hides the main caption and preserves its text',
       (tester) async {
     final fixture = await _mount(tester, locale: const Locale('th'));
     await tapCaptionEnglishControl(tester, 'uploader-platform-captions-toggle');
@@ -68,6 +68,10 @@ void main() {
     await tapCaptionEnglishControl(tester, 'uploader-platform-captions-toggle');
     await tester.enterText(
         _control('uploader-caption-field'), 'ข้อความหลักเดิม');
+    // Owner 2026-12-11: separate captions replace the main caption on
+    // screen even when it has text, as before 2026-11-11.
+    await tapCaptionEnglishControl(tester, 'uploader-platform-captions-toggle');
+    expect(_control('uploader-caption-field'), findsNothing);
     await tapCaptionEnglishControl(tester, 'uploader-platform-captions-toggle');
     expect(_control('uploader-caption-field'), findsOneWidget);
     expect(

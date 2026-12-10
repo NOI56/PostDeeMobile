@@ -3,8 +3,11 @@ part of 'uploader_screen.dart';
 /// Opening lines for the parts of a split set (owner decision 2026-12-10;
 /// see `clip_part_openings.dart`). When the seller asks AI for the set's
 /// caption, the request names each numbered part's time range and the AI
-/// answers one line per part, at no extra cost. Each line has its own field
-/// under the part-number switch, where the seller can edit or clear it.
+/// answers one line per part, at no extra cost. Since 2026-12-11 the lines
+/// have no fields of their own (owner: the page had too much on it). With
+/// one caption for the set each part goes out with its line after its
+/// number, which the review shows; with separate captions the line is the
+/// first line of each part's text, where the seller can change it.
 
 /// The second each uploaded caption frame was taken at, by its storage key,
 /// until the request that sends the frames reads it.
@@ -30,8 +33,7 @@ const _maxCaptionParts = 30;
 
 extension _UploaderClipPartOpenings on _UploaderScreenState {
   /// The numbered parts of the set on screen, for the AI caption request:
-  /// null outside a set, with the part-number switch off, once a part may
-  /// have been sent, when the AI is not shown the set's original clip, or
+  /// null outside a set, once a part may have been sent, when the AI is not shown the set's original clip, or
   /// with fewer than two or more than [_maxCaptionParts] numbered parts.
   _ComposerCaptionParts? _composerCaptionParts() {
     final c = _clipCaptionComposer;
@@ -77,13 +79,27 @@ extension _UploaderClipPartOpenings on _UploaderScreenState {
     return seconds.contains(null) ? const [] : seconds.cast<double>();
   }
 
-  /// Puts the lines of an accepted AI caption into the part fields. A part
-  /// the AI wrote nothing for keeps its line.
+  /// Keeps the lines of an accepted AI caption. A part the AI wrote nothing
+  /// for keeps its line. The lines before are kept for undoing the caption.
   void _applyComposerPartOpenings(Map<String, String> openings) {
     final c = _clipCaptionComposer;
-    if (c == null || c.sharedLocked || openings.isEmpty) return;
+    if (c == null || c.sharedLocked) return;
+    c.openingsBeforeAi = Map.of(c.openingTexts);
     for (final entry in openings.entries) {
       c.opening(entry.key).text = entry.value;
+    }
+  }
+
+  /// Puts back the lines the last AI caption replaced, when the seller
+  /// undoes that caption.
+  void _undoComposerPartOpenings() {
+    final c = _clipCaptionComposer;
+    final before = c?.openingsBeforeAi;
+    if (c == null || before == null || c.sharedLocked) return;
+    c.openingsBeforeAi = null;
+    for (final id in {...c.openings.keys, ...before.keys}) {
+      final text = before[id] ?? '';
+      if (c.opening(id).text != text) c.opening(id).text = text;
     }
   }
 
@@ -109,7 +125,7 @@ extension _UploaderClipPartOpenings on _UploaderScreenState {
     return lines;
   }
 
-  /// Empties the fields of parts whose saved line was written for a time
+  /// Empties the lines of parts whose saved line was written for a time
   /// range the part no longer has (after its start or end moved).
   void _dropMovedComposerOpenings(_ClipCaptionComposer c) {
     for (final item in c.group.items) {
@@ -123,71 +139,5 @@ extension _UploaderClipPartOpenings on _UploaderScreenState {
         field.clear();
       }
     }
-  }
-
-  /// One field per numbered part, under the part-number switch.
-  List<Widget> _composerPartOpeningFields(
-      BuildContext context, _ClipCaptionComposer c) {
-    if (!c.partNumbers) return const [];
-    final items = _composerNumberedItems(c);
-    if (items.isEmpty) return const [];
-    final enabled = !c.sharedLocked && !_captionControlsBusy;
-    return [
-      PostDeeCard(
-        key: const ValueKey('clip-group-part-openings'),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            PostDeeBalancedWrap(
-                child: Text(
-                    keepWordsTogether(uploaderText(context,
-                        'ประโยคเปิดของแต่ละตอน', 'Opening line for each part')),
-                    style: Theme.of(context).textTheme.titleSmall)),
-            const SizedBox(height: AppTheme.spaceXs),
-            PostDeeBalancedWrap(
-                child: Text(
-                    keepWordsTogether(uploaderText(
-                        context,
-                        'ต่อจากเลขตอน ให้แต่ละตอนขึ้นต้นต่างกัน AI เขียนให้ตอนสร้างแคปชั่น หรือพิมพ์เองก็ได้',
-                        'Follows the part number so each part opens differently. AI fills these in when it writes the caption, or type your own.')),
-                    style: TextStyle(color: AppTheme.textSecondary))),
-            for (final item in items) ...[
-              const SizedBox(height: AppTheme.spaceMd),
-              TextField(
-                key: ValueKey('clip-group-part-opening-${item.draftId}'),
-                controller: c.opening(item.draftId),
-                enabled: enabled,
-                maxLength: clipPartOpeningMaxLength,
-                minLines: 1,
-                maxLines: 3,
-                textInputAction: TextInputAction.done,
-                inputFormatters: [
-                  FilteringTextInputFormatter.deny(RegExp(r'[\r\n]')),
-                ],
-                decoration: InputDecoration(
-                  labelText: _composerPartOpeningLabel(context, c, item),
-                  hintText: uploaderText(context, 'ไม่บังคับ', 'Optional'),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-      const SizedBox(height: AppTheme.spaceMd),
-    ];
-  }
-
-  /// "Facebook Reels ตอน 1/3 · 0:00–1:30": each channel that numbers the
-  /// part, then its time range in the original clip.
-  String _composerPartOpeningLabel(
-      BuildContext context, _ClipCaptionComposer c, ClipGroupItem item) {
-    final numbering = ClipPartNumbering.forItem(c.group, item, enabled: true);
-    final channels = [
-      for (final platform in numbering.parts.keys)
-        '${platform.label} ${clipGroupPartLabel(context, c.group, item, platformApiValue: platform.apiValue)}',
-    ];
-    return '${channels.join(' · ')} · '
-        '${formatClipSplitTime(item.sourceStartSeconds)}–'
-        '${formatClipSplitTime(item.sourceEndSeconds)}';
   }
 }

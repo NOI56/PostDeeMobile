@@ -1462,24 +1462,21 @@ void main() {
 
   // Owner decision 2026-12-10: every part a channel gets from a set starts
   // its caption with its part number, so the parts do not read as one post
-  // repeated. This caption is English text in Automatic mode, which gets the
-  // bare number.
+  // repeated. Since 2026-12-11 the caption page has no switch or line fields
+  // for it (owner: the page had too much on it). This caption is English
+  // text in Automatic mode, which gets the bare number.
   group('part numbers', () {
     const shared = 'Caption for the reviewed set';
-    Finder toggle() => _key('clip-group-part-numbers-toggle');
-    Finder inToggle(String text) =>
-        find.descendant(of: toggle(), matching: find.textContaining(text));
 
     testWidgets(
         'each part goes out with its number while the saved caption stays '
-        'shared', (tester) async {
+        'shared, and the caption page has no switch for it', (tester) async {
       final fixture = _Fixture();
       addTearDown(fixture.dispose);
       await fixture.seed();
       await fixture.mount(tester);
-      await revealVideoEnglishControl(tester, toggle());
-      expect(tester.widget<SwitchListTile>(toggle()).value, isTrue);
-      expect(inToggle('Each part starts with (1/2)'), findsOneWidget);
+      expect(_key('clip-group-part-numbers-toggle'), findsNothing);
+      expect(_key('clip-group-part-openings'), findsNothing);
       await _reviewToFinalConfirmation(tester);
       for (var i = 0; i < _partIds.length; i++) {
         expect(
@@ -1504,36 +1501,32 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('turned off, every part sends the shared caption as it is',
+    testWidgets('a set saved with numbers turned off gets them back',
         (tester) async {
       final fixture = _Fixture();
       addTearDown(fixture.dispose);
       await fixture.seed();
+      fixture.store.groups[_groupId] = fixture.store.groups[_groupId]!
+          .copyWith(numberPartsInCaptions: false);
       await fixture.mount(tester);
-      await _tap(tester, 'clip-group-part-numbers-toggle');
-      expect(tester.widget<SwitchListTile>(toggle()).value, isFalse);
-      expect(inToggle('Every part uses the same caption'), findsOneWidget);
       await _reviewToFinalConfirmation(tester);
-      expect(fixture.store.groups[_groupId]!.numberPartsInCaptions, isFalse);
+      expect(fixture.store.groups[_groupId]!.numberPartsInCaptions, isTrue);
       await _tap(tester, 'clip-group-confirm');
-      expect(fixture.postRequests, hasLength(2));
-      for (final request in fixture.postRequests) {
-        expect(request.caption, shared);
-        expect(
-            (request.platformSettings[_platform]! as Map<String, Object?>)
-                .containsKey('caption'),
-            isFalse);
-      }
+      expect(fixture.postRequests.map((request) => request.caption),
+          ['(1/2) $shared', '(2/2) $shared']);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('each part\'s caption card shows the number it will get',
-        (tester) async {
+    testWidgets(
+        'with separate captions the main caption goes away and each part\'s '
+        'card shows the number it will get', (tester) async {
       final fixture = _Fixture();
       addTearDown(fixture.dispose);
       await fixture.seed();
       await fixture.mount(tester);
+      await revealVideoEnglishControl(tester, _key('uploader-caption-field'));
       await _tap(tester, 'uploader-platform-captions-toggle');
+      expect(_key('uploader-caption-field'), findsNothing);
       Finder field(int part) => _key(
           'clip-group-platform-caption-${_partIds[part]}-$_platform');
       for (var i = 0; i < _partIds.length; i++) {
@@ -1543,12 +1536,14 @@ void main() {
         // The number is added on sending; the text the seller edits stays.
         expect(tester.widget<TextField>(field(i)).controller!.text, shared);
       }
-      await _tap(tester, 'clip-group-part-numbers-toggle');
-      for (var i = 0; i < _partIds.length; i++) {
-        await revealVideoEnglishControl(tester, field(i));
-        expect(
-            tester.widget<TextField>(field(i)).decoration!.prefixText, isNull);
-      }
+      await _tap(tester, 'uploader-platform-captions-toggle');
+      await revealVideoEnglishControl(tester, _key('uploader-caption-field'));
+      expect(
+          tester
+              .widget<TextField>(_key('uploader-caption-field'))
+              .controller!
+              .text,
+          shared);
       expect(tester.takeException(), isNull);
     });
 
@@ -1586,13 +1581,25 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+  // Owner: the AI's captions for the parts must not all read the same
+  // (2026-12-10). Since 2026-12-11 the lines have no fields of their own:
+  // with one caption for the set they go out after each part's number, and
+  // with separate captions they are the first line of each part's text.
   group('part opening lines', () {
     const shared = 'Caption for the reviewed set';
     const aiShared = 'Shared caption from the entire original';
-    Finder line(int part) =>
-        _key('clip-group-part-opening-${_partIds[part]}');
-    String lineText(WidgetTester tester, int part) =>
-        tester.widget<TextField>(line(part)).controller!.text;
+    const aiInstagram = 'Instagram caption from the entire original';
+    const openings = {
+      'p1': 'The boss fight starts',
+      'p2': 'The boss raises its guard',
+    };
+    Finder field(int part) =>
+        _key('clip-group-platform-caption-${_partIds[part]}-$_platform');
+    String fieldText(WidgetTester tester, int part) =>
+        tester.widget<TextField>(field(part)).controller!.text;
+    String sentCaption(CreatePostRequest request) =>
+        (request.platformSettings[_platform]! as Map<String, Object?>)[
+            'caption']! as String;
 
     RealClipCaptionResult answer(Map<String, String> openings) =>
         RealClipCaptionResult(
@@ -1611,8 +1618,22 @@ void main() {
               usedThisMonth: 1,
               remainingThisMonth: 119,
               charged: true),
+          platformCaptions: const {
+            _platform: CaptionResult(caption: aiInstagram, hashtags: []),
+          },
           partOpenings: openings,
         );
+
+    Future<void> generateSeparate(WidgetTester tester) async {
+      await _tap(tester, 'uploader-ai-generate-button');
+      final chip = _key('ai-caption-target-$_platform');
+      if (!tester.widget<FilterChip>(chip).selected) {
+        await tester.tap(chip);
+        await tester.pumpAndSettle();
+      }
+      await _tap(tester, 'uploader-ai-target-confirm');
+      await _tap(tester, 'uploader-platform-ai-apply');
+    }
 
     testWidgets(
         'AI writes a line per part from its time range, and each part goes '
@@ -1621,13 +1642,8 @@ void main() {
       addTearDown(fixture.dispose);
       await fixture.seed();
       fixture.aiGate = Completer<RealClipCaptionResult>()
-        ..complete(answer(const {
-          'p1': 'The boss fight starts',
-          'p2': 'The boss raises its guard',
-        }));
+        ..complete(answer(openings));
       await fixture.mount(tester);
-      await revealVideoEnglishControl(tester, line(0));
-      expect(lineText(tester, 0), isEmpty);
       await _tap(tester, 'uploader-ai-generate-button');
       final request = fixture.aiRequests.single;
       expect([for (final part in request.parts) part.id], ['p1', 'p2']);
@@ -1635,9 +1651,7 @@ void main() {
       expect([for (final part in request.parts) part.endSeconds], [10, 20]);
       expect(request.toJson()['parts'], hasLength(2));
       await _tap(tester, 'uploader-shared-ai-apply');
-      await revealVideoEnglishControl(tester, line(1));
-      expect(lineText(tester, 0), 'The boss fight starts');
-      expect(lineText(tester, 1), 'The boss raises its guard');
+      expect(_key('clip-group-part-openings'), findsNothing);
       await _reviewToFinalConfirmation(tester);
       expect(
           find.descendant(
@@ -1656,25 +1670,83 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('the seller edits or clears a line before sending',
+    testWidgets('undoing the AI caption takes its part lines back too',
         (tester) async {
       final fixture = _Fixture();
       addTearDown(fixture.dispose);
       await fixture.seed();
+      fixture.aiGate = Completer<RealClipCaptionResult>()
+        ..complete(answer(openings));
       await fixture.mount(tester);
-      await revealVideoEnglishControl(tester, line(0));
-      await tester.enterText(line(0), 'My own\nopening');
-      await tester.pumpAndSettle();
-      // One line: a new line typed or pasted is left out.
-      expect(lineText(tester, 0), 'My ownopening');
-      await tester.enterText(line(0), 'My own opening');
-      await tester.pumpAndSettle();
+      await _tap(tester, 'uploader-ai-generate-button');
+      await _tap(tester, 'uploader-shared-ai-apply');
+      await _tap(tester, 'uploader-shared-ai-undo');
       await _reviewToFinalConfirmation(tester);
       await _tap(tester, 'clip-group-confirm');
       expect(fixture.postRequests.map((request) => request.caption),
-          ['(1/2) My own opening\n$shared', '(2/2) $shared']);
-      expect(fixture.store.groups[_groupId]!.partOpenings.keys,
-          [_partIds.first]);
+          ['(1/2) $shared', '(2/2) $shared']);
+      expect(fixture.store.groups[_groupId]!.partOpenings, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'with separate captions each part\'s text starts with its own line, '
+        'and the post carries the line once even after an edit',
+        (tester) async {
+      final fixture = _Fixture();
+      addTearDown(fixture.dispose);
+      await fixture.seed();
+      fixture.aiGate = Completer<RealClipCaptionResult>()
+        ..complete(answer(openings));
+      await fixture.mount(tester);
+      await _tap(tester, 'uploader-platform-captions-toggle');
+      await generateSeparate(tester);
+      expect(fixture.aiRequests.single.parts, hasLength(2));
+      await revealVideoEnglishControl(tester, field(0));
+      expect(fieldText(tester, 0), 'The boss fight starts\n$aiInstagram');
+      expect(tester.widget<TextField>(field(0)).decoration!.prefixText,
+          '(1/2) ');
+      await revealVideoEnglishControl(tester, field(1));
+      expect(fieldText(tester, 1), 'The boss raises its guard\n$aiInstagram');
+      // The AI's text is not the seller's own, so no "use shared caption"
+      // button shows until the seller changes it.
+      expect(
+          _key('clip-group-platform-custom-${_partIds[0]}-$_platform'),
+          findsNothing);
+      await tester.enterText(field(1), 'My own start\n$aiInstagram');
+      await tester.pumpAndSettle();
+      await _reviewToFinalConfirmation(tester);
+      await _tap(tester, 'clip-group-confirm');
+      expect(fixture.postRequests.map(sentCaption), [
+        '(1/2) The boss fight starts\n$aiInstagram',
+        '(2/2) My own start\n$aiInstagram',
+      ]);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'lines AI wrote for one caption carry into separate captions',
+        (tester) async {
+      final fixture = _Fixture();
+      addTearDown(fixture.dispose);
+      await fixture.seed();
+      fixture.aiGate = Completer<RealClipCaptionResult>()
+        ..complete(answer(openings));
+      await fixture.mount(tester);
+      await _tap(tester, 'uploader-ai-generate-button');
+      await _tap(tester, 'uploader-shared-ai-apply');
+      await _tap(tester, 'uploader-platform-captions-toggle');
+      await revealVideoEnglishControl(tester, field(1));
+      expect(fieldText(tester, 1), 'The boss raises its guard\n$aiShared');
+      await _reviewToFinalConfirmation(tester);
+      final saved = fixture.store.groups[_groupId]!;
+      expect(saved.partOpenings[_partIds.last]!.text,
+          'The boss raises its guard');
+      await _tap(tester, 'clip-group-confirm');
+      expect(fixture.postRequests.map(sentCaption), [
+        '(1/2) The boss fight starts\n$aiShared',
+        '(2/2) The boss raises its guard\n$aiShared',
+      ]);
       expect(tester.takeException(), isNull);
     });
 
@@ -1695,28 +1767,10 @@ void main() {
             sourceEndSeconds: 20),
       });
       await fixture.mount(tester);
-      await revealVideoEnglishControl(tester, line(1));
-      expect(lineText(tester, 0), isEmpty);
-      expect(lineText(tester, 1), 'Still the second part');
       await _reviewToFinalConfirmation(tester);
       await _tap(tester, 'clip-group-confirm');
       expect(fixture.postRequests.map((request) => request.caption),
           ['(1/2) $shared', '(2/2) Still the second part\n$shared']);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets(
-        'with part numbers off there are no line fields and the AI is not '
-        'asked for lines', (tester) async {
-      final fixture = _Fixture();
-      addTearDown(fixture.dispose);
-      await fixture.seed();
-      await fixture.mount(tester);
-      await _tap(tester, 'clip-group-part-numbers-toggle');
-      expect(_key('clip-group-part-openings'), findsNothing);
-      await _tap(tester, 'uploader-ai-generate-button');
-      expect(fixture.aiRequests.single.parts, isEmpty);
-      expect(fixture.aiRequests.single.toJson().containsKey('parts'), isFalse);
       expect(tester.takeException(), isNull);
     });
   });

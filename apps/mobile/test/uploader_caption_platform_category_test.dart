@@ -302,8 +302,9 @@ void main() {
       await tester.enterText(
           _field(SocialPlatform.tiktok), 'Only TikTok has a caption');
       await tester.pumpAndSettle();
-      expect(_control('uploader-caption-field'),
-          keepShared ? findsOneWidget : findsNothing);
+      // Separate captions replace the main caption on screen, even one with
+      // text (owner 2026-12-11).
+      expect(_control('uploader-caption-field'), findsNothing);
 
       // From Channels, review's check finds the empty channel caption and
       // takes the seller to it.
@@ -319,14 +320,9 @@ void main() {
       expect(field.controller!.text, isEmpty);
       expect(field.decoration!.error, isNotNull,
           reason: 'The revealed empty channel must explain what needs fixing');
-      if (keepShared) {
-        final main =
-            tester.widget<TextField>(_control('uploader-caption-field'));
-        expect(main.controller!.text, 'Shared caption kept');
-        expect(main.decoration!.error, isNull,
-            reason:
-                'An invalid channel must not mark a nonempty shared draft as missing');
-      }
+      // A kept main caption does not fill the empty channel, and stays
+      // hidden while the channel is fixed.
+      expect(_control('uploader-caption-field'), findsNothing);
       expect(_picker.hitTestable(), findsOneWidget);
       expect(
           _field(SocialPlatform.instagramReels).hitTestable(), findsOneWidget);

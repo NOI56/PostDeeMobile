@@ -8,6 +8,7 @@ import {
   createGeminiRealClipCaptionProvider,
   encodeEvidenceRequestBody,
   type RealClipCaptionGenerateInput,
+  type RealClipCaptionTraceEvent,
   type RealClipMediaPart
 } from './realClipCaptionProvider.js';
 
@@ -339,5 +340,126 @@ describe('part openings: audit corrections', () => {
   it('drops an opening the audit lengthens past the limit', async () => {
     const { result } = await run({ audit: { corrections: { partOpenings: { p1: 'ก'.repeat(85) } } } });
     expect(result.partOpenings).toEqual({ p2: openings.p2, p3: openings.p3 });
+  });
+});
+
+// A clip split differently per channel: TikTok in three parts (t1–t3) and
+// Instagram in two (i1, i2), so parts of different channels overlap
+// (Staging run 2026-12-11: both Instagram parts lost their lines as repeats).
+const channelParts: RealClipCaptionPart[] = [
+  { id: 'p1', startSeconds: 0, endSeconds: 500 },
+  { id: 'p2', startSeconds: 0, endSeconds: 750 },
+  { id: 'p3', startSeconds: 500, endSeconds: 1000 },
+  { id: 'p4', startSeconds: 750, endSeconds: 1500 },
+  { id: 'p5', startSeconds: 1000, endSeconds: 1500 }
+];
+const channelNotes = {
+  p1: ['ตอกไข่ใส่แป้งในชาม'],
+  p2: ['ตอกไข่ใส่แป้งในชาม', 'เริ่มนวดแป้ง'],
+  p3: ['นวดแป้งสิบนาที'],
+  p4: ['นวดแป้งต่อ', 'อบขนมปังจนเหลือง'],
+  p5: ['อบขนมปังจนเหลือง']
+};
+const channelEvidence = { ...evidence, partNotes: channelNotes };
+const channelOpenings = {
+  p1: 'ตอกไข่ใส่แป้งในชามใบใหญ่',
+  p2: 'ตอกไข่ใส่แป้งในชามใบใหญ่',
+  p3: 'นวดแป้งสิบนาทีจนเนียน',
+  p4: 'นวดแป้งสิบนาทีจนเนียน',
+  p5: 'อบขนมปังจนเหลืองทอง'
+};
+
+describe('part openings: parts of different channels overlap', () => {
+  it('keeps the same opening on overlapping parts, which go to different channels', async () => {
+    const { result } = await run({
+      request: { parts: channelParts },
+      clipEvidence: channelEvidence,
+      writing: { ...draft, partOpenings: channelOpenings }
+    });
+    expect(result.partOpenings).toEqual(channelOpenings);
+  });
+
+  it('still drops a repeat on a part that does not overlap the earlier one', async () => {
+    const { result } = await run({
+      request: { parts: channelParts },
+      clipEvidence: channelEvidence,
+      writing: { ...draft, partOpenings: { ...channelOpenings, p5: channelOpenings.p1 } }
+    });
+    // p5 (1000–1500) does not overlap p1 (0–500), so it is the same channel's
+    // later part; p2 overlaps p1 and keeps the line.
+    expect(result.partOpenings).toEqual({
+      p1: channelOpenings.p1, p2: channelOpenings.p2, p3: channelOpenings.p3, p4: channelOpenings.p4
+    });
+  });
+
+  it('treats parts that only touch at a boundary as not overlapping', async () => {
+    const touching: RealClipCaptionPart[] = [
+      { id: 'p1', startSeconds: 0, endSeconds: 500 },
+      { id: 'p2', startSeconds: 500, endSeconds: 1000 }
+    ];
+    const { result } = await run({
+      request: { parts: touching },
+      clipEvidence: { ...evidence, partNotes: { p1: ['ตอกไข่'], p2: ['นวดแป้ง'] } },
+      writing: { ...draft, partOpenings: { p1: 'ตอกไข่ใส่แป้ง', p2: 'ตอกไข่ใส่แป้ง' } }
+    });
+    expect(result.partOpenings).toEqual({ p1: 'ตอกไข่ใส่แป้ง' });
+  });
+
+  it('tells the writing stage that overlapping parts may share an opening', async () => {
+    const { fetchImpl } = await run({ request: { parts: channelParts }, clipEvidence: channelEvidence });
+    const prompt = promptAt(fetchImpl, 1);
+    expect(prompt).toContain('ตอนที่ช่วงเวลาทับกันจะโพสต์คนละช่องทาง จึงใช้ประโยคเปิดเดียวกันได้');
+    expect(prompt).toContain('ตอนที่ช่วงเวลาไม่ทับกันต้องมีประโยคเปิดไม่ซ้ำกัน');
+    expect(prompt).toContain('ทุกประโยคเปิดต้องไม่ซ้ำประโยคแรกของ caption');
+  });
+
+  it('keeps the earlier writing rule when no parts overlap', async () => {
+    const { fetchImpl } = await run();
+    const prompt = promptAt(fetchImpl, 1);
+    expect(prompt).toContain('ประโยคเปิดของแต่ละตอนต้องไม่ซ้ำกันและไม่ซ้ำประโยคแรกของ caption');
+    expect(prompt).not.toContain('ทับกัน');
+  });
+});
+
+describe('part openings: trace counts', () => {
+  const traced = async (options: Parameters<typeof run>[0] = {}) => {
+    const events: RealClipCaptionTraceEvent[] = [];
+    const { result } = await run({ ...options, extra: { onTrace: (event) => events.push(event) } });
+    return { result, events };
+  };
+
+  it('counts the openings written and why the final check left some out', async () => {
+    const { events } = await traced({
+      clipEvidence: { ...evidence, partNotes: { ...partNotes, p2: [] } },
+      writing: { ...draft, partOpenings: { p1: openings.p1, p2: openings.p2, p3: ` ${openings.p1} ` } }
+    });
+    expect(events.filter((event) => event.type === 'openings')).toEqual([{
+      type: 'openings', model: 'test-model', atMs: expect.any(Number),
+      written: 3, withoutNotes: 1, rejected: 0, repeats: 1
+    }]);
+  });
+
+  it('counts openings that break a content rule', async () => {
+    const { events } = await traced({ writing: { ...draft, partOpenings: { ...openings, p2: '#แท็ก', p3: 'ก'.repeat(81) } } });
+    expect(events.find((event) => event.type === 'openings')).toMatchObject({
+      written: 3, withoutNotes: 0, rejected: 2, repeats: 0
+    });
+  });
+
+  it('does not count empty answers as written', async () => {
+    const { events } = await traced({ writing: { ...draft, partOpenings: { p1: openings.p1, p2: '', p3: '   ' } } });
+    expect(events.find((event) => event.type === 'openings')).toMatchObject({ written: 1, rejected: 0 });
+  });
+
+  it('never traces opening text', async () => {
+    const { events } = await traced();
+    const serialized = JSON.stringify(events);
+    for (const line of Object.values(openings)) expect(serialized).not.toContain(line);
+    for (const notes of Object.values(partNotes)) for (const note of notes) expect(serialized).not.toContain(note);
+  });
+
+  it('sends no opening counts for a request without parts', async () => {
+    const { events } = await traced({ request: {} });
+    expect(events.some((event) => event.type === 'openings')).toBe(false);
   });
 });

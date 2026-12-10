@@ -68,7 +68,21 @@ export type RealClipCaptionTraceEvent =
   // Language codes only: what the evidence stage heard and read, which rule
   // fixed the caption language, and the language the writing stage declared.
   | { type: 'language'; model: string; atMs: number; spoken: string; onScreen: string;
-      rule: 'requested' | 'speech' | 'on_screen' | 'on_screen_english' | 'none'; written: string };
+      rule: 'requested' | 'speech' | 'on_screen' | 'on_screen_english' | 'none'; written: string }
+  // Counts only, for a request with parts: the openings the audited draft
+  // held and why the final check left some out. Opening text is never traced.
+  | { type: 'openings'; model: string; atMs: number } & PartOpeningCheckCounts;
+
+export type PartOpeningCheckCounts = {
+  /** Openings the audited draft held for known part ids. */
+  written: number;
+  /** Left out because the evidence held no notes for that part. */
+  withoutNotes: number;
+  /** Left out by a content rule: empty, too long, `#<>`, part number, script. */
+  rejected: number;
+  /** Left out because a part that does not overlap it already had that line. */
+  repeats: number;
+};
 
 // Same shape the route returns, but `model` is the real provider/model id
 // instead of the local template literal. `answeredBy` says whether the tier's
@@ -495,6 +509,14 @@ const readYoutubeTitle = (value: unknown) => {
   return title;
 };
 
+// Parts overlap only when they belong to different channels of the set, such
+// as TikTok 1/3 and Instagram 1/2 of one clip: one channel's parts never
+// overlap. Touching ends (one part ends where the next starts) do not overlap.
+const rangesOverlap = (a: RealClipCaptionPart, b: RealClipCaptionPart) =>
+  a.startSeconds < b.endSeconds && b.startSeconds < a.endSeconds;
+const partsOverlap = (parts: readonly RealClipCaptionPart[]) =>
+  parts.some((part, index) => parts.slice(index + 1).some((other) => rangesOverlap(part, other)));
+
 // One opening line per part of a split clip set (owner request 2026-12-10).
 // The app puts the part number and this line before the shared caption of
 // each part, so the line names no part number and holds only that part.
@@ -509,7 +531,11 @@ const partOpeningInstruction = (request: RealClipCaptionRequest) => {
     'ใช้ภาษาเดียวกับ caption เป็น Hook ที่เป็นธรรมชาติชวนดูสิ่งที่เกิดในตอนนั้น ' +
     'ไม่ใส่แฮชแท็ก < หรือ > ไม่ใส่เลขตอน เช่น "ตอน 1", "1/3" หรือ "Part 1" เพราะแอปใส่เลขตอนให้เอง ' +
     (request.writingStyle?.emoji === 'none' ? 'ประโยคเปิดไม่ใส่อีโมจิ ' : '') +
-    'ไม่ใส่ราคา โปรโมชัน คำชม หรือคำอ้างที่ไม่มีในหลักฐาน ประโยคเปิดของแต่ละตอนต้องไม่ซ้ำกันและไม่ซ้ำประโยคแรกของ caption ' +
+    'ไม่ใส่ราคา โปรโมชัน คำชม หรือคำอ้างที่ไม่มีในหลักฐาน ' +
+    (partsOverlap(parts)
+      ? 'ตอนที่ช่วงเวลาทับกันจะโพสต์คนละช่องทาง จึงใช้ประโยคเปิดเดียวกันได้ ส่วนตอนที่ช่วงเวลาไม่ทับกันต้องมีประโยคเปิดไม่ซ้ำกัน ' +
+        'ทุกประโยคเปิดต้องไม่ซ้ำประโยคแรกของ caption '
+      : 'ประโยคเปิดของแต่ละตอนต้องไม่ซ้ำกันและไม่ซ้ำประโยคแรกของ caption ') +
     'ถ้า partNotes ของตอนใดว่าง ให้ค่าของตอนนั้นเป็น "" ' +
     'caption, captionOptions, youtubeTitle, hashtags, seoKeywords และ platformCaptions ใช้ร่วมกันทุกตอน ' +
     'จึงยังเขียนจากทั้งคลิปตามกฎเดิมและไม่ใส่เลขตอน.\n';
@@ -924,33 +950,54 @@ const stripPartNumber = (text: string) => {
  * dropped, never repaired by cutting and never a reason to fail the caption,
  * when its part has no notes, it is empty or has no letters, is longer than
  * the limit, holds `#`, `<` or `>`, starts with a part number that cannot be
- * stripped cleanly, is in the wrong script, or repeats an earlier part's
- * opening. Emoji are removed when the seller chose none.
+ * stripped cleanly, is in the wrong script, or repeats the opening of an earlier
+ * part it does not overlap. Overlapping parts belong to different channels,
+ * whose viewers never see both, so they may share a line. Emoji are removed
+ * when the seller chose none. [onChecked] receives counts only.
  */
 const checkPartOpenings = (
   openings: Record<string, string> | undefined,
   request: RealClipCaptionRequest,
   evidence: ClipEvidence,
-  inWrongScript: (text: string) => boolean
+  inWrongScript: (text: string) => boolean,
+  onChecked?: (counts: PartOpeningCheckCounts) => void
 ): Record<string, string> => {
   const kept: Record<string, string> = {};
+  const counts: PartOpeningCheckCounts = { written: 0, withoutNotes: 0, rejected: 0, repeats: 0 };
   try {
-    const seen = new Set<string>();
-    for (const { id } of request.parts ?? []) {
+    const keptParts: { part: RealClipCaptionPart; key: string }[] = [];
+    for (const part of request.parts ?? []) {
+      const { id } = part;
       const written = openings && Object.hasOwn(openings, id) ? openings[id] : undefined;
-      if (typeof written !== 'string' || (evidence.partNotes?.[id]?.length ?? 0) === 0) continue;
+      if (typeof written !== 'string' || !written.trim()) continue;
+      counts.written += 1;
+      if ((evidence.partNotes?.[id]?.length ?? 0) === 0) {
+        counts.withoutNotes += 1;
+        continue;
+      }
       let text = written.normalize('NFC').replace(/\s+/gu, ' ').trim();
       if (request.writingStyle?.emoji === 'none') text = withoutEmoji(text);
       const opening = stripPartNumber(text);
       if (!opening || !/\p{L}/u.test(opening) || visibleLength(opening) > maxRealClipPartOpeningCharacters ||
-        /[#<>]/u.test(opening) || inWrongScript(opening)) continue;
+        /[#<>]/u.test(opening) || inWrongScript(opening)) {
+        counts.rejected += 1;
+        continue;
+      }
       const key = opening.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '');
-      if (seen.has(key)) continue;
-      seen.add(key);
+      if (keptParts.some((other) => other.key === key && !rangesOverlap(other.part, part))) {
+        counts.repeats += 1;
+        continue;
+      }
+      keptParts.push({ part, key });
       kept[id] = opening;
     }
   } catch {
     // Openings are optional: whatever was checked so far is kept.
+  }
+  try {
+    onChecked?.(counts);
+  } catch {
+    // Tracing is best effort and never affects the caption.
   }
   return kept;
 };
@@ -961,7 +1008,8 @@ const checkPartOpenings = (
 const enforceGeneratedPreferences = (
   result: GeneratedRealClipCaption,
   input: RealClipCaptionGenerateInput,
-  evidence: ClipEvidence
+  evidence: ClipEvidence,
+  onOpeningsChecked?: (counts: PartOpeningCheckCounts) => void
 ) => {
   const requested = requestedCaptionLanguage(input.request);
   const language = requested ?? clipCaptionLanguage(evidence);
@@ -1046,7 +1094,9 @@ const enforceGeneratedPreferences = (
     }
   }
   if (input.request.parts) {
-    result.partOpenings = checkPartOpenings(result.partOpenings, input.request, evidence, (text) => inWrongScript(text, false));
+    result.partOpenings = checkPartOpenings(
+      result.partOpenings, input.request, evidence, (text) => inWrongScript(text, false), onOpeningsChecked
+    );
   }
   return result;
 };
@@ -1364,7 +1414,8 @@ export const createGeminiRealClipCaptionProvider = ({
       result = enforceGeneratedPreferences(
         guardCaptionLength(readAuditedCaption(auditedText, input, candidate, candidateModel), candidate, input.request),
         input,
-        evidence
+        evidence,
+        (counts) => tracer.emit({ type: 'openings', model: candidateModel, atMs: tracer.at(), ...counts })
       );
       topUpChannelHashtags(result.hashtags, result.platformCaptions);
     } catch {

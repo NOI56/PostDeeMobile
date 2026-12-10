@@ -15,6 +15,14 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Part openings on overlapping parts of different channels (2026-12-11, local candidate)
+
+A Staging run of a 25-minute clip split as TikTok 3 parts and Instagram 2 parts answered openings for the three TikTok parts only. An Instagram part covers the same minutes as TikTok parts, so it got the same line, and the final check dropped it as a repeat although each channel's viewers see only their own parts.
+
+- The final check now drops an opening as a repeat only when an earlier part with that line does not overlap it. Parts that overlap belong to different channels and may share a line; parts that only touch at a boundary do not overlap.
+- When the request's parts overlap, the writing prompt says overlapping parts go to different channels and may share an opening, while parts that do not overlap must differ. A request whose parts do not overlap keeps the earlier wording.
+- The caption trace line adds `openingChecks` (`written`, `withoutNotes`, `rejected`, `repeats` per model), counts only, so a missing opening can be explained from the log.
+
 ## Part openings for split clip sets (2026-12-10, local candidate)
 
 Owner request 2026-12-10: when a seller splits one long clip into parts, the app already starts each part's caption with its number (`(ตอน 1/3) `); the AI should also write one short opening sentence per part from what happens in that part, so the parts no longer start the same way. The shared caption stays one set for every part, and the price does not change.

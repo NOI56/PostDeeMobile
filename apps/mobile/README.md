@@ -29,6 +29,33 @@ screen is still running (for a clip set, while later parts still upload).
 - **Not done.** Not yet checked on a phone; it reaches customers in the next
   Play build.
 
+## Create-post header no longer speeds up the content after a flick (2026-12-10)
+
+Branch `claude/create-post-scroll-smooth`. A friend of the owner found that
+scrolling a create-post step down did not feel smooth where the header
+shrinks. Measured frame by frame, a drag was one to one with the finger, but
+a flick was not: once the finger lifted, the fling scrolled the step and the
+header kept shrinking on top of it, so the content moved about twice as fast
+as the finger had (31 px a frame after a 16 px a frame flick) until the
+header was small, then dropped to the fling's own pace. A release part way
+without a flick had a second jolt: the header's finish jumped from rest
+straight to full speed.
+
+- `UploaderCollapsingHeader` now treats the fling after the seller's drag
+  like the drag: the header's change in height comes out of the step's
+  scroll (`correctBy` in the header's layout, as during a drag), so the
+  content glides on at the pace the finger left it, in both directions.
+  Scrolls the app makes by itself still leave the header alone, and a fling
+  that reaches the top still shows the whole header at once.
+- The finish after a release part way uses `Curves.fastOutSlowIn` instead of
+  `Curves.easeOutCubic` (same 200 ms), so it eases in from rest. Which way it
+  finishes is unchanged: the way the seller was scrolling, never back.
+- **Tests.** Three new cases in `test/uploader_collapsing_header_test.dart`
+  on a long step: a flick down and a flick back up never move the content
+  faster than the finger left it and never speed it up again, and the finish
+  after a slow release starts gently. All three fail on the previous header.
+- Not device-checked; no APK built.
+
 ## Landscape clips can fill the screen (2026-12-10)
 
 Branch `claude/landscape-fill-choice`, on top of the no-squeeze fix. The
@@ -130,8 +157,12 @@ the number.
   lines" group in `test/uploader_clip_group_submission_test.dart` (AI fills
   the fields and each part goes out with its line, seller edits and clears,
   a moved part's line, switch off sends no parts).
-- **Not done.** No phone check and no real AI run on Staging yet; how well
-  the AI places what it hears and sees into each part is unverified.
+- **Staging check (2026-12-11).** Merged as PR #622 (main `410eba33`) and
+  installed on Pixel_8 as APK 12321. A 25-minute test clip split as TikTok 3
+  parts and Instagram Reels 2 parts got a fitting line for each TikTok part
+  from the real AI; the Instagram parts got theirs after PR #624 let
+  overlapping parts of different channels share a line. Not posted, and not
+  checked on a real phone.
 
 ## The connect guide says to switch accounts in account 2 or later (2026-12-10)
 

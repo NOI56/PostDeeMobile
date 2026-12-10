@@ -15,13 +15,17 @@ typedef UploaderCollapsingHeaderBuilder = Widget Function(
 /// little, so the step gets more room. Scrolling back toward the start grows
 /// it again straight away, the way a feed header behaves. While the seller
 /// drags, the step content follows the finger one to one: the header takes
-/// the part of the drag it uses to shrink or grow.
+/// the part of the drag it uses to shrink or grow. The fling after a drag
+/// keeps the same rule, so the content glides on at the pace the finger
+/// left it instead of speeding up while the header changes (a friend of the
+/// owner found that speed-up not smooth, 2026-12-10).
 ///
 /// When the seller lets go part way, the header finishes changing the way
 /// they were scrolling: small after a scroll down, full size after a scroll
 /// up. It never turns back by itself (the owner found a header that grew
 /// back after a short scroll down bouncy, 2026-12-01), and a finger's wobble
-/// as it lifts does not count as turning back.
+/// as it lifts does not count as turning back. That finish starts from
+/// rest, because the step has stopped by then.
 ///
 /// A step that fits on screen once the header is small stops scrolling, so
 /// its scroll view should accept drags anyway
@@ -88,12 +92,13 @@ class _UploaderCollapsingHeaderState extends State<UploaderCollapsingHeader>
   double? _expandedHeight;
   double _range = _defaultRange;
 
-  /// What the seller's finger did since the last frame: how far it moved the
-  /// content toward the end, and how far the step actually scrolled. The
-  /// next header layout uses both so the content moves exactly as far as
-  /// the finger did, wherever the header's change in height comes from.
-  bool _frameHasDrag = false;
-  double _frameFinger = 0;
+  /// What the seller moved since the last frame: how far the content should
+  /// move toward the end (the finger's move during a drag, the fling's own
+  /// move after it), and how far the step actually scrolled. The next header
+  /// layout uses both so the content moves exactly that far, wherever the
+  /// header's change in height comes from.
+  bool _frameHasMove = false;
+  double _frameMove = 0;
   double _frameScroll = 0;
   DragUpdateDetails? _lastDrag;
 
@@ -113,30 +118,36 @@ class _UploaderCollapsingHeaderState extends State<UploaderCollapsingHeader>
       _collapse = 0;
       _heading = 0;
       _travel = 0;
-      _clearFrameDrag();
+      _clearFrameMove();
     }
   }
 
-  void _clearFrameDrag() {
-    _frameFinger = 0;
+  void _clearFrameMove() {
+    _frameMove = 0;
     _frameScroll = 0;
   }
 
   /// [scrollDelta] is how far this event scrolled the step; an overscroll
   /// event that comes with the same finger move adds nothing to the finger.
   void _recordDrag(DragUpdateDetails details, double scrollDelta) {
+    var move = 0.0;
     if (!identical(details, _lastDrag)) {
       _lastDrag = details;
       // The step scrolls downward, so a finger moving up moves the content
       // toward the end.
-      _frameFinger -= details.primaryDelta ?? details.delta.dy;
+      move = -(details.primaryDelta ?? details.delta.dy);
     }
+    _recordMove(move, scrollDelta);
+  }
+
+  void _recordMove(double move, double scrollDelta) {
+    _frameMove += move;
     _frameScroll += scrollDelta;
-    if (!_frameHasDrag) {
-      _frameHasDrag = true;
+    if (!_frameHasMove) {
+      _frameHasMove = true;
       SchedulerBinding.instance.addPostFrameCallback((_) {
-        _frameHasDrag = false;
-        _clearFrameDrag();
+        _frameHasMove = false;
+        _clearFrameMove();
       });
     }
   }
@@ -204,6 +215,10 @@ class _UploaderCollapsingHeaderState extends State<UploaderCollapsingHeader>
         _settle.stop();
         _setCollapse(0);
       } else if (delta != 0 && _sellerScrolling) {
+        // The fling after a drag moves the content at its own pace, like
+        // the finger before it: the header's change comes out of the
+        // scroll instead of being added to it.
+        if (drag == null) _recordMove(delta, delta);
         _follow(delta);
         _setCollapse(_collapse + delta / _range);
       }
@@ -255,7 +270,10 @@ class _UploaderCollapsingHeaderState extends State<UploaderCollapsingHeader>
   }
 
   void _onSettleTick() {
-    final eased = Curves.easeOutCubic.transform(_settle.value);
+    // A finish starts once the step has stopped (a release without a fling,
+    // or the end of one), so it eases in from rest rather than jumping
+    // straight to full speed.
+    final eased = Curves.fastOutSlowIn.transform(_settle.value);
     _setCollapse(lerpDouble(_settleFrom, _settleTo, eased)!);
   }
 
@@ -263,12 +281,12 @@ class _UploaderCollapsingHeaderState extends State<UploaderCollapsingHeader>
   void _onHeaderLayout(double height) {
     final previous = _laidOutHeight;
     _laidOutHeight = height;
-    if (_frameHasDrag && previous != null && height != previous) {
+    if (_frameHasMove && previous != null && height != previous) {
       // The content moves by the step's scroll plus the header's shrink.
-      // Scroll the step by whatever makes that equal the finger's move.
+      // Scroll the step by whatever makes that equal the seller's move.
       final shrink = previous - height;
-      _moveStepBy(_frameFinger - _frameScroll - shrink);
-      _clearFrameDrag();
+      _moveStepBy(_frameMove - _frameScroll - shrink);
+      _clearFrameMove();
     }
     if (_builtCollapse == 0) {
       _expandedHeight = height;

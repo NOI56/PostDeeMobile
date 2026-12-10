@@ -101,8 +101,12 @@ the number.
   lines" group in `test/uploader_clip_group_submission_test.dart` (AI fills
   the fields and each part goes out with its line, seller edits and clears,
   a moved part's line, switch off sends no parts).
-- **Not done.** No phone check and no real AI run on Staging yet; how well
-  the AI places what it hears and sees into each part is unverified.
+- **Staging check (2026-12-11).** Merged as PR #622 (main `410eba33`) and
+  installed on Pixel_8 as APK 12321. A 25-minute test clip split as TikTok 3
+  parts and Instagram Reels 2 parts got a fitting line for each TikTok part
+  from the real AI; the Instagram parts got theirs after PR #624 let
+  overlapping parts of different channels share a line. Not posted, and not
+  checked on a real phone.
 
 ## The connect guide says to switch accounts in account 2 or later (2026-12-10)
 

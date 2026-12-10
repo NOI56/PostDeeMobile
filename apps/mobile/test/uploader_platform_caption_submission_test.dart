@@ -317,18 +317,22 @@ void main() {
         find.byKey(const ValueKey('uploader-caption-field')), findsOneWidget);
     await _tap(
         tester, find.byKey(const ValueKey('uploader-ai-generate-button')));
+    // The sheet offers only the post's channels (TikTok and Facebook) and
+    // keeps the restored choice for the ones it offers.
     for (final platform in [
       SocialPlatform.tiktok,
-      SocialPlatform.youtubeShorts,
-      SocialPlatform.instagramReels,
       SocialPlatform.facebookReels,
     ]) {
       final chip = tester.widget<FilterChip>(
           find.byKey(ValueKey('ai-caption-target-${platform.apiValue}')));
-      expect(
-          chip.selected,
-          platform == SocialPlatform.tiktok ||
-              platform == SocialPlatform.youtubeShorts);
+      expect(chip.selected, platform == SocialPlatform.tiktok);
+    }
+    for (final platform in [
+      SocialPlatform.youtubeShorts,
+      SocialPlatform.instagramReels,
+    ]) {
+      expect(find.byKey(ValueKey('ai-caption-target-${platform.apiValue}')),
+          findsNothing);
     }
     await closeCaptionSheet(tester);
     for (final entry in _captions.entries) {
@@ -441,7 +445,7 @@ void main() {
         tester, find.byKey(const ValueKey('uploader-ai-generate-button')));
     await _tap(tester, find.byKey(const ValueKey('ai-caption-target-TIKTOK')));
     await _tap(
-        tester, find.byKey(const ValueKey('ai-caption-target-YOUTUBE_SHORTS')));
+        tester, find.byKey(const ValueKey('ai-caption-target-FACEBOOK_REELS')));
     expect(
         tester
             .widget<FilterChip>(
@@ -451,7 +455,7 @@ void main() {
     expect(
         tester
             .widget<FilterChip>(
-                find.byKey(const ValueKey('ai-caption-target-YOUTUBE_SHORTS')))
+                find.byKey(const ValueKey('ai-caption-target-FACEBOOK_REELS')))
             .selected,
         isTrue);
     await goToUploaderStep(tester, 3);

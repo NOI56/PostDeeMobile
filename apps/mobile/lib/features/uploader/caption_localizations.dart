@@ -332,6 +332,8 @@ const _englishMessages = <String, String>{
   'โหลดเครดิต AI อีกครั้ง': 'Reload AI credits',
   'กำลังเตรียมแคปชั่น...': 'Preparing captions...',
   'เลือกช่องทางให้ AI เขียน': 'Choose channels for AI',
+  'เลือกทั้งหมด': 'Select all',
+  'ล้างทั้งหมด': 'Clear all',
   'เครดิต AI หมดแล้ว': 'No AI credits remaining',
   'รอสักครู่': 'Please wait',
   'แคปชั่นพร้อมแล้ว ตรวจข้อความก่อนใช้':

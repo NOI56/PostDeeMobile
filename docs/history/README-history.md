@@ -14,6 +14,10 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## EP in split clip set captions instead of part numbers (2026-12-11, local candidate)
+
+- Owner: customers could not see or delete the "(ตอน 1/3)" the app added to every part at send, and some will not want it. The app no longer adds anything at send. When AI writes the set's caption, separate captions turn on and each part's own text starts with "EP 2" and the AI's line for that part, editable and deletable in the part's field; the main caption gets no EP. Deleting EP from every part is remembered for the account on the phone, so the next set leaves it out. The caption style memory alone would not have done this: it learns whole example captions for the AI, while EP is put in by the app. App only; see `README.md`, "Mobile", and `ARCHITECTURE.md`.
+
 ## Simpler caption page for split clip sets (2026-12-11, local candidate)
 
 - Owner: the part-number switch and the per-part line fields made the caption page too long, and the AI's captions for the parts should simply not read alike; separate captions should replace the main caption as they used to. The switch and the fields are gone: parts always get their numbers and the AI's lines, which with separate captions are the first line of each part's own text. Turning on separate captions hides the main caption again (it showed whenever it had text since 2026-11-11). App only; see `README.md`, "Mobile", and `ARCHITECTURE.md`.

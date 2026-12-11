@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
+import 'package:postdee_mobile/features/captions/caption_episode_memory_store.dart';
 import 'package:postdee_mobile/features/shared/postdee_notice.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft_edit.dart';
@@ -1559,132 +1560,13 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  // Owner decision 2026-12-10: every part a channel gets from a set starts
-  // its caption with its part number, so the parts do not read as one post
-  // repeated. Since 2026-12-11 the caption page has no switch or line fields
-  // for it (owner: the page had too much on it). This caption is English
-  // text in Automatic mode, which gets the bare number.
-  group('part numbers', () {
-    const shared = 'Caption for the reviewed set';
-
-    testWidgets(
-        'each part goes out with its number while the saved caption stays '
-        'shared, and the caption page has no switch for it', (tester) async {
-      final fixture = _Fixture();
-      addTearDown(fixture.dispose);
-      await fixture.seed();
-      await fixture.mount(tester);
-      expect(_key('clip-group-part-numbers-toggle'), findsNothing);
-      expect(_key('clip-group-part-openings'), findsNothing);
-      await _reviewToFinalConfirmation(tester);
-      for (var i = 0; i < _partIds.length; i++) {
-        expect(
-            find.descendant(
-                of: _key('clip-group-part-caption-${_partIds[i]}'),
-                matching: find.textContaining('(${i + 1}/2) $shared')),
-            findsOneWidget);
-      }
-      await _tap(tester, 'clip-group-confirm');
-      expect(fixture.postRequests, hasLength(2));
-      for (var i = 0; i < _partIds.length; i++) {
-        final request = fixture.postRequests[i];
-        expect(request.caption, '(${i + 1}/2) $shared');
-        expect(
-            (request.platformSettings[_platform]!
-                as Map<String, Object?>)['caption'],
-            '(${i + 1}/2) $shared');
-      }
-      final group = fixture.store.groups[_groupId]!;
-      expect(group.sharedCaption, shared);
-      expect(group.numberPartsInCaptions, isTrue);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('a set saved with numbers turned off gets them back',
-        (tester) async {
-      final fixture = _Fixture();
-      addTearDown(fixture.dispose);
-      await fixture.seed();
-      fixture.store.groups[_groupId] = fixture.store.groups[_groupId]!
-          .copyWith(numberPartsInCaptions: false);
-      await fixture.mount(tester);
-      await _reviewToFinalConfirmation(tester);
-      expect(fixture.store.groups[_groupId]!.numberPartsInCaptions, isTrue);
-      await _tap(tester, 'clip-group-confirm');
-      expect(fixture.postRequests.map((request) => request.caption),
-          ['(1/2) $shared', '(2/2) $shared']);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets(
-        'with separate captions the main caption goes away and each part\'s '
-        'card shows the number it will get', (tester) async {
-      final fixture = _Fixture();
-      addTearDown(fixture.dispose);
-      await fixture.seed();
-      await fixture.mount(tester);
-      await revealVideoEnglishControl(tester, _key('uploader-caption-field'));
-      await _tap(tester, 'uploader-platform-captions-toggle');
-      expect(_key('uploader-caption-field'), findsNothing);
-      Finder field(int part) => _key(
-          'clip-group-platform-caption-${_partIds[part]}-$_platform');
-      for (var i = 0; i < _partIds.length; i++) {
-        await revealVideoEnglishControl(tester, field(i));
-        expect(tester.widget<TextField>(field(i)).decoration!.prefixText,
-            '(${i + 1}/2) ');
-        // The number is added on sending; the text the seller edits stays.
-        expect(tester.widget<TextField>(field(i)).controller!.text, shared);
-      }
-      await _tap(tester, 'uploader-platform-captions-toggle');
-      await revealVideoEnglishControl(tester, _key('uploader-caption-field'));
-      expect(
-          tester
-              .widget<TextField>(_key('uploader-caption-field'))
-              .controller!
-              .text,
-          shared);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets(
-        'a part an earlier build sent without a number is still found and '
-        'not sent again', (tester) async {
-      final fixture = _Fixture();
-      addTearDown(fixture.dispose);
-      await fixture.seed();
-      final key = await fixture.seedUnknownReceipt(_partIds.first);
-      // The server holds the earlier request, which carried no number.
-      fixture.onRecover = (request) async {
-        if (request.caption != shared) {
-          throw const ApiException('Request changed',
-              statusCode: 409, code: 'IDEMPOTENCY_KEY_REUSED');
-        }
-        return QueuedPostResult(
-            id: 'earlier-${_partIds.first}',
-            videoS3Key: request.videoS3Key,
-            platforms: request.platforms,
-            status: 'QUEUED');
-      };
-      await fixture.mount(tester);
-      await _reviewToFinalConfirmation(tester);
-      await _tap(tester, 'clip-group-confirm');
-      expect(fixture.recoveryRequests.map((request) => request.caption),
-          ['(1/2) $shared', shared]);
-      expect(fixture.recoveryRequests.map((request) => request.videoS3Key),
-          [key, key]);
-      expect(fixture.postRequests.map((request) => request.caption),
-          ['(2/2) $shared']);
-      final group = fixture.store.groups[_groupId]!;
-      expect(group.items.first.acceptedPostId, 'earlier-${_partIds.first}');
-      expect(group.isComplete, isTrue);
-      expect(tester.takeException(), isNull);
-    });
-  });
-  // Owner: the AI's captions for the parts must not all read the same
-  // (2026-12-10). Since 2026-12-11 the lines have no fields of their own:
-  // with one caption for the set they go out after each part's number, and
-  // with separate captions they are the first line of each part's text.
-  group('part opening lines', () {
+  // Owner decision 2026-12-11: the app no longer adds "(ตอน 1/3)" to what a
+  // part posts; nothing is added that the seller cannot see or delete. When
+  // AI writes a split set's caption, each part gets its own text that starts
+  // with "EP 1" and the part's opening line, so the parts do not read alike,
+  // and the seller can change or delete any of it. Deleting EP from every
+  // part is remembered, so the next AI caption leaves it out.
+  group('part captions', () {
     const shared = 'Caption for the reviewed set';
     const aiShared = 'Shared caption from the entire original';
     const aiInstagram = 'Instagram caption from the entire original';
@@ -1692,13 +1574,28 @@ void main() {
       'p1': 'The boss fight starts',
       'p2': 'The boss raises its guard',
     };
+    late _EpisodeMemory memory;
+    setUp(() {
+      memory = _EpisodeMemory();
+      final previous = debugCaptionEpisodeMemoryStoreOverride;
+      debugCaptionEpisodeMemoryStoreOverride = memory;
+      addTearDown(() => debugCaptionEpisodeMemoryStoreOverride = previous);
+    });
     Finder field(int part) =>
         _key('clip-group-platform-caption-${_partIds[part]}-$_platform');
     String fieldText(WidgetTester tester, int part) =>
         tester.widget<TextField>(field(part)).controller!.text;
+    Future<String> shownText(WidgetTester tester, int part) async {
+      await revealVideoEnglishControl(tester, field(part));
+      return fieldText(tester, part);
+    }
+
     String sentCaption(CreatePostRequest request) =>
         (request.platformSettings[_platform]! as Map<String, Object?>)[
             'caption']! as String;
+    bool separateOn(WidgetTester tester) => tester
+        .widget<SwitchListTile>(_key('uploader-platform-captions-toggle'))
+        .value;
 
     RealClipCaptionResult answer(Map<String, String> openings) =>
         RealClipCaptionResult(
@@ -1723,7 +1620,16 @@ void main() {
           partOpenings: openings,
         );
 
-    Future<void> generateSeparate(WidgetTester tester) async {
+    Future<void> generateShared(WidgetTester tester, _Fixture fixture) async {
+      fixture.aiGate = Completer<RealClipCaptionResult>()
+        ..complete(answer(openings));
+      await _tap(tester, 'uploader-ai-generate-button');
+      await _tap(tester, 'uploader-shared-ai-apply');
+    }
+
+    Future<void> generateSeparate(WidgetTester tester, _Fixture fixture) async {
+      fixture.aiGate = Completer<RealClipCaptionResult>()
+        ..complete(answer(openings));
       await _tap(tester, 'uploader-ai-generate-button');
       final chip = _key('ai-caption-target-$_platform');
       if (!tester.widget<FilterChip>(chip).selected) {
@@ -1735,90 +1641,182 @@ void main() {
     }
 
     testWidgets(
-        'AI writes a line per part from its time range, and each part goes '
-        'out with its own line after its number', (tester) async {
+        'without AI every part goes out with the set caption as it is, and '
+        'the caption page has no part-number switch', (tester) async {
       final fixture = _Fixture();
       addTearDown(fixture.dispose);
       await fixture.seed();
-      fixture.aiGate = Completer<RealClipCaptionResult>()
-        ..complete(answer(openings));
       await fixture.mount(tester);
-      await _tap(tester, 'uploader-ai-generate-button');
+      expect(_key('clip-group-part-numbers-toggle'), findsNothing);
+      expect(_key('clip-group-part-openings'), findsNothing);
+      await _reviewToFinalConfirmation(tester);
+      await _tap(tester, 'clip-group-confirm');
+      expect(fixture.postRequests.map((request) => request.caption),
+          [shared, shared]);
+      for (final request in fixture.postRequests) {
+        expect(
+            (request.platformSettings[_platform]! as Map<String, Object?>)
+                .containsKey('caption'),
+            isFalse);
+      }
+      expect(fixture.store.groups[_groupId]!.sharedCaption, shared);
+      expect(memory.remembered, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'a part an earlier build sent with its number is still found and '
+        'not sent again', (tester) async {
+      final fixture = _Fixture();
+      addTearDown(fixture.dispose);
+      await fixture.seed();
+      final key = await fixture.seedUnknownReceipt(_partIds.first);
+      // The server holds the earlier request, which carried "(1/2)".
+      fixture.onRecover = (request) async {
+        if (request.caption != '(1/2) $shared') {
+          throw const ApiException('Request changed',
+              statusCode: 409, code: 'IDEMPOTENCY_KEY_REUSED');
+        }
+        return QueuedPostResult(
+            id: 'earlier-${_partIds.first}',
+            videoS3Key: request.videoS3Key,
+            platforms: request.platforms,
+            status: 'QUEUED');
+      };
+      await fixture.mount(tester);
+      await _reviewToFinalConfirmation(tester);
+      await _tap(tester, 'clip-group-confirm');
+      expect(fixture.recoveryRequests.map((request) => request.caption),
+          [shared, '(1/2) $shared']);
+      expect(fixture.recoveryRequests.map((request) => request.videoS3Key),
+          [key, key]);
+      expect(fixture.postRequests.map((request) => request.caption), [shared]);
+      final group = fixture.store.groups[_groupId]!;
+      expect(group.items.first.acceptedPostId, 'earlier-${_partIds.first}');
+      expect(group.isComplete, isTrue);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'AI writes a line per part, then each part gets its own text that '
+        'starts with its EP and line', (tester) async {
+      final fixture = _Fixture();
+      addTearDown(fixture.dispose);
+      await fixture.seed();
+      await fixture.mount(tester);
+      await generateShared(tester, fixture);
       final request = fixture.aiRequests.single;
       expect([for (final part in request.parts) part.id], ['p1', 'p2']);
       expect([for (final part in request.parts) part.startSeconds], [0, 10]);
       expect([for (final part in request.parts) part.endSeconds], [10, 20]);
-      expect(request.toJson()['parts'], hasLength(2));
-      await _tap(tester, 'uploader-shared-ai-apply');
-      expect(_key('clip-group-part-openings'), findsNothing);
+      // Each part's own field shows instead of the one main caption.
+      expect(separateOn(tester), isTrue);
+      expect(_key('uploader-caption-field'), findsNothing);
+      expect(await shownText(tester, 0),
+          'EP 1 The boss fight starts\n$aiShared');
+      expect(tester.widget<TextField>(field(0)).decoration!.prefixText,
+          isNull);
+      expect(await shownText(tester, 1),
+          'EP 2 The boss raises its guard\n$aiShared');
       await _reviewToFinalConfirmation(tester);
       expect(
           find.descendant(
-              of: _key('clip-group-part-caption-${_partIds[1]}'),
-              matching: find.textContaining('(2/2) The boss raises its guard')),
+              of: find.byKey(ValueKey(
+                  'clip-group-part-caption-${_partIds[1]}-$_platform')),
+              matching: find.textContaining('EP 2 The boss raises its guard')),
           findsOneWidget);
       await _tap(tester, 'clip-group-confirm');
-      expect(fixture.postRequests.map((request) => request.caption), [
-        '(1/2) The boss fight starts\n$aiShared',
-        '(2/2) The boss raises its guard\n$aiShared',
+      expect(fixture.postRequests.map(sentCaption), [
+        'EP 1 The boss fight starts\n$aiShared',
+        'EP 2 The boss raises its guard\n$aiShared',
       ]);
       final group = fixture.store.groups[_groupId]!;
+      // The main caption keeps the AI's text for when the seller goes back
+      // to one caption.
       expect(group.sharedCaption, aiShared);
       expect(group.partOpenings[_partIds.first]!.text, 'The boss fight starts');
       expect(group.partOpenings[_partIds.first]!.sourceEndSeconds, 10);
+      expect(memory.remembered, isEmpty);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('undoing the AI caption takes its part lines back too',
-        (tester) async {
+    testWidgets(
+        'undoing that AI caption goes back to one caption and the earlier '
+        'text', (tester) async {
       final fixture = _Fixture();
       addTearDown(fixture.dispose);
       await fixture.seed();
-      fixture.aiGate = Completer<RealClipCaptionResult>()
-        ..complete(answer(openings));
       await fixture.mount(tester);
-      await _tap(tester, 'uploader-ai-generate-button');
-      await _tap(tester, 'uploader-shared-ai-apply');
-      await _tap(tester, 'uploader-shared-ai-undo');
+      await generateShared(tester, fixture);
+      expect(separateOn(tester), isTrue);
+      await _tap(tester, 'uploader-platform-ai-undo');
+      expect(separateOn(tester), isFalse);
+      await revealVideoEnglishControl(tester, _key('uploader-caption-field'));
+      expect(
+          tester
+              .widget<TextField>(_key('uploader-caption-field'))
+              .controller!
+              .text,
+          shared);
       await _reviewToFinalConfirmation(tester);
       await _tap(tester, 'clip-group-confirm');
       expect(fixture.postRequests.map((request) => request.caption),
-          ['(1/2) $shared', '(2/2) $shared']);
+          [shared, shared]);
       expect(fixture.store.groups[_groupId]!.partOpenings, isEmpty);
       expect(tester.takeException(), isNull);
     });
 
     testWidgets(
-        'with separate captions each part\'s text starts with its own line, '
-        'and the post carries the line once even after an edit',
-        (tester) async {
+        'with separate captions on, an edited part keeps exactly what the '
+        'seller wrote', (tester) async {
       final fixture = _Fixture();
       addTearDown(fixture.dispose);
       await fixture.seed();
-      fixture.aiGate = Completer<RealClipCaptionResult>()
-        ..complete(answer(openings));
       await fixture.mount(tester);
       await _tap(tester, 'uploader-platform-captions-toggle');
-      await generateSeparate(tester);
+      await generateSeparate(tester, fixture);
       expect(fixture.aiRequests.single.parts, hasLength(2));
-      await revealVideoEnglishControl(tester, field(0));
-      expect(fieldText(tester, 0), 'The boss fight starts\n$aiInstagram');
-      expect(tester.widget<TextField>(field(0)).decoration!.prefixText,
-          '(1/2) ');
-      await revealVideoEnglishControl(tester, field(1));
-      expect(fieldText(tester, 1), 'The boss raises its guard\n$aiInstagram');
-      // The AI's text is not the seller's own, so no "use shared caption"
-      // button shows until the seller changes it.
-      expect(
-          _key('clip-group-platform-custom-${_partIds[0]}-$_platform'),
+      expect(await shownText(tester, 0),
+          'EP 1 The boss fight starts\n$aiInstagram');
+      // AI's text is not the seller's own, so no "use shared caption" button.
+      expect(_key('clip-group-platform-custom-${_partIds[0]}-$_platform'),
           findsNothing);
+      await revealVideoEnglishControl(tester, field(1));
       await tester.enterText(field(1), 'My own start\n$aiInstagram');
       await tester.pumpAndSettle();
       await _reviewToFinalConfirmation(tester);
       await _tap(tester, 'clip-group-confirm');
       expect(fixture.postRequests.map(sentCaption), [
-        '(1/2) The boss fight starts\n$aiInstagram',
-        '(2/2) My own start\n$aiInstagram',
+        'EP 1 The boss fight starts\n$aiInstagram',
+        'My own start\n$aiInstagram',
+      ]);
+      // One part still has its EP, so nothing is remembered.
+      expect(memory.remembered, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'deleting EP from every part is remembered, and the parts then start '
+        'with their line only', (tester) async {
+      final fixture = _Fixture();
+      addTearDown(fixture.dispose);
+      await fixture.seed();
+      await fixture.mount(tester);
+      await generateShared(tester, fixture);
+      for (final (part, line) in [
+        (0, 'The boss fight starts'),
+        (1, 'The boss raises its guard'),
+      ]) {
+        await revealVideoEnglishControl(tester, field(part));
+        await tester.enterText(field(part), '$line\n$aiShared');
+        await tester.pumpAndSettle();
+      }
+      await _reviewToFinalConfirmation(tester);
+      expect(memory.remembered, [false]);
+      await _tap(tester, 'clip-group-confirm');
+      expect(fixture.postRequests.map(sentCaption), [
+        'The boss fight starts\n$aiShared',
+        'The boss raises its guard\n$aiShared',
       ]);
       expect(tester.takeException(), isNull);
     });
@@ -1858,33 +1856,56 @@ void main() {
       await _tap(tester, 'uploader-platform-ai-apply');
       await revealVideoEnglishControl(tester, field(0));
       expect(tester.widget<TextField>(field(0)).readOnly, isFalse);
-      expect(fieldText(tester, 0), 'The boss fight starts\n$aiInstagram');
+      expect(fieldText(tester, 0), 'EP 1 The boss fight starts\n$aiInstagram');
       expect(tester.takeException(), isNull);
     });
 
     testWidgets(
-        'lines AI wrote for one caption carry into separate captions',
-        (tester) async {
+        'with EP remembered off AI leaves it out, and typing it back into '
+        'every part turns it on again', (tester) async {
+      memory.addEpisodes = false;
       final fixture = _Fixture();
       addTearDown(fixture.dispose);
       await fixture.seed();
-      fixture.aiGate = Completer<RealClipCaptionResult>()
-        ..complete(answer(openings));
       await fixture.mount(tester);
-      await _tap(tester, 'uploader-ai-generate-button');
-      await _tap(tester, 'uploader-shared-ai-apply');
-      await _tap(tester, 'uploader-platform-captions-toggle');
-      await revealVideoEnglishControl(tester, field(1));
-      expect(fieldText(tester, 1), 'The boss raises its guard\n$aiShared');
+      await generateShared(tester, fixture);
+      expect(await shownText(tester, 0), 'The boss fight starts\n$aiShared');
+      expect(
+          await shownText(tester, 1), 'The boss raises its guard\n$aiShared');
+      for (final part in [0, 1]) {
+        await revealVideoEnglishControl(tester, field(part));
+        await tester.enterText(
+            field(part), 'EP ${part + 1} ${fieldText(tester, part)}');
+        await tester.pumpAndSettle();
+      }
       await _reviewToFinalConfirmation(tester);
-      final saved = fixture.store.groups[_groupId]!;
-      expect(saved.partOpenings[_partIds.last]!.text,
-          'The boss raises its guard');
-      await _tap(tester, 'clip-group-confirm');
-      expect(fixture.postRequests.map(sentCaption), [
-        '(1/2) The boss fight starts\n$aiShared',
-        '(2/2) The boss raises its guard\n$aiShared',
-      ]);
+      expect(memory.remembered, [true]);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'with separate captions and no lines each part shows the channel '
+        'caption as it is, and the main caption comes back when they are '
+        'turned off', (tester) async {
+      final fixture = _Fixture();
+      addTearDown(fixture.dispose);
+      await fixture.seed();
+      await fixture.mount(tester);
+      await _tap(tester, 'uploader-platform-captions-toggle');
+      expect(_key('uploader-caption-field'), findsNothing);
+      for (final part in [0, 1]) {
+        expect(await shownText(tester, part), shared);
+        expect(tester.widget<TextField>(field(part)).decoration!.prefixText,
+            isNull);
+      }
+      await _tap(tester, 'uploader-platform-captions-toggle');
+      await revealVideoEnglishControl(tester, _key('uploader-caption-field'));
+      expect(
+          tester
+              .widget<TextField>(_key('uploader-caption-field'))
+              .controller!
+              .text,
+          shared);
       expect(tester.takeException(), isNull);
     });
 
@@ -1905,11 +1926,30 @@ void main() {
             sourceEndSeconds: 20),
       });
       await fixture.mount(tester);
+      await _tap(tester, 'uploader-platform-captions-toggle');
+      expect(await shownText(tester, 0), 'EP 1\n$shared');
+      expect(await shownText(tester, 1), 'EP 2 Still the second part\n$shared');
       await _reviewToFinalConfirmation(tester);
       await _tap(tester, 'clip-group-confirm');
-      expect(fixture.postRequests.map((request) => request.caption),
-          ['(1/2) $shared', '(2/2) Still the second part\n$shared']);
+      expect(fixture.postRequests.map(sentCaption),
+          ['EP 1\n$shared', 'EP 2 Still the second part\n$shared']);
       expect(tester.takeException(), isNull);
     });
   });
+}
+
+/// The EP memory for these tests: on unless a test turns it off, and every
+/// answer it is asked to remember.
+class _EpisodeMemory implements CaptionEpisodeMemoryStore {
+  bool addEpisodes = true;
+  final remembered = <bool>[];
+
+  @override
+  Future<bool> load(String ownerUserId) async => addEpisodes;
+
+  @override
+  Future<void> remember(String ownerUserId, bool addEpisodes) async {
+    remembered.add(addEpisodes);
+    this.addEpisodes = addEpisodes;
+  }
 }

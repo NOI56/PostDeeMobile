@@ -14,6 +14,12 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## EP in split clip set captions instead of part numbers (2026-12-11, local candidate)
+
+- Owner decision: nothing the seller cannot see or delete is added to a part. `_sendingClipPartNumbers` and the review's numbering are gone; a part posts its draft as it is. `_recoverClipGroupMember` asks first for that and, on `IDEMPOTENCY_KEY_REUSED`, once more with the numbers builds 2026-12-10 to 2026-12-11 added (`ClipPartNumbering.apply`, kept for that lookup only). The composer saves `numberPartsInCaptions` off unless a part may have been sent.
+- An accepted AI caption for the whole set that brought lines turns separate captions on (`_applyComposerPartOpenings(openPartCaptions:)`; undo turns them off and restores the channel captions). `_ClipCaptionComposer.partText` writes "EP 2 <line>" over the channel caption while the set has lines; `withoutOpening` strips any of the app's heads when a set is read back.
+- New `CaptionEpisodeMemoryStore` (`features/captions/caption_episode_memory_store.dart`): per account on the phone, on by default, learned on reaching review from the numbered parts' texts (`learnedClipPartEpisodes`), cleared with the account. Not part of the caption style examples, which learn whole captions and not per-part text.
+
 ## Landscape picture switch beside the clip card (2026-12-11, local candidate)
 
 - Owner pick "C" after APK 12322: the two-tile `PictureFitChoice` card becomes `PictureFitSwitch`, a small vertical switch placed by `_withPictureFitSwitch` on the right of the centred clip card. Its ends draw the clip's first-frame still (`_pictureFitFrame`, never a chosen cover); tap or drag changes `_pictureFit`. The old heading and question are its semantics label, so no copy changed.

@@ -693,8 +693,6 @@ extension _UploaderClipGroups on _UploaderScreenState {
           await _requireClipGroupQuota(group.effectivePlatformApiValues(item).length, session);
           guard();
           _clipGroupAcceptedCheckpoint = checkpoint;
-          // The post adds this part's number to its captions.
-          _sendingClipPartNumbers = ClipPartNumbering.forItem(group, item);
           // Once this clip's files are made and its upload starts, the next
           // clip's files are made beside it (see _ClipPrefetch).
           var prefetchStarted = false;
@@ -770,7 +768,6 @@ extension _UploaderClipGroups on _UploaderScreenState {
             return post;
           } finally {
             _clipGroupAcceptedCheckpoint = null;
-            _sendingClipPartNumbers = ClipPartNumbering.none;
             // This part's post request is over; Cancel may stop the next.
             cancellation?.reopen();
           }
@@ -884,13 +881,19 @@ extension _UploaderClipGroups on _UploaderScreenState {
   /// numbers, which its post carried when this build sent it. A part an
   /// earlier build sent carried none, so a mismatch is asked once more
   /// without them; the lookup never creates a post.
+  /// Finds the post a part may already have made. This build sends a part
+  /// as it is; builds from 2026-12-10 to 2026-12-11 added its number
+  /// ([legacyNumbers], clip_group_part_numbers.dart), so a request the
+  /// server reads as changed is looked up once more as they sent it.
   Future<QueuedPostResult?> _recoverClipGroupMember(
-      PublishDraft draft, ClipPartNumbering numbering) async {
+      PublishDraft draft, ClipPartNumbering legacyNumbers) async {
     try {
-      return await _recoverClipGroupMemberWith(draft, numbering);
+      return await _recoverClipGroupMemberWith(draft, ClipPartNumbering.none);
     } on ApiException catch (error) {
-      if (numbering.isEmpty || error.code != 'IDEMPOTENCY_KEY_REUSED') rethrow;
-      return _recoverClipGroupMemberWith(draft, ClipPartNumbering.none);
+      if (legacyNumbers.isEmpty || error.code != 'IDEMPOTENCY_KEY_REUSED') {
+        rethrow;
+      }
+      return _recoverClipGroupMemberWith(draft, legacyNumbers);
     }
   }
 

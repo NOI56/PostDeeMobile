@@ -155,16 +155,17 @@ class ClipGroupDraft {
   /// local drafts, so the version stays unchanged.
   final int? accountSet;
 
-  /// Whether each part's captions and YouTube title start with its part
-  /// number, such as "(ตอน 1/3)" (owner decision 2026-12-10; see
-  /// `clip_group_part_numbers.dart`). On unless the seller turned it off;
-  /// sets saved before it existed read as on. An older build ignores the
-  /// saved "off" and sends without numbers, as it always did.
+  /// Whether a part may have been sent with its part number, such as
+  /// "(ตอน 1/3)", which builds from 2026-12-10 to 2026-12-11 added at send
+  /// (see `clip_group_part_numbers.dart`). Sets saved before it existed
+  /// read as on. This build adds no numbers and saves it off, unless a part
+  /// may already have been sent; the receipt lookup reads it to find a part
+  /// such a build sent.
   final bool numberPartsInCaptions;
 
   /// Each part's opening line by its draft id, written by AI with the set's
-  /// caption or by the seller (see `clip_part_openings.dart`). A part's
-  /// captions start with it after the part number. Sets saved before it
+  /// caption (see `clip_part_openings.dart`). With separate captions a
+  /// part's own text starts with "EP 2" and its line. Sets saved before it
   /// existed have none; an older build ignores the saved lines.
   final Map<String, ClipPartOpening> partOpenings;
 

@@ -300,14 +300,14 @@ void main() {
               of: _key('clip-group-part-preview-$id'),
               matching: find.text('พรีวิว')),
           findsOneWidget);
-      // Its caption as sent, with its part number (2026-12-10), and where it
-      // sits in the clip.
+      // Its caption exactly as it posts (no number added since 2026-12-11),
+      // and where it sits in the clip.
       expect(find.descendant(of: part, matching: find.text('แคปชั่น')),
           findsOneWidget);
       expect(
           find.descendant(
               of: _key('clip-group-part-caption-$id'),
-              matching: find.text('(${index + 1}/3) Caption')),
+              matching: find.text('Caption')),
           findsOneWidget);
       expect(tester.widget<Text>(_key('clip-group-part-range-$id')).data,
           '${formatClipSplitTime(index * 60)}–${formatClipSplitTime((index + 1) * 60)}');
@@ -387,15 +387,17 @@ void main() {
               SocialPlatform.instagramReels: 'Instagram words',
             }));
     expect(_key('clip-group-part-caption-part-0'), findsNothing);
+    // Each part shows exactly what it posts: nothing is added in front
+    // (the "(1/2)" numbers ended on 2026-12-11).
     expect(
         find.descendant(
             of: _key('clip-group-part-caption-part-0-FACEBOOK_REELS'),
-            matching: find.text('(1/2) Facebook words')),
+            matching: find.text('Facebook words')),
         findsOneWidget);
     expect(
         find.descendant(
             of: _key('clip-group-part-caption-part-1-INSTAGRAM_REELS'),
-            matching: find.text('(2/2) Instagram words')),
+            matching: find.text('Instagram words')),
         findsOneWidget);
     expect(tester.takeException(), isNull);
   });

@@ -4,10 +4,11 @@ part of 'uploader_screen.dart';
 /// see `clip_part_openings.dart`). When the seller asks AI for the set's
 /// caption, the request names each numbered part's time range and the AI
 /// answers one line per part, at no extra cost. Since 2026-12-11 the lines
-/// have no fields of their own (owner: the page had too much on it). With
-/// one caption for the set each part goes out with its line after its
-/// number, which the review shows; with separate captions the line is the
-/// first line of each part's text, where the seller can change it.
+/// have no fields of their own (owner: the page had too much on it), and
+/// an AI caption for the whole set turns separate captions on, so each
+/// part's own text starts with "EP 2" and its line, where the seller can
+/// change or delete them (uploader_clip_part_numbers.dart). With one
+/// caption for the set nothing is added: every part posts that caption.
 
 /// The second each uploaded caption frame was taken at, by its storage key,
 /// until the request that sends the frames reads it.
@@ -38,7 +39,6 @@ extension _UploaderClipPartOpenings on _UploaderScreenState {
   _ComposerCaptionParts? _composerCaptionParts() {
     final c = _clipCaptionComposer;
     if (c == null ||
-        !c.partNumbers ||
         c.sharedLocked ||
         _localFilePathController.text.trim() != c.source.videoPath) {
       return null;
@@ -81,17 +81,55 @@ extension _UploaderClipPartOpenings on _UploaderScreenState {
 
   /// Keeps the lines of an accepted AI caption. A part the AI wrote nothing
   /// for keeps its line. The lines before are kept for undoing the caption.
-  void _applyComposerPartOpenings(Map<String, String> openings) {
+  /// With [openPartCaptions] (a caption for the whole set) that brought
+  /// lines, separate captions turn on, every channel starting from the new
+  /// caption, so each part shows its own text (owner decision 2026-12-11).
+  void _applyComposerPartOpenings(Map<String, String> openings,
+      {bool openPartCaptions = false}) {
     final c = _clipCaptionComposer;
     if (c == null || c.sharedLocked) return;
     c.openingsBeforeAi = Map.of(c.openingTexts);
+    c.captionsBeforePartCaptions = null;
     for (final entry in openings.entries) {
       c.opening(entry.key).text = entry.value;
     }
+    if (!openPartCaptions ||
+        openings.isEmpty ||
+        !c.hasPartLines ||
+        _platformSettings.usePlatformCaptions) {
+      return;
+    }
+    final previousTikTokCaption = _effectiveCaption(SocialPlatform.tiktok);
+    c.captionsBeforePartCaptions = Map.of(_platformSettings.platformCaptions);
+    // The earlier per-channel AI captions are replaced, so is their undo.
+    _platformCaptionsBeforeAi = null;
+    _platformCaptionUndoPlatforms = const {};
+    _platformSettings = _platformSettings.copyWith(
+      usePlatformCaptions: true,
+      platformCaptions: {
+        ..._platformSettings.platformCaptions,
+        for (final platform in captionPlatforms)
+          platform: _captionController.text,
+      },
+    );
+    if (_effectiveCaption(SocialPlatform.tiktok) != previousTikTokCaption) {
+      _clearTikTokFreshness();
+    }
+  }
+
+  /// The undo shown with separate captions: the per-channel AI caption's,
+  /// or that of a caption for the whole set that turned them on.
+  VoidCallback? get _separateAiCaptionUndo {
+    if (_platformCaptionsBeforeAi != null) return _undoPlatformAiCaption;
+    return _clipCaptionComposer?.captionsBeforePartCaptions != null &&
+            _sharedCaptionBeforeAi != null
+        ? _undoSharedAiCaption
+        : null;
   }
 
   /// Puts back the lines the last AI caption replaced, when the seller
-  /// undoes that caption.
+  /// undoes that caption, and one caption for the set when that caption
+  /// had turned separate captions on.
   void _undoComposerPartOpenings() {
     final c = _clipCaptionComposer;
     final before = c?.openingsBeforeAi;
@@ -100,6 +138,15 @@ extension _UploaderClipPartOpenings on _UploaderScreenState {
     for (final id in {...c.openings.keys, ...before.keys}) {
       final text = before[id] ?? '';
       if (c.opening(id).text != text) c.opening(id).text = text;
+    }
+    if (c.captionsBeforePartCaptions case final captions?) {
+      c.captionsBeforePartCaptions = null;
+      final previousTikTokCaption = _effectiveCaption(SocialPlatform.tiktok);
+      _platformSettings = _platformSettings.copyWith(
+          usePlatformCaptions: false, platformCaptions: captions);
+      if (_effectiveCaption(SocialPlatform.tiktok) != previousTikTokCaption) {
+        _clearTikTokFreshness();
+      }
     }
   }
 

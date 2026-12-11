@@ -1141,21 +1141,22 @@ Current mobile pieces:
   parts stay read-only. Every schedule picker counts dates in calendar days,
   so "Tomorrow", a picked date and the plan's last day stay right across a
   daylight-saving change (Australia, New Zealand).
-  Each part's captions and YouTube title start with its number among the
-  parts that channel gets, such as "(ตอน 1/3)" or "(Part 1/3)" in the caption
-  language ("(1/3)" when the language is not clear), so the parts do not
-  read as one post repeated (owner decision 2026-12-10). A channel that gets
-  the whole clip gets no number, and a number that would pass the channel's
-  length limit is left out. There is no switch for it (removed 2026-12-11);
-  the part cards and the review show the numbers.
-  When AI writes the set's caption it also writes one short opening line per
-  numbered part from what is heard and seen in that part, at no extra credit,
-  so no two parts of a channel read alike. With one caption for the set each
-  part's captions read "(ตอน 2/3) <that part's line>" with the shared caption
-  on the next line, which the review shows; with separate captions the line
-  is the first line of each part's own text, where the seller can change it.
-  Turning on separate captions hides the main caption, which keeps its text
-  for when they are turned off again (as before 2026-11-11).
+  Nothing is added to what a part posts: the app no longer puts "(ตอน 1/3)"
+  in front of a part's caption or YouTube title (owner decision 2026-12-11;
+  builds from 2026-12-10 to 2026-12-11 did, and a part one of them sent is
+  still found). When AI writes the set's caption it also writes one short
+  opening line per part from what is heard and seen in that part, at no
+  extra credit, and turns separate captions on, so the parts of a channel
+  do not read as one post repeated: each part's own text starts with
+  "EP 2 <that part's line>", then the channel's caption on the next line.
+  The seller can change or delete EP and the line in the part's field like
+  any other text, and the review shows each part as it posts. Deleting EP
+  from every part of a set is remembered for the account on the phone, so
+  the next set's parts start with their line only; typing EP back into
+  every part turns it on again. Undoing the AI caption goes back to one
+  caption and the earlier text. With one caption for the set nothing is
+  added. Turning on separate captions hides the main caption, which keeps
+  its text for when they are turned off again (as before 2026-11-11).
   Saved drafts and clip sets remember the account set ("Account N") they were
   made for, on the phone only: a reopened draft and every part of a clip set,
   also when resumed, post to that set; if it was removed or is beyond the plan,

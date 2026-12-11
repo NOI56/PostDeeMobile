@@ -9,6 +9,9 @@ const _facebook = 'FACEBOOK_REELS';
 const _youtube = 'YOUTUBE_SHORTS';
 const _tiktok = 'TIKTOK';
 
+/// Since 2026-12-11 the app no longer adds these numbers; they are how
+/// earlier builds sent a part, read only to find a part one of them sent.
+///
 /// The owner's screenshots (2026-12-10): one 4-minute clip, Facebook Reels in
 /// three parts, YouTube Shorts in two, TikTok the whole clip. Items are saved
 /// out of source order on purpose: numbers follow the clip, not the list.
@@ -114,8 +117,6 @@ void main() {
       final numbers = ClipPartNumbering.forItem(group, _item(group, 'fb-1'));
       expect(numbers.caption(SocialPlatform.facebookReels, _thai),
           '(ตอน 1/3) $_thai');
-      expect(numbers.prefixFor(SocialPlatform.facebookReels, _thai),
-          '(ตอน 1/3) ');
     });
 
     test('a chosen caption language wins over the letters', () {
@@ -131,8 +132,6 @@ void main() {
       expect(numbers.caption(SocialPlatform.facebookReels, '   '), '   ');
       expect(numbers.caption(SocialPlatform.facebookReels, 'EP 1/3 บอสเก้าหาง'),
           'EP 1/3 บอสเก้าหาง');
-      expect(numbers.prefixFor(SocialPlatform.facebookReels, 'EP 1/3 บอส'),
-          isNull);
       // A channel this part does not number keeps its text.
       expect(numbers.caption(SocialPlatform.threads, _thai), _thai);
       // Instagram allows 2,200 characters: the number must not push past it.

@@ -2,12 +2,12 @@ import 'clip_group_draft.dart';
 
 /// One opening line for one part of a split set (owner decision 2026-12-10).
 ///
-/// Part numbers alone ("(ตอน 1/3)") leave every part's caption the same
-/// after the number. So the AI that writes the set's caption also writes one
-/// short line per part from what is heard and seen in that part, and the
-/// part's captions start with it right after the number:
-/// "(ตอน 2/3) บอสเริ่มป้องกันสูงขึ้น" and then the shared caption on the next
-/// line. The seller can edit or clear each line on the caption step.
+/// Every part a channel gets from a split set would otherwise carry the
+/// same caption. So the AI that writes the set's caption also writes one
+/// short line per part from what is heard and seen in that part. Since
+/// 2026-12-11 each part's own caption starts with it after "EP 2":
+/// "EP 2 บอสเริ่มป้องกันสูงขึ้น" and then the channel's caption on the next
+/// line, which the seller can change or delete in the part's field.
 ///
 /// The line belongs to the part's time range in the source clip. When the
 /// part's start or end moves, the line no longer describes it and is not

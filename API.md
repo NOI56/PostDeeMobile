@@ -5097,12 +5097,12 @@ see "Seller cancel keeps the charge (2026-11-16)" below.
 #### Part openings for split clip sets (2026-12-10)
 
 When a seller splits one long clip into parts (for example three Facebook Reels
-parts), the app starts each part's caption with its number, such as
-`(ตอน 1/3) `. With `parts` the AI also writes one short opening sentence per
-part, from what is heard or seen during that part only, so every part starts
-differently. The shared caption, options, hashtags, YouTube title and
-`platformCaptions` stay one set for all parts; the app puts the number and the
-opening before each part's caption itself. The AI still receives the whole
+parts), the app asks with `parts`, and the AI writes one short opening sentence
+per part, from what is heard or seen during that part only, so every part
+starts differently. The shared caption, options, hashtags, YouTube title and
+`platformCaptions` stay one set for all parts; the app puts the opening (and,
+since 2026-12-11, "EP 2" rather than `(ตอน 1/3) `) at the start of each part's
+own caption itself, where the seller can change it. The AI still receives the whole
 original clip (audio or preview video, plus frames).
 
 - **`parts`:** an array of 2 to 30 objects `{ "id": string, "startSeconds":

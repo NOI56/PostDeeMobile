@@ -1,10 +1,10 @@
-import 'dart:io';
-
 // Times the work PostDee does on the phone itself (copying a picked clip,
 // reading it, AI caption files, clip splits, the clip editor export and the
 // files made for posting) on real phones, for example in Firebase Test Lab.
 // It calls the same code the app uses, makes local files only and deletes
 // them: nothing is uploaded, posted, or charged. See docs/DEVICE_BENCHMARK.md.
+
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';

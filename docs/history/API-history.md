@@ -15,6 +15,14 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Token counts and cost in the caption trace (2026-12-12, local candidate)
+
+The owner could only estimate what one AI caption costs (Standard about 0.15-0.4 THB, Smart about 0.7-2.3 THB for clips up to 3 minutes) because thinking tokens and backup runs were unknown: the token counts every Gemini response carries were read nowhere.
+
+- Each `requests` entry of the `AI caption trace` line now carries `tokens` (input with its modality split, output, thinking, cached) whenever the response body was read, for every model including the backup and for an `empty` answer.
+- The line adds `tokenUsage`: totals for the caption, `audioSeconds` from the evidence stage's audio tokens, `clipSeconds` on a request with `parts`, an `estimatedUsd` from a small price table in `apps/api/src/modules/captions/captionTokenUsage.ts` (Google's paid-tier Standard prices read on 2026-12-12), a per-model breakdown, and `unmeteredRequests` for calls that were sent but reported no counts.
+- Log only: no request or response field, price, environment variable or database change. Nothing a seller sees changes.
+
 ## Part openings on overlapping parts of different channels (2026-12-11, local candidate)
 
 A Staging run of a 25-minute clip split as TikTok 3 parts and Instagram 2 parts answered openings for the three TikTok parts only. An Instagram part covers the same minutes as TikTok parts, so it got the same line, and the final check dropped it as a repeat although each channel's viewers see only their own parts.

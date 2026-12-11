@@ -1,3 +1,4 @@
+import { summarizeCaptionTokenUsage } from './captionTokenUsage.js';
 import type { RealClipCaptionTraceEvent } from './realClipCaptionProvider.js';
 
 export type CaptionTraceOutcome =
@@ -13,12 +14,13 @@ export type CaptionTraceOutcome =
 
 /**
  * One operations-log line per AI caption request, written when the response
- * closes: tier, timings, which models ran, how each Gemini request ended and
- * the language codes behind the caption language.
+ * closes: tier, timings, which models ran, how each Gemini request ended, the
+ * language codes behind the caption language, and the tokens the caption used
+ * with their estimated cost (`tokenUsage`).
  * Never logs media, storage keys, user ids, transcripts, caption text, keys or
  * error messages.
  */
-export const createCaptionRequestTrace = (base: {
+export const createCaptionRequestTrace = ({ clipSeconds, ...base }: {
   tier: string;
   mode: string;
   channels: number;
@@ -26,6 +28,8 @@ export const createCaptionRequestTrace = (base: {
   deadlineMs?: number;
   /** What the app said it still waits, when it sent one. */
   clientTimeoutMs?: number;
+  /** Clip length when the request said it (the end of its last part). */
+  clipSeconds?: number;
 }) => {
   const startedAt = Date.now();
   const at = () => Date.now() - startedAt;
@@ -71,6 +75,7 @@ export const createCaptionRequestTrace = (base: {
     log: (status: number, finished: boolean) => {
       if (logged) return;
       logged = true;
+      const tokenUsage = summarizeCaptionTokenUsage(requests, clipSeconds === undefined ? {} : { clipSeconds });
       console.info('AI caption trace', JSON.stringify({
         ...base,
         status: finished ? status : null,
@@ -80,7 +85,8 @@ export const createCaptionRequestTrace = (base: {
         requests,
         models,
         ...(languages.length > 0 ? { languages } : {}),
-        ...(openingChecks.length > 0 ? { openingChecks } : {})
+        ...(openingChecks.length > 0 ? { openingChecks } : {}),
+        ...(tokenUsage ? { tokenUsage } : {})
       }));
     }
   };

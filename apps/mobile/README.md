@@ -1,5 +1,16 @@
 # PostDee Mobile
 
+## Scissors on split parts removed (2026-12-11)
+
+Branch `claude/remove-split-row-scissors`. After seeing the scissors on each
+part of "คลิปที่แบ่งไว้" in Staging test build 12324, the owner decided they
+are not needed: a seller who wants to cut a part already does it while
+splitting ("ปรับ" on each part of the split screen). The scissors, the
+editor's length-limit mode and the part-video save they used are removed
+(PR #634 reverted). The list of parts stays as it was before, in
+`uploader_clip_group_parts.dart`. Tests for the removed code went with it;
+the split, clip editor and composer suites still pass.
+
 ## EP instead of part numbers in split set captions (2026-12-11)
 
 Branch `claude/split-ep-in-caption`. The owner asked whether "(ตอน 1)" goes

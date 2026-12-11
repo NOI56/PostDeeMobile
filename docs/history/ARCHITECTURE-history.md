@@ -14,6 +14,10 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Scissors on split parts removed (2026-12-11, local candidate)
+
+- Owner decision: PR #634 is reverted. `uploader_clip_group_part_edit.dart`, `ClipEditorLengthLimit` (`ClipEditorRequest.lengthLimit`), `clipGroupMemberVideoSaveRequest`, `clipGroupMemberSettingsForNewVideo`, `_ClipCaptionComposer.savingPartId` and the four strings in `postdee_copy_split_part_edit.dart` are gone. `_buildPreparedClips` (the part list, no buttons) lives in `uploader_clip_group_parts.dart` so `uploader_screen.dart` does not grow back. Parts are still adjusted on the split screen through `clip_split_part_editor.dart`.
+
 ## EP in split clip set captions instead of part numbers (2026-12-11, local candidate)
 
 - Owner decision: nothing the seller cannot see or delete is added to a part. `_sendingClipPartNumbers` and the review's numbering are gone; a part posts its draft as it is. `_recoverClipGroupMember` asks first for that and, on `IDEMPOTENCY_KEY_REUSED`, once more with the numbers builds 2026-12-10 to 2026-12-11 added (`ClipPartNumbering.apply`, kept for that lookup only). The composer saves `numberPartsInCaptions` off unless a part may have been sent.

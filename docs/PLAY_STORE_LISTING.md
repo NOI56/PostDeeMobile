@@ -530,7 +530,8 @@ Play Console / App Store Connect และแอปอ่านจากร้�
 | Permission ใน release manifest | เหตุผลที่พบ | สิ่งที่ต้องทำ |
 | --- | --- | --- |
 | `ACCESS_NETWORK_STATE`, `INTERNET` | API, Firebase, provider และ media upload | เก็บ; privacy policy ต้องอธิบาย network processing |
-| `WAKE_LOCK`, `com.google.android.c2dm.permission.RECEIVE` | Firebase Cloud Messaging | เก็บเมื่อ push พร้อมจริง; ถ้ายังไม่เปิด pushให้พิจารณาถอด FCM ออกจาก release |
+| `WAKE_LOCK`, `com.google.android.c2dm.permission.RECEIVE` | Firebase Cloud Messaging; ตั้งแต่ 11 ธ.ค. 2026 `WAKE_LOCK` ใช้กับการส่งโพสต์เบื้องหลังด้วย (ประกาศใน manifest ของแอปเอง) | เก็บ |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` | ส่งโพสต์ต่อขณะสมาชิกออกจากแอป (`BackgroundSendService.kt`, เจ้าของตัดสิน 11 ธ.ค. 2026): บริการชนิด `dataSync` พร้อมแจ้งเตือนความคืบหน้า ทำงานเฉพาะตอนสมาชิกกดส่ง หยุดเมื่อเซิร์ฟเวอร์รับโพสต์ ส่งไม่สำเร็จ หรือยกเลิก | เก็บ; **ต้องกรอกแบบฟอร์ม "บริการที่ทำงานอยู่เบื้องหน้า" ใน Play Console ก่อนส่งรุ่นแรกที่มีของนี้เข้าตรวจ** (หัวข้อ 6.1) |
 | `POST_NOTIFICATIONS` | Push notification บน Android รุ่นใหม่ | ขอครั้งเดียวตอนสมาชิกเข้าแอปครั้งแรกหลังเข้าสู่ระบบ ยืนยันอายุ และดูแนะนำแอปจบ (เจ้าของตัดสิน 10 ธ.ค. 2026: ขอตั้งแต่แรก ไม่ขอระหว่างส่งโพสต์); กระดิ่งหน้าแรกและแชทกับทีมงานขอซ้ำได้; ทดสอบกรณีปฏิเสธ |
 | `USE_BIOMETRIC`, `USE_FINGERPRINT` | มาจาก Google/Firebase credential dependencies | TODO: ตรวจว่า release จำเป็นจริงหรือถอดได้; UI ไม่ควรอ้าง biometric login ถ้ายังไม่มี flow |
 | `com.google.android.gms.permission.AD_ID` | SDK วัดผลโฆษณาของ TikTok (ตั้งแต่ 10 ธ.ค. 2026); เดิมมาจาก Firebase Analytics/Google services | ~~ถอดแล้ว 24 พ.ย. 2026~~ (PR #293) → **คงไว้อีกครั้งตั้งแต่งาน 10 ธ.ค. 2026** เพื่อให้ TikTok วัดผลโฆษณา App Install ของ PostDee (SDK ทำงานเฉพาะรุ่น store ที่มี `TIKTOK_APP_ID` และหลังยืนยันอายุ 18+) Firebase Analytics ยังไม่อ่านรหัสโฆษณา (`google_analytics_adid_collection_enabled=false` คงเดิม); ทุก bundle จากงานนี้มี permission นี้แม้ `TIKTOK_APP_ID` ว่าง จึงต้องเปลี่ยนคำตอบหัวข้อ "รหัสโฆษณา" ใน Play Console เป็น "ใช้" ก่อนส่งรุ่นแรกจากงานนี้ (2021 ขึ้นไป) เข้าตรวจ (หัวข้อ 5, ยังไม่ได้กรอก); ตรวจซ้ำใน App Bundle Explorer หลังอัปโหลด AAB |
@@ -549,6 +550,35 @@ Play Console / App Store Connect และแอปอ่านจากร้�
   ([Permissions declaration](https://support.google.com/googleplay/android-developer/answer/9214102?hl=en-EN))
 - [ ] ตรวจ runtime permission บน Android 7, 13 และรุ่น target ล่าสุด
 - [ ] ทำให้คำอธิบาย permission ในแอปและ privacy policy ตรงกับ final binary
+
+### 6.1 Foreground service declaration (บริการที่ทำงานอยู่เบื้องหน้า)
+
+ตั้งแต่ 11 ธ.ค. 2026 (`BackgroundSendService.kt`) แอปมีบริการชนิด `dataSync` ที่ทำให้
+สมาชิกออกจากแอประหว่างเตรียมและส่งโพสต์ได้ แอปที่ตั้งเป้า Android 14 ขึ้นไปต้องแจ้ง Google
+ทุกชนิดบริการที่ใช้ ([Foreground service requirements](https://support.google.com/googleplay/android-developer/answer/13392821))
+ไม่มีค่าใช้จ่าย เป็นงานของเจ้าของใน Play Console และต้องทำก่อนส่งรุ่นแรกที่มีบริการนี้
+(รุ่นถัดจาก 2022) เข้าตรวจ:
+
+1. Play Console → แอป PostDee → **นโยบายและโปรแกรม → เนื้อหาแอป** (Policy and programs → App
+   content) → **สิทธิ์ของบริการที่ทำงานอยู่เบื้องหน้า** (Foreground service permissions)
+   หัวข้อนี้จะขึ้นหลังอัปโหลด AAB ที่มี `FOREGROUND_SERVICE_DATA_SYNC`
+2. เลือกชนิด **Data sync** แล้วเลือกงาน **Network transfer: Upload or download** และ
+   **Local processing** (การส่งเริ่มด้วยการเตรียมวิดีโอในเครื่อง เช่น ตัดช่วงและย่อเป็น 1080p)
+3. คำอธิบาย (วางตามนี้):
+   > When the user taps Send, PostDee prepares the video they chose on the device (trim,
+   > resize) and uploads it to PostDee's server, then asks the server to create the post.
+   > A dataSync foreground service with a progress notification keeps this user-started
+   > upload running if the user switches to another app or turns the screen off. It stops
+   > as soon as the server has accepted the post, the upload fails, or the user cancels.
+4. ผลกระทบถ้าถูกเลื่อนหรือขัดจังหวะ (วางตามนี้):
+   > The upload stops part-way, so the user's post is not sent. They must reopen PostDee
+   > and send it again, and a large video uploads again from the start.
+5. ลิงก์วิดีโอสาธิต (YouTube แบบไม่เป็นสาธารณะ หรือ Google Drive แบบทุกคนที่มีลิงก์ดูได้)
+   ที่แสดงตามลำดับ: เปิด PostDee → สร้างโพสต์ → เลือกคลิป → เลือกช่องทาง → กด "โพสต์เลย" →
+   หน้าส่งขึ้นพร้อมแจ้งเตือน "PostDee กำลังส่งโพสต์" → กดปุ่มโฮม → แจ้งเตือนแสดงความคืบหน้า →
+   ส่งเสร็จ ("PostDee รับโพสต์แล้ว") วิดีโอต้องเห็นว่าสมาชิกเป็นคนกดส่งเอง
+
+ถ้า Google ขอแก้ จะกระทบเฉพาะรุ่นที่ส่งตรวจ แอปรุ่นที่อยู่ในร้านไม่เปลี่ยน
 
 ## 7. Graphics checklist
 

@@ -149,6 +149,14 @@ class PostDeeAnalytics {
         },
       );
 
+  /// The app ended while Android's own media engine was working, so this app
+  /// build stops using it on this phone (`Media3CrashGuard`); Firebase adds
+  /// the phone model. A count only.
+  Future<void> logMedia3CrashGuard({required int unfinishedJobs}) => _log(
+        'media3_crash_guard',
+        {'unfinished_jobs': unfinishedJobs.clamp(0, 16)},
+      );
+
   /// How one render on Android's own media engine ended (the watermark, a
   /// publish copy or a clip editor export), so slow or rejected renders can
   /// be traced to phone models (Firebase adds the model itself). Codes and

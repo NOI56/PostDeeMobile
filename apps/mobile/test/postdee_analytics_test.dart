@@ -128,6 +128,22 @@ void main() {
     expect(events.last.parameters['optimization'], isNot(contains('/')));
   });
 
+  test('logs the Media3 crash guard with a capped count only', () async {
+    final events = <RecordedAnalyticsEvent>[];
+    final analytics = PostDeeAnalytics(
+      isEnabled: true,
+      logEvent: (event) async => events.add(event),
+    );
+
+    await analytics.logMedia3CrashGuard(unfinishedJobs: 1);
+    await analytics.logMedia3CrashGuard(unfinishedJobs: 40);
+
+    expect(events.map((event) => event.name),
+        ['media3_crash_guard', 'media3_crash_guard']);
+    expect(events.first.parameters, {'unfinished_jobs': 1});
+    expect(events.last.parameters, {'unfinished_jobs': 16});
+  });
+
   test('logs Media3 renders with codes and buckets only', () async {
     final events = <RecordedAnalyticsEvent>[];
     final analytics = PostDeeAnalytics(

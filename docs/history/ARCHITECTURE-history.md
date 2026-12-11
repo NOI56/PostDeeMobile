@@ -14,6 +14,12 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Media3 crash guard (2026-12-12, local candidate)
+
+- An OPPO A38 crashed in its video encoder during a Media3 split part on Test Lab (2026-12-11), and the `nativeMediaRenderEnabled` kill switch only changes with a release. New `Media3CrashGuard` (`apps/mobile/lib/features/uploader/media3_crash_guard.dart`): `startNativeMediaRender` and `startNativeClipCut` write a running file under the app support folder's `media3-guard/` until the native side answers; `readNativeMediaRenderCapabilities` and both starts ask `allowsMedia3()` first.
+- A running file of the same build found at the next start is one strike (`strikes` file, `<build> <count>`); the second strike blocks Media3 for that build on the phone, so renders and splits go straight to FFmpeg. A new build starts from no strikes; files of another build are dropped. Folder or package-info failures leave Media3 on.
+- `media3_crash_guard` analytics event (`unfinished_jobs`, capped at 16) when a build is blocked.
+
 ## Media3 asks the encoder for the full size (2026-12-12, local candidate)
 
 - Test Lab (2026-12-11, `postdee-bench-20261211-223619`): on an OPPO A79 5G, a Galaxy A10 and a realme C11 every Media3 job fell back to FFmpeg, and the app crashed on an OPPO A38 during a Media3 split part. Their H.264 encoders list only landscape sizes or a 16-pixel grid, so Media3's encoder fallback (with portrait encoding on) shrank 1080x1920 to 816x1440, 594x1056 or 592x1056 and the checks rejected the files; FFmpeg asked the same encoders for 1088x1920 and got it.

@@ -7,6 +7,7 @@ import '../platforms/social_platform.dart';
 import '../shared/postdee_line_breaks.dart';
 import 'caption_localizations.dart';
 import 'channel_localizations.dart';
+import 'clip_file_gone_message.dart';
 import 'device_storage_full.dart';
 import 'plan_prompt_copy.dart';
 import 'review_localizations.dart';
@@ -352,6 +353,8 @@ const _englishMessages = <String, String>{
       'Draft storage on this device is not available yet.',
   'เลือกวิดีโอจากเครื่องก่อนบันทึกร่าง':
       'Choose a video from this device before saving a draft.',
+  uploaderClipFileGoneMessage:
+      'The clip file is no longer on this device. Choose the same clip again; your text is kept.',
   'เวลาโพสต์ไม่ถูกต้อง กรุณาเลือกใหม่':
       'The posting time is invalid. Please choose it again.',
   'บันทึกร่างในเครื่องแล้ว ยังไม่โพสต์และไม่ใช้เครดิตโพสต์':

@@ -9,18 +9,20 @@ Typing the first letter in that box removed the notice, and the box lost its
 keyboard, so only one letter went in. It happened on a single post and on a
 split clip set.
 
-- **Cause.** A step's list keeps its rows by position. Each notice above the
-  step title (the red error, the success line, the "sent before" note, the
-  hint about channels a draft can no longer use, "ดูโพสต์นี้") had a row of
-  its own, so a notice that came or went moved every row under it, and the
-  caption box was rebuilt as a new one.
-- **Fix.** Those notices now share one row that is always there
-  (`_buildStepNotices` in `uploader_step_notices.dart`), so nothing under it
-  moves. They look and read the same.
+- **Cause.** A step's list keeps its rows by position unless a row has a
+  key. The red notice is a row above the caption, so when it went away every
+  row under it moved up one place, and the caption card's row was rebuilt as
+  a new one.
+- **Fix.** The caption card row (single post) and the set's caption row now
+  carry keys (`uploader-caption-card-row`, `uploader-composer-caption-row` in
+  `uploader_screen.dart`), so the list keeps them the same boxes when a
+  notice above comes or goes. Nothing on screen changes. (A first try that
+  put every notice in one shared row moved the list by 12 px and broke
+  `uploader_video_english_test.dart`, so it was dropped.)
 - **Tests.** `test/uploader_notice_keeps_focus_test.dart` (single post) and
   "typing an empty part caption keeps the keyboard" in
   `test/uploader_clip_split_test.dart` (split set); both failed before the
-  fix. `uploader_screen.dart` ceiling lowered to 11,900 lines.
+  fix.
 - **Not done.** Not checked on a phone yet.
 
 ## EP instead of part numbers in split set captions (2026-12-11)

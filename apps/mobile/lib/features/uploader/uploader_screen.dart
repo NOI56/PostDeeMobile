@@ -162,7 +162,6 @@ part 'uploader_caption_draft.dart';
 part 'uploader_picture_fit.dart';
 part 'uploader_clip_part_numbers.dart';
 part 'uploader_clip_part_openings.dart';
-part 'uploader_step_notices.dart';
 
 typedef UploaderSubscriptionLoader = Future<SubscriptionStatusResult>
     Function();
@@ -8617,7 +8616,85 @@ class _UploaderScreenState extends State<UploaderScreen>
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
                           children: [
-                            _buildStepNotices(context),
+                            if (_activeDraftUploadedMedia != null) ...[
+                              PostDeeNotice(
+                                  message: localizeUploaderMessage(context,
+                                      'โพสต์นี้เคยอัปโหลดและกดส่งไว้แล้ว '
+                                      'ตรวจผลครั้งก่อนได้เลย ไม่ต้องอัปโหลดหรือส่งซ้ำ'),
+                                  icon: Icons.history_rounded),
+                              Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: TextButton(
+                                      key: const ValueKey(
+                                          'uploader-recover-submission'),
+                                      onPressed: _formBusy
+                                          ? null
+                                          : _recoverUploadedSubmission,
+                                      child: UploaderText(_isRecoveringSubmission
+                                          ? 'กำลังตรวจผลครั้งก่อน...'
+                                          : 'ตรวจผลครั้งก่อน'))),
+                              const SizedBox(height: 8),
+                            ],
+                            if (_errorMessage != null &&
+                                !(_captionRequired &&
+                                    _errorMessage == 'เพิ่มแคปชั่นก่อนโพสต์'))
+                              Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: Semantics(liveRegion: true,
+                                      child: PostDeeNotice(
+                                      message: _errorMessage == _submissionInlineError
+                                          ? _localizeSubmissionError(context, _errorMessage!)
+                                          : _errorMessage == _channelReadinessError
+                                              ? _localizeReadinessError(context, _errorMessage!)
+                                          : ensureNoticeLanguage(
+                                              localizeUploaderMessage(context, _errorMessage!),
+                                              postDeeLanguageCode(context),
+                                              'ดำเนินการไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+                                              'Could not complete the action. Please try again.'),
+                                      color:
+                                          Theme.of(context).colorScheme.error,
+                                      icon: Icons.error_outline))),
+                            // Success is plain information: a quiet line, so
+                            // the boxed notices are the ones needing action.
+                            if (_successMessage != null)
+                              Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: PostDeeNotice(
+                                      message: localizeUploaderMessage(context, _successMessage!),
+                                      color: AppTheme.successInk,
+                                      icon: Icons.check_circle_outline,
+                                      subtle: true)),
+                            if (_currentStep == 0 &&
+                                _clipCaptionComposer == null &&
+                                _activeDraftId != null &&
+                                !_isLoadingConnections &&
+                                _connectionsErrorMessage == null &&
+                                _draftUnavailablePlatforms.isNotEmpty)
+                              Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: PostDeeNotice(
+                                      key: const ValueKey(
+                                          'uploader-draft-unavailable-hint'),
+                                      message: draftUnavailableChannelsHint(
+                                          context,
+                                          _draftUnavailablePlatforms
+                                              .map((platform) => platform.label)),
+                                      color: AppTheme.warning,
+                                      icon: Icons.link_off_rounded,
+                                      subtle: true)),
+                            if (_recoveredPostId case final postId?)
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: TextButton(
+                                  key: const ValueKey('uploader-view-recovered-post'),
+                                  onPressed: () {
+                                    if (_recoveredPostId == postId) {
+                                      _openOriginalPost(postId);
+                                    }
+                                  },
+                                  child: const UploaderText('ดูโพสต์นี้'),
+                                ),
+                              ),
                             _UploadStepHeader(
                               key: ValueKey([
                                 'uploader-step-video',
@@ -8722,10 +8799,19 @@ class _UploaderScreenState extends State<UploaderScreen>
                               ],
                               const SizedBox(height: 16),
                             ],
+                            // The list keeps unkeyed rows by position: a notice above
+                            // coming or going (the first letter typed into an empty
+                            // channel caption removes its red notice) would rebuild
+                            // the caption boxes and drop their keyboard (owner report
+                            // 2026-12-11). A key keeps them the same boxes.
                             if (_currentStep == 1 && _clipCaptionComposer != null)
-                              _buildComposerCaption(context),
+                              KeyedSubtree(
+                                  key: const ValueKey('uploader-composer-caption-row'),
+                                  child: _buildComposerCaption(context)),
                             if (_currentStep == 1 && _clipCaptionComposer == null) ...[
-                              _buildCaptionCard(context),
+                              KeyedSubtree(
+                                  key: const ValueKey('uploader-caption-card-row'),
+                                  child: _buildCaptionCard(context)),
                               _buildDurationNotes(),
                             ],
                             // First on the first step, single post or set, so

@@ -1585,7 +1585,15 @@ decoded frame count, duration, sound, the start offset of sound and picture,
 bitrate, size, a clean tail decode and SSIM against one frame made with
 today's FFmpeg filter; the caller's own check then still applies. Any failure
 runs the caller's FFmpeg path unchanged, and HDR, iOS and the
-`nativeMediaRenderEnabled` switch never use Media3. Users: the per-channel
+`nativeMediaRenderEnabled` switch never use Media3. Media3's encoder size
+fallback stays on only when one of the H.264 encoders it chooses from keeps
+the exact output size (`Media3EncoderSize.kt`, 2026-12-12); otherwise Media3
+asks for the exact size, as FFmpeg does, because encoders that list only
+landscape sizes or a 16-pixel grid made the fallback shrink 1080x1920 to
+816x1440 or less, which the checks then rejected. The render size check
+rounds sizes up to the codec's grid, and the clip splitter's transcoded
+parts (`ClipCutter.kt`) follow the same rule (Test Lab results in
+`docs/DEVICE_BENCHMARK.md`). Users: the per-channel
 publish files (`tiktok_video_preparer.dart` with `publish_media3_render.dart`:
 TikTok's file, the compact copy, the 9:16 padded copy and the MOV fallback
 encode) and the clip editor export. A `media3_render` analytics event records

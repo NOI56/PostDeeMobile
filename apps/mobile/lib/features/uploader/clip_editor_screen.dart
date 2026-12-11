@@ -1557,9 +1557,14 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     final ready = controller != null &&
         _playerReady.contains(source.id) &&
         controller.value.isInitialized;
-    final sourceAspect = ready && controller.value.aspectRatio > 0
-        ? controller.value.aspectRatio
-        : (source.hasSize ? source.width! / source.height! : 9 / 16);
+    // The source's own size (upright, in square pixels) comes first: the
+    // player reports a clip stored in non-square pixels in its stored shape,
+    // which squeezed it here (owner, 2026-12-12).
+    final sourceAspect = source.hasSize
+        ? source.width! / source.height!
+        : ready && controller.value.aspectRatio > 0
+            ? controller.value.aspectRatio
+            : 9 / 16;
     Widget picture;
     if (ready) {
       picture = VideoPlayer(controller);

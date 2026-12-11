@@ -60,7 +60,7 @@ extension _UploaderClipPartOpenings on _UploaderScreenState {
       }
       return _ComposerCaptionParts(parts, draftIds);
     }
-    // Otherwise the AI sees only the clip's first 3 minutes, so a part that
+    // Otherwise the AI sees only the clip's first 5 minutes, so a part that
     // starts later keeps its number without a line, and a part that runs
     // past them is described only up to there.
     final items = [

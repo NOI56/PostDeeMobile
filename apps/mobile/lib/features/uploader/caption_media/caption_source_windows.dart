@@ -5,13 +5,13 @@ import 'caption_media_limits.dart';
 // The start of every part, for the AI caption of a split set (owner decision
 // 2026-12-12).
 //
-// AI captions look at 3 minutes of a clip at most. For a split set made from
-// a longer clip, the first 3 minutes would leave the later parts without an
+// AI captions look at 5 minutes of a clip at most. For a split set made from
+// a longer clip, the first 5 minutes would leave the later parts without an
 // opening line, and the shared caption would describe only the start. So the
-// AI is shown the start of every part instead, the 3 minutes shared out
+// AI is shown the start of every part instead, the 5 minutes shared out
 // evenly: up to [aiCaptionPartWindowMaxSeconds] a part, a part shorter than
 // its share shown whole and its leftover time shared among the others. Ten
-// parts get 18 s each, thirty parts 6 s each.
+// parts get 30 s each, twenty parts 15 s, thirty parts 10 s.
 
 /// The most a split set's AI caption looks at from one part.
 const aiCaptionPartWindowMaxSeconds = 30.0;

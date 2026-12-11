@@ -63,7 +63,7 @@ void main() {
       '-b:a',
       '64k',
       '-t',
-      '180',
+      '300',
       artifact.file.path,
     ]);
     expect(probeCalls, 2, reason: 'source and output must both contain audio');
@@ -401,7 +401,7 @@ void main() {
         '-c:a',
         'copy',
         '-t',
-        '180',
+        '300',
         artifact.file.path,
       ]);
       expect(artifact.file.path, endsWith('.m4a'));
@@ -431,7 +431,7 @@ void main() {
       for (final audio in const [
         CaptionAudioSource(
             codec: 'mp3', bitsPerSecond: 128000, durationSeconds: 60),
-        // Its first 3 minutes are 11.5 MB, over the 8 MiB copy budget.
+        // Its first 5 minutes are 19.2 MB, over the 12 MiB copy budget.
         CaptionAudioSource(
             codec: 'aac', bitsPerSecond: 512000, durationSeconds: 600),
         CaptionAudioSource(codec: 'aac', durationSeconds: 60),

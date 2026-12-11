@@ -1,10 +1,11 @@
-/// AI captions look at the first 3 minutes of a clip at most (owner decision
-/// 2026-12-12). A longer clip still gets a caption, written from its first
-/// 3 minutes: its sound, its Smart preview and its stills all stop there.
-/// Most selling clips show the product, its strengths and its price early,
-/// and a 10-minute clip cost up to about 1.5 times as much per caption and,
-/// on a slow phone, took longer to prepare than the caption step allows.
-const aiCaptionMaxSourceSeconds = 180;
+/// AI captions look at the first 5 minutes of a clip at most (owner decision
+/// 2026-12-12: first 3 minutes, widened to 5 the same day). A longer clip
+/// still gets a caption, written from its first 5 minutes: its sound, its
+/// Smart preview and its stills all stop there. Most selling clips show the
+/// product, its strengths and its price early; a longer look costs more per
+/// caption and, on a slow phone, takes longer to prepare than the caption
+/// step allows.
+const aiCaptionMaxSourceSeconds = 300;
 
 /// The part of a clip of [durationSeconds] that AI captions look at: the
 /// whole clip up to [aiCaptionMaxSourceSeconds]. Null stays null.

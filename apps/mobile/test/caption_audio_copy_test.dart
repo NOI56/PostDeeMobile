@@ -55,14 +55,14 @@ void main() {
     });
 
     test('sound over the byte budget is encoded', () {
-      // 8 MiB is the first 180 s at 372.8 kbps.
+      // 12 MiB is the first 300 s at 335.5 kbps.
       const atLimit = CaptionAudioSource(
-          codec: 'aac', bitsPerSecond: 372000, durationSeconds: 600);
+          codec: 'aac', bitsPerSecond: 335000, durationSeconds: 600);
       const overLimit = CaptionAudioSource(
-          codec: 'aac', bitsPerSecond: 373000, durationSeconds: 600);
+          codec: 'aac', bitsPerSecond: 336000, durationSeconds: 600);
       expect(captionAudioCanCopy(atLimit), isTrue);
       expect(captionAudioCanCopy(overLimit), isFalse);
-      // The Smart preview keeps half of that for its own sound.
+      // The Smart preview keeps less room for its own sound.
       expect(
           captionAudioCanCopy(atLimit,
               maxBytes: captionPreviewAudioCopyMaxBytes),
@@ -71,33 +71,33 @@ void main() {
           captionPreviewAudioCopyMaxBytes, lessThan(captionAudioCopyMaxBytes));
     });
 
-    test('only the first 3 minutes of a longer clip count', () {
-      // 10 minutes at 128 kbps would be 9.6 MB; its first 180 s are 2.9 MB.
+    test('only the first 5 minutes of a longer clip count', () {
+      // 10 minutes at 256 kbps would be 19.2 MB; its first 300 s are 9.6 MB.
       expect(
           captionAudioCanCopy(const CaptionAudioSource(
-              codec: 'aac', bitsPerSecond: 128000, durationSeconds: 600)),
+              codec: 'aac', bitsPerSecond: 256000, durationSeconds: 600)),
           isTrue);
-      expect(aiCaptionSourceSeconds(600), 180);
+      expect(aiCaptionSourceSeconds(600), 300);
       expect(aiCaptionSourceSeconds(42.5), 42.5);
       expect(aiCaptionSourceSeconds(null), isNull);
-      expect(aiCaptionClipIsLonger(180), isFalse);
-      expect(aiCaptionClipIsLonger(180.5), isTrue);
+      expect(aiCaptionClipIsLonger(300), isFalse);
+      expect(aiCaptionClipIsLonger(300.5), isTrue);
       expect(aiCaptionClipIsLonger(null), isFalse);
     });
   });
 
   group('split parts the AI can see', () {
-    test('a part inside the first 3 minutes keeps its times', () {
+    test('a part inside the first 5 minutes keeps its times', () {
       expect(aiCaptionPartRange(30, 90), (start: 30.0, end: 90.0));
     });
 
-    test('a part that runs past 3 minutes ends there', () {
-      expect(aiCaptionPartRange(170, 230), (start: 170.0, end: 180.0));
+    test('a part that runs past 5 minutes ends there', () {
+      expect(aiCaptionPartRange(290, 350), (start: 290.0, end: 300.0));
     });
 
-    test('a part that starts at or after 3 minutes gets no range', () {
-      expect(aiCaptionPartRange(180, 240), isNull);
-      expect(aiCaptionPartRange(200, 260), isNull);
+    test('a part that starts at or after 5 minutes gets no range', () {
+      expect(aiCaptionPartRange(300, 360), isNull);
+      expect(aiCaptionPartRange(320, 380), isNull);
     });
   });
 }

@@ -70,8 +70,8 @@ void main() {
     expect(receivedArguments, containsAllInOrder(['-ac', '1', '-ar', '16000']));
     expect(receivedArguments, containsAllInOrder(['-b:a', '64k']));
     expect(receivedArguments, isNot(contains('-an')));
-    // The AI looks at the first 3 minutes at most.
-    expect(receivedArguments, containsAllInOrder(['-t', '180']));
+    // The AI looks at the first 5 minutes at most.
+    expect(receivedArguments, containsAllInOrder(['-t', '300']));
     expect(receivedArguments.indexOf('-t'),
         greaterThan(receivedArguments.indexOf('-i')));
   });
@@ -147,7 +147,7 @@ void main() {
               'force_divisible_by=2'));
       expect(arguments, containsAllInOrder(['-ac', '1', '-ar', '16000']));
       expect(arguments, containsAllInOrder(['-b:a', '64k']));
-      expect(arguments, containsAllInOrder(['-i', '-t', '180']));
+      expect(arguments, containsAllInOrder(['-i', '-t', '300']));
     });
 
     test('a keyframe gap at the limit still decodes keyframes only', () async {
@@ -334,8 +334,8 @@ void main() {
             hasAudio: true,
             source: CaptionAudioSource(
                 codec: 'opus', bitsPerSecond: 96000, durationSeconds: 60)),
-        // Over the preview's copy budget: the first 3 minutes at 256 kbps
-        // are 5.8 MB, over 4 MiB.
+        // Over the preview's copy budget: the first 5 minutes at 256 kbps
+        // are 9.6 MB, over 8 MiB.
         (_) async => const CaptionAudioInspection(
             hasAudio: true,
             source: CaptionAudioSource(

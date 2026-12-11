@@ -3,32 +3,34 @@ import 'package:postdee_mobile/features/uploader/caption_media/caption_source_wi
 
 void main() {
   group('how long each part is shown', () {
-    test('up to 30 s a part while 3 minutes go round', () {
+    test('up to 30 s a part while 5 minutes go round', () {
       expect(captionPartWindowSeconds([90, 90]), [30, 30]);
-      expect(captionPartWindowSeconds(List.filled(6, 60)), List.filled(6, 30));
-    });
-
-    test('ten parts share 3 minutes, 18 s each', () {
       expect(
-          captionPartWindowSeconds(List.filled(10, 60)), List.filled(10, 18));
+          captionPartWindowSeconds(List.filled(10, 60)), List.filled(10, 30));
     });
 
-    test('thirty parts get 6 s each', () {
-      expect(captionPartWindowSeconds(List.filled(30, 60)), List.filled(30, 6));
+    test('twenty parts share 5 minutes, 15 s each', () {
+      expect(
+          captionPartWindowSeconds(List.filled(20, 60)), List.filled(20, 15));
+    });
+
+    test('thirty parts get 10 s each', () {
+      expect(
+          captionPartWindowSeconds(List.filled(30, 60)), List.filled(30, 10));
     });
 
     test('a short part is shown whole and its time goes to the others', () {
-      // 12 parts: 15 s each, but two 5 s parts leave 20 s for the rest.
+      // 12 parts: 25 s each, but two 5 s parts leave 29 s for the rest.
       final shares = captionPartWindowSeconds([5, 5, ...List.filled(10, 60)]);
       expect(shares.take(2), [5, 5]);
-      expect(shares.skip(2), List.filled(10, 17));
-      expect(shares.reduce((a, b) => a + b), 180);
+      expect(shares.skip(2), List.filled(10, 29));
+      expect(shares.reduce((a, b) => a + b), 300);
     });
 
-    test('never more than 3 minutes together', () {
-      final shares = captionPartWindowSeconds(List.filled(7, 100));
-      expect(shares.reduce((a, b) => a + b), lessThanOrEqualTo(180));
-      expect(shares.first, closeTo(180 / 7, 0.001));
+    test('never more than 5 minutes together', () {
+      final shares = captionPartWindowSeconds(List.filled(13, 100));
+      expect(shares.reduce((a, b) => a + b), lessThanOrEqualTo(300));
+      expect(shares.first, closeTo(300 / 13, 0.001));
     });
   });
 

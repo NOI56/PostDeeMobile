@@ -14,13 +14,15 @@ import 'caption_media_limits.dart';
 // copied. Anything else is encoded as before.
 
 /// The largest sound track the Standard sound file copies; above it the sound
-/// is encoded (16 kHz mono, 64 kbps). About 4 minutes at 256 kbps.
-const captionAudioCopyMaxBytes = 8 * 1024 * 1024;
+/// is encoded (16 kHz mono, 64 kbps). The first 5 minutes at up to 335 kbps,
+/// so a phone's usual 128-320 kbps sound is copied.
+const captionAudioCopyMaxBytes = 12 * 1024 * 1024;
 
 /// The largest sound track the Smart preview copies, smaller than
 /// [captionAudioCopyMaxBytes] so the preview with its pictures stays well
 /// inside the AI clip limit.
-const captionPreviewAudioCopyMaxBytes = 4 * 1024 * 1024;
+/// The first 5 minutes at up to 223 kbps.
+const captionPreviewAudioCopyMaxBytes = 8 * 1024 * 1024;
 
 /// The clip's first sound track, as the copy decision needs it.
 class CaptionAudioSource {

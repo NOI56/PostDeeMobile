@@ -5,6 +5,7 @@ import { createApp, createLinkMediaFromVideoStorage } from '../../app.js';
 import { readServerConfig } from '../../config/env.js';
 import { realClipCaptionClipMaxBytes } from '../storage/mediaDownload.js';
 import type { VideoStorage } from '../storage/videoStorage.js';
+import { captionModelTakesClipLinks, readCaptionTiersTakingClipLinks } from './captionClipLinks.js';
 import { generateLocalRealClipCaption } from './captionService.js';
 import {
   encodeEvidenceRequestBody,
@@ -22,10 +23,19 @@ const generated = (input: RealClipCaptionGenerateInput): GeneratedRealClipCaptio
 const link = (sizeBytes = 2_000_000): RealClipMediaLink => ({
   uri: `https://storage.test/${clipKey}?X-Amz-Signature=signed`, mimeType: 'audio/mp4', sizeBytes
 });
-const send = (app: ReturnType<typeof createApp>) => request(app)
+const send = (app: ReturnType<typeof createApp>, captionTier?: 'standard' | 'smart') => request(app)
   .post('/captions/generate-from-clip').set('x-postdee-user-id', userId)
   .set('x-postdee-subscription-plan', 'PRO')
-  .send({ audioS3Key: clipKey, selectedFrameKeys: [frameKey(1), frameKey(2)] });
+  .send({
+    audioS3Key: clipKey, selectedFrameKeys: [frameKey(1), frameKey(2)],
+    ...(captionTier ? { captionTier } : {}),
+    // Smart costs 2 credits, which the app confirms.
+    ...(captionTier === 'smart' ? { pricingModel: 'per_generation', expectedCredits: 2 } : {})
+  });
+const readTrace = (info: { mock: { calls: unknown[][] } }) => {
+  const trace = info.mock.calls.find(([label]) => label === 'AI caption trace');
+  return JSON.parse(String(trace?.[1])) as Record<string, unknown>;
+};
 
 describe('AI_CAPTION_MEDIA_INPUT', () => {
   it('defaults to inline and accepts url only as the other value', () => {
@@ -41,8 +51,9 @@ describe('AI_CAPTION_MEDIA_INPUT', () => {
     const fetchClipMedia = vi.fn(async (_key: string) => ({ data: new Uint8Array([1, 2, 3]), mimeType: 'image/jpeg' }));
     const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
     try {
+      // A Gemini 3 Standard model takes the link (see captionClipLinks.ts).
       const app = createApp({
-        config: readServerConfig({ AI_CAPTION_MEDIA_INPUT: 'url' }),
+        config: readServerConfig({ AI_CAPTION_MEDIA_INPUT: 'url', GEMINI_CAPTION_MODEL: 'gemini-3.1-flash-lite' }),
         realClipCaptionProvider: { generate }, fetchClipMedia, linkClipMedia
       });
       const response = await send(app).expect(200);
@@ -65,6 +76,53 @@ describe('AI_CAPTION_MEDIA_INPUT', () => {
     }
   });
 
+  // Live probe 2026-12-12: gemini-2.5-flash-lite reads a linked clip but took
+  // 9.8 s where the same clip inline took 3.0 s, and on Staging the slower
+  // evidence stage started the pricier hedge backup almost every time.
+  it('with url, still downloads the clip for Standard on its default 2.5 model', async () => {
+    const generate = vi.fn(async (input: RealClipCaptionGenerateInput) => generated(input));
+    const linkClipMedia = vi.fn(async () => link());
+    const fetchClipMedia = vi.fn(async (key: string) => ({
+      data: new Uint8Array([1]), mimeType: key.endsWith('.jpg') ? 'image/jpeg' : 'audio/mp4'
+    }));
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    try {
+      const app = createApp({
+        config: readServerConfig({ AI_CAPTION_MEDIA_INPUT: 'url', AI_CAPTION_SMART_ENABLED: 'true' }),
+        realClipCaptionProvider: { generate }, fetchClipMedia, linkClipMedia
+      });
+      await send(app, 'standard').expect(200);
+
+      expect(linkClipMedia).not.toHaveBeenCalled();
+      expect(fetchClipMedia.mock.calls.map(([key]) => key)).toEqual([clipKey, frameKey(1), frameKey(2)]);
+      expect('data' in generate.mock.calls[0]![0].audio).toBe(true);
+      expect(readTrace(info)).toMatchObject({ tier: 'standard', mediaInput: 'inline' });
+    } finally {
+      info.mockRestore();
+    }
+  });
+
+  it('with url, sends the clip as a link for Smart on its default 3.5 model', async () => {
+    const generate = vi.fn(async (input: RealClipCaptionGenerateInput) => generated(input));
+    const linkClipMedia = vi.fn(async () => link());
+    const fetchClipMedia = vi.fn(async (_key: string) => ({ data: new Uint8Array([1, 2, 3]), mimeType: 'image/jpeg' }));
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    try {
+      const app = createApp({
+        config: readServerConfig({ AI_CAPTION_MEDIA_INPUT: 'url', AI_CAPTION_SMART_ENABLED: 'true' }),
+        realClipCaptionProvider: { generate }, fetchClipMedia, linkClipMedia
+      });
+      await send(app, 'smart').expect(200);
+
+      expect(linkClipMedia).toHaveBeenCalledOnce();
+      expect(fetchClipMedia.mock.calls.map(([key]) => key)).toEqual([frameKey(1), frameKey(2)]);
+      expect(generate.mock.calls[0]![0].audio).toEqual(link());
+      expect(readTrace(info)).toMatchObject({ tier: 'smart', mediaInput: 'url' });
+    } finally {
+      info.mockRestore();
+    }
+  });
+
   it('with the default, downloads the clip as before', async () => {
     const generate = vi.fn(async (input: RealClipCaptionGenerateInput) => generated(input));
     const linkClipMedia = vi.fn(async () => link());
@@ -77,6 +135,26 @@ describe('AI_CAPTION_MEDIA_INPUT', () => {
     expect(linkClipMedia).not.toHaveBeenCalled();
     expect(fetchClipMedia.mock.calls.map(([key]) => key)).toEqual([clipKey, frameKey(1), frameKey(2)]);
     expect('data' in generate.mock.calls[0]![0].audio).toBe(true);
+  });
+
+  it('sends links only to models outside the Gemini 1 and 2 families', () => {
+    for (const model of ['gemini-2.5-flash-lite', 'models/gemini-2.5-flash-lite-preview-09-2025', 'gemini-2.5-flash',
+      'gemini-2.0-flash', 'Gemini-1.5-pro']) {
+      expect(captionModelTakesClipLinks(model), model).toBe(false);
+    }
+    for (const model of ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite', 'models/gemini-3-flash-preview',
+      'gemini-4-hydrogen', 'gemini-20-flash', 'custom-model']) {
+      expect(captionModelTakesClipLinks(model), model).toBe(true);
+    }
+  });
+
+  it('names the tiers whose primary model takes links', () => {
+    expect(readCaptionTiersTakingClipLinks({ geminiCaptionModel: 'gemini-2.5-flash-lite', geminiCaptionSmartModel: 'gemini-3.5-flash-lite' }))
+      .toEqual(['smart']);
+    expect(readCaptionTiersTakingClipLinks({ geminiCaptionModel: 'gemini-3.1-flash-lite', geminiCaptionSmartModel: 'gemini-3.5-flash-lite' }))
+      .toEqual(['standard', 'smart']);
+    expect(readCaptionTiersTakingClipLinks({ geminiCaptionModel: 'gemini-2.5-flash-lite', geminiCaptionSmartModel: 'none' }))
+      .toEqual([]);
   });
 
   it('puts a linked clip in the evidence request as fileData, frames still inline', () => {

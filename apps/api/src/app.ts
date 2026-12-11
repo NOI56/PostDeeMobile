@@ -158,6 +158,7 @@ import { createRealClipCaptionUsageStoreFromConfig } from './modules/captions/ca
 import type { RealClipCaptionUsageStore } from './modules/captions/captionUsageStore.js';
 import { registerCaptionRoutes } from './modules/captions/captionRoutes.js';
 import { readCaptionSlots, readContainerMemoryLimit } from './modules/captions/captionCapacity.js';
+import { readCaptionTiersTakingClipLinks } from './modules/captions/captionClipLinks.js';
 import {
   type RealClipCaptionProvider,
   type RealClipMediaLink,
@@ -1261,8 +1262,12 @@ export const createApp = (options: AppOptions = {}) => {
       billingAddonsEnabled: config.billingAddonsEnabled,
       now: options.now,
       maxConcurrentMediaRequests: options.maxConcurrentAiMediaRequests ?? aiCaptionCapacity.slots,
-      // Off (inline) unless AI_CAPTION_MEDIA_INPUT=url.
-      ...(config.aiCaptionMediaInput === 'url' ? { linkClipMedia } : {}),
+      // Off (inline) unless AI_CAPTION_MEDIA_INPUT=url, and then only for
+      // tiers whose primary model reads links quickly (Smart on Gemini 3;
+      // Standard on 2.5 keeps downloading the clip).
+      ...(config.aiCaptionMediaInput === 'url'
+        ? { linkClipMedia, linkClipTiers: readCaptionTiersTakingClipLinks(config) }
+        : {}),
       mediaSlotWaitMs: options.aiMediaSlotWaitMs,
       captionGenerationTimeoutMs: options.captionGenerationTimeoutMs ?? config.captionGenerationTimeoutMs,
       smartCaptionGenerationTimeoutMs: options.smartCaptionGenerationTimeoutMs ?? config.captionSmartGenerationTimeoutMs,

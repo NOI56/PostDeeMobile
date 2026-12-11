@@ -14,6 +14,10 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Standard downloads its clip in url mode (2026-12-12, local candidate)
+
+- With `AI_CAPTION_MEDIA_INPUT=url`, the caption route sends the clip as a signed link only for tiers whose primary model is outside the Gemini 1 and 2 families (`captionClipLinks.ts`). Smart on `gemini-3.5-flash-lite` keeps the link; Standard on `gemini-2.5-flash-lite` downloads the clip as in inline mode, because a live probe showed 2.5 reads a linked clip about three times slower (9.8 s against 3.0 s inline), which on Staging started the backup model at the 8 s hedge almost every time.
+
 ## Send files made while the caption is written, and smaller uploads (2026-12-12, local candidate)
 
 - Owner question 2026-12-12: posting felt slow because every cut and render waited for Post. New part `uploader_early_render.dart` (`_EarlyPublishRender`, kept beside the state through an `Expando` so `uploader_screen.dart` gains only hook lines) makes a single Android post's files once the seller is past the clip step, for a trimmed part or a whole clip that needs an encode or a channel's own copy. Nothing is uploaded ahead.

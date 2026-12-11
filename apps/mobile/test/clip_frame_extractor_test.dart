@@ -109,6 +109,30 @@ void main() {
       }
     });
 
+    test('a clip over 3 minutes takes its frames from the first 3', () async {
+      final runs = <List<String>>[];
+      final source = await Directory.systemTemp.createTemp('frame-cap-src-');
+      addTearDown(() => source.delete(recursive: true));
+      final clip = File('${source.path}/clip.mp4')..writeAsBytesSync([1]);
+      final frames = await FfmpegClipFrameExtractor(
+        nativeFfmpegAvailable: true,
+        probeDuration: (_) async => 600,
+        runFfmpeg: (arguments) async {
+          runs.add(arguments);
+          File(arguments.last).writeAsBytesSync([1]);
+          return true;
+        },
+      )(clip);
+      addTearDown(() => frames.first.parent.delete(recursive: true));
+      expect(frames, hasLength(10));
+      final seconds = [
+        for (final arguments in runs)
+          double.parse(arguments[arguments.indexOf('-ss') + 1]),
+      ];
+      expect(seconds.reduce((a, b) => a > b ? a : b), lessThan(180));
+      expect(seconds.reduce((a, b) => a > b ? a : b), greaterThan(150));
+    });
+
     test('a 1080p clip keeps the usual lanes and threads', () async {
       final runs = <List<String>>[];
       final (frames, mostRunning, _) = await extract(

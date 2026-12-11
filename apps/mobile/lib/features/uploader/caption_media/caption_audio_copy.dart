@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:ffmpeg_kit_flutter_new_video/ffprobe_kit.dart';
 
+import 'caption_media_limits.dart';
+
 // The clip's own sound, copied as it is, for AI captions (2026-12-12).
 //
 // Test Lab measured FFmpeg's AAC encoder taking 6 s on a Galaxy A10 and 14 s
@@ -50,7 +52,8 @@ typedef CaptionAudioInspector = Future<CaptionAudioInspection?> Function(
     File source);
 
 /// Whether [source]'s sound can be sent as it is: AAC, mono or stereo, with
-/// a known bitrate and length that keep it within [maxBytes].
+/// a known bitrate and length that keep it within [maxBytes]. Only the first
+/// [aiCaptionMaxSourceSeconds] count, as only they are sent.
 bool captionAudioCanCopy(CaptionAudioSource? source,
     {int maxBytes = captionAudioCopyMaxBytes}) {
   if (source == null || source.codec?.toLowerCase() != 'aac') return false;
@@ -62,7 +65,7 @@ bool captionAudioCanCopy(CaptionAudioSource? source,
     return false;
   }
   if (duration <= 0) return false;
-  return rate * duration / 8 <= maxBytes;
+  return rate * aiCaptionSourceSeconds(duration)! / 8 <= maxBytes;
 }
 
 int? _wholeNumber(Object? value) => switch (value) {

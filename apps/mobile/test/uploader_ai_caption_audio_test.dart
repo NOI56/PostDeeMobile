@@ -89,6 +89,7 @@ void main() {
     Future<CaptionVisualProxyArtifact> Function(File)? extractCaptionVisualProxy,
     // Above the 15,000,000-byte Gemini inline budget by default.
     int videoSizeBytes = 20000000,
+    double? videoDurationSeconds,
   }) async {
     final uploads = <CreateUploadRequest>[];
     final requests = <GenerateRealClipCaptionRequest>[];
@@ -102,6 +103,7 @@ void main() {
         theme: AppTheme.light,
         home: Scaffold(
             body: UploaderScreen(
+          initialVideoDurationSeconds: videoDurationSeconds,
           loadCaptionQuota: () async => const CaptionQuotaResult(
               plan: 'STARTER',
               quota: RealClipCaptionQuota(
@@ -172,6 +174,24 @@ void main() {
     expect(extractions, 0);
     expect(result.uploads.single.purpose, 'ai-caption-video');
     expect(result.requests.single.videoS3Key, 'uploads/owner-a/video/clip.mp4');
+  });
+
+  testWidgets('a small clip over 3 minutes sends its first 3 minutes instead',
+      (tester) async {
+    var extractions = 0;
+    final result = await generateWith(
+      tester,
+      videoSizeBytes: aiCaptionWholeClipMaxBytes,
+      videoDurationSeconds: 181,
+      extractCaptionAudio: (_) async {
+        extractions += 1;
+        return _audioFixture();
+      },
+    );
+
+    // The sound file stops at 3 minutes; the whole clip would not.
+    expect(extractions, 1);
+    expect(result.uploads.single.purpose, 'ai-edit-audio');
   });
 
   testWidgets('a clip that leaves no room for frames sends its audio instead',

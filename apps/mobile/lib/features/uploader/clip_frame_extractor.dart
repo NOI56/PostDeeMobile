@@ -6,6 +6,7 @@ import 'package:ffmpeg_kit_flutter_new_video/ffprobe_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
 
 import '../../core/media/video_duration_probe.dart';
+import 'caption_media/caption_media_limits.dart';
 
 /// Extracts still frames from a local clip for AI captions on every paid plan,
 /// so Gemini also "looks at" the clip. Injectable so the uploader can be tested
@@ -173,7 +174,9 @@ class FfmpegClipFrameExtractor {
     try {
       final probe = await probeSource(videoFile);
       final largeClip = captionFramesNeedLargeClipCare(probe.width, probe.height);
-      final timestamps = captionFrameTimestamps(probe.duration, maxFrames);
+      // Only the part of the clip AI captions look at.
+      final timestamps = captionFrameTimestamps(
+          aiCaptionSourceSeconds(probe.duration), maxFrames);
       // Filled by index, so the frames keep the clip's order however the
       // lanes finish.
       final extracted = List<File?>.filled(timestamps.length, null);

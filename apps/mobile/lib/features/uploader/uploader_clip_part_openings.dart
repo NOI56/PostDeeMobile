@@ -43,7 +43,12 @@ extension _UploaderClipPartOpenings on _UploaderScreenState {
         _localFilePathController.text.trim() != c.source.videoPath) {
       return null;
     }
-    final items = _composerNumberedItems(c);
+    // The AI sees only the clip's first 3 minutes, so a part that starts
+    // later keeps its number without a line.
+    final items = [
+      for (final item in _composerNumberedItems(c))
+        if (item.sourceStartSeconds < aiCaptionMaxSourceSeconds) item,
+    ];
     if (items.length < 2 || items.length > _maxCaptionParts) return null;
     final parts = <RealClipCaptionPart>[];
     final draftIds = <String, String>{};

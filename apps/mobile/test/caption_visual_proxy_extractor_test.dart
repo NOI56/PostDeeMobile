@@ -69,7 +69,10 @@ void main() {
     expect(receivedArguments, containsAllInOrder(['-ac', '1', '-ar', '16000']));
     expect(receivedArguments, containsAllInOrder(['-b:a', '64k']));
     expect(receivedArguments, isNot(contains('-an')));
-    expect(receivedArguments, isNot(contains('-t')));
+    // The AI looks at the first 3 minutes at most.
+    expect(receivedArguments, containsAllInOrder(['-t', '180']));
+    expect(receivedArguments.indexOf('-t'),
+        greaterThan(receivedArguments.indexOf('-i')));
   });
 
   test('rejects an empty visual proxy', () async {
@@ -143,7 +146,7 @@ void main() {
               'force_divisible_by=2'));
       expect(arguments, containsAllInOrder(['-ac', '1', '-ar', '16000']));
       expect(arguments, containsAllInOrder(['-b:a', '64k']));
-      expect(arguments, isNot(contains('-t')));
+      expect(arguments, containsAllInOrder(['-i', '-t', '180']));
     });
 
     test('a keyframe gap at the limit still decodes keyframes only', () async {
@@ -263,11 +266,12 @@ void main() {
             hasAudio: true,
             source: CaptionAudioSource(
                 codec: 'opus', bitsPerSecond: 96000, durationSeconds: 60)),
-        // Over the preview's copy budget: 4 MiB is about 4:20 at 128 kbps.
+        // Over the preview's copy budget: the first 3 minutes at 256 kbps
+        // are 5.8 MB, over 4 MiB.
         (_) async => const CaptionAudioInspection(
             hasAudio: true,
             source: CaptionAudioSource(
-                codec: 'aac', bitsPerSecond: 128000, durationSeconds: 300)),
+                codec: 'aac', bitsPerSecond: 256000, durationSeconds: 300)),
         (_) async => const CaptionAudioInspection(hasAudio: false),
         (_) async => null,
         (_) async => throw StateError('probe'),
@@ -292,22 +296,49 @@ void main() {
     });
   });
 
-  group('keyframe probe arguments', () {
-    test('write the listing to a file before the input when asked', () {
-      final arguments = captionKeyframeProbeArguments('/clip.mp4',
-          outputPath: '/tmp/keyframes.json');
-      expect(arguments,
-          containsAllInOrder(['-o', '/tmp/keyframes.json', '-i', '/clip.mp4']));
-      expect(arguments.last, '/clip.mp4');
-      expect(arguments, containsAllInOrder(['-of', 'json=c=1']));
-      expect(arguments,
-          contains('packet=pts_time,flags:format=duration'));
-    });
-
-    test('print the listing without an output file', () {
+  group('keyframe probe', () {
+    test('prints a short CSV listing and never writes a file', () {
       final arguments = captionKeyframeProbeArguments('/clip.mp4');
+      expect(arguments, containsAllInOrder(['-of', 'csv=p=0']));
+      expect(arguments, contains('packet=pts_time,flags:format=duration'));
+      expect(arguments, containsAllInOrder(['-read_intervals', '%+20']));
+      // FFmpegKit's FFprobe keeps an output file for later reads.
       expect(arguments, isNot(contains('-o')));
       expect(arguments.last, '/clip.mp4');
+    });
+
+    test('reads the largest keyframe gap and the duration', () {
+      final keyframes = parseCaptionKeyframeListing([
+        '0.000000,K__',
+        '0.033333,___',
+        '1.000000,K__',
+        '1.033333,___',
+        '2.500000,K__',
+        '2.966667,___',
+        '60.000000',
+      ].join('\n'));
+      expect(keyframes!.largestGapSeconds, closeTo(1.5, 1e-9));
+      expect(keyframes.durationSeconds, 60);
+    });
+
+    test('counts the stretch after the last keyframe, skips unknown times',
+        () {
+      final keyframes = parseCaptionKeyframeListing([
+        'N/A,K__',
+        '0.000000,K__',
+        '0.500000,__',
+        '3.000000,___',
+        '',
+      ].join('\r\n'));
+      expect(keyframes!.largestGapSeconds, 3);
+      expect(keyframes.durationSeconds, isNull);
+    });
+
+    test('is null without a keyframe or with unreadable output', () {
+      expect(parseCaptionKeyframeListing('0.000000,___\n1.000000,___'),
+          isNull);
+      expect(parseCaptionKeyframeListing(''), isNull);
+      expect(parseCaptionKeyframeListing('nonsense'), isNull);
     });
   });
 

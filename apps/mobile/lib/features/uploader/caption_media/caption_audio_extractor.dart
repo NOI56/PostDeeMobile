@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/media/video_duration_probe.dart';
 import 'caption_audio_copy.dart';
+import 'caption_media_limits.dart';
 
 typedef CaptionAudioFfmpegRunner = Future<bool> Function(List<String> arguments);
 typedef CaptionAudioStreamProbe = Future<bool?> Function(File source);
@@ -189,6 +190,8 @@ class CaptionAudioExtractor {
         'aac',
         '-b:a',
         '64k',
+        '-t',
+        '$aiCaptionMaxSourceSeconds',
         output.path,
       ]);
 
@@ -353,6 +356,8 @@ class CaptionAudioExtractor {
         '0:a:0',
         '-c:a',
         'copy',
+        '-t',
+        '$aiCaptionMaxSourceSeconds',
         output.path,
       ]);
       if (copied &&

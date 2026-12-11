@@ -5348,7 +5348,33 @@ AI caption trace {"tier":"smart","mode":"AUDIO_WITH_FRAMES","channels":1,"status
   `AI_CAPTION_MAX_CONCURRENT` is too low for the traffic.
 - **`requests`:** every Gemini call, with its `stage` (`evidence`, `write`,
   `audit`) and a short `result` (`ok`, `http_429`, `stage_timeout`, `aborted`,
-  `network_error`, `bad_response`, `empty`).
+  `network_error`, `bad_response`, `empty`). Since 2026-12-12 a call whose
+  response body was read also has `tokens`, the counts Gemini reported:
+  `input` (everything sent, media and cached tokens included), `output`,
+  `thinking` (billed at the output price), `cached`, `inputByModality`
+  (`text`, `image`, `video`, `audio`, `document`, only those present) and
+  `cachedByModality` when something was cached. It is absent after an HTTP
+  error, a timeout or a cut-off call.
+- **`tokenUsage` (2026-12-12):** one cost summary per caption, present when at
+  least one Gemini call was made: `meteredRequests` (calls that reported
+  counts), `unmeteredRequests` (calls that were sent but reported none, for
+  example the losing model's call cut off when the other model won, or a
+  stage timeout; Google may still bill them, so the cost is then a floor; an
+  HTTP error is not counted), the totals `inputTokens`, `inputByModality`,
+  `cachedTokens`, `outputTokens` and `thinkingTokens`, `audioSeconds` (the
+  evidence stage's audio tokens at 32 per second, absent without audio),
+  `clipSeconds` (end of the last part, only on a request with `parts`),
+  `estimatedUsd` (rounded to 0.000001), `byModel` (per model: metered and
+  unmetered calls, input, output and thinking tokens, `estimatedUsd` when the
+  model has a price) and `unpricedModels` when a model without a price used
+  tokens. The prices are Google's paid-tier Standard prices for
+  `gemini-2.5-flash-lite`, `gemini-3.1-flash-lite` and
+  `gemini-3.5-flash-lite`, read on 2026-12-12 and kept in
+  `apps/api/src/modules/captions/captionTokenUsage.ts`; check Google's pricing
+  page before trusting a figure from a later date. It counts every model that
+  ran, the backup included, and a caption that fell back to the template or
+  timed out still shows what its calls used. It is an estimate for the owner,
+  not an invoice, and nothing a seller sees changes.
 - **`models`:** each model's final result (`ok`, `insufficient_evidence`,
   `grounding_failed`, `invalid_output`, `http_<status>`, `stage_timeout`,
   `aborted`). `backup` holds the backup start `reason` and `atMs`.

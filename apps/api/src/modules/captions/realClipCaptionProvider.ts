@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { CaptionProviderError } from './captionGeneratorFactory.js';
 import { captionLanguageAliases, captionLanguageCatalog, type CaptionLanguageCode } from './captionLanguages.generated.js';
 import { maxRealClipPartOpeningCharacters, readRealClipPlatformCaptions } from './captionService.js';
+import { readGeminiTokenUsage, type CaptionRequestTokens } from './captionTokenUsage.js';
 import { topUpChannelHashtags } from './realClipCaptionHashtags.js';
 import {
   captionLanguageScripts, countCaptionLetters, findJoinedSourceSpelling, onScreenTextCarriesLanguage
@@ -62,7 +63,10 @@ export type RealClipCaptionGenerateInput = {
  * `stage_timeout`, `aborted` or `insufficient_evidence`, never error text.
  */
 export type RealClipCaptionTraceEvent =
-  | { type: 'request'; model: string; stage: 'evidence' | 'write' | 'audit'; atMs: number; ms: number; result: string }
+  // `tokens` holds the counts the response reported, whatever its result;
+  // absent when no response body was read (HTTP error, cut off, timed out).
+  | { type: 'request'; model: string; stage: 'evidence' | 'write' | 'audit'; atMs: number; ms: number; result: string;
+      tokens?: CaptionRequestTokens }
   | { type: 'backup'; reason: 'hedge' | 'error'; atMs: number }
   | { type: 'model'; model: string; role: 'primary' | 'backup'; atMs: number; ms: number; result: string }
   // Language codes only: what the evidence stage heard and read, which rule
@@ -1331,9 +1335,9 @@ export const createGeminiRealClipCaptionProvider = ({
         const stageTimer = setTimeout(() => stage.abort(new CaptionStageTimeoutError()), stageLimitMs);
         const stageSignal = AbortSignal.any([signal, stage.signal]);
         const requestStartedAt = tracer.at();
-        const report = (result: string) => tracer.emit({
+        const report = (result: string, tokens?: CaptionRequestTokens) => tracer.emit({
           type: 'request', model: candidateModel, stage: stageName,
-          atMs: requestStartedAt, ms: tracer.at() - requestStartedAt, result
+          atMs: requestStartedAt, ms: tracer.at() - requestStartedAt, result, ...(tokens ? { tokens } : {})
         });
         const interruptedResult = (fallback: string) =>
           signal.aborted ? 'aborted' : stage.signal.aborted ? 'stage_timeout' : fallback;
@@ -1380,7 +1384,7 @@ export const createGeminiRealClipCaptionProvider = ({
             throw stage.signal.aborted ? stage.signal.reason : error;
           }
           const rawText = readGeminiText(payload);
-          report(rawText ? 'ok' : 'empty');
+          report(rawText ? 'ok' : 'empty', readGeminiTokenUsage(payload));
           if (!rawText) throw new CaptionProviderError('Gemini real-clip caption returned no content');
           return rawText;
         } finally {

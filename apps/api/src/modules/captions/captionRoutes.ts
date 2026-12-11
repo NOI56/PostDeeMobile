@@ -902,8 +902,10 @@ export const registerCaptionRoutes = (
     });
     const cancelEntry = clientRequestId
       ? captionCancels.register(authUser.id, clientRequestId, deadline.cancelBySeller) : undefined;
+    const clipParts = validation.request.parts;
     const trace = createCaptionRequestTrace({ tier: captionTier, mode, channels: validation.request.platforms?.length ?? 1,
-      deadlineMs: generationTimeoutMs, ...(clientTimeoutMs === undefined ? {} : { clientTimeoutMs: Math.floor(clientTimeoutMs) }) });
+      deadlineMs: generationTimeoutMs, ...(clientTimeoutMs === undefined ? {} : { clientTimeoutMs: Math.floor(clientTimeoutMs) }),
+      ...(clipParts ? { clipSeconds: Math.max(...clipParts.map((part) => part.endSeconds)) } : {}) });
     response.once('close', () => trace.log(response.statusCode, response.writableFinished));
     // A full queue is waited out only while the AI work could still finish
     // afterwards. An app that sent its time may use all of it for the queue;

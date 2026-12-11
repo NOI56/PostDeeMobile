@@ -8799,10 +8799,19 @@ class _UploaderScreenState extends State<UploaderScreen>
                               ],
                               const SizedBox(height: 16),
                             ],
+                            // The list keeps unkeyed rows by position: a notice above
+                            // coming or going (the first letter typed into an empty
+                            // channel caption removes its red notice) would rebuild
+                            // the caption boxes and drop their keyboard (owner report
+                            // 2026-12-11). A key keeps them the same boxes.
                             if (_currentStep == 1 && _clipCaptionComposer != null)
-                              _buildComposerCaption(context),
+                              KeyedSubtree(
+                                  key: const ValueKey('uploader-composer-caption-row'),
+                                  child: _buildComposerCaption(context)),
                             if (_currentStep == 1 && _clipCaptionComposer == null) ...[
-                              _buildCaptionCard(context),
+                              KeyedSubtree(
+                                  key: const ValueKey('uploader-caption-card-row'),
+                                  child: _buildCaptionCard(context)),
                               _buildDurationNotes(),
                             ],
                             // First on the first step, single post or set, so

@@ -120,27 +120,44 @@ class PreferencesProfilePhotoStorage implements ProfilePhotoStorage {
 /// on "แก้ไขโปรไฟล์", shown by the Account and Home avatars and by the cover
 /// picker's profile preview, which change at once when it changes. Kept
 /// only on this device, per account.
+///
+/// The app's [instance] reads and writes nothing until the app turns it on
+/// at startup ([enable]), like the post thumbnail store: widget tests leave
+/// it off, so a screen or an account deletion never waits on real files.
 class ProfilePhotoStore extends ChangeNotifier {
   ProfilePhotoStore({
     ProfilePhotoStorage? storage,
     PostDeeAuthSessionStore? sessions,
+    bool enabled = true,
   })  : _storage = storage ??
             (kIsWeb
                 ? const PreferencesProfilePhotoStorage()
                 : FileProfilePhotoStorage()),
-        _sessions = sessions ?? PostDeeAuthSessionStore.instance {
+        _sessions = sessions ?? PostDeeAuthSessionStore.instance,
+        _enabled = enabled {
     // Another account signing in shows that account's picture.
     _sessions.addListener(notifyListeners);
   }
 
-  static final ProfilePhotoStore instance = ProfilePhotoStore();
+  static final ProfilePhotoStore instance = ProfilePhotoStore(enabled: false);
 
   final ProfilePhotoStorage _storage;
   final PostDeeAuthSessionStore _sessions;
+  bool _enabled;
+
+  bool get isEnabled => _enabled;
+
+  /// Turns the store on; the app does this once at startup.
+  void enable() {
+    if (_enabled) return;
+    _enabled = true;
+    notifyListeners();
+  }
   final _photos = <String, Uint8List?>{};
   final _loading = <String, Future<void>>{};
 
   String? get _owner {
+    if (!_enabled) return null;
     final session = _sessions.session;
     return session.isSignedIn ? session.stableUserId : null;
   }
@@ -174,7 +191,9 @@ class ProfilePhotoStore extends ChangeNotifier {
   /// picture. Throws when it cannot be kept; the old picture stays then.
   Future<void> save(Uint8List bytes) async {
     final owner = _owner;
-    if (owner == null) throw StateError('No account is signed in.');
+    if (owner == null) {
+      throw StateError('No account is signed in, or the store is off.');
+    }
     if (bytes.isEmpty || bytes.length > profilePhotoMaxBytes) {
       throw const FormatException('The picture is too large.');
     }
@@ -194,10 +213,11 @@ class ProfilePhotoStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Removes [owner]'s picture after the account was deleted.
+  /// Removes [owner]'s picture after the account was deleted. A store that
+  /// was never turned on kept nothing, so it has nothing to do.
   Future<void> clearForDeletedAccount(String owner) async {
     final id = owner.trim();
-    if (id.isEmpty) return;
+    if (!_enabled || id.isEmpty) return;
     await _storage.delete(id);
     _photos.remove(id);
     _loading.remove(id)?.ignore();

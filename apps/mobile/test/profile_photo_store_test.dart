@@ -133,6 +133,32 @@ void main() {
     expect(store.photo, png);
   });
 
+  test('a store that is off touches no storage until the app turns it on',
+      () async {
+    // The app's shared store starts off, so widget tests (and an account
+    // deletion in them) never wait on real files.
+    expect(ProfilePhotoStore.instance.isEnabled, isFalse);
+    final storage = _MemoryStorage()..pictures['a'] = png;
+    final store = ProfilePhotoStore(
+      storage: storage,
+      sessions: PostDeeAuthSessionStore(initialSession: _account('a')),
+      enabled: false,
+    );
+    expect(store.photo, isNull);
+    expect(await store.load(), isNull);
+    await expectLater(store.save(other), throwsStateError);
+    await store.remove();
+    await store.clearForDeletedAccount('a');
+    expect(storage.reads, 0);
+    expect(storage.pictures['a'], png);
+
+    var heard = 0;
+    store.addListener(() => heard++);
+    store.enable();
+    expect(heard, 1);
+    expect(await store.load(), png);
+  });
+
   group('FileProfilePhotoStorage', () {
     late Directory root;
     setUp(() => root = Directory.systemTemp.createTempSync('profile-photo-'));

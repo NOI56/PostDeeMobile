@@ -24,6 +24,8 @@ class PreviewEnglishPlatform extends VideoPlayerPlatform {
   Completer<void>? volumeGate;
   Completer<void>? seekGate;
   Duration duration = const Duration(seconds: 30);
+  // The stored size the player reports, as Android's player does.
+  Size size = const Size(1080, 1920);
   final sources = <DataSource>[];
   final events = <int, StreamController<VideoEvent>>{};
   final disposeCounts = <int, int>{};
@@ -50,7 +52,7 @@ class PreviewEnglishPlatform extends VideoPlayerPlatform {
         events[playerId]!.add(VideoEvent(
             eventType: VideoEventType.initialized,
             duration: duration,
-            size: const Size(1080, 1920)));
+            size: size));
       }
     });
     return playerId;

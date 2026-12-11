@@ -9,6 +9,7 @@ import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/uploader/cover_editor_screen.dart';
+import 'package:postdee_mobile/features/uploader/cover_frame_stills.dart';
 import 'package:postdee_mobile/features/uploader/cover_image_processor.dart';
 // Uses the same native seam as the accepted preview test fake.
 // ignore: depend_on_referenced_packages
@@ -64,12 +65,17 @@ class CoverEnglishFixture {
   Future<CoverEditorResult> Function(CoverImageRequest)? processor;
   CoverEnglishResult? lastResult;
   bool bareMaterialApp = false;
+  double? pictureAspectRatio;
+  // No FFmpeg in widget tests: the strip's stills come from here.
+  CoverFrameStillReader readFrameStill = (_, __) async => null;
 
   CoverEditorScreen screen() => CoverEditorScreen(
       videoFile: video,
       videoName: videoName,
       platforms: platforms,
       initialResult: initialResult,
+      pictureAspectRatio: pictureAspectRatio,
+      readFrameStill: (file, timeMs) => readFrameStill(file, timeMs),
       probeDuration: (_) async {
         probeReads++;
         return probeGate == null ? probeSeconds : await probeGate!;

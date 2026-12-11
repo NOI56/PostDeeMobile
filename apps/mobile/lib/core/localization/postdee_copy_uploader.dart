@@ -3412,6 +3412,11 @@ const _reviewAndPreviewCopy = <String, (String, String)>{
     'Kéo thanh trượt để xem khung hình rồi dùng làm bìa.',
     'Igalaw ang slider para makita ang frame, saka gamitin bilang cover.'
   ),
+  'TikTok and Instagram profiles trim a little off the top and bottom of the cover.': (
+    'Trang cá nhân TikTok và Instagram sẽ cắt bớt một chút phía trên và dưới ảnh bìa.',
+    'Bahagyang pinuputol ng profile sa TikTok at Instagram ang itaas at ibaba ng cover.'
+  ),
+  'Cover on your profile': ('Ảnh bìa trên trang cá nhân', 'Cover sa iyong profile'),
   // 'Center', 'Regular' and 'Bold' stay: other screens use them.
   'Center': ('Căn giữa', 'Igitna'),
   'Regular': ('Thường', 'Normal'),

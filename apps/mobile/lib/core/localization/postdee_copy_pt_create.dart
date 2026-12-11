@@ -674,6 +674,10 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Deslize para escolher um quadro do seu vídeo',
   'Move the slider to preview a frame, then use it as your cover.':
       'Mova o controle deslizante para ver um quadro e depois use-o como capa.',
+  'TikTok and Instagram profiles trim a little off the top and bottom of the cover.':
+      'Os perfis do TikTok e do Instagram cortam um pouco a parte de cima e de baixo da capa.',
+  'Cover on your profile':
+      'Capa no seu perfil',
   'Regular':
       'Normal',
   'Bold':

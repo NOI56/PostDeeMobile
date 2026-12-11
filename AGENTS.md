@@ -50,6 +50,7 @@ The owner removed these from the product. Code, tests, the history files under `
 | Cover text and styling (text on the cover, font, weight, size, text/background colours, position) | Removed 2026-11-14 | The cover is one chosen video frame ("เลือกหน้าปก"), because most destinations cannot take a custom cover image (Instagram can, Facebook best effort, TikTok takes only a frame time, YouTube nothing). `CoverDesign` keeps its legacy text and style fields only so drafts saved by earlier builds still load; nothing draws them. |
 | Caption templates (saved reusable caption text) | Removed from customers 2026-11-15 | Nobody could create one after the Account shortcut was removed on 2026-10-08, so Create post no longer shows the "เทมเพลตแคปชั่น" panel and no plan lists templates as a benefit. `GET/POST/DELETE /templates`, the `Template` table and account-deletion cleanup stay so older installed builds keep working and stored rows are still deleted with the account. `apps/mobile/lib/features/templates/templates_screen.dart` and the API client methods remain as unreachable compatibility code; the privacy policy still lists templates because stored rows exist until account deletion. |
 | Automatic watermark (PostDee logo burned into the posted video) | Retired 2026-12-02 (owner): no plan includes it, nothing applies it | The renderer was deleted on 2026-12-02 after the render-speed work on the send pipeline landed: `watermark_video_processor.dart`, `_applyAutoWatermark`, `shouldApplyPostDeeWatermark`, the "applying watermark" publish stage and its copy are gone, and a trimmed send always cuts the seller's clip. `PublishDraft.watermarkEnabled` is still read and written (new drafts write `false`; a draft saved by an earlier build with the flag on keeps it when saved and sent, so its upload receipt still matches) so drafts saved by earlier builds load, and it stays in `publishMediaContentFingerprint` so their upload receipts still match; nothing applies it. The composer no longer reads the old growth-tool `auto_watermark` setting; `growth_tool_settings_store.dart` itself stays. The native Media3 logo overlay (`MediaRenderOverlay`, `MediaRenderer.kt`) is unused by the app but kept. The privacy policy still lists watermark settings among stored draft data because old drafts hold that flag. |
+| Scissors on each split part in "คลิปที่แบ่งไว้" (the clip step of a split set) | Removed 2026-12-11, the day they landed (owner: a part is already adjusted while the clip is split, through "ปรับ" on the split screen) | Nothing; PR #634 was reverted. Only Staging test build 12324 had them. "ปรับ" on the split screen and the preview's scissors stay. |
 
 The manual clip editor (`apps/mobile/lib/features/uploader/clip_editor_screen.dart`, added 2026-11-29) is a current feature, not the retired AI editor: it has no AI, subtitles, music or credits.
 
@@ -252,12 +253,7 @@ Current Stack:
   "ปรับ" on a part of a split clip opens the same editor on that part (owner
   request 2026-12-04): edges stay between the parts beside it, crop is
   greyed out, no clip can be added, and Next needs one piece
-  (`clip_split_part_editor.dart`, `clip_editor_part.dart`). On a split
-  set's clip step each part in "คลิปที่แบ่งไว้" has scissors (owner request
-  2026-12-11) that open the same editor on that part's own file, kept to
-  the lengths its channels take; any edit, a plain trim included, makes a
-  new file that replaces only that part's video
-  (`uploader_clip_group_part_edit.dart`)
+  (`clip_split_part_editor.dart`, `clip_editor_part.dart`)
 - Sending in the background (2026-12-11, owner): on Android a member may leave the app while a post is
   prepared and uploaded; the send page starts a `dataSync` foreground service with a progress
   notification (`BackgroundSendService.kt`, `postdee_background_send.dart`). Changing its service type

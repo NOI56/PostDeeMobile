@@ -352,13 +352,9 @@ landscape clip no longer floats on the page. Since 2026-12-04 "ปรับ" on 
 part of a split clip opens the same editor, looking and working as for trim
 to fit (owner request: the frame-button screen was hard to use); the part's
 edges stay between the parts beside it, crop is greyed out and the part must
-end as one piece. Since 2026-12-11 each part in "คลิปที่แบ่งไว้" on a split
-set's clip step has scissors (owner request) that open the editor on that
-part's own file, kept to its channels' lengths, so a seller can trim a part
-or add clips to it after the split; the new file replaces only that part.
-Still open: a device check of real exports (speed and memory with several
+end as one piece. Still open: a device check of real exports (speed and memory with several
 4K pieces), of choosing a part in the editor on a phone, of the preview
-scissors, of adjusting a split part, and of editing a part after the split.
+scissors, and of adjusting a split part.
 
 The current app uses the light theme by default and keeps dark theme support.
 The dated 2026-06-06 ultra-dark implementation checklist is a historical visual

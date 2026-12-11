@@ -1371,6 +1371,13 @@ original untouched because a browser cannot re-encode.
   stops and deletes itself. HDR, above-1080p and non-square sources are
   left to the send's own rules, and the draft's upload receipt keeps the
   clip's fingerprint as before.
+- Nothing renders ahead while the seller is in another app (hidden, paused
+  or detached; `AppLifecycleListener` in the early-render slot): Android
+  may end a background app, and a run that ends during a Media3 job counts
+  against the phone in `Media3CrashGuard` (two such runs turn Media3 off for
+  that build). Work still making the usual files is deleted and starts
+  again on return; a smaller encode stops and deletes itself while the
+  usual files stay, and is made again on return.
 - Mobile preflight checks each destination against the file it will
   receive.
 - Follow-ups (2026-11-22): a render whose FFmpeg progress stalls for 75 s

@@ -523,6 +523,18 @@ Future<void> _post(WidgetTester tester, _Harness harness) async {
   await tester.pumpAndSettle();
 }
 
+/// The seller leaves PostDee for another app ([away]) or comes back.
+Future<void> _leaveApp(WidgetTester tester, {required bool away}) async {
+  final steps = away
+      ? const [AppLifecycleState.inactive, AppLifecycleState.hidden]
+      : const [AppLifecycleState.inactive, AppLifecycleState.resumed];
+  for (final state in steps) {
+    tester.binding.handleAppLifecycleStateChanged(state);
+    await tester.pump();
+  }
+  await tester.pumpAndSettle();
+}
+
 Future<void> _toggleChannel(WidgetTester tester, String apiValue) async {
   await goToUploaderStep(tester, 2);
   final channel = _key('uploader-platform-$apiValue');
@@ -1197,6 +1209,79 @@ void main() {
     final draftClip = harness.store.savedRequests.last.videoFile.path;
     expect(harness.requests.last.inputFile.path, draftClip);
     expect(harness.posts.single.platforms, ['TIKTOK']);
+    expect(harness.madeLeft, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'leaving the app stops an early cut and deletes it; coming back cuts '
+      'again', (tester) async {
+    addTearDown(() => tester.binding
+        .handleAppLifecycleStateChanged(AppLifecycleState.resumed));
+    final harness = await _harness(tester)
+      ..sourceDuration = 252
+      ..cutGate = Completer<void>();
+    await harness.seed(
+        platforms: {'FACEBOOK_REELS'},
+        trims: _trims({SocialPlatform.facebookReels}));
+    await harness.mount(tester);
+    await goToUploaderStep(tester, 1);
+    await tester.pumpAndSettle();
+    expect(harness.cuts, hasLength(1));
+
+    // Android may end an app in the background, which the Media3 crash
+    // guard counts against the phone, so nothing renders while away.
+    await _leaveApp(tester, away: true);
+    harness.cutGate!.complete();
+    await tester.pumpAndSettle();
+    expect(harness.madeLeft, isEmpty);
+    expect(harness.cuts, hasLength(1),
+        reason: 'Nothing starts while the seller is in another app');
+
+    await _leaveApp(tester, away: false);
+    expect(harness.cuts, hasLength(2));
+    final cut = harness.madeLeft.single;
+
+    await _post(tester, harness);
+
+    expect(harness.cuts, hasLength(2));
+    expect(harness.sent, [cut.path]);
+    expect(harness.madeLeft, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'leaving the app stops the smaller encode but keeps the usual files; '
+      'coming back makes it again', (tester) async {
+    addTearDown(() => tester.binding
+        .handleAppLifecycleStateChanged(AppLifecycleState.resumed));
+    final harness = await _harness(tester)
+      ..sourceBitRate = 20000000
+      ..renderGate = Completer<void>();
+    await harness.seed(platforms: {'YOUTUBE_SHORTS', 'INSTAGRAM_REELS'});
+    await harness.mount(tester);
+    await goToUploaderStep(tester, 1);
+    await tester.pumpAndSettle();
+    expect(harness.prepares.map((prepare) => prepare.remux), [true, false]);
+    final remuxed = harness.made.single;
+
+    await _leaveApp(tester, away: true);
+    harness.renderGate!.complete();
+    await tester.pumpAndSettle();
+    expect(harness.madeLeft, [remuxed],
+        reason: "The stopped encode's file is deleted; the usual one stays");
+    expect(harness.prepares, hasLength(2));
+
+    await _leaveApp(tester, away: false);
+    expect(harness.prepares.map((prepare) => prepare.remux),
+        [true, false, false]);
+    expect(harness.prepares.last.input, remuxed.path);
+    final smaller = harness.madeLeft.single;
+
+    await _post(tester, harness);
+
+    expect(harness.prepares, hasLength(3));
+    expect(harness.sent, [smaller.path]);
     expect(harness.madeLeft, isEmpty);
     expect(tester.takeException(), isNull);
   });

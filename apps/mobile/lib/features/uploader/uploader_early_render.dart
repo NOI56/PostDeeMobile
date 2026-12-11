@@ -98,6 +98,10 @@ class _EarlyPublishRender {
   /// being made stop and are deleted.
   bool taken = false;
 
+  /// The seller left the app while smaller files were being made: they stop,
+  /// are deleted, and are made again once the seller is back.
+  bool shrinkPaused = false;
+
   /// [current] describes the same files as these.
   bool madeFor(_EarlyRenderInputs current) =>
       sourcePaths.contains(current.sourcePath) &&
@@ -129,6 +133,9 @@ class _EarlyRenderSlot {
   /// Deleted work that has not stopped yet. Nothing new starts until it has,
   /// so two renders never share the phone's video engine.
   Future<void>? stopping;
+
+  /// Looks again whenever the app goes to the background or comes back.
+  AppLifecycleListener? lifecycle;
 }
 
 final _earlyRenderSlots = Expando<_EarlyRenderSlot>('early publish render');
@@ -155,8 +162,11 @@ extension _UploaderEarlyRender on _UploaderScreenState {
   /// Looks again, once the current change is done, whether files should be
   /// made ahead, kept or deleted. Every state change of the screen calls it.
   void _scheduleEarlyPublishRender() {
-    if (!_earlyRenderPlatform) return;
+    if (!_earlyRenderPlatform || !mounted) return;
     final slot = _earlyRenderSlot;
+    slot.lifecycle ??= AppLifecycleListener(onStateChange: (_) {
+      if (mounted) _scheduleEarlyPublishRender();
+    });
     if (slot.checkScheduled) return;
     slot.checkScheduled = true;
     scheduleMicrotask(() {
@@ -168,6 +178,10 @@ extension _UploaderEarlyRender on _UploaderScreenState {
   void _reconcileEarlyPublishRender() {
     // A send (and its own save, which moves the clip) takes the files.
     if (_isSubmitting || _isSavingDraft) return;
+    if (_earlyRenderAway) {
+      _pauseEarlyPublishRender();
+      return;
+    }
     final slot = _earlyRenderSlot;
     final work = slot.work;
     // Nothing runs, and nothing may start before the seller leaves the clip
@@ -260,11 +274,48 @@ extension _UploaderEarlyRender on _UploaderScreenState {
     );
   }
 
-  /// The seller is past the clip step, nothing else is busy (the clip
-  /// editor's own render included), earlier work has stopped, and no other
-  /// files are kept or made ahead for a send.
+  /// The seller is in another app. Android may end an app in the
+  /// background, and a run that ends during a Media3 job counts against the
+  /// phone (`Media3CrashGuard`), so nothing renders ahead meanwhile.
+  bool get _earlyRenderAway => switch (WidgetsBinding.instance.lifecycleState) {
+        AppLifecycleState.hidden ||
+        AppLifecycleState.paused ||
+        AppLifecycleState.detached =>
+          true,
+        _ => false,
+      };
+
+  /// Stops what renders while the seller is away: work still making the
+  /// send's usual files is deleted (it starts again on return); smaller
+  /// files being made stop and delete themselves, and the usual files stay.
+  void _pauseEarlyPublishRender() {
+    final slot = _earlyRenderSlot;
+    final work = slot.work;
+    if (work == null) return;
+    if (work.made == null) {
+      slot.work = null;
+      unawaited(_discardEarlyRender(work));
+      return;
+    }
+    final shrinking = work.shrinking;
+    if (shrinking == null || work.shrunk != null || work.shrinkPaused) return;
+    work.shrinkPaused = true;
+    // Made again on return, once this one has stopped.
+    unawaited(shrinking.whenComplete(() {
+      if (!identical(work.shrinking, shrinking)) return;
+      work
+        ..shrinking = null
+        ..shrinkPaused = false;
+    }));
+    _noteEarlyRenderStopping(shrinking);
+  }
+
+  /// The seller is past the clip step and in the app, nothing else is busy
+  /// (the clip editor's own render included), earlier work has stopped, and
+  /// no other files are kept or made ahead for a send.
   bool get _earlyRenderMayStart =>
       UploaderStepOrder.isAfter(_currentStep, UploaderStep.clip) &&
+      !_earlyRenderAway &&
       _earlyRenderSlot.stopping == null &&
       !_isOpeningClipEditor &&
       !_formBusy &&
@@ -338,6 +389,7 @@ extension _UploaderEarlyRender on _UploaderScreenState {
     bool stopped() =>
         work.cancelled ||
         work.taken ||
+        work.shrinkPaused ||
         !mounted ||
         PostDeeAuthSessionStore.instance.session.stableUserId != user;
     work.shrinking = _shrinkEarlyRender(work, kept, stopped);
@@ -565,6 +617,9 @@ extension _UploaderEarlyRender on _UploaderScreenState {
   /// Stops any early work and deletes its files once it has stopped.
   void _dropEarlyPublishRender() {
     final slot = _earlyRenderSlots[this];
+    // Made again by the next look, while the screen is still open.
+    slot?.lifecycle?.dispose();
+    slot?.lifecycle = null;
     final work = slot?.work;
     if (slot == null || work == null) return;
     slot.work = null;

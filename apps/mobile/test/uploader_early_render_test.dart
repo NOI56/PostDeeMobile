@@ -7,6 +7,7 @@ import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/platform/postdee_screen_awake.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
+import 'package:postdee_mobile/features/uploader/caption_media/caption_audio_extractor.dart';
 import 'package:postdee_mobile/features/uploader/channel_trim.dart';
 import 'package:postdee_mobile/features/uploader/clip_segmenter.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_preflight.dart';
@@ -429,6 +430,15 @@ class _Harness {
             extractFrames: extractFrames == null
                 ? null
                 : (_, {int maxFrames = 10}) => extractFrames(),
+            // No FFmpeg in widget tests: a clip over 3 minutes is not sent
+            // whole, so its caption sound is a stand-in file.
+            extractCaptionAudio: (_) async {
+              final folder =
+                  Directory.systemTemp.createTempSync('postdee-test-sound-');
+              return CaptionAudioArtifact(
+                  file: File('${folder.path}/sound.m4a')..writeAsBytesSync([1]),
+                  workingDirectory: folder);
+            },
             generateRealClipCaption: answerCaption == null
                 ? null
                 : (_) async => answerCaption(),

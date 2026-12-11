@@ -9,6 +9,8 @@ import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/platform/postdee_screen_awake.dart';
 import 'package:postdee_mobile/features/captions/caption_writing_style_store.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
+import 'package:postdee_mobile/features/uploader/caption_media/caption_audio_extractor.dart';
+import 'package:postdee_mobile/features/uploader/caption_media/caption_visual_proxy_extractor.dart';
 import 'package:postdee_mobile/features/uploader/clip_segmenter.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft_store.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft.dart';
@@ -158,10 +160,26 @@ class _Fixture extends VideoEnglishFixture {
           return segmentGate == null ? result(request) : segmentGate!.future;
         },
         captionWritingStyleStore: styleStore,
-        // No FFmpeg in widget tests: the AI caption gets no stills.
+        // No FFmpeg in widget tests: the AI caption gets no stills, and a
+        // clip over 3 minutes (not sent whole) gets a stand-in sound file or
+        // preview.
         extractFrames: (_, {int maxFrames = 10}) async {
           frameExtractions++;
           return const [];
+        },
+        extractCaptionAudio: (_) async {
+          final folder =
+              Directory.systemTemp.createTempSync('postdee-test-sound-');
+          return CaptionAudioArtifact(
+              file: File('${folder.path}/sound.m4a')..writeAsBytesSync([1]),
+              workingDirectory: folder);
+        },
+        extractCancellableCaptionVisualProxy: (_, __) async {
+          final folder =
+              Directory.systemTemp.createTempSync('postdee-test-preview-');
+          return CaptionVisualProxyArtifact(
+              file: File('${folder.path}/preview.mp4')..writeAsBytesSync([1]),
+              workingDirectory: folder);
         },
         generateRealClipCaption: generateCaption,
         uploadVideoFile: generateCaption == null ? null : (_, __) async {},

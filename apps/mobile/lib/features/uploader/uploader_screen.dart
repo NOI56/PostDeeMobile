@@ -24,6 +24,7 @@ import '../../core/theme/app_theme.dart';
 import '../billing/paywall_screen.dart';
 import '../captions/ai_caption_consent.dart';
 import '../captions/caption_ai_target_memory_store.dart';
+import '../captions/caption_episode_memory_store.dart';
 import '../captions/caption_settings_guide_store.dart';
 import '../captions/caption_writing_style_store.dart';
 import '../captions/caption_tier_store.dart';
@@ -1171,7 +1172,6 @@ class _UploaderScreenState extends State<UploaderScreen>
   bool _isOpeningClipGroup = false;
   int _clipGroupRouteGeneration = 0;
   Future<void> Function(QueuedPostResult)? _clipGroupAcceptedCheckpoint;
-  ClipPartNumbering _sendingClipPartNumbers = ClipPartNumbering.none;
 
   void _updateClipGroupState(VoidCallback update) {
     if (mounted) setState(update);
@@ -5042,7 +5042,8 @@ class _UploaderScreenState extends State<UploaderScreen>
             youtubeAiTitle: result.youtubeTitle ?? '');
       }
       if (advanced || selectedCaption != null) {
-        _applyComposerPartOpenings(result.partOpenings);
+        _applyComposerPartOpenings(result.partOpenings,
+            openPartCaptions: !advanced);
       }
       _acceptedAiCaptionOwner = result.session.userId;
       _acceptedAiCaptionSource = result.sourcePath;
@@ -7175,11 +7176,8 @@ class _UploaderScreenState extends State<UploaderScreen>
     // uploaded. A passthrough result is the source and is never deleted.
     final generatedVideos = <TikTokPreparedVideoResult>[];
     double? preparedDurationSeconds;
-    var requestSettings = _sendingClipPartNumbers.apply(
-        submittedDraft.platformSettings
-            .resolvedForCaption(submittedDraft.caption),
-        caption: submittedDraft.caption,
-        platforms: _selectedPlatforms);
+    var requestSettings = submittedDraft.platformSettings
+        .resolvedForCaption(submittedDraft.caption);
     // Temporary files of a send with trimmed channels.
     final trimWork = _TrimSendWork();
     // The whole clip's prepared files while some are still to be uploaded:
@@ -9454,11 +9452,10 @@ class _UploaderScreenState extends State<UploaderScreen>
               _buildComposerPlatformCaptions(context)
             else
               _buildPlatformCaptionCategory(context),
-            if (_platformCaptionsBeforeAi != null)
+            if (_separateAiCaptionUndo case final undo?)
               PostDeePressFeedback(child: OutlinedButton(
                 key: const ValueKey('uploader-platform-ai-undo'),
-                onPressed: _formBusy || _isGeneratingCaption
-                    ? null : _undoPlatformAiCaption,
+                onPressed: _formBusy || _isGeneratingCaption ? null : undo,
                 child: const CaptionText('คืนข้อความก่อนใช้ AI'),
               )),
           ],

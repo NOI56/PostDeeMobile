@@ -24,7 +24,6 @@ import '../posts/posts_screen.dart';
 import 'clip_group_draft.dart';
 import 'clip_group_caption_chrome.dart';
 import 'clip_group_localizations.dart';
-import 'clip_group_part_numbers.dart';
 import 'clip_group_review_parts.dart';
 import 'clip_group_send_art.dart';
 import 'clip_group_submission.dart';
@@ -947,13 +946,12 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
           _group.effectivePlatformApiValues(item).contains(platform.apiValue))
       .toList();
 
-  /// [draft]'s settings as [item] goes out: each channel's caption and the
-  /// YouTube title carry the part's number ("(ตอน 1/3)") when the set adds
-  /// them, as the send does (clip_group_part_numbers.dart).
+  /// [draft]'s settings as [item] goes out. The send adds nothing since
+  /// 2026-12-11 (clip_group_part_numbers.dart): a part's EP and opening
+  /// line are already in its own text, so the review shows what posts.
   PlatformPublishSettings _sentSettings(
           ClipGroupItem item, PublishDraft draft) =>
-      ClipPartNumbering.forItem(_group, item).apply(draft.platformSettings,
-          caption: _caption(item), platforms: _platforms(item));
+      draft.platformSettings;
   String? _captionProblem() {
     for (final item in _pending.where((item) => !_hasReceipt(item))) {
       final caption = _caption(item);

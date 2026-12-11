@@ -200,7 +200,6 @@ class PlatformCaptionFields extends StatefulWidget {
     this.readOnly = false,
     this.visiblePlatforms = captionPlatforms,
     this.fieldKeyPrefix = 'uploader-caption',
-    this.prefixes = const {},
   });
 
   final Map<SocialPlatform, String> captions;
@@ -209,10 +208,6 @@ class PlatformCaptionFields extends StatefulWidget {
   final bool readOnly;
   final Iterable<SocialPlatform> visiblePlatforms;
   final String fieldKeyPrefix;
-
-  /// Text the post adds in front of a channel's caption, shown before the
-  /// field's text: a split set's part number, such as "(ตอน 1/3) ".
-  final Map<SocialPlatform, String> prefixes;
 
   @override
   State<PlatformCaptionFields> createState() => _PlatformCaptionFieldsState();
@@ -267,8 +262,6 @@ class _PlatformCaptionFieldsState extends State<PlatformCaptionFields> {
       label: largeText ? PostDeeBalancedWrap(child: Text(label, softWrap: true)) : null,
       hintText:
           localizeCaptionMessage(context, 'เขียนแคปชั่นสำหรับช่องทางนี้...'),
-      prefixText: widget.prefixes[platform],
-      prefixStyle: TextStyle(color: AppTheme.textSecondary),
       errorText: wrapError ? null : error,
       error: wrapError && error != null
           ? PostDeeBalancedWrap(child: Text(error,

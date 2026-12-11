@@ -1650,35 +1650,30 @@ itself (`START_NOT_STICKY`), stops with the Activity and the task, and has a
 from `begin` and keep the keep-this-page-open notice. Google Play needs the
 matching foreground service declaration (`docs/PLAY_STORE_LISTING.md`, 6.1).
 
-Part numbers in clip-set captions (2026-12-10, Mobile only): each part's
-captions and YouTube title start with its place among the parts its channel
-gets, such as "(ตอน 1/3)" (`features/uploader/clip_group_part_numbers.dart`).
-`clipGroupPartNumber` counts a channel's parts in source order, the same
-numbers `clipGroupPartLabel` shows; a channel that gets the whole clip has
-none. The word follows the set's caption output language, or for Automatic
-the caption's script (`captionScriptLanguage`), and is bare ("(1/3)") when
-neither names a known word. Nothing saved changes: drafts keep the shared
-caption (`ClipGroupSubmission` still checks that), and
-`ClipPartNumbering.apply` writes every channel's caption out with the number
-only in the request that sends a part (`_sendingClipPartNumbers`, read by
-`_createPostWhileLocked`) and in its receipt lookup
-(`_recoverClipGroupMember`), so both send the same text. A lookup that the
-server answers `IDEMPOTENCY_KEY_REUSED` is asked once more without numbers,
-for a part an earlier build sent. A number that would pass the channel's
-caption limit (or YouTube's 100-character title) is left out, as is one the
-seller already wrote in the first line. `ClipGroupDraft.numberPartsInCaptions`
-(saved only when off; older sets read as on) held the caption step's switch,
-removed on 2026-12-11: the composer now saves it as on, and only a set a part
-of which may have reached PostDee keeps a saved off. The caption cards show
-the number as the field's prefix and the review rows show the text as sent;
-the server contract is unchanged.
+Part numbers in clip-set captions (Mobile only): builds from 2026-12-10 to
+2026-12-11 started each part's captions and YouTube title with its place
+among the parts its channel gets, such as "(ตอน 1/3)", added only in the
+request that sent the part. The owner removed that on 2026-12-11 because the
+seller could not see or delete it; a part now goes out exactly as its draft
+says. `clipGroupPartNumber` still counts a channel's parts in source order
+(`features/uploader/clip_group_part_numbers.dart`), the same numbers
+`clipGroupPartLabel` shows and "EP 2" uses; a channel that gets the whole
+clip has none. `ClipPartNumbering.caption`, `apply` and `youtubeTitle` remain
+only for the receipt lookup (`_recoverClipGroupMember`): it asks first for
+the part as this build sends it and, when the server answers
+`IDEMPOTENCY_KEY_REUSED`, once more as those builds sent it, so a part one
+of them sent is found and not posted twice. `ClipGroupDraft.numberPartsInCaptions`
+(saved only when off; older sets read as on) tells that lookup whether
+numbers were added: the composer saves it off, and a set a part of which may
+have reached PostDee keeps what it had. The server contract is unchanged.
 
-Part opening lines (2026-12-10, Mobile and API): after its number, each part's
-captions carry one short line about that part, then the shared caption on the
-next line ("(ตอน 2/3) บอสเริ่มป้องกันสูงขึ้น\n…"). When AI writes a set's
+Part opening lines and EP (2026-12-10, Mobile and API; EP since 2026-12-11):
+with separate captions each part's own text starts with "EP 2" and one short
+line about that part, then the channel's caption on the next line
+("EP 2 บอสเริ่มป้องกันสูงขึ้น\n…"). When AI writes a set's
 caption, `_composerCaptionParts` (`uploader_clip_part_openings.dart`) sends
 the numbered parts' time ranges in the original clip as `parts` (`p1`…, 2–30,
-none with the switch off, once a part may have been sent, or when the AI is
+none once a part may have been sent, or when the AI is
 not shown the set's original clip) and, when every uploaded frame has one,
 `selectedFrameSeconds` (recorded by `FfmpegClipFrameExtractor` in
 `captionFrameSeconds`). The server's evidence stage notes what each part's
@@ -1689,15 +1684,27 @@ accepted answer is kept in the composer (`_ClipCaptionComposer.openings`,
 put back when the seller undoes the caption), and
 `ClipGroupDraft.partOpenings` saves each line with its part's time range
 (`ClipPartOpening`, `clip_part_openings.dart`); a line whose part has since
-moved is not used. With one caption for the set, `ClipPartNumbering` puts the
-line after the number in the same request-level step as the number, so the
-receipt lookup repeats it, and leaves it out when it would pass the channel's
-limit or the caption already starts with it. With separate captions the line
-is instead the first line of each numbered part's own text
-(`ClipPartNumbering.withOpening`, shown and saved per part; reading a set back
-strips it with `withoutOpening` to find the channel's caption), and `apply`
-adds only the number, so a line the seller changed is not added again. The
-YouTube title gets only the number. The caption step hides the main caption
+moved is not used. An accepted AI caption for the whole set that brought
+lines turns separate captions on (`_applyComposerPartOpenings` with
+`openPartCaptions`), every channel starting from the new caption; undoing it
+(`_undoSharedAiCaption`, offered as the separate captions' undo through
+`_separateAiCaptionUndo`) turns them off again and puts back the earlier
+channel captions and lines. While the set has lines, each numbered part's
+text is `_ClipCaptionComposer.partText`: `ClipPartNumbering.withOpening`
+with `episode` from the account's EP memory, shown and saved per part, so
+the seller can change or delete EP and the line; reading a set back strips
+"EP 2 line", "line" or "EP 2" with `withoutOpening` to find the channel's
+caption, and a part whose text is exactly what the app writes is not the
+seller's own. A head that would pass the channel's limit is left out. With
+one caption for the set nothing is added. The YouTube title is never
+changed. The EP memory (`features/captions/caption_episode_memory_store.dart`,
+`postdee.caption_episodes.v1.<account>` on the phone, removed with the
+account) is on until the seller deletes EP from every numbered part of
+every channel of a set: reaching review then saves it off
+(`_rememberClipPartEpisodes`, `learnedClipPartEpisodes`), and typing EP back
+into every part saves it on. It is separate from the caption style examples,
+which only show the AI how the seller writes and learn from whole captions,
+not from per-part text. The caption step hides the main caption
 while separate captions are on; it keeps its text, and a single post's
 channel without its own text shows the main caption it would be sent with.
 

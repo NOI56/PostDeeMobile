@@ -14,6 +14,12 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## EP in split clip set captions instead of part numbers (2026-12-11, local candidate)
+
+- Owner decision: nothing the seller cannot see or delete is added to a part. `_sendingClipPartNumbers` and the review's numbering are gone; a part posts its draft as it is. `_recoverClipGroupMember` asks first for that and, on `IDEMPOTENCY_KEY_REUSED`, once more with the numbers builds 2026-12-10 to 2026-12-11 added (`ClipPartNumbering.apply`, kept for that lookup only). The composer saves `numberPartsInCaptions` off unless a part may have been sent.
+- An accepted AI caption for the whole set that brought lines turns separate captions on (`_applyComposerPartOpenings(openPartCaptions:)`; undo turns them off and restores the channel captions). `_ClipCaptionComposer.partText` writes "EP 2 <line>" over the channel caption while the set has lines; `withoutOpening` strips any of the app's heads when a set is read back.
+- New `CaptionEpisodeMemoryStore` (`features/captions/caption_episode_memory_store.dart`): per account on the phone, on by default, learned on reaching review from the numbered parts' texts (`learnedClipPartEpisodes`), cleared with the account. Not part of the caption style examples, which learn whole captions and not per-part text.
+
 ## Simpler caption page for split clip sets (2026-12-11, local candidate)
 
 - Owner request: remove the part-number switch and the opening-line fields from a split set's caption step, keep the AI's per-part lines so parts do not read alike, and hide the main caption while separate captions are on.

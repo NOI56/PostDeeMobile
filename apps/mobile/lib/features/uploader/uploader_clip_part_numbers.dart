@@ -1,28 +1,57 @@
 part of 'uploader_screen.dart';
 
-/// The numbers each part's caption card shows on a split set's caption step
-/// (owner decision 2026-12-10; see `clip_group_part_numbers.dart`). Every
-/// part a channel shares with other parts is numbered: the switch that
-/// turned this off went with the per-part line fields on 2026-12-11 (owner:
-/// the page had too much on it). The numbers are added when a part is sent,
-/// so nothing here changes the saved captions.
+/// Each part's own text in a split set's separate captions (owner decision
+/// 2026-12-11; see `clip_group_part_numbers.dart`). The app no longer adds
+/// "(ตอน 1/3)" to what a part sends. Once AI has written lines for the
+/// set's parts, each part's text for a channel starts with "EP 2" and its
+/// line, shown in the part's own field where the seller can change or
+/// delete them. Deleting EP from every part is remembered
+/// (`caption_episode_memory_store.dart`).
 extension _UploaderClipPartNumbers on _UploaderScreenState {
-  /// [item]'s numbers and opening line as the composer will save them: the
-  /// caption language on screen and the lines in memory, not the saved ones.
-  ClipPartNumbering _composerPartNumbering(
-          _ClipCaptionComposer c, ClipGroupItem item) =>
-      ClipPartNumbering.forItem(c.group, item,
-          enabled: c.partNumbers,
-          captionLanguage: _captionLanguage,
-          openings: c.openingTexts);
+  /// [text] as [item]'s own text for [platform]. One caption for the set
+  /// adds nothing; nor does a set without AI lines.
+  String _composerPartText(_ClipCaptionComposer c, ClipGroupItem item,
+      SocialPlatform platform, String text) {
+    if (!_platformSettings.usePlatformCaptions || !c.hasPartLines) return text;
+    return ClipPartNumbering.forItem(c.group, item,
+            enabled: true, openings: c.openingTexts)
+        .withOpening(platform, text, episode: c.episodes);
+  }
 
-  /// What puts [item]'s opening line on top of its text for a channel: with
-  /// separate captions the line is the first line of each part's text
-  /// ([ClipPartNumbering.withOpening]); with one caption for the set it is
-  /// added when the part is sent, so the text stays as it is.
-  ClipPartNumbering _composerOpenings(
-          _ClipCaptionComposer c, ClipGroupItem item) =>
-      _platformSettings.usePlatformCaptions
-          ? _composerPartNumbering(c, item)
-          : ClipPartNumbering.none;
+  /// Whether this account's parts start with EP; on when nothing is saved
+  /// or the memory cannot be read.
+  Future<bool> _loadClipPartEpisodes(String owner) async {
+    try {
+      return await resolveCaptionEpisodeMemoryStore().load(owner);
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// On reaching review, remembers whether the seller deleted EP from every
+  /// numbered part of every channel, or typed it into every one.
+  void _rememberClipPartEpisodes(_ClipCaptionComposer c, int step) {
+    final owner = c.session.userId;
+    if (step != UploaderStep.review ||
+        owner == null ||
+        c.sharedLocked ||
+        !_platformSettings.usePlatformCaptions ||
+        !c.hasPartLines) {
+      return;
+    }
+    final learned = learnedClipPartEpisodes([
+      for (final item in c.group.activeItems.where(c.editable))
+        for (final platform in ClipPartNumbering.forItem(c.group, item,
+                enabled: true)
+            .parts
+            .keys
+            .where(_composerItemPlatforms(c, item).contains))
+          _composerPlatformText(c, item, platform),
+    ]);
+    if (learned == null || learned == c.episodes) return;
+    c.episodes = learned;
+    unawaited(resolveCaptionEpisodeMemoryStore()
+        .remember(owner, learned)
+        .catchError((Object _) {}));
+  }
 }

@@ -429,9 +429,10 @@ Reference direction:
   ones that go at the same time.
   A clip set's review shows one short row per part (details in a sheet) and a
   "schedule the whole set" helper that fills every part's time from a start
-  time and a spacing. Each part's caption starts with its part number, such
-  as "(ตอน 1/3)", unless the seller turns that off (2026-12-10), then an
-  opening line AI writes for that part (editable, no extra credit).
+  time and a spacing. When AI writes the set's caption, each part gets its
+  own caption that starts with "EP 2" and an opening line AI writes for
+  that part (no extra credit); the seller can change or delete both, and
+  deleting EP is remembered (2026-12-11). Nothing is added at send.
 - Caption templates are retired from the customer app (2026-11-15): Create
   post no longer offers them and no plan lists them; see Retired Features in
   `AGENTS.md`. Manage profile links through the Store link tab.

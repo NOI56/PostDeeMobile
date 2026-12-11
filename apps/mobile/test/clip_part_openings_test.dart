@@ -55,11 +55,10 @@ void main() {
       final group = _group(openings: {'part-2': _line});
       final numbering = ClipPartNumbering.forItem(group, _item(group, 'part-2'));
       expect(numbering.opening, 'บอสเริ่มป้องกันสูงขึ้น');
+      // How builds before 2026-12-11 sent it; read only to find a part
+      // they sent.
       expect(numbering.caption(SocialPlatform.facebookReels, 'เก้าหาง #เกม'),
           '(ตอน 2/2) บอสเริ่มป้องกันสูงขึ้น\nเก้าหาง #เกม');
-      // The caption card shows only the number in front of the text.
-      expect(numbering.prefixFor(SocialPlatform.facebookReels, 'เก้าหาง'),
-          '(ตอน 2/2) ');
     });
 
     test('a part without a line, or a whole clip, is as before', () {
@@ -127,36 +126,58 @@ void main() {
           '(ตอน 2/2) บอสเริ่มป้องกันสูงขึ้น\nเก้าหาง');
     });
 
-    // Since 2026-12-11 a part's separate caption carries its line as its
-    // first line, where the seller may change it.
-    test('with separate captions the line is the first line of the text',
-        () {
+    // Since 2026-12-11 a part's separate caption starts with "EP 2" (unless
+    // the seller's memory turned it off) and its line, on the first line,
+    // where the seller may change or delete them.
+    test('with separate captions EP and the line are the first line', () {
       final group = _group(openings: {'part-2': _line});
       final numbering = ClipPartNumbering.forItem(group, _item(group, 'part-2'));
-      final opened =
-          numbering.withOpening(SocialPlatform.facebookReels, 'เก้าหาง');
-      expect(opened, 'บอสเริ่มป้องกันสูงขึ้น\nเก้าหาง');
-      expect(numbering.withOpening(SocialPlatform.facebookReels, opened),
-          opened);
-      expect(numbering.withoutOpening(SocialPlatform.facebookReels, opened),
-          'เก้าหาง');
-      expect(numbering.withoutOpening(SocialPlatform.facebookReels, 'เก้าหาง'),
-          'เก้าหาง');
-      // No line for a channel that gets the whole clip, an empty text, or a
-      // part without a line.
-      expect(numbering.withOpening(SocialPlatform.youtubeShorts, 'เก้าหาง'),
-          'เก้าหาง');
-      expect(numbering.withOpening(SocialPlatform.facebookReels, ''), '');
+      final opened = numbering.withOpening(
+          SocialPlatform.facebookReels, 'เก้าหาง',
+          episode: true);
+      expect(opened, 'EP 2 บอสเริ่มป้องกันสูงขึ้น\nเก้าหาง');
       expect(
-          ClipPartNumbering.forItem(group, _item(group, 'part-1'))
-              .withOpening(SocialPlatform.facebookReels, 'เก้าหาง'),
+          numbering.withOpening(SocialPlatform.facebookReels, opened,
+              episode: true),
+          opened);
+      expect(numbering.withOpening(SocialPlatform.facebookReels, 'เก้าหาง'),
+          'บอสเริ่มป้องกันสูงขึ้น\nเก้าหาง');
+      // Reading a part back finds the channel's caption under any of them.
+      for (final text in [
+        opened,
+        'บอสเริ่มป้องกันสูงขึ้น\nเก้าหาง',
+        'EP 2\nเก้าหาง',
+        'เก้าหาง',
+      ]) {
+        expect(numbering.withoutOpening(SocialPlatform.facebookReels, text),
+            'เก้าหาง');
+      }
+      // A part without a line gets EP alone; a channel that gets the whole
+      // clip, or an empty text, gets nothing.
+      final first = ClipPartNumbering.forItem(group, _item(group, 'part-1'));
+      expect(
+          first.withOpening(SocialPlatform.facebookReels, 'เก้าหาง',
+              episode: true),
+          'EP 1\nเก้าหาง');
+      expect(first.withOpening(SocialPlatform.facebookReels, 'เก้าหาง'),
           'เก้าหาง');
+      expect(
+          numbering.withOpening(SocialPlatform.youtubeShorts, 'เก้าหาง',
+              episode: true),
+          'เก้าหาง');
+      expect(
+          numbering.withOpening(SocialPlatform.facebookReels, '',
+              episode: true),
+          '');
       // Past the channel's limit the text stays as it is.
       final full = 'ก' * 480;
-      expect(numbering.withOpening(SocialPlatform.threads, full), full);
+      expect(
+          numbering.withOpening(SocialPlatform.threads, full, episode: true),
+          full);
     });
 
-    test('separate captions are sent with the number only', () {
+    test('builds before 2026-12-11 sent separate captions with the number',
+        () {
       final group = _group(openings: {'part-2': _line});
       final settings = ClipPartNumbering.forItem(group, _item(group, 'part-2'))
           .apply(

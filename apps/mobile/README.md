@@ -1,5 +1,31 @@
 # PostDee Mobile
 
+## EP instead of part numbers in split set captions (2026-12-11)
+
+Branch `claude/split-ep-in-caption`. The owner asked whether "(ตอน 1)" goes
+into the real post and whether a customer can remove it: it did, added at
+send, and it could not be removed. Their decision: drop the automatic
+number, and let AI put "EP 1", "EP 2" into each part's own caption, where
+the customer can edit or delete it, with the style memory remembering a
+deletion.
+
+- **Nothing added at send.** A part posts exactly what its draft says; the
+  review shows it as it posts. A part an earlier build (Staging 12321-12323)
+  sent with its number is still found by the receipt lookup.
+- **EP in each part's field.** When AI writes the set's caption, separate
+  captions turn on and each part's text starts with "EP 2 <the AI's line for
+  that part>", then the channel's caption. The main caption gets no EP.
+  Undo goes back to one caption and the earlier text.
+- **Remembered.** Deleting EP from every part, then going to review, saves
+  "no EP" for the account on this phone; the next AI caption leaves EP out
+  and keeps the line. Typing EP back into every part saves it on again. The
+  existing style memory would not have done this: it keeps whole captions
+  as examples for the AI, and EP is put in by the app, not the AI.
+- **Tests.** `test/uploader_clip_group_submission_test.dart` ("part
+  captions"), `test/caption_episode_memory_store_test.dart`,
+  `test/clip_part_openings_test.dart`, `test/clip_group_review_compact_test.dart`.
+- **Not done.** Not checked on a phone.
+
 ## Cancel while a clip set is sent (2026-12-11)
 
 Branch `claude/set-send-cancel`. The owner asked for a way to cancel an

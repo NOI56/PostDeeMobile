@@ -5,24 +5,21 @@ import 'clip_part_openings.dart';
 import 'platform_publish_preflight.dart';
 import 'platform_publish_settings.dart';
 
-/// Part numbers in a split set's captions (owner decision 2026-12-10).
+/// Where each part sits among the parts its channel gets from a split set.
 ///
 /// Every part a channel gets from a split set used to carry the same caption
-/// word for word. On a profile that reads as one post repeated, and a viewer
-/// who meets part 2 first cannot tell a part 1 exists. So each part's caption
-/// (and YouTube title) now starts with its place among that channel's parts,
-/// such as "(ตอน 1/3)". It goes first because feeds cut captions short.
+/// word for word, which reads as one post repeated. From 2026-12-10 to
+/// 2026-12-11 the app added "(ตอน 1/3)" to what each part sent
+/// ([caption], [apply]); the owner then removed that, because the seller
+/// could not see or delete it. Those methods remain only so a part an
+/// earlier build sent with its number is still found.
 ///
-/// Nothing saved changes: the drafts keep the shared caption, and the number
-/// is added to the request that sends the part ([ClipPartNumbering.apply]),
-/// the same way each time, so a receipt's recovery sends the same text. The
-/// review and the caption cards show the same numbers through this class.
-///
-/// A part may also have an opening line (clip_part_openings.dart), which
-/// goes right after its number: "(ตอน 2/3) บอสเริ่มป้องกันสูงขึ้น" and then
-/// the shared caption on the next line. With separate captions the line is
-/// instead the first line of the part's own text ([withOpening]), which the
-/// seller sees and can change, so sending adds only the number.
+/// Now, when AI writes a split set's caption, each part of a channel gets
+/// its own text that starts with "EP 2" (unless the seller's memory turned
+/// EP off, caption_episode_memory_store.dart) and the part's opening line
+/// (clip_part_openings.dart), then the channel's caption on the next line
+/// ([withOpening]). That text is shown and saved per part, so the seller can
+/// change or delete any of it, and nothing is added when it is sent.
 
 /// Where a part sits among the clips one channel gets from a set: [number]
 /// of [total], counted from 1 in source order.
@@ -192,16 +189,6 @@ class ClipPartNumbering {
     return chosen == 'auto' ? captionScriptLanguage(sample) : chosen;
   }
 
-  /// "(ตอน 1/3) " when [caption] would start with it on [platform], else
-  /// null: the caption step shows it in front of the part's text. The
-  /// opening line is part of that text ([withOpening]), not of this.
-  String? prefixFor(SocialPlatform platform, String caption) {
-    final numbered = _numbersOnly.caption(platform, caption);
-    return numbered == caption
-        ? null
-        : numbered.substring(0, numbered.length - caption.trimLeft().length);
-  }
-
   /// [text] as [platform] gets it: the part number first, then the part's
   /// opening line, then [text] on the next line. Left as it is when the
   /// channel gets no number, the text is empty (a YouTube Short may have
@@ -225,34 +212,51 @@ class ClipPartNumbering {
     return _fits(platform, numbered) ? numbered : text;
   }
 
-  /// [text] with the part's opening line as its first line, as a split
-  /// set's separate caption for [platform] starts. Left as it is when the
-  /// channel gets no number, the part has no line, the text is empty or
-  /// already starts with the line, or the numbered result would pass the
-  /// channel's limit ([caption] then leaves the line out too).
-  String withOpening(SocialPlatform platform, String text) {
+  /// The first line of this part's text on [platform]: "EP 2" when
+  /// [episode], then the part's opening line; empty when it has neither or
+  /// the channel gets the whole clip.
+  String _head(SocialPlatform platform, {required bool episode}) {
     final part = parts[platform];
-    final line = opening;
-    final body = text.trimLeft();
-    if (part == null ||
-        line == null ||
-        body.trim().isEmpty ||
-        _numbered(body, part) ||
-        body.split('\n').first.trim() == line) {
-      return text;
-    }
-    final opened = '$line\n$body';
-    final marker = clipPartMarker(part, language: _language(body));
-    return _fits(platform, '$marker $opened') ? opened : text;
+    if (part == null) return '';
+    return [
+      if (episode) 'EP ${part.number}',
+      if (opening case final line?) line,
+    ].join(' ');
   }
 
-  /// [text] without the opening line [withOpening] put on top of it, so the
-  /// caption the parts of a channel share can be read back from a part.
-  String withoutOpening(SocialPlatform platform, String text) {
-    final line = opening;
-    if (parts[platform] == null || line == null) return text;
+  /// [text] as this part's separate caption on [platform] starts: its first
+  /// line is "EP 2" (when [episode]) and the part's opening line, and [text]
+  /// follows on the next line. Left as it is when there is no such line,
+  /// the text is empty or already starts with it, or the result would pass
+  /// the channel's caption limit.
+  String withOpening(SocialPlatform platform, String text,
+      {bool episode = false}) {
+    final head = _head(platform, episode: episode);
     final body = text.trimLeft();
-    return body.startsWith('$line\n') ? body.substring(line.length + 1) : text;
+    if (head.isEmpty ||
+        body.trim().isEmpty ||
+        body.split('\n').first.trim() == head) {
+      return text;
+    }
+    final opened = '$head\n$body';
+    return _fits(platform, opened) ? opened : text;
+  }
+
+  /// [text] without a first line [withOpening] put on top of it, with or
+  /// without EP, so the caption the parts of a channel share can be read
+  /// back from a part.
+  String withoutOpening(SocialPlatform platform, String text) {
+    final body = text.trimLeft();
+    for (final head in {
+      _head(platform, episode: true),
+      _head(platform, episode: false),
+      if (parts[platform] case final part?) 'EP ${part.number}',
+    }) {
+      if (head.isNotEmpty && body.startsWith('$head\n')) {
+        return body.substring(head.length + 1);
+      }
+    }
+    return text;
   }
 
   /// [title] with YouTube's part number in front, read in the language of

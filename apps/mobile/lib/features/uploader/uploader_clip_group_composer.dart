@@ -50,8 +50,31 @@ class _ClipCaptionComposer {
 
   /// Each part's opening line by draft id (uploader_clip_part_openings.dart).
   /// The lines have no fields since 2026-12-11; with separate captions they
-  /// are the first line of each part's text.
+  /// are on the first line of each part's text, after "EP 2".
   final openings = <String, TextEditingController>{};
+
+  /// Whether AI wrote opening lines for the set's parts. Only then does
+  /// each part's separate caption start with EP and its line.
+  bool get hasPartLines => openings.values
+      .any((field) => normalizeClipPartOpening(field.text).isNotEmpty);
+
+  /// Whether the parts start with "EP 2": the account's memory, read when
+  /// the set opens (caption_episode_memory_store.dart), on until the seller
+  /// deletes EP from every part.
+  bool episodes = true;
+
+  /// The set's channel captions before an AI caption for the whole set
+  /// turned separate captions on, for undoing that caption; null otherwise.
+  Map<SocialPlatform, String>? captionsBeforePartCaptions;
+
+  /// [text] as [item]'s separate caption on [platform] starts: "EP 2" and
+  /// the part's line on the first line, once AI has written lines.
+  String partText(ClipGroupItem item, SocialPlatform platform, String text) =>
+      hasPartLines
+          ? ClipPartNumbering.forItem(group, item,
+                  enabled: true, openings: openingTexts)
+              .withOpening(platform, text, episode: episodes)
+          : text;
 
   /// The lines before the last accepted AI caption, for undoing it.
   Map<String, String>? openingsBeforeAi;
@@ -71,12 +94,6 @@ class _ClipCaptionComposer {
   bool legacyCaptions = false;
   bool savingReview = false;
   bool submittingReview = false;
-
-  /// Whether the parts get numbers (uploader_clip_part_numbers.dart), saved
-  /// with the set as [ClipGroupDraft.numberPartsInCaptions]: always, since
-  /// the switch went on 2026-12-11, unless a part may have been sent, when
-  /// the rest follow the set as it was saved.
-  bool get partNumbers => sharedLocked ? group.numberPartsInCaptions : true;
   String? selectedDraftId;
   SocialPlatform? selectedPlatform;
   bool get owned => session.isCurrent && session.userId == group.ownerUserId;
@@ -102,7 +119,6 @@ class _ClipCaptionComposer {
         group.id,
         group.revision,
         reviewController.hasUnsavedChanges,
-        partNumbers,
         _openingSnapshot,
         [
           for (final (id, platform) in platformOverrides)
@@ -191,6 +207,8 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
         throw const ClipGroupDraftException(
             'เปิดคลิปต้นฉบับไม่ได้ ข้อความเดิมยังอยู่ กรุณาเปิดชุดคลิปใหม่');
       }
+      final episodes = await _loadClipPartEpisodes(owner);
+      _guardClipGroup(session, owner);
       final composer = _ClipCaptionComposer(
           group: group,
           source: source,
@@ -198,20 +216,20 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
           store: store,
           groupStore: groupStore,
           session: session,
-          onChanged: _composerInputChanged);
+          onChanged: _composerInputChanged)
+        ..episodes = episodes;
       final sharedSettings = _composerInitialSettings(composer);
       for (final item in group.items) {
-        final numbering =
-            ClipPartNumbering.forItem(group, item, enabled: true);
         for (final entry
             in composer.settings[item.draftId]?.platformCaptions.entries ??
                 <MapEntry<SocialPlatform, String>>[]) {
           final shared = sharedSettings.platformCaptions[entry.key];
-          // A part's text that is the channel's caption under its opening
-          // line is not the seller's own (uploader_clip_part_openings.dart).
+          // A part's text that is the channel's caption under its EP and
+          // opening line, exactly as the app writes it, is not the seller's
+          // own (uploader_clip_part_numbers.dart).
           if ((shared != entry.value &&
                   (shared == null ||
-                      numbering.withOpening(entry.key, shared) !=
+                      composer.partText(item, entry.key, shared) !=
                           entry.value)) ||
               composer.custom.contains(item.draftId)) {
             composer.platformOverrides.add((item.draftId, entry.key));
@@ -335,8 +353,10 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
       final proposed = c.group.copyWith(
           // Once a part may have been sent, the rest follow its set.
           accountSet: c.sharedLocked ? c.group.accountSet : _accountSetForDraft,
+          // This build adds no numbers (clip_group_part_numbers.dart); a set
+          // a part may have been sent from keeps what that send used.
           numberPartsInCaptions:
-              c.sharedLocked ? c.group.numberPartsInCaptions : c.partNumbers,
+              c.sharedLocked && c.group.numberPartsInCaptions,
           partOpenings:
               c.sharedLocked ? c.group.partOpenings : _composerPartOpenings(c),
           sharedCaption:
@@ -566,6 +586,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
     });
     FocusManager.instance.primaryFocus?.unfocus();
     _rememberCaptionOnReview(step);
+    _rememberClipPartEpisodes(c, step);
     if (_formScrollController.hasClients) _formScrollController.jumpTo(0);
     return true;
   }
@@ -700,14 +721,13 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
   }
 
   /// [item]'s text for each channel: the seller's own, or the channel's
-  /// caption, which with separate captions starts with the part's opening
-  /// line ([_composerOpenings]).
+  /// caption, which with separate captions starts with the part's EP and
+  /// opening line ([_composerPartText]).
   Map<SocialPlatform, String> _composerPlatformValues(
           _ClipCaptionComposer c, ClipGroupItem item) =>
       {
         for (final entry in _platformSettings.platformCaptions.entries)
-          entry.key:
-              _composerOpenings(c, item).withOpening(entry.key, entry.value),
+          entry.key: _composerPartText(c, item, entry.key, entry.value),
         if (c.custom.contains(item.draftId))
           for (final platform in c.targets(item.draftId))
             platform: c.caption(item.draftId, _captionController.text),
@@ -736,8 +756,8 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
   String _composerPlatformText(_ClipCaptionComposer c, ClipGroupItem item,
           SocialPlatform platform) =>
       _composerPlatformValues(c, item)[platform] ??
-      _composerOpenings(c, item).withOpening(
-          platform, c.caption(item.draftId, _captionController.text));
+      _composerPartText(
+          c, item, platform, c.caption(item.draftId, _captionController.text));
 
   String? _composerPlatformTextError(_ClipCaptionComposer c) {
     for (final item in c.group.activeItems.where(c.editable)) {
@@ -805,12 +825,6 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
                 : 'clip-group-platform-caption-${item.draftId}',
             visiblePlatforms: [platform],
             captions: {platform: _composerPlatformText(c, item, platform)},
-            prefixes: {
-              if (_composerPartNumbering(c, item).prefixFor(
-                      platform, _composerPlatformText(c, item, platform))
-                  case final prefix?)
-                platform: prefix,
-            },
             readOnly: _formBusy || c.sharedLocked || !c.editable(item),
             onChanged: (target, value) {
               if (!c.owned ||

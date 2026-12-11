@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 
 import 'clip_segmenter.dart' show ClipSegmentTask;
+import 'media3_crash_guard.dart';
 
 /// How Android's own media engine (Media3 Transformer) makes a part.
 enum NativeClipCutMode {
@@ -111,10 +112,18 @@ const nativeClipCutterChannel =
 
 /// Starts [request] on Android's Media3 engine. A missing or failing native
 /// side is reported as a failed result, never thrown, so the split can fall
-/// back to FFmpeg.
+/// back to FFmpeg. Once [guard] blocks Media3 on this phone nothing native
+/// runs; otherwise it marks the cut as running until the native side
+/// answers.
 Future<NativeClipCutTask> startNativeClipCut(NativeClipCutRequest request,
-    {MethodChannel channel = nativeClipCutterChannel}) async {
+    {MethodChannel channel = nativeClipCutterChannel,
+    Media3CrashGuard? guard}) async {
   final result = () async {
+    final crashGuard = guard ?? Media3CrashGuard.instance;
+    if (!await crashGuard.allowsMedia3()) {
+      return NativeClipCutResult.unavailable;
+    }
+    final running = await crashGuard.begin();
     try {
       final reply = await channel.invokeMapMethod<String, Object?>(
           'cut', request.toArguments());
@@ -136,6 +145,8 @@ Future<NativeClipCutTask> startNativeClipCut(NativeClipCutRequest request,
       return NativeClipCutResult.unavailable;
     } on PlatformException catch (error) {
       return NativeClipCutResult(ok: false, error: 'platform_${error.code}');
+    } finally {
+      await running.end();
     }
   }();
   return NativeClipCutTask(

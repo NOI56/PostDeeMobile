@@ -12,6 +12,8 @@ import 'package:postdee_mobile/features/uploader/clip_segmenter.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_preflight.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_settings.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
+import 'package:postdee_mobile/features/uploader/publish_video_plan.dart'
+    show instagramReelsMaxVideoBitsPerSecond, publishVideoBitrate1080Standard;
 import 'package:postdee_mobile/features/uploader/tiktok_video_preparer.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
@@ -187,6 +189,21 @@ class _Harness {
   /// Holds every cut open until completed.
   Completer<void>? cutGate;
 
+  /// Holds every encode (not a stream copy) open until completed.
+  Completer<void>? renderGate;
+
+  /// The video rate the probe reads in the clip, its draft copies and every
+  /// stream copy of it (a remux or a fast cut); null reads none.
+  int? sourceBitRate;
+  final bitRates = <String, int>{};
+
+  /// TikTok's preparation returns a clip that already meets TikTok's rules
+  /// as it is, as the engine does.
+  bool tikTokPassesThrough = false;
+
+  /// Every preparation request, in order.
+  final requests = <TikTokVideoPreparationRequest>[];
+
   /// Each preparation, remux included, and whether it ran before Post.
   final prepares = <({String input, bool remux, bool beforePost})>[];
   final cuts = <({ClipSegmentRequest request, bool beforePost})>[];
@@ -208,6 +225,9 @@ class _Harness {
       cuts.where((cut) => cut.beforePost).length;
 
   double _duration(String path) => durations[path] ?? sourceDuration;
+  int? _bitRate(String path) =>
+      bitRates[path] ??
+      (path.contains('/drafts/') || path == video.path ? sourceBitRate : null);
   (int, int) _shape(String path) =>
       shapes[path] ??
       (path.contains('/drafts/') || path == video.path
@@ -253,24 +273,34 @@ class _Harness {
       videoCodec: 'h264',
       audioCodec: 'aac',
       fps: 30,
+      realFps: 30,
+      videoBitRate: _bitRate(file.path),
       sampleRate: 48000,
       channels: 2,
       container: 'mov,mp4,m4a,3gp,3g2,mj2',
     );
   }
 
-  File _make(String name, File from, {(int, int)? shape}) {
+  /// A stream copy keeps [from]'s bytes; an encode ([bitRate] set) is half
+  /// as big.
+  File _make(String name, File from,
+      {(int, int)? shape, int? bitRate, List<int>? read}) {
+    final bytes = read ?? from.readAsBytesSync();
     final file = File('${root.path}/made/$name')
       ..createSync(recursive: true)
-      ..writeAsBytesSync(from.readAsBytesSync());
+      ..writeAsBytesSync(
+          bitRate == null ? bytes : bytes.sublist(0, bytes.length ~/ 2));
     durations[file.path] = _duration(from.path);
     if (shape != null) shapes[file.path] = shape;
+    final rate = bitRate ?? _bitRate(from.path);
+    if (rate != null) bitRates[file.path] = rate;
     made.add(file);
     return file;
   }
 
   Future<TikTokPreparedVideoResult> _prepare(
       TikTokVideoPreparationRequest request) async {
+    requests.add(request);
     prepares.add((
       input: request.inputFile.path,
       remux: request.remuxOnly,
@@ -288,8 +318,29 @@ class _Harness {
         cleanup: () async {},
       );
     }
-    final output = _make('prepared-${prepares.length}.mp4', request.inputFile,
-        shape: request.remuxOnly ? _shape(request.inputFile.path) : null);
+    if (!request.remuxOnly && request.allowPassthrough && tikTokPassesThrough) {
+      // TikTok's rules already hold: the input itself, deleting nothing.
+      final (width, height) = _shape(request.inputFile.path);
+      return TikTokPreparedVideoResult(
+        file: request.inputFile,
+        fileName: request.fileName,
+        sizeBytes: request.inputFile.lengthSync(),
+        width: width,
+        height: height,
+        durationSeconds: _duration(request.inputFile.path),
+        isPassthrough: true,
+        cleanup: () async {},
+      );
+    }
+    final index = prepares.length;
+    // An encode reads its input from the start.
+    final read = request.inputFile.readAsBytesSync();
+    if (!request.remuxOnly) await renderGate?.future;
+    final output = request.remuxOnly
+        ? _make('prepared-$index.mp4', request.inputFile,
+            shape: _shape(request.inputFile.path), read: read)
+        : _make('prepared-$index.mp4', request.inputFile,
+            bitRate: request.spec?.videoBitsPerSecond ?? 8000000, read: read);
     final (width, height) = _shape(output.path);
     return TikTokPreparedVideoResult(
       file: output,
@@ -298,6 +349,8 @@ class _Harness {
       width: width,
       height: height,
       durationSeconds: _duration(output.path),
+      // A stream copy holds the input's own streams.
+      isPassthrough: request.remuxOnly,
       cleanup: () async {
         if (output.existsSync()) output.deleteSync();
       },
@@ -314,6 +367,8 @@ class _Harness {
       final file = File('${folder.path}/$name')
         ..writeAsBytesSync(List<int>.filled(64 + range.index, 5));
       durations[file.path] = range.durationSeconds;
+      // A fast cut copies the clip's streams at their own rate.
+      if (sourceBitRate != null) bitRates[file.path] = sourceBitRate!;
       made.add(file);
       parts.add(ClipSegmentResult(
         file: file,
@@ -932,6 +987,184 @@ void main() {
     expect(harness.made, isNotEmpty);
     expect(harness.madeLeft, isEmpty);
     expect(harness.cutCleanups, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'a large clip is made smaller before Post, and Post uploads the '
+      'smaller file', (tester) async {
+    final harness = await _harness(tester)..sourceBitRate = 20000000;
+    await harness.seed(platforms: {'YOUTUBE_SHORTS', 'INSTAGRAM_REELS'});
+    await harness.mount(tester);
+    await goToUploaderStep(tester, 1);
+    await tester.pumpAndSettle();
+
+    // The MP4 rewrite the send makes anyway, then a smaller encode of it.
+    expect(harness.prepares.map((prepare) => prepare.remux), [true, false]);
+    expect(harness.workBeforePost, 2);
+    final remuxed = harness.made.first;
+    final shrink = harness.requests.last;
+    expect(shrink.inputFile.path, remuxed.path);
+    expect(shrink.allowPassthrough, isFalse);
+    expect(shrink.spec!.videoBitsPerSecond, publishVideoBitrate1080Standard);
+    expect(shrink.spec!.maxVideoBitsPerSecond,
+        instagramReelsMaxVideoBitsPerSecond,
+        reason: 'Instagram takes this file');
+    expect(shrink.maxDurationSeconds, isNull,
+        reason: 'TikTok is not in this post');
+    expect(remuxed.existsSync(), isFalse,
+        reason: 'The larger copy is deleted once the smaller one replaces it');
+    expect(harness.videoUploads, isEmpty);
+    final smaller = harness.madeLeft.single;
+    final smallerBytes = smaller.lengthSync();
+
+    await _post(tester, harness);
+
+    expect(harness.prepares, hasLength(2), reason: 'Post makes nothing again');
+    expect(harness.sent, [smaller.path]);
+    expect(harness.videoUploads.single.sizeBytes, smallerBytes);
+    expect(harness.posts.single.platforms.toSet(),
+        {'YOUTUBE_SHORTS', 'INSTAGRAM_REELS'});
+    expect(harness.madeLeft, isEmpty);
+    expect(harness.video.existsSync(), isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'Post before the smaller file is ready uploads the usual file at once '
+      'and deletes the unfinished one', (tester) async {
+    final harness = await _harness(tester)
+      ..sourceBitRate = 20000000
+      ..renderGate = Completer<void>();
+    await harness.seed(platforms: {'YOUTUBE_SHORTS', 'INSTAGRAM_REELS'});
+    await harness.mount(tester);
+    await goToUploaderStep(tester, 1);
+    await tester.pumpAndSettle();
+    expect(harness.prepares.map((prepare) => prepare.remux), [true, false]);
+    final remuxed = harness.made.single;
+
+    await _post(tester, harness);
+
+    expect(harness.prepares, hasLength(2),
+        reason: 'Post never starts a smaller encode of its own');
+    expect(harness.sent, [remuxed.path]);
+    expect(harness.posts, hasLength(1));
+    expect(_key('publish-flow-done'), findsOneWidget);
+
+    harness.renderGate!.complete();
+    await tester.pumpAndSettle();
+    expect(harness.made, hasLength(2));
+    expect(harness.madeLeft, isEmpty,
+        reason: 'The smaller file finished after Post is deleted');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'a trimmed part copied at the camera rate is made smaller before Post',
+      (tester) async {
+    final harness = await _harness(tester)
+      ..sourceDuration = 252
+      ..sourceBitRate = 20000000;
+    await harness.seed(
+        platforms: {'FACEBOOK_REELS'},
+        trims: _trims({SocialPlatform.facebookReels}));
+    await harness.mount(tester);
+    await goToUploaderStep(tester, 1);
+    await tester.pumpAndSettle();
+
+    expect(harness.cuts, hasLength(1));
+    expect(harness.renders, hasLength(1));
+    expect(harness.renders.single.input, contains('cut-0.0-89.5'));
+    final shrink = harness.requests.single;
+    expect(shrink.spec!.videoBitsPerSecond, publishVideoBitrate1080Standard);
+    expect(shrink.spec!.maxVideoBitsPerSecond, isNull);
+    final smaller =
+        harness.madeLeft.singleWhere((file) => file.path.contains('/made/'));
+
+    await _post(tester, harness);
+
+    expect(harness.cuts, hasLength(1));
+    expect(harness.renders, hasLength(1));
+    expect(harness.sent, [smaller.path]);
+    expect(harness.posts.single.platforms, ['FACEBOOK_REELS']);
+    expect(harness.madeLeft, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets("TikTok's untouched file is made smaller under TikTok's rules",
+      (tester) async {
+    final harness = await _harness(tester)
+      ..sourceBitRate = 20000000
+      ..tikTokPassesThrough = true;
+    await harness.seed(platforms: {'TIKTOK'});
+    await harness.mount(tester);
+    await goToUploaderStep(tester, 1);
+    await tester.pumpAndSettle();
+
+    expect(harness.renders, hasLength(2));
+    final tikTok = harness.requests.first;
+    final shrink = harness.requests.last;
+    expect(tikTok.allowPassthrough, isTrue);
+    expect(shrink.inputFile.path, tikTok.inputFile.path,
+        reason: "TikTok's file is the clip itself");
+    expect(shrink.allowPassthrough, isFalse);
+    expect(shrink.maxDurationSeconds, isNotNull);
+    expect(shrink.maxDurationSeconds, tikTok.maxDurationSeconds);
+    expect(shrink.spec!.videoBitsPerSecond, publishVideoBitrate1080Standard);
+    final smaller = harness.madeLeft.single;
+
+    await _post(tester, harness);
+
+    expect(harness.renders, hasLength(2));
+    expect(harness.sent, [smaller.path]);
+    expect(harness.posts.single.platforms, ['TIKTOK']);
+    expect(harness.madeLeft, isEmpty);
+    expect(harness.video.existsSync(), isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a clip near the rate an encode would use is not made smaller',
+      (tester) async {
+    final harness = await _harness(tester)..sourceBitRate = 10000000;
+    await harness.seed(platforms: {'YOUTUBE_SHORTS', 'INSTAGRAM_REELS'});
+    await harness.mount(tester);
+    await goToUploaderStep(tester, 1);
+    await tester.pumpAndSettle();
+    await goToUploaderStep(tester, 3);
+    await tester.pumpAndSettle();
+    expect(harness.workBeforePost, 0);
+
+    harness.posted = true;
+    await tester.tap(_key('publish-review-confirm'));
+    await tester.pumpAndSettle();
+
+    expect(harness.renders, isEmpty);
+    expect(harness.posts, hasLength(1));
+    expect(harness.madeLeft, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'closing the composer while the smaller file is made deletes it once '
+      'it stops', (tester) async {
+    final harness = await _harness(tester)
+      ..sourceBitRate = 20000000
+      ..renderGate = Completer<void>();
+    await harness.seed(platforms: {'YOUTUBE_SHORTS', 'INSTAGRAM_REELS'});
+    await harness.mount(tester);
+    await goToUploaderStep(tester, 1);
+    await tester.pumpAndSettle();
+    expect(harness.prepares.map((prepare) => prepare.remux), [true, false]);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    harness.renderGate!.complete();
+    await tester.pumpAndSettle();
+
+    expect(harness.made, hasLength(2));
+    expect(harness.madeLeft, isEmpty);
+    expect(harness.video.existsSync(), isTrue);
+    expect(harness.videoUploads, isEmpty);
     expect(tester.takeException(), isNull);
   });
 }

@@ -1,6 +1,6 @@
 # PostDee Mobile
 
-## Cuts and renders made while the caption is written (2026-12-12)
+## Cuts, renders and smaller uploads made while the caption is written (2026-12-12)
 
 Branch `claude/vigorous-napier-80643a`. The owner felt posting was slow:
 choices on the clip step that change the video (trim to fit, "เลือกช่วงเอง",
@@ -24,15 +24,32 @@ cut 26-79 s (`docs/DEVICE_BENCHMARK.md`).
   the steps deletes them at once; another clip, another post, another
   account or closing the composer deletes them too. If anything fails, the
   send prepares as before.
+- **Smaller uploads.** After those files are made, a main file that would
+  be uploaded at a phone camera's rate (about 17-20 Mbps for 1080p30) is
+  encoded again at the recommended upload rate (8 Mbps for 1080p up to
+  30 FPS, 12 Mbps above), so the upload is about half as big
+  (`uploader_early_shrink.dart`, owner approval 2026-12-12). The picture is
+  compressed twice (by the phone, then by the platform, as every upload
+  is), which is hard to see at these rates. Post never waits for it: if the
+  smaller file is not ready, the usual file goes out at once and the
+  unfinished one is deleted, so posting is never slower than before. Clips
+  near or below the target rate, HDR, above-1080p and squeezed clips stay
+  as they were; each destination's own checks still decide which file it
+  takes.
 - **Unchanged.** The website, iPhones and clip sets still prepare at Post.
-- **Checks.** New `test/uploader_early_render_test.dart` (13 tests: reuse at
+- **Checks.** New `test/uploader_early_render_test.dart` (19 tests: reuse at
   Post, Post during a running cut, the clip moving into the draft folder,
   channel and fit changes, no work for a passthrough clip, waiting for AI
   caption media and for the AI, old work stopping before new work, the
-  clip editor stopping it, deleted files on close).
+  clip editor stopping it, deleted files on close; and for smaller uploads:
+  a whole clip, Post before the smaller file is ready, a trimmed part,
+  TikTok's file, a clip near the target rate, closing while it runs) and
+  7 planner tests in `test/publish_video_plan_test.dart`.
 - **Not done.** Not checked on a phone: how fast posting feels, battery and
-  heat while the seller types, and a phone that kills the app mid-render
-  (its half-made file stays where an interrupted send's would).
+  heat while the seller types, how the smaller files look on each platform,
+  and a phone that kills the app mid-render (its half-made file stays where
+  an interrupted send's would). Uploading main while the channels' own
+  copies still render was not done.
 
 ## Cover picker like TikTok's, with a profile preview (2026-12-11)
 

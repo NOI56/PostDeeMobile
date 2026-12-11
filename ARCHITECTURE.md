@@ -1353,6 +1353,24 @@ original untouched because a browser cannot re-encode.
   preparing at Post. A process the phone kills mid-render leaves its file
   where an interrupted send would (cut folders are swept on the next cut;
   renders stay in the cache folder the system clears).
+- Smaller uploads (2026-12-12, owner): once those files exist, a main file
+  that would be uploaded with the clip's own streams (the remuxed original,
+  TikTok's untouched file, a fast cut) is encoded again before Post when its
+  video rate is at least 1.5 times the recommended rate for its size
+  (`publishShrinkSpec`: 8 Mbps for 1080p up to 30 FPS, 12 Mbps above, under
+  Instagram's limit when Instagram or Threads takes main), so the upload is
+  about half as big (`uploader_early_shrink.dart`). A clip that needs only
+  this still gets its usual files made first, and the smaller encode is a
+  second step that follows the same AI-first and nothing-else-busy rules.
+  A smaller file is used only when it is at most 85 % of the file it
+  replaces, lasts as long, keeps TikTok's preparation policy and length
+  limit, and serves every destination that takes main
+  (`_publishFileServes`); otherwise that file goes out as before. A send
+  never waits for it: Post uses the smaller set when it is finished, and
+  otherwise uploads the usual files at once while the unfinished encode
+  stops and deletes itself. HDR, above-1080p and non-square sources are
+  left to the send's own rules, and the draft's upload receipt keeps the
+  clip's fingerprint as before.
 - Mobile preflight checks each destination against the file it will
   receive.
 - Follow-ups (2026-11-22): a render whose FFmpeg progress stalls for 75 s

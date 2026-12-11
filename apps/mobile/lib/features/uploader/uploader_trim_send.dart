@@ -70,6 +70,10 @@ class _TrimPreparedFile {
   /// The upload content type of [file]'s real container.
   String contentType = 'video/mp4';
 
+  /// [file] is a new encode by the send's preparation, not the clip's or the
+  /// cut's own streams.
+  bool reencoded = false;
+
   /// The own copy of this file for destinations that cannot take it.
   List<_PublishCopy> copies = const [];
 }
@@ -740,6 +744,7 @@ extension _UploaderTrimSend on _UploaderScreenState {
       }
       prepared
         ..contentType = publishFiles.mainContentType
+        ..reencoded = publishFiles.mainReencoded
         ..metadata = publishFiles.mainMedia
         ..durationSeconds ??= publishFiles.mainMedia?.durationSeconds
         ..copies = publishFiles.copies;

@@ -152,6 +152,7 @@ part 'uploader_publish_files.dart';
 part 'uploader_publish_refusals.dart';
 part 'uploader_clip_prefetch.dart';
 part 'uploader_early_render.dart';
+part 'uploader_early_shrink.dart';
 part 'uploader_action_bar.dart';
 part 'uploader_step_navigation.dart';
 part 'uploader_clip_editor.dart';

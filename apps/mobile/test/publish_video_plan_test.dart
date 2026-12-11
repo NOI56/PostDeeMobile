@@ -1268,6 +1268,96 @@ void main() {
     });
   });
 
+  group('shrinking a large upload', () {
+    test('a 1080p30 file at a phone camera rate becomes 8 Mbps', () {
+      final spec = publishShrinkSpec(_source(videoBitRate: 20000000),
+          forInstagram: false)!;
+      expect(spec.variant, _main);
+      expect((spec.width, spec.height, spec.frameRate), (1080, 1920, 30));
+      expect(spec.videoBitsPerSecond, publishVideoBitrate1080Standard);
+      expect(spec.maxVideoBitsPerSecond, isNull);
+      expect(spec.toneMapHdr, isFalse);
+      expect(spec.canvas, isNull);
+      expect(spec.cropToFill, isFalse);
+    });
+
+    test('a 60 FPS file keeps its rate at 12 Mbps', () {
+      final spec = publishShrinkSpec(_source(fps: 60, videoBitRate: 30000000),
+          forInstagram: false)!;
+      expect(spec.frameRate, 60);
+      expect(spec.videoBitsPerSecond, publishVideoBitrate1080High);
+    });
+
+    test('a smaller frame aims at its own size\'s rate', () {
+      final spec = publishShrinkSpec(
+          _source(width: 720, height: 1280, videoBitRate: 12000000),
+          forInstagram: false)!;
+      expect((spec.width, spec.height), (720, 1280));
+      expect(spec.videoBitsPerSecond, publishVideoBitrate720Standard);
+    });
+
+    test('a file Instagram takes keeps under Instagram\'s hard limit', () {
+      final spec = publishShrinkSpec(_source(videoBitRate: 24000000),
+          forInstagram: true)!;
+      expect(spec.videoBitsPerSecond, publishVideoBitrate1080Standard);
+      expect(spec.maxVideoBitsPerSecond, instagramReelsMaxVideoBitsPerSecond);
+    });
+
+    test('a file near or below the rate an encode would use is left alone',
+        () {
+      // 1.5 times 8 Mbps is where shrinking starts for 1080p30.
+      expect(publishShrinkSpec(_source(videoBitRate: 11900000),
+          forInstagram: false), isNull);
+      expect(publishShrinkSpec(_source(videoBitRate: 8000000),
+          forInstagram: false), isNull);
+      expect(publishShrinkSpec(_source(videoBitRate: 12000000),
+          forInstagram: false), isNotNull);
+    });
+
+    test('a file without a rate reading is left alone', () {
+      final source = PublishVideoSource(
+        width: 1080,
+        height: 1920,
+        durationSeconds: 30,
+        sizeBytes: 0,
+        averageFrameRate: 30,
+        realFrameRate: 30,
+        videoCodec: 'h264',
+        hasAudio: false,
+        container: 'mov,mp4,m4a,3gp,3g2,mj2',
+      );
+      expect(source.estimatedVideoBitsPerSecond, isNull);
+      expect(publishShrinkSpec(source, forInstagram: false), isNull);
+    });
+
+    test('HDR, above-1080p and squeezed files are left to the send', () {
+      expect(
+          publishShrinkSpec(
+              _source(videoBitRate: 30000000, colorTransfer: 'smpte2084'),
+              forInstagram: false),
+          isNull);
+      expect(
+          publishShrinkSpec(
+              _source(width: 2160, height: 3840, videoBitRate: 60000000),
+              forInstagram: false),
+          isNull);
+      final squeezed = PublishVideoSource(
+        width: 1080,
+        height: 1920,
+        durationSeconds: 30,
+        sizeBytes: 75000000,
+        averageFrameRate: 30,
+        realFrameRate: 30,
+        videoCodec: 'h264',
+        videoBitRate: 20000000,
+        hasAudio: false,
+        container: 'mov,mp4,m4a,3gp,3g2,mj2',
+        pixelAspectRatio: 1.333,
+      );
+      expect(publishShrinkSpec(squeezed, forInstagram: false), isNull);
+    });
+  });
+
   test('FFmpeg progress is read from its latest block', () {
     expect(readFfmpegProgressSeconds('out_time_us=1500000\nprogress=continue'),
         1.5);

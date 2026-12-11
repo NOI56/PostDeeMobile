@@ -46,15 +46,21 @@ typedef _EarlyRenderPlan = ({
 /// while its media is being prepared or the AI is writing, though work
 /// already running is not stopped for it.
 ///
+/// Once those files exist, a main file that would be uploaded with the
+/// clip's own streams at a phone camera's rate is made smaller as a second
+/// step ([_UploaderEarlyShrink]), which a send never waits for; a clip that
+/// only needs that step gets its usual files made first.
+///
 /// Post uses the files only when the send's key matches every input that
 /// shapes them ([serves]); anything else is deleted and the send prepares
 /// as before. Any change to those inputs, another clip, another post,
 /// another account or closing the composer deletes them too.
 class _EarlyPublishRender {
-  _EarlyPublishRender(this.inputs, this.sourceBytes)
+  _EarlyPublishRender(this.inputs, this.plan, this.sourceBytes)
       : sourcePaths = {inputs.sourcePath};
 
   final _EarlyRenderInputs inputs;
+  final _EarlyRenderPlan plan;
 
   /// The clip's size when the work started.
   final int sourceBytes;
@@ -75,7 +81,22 @@ class _EarlyPublishRender {
   /// The last render line, shown again when a send takes the work.
   ({PublishFlowStage stage, double fraction, String? detail})? lastProgress;
 
+  /// The send's usual files; null when none were made.
   late final Future<_KeptPublishPreparation?> result;
+
+  /// [result]'s files once made, which the smaller files start from.
+  _KeptPublishPreparation? made;
+
+  /// Making [made]'s large main files smaller, once started (at most once).
+  Future<_KeptPublishPreparation?>? shrinking;
+
+  /// [made] with its smaller main files, once finished: it then holds every
+  /// file kept, and a send takes it instead.
+  _KeptPublishPreparation? shrunk;
+
+  /// A send took the work: nothing more starts, and smaller files still
+  /// being made stop and are deleted.
+  bool taken = false;
 
   /// [current] describes the same files as these.
   bool madeFor(_EarlyRenderInputs current) =>
@@ -157,7 +178,10 @@ extension _UploaderEarlyRender on _UploaderScreenState {
     }
     final request = _earlyRenderRequest();
     if (work != null) {
-      if (request != null && work.madeFor(request.inputs)) return;
+      if (request != null && work.madeFor(request.inputs)) {
+        _startEarlyShrink(work);
+        return;
+      }
       slot.work = null;
       unawaited(_discardEarlyRender(work));
     }
@@ -283,15 +307,40 @@ extension _UploaderEarlyRender on _UploaderScreenState {
     } catch (_) {
       return null;
     }
-    final work = _EarlyPublishRender(inputs, sourceBytes);
+    final work = _EarlyPublishRender(inputs, plan, sourceBytes);
     bool stopped() =>
         work.cancelled ||
         !mounted ||
         PostDeeAuthSessionStore.instance.session.stableUserId !=
             inputs.user ||
         (work.sendCancelled?.call() ?? false);
-    work.result = _runEarlyRender(work, plan, stopped);
+    work.result = _runEarlyRender(work, plan, stopped).then((kept) {
+      work.made = kept;
+      // The smaller files may start now.
+      if (kept != null && mounted) _scheduleEarlyPublishRender();
+      return kept;
+    });
     return work;
+  }
+
+  /// Starts making [work]'s large main files smaller once its usual files
+  /// exist and nothing else is busy (the AI caption first, as for [work]).
+  void _startEarlyShrink(_EarlyPublishRender work) {
+    final kept = work.made;
+    if (kept == null ||
+        work.shrinking != null ||
+        work.taken ||
+        work.cancelled ||
+        !_earlyRenderMayStart) {
+      return;
+    }
+    final user = work.inputs.user;
+    bool stopped() =>
+        work.cancelled ||
+        work.taken ||
+        !mounted ||
+        PostDeeAuthSessionStore.instance.session.stableUserId != user;
+    work.shrinking = _shrinkEarlyRender(work, kept, stopped);
   }
 
   /// Makes the files as the send would, without its status lines, notes or
@@ -408,7 +457,8 @@ extension _UploaderEarlyRender on _UploaderScreenState {
 
   /// Whether the send of [plan] would cut or render anything beyond copying
   /// the clip's streams: a trimmed part always is; a whole file is when its
-  /// main must be encoded or a channel needs its own copy.
+  /// main must be encoded or a channel needs its own copy. A main file worth
+  /// making smaller counts too.
   Future<bool> _earlyRenderNeeded(File source, _EarlyRenderPlan plan) async {
     final trimmed = plan.trimmed;
     if (trimmed != null && trimmed.any((need) => need.range != null)) {
@@ -434,7 +484,9 @@ extension _UploaderEarlyRender on _UploaderScreenState {
       return (files.main != null && !files.mainMayPassThrough) ||
           sent.any((platform) =>
               (files.platformVariants[platform] ?? PublishVideoVariant.main) !=
-              PublishVideoVariant.main);
+              PublishVideoVariant.main) ||
+          // A large main sent with the clip's own streams is made smaller.
+          _earlyShrinkWanted(video, files, sent);
     }
 
     if (trimmed != null) {
@@ -446,9 +498,11 @@ extension _UploaderEarlyRender on _UploaderScreenState {
 
   /// The files made ahead for a send with [key], waiting for them when they
   /// are still being made; null when there are none or they are for
-  /// something else, which is then deleted. Files that are the clip itself
-  /// (a stream copy that fell back to the original) are not used once Post
-  /// has saved the clip into the draft's folder: the send reads that copy.
+  /// something else, which is then deleted. Smaller main files are used when
+  /// they are ready and never waited for: unfinished ones stop and are
+  /// deleted. Files that are the clip itself (a stream copy that fell back
+  /// to the original) are not used once Post has saved the clip into the
+  /// draft's folder: the send reads that copy.
   Future<_KeptPublishPreparation?> _takeEarlyPublishRender(
     _PublishPreparationKey? key, {
     _PublishProgressReport? report,
@@ -465,6 +519,7 @@ extension _UploaderEarlyRender on _UploaderScreenState {
       return null;
     }
     work
+      ..taken = true
       ..sendCancelled = isCancelled
       ..sendReport = report;
     final last = work.lastProgress;
@@ -472,8 +527,15 @@ extension _UploaderEarlyRender on _UploaderScreenState {
       report(PublishFlowStage.preparing, PublishProgressBudget.rendersStart);
       if (last != null) report(last.stage, last.fraction, detail: last.detail);
     }
-    final kept = await work.result;
-    if (kept == null) return null;
+    final made = await work.result;
+    if (made == null) return null;
+    final kept = work.shrunk ?? made;
+    final shrinking = work.shrinking;
+    // Smaller files still being made stop (the work is taken) and delete
+    // themselves; nothing else renders until they have.
+    if (shrinking != null && work.shrunk == null) {
+      _noteEarlyRenderStopping(shrinking);
+    }
     if (work.cancelled ||
         !kept.stillOnDisk ||
         (key.sourcePath != work.inputs.sourcePath &&
@@ -506,17 +568,32 @@ extension _UploaderEarlyRender on _UploaderScreenState {
   /// future completes then.
   Future<void> _discardEarlyRender(_EarlyPublishRender work) {
     work.cancelled = true;
-    final stopped = work.result
-        .then((kept) => kept?.discard())
-        .then<void>((_) {}, onError: (Object _) {});
-    final slot = _earlyRenderSlots[this];
-    if (slot != null) {
-      slot.stopping = stopped;
-      unawaited(stopped.whenComplete(() {
-        if (identical(slot.stopping, stopped)) slot.stopping = null;
-        if (mounted) _scheduleEarlyPublishRender();
-      }));
-    }
+    final stopped = work.result.then((made) async {
+      // Smaller files being made stop first; once made, they hold every
+      // file kept.
+      try {
+        await work.shrinking;
+      } catch (_) {/* It deletes its own files. */}
+      await (work.shrunk ?? made)?.discard();
+    }).then<void>((_) {}, onError: (Object _) {});
+    _noteEarlyRenderStopping(stopped);
     return stopped;
+  }
+
+  /// Nothing new starts until [stopping] (and anything still stopping
+  /// before it) completes, so two renders never share the video engine.
+  void _noteEarlyRenderStopping(Future<Object?> stopping) {
+    final slot = _earlyRenderSlots[this];
+    if (slot == null) return;
+    final previous = slot.stopping;
+    final done = Future.wait<Object?>([
+      if (previous != null) previous,
+      stopping,
+    ]).then<void>((_) {}, onError: (Object _) {});
+    slot.stopping = done;
+    unawaited(done.whenComplete(() {
+      if (identical(slot.stopping, done)) slot.stopping = null;
+      if (mounted) _scheduleEarlyPublishRender();
+    }));
   }
 }

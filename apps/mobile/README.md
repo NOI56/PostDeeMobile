@@ -25,10 +25,11 @@ cut 26-79 s (`docs/DEVICE_BENCHMARK.md`).
   account or closing the composer deletes them too. If anything fails, the
   send prepares as before.
 - **Unchanged.** The website, iPhones and clip sets still prepare at Post.
-- **Checks.** New `test/uploader_early_render_test.dart` (11 tests: reuse at
+- **Checks.** New `test/uploader_early_render_test.dart` (13 tests: reuse at
   Post, Post during a running cut, the clip moving into the draft folder,
   channel and fit changes, no work for a passthrough clip, waiting for AI
-  caption media and for the AI, deleted files on close).
+  caption media and for the AI, old work stopping before new work, the
+  clip editor stopping it, deleted files on close).
 - **Not done.** Not checked on a phone: how fast posting feels, battery and
   heat while the seller types, and a phone that kills the app mid-render
   (its half-made file stays where an interrupted send's would).

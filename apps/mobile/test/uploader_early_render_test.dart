@@ -15,7 +15,11 @@ import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/tiktok_video_preparer.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
+import 'package:postdee_mobile/features/uploader/clip_editor_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+// Replaces the native interface already used by video_player.
+// ignore: depend_on_referenced_packages
+import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
 import 'support/publish_preflight_fixtures.dart';
 import 'support/test_publish_draft_store.dart';
@@ -51,6 +55,52 @@ SubscriptionStatusResult _subscription({bool aiCaptions = false}) =>
       phoneVerified: true,
       requiresPhoneVerification: false,
     );
+
+/// Plays nothing: the review's preview only needs a player that opens.
+class _PreviewVideoPlatform extends VideoPlayerPlatform {
+  final events = <int, StreamController<VideoEvent>>{};
+
+  @override
+  Future<void> init() async {}
+
+  @override
+  Future<int?> createWithOptions(VideoCreationOptions options) async {
+    final id = events.length + 1;
+    events[id] = StreamController<VideoEvent>(onListen: () {
+      events[id]!.add(VideoEvent(
+        eventType: VideoEventType.initialized,
+        duration: const Duration(seconds: 10),
+        size: const Size(1080, 1920),
+      ));
+    });
+    return id;
+  }
+
+  @override
+  Stream<VideoEvent> videoEventsFor(int playerId) => events[playerId]!.stream;
+
+  @override
+  Future<void> dispose(int playerId) async => events[playerId]?.close();
+
+  @override
+  Future<void> setLooping(int playerId, bool looping) async {}
+
+  @override
+  Future<void> setVolume(int playerId, double volume) async {}
+
+  @override
+  Future<void> setMixWithOthers(bool mixWithOthers) async {}
+
+  @override
+  Future<void> pause(int playerId) async {}
+
+  @override
+  Future<void> play(int playerId) async {}
+
+  @override
+  Widget buildViewWithOptions(VideoViewOptions options) =>
+      const ColoredBox(color: Colors.blue);
+}
 
 /// [request] with its clip replaced by [video].
 PublishDraftSaveRequest _withVideo(PublishDraftSaveRequest request, File video) =>
@@ -285,6 +335,7 @@ class _Harness {
 
   Widget app({
     bool aiCaptions = false,
+    UploaderClipEditorLauncher? openClipEditor,
     Future<List<File>> Function()? extractFrames,
     Future<RealClipCaptionResult> Function()? answerCaption,
   }) =>
@@ -293,6 +344,8 @@ class _Harness {
           body: UploaderScreen(
             draftStore: store,
             initialDraftId: _draftId,
+            enableClipEditor: openClipEditor != null,
+            openClipEditor: openClipEditor,
             enableRevenueCatBilling: false,
             now: () => _now,
             probePublishMedia: _probe,
@@ -758,6 +811,81 @@ void main() {
     // The AI may upload the clip for its caption; the cut is not sent.
     expect(harness.sent.where((path) => path.contains('cut-')), isEmpty);
     expect(harness.posts, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'work for an old choice stops before the cut for the new choice starts',
+      (tester) async {
+    final harness = await _harness(tester)
+      ..sourceDuration = 252
+      ..cutGate = Completer<void>();
+    await harness.seed(
+        platforms: {'FACEBOOK_REELS', 'INSTAGRAM_REELS'},
+        trims: _trims(
+            {SocialPlatform.facebookReels, SocialPlatform.instagramReels}));
+    await harness.mount(tester);
+    await goToUploaderStep(tester, 1);
+    await tester.pumpAndSettle();
+    expect(harness.cuts, hasLength(1));
+
+    await _toggleChannel(tester, 'INSTAGRAM_REELS');
+    await goToUploaderStep(tester, 1);
+    await tester.pumpAndSettle();
+    expect(harness.cuts, hasLength(1),
+        reason: 'Two renders never share the video engine');
+
+    harness.cutGate!.complete();
+    await tester.pumpAndSettle();
+
+    expect(harness.cuts, hasLength(2));
+    expect(harness.madeLeft, hasLength(1),
+        reason: "The stopped work's cut is deleted");
+    expect(harness.madeLeft.single.path, contains('cuts-2'));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'opening the clip editor from the preview stops the early work and '
+      'deletes its files', (tester) async {
+    final previousPlatform = VideoPlayerPlatform.instance;
+    VideoPlayerPlatform.instance = _PreviewVideoPlatform();
+    addTearDown(() => VideoPlayerPlatform.instance = previousPlatform);
+    final harness = await _harness(tester)..sourceDuration = 252;
+    await harness.seed(
+        platforms: {'FACEBOOK_REELS'},
+        trims: _trims({SocialPlatform.facebookReels}));
+    int? filesWhileEditing;
+    int? cutsWhileEditing;
+    await tester.pumpWidget(harness.app(
+      openClipEditor: (context, request) async {
+        await Future<void>.delayed(Duration.zero);
+        filesWhileEditing = harness.madeLeft.length;
+        cutsWhileEditing = harness.cuts.length;
+        return null;
+      },
+    ));
+    await tester.pumpAndSettle();
+    await goToUploaderStep(tester, 3);
+    await tester.pumpAndSettle();
+    expect(harness.cuts, hasLength(1));
+    expect(harness.madeLeft, hasLength(1));
+
+    final preview = _key('publish-review-preview');
+    await tester.scrollUntilVisible(preview, 200,
+        scrollable: uploaderMainScroll);
+    await tester.ensureVisible(preview);
+    await tester.pumpAndSettle();
+    await tester.tap(preview);
+    await tester.pumpAndSettle();
+    await tester.tap(_key('post-video-preview-edit-clip'));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+
+    expect(filesWhileEditing, 0,
+        reason: 'The editor renders alone on the video engine');
+    expect(cutsWhileEditing, 1);
     expect(tester.takeException(), isNull);
   });
 

@@ -97,10 +97,17 @@ class _EarlyPublishRender {
       key.files == inputs.files;
 }
 
+/// How long a send waits for discarded early work to stop before it renders.
+const _earlyRenderStopWait = Duration(seconds: 10);
+
 /// The screen's early work, kept beside its state.
 class _EarlyRenderSlot {
   _EarlyPublishRender? work;
   bool checkScheduled = false;
+
+  /// Deleted work that has not stopped yet. Nothing new starts until it has,
+  /// so two renders never share the phone's video engine.
+  Future<void>? stopping;
 }
 
 final _earlyRenderSlots = Expando<_EarlyRenderSlot>('early publish render');
@@ -152,7 +159,7 @@ extension _UploaderEarlyRender on _UploaderScreenState {
     if (work != null) {
       if (request != null && work.madeFor(request.inputs)) return;
       slot.work = null;
-      _discardEarlyRender(work);
+      unawaited(_discardEarlyRender(work));
     }
     if (request == null || !_earlyRenderMayStart) return;
     slot.work = _startEarlyRender(request.inputs, request.plan);
@@ -229,10 +236,13 @@ extension _UploaderEarlyRender on _UploaderScreenState {
     );
   }
 
-  /// The seller is past the clip step, nothing else is busy, and no other
+  /// The seller is past the clip step, nothing else is busy (the clip
+  /// editor's own render included), earlier work has stopped, and no other
   /// files are kept or made ahead for a send.
   bool get _earlyRenderMayStart =>
       UploaderStepOrder.isAfter(_currentStep, UploaderStep.clip) &&
+      _earlyRenderSlot.stopping == null &&
+      !_isOpeningClipEditor &&
       !_formBusy &&
       !_channelTrimFlowOpen &&
       _preparingClip == null &&
@@ -449,7 +459,9 @@ extension _UploaderEarlyRender on _UploaderScreenState {
     if (slot == null || work == null) return null;
     slot.work = null;
     if (key == null || !work.serves(key)) {
-      _discardEarlyRender(work);
+      // The send renders next: let this work stop first, within reason.
+      await _discardEarlyRender(work)
+          .timeout(_earlyRenderStopWait, onTimeout: () {});
       return null;
     }
     work
@@ -487,13 +499,24 @@ extension _UploaderEarlyRender on _UploaderScreenState {
     final work = slot?.work;
     if (slot == null || work == null) return;
     slot.work = null;
-    _discardEarlyRender(work);
+    unawaited(_discardEarlyRender(work));
   }
 
-  void _discardEarlyRender(_EarlyPublishRender work) {
+  /// Stops [work] and deletes its files once it has stopped; the returned
+  /// future completes then.
+  Future<void> _discardEarlyRender(_EarlyPublishRender work) {
     work.cancelled = true;
-    unawaited(work.result
+    final stopped = work.result
         .then((kept) => kept?.discard())
-        .catchError((Object _) {}));
+        .then<void>((_) {}, onError: (Object _) {});
+    final slot = _earlyRenderSlots[this];
+    if (slot != null) {
+      slot.stopping = stopped;
+      unawaited(stopped.whenComplete(() {
+        if (identical(slot.stopping, stopped)) slot.stopping = null;
+        if (mounted) _scheduleEarlyPublishRender();
+      }));
+    }
+    return stopped;
   }
 }

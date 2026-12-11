@@ -23,6 +23,10 @@ Dated delivery records that used to sit at the top of the root
 - Owner decision: AI captions look at the first 5 minutes at most (3 minutes at first, widened to 5 the same day after the owner saw Staging cost about $0.016 for a 5-minute Smart caption; `caption_media_limits.dart`, `-t 300` on the sound file and preview, stills spread over them, no whole-clip upload of a longer clip, split-set opening lines only for parts starting inside them).
 - Test Lab after the fixes (`postdee-bench-20261212-033702`): all 19 steps passed on all four phones, no FFprobe check failure. Standard sound 0.5-2.6 s (encoded: 1.9-12.9 s); Smart preview 5.6-17.6 s (43.6 s on the realme C11 and 36.6 s on the Galaxy A10 before); 4K preview and stills together 11-36 s with no crash.
 
+## Standard downloads its clip in url mode (2026-12-12, local candidate)
+
+- With `AI_CAPTION_MEDIA_INPUT=url`, the caption route sends the clip as a signed link only for tiers whose primary model is outside the Gemini 1 and 2 families (`captionClipLinks.ts`). Smart on `gemini-3.5-flash-lite` keeps the link; Standard on `gemini-2.5-flash-lite` downloads the clip as in inline mode, because a live probe showed 2.5 reads a linked clip about three times slower (9.8 s against 3.0 s inline), which on Staging started the backup model at the 8 s hedge almost every time.
+
 ## Send files made while the caption is written, and smaller uploads (2026-12-12, local candidate)
 
 - Owner question 2026-12-12: posting felt slow because every cut and render waited for Post. New part `uploader_early_render.dart` (`_EarlyPublishRender`, kept beside the state through an `Expando` so `uploader_screen.dart` gains only hook lines) makes a single Android post's files once the seller is past the clip step, for a trimmed part or a whole clip that needs an encode or a channel's own copy. Nothing is uploaded ahead.

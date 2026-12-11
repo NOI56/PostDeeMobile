@@ -5755,7 +5755,17 @@ audio-only mode.
   change; the caption trace adds `mediaInput` (`inline` or `url`), never the
   link. Not yet verified against Gemini with an R2 link: turn it on in
   Staging first. If Gemini cannot fetch the link the caption falls back to
-  the uncharged template, as for any provider error.
+  the uncharged template, as for any provider error. Since 2026-12-12 only a
+  tier whose primary model is outside the Gemini 1 and 2 families gets the
+  link (`apps/api/src/modules/captions/captionClipLinks.ts`); with the default
+  models that is Smart (`gemini-3.5-flash-lite`), while Standard
+  (`gemini-2.5-flash-lite`) downloads the clip as in `inline` mode and its
+  trace says `mediaInput: "inline"`. A live probe on 2026-12-12 showed 2.5
+  reads a linked clip but about three times slower than the same clip inline
+  (9.8 s against 3.0 s), and reports no tokens for it; on Staging that delay
+  started the backup model at the 8 s hedge on almost every Standard caption.
+  Standard requests in `url` mode therefore hold their clip like `inline`
+  ones, which the memory-based slot count already assumes.
 - Admission follow-up (2026-10-30, local implementation): the same two-slot
   budget covers the legacy transcription fallback as well as Gemini. Once
   admitted, Gemini atomically reserves the existing caption-credit cost before
@@ -8921,7 +8931,7 @@ separately as `purchasedPlan` (see that route and
 | `CAPTION_GENERATION_TIMEOUT_MS` | `25000` | Standard server deadline (minimum 8000; hedge must be 3 s shorter) |
 | `CAPTION_SMART_GENERATION_TIMEOUT_MS` | `50000` | Smart server deadline |
 | `AI_CAPTION_MAX_CONCURRENT` | unset (sized from memory) | Clip-caption requests that may hold media at once per API instance (1–64; 1–16 before 2026-12-07); extra requests get `503 AI_MEDIA_BUSY`. Since 2026-11-28, when unset the API sizes it at startup from the container memory limit Node reports: (limit − 250 MB) ÷ 80 MB, at least 1 and at most 64, so 3 on a 512 MB instance, 22 on 2 GB and 48 on 4 GB; 3 when the limit cannot be read. The ceiling of 64 stays inside the Gemini Tier 1 per-minute quota (4,000 requests and 4 M input tokens per model) at the measured 5,000–8,500 tokens per request. A request with a 15 MB clip and ten frames was measured at about 80 MB while the primary and backup models both send it. Startup logs `AI caption slots` with `slots` and `source` (`memory`, `setting` or `fallback`). Setting the key overrides the sizing |
-| `AI_CAPTION_MEDIA_INPUT` | `inline` | `inline` downloads the clip and sends its bytes to Gemini; `url` sends its signed storage link for Gemini to fetch (about 8 MB per request instead of about 80 MB). Any other value stops startup. Off until verified on Staging (2026-11-28) |
+| `AI_CAPTION_MEDIA_INPUT` | `inline` | `inline` downloads the clip and sends its bytes to Gemini; `url` sends its signed storage link for Gemini to fetch (about 8 MB per request instead of about 80 MB). Any other value stops startup. Since 2026-12-12 only tiers whose primary model is Gemini 3 or later get the link (Smart with the defaults); Standard on `gemini-2.5-flash-lite` still downloads the clip. Off until verified on Staging (2026-11-28) |
 | `PUBLISH_MAX_CONCURRENT` | `4` | Posts the in-process publish scheduler publishes at once (1–32). Protects the publishing provider; a waiting publish holds no database connection |
 | `AI_CAPTION_SMART_ENABLED` | `false` | Offers and accepts Smart captions; Staging only until approved |
 | `POSTPROXY_TIKTOK_PRIVATE_ONLY` | `false` | With `SOCIAL_PUBLISHER=postproxy`: TikTok Direct Post is offered, accepted and sent to PostProxy as Only me (`SELF_ONLY`) instead of public. For PostDee's own TikTok app saved at PostProxy (BYOK) while TikTok has not audited it, because TikTok then refuses public posts. Turn it off once the audit passes |

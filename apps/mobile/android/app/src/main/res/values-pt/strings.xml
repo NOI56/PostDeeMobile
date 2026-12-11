@@ -2,4 +2,6 @@
 <resources>
     <string name="push_channel_name">Notificações da PostDee</string>
     <string name="push_channel_description">Resultados dos posts, respostas da equipe PostDee e avisos da conta</string>
+    <string name="send_channel_name">Envio de posts</string>
+    <string name="send_channel_description">Mostra o progresso enquanto a PostDee prepara e envia seu post</string>
 </resources>

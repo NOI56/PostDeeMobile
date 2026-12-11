@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 
 import 'clip_segmenter.dart' show ClipSegmentTask;
+import 'media3_crash_guard.dart';
 
 /// Android's own media engine (Media3 Transformer) renders a video on the
 /// phone's video hardware and GPU: one or more clipped pieces, each with an
@@ -289,11 +290,14 @@ String? _shortText(Object? value, int limit) {
 
 /// Reads what the native renderer supports, or null when there is none
 /// (iOS, web, tests, an old Android build) or it is switched off
-/// ([enabled] is the kill switch; tests may turn it off).
+/// ([enabled] is the kill switch; tests may turn it off), or after the app
+/// died during a Media3 job in this build ([Media3CrashGuard]).
 Future<MediaRenderCapabilities?> readNativeMediaRenderCapabilities(
     {MethodChannel channel = nativeMediaRenderChannel,
-    bool enabled = nativeMediaRenderEnabled}) async {
+    bool enabled = nativeMediaRenderEnabled,
+    Media3CrashGuard? guard}) async {
   if (!enabled) return null;
+  if (!await (guard ?? Media3CrashGuard.instance).allowsMedia3()) return null;
   try {
     final reply =
         await channel.invokeMapMethod<String, Object?>('capabilities');
@@ -313,12 +317,18 @@ Future<MediaRenderCapabilities?> readNativeMediaRenderCapabilities(
 
 /// Starts [request] on Android's Media3 engine. A missing or failing native
 /// side is reported as a failed result, never thrown, so the caller can fall
-/// back to FFmpeg. With the kill switch ([enabled]) off nothing native runs.
+/// back to FFmpeg. With the kill switch ([enabled]) off, or once [guard]
+/// blocks Media3 on this phone, nothing native runs; otherwise the guard
+/// marks the render as running until the native side answers.
 Future<MediaRenderTask> startNativeMediaRender(MediaRenderRequest request,
     {MethodChannel channel = nativeMediaRenderChannel,
-    bool enabled = nativeMediaRenderEnabled}) async {
+    bool enabled = nativeMediaRenderEnabled,
+    Media3CrashGuard? guard}) async {
   final result = () async {
     if (!enabled) return MediaRenderResult.unavailable;
+    final crashGuard = guard ?? Media3CrashGuard.instance;
+    if (!await crashGuard.allowsMedia3()) return MediaRenderResult.unavailable;
+    final running = await crashGuard.begin();
     try {
       final reply = await channel.invokeMapMethod<String, Object?>(
           'render', request.toArguments());
@@ -338,6 +348,8 @@ Future<MediaRenderTask> startNativeMediaRender(MediaRenderRequest request,
       return MediaRenderResult.unavailable;
     } on PlatformException catch (error) {
       return MediaRenderResult(ok: false, error: 'platform_${error.code}');
+    } finally {
+      await running.end();
     }
   }();
   return MediaRenderTask(

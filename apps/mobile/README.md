@@ -37,13 +37,14 @@ cut 26-79 s (`docs/DEVICE_BENCHMARK.md`).
   as they were; each destination's own checks still decide which file it
   takes.
 - **Unchanged.** The website, iPhones and clip sets still prepare at Post.
-- **Checks.** New `test/uploader_early_render_test.dart` (19 tests: reuse at
+- **Checks.** New `test/uploader_early_render_test.dart` (20 tests: reuse at
   Post, Post during a running cut, the clip moving into the draft folder,
   channel and fit changes, no work for a passthrough clip, waiting for AI
   caption media and for the AI, old work stopping before new work, the
   clip editor stopping it, deleted files on close; and for smaller uploads:
   a whole clip, Post before the smaller file is ready, a trimmed part,
-  TikTok's file, a clip near the target rate, closing while it runs) and
+  TikTok's file, a clip near the target rate, closing while it runs, and a
+  send that waits for a stopping encode before it renders again) and
   7 planner tests in `test/publish_video_plan_test.dart`.
 - **Not done.** Not checked on a phone: how fast posting feels, battery and
   heat while the seller types, how the smaller files look on each platform,

@@ -2,4 +2,6 @@
 <resources>
     <string name="push_channel_name">PostDeeの通知</string>
     <string name="push_channel_description">投稿の結果、PostDeeチームからの返信、アカウントのお知らせ</string>
+    <string name="send_channel_name">投稿の送信</string>
+    <string name="send_channel_description">PostDeeが投稿を準備して送信している間の進み具合を表示します</string>
 </resources>

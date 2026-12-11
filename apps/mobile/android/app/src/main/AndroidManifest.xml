@@ -9,6 +9,15 @@
          ID (google_analytics_adid_collection_enabled below). -->
     <uses-permission android:name="android.permission.ACCESS_ADSERVICES_AD_ID" tools:node="remove"/>
     <uses-permission android:name="android.permission.ACCESS_ADSERVICES_ATTRIBUTION" tools:node="remove"/>
+    <!-- A post keeps being prepared and sent while the member is in another
+         app or the screen is off (BackgroundSendService.kt, owner decision
+         2026-12-11). Google Play's foreground service declaration names the
+         same type: dataSync, "Network transfer: upload"
+         (docs/PLAY_STORE_LISTING.md). WAKE_LOCK also comes with Firebase
+         Messaging; it is listed here because the send uses it too. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <application
         android:label="PostDee"
         android:name="${applicationName}"
@@ -71,6 +80,14 @@
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="postdee_alerts" />
+        <!-- Shows a send's progress and keeps PostDee running until the
+             server has the post. Swiping PostDee away also ends the Flutter
+             engine doing the work, so the service stops with the task. -->
+        <service
+            android:name=".BackgroundSendService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"
+            android:stopWithTask="true" />
         <!-- Asks Google Play services to install its copy of the system photo
              picker on Android 10 and older, so picking a clip looks the same
              as on newer phones (see core/platform/system_photo_picker.dart).

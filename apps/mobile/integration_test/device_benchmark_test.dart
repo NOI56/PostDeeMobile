@@ -1,3 +1,5 @@
+import 'dart:io';
+
 // Times the work PostDee does on the phone itself (copying a picked clip,
 // reading it, AI caption files, clip splits, the clip editor export and the
 // files made for posting) on real phones, for example in Firebase Test Lab.
@@ -276,5 +278,116 @@ void main() {
       );
       await prepared.cleanupTemporaryFiles();
     }
+  }, timeout: _stepTimeout);
+
+  // A 4K phone recording (2026-12-12, owner): every output is 1080p class, so
+  // the phone decodes each 4K picture first and a cut cannot be a plain copy.
+  // The clip is optional; a run that did not push it skips these steps.
+  Future<File?> fourKClip() async {
+    final support = await getApplicationSupportDirectory();
+    final clip = File('${support.path}${Platform.pathSeparator}'
+        '$benchClipFolderName${Platform.pathSeparator}$benchFourKClipName');
+    return await clip.exists() && await clip.length() > 0 ? clip : null;
+  }
+
+  testWidgets('10a 4K: split 20 s into 2 parts (automatic)', (tester) async {
+    final clip = await fourKClip();
+    if (clip == null) return;
+    final media = await const FfmpegPublishMediaProbe().call(clip);
+    ClipSplitEngineReport? report;
+    final batch = await recorder.time(
+      '4K split 20 s into 2 parts (automatic)',
+      () => FastClipSegmenter(onReport: (value) => report = value)
+          .call(ClipSegmentRequest(
+        inputFile: clip,
+        fileName: benchFourKClipName,
+        ranges: [
+          _range(0, 0, 10, automatic: true),
+          _range(1, 10, 20, automatic: true),
+        ],
+        displayWidth: media.width,
+        displayHeight: media.height,
+      )),
+      details: (batch) => _splitDetails(batch, report),
+    );
+    await batch.cleanupTemporaryFiles();
+  }, timeout: _stepTimeout);
+
+  testWidgets('10b 4K: files for posting to 4 channels', (tester) async {
+    final clip = await fourKClip();
+    if (clip == null) return;
+    final media = await const FfmpegPublishMediaProbe().call(clip);
+    final source = PublishVideoSource.fromMediaMetadata(media)!;
+    final plan = planPublishVideos(
+      source: source,
+      platforms: {
+        SocialPlatform.tiktok,
+        SocialPlatform.youtubeShorts,
+        SocialPlatform.instagramReels,
+        SocialPlatform.facebookReels,
+      },
+      mainMustBePrepared: true,
+    );
+    final prepare = FfmpegTikTokVideoPreparer().call;
+    final files = <(String, PublishVideoEncodeSpec?, bool)>[
+      ('main', plan.main, plan.mainMayPassThrough),
+      for (final variant in plan.extraVariants)
+        (variant.name, plan.specFor(variant), false),
+    ];
+    for (final (name, spec, passThrough) in files) {
+      var renders = 1;
+      final prepared = await recorder.time(
+        '4K post file "$name" from 20 s',
+        () => prepare(TikTokVideoPreparationRequest(
+          inputFile: clip,
+          fileName: benchFourKClipName,
+          maxDurationSeconds: 600,
+          spec: spec,
+          allowPassthrough: passThrough,
+          onAttempt: (attempt, _) => renders = attempt,
+        )),
+        details: (prepared) => {
+          'width': prepared.width,
+          'height': prepared.height,
+          'untouched': prepared.isPassthrough,
+          'renders': renders,
+        },
+      );
+      await prepared.cleanupTemporaryFiles();
+    }
+  }, timeout: _stepTimeout);
+
+  testWidgets('10c 4K: 10 still pictures', (tester) async {
+    final clip = await fourKClip();
+    if (clip == null) return;
+    final frames = await recorder.time(
+      '4K extract 10 still pictures',
+      () => FfmpegClipFrameExtractor().call(clip),
+      details: (frames) => {'pictures': frames.length},
+    );
+    await cleanupExtractedCaptionFrames(frames, clip);
+  }, timeout: _stepTimeout);
+
+  testWidgets('10d 4K: Smart preview as the app makes it', (tester) async {
+    final clip = await fourKClip();
+    if (clip == null) return;
+    final preview = await recorder.time(
+      '4K Smart preview (app default)',
+      () => CaptionVisualProxyExtractor.captionPreview().extract(clip),
+      details: (preview) => {'kb': preview.file.lengthSync() ~/ 1024},
+    );
+    await preview.cleanup();
+  }, timeout: _stepTimeout);
+
+  testWidgets('10e 4K: Smart preview on Media3, every frame', (tester) async {
+    final clip = await fourKClip();
+    if (clip == null) return;
+    final preview = await recorder.time(
+      '4K Smart preview Media3 every frame',
+      () => CaptionVisualProxyExtractor.captionPreview(
+          probeKeyframeGap: (_) async => null).extract(clip),
+      details: (preview) => {'kb': preview.file.lengthSync() ~/ 1024},
+    );
+    await preview.cleanup();
   }, timeout: _stepTimeout);
 }

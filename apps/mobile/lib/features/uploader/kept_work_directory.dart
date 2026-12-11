@@ -54,6 +54,30 @@ Future<Directory> createKeptWorkDirectory({
   return created;
 }
 
+// Folders whose leftovers this run has already looked for, as folder/prefix.
+final _sweptThisRun = <String>{};
+
+/// [removeStaleKeptWork] in `<app support>/<folder>` once per app run, so a
+/// leftover an earlier run left goes even when nothing new is made there
+/// (a seller who never edits a clip again). Later calls do nothing. Never
+/// throws.
+Future<void> removeStaleKeptWorkOncePerRun({
+  required String folder,
+  required String prefix,
+  required Duration staleAfter,
+  Future<Directory> Function()? supportDirectory,
+  DateTime Function()? now,
+}) async {
+  if (!_sweptThisRun.add('$folder/$prefix')) return;
+  try {
+    final root = await keptWorkRoot(folder, supportDirectory: supportDirectory);
+    await removeStaleKeptWork(root,
+        prefix: prefix, staleAfter: staleAfter, now: (now ?? DateTime.now)());
+  } catch (_) {
+    // No app support folder here (tests, the web); nothing to remove.
+  }
+}
+
 /// Removes the folders in [root] whose names start with [prefix] that this
 /// run did not make and that are untouched for [staleAfter], judged by their
 /// newest file (or the folder itself while it is empty), unless [keep] says

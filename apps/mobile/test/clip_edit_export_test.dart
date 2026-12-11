@@ -931,6 +931,35 @@ void main() {
         await second.cleanupTemporaryFiles();
       });
 
+      test('opening Create post removes an earlier run\'s stale export even '
+          'when nothing is edited, once per run', () async {
+        final now = DateTime.now();
+        Directory folder(String name, Duration age) {
+          final directory = Directory('${exportsRoot()}$separator$name')
+            ..createSync(recursive: true);
+          File('${directory.path}${separator}edit.mp4')
+            ..writeAsBytesSync([1])
+            ..setLastModifiedSync(now.subtract(age));
+          return directory;
+        }
+
+        final stale = folder('${clipEditExportDirectoryPrefix}left-over',
+            const Duration(hours: 25));
+        final recent = folder(
+            '${clipEditExportDirectoryPrefix}recent', const Duration(hours: 1));
+        await removeStaleClipEditExportsOncePerRun(
+            supportDirectory: () async => support, now: () => now);
+        expect(stale.existsSync(), isFalse);
+        expect(recent.existsSync(), isTrue);
+
+        final later = folder('${clipEditExportDirectoryPrefix}second',
+            const Duration(hours: 25));
+        await removeStaleClipEditExportsOncePerRun(
+            supportDirectory: () async => support, now: () => now);
+        expect(later.existsSync(), isTrue,
+            reason: 'the sweep runs once per app run');
+      });
+
       test('an old export holding a clip being edited again stays', () async {
         final now = DateTime.now().add(const Duration(days: 2));
         final editing = Directory(

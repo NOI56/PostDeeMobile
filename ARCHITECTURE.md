@@ -1535,7 +1535,8 @@ with `postdee-clip-edit-` and live in the app support folder's
 Android empties whenever storage runs low while Create post still holds the
 edit as its clip. A replaced edit is deleted; a folder an earlier app run
 left, untouched for 24 hours, is removed before the next export unless it
-holds a clip being edited again, and a folder the current run made never is.
+holds a clip being edited again, and a folder the current run made never is;
+Create post also sweeps such leftovers once per app run when it opens.
 The chosen cover (`FfmpegCoverImageProcessor`, also the clip's preview
 poster) is kept the same way in `cover-work` (`createCoverWorkDirectory`),
 because a save or a send fails when its file is gone. Both use the shared

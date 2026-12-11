@@ -24,8 +24,11 @@ review named the clip editor's exports as the same gap.
   folder an earlier app run left untouched for 24 hours is deleted. A
   folder this run made is never deleted that way, nor is an export holding
   a clip being edited again. A replaced edit or cover is deleted at once,
-  as before. The shared rule is in `kept_work_directory.dart`, which the
-  split work (`createClipSplitWorkDirectory`) now uses too.
+  as before. Because Android no longer clears these folders, Create post
+  also looks for such leftovers once per app run when it opens, so an
+  edited clip does not stay forever when the seller never edits again.
+  The shared rule is in `kept_work_directory.dart`, which the split work
+  (`createClipSplitWorkDirectory`) now uses too.
 - **Left alone.** Short-lived work files (caption audio and previews,
   frame stills, cover strips) stay in the cache. So do the send's prepared
   files: a send already checks them and makes them again when they are
@@ -35,7 +38,7 @@ review named the clip editor's exports as the same gap.
 - **Tests.** `clip_edit_export_test.dart` (new group "in the app support
   folder": the export lands there, a stale export from an earlier run is
   removed, this run's export stays however old, an export holding the
-  clip being edited stays) and `cover_image_processor_test.dart` (the
+  clip being edited stays, opening Create post sweeps once per run) and `cover_image_processor_test.dart` (the
   cover lands in `cover-work` and is removed with its result; stale
   covers from an earlier run go, recent, this run's and other folders
   stay). `clip_split_work_directory_test.dart` still passes unchanged.

@@ -953,6 +953,21 @@ void main() {
       expect(video.existsSync(), isTrue);
     });
 
+    test('opening Create post removes an earlier run\'s stale cover once',
+        () async {
+      final stale = Directory(
+          '${coversRoot()}$separator${coverWorkDirectoryPrefix}left-over')
+        ..createSync(recursive: true);
+      File('${stale.path}${separator}postdee_cover.jpg')
+        ..writeAsBytesSync([1])
+        ..setLastModifiedSync(DateTime.now().subtract(const Duration(days: 2)));
+
+      await removeStaleCoverWorkOncePerRun(
+          supportDirectory: () async => support);
+
+      expect(stale.existsSync(), isFalse);
+    });
+
     test('a cover an earlier run left is removed once stale; recent ones, '
         'this run\'s and other folders stay', () async {
       final now = DateTime.now();

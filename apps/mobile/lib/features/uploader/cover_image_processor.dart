@@ -239,6 +239,19 @@ Future<Directory> createCoverWorkDirectory(
       now: now,
     );
 
+/// Removes cover folders an earlier app run left, once per run, when Create
+/// post opens.
+Future<void> removeStaleCoverWorkOncePerRun(
+        {Future<Directory> Function()? supportDirectory,
+        DateTime Function()? now}) =>
+    removeStaleKeptWorkOncePerRun(
+      folder: coverWorkFolder,
+      prefix: coverWorkDirectoryPrefix,
+      staleAfter: coverWorkStaleAfter,
+      supportDirectory: supportDirectory,
+      now: now,
+    );
+
 class CoverImageException implements Exception {
   const CoverImageException(this.message);
 

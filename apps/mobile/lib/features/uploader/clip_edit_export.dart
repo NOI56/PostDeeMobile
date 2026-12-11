@@ -27,6 +27,21 @@ const clipEditExportFolder = 'clip-edit-work';
 /// being edited again. A folder this run made is never removed this way.
 const clipEditExportStaleAfter = Duration(hours: 24);
 
+/// Removes export folders an earlier app run left, once per run, when
+/// Create post opens. A folder an earlier run made is held by nothing now
+/// (Create post's state ended with that run, and drafts keep their own
+/// copy), so only the age rule applies.
+Future<void> removeStaleClipEditExportsOncePerRun(
+        {Future<Directory> Function()? supportDirectory,
+        DateTime Function()? now}) =>
+    removeStaleKeptWorkOncePerRun(
+      folder: clipEditExportFolder,
+      prefix: clipEditExportDirectoryPrefix,
+      staleAfter: clipEditExportStaleAfter,
+      supportDirectory: supportDirectory,
+      now: now,
+    );
+
 /// The finished edit's long side is at most this many pixels; its short side
 /// at most [publish1080ClassShortSide].
 const clipEditExportMaxLongSide = 2560;

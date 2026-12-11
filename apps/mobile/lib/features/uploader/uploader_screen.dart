@@ -52,6 +52,7 @@ import 'ai_caption_wait_art.dart';
 import 'caption_media/caption_audio_extractor.dart';
 import 'caption_media/caption_visual_proxy_extractor.dart';
 import 'clip_display_name.dart';
+import 'clip_edit_export.dart' show removeStaleClipEditExportsOncePerRun;
 import 'clip_editor_screen.dart';
 import 'clip_frame_extractor.dart';
 import 'uploader_collapsing_header.dart';
@@ -2769,6 +2770,9 @@ class _UploaderScreenState extends State<UploaderScreen>
     PostDeeAuthSessionStore.instance
         .addListener(_handleCaptionQuotaSessionChanged);
     unawaited(_loadCaptionQuota());
+    // Edited clips and covers an earlier app run left (once per run).
+    unawaited(removeStaleClipEditExportsOncePerRun());
+    unawaited(removeStaleCoverWorkOncePerRun());
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     _appIsResumed = lifecycle == null || lifecycle == AppLifecycleState.resumed;
     _prefillPostAgain();

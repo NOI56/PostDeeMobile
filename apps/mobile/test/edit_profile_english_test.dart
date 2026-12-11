@@ -376,17 +376,17 @@ void main() {
     });
   }
 
-  testWidgets('the avatar offers no photo change that does nothing',
-      (tester) async {
-    // A profile photo cannot be uploaded, so neither the camera badge nor
-    // the "Change profile photo" button is shown (pre-launch audit).
+  testWidgets('the avatar changes the profile picture', (tester) async {
+    // The pre-launch audit hid a camera badge that did nothing; since
+    // 2026-12-12 (owner request) the picture can be set, kept on the
+    // device, so the badge and button are back and work.
     final fixture = _Fixture();
     addTearDown(fixture.locale.dispose);
     await _open(tester, fixture);
     expect(_key('edit-profile-avatar-initial'), findsOneWidget);
-    expect(_key('edit-profile-avatar'), findsNothing);
-    expect(find.text('Change profile photo'), findsNothing);
-    expect(find.byIcon(Icons.photo_camera_rounded), findsNothing);
+    expect(_key('edit-profile-avatar'), findsOneWidget);
+    expect(_key('edit-profile-avatar-camera'), findsOneWidget);
+    expect(find.text('Change profile picture'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

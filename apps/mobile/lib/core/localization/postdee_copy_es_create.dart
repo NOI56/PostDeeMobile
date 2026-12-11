@@ -878,6 +878,12 @@ const spanishCreatePostUiTranslations = <String, String>{
       'PostDee se detiene antes de crear la publicación. Tu borrador se queda en este dispositivo para que puedas enviarlo más tarde.',
   'Keep sending':
       'Seguir enviando',
+  'Cancel sending this set?':
+      '¿Cancelar el envío de este conjunto?',
+  'Parts PostDee already received still go out. The rest stop and stay in this set, so you can edit them and send again.':
+      'Las partes que PostDee ya recibió se publican igual. El resto se detiene y queda en este conjunto para que puedas editarlo y enviarlo de nuevo.',
+  'Sending cancelled. Parts not yet sent stay in this set, so you can edit them and send again.':
+      'Envío cancelado. Las partes que aún no se enviaron siguen en este conjunto para que puedas editarlas y enviarlas de nuevo.',
   'Sending cancelled. Your draft is still on this device.':
       'Envío cancelado. Tu borrador sigue en este dispositivo.',
   'You switched PostDee accounts. Please reopen the post list.':

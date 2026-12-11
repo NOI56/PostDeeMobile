@@ -25,6 +25,34 @@ caption step with separate captions per channel on:
   `test/uploader_caption_channel_menu_test.dart` and a split-set case in
   `test/uploader_clip_group_submission_test.dart`.
 
+## Cancel while a clip set is sent (2026-12-11)
+
+Branch `claude/set-send-cancel`. The owner asked for a way to cancel an
+upload, to go back and fix something. A single post already had Cancel on
+the send page until PostDee starts creating the post. A clip set, sent on
+the same page since 2026-12-02, had none: `_sendClipGroupOnPublishScreen`
+gave the page no `PublishCancellation`, so it read "this step cannot be
+cancelled".
+
+- **Cancel for sets.** The set's send page now has Cancel while a part is
+  prepared or uploaded. `_submitSavedClipGroup` passes the same
+  `PublishCancellation` to each part's `_createPost` (its upload stops at
+  it) and to `ClipGroupSubmission` (no later part starts).
+- **Again after each part.** A part's post request commits as for a single
+  post, so Cancel hides while it runs; `PublishCancellation.reopen()` brings
+  it back once that request has finished, for the next part. A confirmed
+  Cancel stays.
+- **What stays.** Parts PostDee already received still go out. The sheet
+  for a set asks "ยกเลิกการส่งชุดคลิปนี้ไหม" and says so; the parts not yet
+  sent stay in the set, and the review says "ยกเลิกการส่งแล้ว…" instead of
+  "some did not go through". Copy in all seven languages.
+- **Tests.** `test/publish_flow_screen_test.dart` (Cancel returns after a
+  part, the set question, `reopen` keeps a confirmed Cancel) and
+  `test/uploader_clip_group_submission_test.dart` (Cancel during the first
+  upload sends nothing; Cancel after part 1 keeps part 1 and leaves part 2).
+- **Not done.** Not checked on a phone; it reaches customers in the next
+  Play build.
+
 ## Leave the app while a post is sent (2026-12-11)
 
 Branch `claude/background-send-service`. The owner asked whether a member can

@@ -1866,6 +1866,19 @@ const _publishingCopy = <String, (String, String)>{
     'Hihinto ang PostDee bago gawin ang post. Mananatili ang draft sa device na ito para maipadala mo ito mamaya.'
   ),
   'Keep sending': ('Tiếp tục gửi', 'Ituloy ang pagpapadala'),
+  'Cancel sending this set?': (
+    'Hủy gửi bộ video này?',
+    'Kanselahin ang pagpapadala ng set na ito?'
+  ),
+  'Parts PostDee already received still go out. The rest stop and stay in this set, so you can edit them and send again.':
+      (
+    'Các phần PostDee đã nhận vẫn sẽ được đăng. Các phần còn lại sẽ dừng và vẫn ở trong bộ video này để bạn chỉnh sửa và gửi lại.',
+    'Ipo-post pa rin ang mga bahaging natanggap na ng PostDee. Hihinto ang iba at mananatili sa set na ito para ma-edit mo at maipadala ulit.'
+  ),
+  'Sending cancelled. Parts not yet sent stay in this set, so you can edit them and send again.': (
+    'Đã hủy gửi. Các phần chưa gửi vẫn ở trong bộ video này để bạn chỉnh sửa và gửi lại.',
+    'Kinansela ang pagpapadala. Nasa set na ito pa rin ang mga bahaging hindi pa naipadala para ma-edit mo at maipadala ulit.'
+  ),
   'Sending cancelled. Your draft is still on this device.': (
     'Đã hủy gửi. Bản nháp vẫn còn trên thiết bị này.',
     'Kinansela ang pagpapadala. Nasa device na ito pa rin ang iyong draft.'

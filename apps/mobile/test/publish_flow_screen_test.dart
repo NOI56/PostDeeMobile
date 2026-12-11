@@ -10,6 +10,7 @@ import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/shared/postdee_date_format.dart';
 import 'package:postdee_mobile/features/uploader/publish_flow_screen.dart';
+import 'package:postdee_mobile/features/uploader/publish_flow_set_result.dart';
 
 import 'support/haptic_recorder.dart';
 import 'support/line_break_expectations.dart';
@@ -1646,6 +1647,78 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('publish-flow-done')), findsOneWidget);
       expect(results, isEmpty);
+    });
+
+    testWidgets(
+        'a clip set offers Cancel again after each part and asks about the set',
+        (tester) async {
+      final cancellation = PublishCancellation();
+      final firstAccepted = Completer<void>();
+      final secondUpload = Completer<void>();
+      var postRequests = 0;
+      final results = await open(
+        tester,
+        PublishFlowScreen(
+          platforms: const [SocialPlatform.tiktok],
+          isScheduled: false,
+          cancellation: cancellation,
+          readSetResult: () => const PublishFlowSetResult(
+              title: 'ชุดคลิป', body: '', parts: []),
+          publish: (_) async {
+            // Part 1: its post request runs, then it is received.
+            expect(cancellation.commit(), isTrue);
+            postRequests++;
+            await firstAccepted.future;
+            cancellation.reopen();
+            // Part 2 uploads; the member may stop it before its request.
+            await secondUpload.future;
+            if (!cancellation.commit()) return null;
+            postRequests++;
+            return acceptedPost;
+          },
+        ),
+      );
+      expect(cancellation.isCommitted, isTrue);
+      expect(cancelButton, findsNothing);
+
+      firstAccepted.complete();
+      await wait(tester);
+      expect(cancellation.isCommitted, isFalse);
+      expect(cancelButton, findsOneWidget);
+      expect(find.text(availableNotice), findsOneWidget);
+
+      await tester.tap(cancelButton);
+      await wait(tester);
+      expect(inSheet('ยกเลิกการส่งชุดคลิปนี้ไหม'), findsOneWidget);
+      expect(
+          inSheet('ตอนที่ PostDee รับแล้วจะโพสต์ตามเดิม ตอนที่เหลือจะหยุด '
+              'และยังอยู่ในชุดคลิปให้แก้แล้วส่งใหม่ได้'),
+          findsOneWidget);
+      await tester.tap(inSheet('ยกเลิกการส่ง'));
+      await wait(tester);
+      expect(cancellation.isRequested, isTrue);
+
+      // A confirmed Cancel stays; reopening never takes it back.
+      cancellation.reopen();
+      expect(cancellation.isRequested, isTrue);
+
+      secondUpload.complete();
+      await wait(tester);
+      expect(postRequests, 1);
+      expect(results, [null]);
+    });
+
+    testWidgets('reopen leaves a request that has not committed as it was',
+        (tester) async {
+      final cancellation = PublishCancellation();
+      cancellation.reopen();
+      expect(cancellation.isCommitted, isFalse);
+      expect(cancellation.isRequested, isFalse);
+      expect(cancellation.commit(), isTrue);
+      cancellation.reopen();
+      expect(cancellation.isCommitted, isFalse);
+      expect(cancellation.commit(), isTrue);
+      expect(cancellation.isCommitted, isTrue);
     });
 
     testWidgets('Cancel leaves once the post request starts and Back explains',

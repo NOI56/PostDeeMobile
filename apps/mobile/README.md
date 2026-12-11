@@ -1,5 +1,38 @@
 # PostDee Mobile
 
+## Cuts and renders made while the caption is written (2026-12-12)
+
+Branch `claude/vigorous-napier-80643a`. The owner felt posting was slow:
+choices on the clip step that change the video (trim to fit, "เลือกช่วงเอง",
+a landscape clip fitted or filled to 9:16, a source above 1080p) were only
+saved, and the phone cut and rendered them after Post ("กำลังตัดคลิป...").
+On budget phones a 1080p render of 30 s takes 15-27 s and an exact 60 s
+cut 26-79 s (`docs/DEVICE_BENCHMARK.md`).
+
+- **What changed.** On Android, once the seller leaves the clip step, a
+  single post whose clip must be cut or rendered has its files made on the
+  phone in the background (`uploader_early_render.dart`). Post then uses
+  them and mostly only uploads; when the work is still running, the send
+  page waits for it and shows its percent instead of starting again.
+  Nothing is uploaded before Post (privacy policy promise). A clip that
+  goes out as it is gets nothing ahead.
+- **AI captions first.** Nothing starts while the AI caption's media is
+  being prepared or the AI is writing. Work already running is not stopped
+  when the seller taps AI.
+- **Only the same files.** Post uses the files only when the account, clip,
+  channels, trim, picture fit and TikTok limit are unchanged. Any change on
+  the steps deletes them at once; another clip, another post, another
+  account or closing the composer deletes them too. If anything fails, the
+  send prepares as before.
+- **Unchanged.** The website, iPhones and clip sets still prepare at Post.
+- **Checks.** New `test/uploader_early_render_test.dart` (11 tests: reuse at
+  Post, Post during a running cut, the clip moving into the draft folder,
+  channel and fit changes, no work for a passthrough clip, waiting for AI
+  caption media and for the AI, deleted files on close).
+- **Not done.** Not checked on a phone: how fast posting feels, battery and
+  heat while the seller types, and a phone that kills the app mid-render
+  (its half-made file stays where an interrupted send's would).
+
 ## Cover picker like TikTok's, with a profile preview (2026-12-11)
 
 PR #640 (main 5b07797d), branch `claude/cover-picker-preview`. The owner

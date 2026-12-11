@@ -14,6 +14,12 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Send files made while the caption is written (2026-12-12, local candidate)
+
+- Owner question 2026-12-12: posting felt slow because every cut and render waited for Post. New part `uploader_early_render.dart` (`_EarlyPublishRender`, kept beside the state through an `Expando` so `uploader_screen.dart` gains only hook lines) makes a single Android post's files once the seller is past the clip step, for a trimmed part or a whole clip that needs an encode or a channel's own copy. Nothing is uploaded ahead.
+- The trimmed send's cut-and-prepare half moved into `_makeTrimSendFiles` (`uploader_trim_send.dart`), used by the send and the early work alike. `_PublishPreparationKey.files` now names the picture fit (`_wholeClipPreparationFiles`, `_trimPreparationFiles`). `_takeKeptPublishPreparation` takes early files after a clip-set prefetch and before a kept "Try again" set (`_takeEarlyPublishRender`, matched without the draft ID and fingerprint, then `_KeptPublishPreparation.rekeyed`); it forwards the send's progress and Cancel to work still running.
+- The AI caption goes first (caption media preparing, allowance loading, AI writing); input changes, clip/post/account changes and closing the composer delete the files. Test-only `debugEarlyPublishRenderOnAnyPlatform`; `TestPublishDraftStore` now keeps `pictureFit` like the file store.
+
 ## Scissors on split parts removed (2026-12-11, local candidate)
 
 - Owner decision: PR #634 is reverted. `uploader_clip_group_part_edit.dart`, `ClipEditorLengthLimit` (`ClipEditorRequest.lengthLimit`), `clipGroupMemberVideoSaveRequest`, `clipGroupMemberSettingsForNewVideo`, `_ClipCaptionComposer.savingPartId` and the four strings in `postdee_copy_split_part_edit.dart` are gone. `_buildPreparedClips` (the part list, no buttons) lives in `uploader_clip_group_parts.dart` so `uploader_screen.dart` does not grow back. Parts are still adjusted on the split screen through `clip_split_part_editor.dart`.

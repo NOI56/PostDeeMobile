@@ -1314,13 +1314,45 @@ original untouched because a browser cannot re-encode.
   `_ClipPrefetch`), so preparing on the phone's video engine overlaps
   uploading on the network. They are made under the same
   `_PublishPreparationKey` the clip's own send computes (account, draft,
-  clip path, bytes and fingerprint, channels, TikTok limit), and that send
-  takes them through `_takeKeptPublishPreparation` only on an equal key,
-  waiting for them when they are still being made; any difference prepares
-  from the start. Clips with an upload receipt, per-channel trims or
-  schedules, or a TikTok direct post without its duration limit are not
-  made ahead. A stopped set, an account change or closing the composer
-  cancels the work and deletes its files.
+  clip path, bytes and fingerprint, channels, picture fit, TikTok limit),
+  and that send takes them through `_takeKeptPublishPreparation` only on an
+  equal key, waiting for them when they are still being made; any
+  difference prepares from the start. Clips with an upload receipt,
+  per-channel trims or schedules, or a TikTok direct post without its
+  duration limit are not made ahead. A stopped set, an account change or
+  closing the composer cancels the work and deletes its files.
+- Single posts on Android (2026-12-12): a post whose clip must be cut or
+  rendered has its files made while the seller writes the caption
+  (`uploader_early_render.dart`, `_EarlyPublishRender`), so Post mostly only
+  uploads. Nothing is uploaded ahead (the privacy policy promises nothing
+  reaches cloud storage before the member confirms the post). The work
+  starts once the seller is past the clip step and nothing else is busy,
+  for a trimmed part (cut through `_makeTrimSendFiles`, which the trimmed
+  send itself uses) or a whole clip whose plan encodes main or needs a
+  channel's own copy (a landscape clip padded or filled to 9:16, a source
+  above 1080p class or in HDR); a clip that only needs its streams copied
+  gets nothing. The AI caption goes first: nothing starts while
+  `_captionPreparation` is still preparing (watched until its media and
+  frames settle), while the caption allowance is loading for a requested
+  preparation, or while `_isGeneratingCaption`; work already running is
+  not stopped for it. Every state change schedules one check
+  (`setState` → `_scheduleEarlyPublishRender`) that compares the
+  composer's inputs (account, clip path, name, channels to send, trim plan,
+  picture fit, size, TikTok limit, as the send's own key text) with the
+  running work and deletes the work on any difference. Post's take matches
+  the send's `_PublishPreparationKey` on everything but the draft ID and the
+  fingerprint, which a never-saved post does not have yet: the clip path
+  stands for its content, and Post's own save registers the draft's copy
+  of the clip as the same clip (`_earlyPublishRenderClipSaved`). A send
+  that finds the work still running waits for it, shows its render line
+  and stops it on Cancel. Files that are the picked clip itself (a stream
+  copy that fell back to the original) are not used once that save has
+  moved the clip. Another clip, another post, another account, a kept "Try
+  again" set, closing the composer or any failure deletes the files, and
+  the send then prepares as before. The web, iPhones and clip sets keep
+  preparing at Post. A process the phone kills mid-render leaves its file
+  where an interrupted send would (cut folders are swept on the next cut;
+  renders stay in the cache folder the system clears).
 - Mobile preflight checks each destination against the file it will
   receive.
 - Follow-ups (2026-11-22): a render whose FFmpeg progress stalls for 75 s

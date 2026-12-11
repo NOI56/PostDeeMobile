@@ -825,7 +825,11 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
                 : 'clip-group-platform-caption-${item.draftId}',
             visiblePlatforms: [platform],
             captions: {platform: _composerPlatformText(c, item, platform)},
-            readOnly: _formBusy || c.sharedLocked || !c.editable(item),
+            // Typing while AI writes would throw its result away.
+            readOnly: _formBusy ||
+                _isGeneratingCaption ||
+                c.sharedLocked ||
+                !c.editable(item),
             onChanged: (target, value) {
               if (!c.owned ||
                   !identical(c, _clipCaptionComposer) ||

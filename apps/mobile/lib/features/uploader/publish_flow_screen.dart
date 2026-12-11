@@ -116,6 +116,16 @@ class PublishCancellation {
     return true;
   }
 
+  /// A clip set commits once per part (owner request 2026-12-11: Cancel
+  /// while a set uploads, to go back and edit). When a part's post request
+  /// has finished, the member may again stop the set before the next part's
+  /// request. A confirmed Cancel stays as it is.
+  void reopen() {
+    if (_requested || !_committed) return;
+    _committed = false;
+    _onChanged?.call();
+  }
+
   bool _request() {
     if (_committed) return false;
     if (!_requested) {
@@ -348,6 +358,8 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
       return;
     }
     final colors = Theme.of(context).colorScheme;
+    // A clip set keeps the parts PostDee already received; the rest stop.
+    final isSet = widget.readSetResult != null;
     bool? confirmed;
     _cancelSheetOpen = true;
     try {
@@ -357,9 +369,17 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
           icon: Icons.close_rounded,
           iconColor: colors.error,
           iconTint: colors.error.withValues(alpha: 0.12),
-          title: localizePublishFlowMessage(context, 'ยกเลิกการส่งโพสต์นี้ไหม'),
-          body: localizePublishFlowMessage(context,
-              'ระบบจะหยุดก่อนสร้างโพสต์ ร่างยังอยู่ในเครื่อง ส่งใหม่ได้ภายหลัง'),
+          title: localizePublishFlowMessage(
+              context,
+              isSet
+                  ? 'ยกเลิกการส่งชุดคลิปนี้ไหม'
+                  : 'ยกเลิกการส่งโพสต์นี้ไหม'),
+          body: localizePublishFlowMessage(
+              context,
+              isSet
+                  ? 'ตอนที่ PostDee รับแล้วจะโพสต์ตามเดิม ตอนที่เหลือจะหยุด '
+                      'และยังอยู่ในชุดคลิปให้แก้แล้วส่งใหม่ได้'
+                  : 'ระบบจะหยุดก่อนสร้างโพสต์ ร่างยังอยู่ในเครื่อง ส่งใหม่ได้ภายหลัง'),
           primaryLabel: localizePublishFlowMessage(context, 'ยกเลิกการส่ง'),
           secondaryLabel: localizePublishFlowMessage(context, 'ส่งโพสต์ต่อ'),
           destructive: true,

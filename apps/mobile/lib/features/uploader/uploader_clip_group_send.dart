@@ -7,6 +7,9 @@ typedef _ClipGroupSendAttempt = Future<ClipGroupSubmissionResult> Function(
   void Function(ClipGroupItem item, PublishFlowProgress progress)?
       onPublishProgress,
   void Function(ClipGroupItem item, QueuedPostResult post)? onAccepted,
+  // The send page's Cancel: each part's upload stops at it, and the set
+  // sends no part after it (owner request 2026-12-11).
+  PublishCancellation? cancellation,
 });
 
 /// A clip set stopped with parts PostDee has not received. The send screen
@@ -40,6 +43,9 @@ extension _UploaderClipGroupSend on _UploaderScreenState {
     Object? attemptError;
     StackTrace? attemptStack;
     final posts = <String, QueuedPostResult>{};
+    // One Cancel for the whole set: the page offers it while a part is
+    // prepared or uploaded, and again after each part PostDee received.
+    final cancellation = PublishCancellation();
 
     // The part this attempt sends next: the first one PostDee has not
     // received. The checks run over every part before the first upload, so
@@ -94,6 +100,7 @@ extension _UploaderClipGroupSend on _UploaderScreenState {
           onPublishProgress: (item, progress) =>
               report(setStep(progress, item)),
           onAccepted: (item, post) => posts[item.draftId] = post,
+          cancellation: cancellation,
         );
         latest = result;
         working = result.group;
@@ -119,6 +126,7 @@ extension _UploaderClipGroupSend on _UploaderScreenState {
           platforms: _clipGroupSendPlatforms(group),
           isScheduled: group.deliveryMode == ClipGroupDeliveryMode.scheduled,
           publish: publish,
+          cancellation: cancellation,
           onViewPost: _openOriginalPost,
           readErrorNote: () {
             final result = latest;

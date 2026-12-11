@@ -341,7 +341,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
                 onProgress: onProgress,
                 onFinished: () => finished = true,
                 attempt: (group, onSetProgress,
-                    {onPublishProgress, onAccepted}) async {
+                    {onPublishProgress, onAccepted, cancellation}) async {
                   var target = group;
                   if (!saved) {
                     target = await _persistClipGroupEdits(
@@ -353,7 +353,8 @@ extension _UploaderClipGroups on _UploaderScreenState {
                   final result = await _submitSavedClipGroup(target, store,
                       groupStore, session, reviewBindings, onSetProgress,
                       onPublishProgress: onPublishProgress,
-                      onAccepted: onAccepted);
+                      onAccepted: onAccepted,
+                      cancellation: cancellation);
                   working = result.group;
                   return result;
                 },
@@ -498,6 +499,8 @@ extension _UploaderClipGroups on _UploaderScreenState {
         onPublishProgress,
     // Each post PostDee accepted for a part, new or recovered.
     void Function(ClipGroupItem item, QueuedPostResult post)? onAccepted,
+    // The send page's Cancel; null where the set cannot be cancelled.
+    PublishCancellation? cancellation,
   }) async {
     void guard() {
       _guardClipGroup(session, group.ownerUserId);
@@ -755,7 +758,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
               };
               activity(item, value, fraction: progress.fraction);
               onPublishProgress?.call(item, progress);
-            });
+            }, cancellation);
             guard();
             if (post == null) {
               throw ClipGroupDraftException(_errorMessage ??
@@ -768,9 +771,14 @@ extension _UploaderClipGroups on _UploaderScreenState {
           } finally {
             _clipGroupAcceptedCheckpoint = null;
             _sendingClipPartNumbers = ClipPartNumbering.none;
+            // This part's post request is over; Cancel may stop the next.
+            cancellation?.reopen();
           }
         },
-      )(group, session: session, onProgress: report);
+      )(group,
+          session: session,
+          onProgress: report,
+          isCancelled: () => cancellation?.isRequested ?? false);
     } catch (error) {
       final completed = group.activeItems.where((item) => item.isAccepted).length;
       return ClipGroupSubmissionResult(
@@ -778,7 +786,8 @@ extension _UploaderClipGroups on _UploaderScreenState {
           completed: completed,
           remaining: group.activeItems.length - completed,
           error: error,
-          cancelled: !session.isCurrent);
+          cancelled:
+              !session.isCurrent || (cancellation?.isRequested ?? false));
     } finally {
       // Files made ahead for a clip that was not sent are deleted.
       setStopped = true;

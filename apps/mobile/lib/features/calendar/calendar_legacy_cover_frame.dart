@@ -8,6 +8,7 @@ import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_session.dart';
 import 'package:ffmpeg_kit_flutter_new_video/log_redirection_strategy.dart';
 import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
 
+import '../uploader/publish_picture_shape.dart';
 import 'calendar_cover_video_proxy.dart';
 
 class CalendarLegacyCoverFrameTask {
@@ -155,7 +156,10 @@ class FfmpegCalendarLegacyCoverFrame {
           '-frames:v',
           '1',
           '-vf',
-          ('scale=$outputWidth:$outputHeight:force_original_aspect_ratio=increase,'
+          // Square pixels first, so a clip stored squeezed (non-square
+          // pixels) is cut by the shape viewers see, not drawn narrow.
+          ('$publishSquarePixelsFilter,'
+              'scale=$outputWidth:$outputHeight:force_original_aspect_ratio=increase,'
               'crop=$outputWidth:$outputHeight'),
           '-an',
           '-sn',

@@ -176,20 +176,20 @@ void main() {
     expect(result.requests.single.videoS3Key, 'uploads/owner-a/video/clip.mp4');
   });
 
-  testWidgets('a small clip over 3 minutes sends its first 3 minutes instead',
+  testWidgets('a small clip over 5 minutes sends its first 5 minutes instead',
       (tester) async {
     var extractions = 0;
     final result = await generateWith(
       tester,
       videoSizeBytes: aiCaptionWholeClipMaxBytes,
-      videoDurationSeconds: 181,
+      videoDurationSeconds: 301,
       extractCaptionAudio: (_) async {
         extractions += 1;
         return _audioFixture();
       },
     );
 
-    // The sound file stops at 3 minutes; the whole clip would not.
+    // The sound file stops at 5 minutes; the whole clip would not.
     expect(extractions, 1);
     expect(result.uploads.single.purpose, 'ai-edit-audio');
   });

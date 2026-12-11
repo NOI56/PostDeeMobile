@@ -109,7 +109,7 @@ void main() {
       }
     });
 
-    test('a clip over 3 minutes takes its frames from the first 3', () async {
+    test('a clip over 5 minutes takes its frames from the first 5', () async {
       final runs = <List<String>>[];
       final source = await Directory.systemTemp.createTemp('frame-cap-src-');
       addTearDown(() => source.delete(recursive: true));
@@ -129,8 +129,8 @@ void main() {
         for (final arguments in runs)
           double.parse(arguments[arguments.indexOf('-ss') + 1]),
       ];
-      expect(seconds.reduce((a, b) => a > b ? a : b), lessThan(180));
-      expect(seconds.reduce((a, b) => a > b ? a : b), greaterThan(150));
+      expect(seconds.reduce((a, b) => a > b ? a : b), lessThan(300));
+      expect(seconds.reduce((a, b) => a > b ? a : b), greaterThan(250));
     });
 
     test('a 1080p clip keeps the usual lanes and threads', () async {

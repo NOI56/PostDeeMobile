@@ -43,7 +43,7 @@ extension _UploaderClipPartOpenings on _UploaderScreenState {
         _localFilePathController.text.trim() != c.source.videoPath) {
       return null;
     }
-    // The AI sees only the clip's first 3 minutes, so a part that starts
+    // The AI sees only the clip's first 5 minutes, so a part that starts
     // later keeps its number without a line, and a part that runs past them
     // is described only up to there.
     final items = [

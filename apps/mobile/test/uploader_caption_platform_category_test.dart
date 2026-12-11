@@ -32,7 +32,16 @@ Future<CaptionEnglishFixture> _mount(
   final fixture =
       CaptionEnglishFixture(locale: locale, dark: dark, scale: scale);
   if (instagramConnected) {
+    // TikTok too, so a post to both has a second channel to switch to: the
+    // channel menu holds only the post's channels.
     fixture.socialConnections = const [
+      SocialConnectionResult(
+          platform: 'TIKTOK',
+          connected: true,
+          displayName: 'Connected TikTok',
+          externalAccountId: 'tiktok',
+          connectionId: 'tiktok-connection',
+          connectionRevision: 'revision'),
       SocialConnectionResult(
           platform: 'INSTAGRAM_REELS',
           connected: true,
@@ -42,6 +51,11 @@ Future<CaptionEnglishFixture> _mount(
           connectionRevision: 'revision'),
     ];
     fixture.publishingReadiness = const [
+      SocialPublishingConnectionReadiness(
+          platform: 'TIKTOK',
+          state: SocialPublishingState.ready,
+          connectionId: 'tiktok-connection',
+          connectionRevision: 'revision'),
       SocialPublishingConnectionReadiness(
           platform: 'INSTAGRAM_REELS',
           state: SocialPublishingState.ready,
@@ -244,6 +258,7 @@ void main() {
         '${fromChannels ? 'Channels' : 'Caption'}', (tester) async {
       final fixture = await _mount(tester, instagramConnected: true);
       await goToUploaderStep(tester, 2);
+      await tapCaptionEnglishControl(tester, 'uploader-platform-TIKTOK');
       await tapCaptionEnglishControl(
           tester, 'uploader-platform-INSTAGRAM_REELS');
       await goToUploaderStep(tester, 1);
@@ -285,6 +300,7 @@ void main() {
         '(shared=$keepShared)', (tester) async {
       final fixture = await _mount(tester, instagramConnected: true);
       await goToUploaderStep(tester, 2);
+      await tapCaptionEnglishControl(tester, 'uploader-platform-TIKTOK');
       await tapCaptionEnglishControl(
           tester, 'uploader-platform-INSTAGRAM_REELS');
       await goToUploaderStep(tester, 1);

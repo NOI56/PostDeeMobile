@@ -405,14 +405,12 @@ void main() {
               find.descendant(
                   of: picker,
                   matching: find.byType(DropdownButton<SocialPlatform>)));
-          // Split lists the set's own channels (these four); the normal
-          // composer lists every caption channel, Threads included.
+          // Both list the post's own channels (these four), not Threads
+          // (owner request 2026-12-11).
           expect(
               dropdown.items!.map((item) => item.value),
-              split
-                  ? captionPlatforms
-                      .where((platform) => platform != SocialPlatform.threads)
-                  : captionPlatforms,
+              captionPlatforms
+                  .where((platform) => platform != SocialPlatform.threads),
               reason:
                   'Normal and split must list TikTok, YouTube, Instagram, Facebook');
           expect(tester.state<FormFieldState<SocialPlatform>>(picker).value,

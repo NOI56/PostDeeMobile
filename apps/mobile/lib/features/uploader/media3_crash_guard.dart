@@ -15,15 +15,20 @@ import '../../core/monitoring/postdee_analytics.dart';
 /// on Test Lab on 2026-12-11), and the kill switch only changes with a new
 /// release. So every Media3 job leaves a small "running" file in the app
 /// support folder while it runs. A file still there when the app starts again
-/// means the app died during that job: this app build then stops using Media3
-/// on this phone, and every render and split goes straight to FFmpeg, slower
+/// means the app died during that job. One such run may be Android ending the
+/// app in the background or the seller closing it, so after the second
+/// ([media3CrashGuardStrikes]) this app build stops using Media3 on this
+/// phone, and every render and split goes straight to FFmpeg, slower
 /// but working. A new app build tries Media3 again. Running files written by
 /// another build are dropped without blocking, because installing an update
-/// also ends the app. Closing the app by hand during a job counts as a crash
-/// too; that only costs speed.
+/// also ends the app.
 ///
 /// Every step fails open: when the folder cannot be used, Media3 runs as it
 /// did before the guard existed.
+/// Runs of one app build that must end during a Media3 job before that
+/// build stops using Media3 on the phone.
+const media3CrashGuardStrikes = 2;
+
 class Media3CrashGuard {
   Media3CrashGuard({
     Future<Directory> Function()? folder,
@@ -37,7 +42,7 @@ class Media3CrashGuard {
   static final instance = Media3CrashGuard();
 
   static const _runningPrefix = 'running-';
-  static const _blockedName = 'blocked';
+  static const _strikesName = 'strikes';
 
   final Future<Directory> Function() _folder;
   final Future<String> Function() _build;
@@ -85,18 +90,25 @@ class Media3CrashGuard {
         if (await _readQuietly(entry) == build) unfinished += 1;
         await _deleteQuietly(entry);
       }
-      final blockedFile =
-          File('${folder.path}${Platform.pathSeparator}$_blockedName');
-      var blocked = false;
-      if (unfinished > 0) {
-        await blockedFile.writeAsString(build, flush: true);
-        blocked = true;
-        _onBlocked(unfinished);
-      } else if (await blockedFile.exists()) {
-        blocked = await _readQuietly(blockedFile) == build;
-        // A new build tries Media3 again.
-        if (!blocked) await _deleteQuietly(blockedFile);
+      // Strikes count the runs of this build that ended during a Media3 job.
+      // One may be Android ending the app in the background or the seller
+      // closing it, so only the second blocks Media3.
+      final strikesFile =
+          File('${folder.path}${Platform.pathSeparator}$_strikesName');
+      var strikes = 0;
+      final saved = (await _readQuietly(strikesFile))?.split(' ');
+      if (saved != null && saved.length == 2 && saved.first == build) {
+        strikes = int.tryParse(saved.last) ?? 0;
       }
+      if (unfinished > 0) {
+        strikes += 1;
+        await strikesFile.writeAsString('$build $strikes', flush: true);
+        if (strikes == media3CrashGuardStrikes) _onBlocked(unfinished);
+      } else if (strikes == 0) {
+        // A new build tries Media3 again.
+        await _deleteQuietly(strikesFile);
+      }
+      final blocked = strikes >= media3CrashGuardStrikes;
       return _GuardState(folder: folder, build: build, blocked: blocked);
     } catch (_) {
       return null;

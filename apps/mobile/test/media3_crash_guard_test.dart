@@ -49,15 +49,23 @@ void main() {
     expect(blockedReports, isEmpty);
   });
 
-  test('a job the app died in blocks Media3 for this build', () async {
-    final crashed = appRun();
+  Future<void> dieDuringJob({String build = '1.0.0+2022'}) async {
+    final crashed = appRun(build: build);
     await crashed.allowsMedia3();
     await crashed.begin(); // The app ends here: end() never runs.
+  }
 
-    final next = appRun();
-    expect(await next.allowsMedia3(), isFalse);
+  test('one run that ended during a job is forgiven, the second blocks',
+      () async {
+    await dieDuringJob();
+    final second = appRun();
+    expect(await second.allowsMedia3(), isTrue);
+    expect(blockedReports, isEmpty);
+    await second.begin(); // Ends during a job again.
+
+    expect(await appRun().allowsMedia3(), isFalse);
     expect(blockedReports, [1]);
-    expect(names(), ['blocked']);
+    expect(names(), ['strikes']);
 
     // Every later run of the same build stays on FFmpeg, reported once.
     expect(await appRun().allowsMedia3(), isFalse);
@@ -76,9 +84,8 @@ void main() {
   });
 
   test('a new app build tries Media3 again', () async {
-    final crashed = appRun(build: '1.0.0+2021');
-    await crashed.allowsMedia3();
-    await crashed.begin();
+    await dieDuringJob(build: '1.0.0+2021');
+    await dieDuringJob(build: '1.0.0+2021');
     expect(await appRun(build: '1.0.0+2021').allowsMedia3(), isFalse);
 
     expect(await appRun(build: '1.0.0+2022').allowsMedia3(), isTrue);
@@ -120,9 +127,8 @@ void main() {
     });
 
     Future<Media3CrashGuard> blockedGuard() async {
-      final crashed = appRun();
-      await crashed.allowsMedia3();
-      await crashed.begin();
+      await dieDuringJob();
+      await dieDuringJob();
       return appRun();
     }
 

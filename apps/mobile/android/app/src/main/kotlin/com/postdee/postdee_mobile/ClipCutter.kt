@@ -132,19 +132,33 @@ class ClipCutter(context: Context) {
     }
 
     private fun buildTransformer(request: ClipCutRequest, job: Job): Transformer {
-        val encoderFactory = DefaultEncoderFactory.Builder(appContext)
-            .setRequestedVideoEncoderSettings(
-                VideoEncoderSettings.Builder().setBitrate(request.videoBitrate).build(),
-            )
-            .setEnableFallback(true)
         val transcode = request.transcode
-        if (transcode != null) {
-            encoderFactory.setRequestedAudioEncoderSettings(
-                AudioEncoderSettings.Builder().setBitrate(transcode.audioBitrate).build(),
-            )
+        fun encoders(enableFallback: Boolean): DefaultEncoderFactory {
+            val factory = DefaultEncoderFactory.Builder(appContext)
+                .setRequestedVideoEncoderSettings(
+                    VideoEncoderSettings.Builder().setBitrate(request.videoBitrate).build(),
+                )
+                .setEnableFallback(enableFallback)
+            if (transcode != null) {
+                factory.setRequestedAudioEncoderSettings(
+                    AudioEncoderSettings.Builder().setBitrate(transcode.audioBitrate).build(),
+                )
+            }
+            return factory.build()
+        }
+        // A transcoded part's size is known: Media3 may adjust it only when an
+        // encoder keeps it (see Media3EncoderSize). Copy mode keeps the
+        // source's size, unknown here, and its fallback as before.
+        val encoderFactory = if (
+            transcode != null &&
+            !Media3EncoderSize.keepsExactSizeLogged(TAG, transcode.width, transcode.height)
+        ) {
+            SplitEncoderFactory(audio = encoders(true), video = encoders(false))
+        } else {
+            encoders(true)
         }
         val builder = Transformer.Builder(appContext)
-            .setEncoderFactory(encoderFactory.build())
+            .setEncoderFactory(encoderFactory)
             // No export metrics to the platform's media metrics service.
             .setUsePlatformDiagnostics(false)
             // Encode portrait frames upright, as FFmpeg parts are, rather than

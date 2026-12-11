@@ -26,6 +26,62 @@ deletion.
   `test/clip_part_openings_test.dart`, `test/clip_group_review_compact_test.dart`.
 - **Not done.** Not checked on a phone.
 
+## A small switch beside a landscape clip, and previews that are not squeezed (2026-12-11)
+
+Branch `claude/landscape-fit-switch`. On APK 12322 the owner found the card
+under a landscape clip ("คลิปนี้เป็นแนวนอน" with two large tiles) too big
+and in the way, and picked mock-up "C" from three: a small vertical switch
+beside the clip. They also asked that the full-screen preview open in the
+chosen look from the start.
+
+- The card is gone. A landscape clip gets `PictureFitSwitch`
+  (`picture_fit_switch.dart`) on the right of the clip card, which stays in
+  the middle (`_withPictureFitSwitch` in `uploader_picture_fit.dart`; a
+  very narrow screen shrinks the switch). The top end is the whole picture
+  (the default), the bottom end fills the screen; each end draws the clip's
+  own first frame that way, never a chosen cover. The knob slides to the
+  chosen end, whose name is written under the switch. A tap on an end or a
+  drag up or down changes it, and the clip card follows at once. The old
+  heading and question are now the switch's spoken label, so no new copy.
+- The full-screen preview ("ดูคลิป" and the review's "พรีวิว") gets the
+  clip's square-pixel shape (`PostVideoPreviewScreen.pictureAspectRatio`).
+  The player reports a clip with non-square pixels in its stored shape: a
+  400:81 clip stored 1080 x 2400 played squeezed upright in both choices on
+  12322. It now shows landscape with black bars, or its middle filling
+  9:16, from the first frame. Ordinary clips looked right and still do.
+- **Tests.** `clip ratio` in `test/posting_readiness_ux_test.dart` (the
+  switch sits right of the centred card, whole by default, tap and drag,
+  translations through its spoken label) and the non-square case in
+  `test/post_video_preview_screen_test.dart`.
+- **Not done.** A part of a split set still previews in the player's shape
+  and without the fill (`clip_group_review_screen.dart`).
+
+## Scissors on each split part (2026-12-11)
+
+Branch `claude/split-row-scissors`. The owner asked for scissors on each
+part in "คลิปที่แบ่งไว้" on a split set's clip step, like the scissors on the
+full-screen preview, so a seller can still edit a part (or add clips to it)
+after the split, and the new file is made as soon as they finish.
+
+- Each part's row has scissors (phones only, where the clip editor exists).
+  They open the same clip editor on that part's own file. The editor shows
+  the fit line for the part's channels ("พอดีกับ YouTube Shorts (ไม่เกิน
+  2:59.5)") and refuses Next while the edit is too long or too short, so an
+  added clip cannot push a YouTube Shorts part past its limit.
+- Any change, a plain trim included, is exported when the seller taps Next,
+  and the new file replaces only that part's video. The caption, channels,
+  account set, the other parts and the original clip stay. A cover chosen
+  for that part, and TikTok's checks of the old file, are dropped; the toast
+  says to choose the cover again when there was one.
+- A part that may have been sent has no scissors. Closing the editor changes
+  nothing. While the new file is saved the row shows a spinner.
+- The review step still shows the part's original time range from the
+  split, not the edited length.
+- **Tests.** `test/clip_editor_screen_test.dart` ("a part of a split clip
+  set"), `test/clip_group_draft_edit_test.dart` (the part video save) and
+  `test/uploader_clip_split_test.dart` ("scissors on each split part").
+- **Not checked on a phone yet.**
+
 ## Separate captions: the channel menu follows the post, and boxes wait for AI (2026-12-11)
 
 Branch `claude/caption-channels-lock-while-ai`. Two owner requests on the

@@ -94,6 +94,10 @@ class _ClipCaptionComposer {
   bool legacyCaptions = false;
   bool savingReview = false;
   bool submittingReview = false;
+
+  /// The part whose edited clip is being saved
+  /// (uploader_clip_group_part_edit.dart).
+  String? savingPartId;
   String? selectedDraftId;
   SocialPlatform? selectedPlatform;
   bool get owned => session.isCurrent && session.userId == group.ownerUserId;

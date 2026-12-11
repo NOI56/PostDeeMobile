@@ -14,6 +14,16 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Scissors on each split part (2026-12-11, local candidate)
+
+- Owner request: on a split set's clip step, put scissors on each part in
+  "คลิปที่แบ่งไว้" (like the preview's scissors) so a seller can edit a part
+  or add clips to it after the split, and make the new file at once when
+  they finish.
+- The editor opens on the part's own file, kept to its channels' lengths;
+  its new file replaces only that part. A chosen cover of that part has to
+  be chosen again. Phones only; no device check yet.
+
 ## Plans in fourteen island countries without SMS (2026-12-10, app + legal drafts + store settings, build 2021 candidate)
 
 - Owner decision 2026-12-10 ("เปิดเลย"): Google Play sells the twelve monthly

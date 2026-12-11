@@ -115,7 +115,7 @@ import 'publish_review_screen.dart';
 import 'publish_schedule_panel.dart';
 import 'publish_separate_schedule.dart';
 import 'publish_post_preview.dart';
-import 'picture_fit_choice.dart';
+import 'picture_fit_switch.dart';
 import 'publish_video_plan.dart';
 import 'post_video_preview_screen.dart';
 import 'tiktok_video_preparer.dart';
@@ -136,6 +136,7 @@ export '../shared/post_schedule_policy.dart';
 
 part 'uploader_clip_group.dart';
 part 'uploader_clip_group_composer.dart';
+part 'uploader_clip_group_part_edit.dart';
 part 'uploader_clip_group_send.dart';
 part 'uploader_caption_controls.dart';
 part 'uploader_separate_schedule.dart';
@@ -3875,10 +3876,10 @@ class _UploaderScreenState extends State<UploaderScreen>
     unawaited(_loadPostQuota());
   }
 
-  // Any shape can be posted. A landscape clip gets the choice between its
-  // whole picture and filling the screen ([_UploaderPictureFit]); another
-  // clip that is not 9:16 gets a quiet note about the padded copy Facebook
-  // receives.
+  // Any shape can be posted. A landscape clip gets the switch between its
+  // whole picture and filling the screen beside its card instead
+  // ([_UploaderPictureFit]); another clip that is not 9:16 gets a quiet note
+  // about the padded copy Facebook receives.
   Widget _buildAspectNotice() {
     final width = _readPositiveInt(_widthController);
     final height = _readPositiveInt(_heightController);
@@ -3887,7 +3888,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         isVerticalNineBySixteen(width: width, height: height)) {
       return const SizedBox.shrink();
     }
-    if (width > height) return _buildPictureFitChoice();
+    if (width > height) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: PostDeeNotice(
@@ -8706,7 +8707,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                             ),
                             SizedBox(height: _currentStep == 0 ? 12 : 16),
                             if (_currentStep == 0) ...[
-                              _press(
+                              _withPictureFitSwitch(_press(
                                   _VideoPreviewCard(
                                     videoName: _selectedVideoName,
                                     coverImagePath:
@@ -8727,7 +8728,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                     preparing: _preparingClip,
                                     preparingImagePath: _preparingThumbnailPath,
                                   ),
-                                  enabled: !_formBusy),
+                                  enabled: !_formBusy)),
                               if (_preparingClip != null) ...[
                                 const SizedBox(height: 12),
                                 Center(
@@ -9042,34 +9043,6 @@ class _UploaderScreenState extends State<UploaderScreen>
         }
       },
       child: motionBody,
-    );
-  }
-
-  Widget _buildPreparedClips(BuildContext context) {
-    final composer = _clipCaptionComposer!;
-    return PostDeeCard(
-      key: const ValueKey('uploader-prepared-clips'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          PostDeeBalancedWrap(child: Text(uploaderText(context, 'คลิปที่แบ่งไว้', 'Split parts'),
-              style: Theme.of(context).textTheme.titleSmall)),
-          const SizedBox(height: AppTheme.spaceSm),
-          for (final item
-              in clipGroupDisplayOrder(composer.group, composer.group.items))
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: PostDeeBalancedWrap(child: Text(clipGroupPartLabel(context, composer.group, item))),
-              subtitle: PostDeeBalancedWrap(child: Text(captionPlatforms
-                  .where((platform) => item.platformApiValues.contains(platform.apiValue))
-                  .map((platform) => platform.label).join(' · '))),
-            ),
-          PostDeeBalancedWrap(child: Text(uploaderText(context,
-              'ชุดคลิปนี้แบ่งคลิปไว้แล้ว หากต้องการเปลี่ยนต้นฉบับ ให้สร้างโพสต์ใหม่',
-              'This set is already split into parts. To use a different original video, create a new post.'),
-              style: Theme.of(context).textTheme.bodySmall)),
-        ],
-      ),
     );
   }
 

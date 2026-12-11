@@ -74,3 +74,59 @@ PublishDraftSaveRequest clipGroupMemberSaveRequest(
     pictureFit: draft.pictureFit,
   );
 }
+
+/// Puts the clip editor's new file in place of one part's video (the
+/// scissors on "คลิปที่แบ่งไว้", owner request 2026-12-11). The caption,
+/// channels, schedule and set stay. What belonged to the old file goes, as
+/// for a part the split has just made: the chosen cover frame, TikTok's
+/// checked length and account check, and the music and branded-content
+/// confirmations. The file is the editor's disposable export, so the store
+/// may move it in. A part that may have been sent keeps its clip.
+PublishDraftSaveRequest clipGroupMemberVideoSaveRequest(
+  PublishDraft draft, {
+  required File videoFile,
+  required String videoName,
+  required int videoSizeBytes,
+  required int? videoWidth,
+  required int? videoHeight,
+  required DateTime now,
+}) {
+  if (draft.uploadedMedia != null) {
+    throw const PublishDraftValidationException(
+        'ร่างนี้เคยเริ่มส่งแล้ว ดูผลในรายการโพสต์ก่อนแก้ไข');
+  }
+  final kept = clipGroupMemberSaveRequest(draft, now: now);
+  return PublishDraftSaveRequest(
+    id: kept.id,
+    createdAt: kept.createdAt,
+    updatedAt: kept.updatedAt,
+    videoFile: videoFile,
+    videoName: videoName,
+    videoSizeBytes: videoSizeBytes,
+    videoWidth: videoWidth,
+    videoHeight: videoHeight,
+    moveVideoFile: true,
+    caption: kept.caption,
+    captionNeedsReview: kept.captionNeedsReview,
+    captionLanguage: kept.captionLanguage,
+    aiGuidance: kept.aiGuidance,
+    watermarkEnabled: kept.watermarkEnabled,
+    platformApiValues: kept.platformApiValues,
+    platformSettings: clipGroupMemberSettingsForNewVideo(kept.platformSettings),
+    scheduledAt: kept.scheduledAt,
+    clipGroupId: kept.clipGroupId,
+    isClipGroupSource: kept.isClipGroupSource,
+    accountSet: kept.accountSet,
+    pictureFit: kept.pictureFit,
+  );
+}
+
+/// [settings] without the checks that were made of a part's old file.
+PlatformPublishSettings clipGroupMemberSettingsForNewVideo(
+        PlatformPublishSettings settings) =>
+    settings.copyWith(
+      tiktokMusicUsageConfirmed: false,
+      tiktokBrandedContentPolicyConfirmed: false,
+      tiktokCreatorInfoRevision: null,
+      tiktokVideoDurationSeconds: null,
+    );

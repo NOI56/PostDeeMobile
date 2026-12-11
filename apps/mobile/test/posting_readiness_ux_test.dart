@@ -180,9 +180,14 @@ void main() {
         .properties
         .selected!;
 
+    final fitLabel = find.byKey(const ValueKey('uploader-picture-fit-label'));
+    String labelText(WidgetTester tester) =>
+        tester.widget<Text>(fitLabel).data!;
+
     testWidgets(
-        'a landscape clip offers the whole picture or filling the screen, '
-        'whole by default', (tester) async {
+        'a landscape clip offers a small switch beside its card between the '
+        'whole picture and filling the screen, whole by default',
+        (tester) async {
       await pump(tester, picked: clip(width: 1920, height: 1080));
       await goToUploaderStep(tester, 0);
       final picker = find.byKey(const ValueKey('uploader-video-preview-picker'));
@@ -197,14 +202,18 @@ void main() {
       await show(tester, fitChoice);
       expect(find.byKey(const ValueKey('uploader-aspect-notice')),
           findsNothing);
-      expect(
-          find.descendant(
-              of: fitChoice, matching: find.text('คลิปนี้เป็นแนวนอน')),
-          findsOneWidget);
-      expect(find.descendant(of: whole, matching: find.text('เห็นภาพครบ')),
-          findsOneWidget);
-      expect(find.descendant(of: fill, matching: find.text('เต็มจอ')),
-          findsOneWidget);
+      // Owner pick 2026-12-11: no card with two large tiles, only the switch
+      // on the right of the clip card, which stays in the middle.
+      expect(find.text('คลิปนี้เป็นแนวนอน'), findsNothing);
+      final card = tester.getRect(
+          find.byKey(const ValueKey('uploader-video-preview-open')));
+      final control = tester.getRect(fitChoice);
+      expect(control.left, greaterThan(card.right));
+      expect(control.center.dy, closeTo(card.center.dy, 1));
+      final screen = tester.getRect(find.byType(Scaffold).first);
+      expect(card.center.dx, closeTo(screen.center.dx, 1));
+      expect(control.right, lessThanOrEqualTo(screen.right));
+      expect(labelText(tester), 'เห็นภาพครบ');
       expect(chosen(tester, whole), isTrue);
       expect(chosen(tester, fill), isFalse);
 
@@ -212,7 +221,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(chosen(tester, fill), isTrue);
       expect(chosen(tester, whole), isFalse);
+      expect(labelText(tester), 'เต็มจอ');
       expect(find.textContaining('โพสต์ไม่ได้'), findsNothing);
+
+      // A drag up slides the knob back to the whole picture.
+      await tester.drag(fitChoice, const Offset(0, -60));
+      await tester.pumpAndSettle();
+      expect(chosen(tester, whole), isTrue);
+      expect(labelText(tester), 'เห็นภาพครบ');
+      await tester.drag(fitChoice, const Offset(0, 60));
+      await tester.pumpAndSettle();
+      expect(chosen(tester, fill), isTrue);
 
       // Another clip starts from the whole picture again.
       final change = find.byKey(const ValueKey('uploader-video-preview-picker'));
@@ -313,10 +332,18 @@ void main() {
             initialClip: clip(width: 1280, height: 720), locale: Locale(code));
         await goToUploaderStep(tester, 0);
         await show(tester, fitChoice);
-        expect(find.descendant(of: fitChoice, matching: find.text(landscape)),
-            findsOneWidget);
-        expect(find.descendant(of: fill, matching: find.text(fillTitle)),
-            findsOneWidget);
+        // The switch is read out as the old card's heading and question.
+        expect(tester.widget<Semantics>(fitChoice).properties.label,
+            contains(landscape));
+        final fillEnd = tester.widget<Semantics>(find.descendant(
+            of: fill,
+            matching: find.byWidgetPredicate((widget) =>
+                widget is Semantics &&
+                widget.properties.inMutuallyExclusiveGroup == true)));
+        expect(fillEnd.properties.label, fillTitle);
+        await tester.tap(fill);
+        await tester.pumpAndSettle();
+        expect(labelText(tester), fillTitle);
       });
       testWidgets('the not-9:16 note is translated to $code', (tester) async {
         await pump(tester,

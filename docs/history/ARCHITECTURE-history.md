@@ -20,6 +20,16 @@ Dated delivery records that used to sit at the top of the root
 - An accepted AI caption for the whole set that brought lines turns separate captions on (`_applyComposerPartOpenings(openPartCaptions:)`; undo turns them off and restores the channel captions). `_ClipCaptionComposer.partText` writes "EP 2 <line>" over the channel caption while the set has lines; `withoutOpening` strips any of the app's heads when a set is read back.
 - New `CaptionEpisodeMemoryStore` (`features/captions/caption_episode_memory_store.dart`): per account on the phone, on by default, learned on reaching review from the numbered parts' texts (`learnedClipPartEpisodes`), cleared with the account. Not part of the caption style examples, which learn whole captions and not per-part text.
 
+## Landscape picture switch beside the clip card (2026-12-11, local candidate)
+
+- Owner pick "C" after APK 12322: the two-tile `PictureFitChoice` card becomes `PictureFitSwitch`, a small vertical switch placed by `_withPictureFitSwitch` on the right of the centred clip card. Its ends draw the clip's first-frame still (`_pictureFitFrame`, never a chosen cover); tap or drag changes `_pictureFit`. The old heading and question are its semantics label, so no copy changed.
+- `PostVideoPreviewScreen.pictureAspectRatio` carries the composer's square-pixel upright shape (`_clipPictureAspectRatio`) to the full-screen preview, which used `VideoPlayerValue.aspectRatio` (the stored shape) and so played a 400:81 clip squeezed upright, whole or filled. The clip-set part preview still uses the player's shape.
+
+## Scissors on each split part (2026-12-11, local candidate)
+
+- Owner request: scissors on each part in "คลิปที่แบ่งไว้" open the clip editor on that part and save its new file in place.
+- `ClipEditorRequest.lengthLimit` (`ClipEditorLengthLimit`) gives the editor a fit line and a Next check without a section, so every change is exported. `_UploaderClipGroupPartEdit` (`uploader_clip_group_part_edit.dart`, which now also builds the "คลิปที่แบ่งไว้" card moved out of `uploader_screen.dart`) saves it with `clipGroupMemberVideoSaveRequest`, after checking that the part's clip did not change and the part was not sent, then reloads the set. `_ClipCaptionComposer.savingPartId` shows a spinner on the row meanwhile.
+
 ## Simpler caption page for split clip sets (2026-12-11, local candidate)
 
 - Owner request: remove the part-number switch and the opening-line fields from a split set's caption step, keep the AI's per-part lines so parts do not read alike, and hide the main caption while separate captions are on.

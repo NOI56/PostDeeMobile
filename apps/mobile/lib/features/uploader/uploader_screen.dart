@@ -162,6 +162,7 @@ part 'uploader_caption_draft.dart';
 part 'uploader_picture_fit.dart';
 part 'uploader_clip_part_numbers.dart';
 part 'uploader_clip_part_openings.dart';
+part 'uploader_cover_editor.dart';
 
 typedef UploaderSubscriptionLoader = Future<SubscriptionStatusResult>
     Function();
@@ -4107,59 +4108,6 @@ class _UploaderScreenState extends State<UploaderScreen>
     _formScrollController.dispose();
     _clipCaptionComposer?.dispose();
     super.dispose();
-  }
-
-  Future<void> _openCoverEditor() async {
-    final localFilePath = _localFilePathController.text.trim();
-    final videoName = (_selectedVideoName ?? '').trim();
-    final videoFile = localFilePath.isEmpty ? null : File(localFilePath);
-
-    if (videoFile == null || videoName.isEmpty || !videoFile.existsSync()) {
-      setState(() {
-        _errorMessage = 'เลือกคลิปจากเครื่องก่อนเลือกหน้าปก';
-        _successMessage = null;
-      });
-      return;
-    }
-
-    final request = CoverEditorRequest(
-      videoFile: videoFile,
-      videoName: videoName,
-      platforms:
-          SocialPlatform.values.where(_selectedPlatforms.contains).toList(),
-      initialResult: _coverResult,
-    );
-    final result = widget.openCoverEditor != null
-        ? await widget.openCoverEditor!(context, request)
-        : await Navigator.of(context).push<CoverEditorResult>(
-            MaterialPageRoute<CoverEditorResult>(
-              builder: (context) => CoverEditorScreen(
-                videoFile: request.videoFile,
-                videoName: request.videoName,
-                platforms: request.platforms,
-                initialResult: request.initialResult,
-                processCover: widget.coverImageProcessor,
-              ),
-            ),
-          );
-
-    if (result == null) return;
-    if (!mounted) {
-      await result.cleanupTemporaryFiles();
-      return;
-    }
-
-    final previousCover = _coverResult;
-    setState(() {
-      _clearTikTokFreshness();
-      _coverResult = result;
-      _errorMessage = null;
-      // The new cover image is the confirmation; no extra notice.
-      _successMessage = null;
-    });
-    if (previousCover != null && !identical(previousCover, result)) {
-      unawaited(previousCover.cleanupTemporaryFiles());
-    }
   }
 
   Future<CoverEditorResult> _readCoverForUpload({

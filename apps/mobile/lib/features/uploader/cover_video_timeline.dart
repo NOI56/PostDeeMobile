@@ -1,7 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_line_breaks.dart';
+import 'cover_frame_strip.dart';
 
 String formatReviewVideoClock(Duration duration) {
   final totalSeconds = duration.inSeconds < 0 ? 0 : duration.inSeconds;
@@ -46,6 +49,7 @@ class ReviewVideoTimeline extends StatelessWidget {
     this.positionLabel = 'ตำแหน่งวิดีโอ',
     this.semanticValueFormatter,
     this.remainingLabelFormatter,
+    this.stills,
   });
 
   final Duration position;
@@ -60,6 +64,11 @@ class ReviewVideoTimeline extends StatelessWidget {
   final String Function(String elapsed, String duration, int remainingSeconds)?
       semanticValueFormatter;
   final String Function(int seconds)? remainingLabelFormatter;
+
+  /// With stills, the timeline is the cover picker's frame strip
+  /// ([CoverFrameStripTrack]) instead of a bar with times under it: the same
+  /// slider lies over the strip, unseen. A null still is one still loading.
+  final List<Uint8List?>? stills;
 
   @override
   Widget build(BuildContext context) {
@@ -88,63 +97,89 @@ class ReviewVideoTimeline extends StatelessWidget {
           milliseconds: value.round().clamp(0, maximumPositionMilliseconds),
         );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(
+    final slider = Slider(
+      key: sliderKey,
+      value: positionMilliseconds.toDouble(),
+      min: 0,
+      max: maximumPositionMilliseconds > 0
+          ? maximumPositionMilliseconds.toDouble()
+          : 1,
+      onChangeStart:
+          canSeek ? (value) => onSeekStart(readSeekDuration(value)) : null,
+      onChanged:
+          canSeek ? (value) => onSeekChanged(readSeekDuration(value)) : null,
+      onChangeEnd:
+          canSeek ? (value) => onSeekEnd(readSeekDuration(value)) : null,
+      semanticFormatterCallback: (value) {
+        final semanticPosition = readSeekDuration(value);
+        final semanticElapsedLabel = formatReviewVideoClock(semanticPosition);
+        final semanticRemainingSeconds = reviewVideoRemainingSeconds(
+          position: semanticPosition,
+          duration: duration,
+        );
+        return semanticValueFormatter?.call(semanticElapsedLabel, durationLabel,
+                semanticRemainingSeconds) ??
+            '$semanticElapsedLabel จาก $durationLabel '
+                'เหลือ $semanticRemainingSeconds วินาที';
+      },
+    );
+    Widget described(Widget child) => Semantics(
           label: positionLabel,
           value: semanticValueFormatter?.call(
                   elapsedLabel, durationLabel, remainingSeconds) ??
               '$elapsedLabel จาก $durationLabel เหลือ $remainingSeconds วินาที',
-          child: SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              trackHeight: 4,
-              activeTrackColor: AppTheme.accent,
-              // borderSoft vanished on the light screen background.
-              inactiveTrackColor: AppTheme.accent.withValues(alpha: 0.24),
-              thumbColor: AppTheme.accent,
-              overlayColor: AppTheme.accent.withValues(alpha: 0.14),
-              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
-              overlayShape: const RoundSliderOverlayShape(overlayRadius: 18),
+          child: child,
+        );
+
+    final strip = stills;
+    if (strip != null) {
+      return described(SizedBox(
+        key: const ValueKey('cover-frame-strip'),
+        height: coverFrameStripHeight,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            ExcludeSemantics(
+              child: CoverFrameStripTrack(
+                stills: strip,
+                fraction: maximumPositionMilliseconds > 0
+                    ? positionMilliseconds / maximumPositionMilliseconds
+                    : 0,
+                stillFraction: durationMilliseconds > 0
+                    ? positionMilliseconds / durationMilliseconds
+                    : 0,
+              ),
             ),
-            child: Slider(
-              key: sliderKey,
-              value: positionMilliseconds.toDouble(),
-              min: 0,
-              max: maximumPositionMilliseconds > 0
-                  ? maximumPositionMilliseconds.toDouble()
-                  : 1,
-              onChangeStart: canSeek
-                  ? (value) => onSeekStart(readSeekDuration(value))
-                  : null,
-              onChanged: canSeek
-                  ? (value) => onSeekChanged(readSeekDuration(value))
-                  : null,
-              onChangeEnd: canSeek
-                  ? (value) => onSeekEnd(readSeekDuration(value))
-                  : null,
-              semanticFormatterCallback: (value) {
-                final semanticPosition = readSeekDuration(value);
-                final semanticElapsedLabel =
-                    formatReviewVideoClock(semanticPosition);
-                final semanticRemainingSeconds = reviewVideoRemainingSeconds(
-                  position: semanticPosition,
-                  duration: duration,
-                );
-                return semanticValueFormatter?.call(semanticElapsedLabel,
-                        durationLabel, semanticRemainingSeconds) ??
-                    '$semanticElapsedLabel จาก $durationLabel '
-                        'เหลือ $semanticRemainingSeconds วินาที';
-              },
-            ),
-          ),
+            SliderTheme(
+                data: coverFrameStripSliderTheme(context), child: slider),
+          ],
         ),
+      ));
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        described(SliderTheme(
+          data: SliderTheme.of(context).copyWith(
+            trackHeight: 4,
+            activeTrackColor: AppTheme.accent,
+            // borderSoft vanished on the light screen background.
+            inactiveTrackColor: AppTheme.accent.withValues(alpha: 0.24),
+            thumbColor: AppTheme.accent,
+            overlayColor: AppTheme.accent.withValues(alpha: 0.14),
+            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+            overlayShape: const RoundSliderOverlayShape(overlayRadius: 18),
+          ),
+          child: slider,
+        )),
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 0, 8, 2),
           child: Row(
             children: [
               Expanded(
-                child: PostDeeBalancedWrap(child: Text(
+                child: PostDeeBalancedWrap(
+                    child: Text(
                   '$elapsedLabel / $durationLabel',
                   key: const ValueKey('ai-review-time-elapsed-total'),
                   style: TextStyle(
@@ -155,7 +190,8 @@ class ReviewVideoTimeline extends StatelessWidget {
                 )),
               ),
               const SizedBox(width: 12),
-              PostDeeBalancedWrap(child: Text(
+              PostDeeBalancedWrap(
+                  child: Text(
                 remainingLabelFormatter?.call(remainingSeconds) ??
                     'เหลือ $remainingSeconds วิ',
                 key: const ValueKey('ai-review-time-remaining'),

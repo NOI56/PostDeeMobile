@@ -157,6 +157,9 @@ void main() {
 
     expect(editorRequest?.videoFile.path, pickedVideo.path);
     expect(editorRequest?.platforms.single.apiValue, 'INSTAGRAM_REELS');
+    // The picker draws the clip in the shape the composer read, not the
+    // player's stored shape (owner, 2026-12-11: a squeezed landscape clip).
+    expect(editorRequest?.pictureAspectRatio, closeTo(1080 / 1920, 1e-9));
     // The saved cover shows in the preview only: no "cover saved" notice and
     // no selected-frame time under the buttons.
     expect(find.text('บันทึกหน้าปกแล้ว'), findsNothing);

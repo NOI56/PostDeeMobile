@@ -64,6 +64,7 @@ void main() {
             SocialPlatform.facebookReels,
           ],
           probeDuration: (_) async => 20,
+          readFrameStill: (_, __) async => null,
           processCover: (request) async {
             processedRequest = request;
             return CoverEditorResult(
@@ -186,6 +187,7 @@ void main() {
           ),
           platforms: const [SocialPlatform.instagramReels],
           probeDuration: (_) async => 20,
+          readFrameStill: (_, __) async => null,
           processCover: (request) async {
             processedRequest = request;
             return CoverEditorResult(

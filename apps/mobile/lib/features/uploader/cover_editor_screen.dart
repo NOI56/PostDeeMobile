@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
@@ -11,7 +12,10 @@ import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
 import 'clip_edit_seek.dart';
 import 'cover_editor_localizations.dart';
+import 'cover_frame_stills.dart';
+import 'cover_frame_strip.dart';
 import 'cover_image_processor.dart';
+import 'cover_profile_preview_screen.dart';
 import 'cover_video_timeline.dart';
 import 'review_localizations.dart';
 
@@ -21,12 +25,18 @@ class CoverEditorRequest {
     required this.videoName,
     required this.platforms,
     this.initialResult,
+    this.pictureAspectRatio,
   });
 
   final File videoFile;
   final String videoName;
   final List<SocialPlatform> platforms;
   final CoverEditorResult? initialResult;
+
+  /// The clip's upright width divided by its height in square pixels, as
+  /// the composer read it. Null when unknown; the picker then uses the
+  /// player's size.
+  final double? pictureAspectRatio;
 }
 
 typedef UploaderCoverEditorLauncher = Future<CoverEditorResult?> Function(
@@ -44,6 +54,8 @@ class CoverEditorScreen extends StatefulWidget {
     this.processCover,
     this.probeDuration,
     this.onSaved,
+    this.pictureAspectRatio,
+    this.readFrameStill,
   });
 
   final File videoFile;
@@ -53,6 +65,15 @@ class CoverEditorScreen extends StatefulWidget {
   final CoverImageProcessor? processCover;
   final VideoDurationProbe? probeDuration;
   final ValueChanged<CoverEditorResult>? onSaved;
+
+  /// See [CoverEditorRequest.pictureAspectRatio]. The player reports a clip
+  /// stored in non-square pixels in its stored shape, which squeezed the
+  /// picture here (owner, 2026-12-11: a landscape game clip stored 1080 x
+  /// 2400 showed upright and narrow).
+  final double? pictureAspectRatio;
+
+  /// Reads the frame strip's stills; FFmpeg when null.
+  final CoverFrameStillReader? readFrameStill;
 
   @override
   State<CoverEditorScreen> createState() => _CoverEditorScreenState();
@@ -83,6 +104,9 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
   bool _isSaving = false;
   String? _errorMessage;
   late CoverDesign _design;
+  // The frame strip's stills; a null one is still loading or failed.
+  final _stills = List<Uint8List?>.filled(coverFrameStillCount, null);
+  bool _stillsStarted = false;
 
   int get _maximumFrameTimeMs => maxSelectableCoverFrameTimeMs(_durationMs);
 
@@ -120,6 +144,36 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
         ),
       );
     });
+    _startStills();
+  }
+
+  /// Reads the strip's stills one at a time, once the clip's length is known
+  /// and the player has opened (or failed), so the stills never hold up the
+  /// picture above them.
+  void _startStills() {
+    if (_stillsStarted || _durationMs <= 0 || !(_videoReady || _videoFailed)) {
+      return;
+    }
+    _stillsStarted = true;
+    unawaited(_loadStills(
+        coverFrameStillTimesMs(_durationMs, count: _stills.length)));
+  }
+
+  Future<void> _loadStills(List<int> timesMs) async {
+    final read = widget.readFrameStill ?? const FfmpegCoverFrameStills().call;
+    for (var index = 0; index < timesMs.length; index++) {
+      if (!mounted) return;
+      Uint8List? bytes;
+      try {
+        bytes = await read(widget.videoFile, timesMs[index]);
+      } catch (_) {
+        bytes = null;
+      }
+      if (!mounted) return;
+      if (bytes != null && bytes.isNotEmpty) {
+        setState(() => _stills[index] = bytes);
+      }
+    }
   }
 
   static const _previewUnavailableMessage =
@@ -161,6 +215,7 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
         });
       }
     }
+    if (mounted && identical(_videoController, controller)) _startStills();
   }
 
   /// Opens the motion preview again after it failed. The chosen frame time
@@ -246,13 +301,29 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
             children: [
               _buildPreview(),
               const SizedBox(height: 12),
-              CoverEditorText(
-                'เลื่อนเลือกภาพจากคลิป',
-                key: const ValueKey('cover-frame-instruction'),
-                style: AppTheme.bodyStrong,
+              Row(
+                children: [
+                  Expanded(
+                    child: CoverEditorText(
+                      'เลื่อนเลือกภาพจากคลิป',
+                      key: const ValueKey('cover-frame-instruction'),
+                      style: AppTheme.bodyStrong,
+                    ),
+                  ),
+                  if (_showsProfileGrid) ...[
+                    const SizedBox(width: AppTheme.spaceSm),
+                    TextButton.icon(
+                      key: const ValueKey('cover-profile-preview-button'),
+                      onPressed: _openProfilePreview,
+                      icon: const Icon(Icons.visibility_outlined, size: 20),
+                      label: const CoverEditorText('พรีวิว'),
+                    ),
+                  ],
+                ],
               ),
               const SizedBox(height: 8),
               ReviewVideoTimeline(
+                stills: _stills,
                 sliderKey: const ValueKey('cover-frame-slider'),
                 positionLabel:
                     coverEditorText(context, 'ตำแหน่งวิดีโอ', 'Video position'),
@@ -306,7 +377,8 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             child: SizedBox(
               height: 52,
-              child: PostDeePressFeedback(child: FilledButton(
+              child: PostDeePressFeedback(
+                  child: FilledButton(
                 key: const ValueKey('cover-save-button'),
                 onPressed: _isSaving ? null : _save,
                 child: _isSaving
@@ -349,17 +421,11 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  if (_videoReady && controller != null)
-                    FittedBox(
-                      fit: BoxFit.cover,
-                      clipBehavior: Clip.hardEdge,
-                      child: SizedBox(
-                        width: controller.value.size.width,
-                        height: controller.value.size.height,
-                        child: VideoPlayer(controller),
-                      ),
-                    )
-                  else
+                  if (_videoReady && controller != null) ...[
+                    _picture(controller,
+                        key: const ValueKey('cover-preview-picture')),
+                    if (_showsProfileGrid) ..._profileTrimBands(),
+                  ] else
                     DecoratedBox(
                       decoration: const BoxDecoration(
                         gradient: LinearGradient(
@@ -387,7 +453,8 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
                           horizontal: 7,
                           vertical: 4,
                         ),
-                        child: PostDeeBalancedWrap(child: Text(
+                        child: PostDeeBalancedWrap(
+                            child: Text(
                           formatReviewVideoClock(
                             Duration(
                               milliseconds: _design.coverFrameTimeMs,
@@ -407,6 +474,85 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  /// The paused player at the chosen frame, filling its box from the middle
+  /// as the saved cover does: the picture is laid out in its real shape (in
+  /// square pixels) and the box cuts the sides or the top and bottom.
+  Widget _picture(VideoPlayerController controller, {Key? key}) => FittedBox(
+        fit: BoxFit.cover,
+        clipBehavior: Clip.hardEdge,
+        child: SizedBox(
+          key: key,
+          width: 1000 * _pictureAspectRatio(controller),
+          height: 1000,
+          child: VideoPlayer(controller),
+        ),
+      );
+
+  double _pictureAspectRatio(VideoPlayerController controller) {
+    final known = widget.pictureAspectRatio;
+    if (known != null && known.isFinite && known > 0) return known;
+    final size = controller.value.size;
+    return size.width > 0 && size.height > 0
+        ? size.width / size.height
+        : 9 / 16;
+  }
+
+  /// TikTok and Instagram show the cover in a profile grid, where it loses a
+  /// little at the top and bottom. The picture dims those parts, as TikTok's
+  /// own cover picker does.
+  bool get _showsProfileGrid =>
+      widget.platforms.isEmpty ||
+      widget.platforms.any((platform) =>
+          platform == SocialPlatform.tiktok ||
+          platform == SocialPlatform.instagramReels);
+
+  List<Widget> _profileTrimBands() => [
+        for (final top in const [true, false])
+          IgnorePointer(
+            child: ExcludeSemantics(
+              child: Align(
+                alignment: top ? Alignment.topCenter : Alignment.bottomCenter,
+                child: FractionallySizedBox(
+                  key: ValueKey(top
+                      ? 'cover-profile-trim-top'
+                      : 'cover-profile-trim-bottom'),
+                  widthFactor: 1,
+                  heightFactor: coverProfileTileTrim,
+                  child: ColoredBox(
+                    color: Colors.black.withValues(alpha: 0.38),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ];
+
+  /// Opens the profile grid preview with the chosen frame: the player when it
+  /// opened, else the nearest strip still.
+  Future<void> _openProfilePreview() async {
+    final controller = _videoController;
+    if (controller != null && controller.value.isInitialized) {
+      unawaited(controller.pause());
+    }
+    final Widget cover;
+    if (_videoReady && controller != null) {
+      cover = _picture(controller);
+    } else {
+      final still = nearestCoverFrameStill(
+        _stills,
+        _durationMs > 0 ? _design.coverFrameTimeMs / _durationMs : 0,
+      );
+      cover = still == null
+          ? const ColoredBox(color: Color(0xFF07120D))
+          : Image.memory(still, fit: BoxFit.cover, gaplessPlayback: true);
+    }
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => CoverProfilePreviewScreen(cover: cover),
       ),
     );
   }
@@ -503,10 +649,13 @@ class CoverPlatformCapabilityNotice extends StatelessWidget {
       padding: EdgeInsets.all(compact ? 10 : 12),
       decoration: BoxDecoration(
         color: Theme.of(context).brightness == Brightness.dark
-            ? AppTheme.glassDeep : const Color(0xFFF2F8F5),
+            ? AppTheme.glassDeep
+            : const Color(0xFFF2F8F5),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Theme.of(context).brightness == Brightness.dark
-            ? AppTheme.border : const Color(0xFFB9DCCB)),
+        border: Border.all(
+            color: Theme.of(context).brightness == Brightness.dark
+                ? AppTheme.border
+                : const Color(0xFFB9DCCB)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -523,7 +672,8 @@ class CoverPlatformCapabilityNotice extends StatelessWidget {
           for (final message in messages)
             Padding(
               padding: const EdgeInsets.only(top: 3),
-              child: PostDeeBalancedWrap(child: Text(
+              child: PostDeeBalancedWrap(
+                  child: Text(
                 '• ${localizeReviewMessage(context, message)}',
                 style: TextStyle(
                   color: AppTheme.textSecondary,

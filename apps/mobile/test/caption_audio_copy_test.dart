@@ -85,4 +85,19 @@ void main() {
       expect(aiCaptionClipIsLonger(null), isFalse);
     });
   });
+
+  group('split parts the AI can see', () {
+    test('a part inside the first 3 minutes keeps its times', () {
+      expect(aiCaptionPartRange(30, 90), (start: 30.0, end: 90.0));
+    });
+
+    test('a part that runs past 3 minutes ends there', () {
+      expect(aiCaptionPartRange(170, 230), (start: 170.0, end: 180.0));
+    });
+
+    test('a part that starts at or after 3 minutes gets no range', () {
+      expect(aiCaptionPartRange(180, 240), isNull);
+      expect(aiCaptionPartRange(200, 260), isNull);
+    });
+  });
 }

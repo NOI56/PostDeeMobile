@@ -227,8 +227,8 @@ class CaptionVisualProxyExtractor {
         'postdee-ai-edit-visual-proxy.mp4',
       );
       final watch = Stopwatch()..start();
-      // One read after the other: FFmpegKit's FFprobe keeps its settings
-      // in shared memory, so two reads at once could mix them up.
+      // One read after the other, as a precaution: FFmpegKit's FFprobe
+      // keeps some settings in shared memory between reads.
       final keyframesOnly = await _canDecodeKeyframesOnly(source);
       final copyAudio = await _canCopyAudio(source);
       final probeMs = watch.elapsedMilliseconds;
@@ -378,6 +378,7 @@ void _throwIfCancelled(CaptionVisualProxyCancellation? cancellation) {
 /// before the first keyframe and after the last one. Null when the listing
 /// has no keyframe. A `format` object has no `pts_time`, so it is skipped.
 @visibleForTesting
+@visibleForTesting
 double? largestKeyframeGapSeconds(String probeOutput) {
   final packetPattern = RegExp(r'\{[^{}]*\}');
   final timePattern = RegExp(r'"pts_time"\s*:\s*"([^"]*)"');
@@ -415,6 +416,7 @@ double? _largestGap(List<double> times, List<double> keyframes) {
 /// (`-show_entries packet=pts_time,flags:format=duration -of json=c=1`).
 /// Null when it is missing, not a number or not positive.
 @visibleForTesting
+@visibleForTesting
 double? captionProbeDurationSeconds(String probeOutput) {
   final match =
       RegExp(r'"duration"\s*:\s*"([^"]*)"').firstMatch(probeOutput);
@@ -423,8 +425,6 @@ double? captionProbeDurationSeconds(String probeOutput) {
   return duration;
 }
 
-/// The keyframe probe's own time limit: reading packets takes well under a
-/// second, so a slower probe falls back to the full decode.
 /// How long the keyframe probe may take before the preview decodes every
 /// frame instead. Raised from 5 s (2026-12-12): Test Lab saw slow phones
 /// (Galaxy A06, Galaxy A10) reach 5 s and then decode in full for 10 to 17 s

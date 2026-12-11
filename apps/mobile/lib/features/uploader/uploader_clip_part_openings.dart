@@ -44,20 +44,21 @@ extension _UploaderClipPartOpenings on _UploaderScreenState {
       return null;
     }
     // The AI sees only the clip's first 3 minutes, so a part that starts
-    // later keeps its number without a line.
+    // later keeps its number without a line, and a part that runs past them
+    // is described only up to there.
     final items = [
       for (final item in _composerNumberedItems(c))
-        if (item.sourceStartSeconds < aiCaptionMaxSourceSeconds) item,
+        if (aiCaptionPartRange(item.sourceStartSeconds, item.sourceEndSeconds)
+            case final range?)
+          (item: item, range: range),
     ];
     if (items.length < 2 || items.length > _maxCaptionParts) return null;
     final parts = <RealClipCaptionPart>[];
     final draftIds = <String, String>{};
-    for (final (index, item) in items.indexed) {
+    for (final (index, (:item, :range)) in items.indexed) {
       final id = 'p${index + 1}';
       parts.add(RealClipCaptionPart(
-          id: id,
-          startSeconds: item.sourceStartSeconds,
-          endSeconds: item.sourceEndSeconds));
+          id: id, startSeconds: range.start, endSeconds: range.end));
       draftIds[id] = item.draftId;
     }
     return _ComposerCaptionParts(parts, draftIds);

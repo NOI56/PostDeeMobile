@@ -15,6 +15,21 @@ double? aiCaptionSourceSeconds(double? durationSeconds) =>
             : aiCaptionMaxSourceSeconds.toDouble())
         : durationSeconds;
 
+/// The time range of a split part that AI captions can see, in seconds of
+/// the original clip: null when the part starts at or after
+/// [aiCaptionMaxSourceSeconds], otherwise the part with its end cut there,
+/// so the AI is never told about time it was not shown.
+({double start, double end})? aiCaptionPartRange(
+    double startSeconds, double endSeconds) {
+  if (startSeconds >= aiCaptionMaxSourceSeconds) return null;
+  return (
+    start: startSeconds,
+    end: endSeconds > aiCaptionMaxSourceSeconds
+        ? aiCaptionMaxSourceSeconds.toDouble()
+        : endSeconds,
+  );
+}
+
 /// Whether a clip of [durationSeconds] is longer than AI captions look at.
 bool aiCaptionClipIsLonger(double? durationSeconds) =>
     durationSeconds != null && durationSeconds > aiCaptionMaxSourceSeconds;

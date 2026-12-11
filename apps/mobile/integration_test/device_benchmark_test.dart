@@ -116,6 +116,55 @@ void main() {
     await preview.cleanup();
   }, timeout: _stepTimeout);
 
+  // The Smart preview's parts on their own (2026-12-12): the keyframe probe,
+  // then each way of making the preview, so a slow phone shows which part is
+  // slow. Test builds also log 'PostDee caption preview' and 'PostDee caption
+  // sound' lines with the engine and times.
+  testWidgets('05a Smart preview: keyframe probe', (tester) async {
+    await recorder.time(
+      'Smart preview keyframe probe',
+      () => probeCaptionPreviewKeyframes(clips.portrait),
+      details: (keyframes) => {
+        'gap': keyframes?.largestGapSeconds,
+        'duration': keyframes?.durationSeconds,
+        'keyframesOnly': captionPreviewDecodesKeyframesOnly(keyframes),
+      },
+    );
+  }, timeout: _stepTimeout);
+
+  Future<void> timePreview(
+      String label, CaptionVisualProxyExtractor extractor) async {
+    final preview = await recorder.time(
+      label,
+      () => extractor.extract(clips.portrait),
+      details: (preview) => {'kb': preview.file.lengthSync() ~/ 1024},
+    );
+    await preview.cleanup();
+  }
+
+  testWidgets('05b Smart preview: FFmpeg keyframes only', (tester) async {
+    await timePreview(
+        'Smart preview FFmpeg keyframes only',
+        CaptionVisualProxyExtractor.captionPreview(
+            probeKeyframeGap: (_) async =>
+                const CaptionPreviewKeyframes(largestGapSeconds: 1),
+            tryMedia3: false));
+  }, timeout: _stepTimeout);
+
+  testWidgets('05c Smart preview: FFmpeg every frame', (tester) async {
+    await timePreview(
+        'Smart preview FFmpeg every frame',
+        CaptionVisualProxyExtractor.captionPreview(
+            probeKeyframeGap: (_) async => null, tryMedia3: false));
+  }, timeout: _stepTimeout);
+
+  testWidgets('05d Smart preview: Media3 every frame', (tester) async {
+    await timePreview(
+        'Smart preview Media3 every frame',
+        CaptionVisualProxyExtractor.captionPreview(
+            probeKeyframeGap: (_) async => null));
+  }, timeout: _stepTimeout);
+
   testWidgets('06 split into 2 parts at automatic points', (tester) async {
     ClipSplitEngineReport? report;
     final batch = await recorder.time(

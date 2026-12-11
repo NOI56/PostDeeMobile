@@ -44,13 +44,17 @@ void main() {
     expect(workingDirectory.existsSync(), isFalse);
   });
 
-  test('the Smart caption preview uses 480p frames and caption-quality audio', () async {
-    final sourceDirectory = Directory.systemTemp.createTempSync('postdee-caption-preview-source-');
+  test('the Smart caption preview uses 480p frames and caption-quality audio',
+      () async {
+    final sourceDirectory =
+        Directory.systemTemp.createTempSync('postdee-caption-preview-source-');
     addTearDown(() {
-      if (sourceDirectory.existsSync()) sourceDirectory.deleteSync(recursive: true);
+      if (sourceDirectory.existsSync())
+        sourceDirectory.deleteSync(recursive: true);
     });
-    final source = File('${sourceDirectory.path}${Platform.pathSeparator}source.mp4')
-      ..writeAsBytesSync([1, 2, 3]);
+    final source =
+        File('${sourceDirectory.path}${Platform.pathSeparator}source.mp4')
+          ..writeAsBytesSync([1, 2, 3]);
     late List<String> receivedArguments;
     final extractor = CaptionVisualProxyExtractor.captionPreview(
       runFfmpeg: (arguments) async {
@@ -63,8 +67,10 @@ void main() {
     final artifact = await extractor.extract(source);
     addTearDown(artifact.cleanup);
 
-    expect(receivedArguments, contains(
-        'fps=1,scale=480:480:force_original_aspect_ratio=increase:force_divisible_by=2'));
+    expect(
+        receivedArguments,
+        contains(
+            'fps=1,scale=480:480:force_original_aspect_ratio=increase:force_divisible_by=2'));
     expect(receivedArguments, containsAllInOrder(['-ac', '1', '-ar', '16000']));
     expect(receivedArguments, containsAllInOrder(['-b:a', '64k']));
     expect(receivedArguments, isNot(contains('-an')));
@@ -129,8 +135,8 @@ void main() {
 
     test('close keyframes decode only keyframes, still at 1 frame a second',
         () async {
-      final runs = await runWith((_) async =>
-          const CaptionPreviewKeyframes(largestGapSeconds: 1.0));
+      final runs = await runWith(
+          (_) async => const CaptionPreviewKeyframes(largestGapSeconds: 1.0));
       final arguments = runs.single;
       // A decoder option: it only works in front of the input it applies to.
       expect(arguments, containsAllInOrder(['-skip_frame:v', 'nokey', '-i']));
@@ -193,6 +199,91 @@ void main() {
       expect(runs, hasLength(2));
       expect(runs.first, contains('-skip_frame:v'));
       expect(runs.last, isNot(contains('-skip_frame:v')));
+    });
+
+    group('Media3 first when every frame needs decoding', () {
+      Future<({List<List<String>> runs, int media3Calls, File file})> runWith(
+          CaptionPreviewKeyframes? keyframes,
+          {required bool media3Makes,
+          bool tryMedia3 = true}) async {
+        final runs = <List<String>>[];
+        var media3Calls = 0;
+        final extractor = CaptionVisualProxyExtractor.captionPreview(
+          probeKeyframeGap: (_) async => keyframes,
+          tryMedia3: tryMedia3,
+          media3: (source, output, cancellation) async {
+            media3Calls += 1;
+            // A failed try may leave a partial file behind.
+            output.writeAsBytesSync([9, 9]);
+            return media3Makes;
+          },
+          runFfmpeg: (arguments) async {
+            runs.add(arguments);
+            File(arguments.last).writeAsBytesSync([4, 5, 6]);
+            return true;
+          },
+        );
+        final artifact = await extractor.extract(sourceClip());
+        addTearDown(artifact.cleanup);
+        return (runs: runs, media3Calls: media3Calls, file: artifact.file);
+      }
+
+      test('far-apart keyframes use the Media3 preview and no FFmpeg',
+          () async {
+        final result = await runWith(
+            const CaptionPreviewKeyframes(largestGapSeconds: 8),
+            media3Makes: true);
+        expect(result.media3Calls, 1);
+        expect(result.runs, isEmpty);
+        expect(result.file.readAsBytesSync(), [9, 9]);
+      });
+
+      test('a failed Media3 try falls back to the full FFmpeg decode',
+          () async {
+        final result = await runWith(null, media3Makes: false);
+        expect(result.media3Calls, 1);
+        expect(result.runs.single, isNot(contains('-skip_frame:v')));
+        expect(result.file.readAsBytesSync(), [4, 5, 6]);
+      });
+
+      test('close keyframes stay with the faster keyframes-only FFmpeg',
+          () async {
+        final result = await runWith(
+            const CaptionPreviewKeyframes(largestGapSeconds: 1),
+            media3Makes: true);
+        expect(result.media3Calls, 0);
+        expect(result.runs.single, contains('-skip_frame:v'));
+      });
+
+      test('tryMedia3 false keeps FFmpeg only', () async {
+        final result = await runWith(null, media3Makes: true, tryMedia3: false);
+        expect(result.media3Calls, 0);
+        expect(result.runs, hasLength(1));
+      });
+
+      test('a preview cancelled during Media3 runs no FFmpeg job', () async {
+        final cancellation = CaptionVisualProxyCancellation();
+        var ffmpegRuns = 0;
+        final extractor = CaptionVisualProxyExtractor.captionPreview(
+          probeKeyframeGap: (_) async => null,
+          media3: (source, output, _) async {
+            cancellation.cancel();
+            return false;
+          },
+          runFfmpeg: (arguments) async {
+            ffmpegRuns += 1;
+            return true;
+          },
+        );
+        await expectLater(
+          extractor.extract(sourceClip(), cancellation: cancellation),
+          throwsA(isA<CaptionVisualProxyException>().having(
+              (error) => error.failure,
+              'failure',
+              CaptionVisualProxyFailure.cancelled)),
+        );
+        expect(ffmpegRuns, 0);
+      });
     });
 
     test('an injected FFmpeg runner never reaches the native probe', () async {

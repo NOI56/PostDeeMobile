@@ -9,6 +9,8 @@ import 'package:ffmpeg_kit_flutter_new_video/ffprobe_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
 
+import 'caption_preview_media3.dart';
+
 typedef CaptionVisualProxyFfmpegRunner = Future<bool> Function(
   List<String> arguments,
 );
@@ -22,6 +24,16 @@ typedef CaptionVisualProxyFfmpegStarter = Future<CaptionVisualProxyFfmpegJob>
 typedef CaptionVisualProxyKeyframeProbe = Future<CaptionPreviewKeyframes?>
     Function(File source);
 
+/// Makes the preview of `source` at `output` with Android's Media3 engine;
+/// false when FFmpeg should make it instead ([renderCaptionPreviewWithMedia3]).
+typedef CaptionPreviewMedia3Renderer = Future<bool> Function(
+    File source, File output, CaptionVisualProxyCancellation? cancellation);
+
+Future<bool> _defaultMedia3Preview(File source, File output,
+        CaptionVisualProxyCancellation? cancellation) =>
+    renderCaptionPreviewWithMedia3(source, output,
+        whenCancelled: cancellation?.whenCancelled);
+
 /// What the keyframe probe read from a clip.
 class CaptionPreviewKeyframes {
   const CaptionPreviewKeyframes(
@@ -33,7 +45,8 @@ class CaptionPreviewKeyframes {
 
 /// One running FFmpeg job: its result and a way to stop it early.
 class CaptionVisualProxyFfmpegJob {
-  const CaptionVisualProxyFfmpegJob({required this.result, required this.cancel});
+  const CaptionVisualProxyFfmpegJob(
+      {required this.result, required this.cancel});
 
   final Future<bool> result;
   final Future<void> Function() cancel;
@@ -141,6 +154,7 @@ class CaptionVisualProxyExtractor {
         _createWorkingDirectory = createWorkingDirectory ??
             (() => Directory.systemTemp.createTemp('postdee-visual-proxy-')),
         _probeKeyframeGap = null,
+        _media3 = null,
         _videoFilter = 'fps=1,scale=360:-2',
         _audioBitrate = '32k';
 
@@ -153,12 +167,25 @@ class CaptionVisualProxyExtractor {
   /// that its keyframes alone still give the AI enough pictures (see
   /// [captionPreviewLongClipMinKeyframes]); otherwise every frame. With
   /// sparse keyframes `fps=1` repeats the last picture until the next one.
+  ///
+  /// When every frame would need decoding, Android's Media3 engine makes the
+  /// preview first on the phone's video hardware ([media3], on by default on
+  /// Android when FFmpeg is not faked; [tryMedia3] false keeps FFmpeg only),
+  /// and FFmpeg's full decode stays the fallback.
   CaptionVisualProxyExtractor.captionPreview({
     CaptionVisualProxyFfmpegRunner? runFfmpeg,
     CaptionVisualProxyFfmpegStarter? startFfmpeg,
     CaptionVisualProxyKeyframeProbe? probeKeyframeGap,
+    CaptionPreviewMedia3Renderer? media3,
+    bool tryMedia3 = true,
     Future<Directory> Function()? createWorkingDirectory,
   })  : _startFfmpeg = _resolveStarter(startFfmpeg, runFfmpeg),
+        _media3 = !tryMedia3
+            ? null
+            : media3 ??
+                (runFfmpeg == null && startFfmpeg == null && Platform.isAndroid
+                    ? _defaultMedia3Preview
+                    : null),
         _createWorkingDirectory = createWorkingDirectory ??
             (() => Directory.systemTemp.createTemp('postdee-caption-preview-')),
         // A test that fakes FFmpeg never reaches the native probe either.
@@ -173,6 +200,7 @@ class CaptionVisualProxyExtractor {
   final CaptionVisualProxyFfmpegStarter _startFfmpeg;
   final Future<Directory> Function() _createWorkingDirectory;
   final CaptionVisualProxyKeyframeProbe? _probeKeyframeGap;
+  final CaptionPreviewMedia3Renderer? _media3;
   final String _videoFilter;
   final String _audioBitrate;
 
@@ -206,8 +234,23 @@ class CaptionVisualProxyExtractor {
         '${workingDirectory.path}${Platform.pathSeparator}'
         'postdee-ai-edit-visual-proxy.mp4',
       );
+      final watch = Stopwatch()..start();
       final keyframesOnly = await _canDecodeKeyframesOnly(source);
+      final probeMs = watch.elapsedMilliseconds;
       _throwIfCancelled(cancellation);
+      final media3 = _media3;
+      if (!keyframesOnly && media3 != null) {
+        final made = await media3(source, output, cancellation);
+        _throwIfCancelled(cancellation);
+        _logPreview('media3', made, keyframesOnly, probeMs, watch);
+        if (made) {
+          return CaptionVisualProxyArtifact(
+            file: output,
+            workingDirectory: workingDirectory,
+          );
+        }
+        if (await output.exists()) await output.delete();
+      }
       var failure = await _encode(
           _arguments(source, output, keyframesOnly: keyframesOnly),
           output,
@@ -221,6 +264,7 @@ class CaptionVisualProxyExtractor {
             output,
             cancellation);
       }
+      _logPreview('ffmpeg', failure == null, keyframesOnly, probeMs, watch);
       if (failure != null) throw CaptionVisualProxyException(failure);
 
       return CaptionVisualProxyArtifact(
@@ -237,6 +281,15 @@ class CaptionVisualProxyExtractor {
         CaptionVisualProxyFailure.ffmpegFailed,
       );
     }
+  }
+
+  /// Test builds log how each preview was made, for the device benchmark.
+  void _logPreview(String engine, bool ok, bool keyframesOnly, int probeMs,
+      Stopwatch watch) {
+    if (kReleaseMode) return;
+    debugPrint('PostDee caption preview: engine=$engine ok=$ok '
+        'keyframesOnly=$keyframesOnly probeMs=$probeMs '
+        'totalMs=${watch.elapsedMilliseconds}');
   }
 
   Future<bool> _canDecodeKeyframesOnly(File source) async {
@@ -300,7 +353,8 @@ class CaptionVisualProxyExtractor {
 
 void _throwIfCancelled(CaptionVisualProxyCancellation? cancellation) {
   if (cancellation?.isCancelled == true) {
-    throw const CaptionVisualProxyException(CaptionVisualProxyFailure.cancelled);
+    throw const CaptionVisualProxyException(
+        CaptionVisualProxyFailure.cancelled);
   }
 }
 
@@ -340,8 +394,7 @@ double? largestKeyframeGapSeconds(String probeOutput) {
 /// Null when it is missing, not a number or not positive.
 @visibleForTesting
 double? captionProbeDurationSeconds(String probeOutput) {
-  final match =
-      RegExp(r'"duration"\s*:\s*"([^"]*)"').firstMatch(probeOutput);
+  final match = RegExp(r'"duration"\s*:\s*"([^"]*)"').firstMatch(probeOutput);
   final duration = double.tryParse(match?.group(1) ?? '');
   if (duration == null || !duration.isFinite || duration <= 0) return null;
   return duration;
@@ -351,6 +404,11 @@ double? captionProbeDurationSeconds(String probeOutput) {
 /// second, so a slower probe falls back to the full decode.
 const _keyframeProbeTimeLimit = Duration(seconds: 5);
 const _keyframeProbeMaxOutputLength = 1048576;
+
+/// The keyframe probe the Smart preview runs by default (for the device
+/// benchmark, which times it on its own).
+Future<CaptionPreviewKeyframes?> probeCaptionPreviewKeyframes(File source) =>
+    _nativeKeyframeProbe(source);
 
 Future<CaptionPreviewKeyframes?> _nativeKeyframeProbe(File source) async {
   final session = await FFprobeSession.create([

@@ -4,10 +4,12 @@ import 'dart:math' as math;
 import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_video/ffprobe_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../../core/media/video_duration_probe.dart';
 
-typedef CaptionAudioFfmpegRunner = Future<bool> Function(List<String> arguments);
+typedef CaptionAudioFfmpegRunner = Future<bool> Function(
+    List<String> arguments);
 typedef CaptionAudioStreamProbe = Future<bool?> Function(File source);
 typedef CaptionAudioWorkingDirectoryFactory = Future<Directory> Function();
 
@@ -148,11 +150,13 @@ class CaptionAudioExtractor {
       );
     }
 
+    final watch = Stopwatch()..start();
     if (!await _readAudioStreamSafely(source)) {
       throw const CaptionAudioExtractionException(
         CaptionAudioExtractionFailure.noAudioStream,
       );
     }
+    final inspectMs = watch.elapsedMilliseconds;
 
     Directory? workingDirectory;
     try {
@@ -161,6 +165,7 @@ class CaptionAudioExtractor {
         '${workingDirectory.path}${Platform.pathSeparator}'
         'postdee-ai-edit-audio.m4a',
       );
+      final encodeStartMs = watch.elapsedMilliseconds;
       final succeeded = await _runFfmpeg([
         '-y',
         '-i',
@@ -189,10 +194,17 @@ class CaptionAudioExtractor {
         );
       }
 
+      final checkStartMs = watch.elapsedMilliseconds;
       if (!await _readAudioStreamSafely(output)) {
         throw const CaptionAudioExtractionException(
           CaptionAudioExtractionFailure.emptyOutput,
         );
+      }
+      if (!kReleaseMode) {
+        // Test builds log where the time went, for the device benchmark.
+        debugPrint('PostDee caption sound: inspectMs=$inspectMs '
+            'encodeMs=${checkStartMs - encodeStartMs} '
+            'checkMs=${watch.elapsedMilliseconds - checkStartMs}');
       }
 
       return CaptionAudioArtifact(

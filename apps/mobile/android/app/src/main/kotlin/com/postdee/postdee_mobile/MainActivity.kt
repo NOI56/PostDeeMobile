@@ -52,6 +52,9 @@ class MainActivity : FlutterActivity() {
         mediaRenderer?.cancelAll()
         fileDigest?.dispose()
         resultSounds?.dispose()
+        // The Flutter engine doing a send ends with this activity, so its
+        // sending notification must not stay behind.
+        BackgroundSendService.stop(this)
         super.onDestroy()
     }
 
@@ -89,6 +92,12 @@ class MainActivity : FlutterActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             ResultSounds.CHANNEL,
         ).setMethodCallHandler(sounds::onMethodCall)
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            BackgroundSendService.CHANNEL,
+        ).setMethodCallHandler { call, result ->
+            BackgroundSendService.handle(this, call, result)
+        }
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             TikTokAdMeasurement.CHANNEL,

@@ -895,6 +895,105 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  group('Cancel while a set is sent', () {
+    const cancelledText = 'Sending cancelled. Parts not yet sent stay in '
+        'this set, so you can edit them and send again.';
+    final sheet = find.byKey(const ValueKey('postdee-system-status-sheet'));
+    Finder inSheet(String text) =>
+        find.descendant(of: sheet, matching: find.text(text));
+
+    Future<void> confirmCancel(WidgetTester tester) async {
+      expect(_key('publish-flow-cancel'), findsOneWidget);
+      await tester.tap(_key('publish-flow-cancel'));
+      await _settle(tester);
+      expect(inSheet('Cancel sending this set?'), findsOneWidget);
+      expect(
+          inSheet('Parts PostDee already received still go out. The rest '
+              'stop and stay in this set, so you can edit them and send '
+              'again.'),
+          findsOneWidget);
+      await tester.tap(inSheet('Cancel sending'));
+      // The page shows a spinner while it waits for a safe stop, so wait by
+      // time, not until nothing moves.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(find.text('Cancelling…'), findsOneWidget);
+    }
+
+    testWidgets(
+        'Cancel during the first upload sends nothing and returns to the '
+        'set with every part', (tester) async {
+      final fixture = _Fixture();
+      addTearDown(fixture.dispose);
+      await fixture.seed(scheduled: false);
+      final firstUpload = Completer<void>();
+      // A failed check must not leave the set running for later tests.
+      addTearDown(() => firstUpload.isCompleted ? null : firstUpload.complete());
+      fixture.onUpload = (file) async {
+        if (file.path.contains(_partIds[0])) await firstUpload.future;
+      };
+      await fixture.mount(tester);
+      await _reviewToFinalConfirmation(tester);
+      await _tap(tester, 'clip-group-confirm');
+      expect(tester.widget<Text>(_key('publish-flow-part')).data, 'Part 1/2');
+
+      await confirmCancel(tester);
+      firstUpload.complete();
+      await _settle(tester);
+
+      expect(fixture.postRequests, isEmpty);
+      expect(_key('publish-flow-posting'), findsNothing);
+      expect(_key('publish-flow-error'), findsNothing);
+      final group = fixture.store.groups[_groupId]!;
+      expect(group.items.any((item) => item.isAccepted), isFalse);
+      expect(fixture.store.drafts.keys.toSet(), {'reviewed-source', ..._partIds});
+      // Back on the set's review, which says so, not that a part failed.
+      expect(_key('uploader-step-review'), findsOneWidget);
+      expect(find.text(cancelledText, skipOffstage: false), findsOneWidget);
+      expect(find.textContaining(_someNotSentText, skipOffstage: false),
+          findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'after a part is received Cancel comes back for the next part, '
+        'which stays in the set', (tester) async {
+      final fixture = _Fixture();
+      addTearDown(fixture.dispose);
+      await fixture.seed(scheduled: false);
+      final secondUpload = Completer<void>();
+      addTearDown(
+          () => secondUpload.isCompleted ? null : secondUpload.complete());
+      fixture.onUpload = (file) async {
+        if (file.path.contains(_partIds[1])) await secondUpload.future;
+      };
+      await fixture.mount(tester);
+      await _reviewToFinalConfirmation(tester);
+      await _tap(tester, 'clip-group-confirm');
+      // Part 1 goes through real temporary files; give a busy machine time.
+      for (var i = 0; i < 20 && fixture.postRequests.isEmpty; i++) {
+        await _settle(tester);
+      }
+      expect(fixture.postRequests, hasLength(1), reason: 'part 1 was received');
+      expect(tester.widget<Text>(_key('publish-flow-part')).data, 'Part 2/2');
+
+      await confirmCancel(tester);
+      secondUpload.complete();
+      await _settle(tester);
+
+      expect(fixture.postRequests, hasLength(1));
+      final group = fixture.store.groups[_groupId]!;
+      expect(group.items.first.isAccepted, isTrue);
+      expect(group.items.last.isAccepted, isFalse);
+      expect(fixture.store.drafts.keys.toSet(),
+          {'reviewed-source', _partIds.last});
+      expect(_key('publish-flow-posting'), findsNothing);
+      expect(_key('uploader-step-review'), findsOneWidget);
+      expect(find.text(cancelledText, skipOffstage: false), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   testWidgets(
       'waiting for a part made ahead reads as preparing on the send page',
       (tester) async {

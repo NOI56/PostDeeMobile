@@ -1638,6 +1638,20 @@ returns to the review. The reviews pass `showsSendProgress: false`, so they
 keep their layout and only add a notice; Done calls the composer's
 `onPublishFinished` as after a single post.
 
+Sending in the background (2026-12-11, Android): `PublishFlowScreen._publish`
+starts `PostDeeBackgroundSend.begin` (`core/platform/postdee_background_send.dart`)
+while the page is on screen, before the publish operation runs, and ends it in
+every outcome. On Android this starts `BackgroundSendService.kt`, a `dataSync`
+foreground service with a silent progress notification and a partial wake
+lock, so the Dart preparation and upload keep running when the member leaves
+the app; the work itself does not move out of Dart. A send that ends while
+the app is not resumed leaves a notice (`publish_background_send.dart`); a
+failed or stopped one uses the push alert channel. The service never restarts
+itself (`START_NOT_STICKY`), stops with the Activity and the task, and has a
+2 h wake-lock ceiling and a 30 min silence stop. The web and iOS return null
+from `begin` and keep the keep-this-page-open notice. Google Play needs the
+matching foreground service declaration (`docs/PLAY_STORE_LISTING.md`, 6.1).
+
 Part numbers in clip-set captions (2026-12-10, Mobile only): each part's
 captions and YouTube title start with its place among the parts its channel
 gets, such as "(ตอน 1/3)" (`features/uploader/clip_group_part_numbers.dart`).

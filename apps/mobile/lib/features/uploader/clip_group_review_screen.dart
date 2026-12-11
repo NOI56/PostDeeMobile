@@ -33,6 +33,7 @@ import 'platform_publish_preflight.dart';
 import 'platform_publish_settings.dart';
 import 'post_video_preview_screen.dart';
 import 'publish_draft.dart';
+import 'publish_background_send.dart';
 import 'publish_post_preview.dart';
 import 'publish_review_screen.dart';
 import 'publish_schedule_panel.dart';
@@ -1062,8 +1063,17 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
         _syncDrafts();
         _result = widget.showsSendProgress;
         _justCompleted = result.remaining == 0 && result.group.isComplete;
-        _error = result.remaining > 0
+        // The member's own Cancel on the send page is not a failure: the
+        // parts not yet sent wait here to be edited (owner, 2026-12-11).
+        final cancelled = result.cancelled && result.remaining > 0;
+        _error = result.remaining > 0 && !cancelled
             ? clipGroupIncompleteText(context, result.completed, result.error)
+            : null;
+        _message = cancelled
+            ? _text(
+                'ยกเลิกการส่งแล้ว ตอนที่ยังไม่ส่งยังอยู่ในชุดคลิป แก้แล้วส่งใหม่ได้',
+                'Sending cancelled. Parts not yet sent stay in this set, so '
+                    'you can edit them and send again.')
             : null;
       });
     } catch (error) {
@@ -2286,9 +2296,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
       const SizedBox(height: AppTheme.spaceXs),
       PostDeeBalancedWrap(child: Text(_text('PostDee รับแล้ว ${progress.completed}/${progress.total}',
           'Received by PostDee: ${progress.completed}/${progress.total}'))),
-      PostDeeBalancedWrap(child: Text(
-          _text('เปิดหน้านี้ไว้ระหว่างเตรียมและส่งข้อมูล',
-              'Keep this screen open while clips are prepared and submitted.'),
+      PostDeeBalancedWrap(child: Text(clipGroupSendNotice(context),
           style: TextStyle(color: AppTheme.textSecondary))),
       const SizedBox(height: AppTheme.spaceSm),
     ]);

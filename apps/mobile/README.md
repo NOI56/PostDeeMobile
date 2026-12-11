@@ -30,6 +30,75 @@ chosen look from the start.
 - **Not done.** A part of a split set still previews in the player's shape
   and without the fill (`clip_group_review_screen.dart`).
 
+## Cancel while a clip set is sent (2026-12-11)
+
+Branch `claude/set-send-cancel`. The owner asked for a way to cancel an
+upload, to go back and fix something. A single post already had Cancel on
+the send page until PostDee starts creating the post. A clip set, sent on
+the same page since 2026-12-02, had none: `_sendClipGroupOnPublishScreen`
+gave the page no `PublishCancellation`, so it read "this step cannot be
+cancelled".
+
+- **Cancel for sets.** The set's send page now has Cancel while a part is
+  prepared or uploaded. `_submitSavedClipGroup` passes the same
+  `PublishCancellation` to each part's `_createPost` (its upload stops at
+  it) and to `ClipGroupSubmission` (no later part starts).
+- **Again after each part.** A part's post request commits as for a single
+  post, so Cancel hides while it runs; `PublishCancellation.reopen()` brings
+  it back once that request has finished, for the next part. A confirmed
+  Cancel stays.
+- **What stays.** Parts PostDee already received still go out. The sheet
+  for a set asks "ยกเลิกการส่งชุดคลิปนี้ไหม" and says so; the parts not yet
+  sent stay in the set, and the review says "ยกเลิกการส่งแล้ว…" instead of
+  "some did not go through". Copy in all seven languages.
+- **Tests.** `test/publish_flow_screen_test.dart` (Cancel returns after a
+  part, the set question, `reopen` keeps a confirmed Cancel) and
+  `test/uploader_clip_group_submission_test.dart` (Cancel during the first
+  upload sends nothing; Cancel after part 1 keeps part 1 and leaves part 2).
+- **Not done.** Not checked on a phone; it reaches customers in the next
+  Play build.
+
+## Leave the app while a post is sent (2026-12-11)
+
+Branch `claude/background-send-service`. The owner asked whether a member can
+leave PostDee while a post uploads; until now the send page said "เปิดหน้านี้ไว้"
+and Android, HyperOS especially, could pause or stop the app in the
+background, so the upload stalled. The owner approved building it after an
+analysis of the options and Google Play's rules.
+
+- **What members see.** On Android the send page now says they may leave the
+  app. A silent notification shows the step, the clip set part and the
+  percent while PostDee prepares and uploads. When the send ends while they
+  are in another app, a notice says PostDee has the post (quiet), or that it
+  failed or was stopped (on the alert channel, which pops up); tapping opens
+  PostDee where they left it. Coming back to the send page clears it. The web and iOS
+  keep the "keep this page open" notice.
+- **How.** `BackgroundSendService.kt` is a foreground service of type
+  `dataSync` with a partial wake lock, started by the send page
+  (`PostDeeBackgroundSend` in `lib/core/platform/postdee_background_send.dart`,
+  wording in `lib/features/uploader/publish_background_send.dart`) while it is
+  on screen, once per send attempt and once for a whole clip set. The Dart
+  preparation and upload are unchanged and keep running in the same process;
+  the draft, upload receipt and request ID still protect a send the phone
+  kills. The service never restarts itself, stops with the Flutter engine
+  (Activity destroyed, task swiped away), releases its wake lock after 2 h at
+  most, stops after 30 min without word from Dart, and stops on Android 15's
+  dataSync time limit. Updates of a moving percent are sent at most once a
+  second.
+- **Not covered.** Swiping PostDee away, a force stop or a reboot still stop
+  the send (the draft stays and Send is safe to repeat). A member who sets
+  HyperOS battery saver to restrict PostDee may still see it stopped.
+- **Play Console.** The first store build with this needs the foreground
+  service declaration (`docs/PLAY_STORE_LISTING.md`, section 6.1): owner work.
+- **Tests.** `test/postdee_background_send_test.dart`,
+  `test/publish_flow_background_send_test.dart` (start, progress, notices
+  while away, Try again, refusal, web/iOS, seven languages),
+  `test/android_background_send_service_test.dart` (manifest, service type,
+  time limit, wake-lock ceiling, channel names), and the JVM test
+  `android/app/src/test/.../BackgroundSendContentTest.kt`.
+- **Not done.** No phone check yet (the device handoff rule applies); HyperOS
+  with the screen off and the charger out must be proven on the POCO.
+
 ## Simpler caption page for split clip sets (2026-12-11)
 
 Branch `claude/split-caption-cleanup`. The owner looked at a split set's

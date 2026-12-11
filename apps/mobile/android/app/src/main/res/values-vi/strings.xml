@@ -2,4 +2,6 @@
 <resources>
     <string name="push_channel_name">Thông báo PostDee</string>
     <string name="push_channel_description">Kết quả đăng bài, câu trả lời từ đội ngũ PostDee và thông báo về tài khoản</string>
+    <string name="send_channel_name">Gửi bài đăng</string>
+    <string name="send_channel_description">Hiển thị tiến độ khi PostDee chuẩn bị và gửi bài đăng của bạn</string>
 </resources>

@@ -4,4 +4,8 @@
          notification settings (PushNotificationChannel.kt). -->
     <string name="push_channel_name">PostDee notifications</string>
     <string name="push_channel_description">Post results, replies from the PostDee team and account notices</string>
+    <!-- The quiet channel of the sending notification
+         (BackgroundSendService.kt). -->
+    <string name="send_channel_name">Sending posts</string>
+    <string name="send_channel_description">Shows progress while PostDee prepares and sends your post</string>
 </resources>

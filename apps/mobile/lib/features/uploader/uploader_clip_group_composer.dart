@@ -949,7 +949,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
             onProgress: onProgress,
             onFinished: () => finished = true,
             attempt: (group, onSetProgress,
-                {onPublishProgress, onAccepted}) async {
+                {onPublishProgress, onAccepted, cancellation}) async {
               var target = group;
               if (!saved) {
                 target = await _persistClipGroupEdits(
@@ -961,7 +961,8 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
               final result = await _submitSavedClipGroup(target, c.store,
                   c.groupStore, c.session, bindings, onSetProgress,
                   onPublishProgress: onPublishProgress,
-                  onAccepted: onAccepted);
+                  onAccepted: onAccepted,
+                  cancellation: cancellation);
               c.group = result.group;
               return result;
             },

@@ -33,6 +33,7 @@ import 'platform_publish_preflight.dart';
 import 'platform_publish_settings.dart';
 import 'post_video_preview_screen.dart';
 import 'publish_draft.dart';
+import 'publish_background_send.dart';
 import 'publish_post_preview.dart';
 import 'publish_review_screen.dart';
 import 'publish_schedule_panel.dart';
@@ -2295,9 +2296,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
       const SizedBox(height: AppTheme.spaceXs),
       PostDeeBalancedWrap(child: Text(_text('PostDee รับแล้ว ${progress.completed}/${progress.total}',
           'Received by PostDee: ${progress.completed}/${progress.total}'))),
-      PostDeeBalancedWrap(child: Text(
-          _text('เปิดหน้านี้ไว้ระหว่างเตรียมและส่งข้อมูล',
-              'Keep this screen open while clips are prepared and submitted.'),
+      PostDeeBalancedWrap(child: Text(clipGroupSendNotice(context),
           style: TextStyle(color: AppTheme.textSecondary))),
       const SizedBox(height: AppTheme.spaceSm),
     ]);

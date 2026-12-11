@@ -28,6 +28,47 @@ cancelled".
 - **Not done.** Not checked on a phone; it reaches customers in the next
   Play build.
 
+## Leave the app while a post is sent (2026-12-11)
+
+Branch `claude/background-send-service`. The owner asked whether a member can
+leave PostDee while a post uploads; until now the send page said "เปิดหน้านี้ไว้"
+and Android, HyperOS especially, could pause or stop the app in the
+background, so the upload stalled. The owner approved building it after an
+analysis of the options and Google Play's rules.
+
+- **What members see.** On Android the send page now says they may leave the
+  app. A silent notification shows the step, the clip set part and the
+  percent while PostDee prepares and uploads. When the send ends while they
+  are in another app, a notice says PostDee has the post (quiet), or that it
+  failed or was stopped (on the alert channel, which pops up); tapping opens
+  PostDee where they left it. Coming back to the send page clears it. The web and iOS
+  keep the "keep this page open" notice.
+- **How.** `BackgroundSendService.kt` is a foreground service of type
+  `dataSync` with a partial wake lock, started by the send page
+  (`PostDeeBackgroundSend` in `lib/core/platform/postdee_background_send.dart`,
+  wording in `lib/features/uploader/publish_background_send.dart`) while it is
+  on screen, once per send attempt and once for a whole clip set. The Dart
+  preparation and upload are unchanged and keep running in the same process;
+  the draft, upload receipt and request ID still protect a send the phone
+  kills. The service never restarts itself, stops with the Flutter engine
+  (Activity destroyed, task swiped away), releases its wake lock after 2 h at
+  most, stops after 30 min without word from Dart, and stops on Android 15's
+  dataSync time limit. Updates of a moving percent are sent at most once a
+  second.
+- **Not covered.** Swiping PostDee away, a force stop or a reboot still stop
+  the send (the draft stays and Send is safe to repeat). A member who sets
+  HyperOS battery saver to restrict PostDee may still see it stopped.
+- **Play Console.** The first store build with this needs the foreground
+  service declaration (`docs/PLAY_STORE_LISTING.md`, section 6.1): owner work.
+- **Tests.** `test/postdee_background_send_test.dart`,
+  `test/publish_flow_background_send_test.dart` (start, progress, notices
+  while away, Try again, refusal, web/iOS, seven languages),
+  `test/android_background_send_service_test.dart` (manifest, service type,
+  time limit, wake-lock ceiling, channel names), and the JVM test
+  `android/app/src/test/.../BackgroundSendContentTest.kt`.
+- **Not done.** No phone check yet (the device handoff rule applies); HyperOS
+  with the screen off and the charger out must be proven on the POCO.
+
 ## Simpler caption page for split clip sets (2026-12-11)
 
 Branch `claude/split-caption-cleanup`. The owner looked at a split set's

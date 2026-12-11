@@ -93,6 +93,34 @@ const publishReplayPrefix = 'โพสต์นี้ส่งไปก่อน
 const publishHdrToneMapSkippedNote =
     'ปรับสีวิดีโอ HDR นี้ไม่สำเร็จ โพสต์อาจดูซีดกว่าคลิปต้นฉบับ';
 
+/// Owner decision 2026-12-11: a member may leave PostDee while a post is
+/// prepared and sent (publish_background_send.dart). The send page's notice
+/// while the post is still cancellable, also shown on the review step.
+const publishLeaveAppCancellableNotice =
+    'ออกจากแอปได้ PostDee จะเตรียมและส่งต่อจนเสร็จ ยกเลิกได้จนกว่าจะเริ่มสร้างโพสต์';
+
+/// The send page's notice when this send has no Cancel (a clip set).
+const publishLeaveAppNotice =
+    'ออกจากแอปได้ PostDee จะเตรียมและส่งต่อจนเสร็จ ขั้นตอนนี้ยังยกเลิกไม่ได้';
+
+/// The send page's notice once the post request has started.
+const publishLeaveAppCommittedNotice =
+    'เริ่มสร้างโพสต์แล้ว ยกเลิกไม่ได้ ออกจากแอปได้ PostDee จะส่งต่อจนเสร็จ';
+
+/// The review step's notice where PostDee cannot go on in the background
+/// (the website, iOS): the send needs the app open, as before.
+const publishKeepOpenCancellableNotice =
+    'เปิดหน้านี้ไว้ระหว่างเตรียมและส่ง ยกเลิกได้จนกว่าจะเริ่มสร้างโพสต์';
+
+/// The sending notification's title and the notices a send leaves when it
+/// ends while the member is in another app.
+const publishSendingNotificationTitle = 'PostDee กำลังส่งโพสต์';
+const publishDoneNoticeText = 'แตะเพื่อดูผลการส่ง';
+const publishFailedNoticeText =
+    'ร่างยังอยู่ในเครื่อง แตะเพื่อเปิดแล้วลองอีกครั้ง';
+const publishStoppedNoticeTitle = 'PostDee หยุดส่งโพสต์นี้';
+const publishStoppedNoticeText = 'แตะเพื่อเปิดและดูรายละเอียด';
+
 String _channels(String count) =>
     '$count ${count == '1' ? 'channel' : 'channels'}';
 
@@ -270,6 +298,18 @@ const _messages = <String, String>{
   'PostDee รับโพสต์แล้ว': 'PostDee has your post',
   publishHdrToneMapSkippedNote:
       'The colors of this HDR video could not be adjusted, so the post may look paler than the original clip.',
+  publishLeaveAppCancellableNotice:
+      'You can leave the app. PostDee keeps preparing and sending until it finishes. You can cancel until PostDee starts creating the post.',
+  publishLeaveAppNotice:
+      'You can leave the app. PostDee keeps preparing and sending until it finishes. This step cannot be cancelled.',
+  publishLeaveAppCommittedNotice:
+      'PostDee has started creating the post, so it cannot be cancelled. You can leave the app; PostDee will finish sending it.',
+  publishSendingNotificationTitle: 'PostDee is sending your post',
+  publishDoneNoticeText: 'Tap to see the result.',
+  publishFailedNoticeText:
+      'Your draft is still on this device. Tap to open PostDee and try again.',
+  publishStoppedNoticeTitle: 'PostDee stopped sending this post',
+  publishStoppedNoticeText: 'Tap to open PostDee and see why.',
 };
 
 class PublishFlowText extends StatelessWidget {

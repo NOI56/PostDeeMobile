@@ -70,6 +70,10 @@ class _TrimPreparedFile {
   /// The upload content type of [file]'s real container.
   String contentType = 'video/mp4';
 
+  /// [file] is a new encode by the send's preparation, not the clip's or the
+  /// cut's own streams.
+  bool reencoded = false;
+
   /// The own copy of this file for destinations that cannot take it.
   List<_PublishCopy> copies = const [];
 }
@@ -316,8 +320,10 @@ extension _UploaderTrimSend on _UploaderScreenState {
                 width: width,
                 height: height,
                 displayWidth: draft.videoWidth,
-                displayHeight: draft.videoHeight));
-    final reused = await _takeKeptPublishPreparation(keepKey);
+                displayHeight: draft.videoHeight,
+                fit: draft.pictureFit));
+    final reused = await _takeKeptPublishPreparation(keepKey,
+        report: report, isCancelled: isCancelled);
     if (needed.isEmpty) {
       return (
         files: Map<SocialPlatform, PublishDraftUploadedVideo>.of(
@@ -352,187 +358,52 @@ extension _UploaderTrimSend on _UploaderScreenState {
       ensureOwned();
     }
 
-    final files = <_TrimPreparedFile>[...?reused?.trimFiles];
-    for (final need in needed) {
-      if (need.range == null && reused == null) {
-        files.add(_TrimPreparedFile(need, file: sourceFile, fileName: fileName)
-          ..width = width
-          ..height = height);
-      }
-    }
-    final cuts = reused != null
-        ? const <ChannelTrimSendFile>[]
-        : needed.where((need) => need.range != null).toList();
-    if (cuts.isNotEmpty) {
-      ensureOwned();
-      // The clip read as each part's own preparation reads it decides which
-      // parts may be copied or made on the video hardware.
-      PublishMediaMetadata? baseMedia;
-      try {
-        baseMedia = await (widget.probePublishMedia ??
-            const FfmpegPublishMediaProbe().call)(sourceFile);
-      } catch (_) {
-        // Unread: every part is FFmpeg's, as before.
-      }
-      ensureOwned();
-      final cutPlan = ChannelTrimCutPlan(
-        cuts: cuts,
-        ruleFor: (platform) => _channelTrimRule(platform,
-            tikTokMaxDurationSeconds: tikTokMaxDurationSeconds)!,
-        source: baseMedia,
-        displayWidth: draft.videoWidth,
-        displayHeight: draft.videoHeight,
-      );
-      final segmentRanges = cutPlan.ranges;
-      // Clip split's fast engine, held to the plan's choices.
-      final segment = widget.segmentClip ?? channelTrimClipSegmenter().call;
-      // The cuts' percent, as the preparation shows its own.
-      final slice = renderBudget.next();
-      final progress = _renderProgress('กำลังตัดคลิป...',
-          stage: PublishFlowStage.preparing,
-          start: slice.start,
-          span: slice.span,
-          report: report,
-          longClip: segmentRanges.fold<double>(
-                  0,
-                  (sum, range) =>
-                      sum + (range.endSeconds - range.startSeconds)) >
-              _longPreparationClipSeconds);
-      final ClipSegmentBatchResult batch;
-      try {
-        batch = await segment(ClipSegmentRequest(
-          inputFile: sourceFile,
-          fileName: fileName,
-          ranges: segmentRanges,
-          isCancelled: isCancelled,
-          onPartProgress: (update) =>
-              progress.onProgress(update.overallFraction),
-          // The upright size the seller sees, as clip split passes it.
-          displayWidth: draft.videoWidth,
-          displayHeight: draft.videoHeight,
-          // Each part is prepared for its channels as an untrimmed clip is,
-          // but is not rewritten with its index at the front as the clip is.
-          copyAtSourceRate: true,
-          indexAtFront: true,
-          acceptsFastPart: cutPlan.acceptsFastPart,
-        ));
-      } on ClipSegmentException catch (error) {
-        if (error.isCancelled || cancelRequested()) {
-          throw const _PublishCancelledException();
-        }
-        ensureOwned();
-        throw ApiException(error.message,
-            statusCode: 400, code: 'PUBLISH_TRIM_FAILED');
-      } catch (_) {
-        // The fast engine can fail before its own checks start (no work
-        // folder); FFmpeg reported every failure as its own.
-        if (cancelRequested()) throw const _PublishCancelledException();
-        ensureOwned();
-        throw const ApiException(
-            'ตัดคลิปไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่',
-            statusCode: 400,
-            code: 'PUBLISH_TRIM_FAILED');
-      } finally {
-        progress.close();
-      }
-      work.segments = batch;
-      _noteHdrToneMapSkipped(batch.hdrToneMapSkipped);
-      ensureOwned();
-      for (var index = 0; index < cuts.length; index++) {
-        final parts = batch.parts.where((part) => part.index == index);
-        if (parts.length != 1) {
-          throw const ApiException(
-              'ตัดคลิปไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่',
-              statusCode: 400,
-              code: 'PUBLISH_TRIM_FAILED');
-        }
-        final part = parts.single;
-        files.add(_TrimPreparedFile(cuts[index],
-            file: part.file, fileName: part.fileName)
-          ..width = part.metadata.width
-          ..height = part.metadata.height);
-      }
-    }
-
-    // Each file is planned for its own channels, with the file (the clip or
-    // its cut) as the source: TikTok's rules for TikTok's file, and the own
-    // copy of a channel the file does not suit, made from that same file (a
-    // padded 9:16 for a landscape part sent to Facebook or YouTube, a
-    // 1080p-class copy for Instagram). Each outgoing file is measured and
-    // checked before any upload.
-    ({double? seconds})? preparedTikTok;
-    for (final prepared
-        in reused == null ? files : const <_TrimPreparedFile>[]) {
-      final need = prepared.need;
-      final publishFiles = await _preparePublishFiles(
-        source: prepared.file,
-        sourceName: prepared.fileName,
-        // The whole clip is the seller's original, which may be a MOV: it is
-        // remuxed, or sent in its own container when that fails. A cut is an
-        // MP4 this app wrote.
-        sourceIsOriginal: need.range == null,
-        planned: need.platforms,
-        sent: need.platforms,
-        fit: draft.pictureFit,
-        prepareTikTok: need.needsTikTokPreparation,
-        tikTokMaxDurationSeconds: tikTokMaxDurationSeconds,
-        temporaries: work.prepared,
-        report: report,
-        budget: renderBudget,
-        ensureOwned: ensureOwned,
-        isCancelled: isCancelled,
-        check: (platform, media) {
-          final problem = validatePlatformPublishPreflight(
-              selectedPlatforms: {platform},
-              caption: caption,
-              platformCaptions: platformCaptions,
-              media: media,
-              requireMedia: true);
-          if (problem != null) {
-            throw ApiException(problem.message,
-                statusCode: 400, code: problem.code);
-          }
-        },
-        afterTikTok: (result) async {
-          preparedTikTok = (seconds: result.durationSeconds);
-          if (!tikTokDirect) return;
-          requestSettings = requestSettings.copyWith(
-              tiktokVideoDurationSeconds: result.durationSeconds);
-          await _revalidateTikTokDirect(requestSettings,
-              validateDuration: true);
-        },
-      );
-      if (publishFiles.mainUnsupported) {
-        throw const TikTokVideoPreparationException(
-            'วิดีโอมีสัดส่วนกว้างหรือสูงเกินไป จึงปรับขนาดให้ TikTok รับไม่ได้ กรุณาเลือกวิดีโอใหม่');
-      }
-      final tikTok = publishFiles.tikTok;
-      if (publishFiles.mainSizeBytes != null) {
-        prepared
-          ..file = publishFiles.mainFile
-          ..fileName = publishFiles.mainFileName
-          ..sizeBytes = publishFiles.mainSizeBytes
-          ..width = publishFiles.mainWidth ?? prepared.width
-          ..height = publishFiles.mainHeight ?? prepared.height;
-      }
-      if (tikTok != null) {
-        prepared
-          ..preparationPolicy = tikTok.videoPreparationPolicy
-          ..durationSeconds = tikTok.durationSeconds;
-      }
-      prepared
-        ..contentType = publishFiles.mainContentType
-        ..metadata = publishFiles.mainMedia
-        ..durationSeconds ??= publishFiles.mainMedia?.durationSeconds
-        ..copies = publishFiles.copies;
-    }
+    final made = reused != null
+        ? (files: <_TrimPreparedFile>[...?reused.trimFiles], tikTok: null)
+        : await _makeTrimSendFiles(
+            work: work,
+            needed: needed,
+            sourceFile: sourceFile,
+            fileName: fileName,
+            width: width,
+            height: height,
+            displayWidth: draft.videoWidth,
+            displayHeight: draft.videoHeight,
+            fit: draft.pictureFit,
+            tikTokMaxDurationSeconds: tikTokMaxDurationSeconds,
+            renderBudget: renderBudget,
+            report: report,
+            ensureOwned: ensureOwned,
+            isCancelled: isCancelled,
+            cancelRequested: cancelRequested,
+            check: (platform, media) {
+              final problem = validatePlatformPublishPreflight(
+                  selectedPlatforms: {platform},
+                  caption: caption,
+                  platformCaptions: platformCaptions,
+                  media: media,
+                  requireMedia: true);
+              if (problem != null) {
+                throw ApiException(problem.message,
+                    statusCode: 400, code: problem.code);
+              }
+            },
+            afterTikTok: (result) async {
+              if (!tikTokDirect) return;
+              requestSettings = requestSettings.copyWith(
+                  tiktokVideoDurationSeconds: result.durationSeconds);
+              await _revalidateTikTokDirect(requestSettings,
+                  validateDuration: true);
+            },
+          );
+    final files = made.files;
     // Until every file is uploaded, a failure keeps them for a retry.
     work.keep ??= _KeptPublishPreparation.of(
         key: keepKey,
         prepared: work.prepared,
         segments: work.segments,
         trimFiles: files,
-        tikTok: preparedTikTok);
+        tikTok: made.tikTok);
 
     final rawCreateUpload = widget.createUpload ?? _apiClient.createUpload;
     Future<UploadResult> createUpload(CreateUploadRequest request) async {
@@ -683,5 +554,201 @@ extension _UploaderTrimSend on _UploaderScreenState {
       settings: requestSettings,
       uploaded: true,
     );
+  }
+
+  /// Makes [needed]'s files from [sourceFile] without uploading anything:
+  /// the trimmed parts are cut together (one render of [renderBudget]),
+  /// then each file is prepared for its own channels as a whole clip is.
+  /// Every file made is added to [work] as soon as it exists, so the
+  /// caller's cleanup removes it. [check] sees each channel with the file it
+  /// will receive; [afterTikTok] sees TikTok's prepared file. The send and
+  /// the files made ahead of it ([_UploaderEarlyRender]) both use this, so
+  /// both make the same files from the same inputs. Without [showStatus]
+  /// the render lines go only to [report]; without [noteToneMapSkips] a
+  /// file made without the HDR-to-SDR conversion is noted when a send uses
+  /// it instead.
+  Future<({List<_TrimPreparedFile> files, ({double? seconds})? tikTok})>
+      _makeTrimSendFiles({
+    required _TrimSendWork work,
+    required List<ChannelTrimSendFile> needed,
+    required File sourceFile,
+    required String fileName,
+    required int? width,
+    required int? height,
+    required int? displayWidth,
+    required int? displayHeight,
+    required PublishPictureFit fit,
+    required int tikTokMaxDurationSeconds,
+    required PublishRenderBudget renderBudget,
+    required _PublishProgressReport report,
+    required void Function() ensureOwned,
+    required bool Function() isCancelled,
+    required bool Function() cancelRequested,
+    required void Function(SocialPlatform platform, PublishMediaMetadata? media)
+        check,
+    Future<void> Function(TikTokPreparedVideoResult prepared)? afterTikTok,
+    bool showStatus = true,
+    bool noteToneMapSkips = true,
+  }) async {
+    final files = <_TrimPreparedFile>[
+      for (final need in needed)
+        if (need.range == null)
+          _TrimPreparedFile(need, file: sourceFile, fileName: fileName)
+            ..width = width
+            ..height = height,
+    ];
+    final cuts = needed.where((need) => need.range != null).toList();
+    if (cuts.isNotEmpty) {
+      ensureOwned();
+      // The clip read as each part's own preparation reads it decides which
+      // parts may be copied or made on the video hardware.
+      PublishMediaMetadata? baseMedia;
+      try {
+        baseMedia = await (widget.probePublishMedia ??
+            const FfmpegPublishMediaProbe().call)(sourceFile);
+      } catch (_) {
+        // Unread: every part is FFmpeg's, as before.
+      }
+      ensureOwned();
+      final cutPlan = ChannelTrimCutPlan(
+        cuts: cuts,
+        ruleFor: (platform) => _channelTrimRule(platform,
+            tikTokMaxDurationSeconds: tikTokMaxDurationSeconds)!,
+        source: baseMedia,
+        displayWidth: displayWidth,
+        displayHeight: displayHeight,
+      );
+      final segmentRanges = cutPlan.ranges;
+      // Clip split's fast engine, held to the plan's choices.
+      final segment = widget.segmentClip ?? channelTrimClipSegmenter().call;
+      // The cuts' percent, as the preparation shows its own.
+      final slice = renderBudget.next();
+      final progress = _renderProgress('กำลังตัดคลิป...',
+          stage: PublishFlowStage.preparing,
+          start: slice.start,
+          span: slice.span,
+          report: report,
+          showStatus: showStatus,
+          longClip: segmentRanges.fold<double>(
+                  0,
+                  (sum, range) =>
+                      sum + (range.endSeconds - range.startSeconds)) >
+              _longPreparationClipSeconds);
+      final ClipSegmentBatchResult batch;
+      try {
+        batch = await segment(ClipSegmentRequest(
+          inputFile: sourceFile,
+          fileName: fileName,
+          ranges: segmentRanges,
+          isCancelled: isCancelled,
+          onPartProgress: (update) =>
+              progress.onProgress(update.overallFraction),
+          // The upright size the seller sees, as clip split passes it.
+          displayWidth: displayWidth,
+          displayHeight: displayHeight,
+          // Each part is prepared for its channels as an untrimmed clip is,
+          // but is not rewritten with its index at the front as the clip is.
+          copyAtSourceRate: true,
+          indexAtFront: true,
+          acceptsFastPart: cutPlan.acceptsFastPart,
+        ));
+      } on ClipSegmentException catch (error) {
+        if (error.isCancelled || cancelRequested()) {
+          throw const _PublishCancelledException();
+        }
+        ensureOwned();
+        throw ApiException(error.message,
+            statusCode: 400, code: 'PUBLISH_TRIM_FAILED');
+      } catch (_) {
+        // The fast engine can fail before its own checks start (no work
+        // folder); FFmpeg reported every failure as its own.
+        if (cancelRequested()) throw const _PublishCancelledException();
+        ensureOwned();
+        throw const ApiException(
+            'ตัดคลิปไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่',
+            statusCode: 400,
+            code: 'PUBLISH_TRIM_FAILED');
+      } finally {
+        progress.close();
+      }
+      work.segments = batch;
+      if (noteToneMapSkips) _noteHdrToneMapSkipped(batch.hdrToneMapSkipped);
+      ensureOwned();
+      for (var index = 0; index < cuts.length; index++) {
+        final parts = batch.parts.where((part) => part.index == index);
+        if (parts.length != 1) {
+          throw const ApiException(
+              'ตัดคลิปไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่',
+              statusCode: 400,
+              code: 'PUBLISH_TRIM_FAILED');
+        }
+        final part = parts.single;
+        files.add(_TrimPreparedFile(cuts[index],
+            file: part.file, fileName: part.fileName)
+          ..width = part.metadata.width
+          ..height = part.metadata.height);
+      }
+    }
+
+    // Each file is planned for its own channels, with the file (the clip or
+    // its cut) as the source: TikTok's rules for TikTok's file, and the own
+    // copy of a channel the file does not suit, made from that same file (a
+    // padded 9:16 for a landscape part sent to Facebook or YouTube, a
+    // 1080p-class copy for Instagram). Each outgoing file is measured and
+    // checked before any upload.
+    ({double? seconds})? preparedTikTok;
+    for (final prepared in files) {
+      final need = prepared.need;
+      final publishFiles = await _preparePublishFiles(
+        source: prepared.file,
+        sourceName: prepared.fileName,
+        // The whole clip is the seller's original, which may be a MOV: it is
+        // remuxed, or sent in its own container when that fails. A cut is an
+        // MP4 this app wrote.
+        sourceIsOriginal: need.range == null,
+        planned: need.platforms,
+        sent: need.platforms,
+        fit: fit,
+        prepareTikTok: need.needsTikTokPreparation,
+        tikTokMaxDurationSeconds: tikTokMaxDurationSeconds,
+        temporaries: work.prepared,
+        report: report,
+        budget: renderBudget,
+        ensureOwned: ensureOwned,
+        isCancelled: isCancelled,
+        check: check,
+        afterTikTok: (result) async {
+          preparedTikTok = (seconds: result.durationSeconds);
+          await afterTikTok?.call(result);
+        },
+        noteToneMapSkips: noteToneMapSkips,
+        showStatus: showStatus,
+      );
+      if (publishFiles.mainUnsupported) {
+        throw const TikTokVideoPreparationException(
+            'วิดีโอมีสัดส่วนกว้างหรือสูงเกินไป จึงปรับขนาดให้ TikTok รับไม่ได้ กรุณาเลือกวิดีโอใหม่');
+      }
+      final tikTok = publishFiles.tikTok;
+      if (publishFiles.mainSizeBytes != null) {
+        prepared
+          ..file = publishFiles.mainFile
+          ..fileName = publishFiles.mainFileName
+          ..sizeBytes = publishFiles.mainSizeBytes
+          ..width = publishFiles.mainWidth ?? prepared.width
+          ..height = publishFiles.mainHeight ?? prepared.height;
+      }
+      if (tikTok != null) {
+        prepared
+          ..preparationPolicy = tikTok.videoPreparationPolicy
+          ..durationSeconds = tikTok.durationSeconds;
+      }
+      prepared
+        ..contentType = publishFiles.mainContentType
+        ..reencoded = publishFiles.mainReencoded
+        ..metadata = publishFiles.mainMedia
+        ..durationSeconds ??= publishFiles.mainMedia?.durationSeconds
+        ..copies = publishFiles.copies;
+    }
+    return (files: files, tikTok: preparedTikTok);
   }
 }

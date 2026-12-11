@@ -65,8 +65,9 @@ typedef _PublishPreparationOwner = ({
 /// owner, the source file (path, length and the draft's SHA-256 content
 /// fingerprint, which also covers the cover), its name, TikTok's duration
 /// limit, and [files], which names each file to make (its channels, so
-/// TikTok's preparation and each channel's quality and size, and each
-/// trimmed part). Two attempts with equal keys prepare the same files. A
+/// TikTok's preparation and each channel's quality and size, each trimmed
+/// part, and the picture fit). Two attempts with equal keys prepare the same
+/// files. A
 /// modified time is not used: every send saves the draft, which writes a
 /// fresh copy of the clip.
 typedef _PublishPreparationKey = ({
@@ -164,6 +165,22 @@ class _KeptPublishPreparation {
   bool get hdrToneMapSkipped =>
       (segments?.hdrToneMapSkipped ?? false) ||
       prepared.any((video) => video.hdrToneMapSkipped);
+
+  /// These same files under [key]: files made before the send knew its key
+  /// (see [_UploaderEarlyRender]).
+  _KeptPublishPreparation rekeyed(_PublishPreparationKey key) =>
+      _KeptPublishPreparation._(
+        key: key,
+        prepared: prepared,
+        segments: segments,
+        wholeClip: wholeClip,
+        trimFiles: trimFiles,
+        tikTok: tikTok,
+        fileBytes: _fileBytes,
+      );
+
+  /// One of the kept files is [path] itself, such as a source passed through.
+  bool references(String path) => _fileBytes.containsKey(path);
 
   /// Every kept file is still on the phone with the length it had.
   bool get stillOnDisk {
@@ -384,9 +401,11 @@ extension _UploaderPublishFiles on _UploaderScreenState {
     required Set<SocialPlatform> planned,
     required Set<SocialPlatform> sent,
     required bool prepareTikTok,
+    required PublishPictureFit fit,
   }) =>
       'whole;planned=${_preparationPlatforms(planned)};'
-      'sent=${_preparationPlatforms(sent)};tiktok=$prepareTikTok';
+      'sent=${_preparationPlatforms(sent)};tiktok=$prepareTikTok;'
+      'fit=${fit.name}';
 
   /// [_PublishPreparationKey.files] of a trimmed send's [needed] files.
   String _trimPreparationFiles(
@@ -395,9 +414,10 @@ extension _UploaderPublishFiles on _UploaderScreenState {
     required int? height,
     required int? displayWidth,
     required int? displayHeight,
+    required PublishPictureFit fit,
   }) =>
       [
-        'trim;size=${width}x$height;display=${displayWidth}x$displayHeight',
+        'trim;size=${width}x$height;display=${displayWidth}x$displayHeight;fit=${fit.name}',
         for (final need in needed)
           ('${need.range == null ? 'whole' : '${need.range!.startSeconds}-'
               '${need.range!.endSeconds}'}:'
@@ -407,13 +427,26 @@ extension _UploaderPublishFiles on _UploaderScreenState {
   /// Takes the kept files for [key] for this attempt when every one is still
   /// on the phone as it was kept. Any other kept set is deleted first, so
   /// at most one attempt's files are ever on the phone. Files a clip set
-  /// made ahead for this clip ([_takeClipPrefetch]) come first.
+  /// made ahead for this clip ([_takeClipPrefetch]) come first, then files
+  /// made while the seller wrote the caption ([_takeEarlyPublishRender]),
+  /// whose renders still running show through [report] and stop when
+  /// [isCancelled] answers true.
   Future<_KeptPublishPreparation?> _takeKeptPublishPreparation(
-      _PublishPreparationKey? key) async {
+    _PublishPreparationKey? key, {
+    _PublishProgressReport? report,
+    bool Function()? isCancelled,
+  }) async {
     final prefetched = await _takeClipPrefetch(key);
     if (prefetched != null) {
+      _dropEarlyPublishRender();
       _discardKeptPublishPreparation();
       return prefetched;
+    }
+    final early = await _takeEarlyPublishRender(key,
+        report: report, isCancelled: isCancelled);
+    if (early != null) {
+      _discardKeptPublishPreparation();
+      return early;
     }
     final kept = _keptPublishPreparation;
     if (kept == null) return null;

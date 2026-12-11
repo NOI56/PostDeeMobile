@@ -64,6 +64,7 @@ class TestPublishDraftStore
       channelTrimPlan: current.channelTrimPlan,
       accountSet: current.accountSet,
       aiCaptionResult: current.aiCaptionResult,
+      pictureFit: current.pictureFit,
     );
     drafts[draftId] = updated;
     return updated;
@@ -166,6 +167,8 @@ class TestPublishDraftStore
           : request.channelTrimPlan,
       accountSet: request.accountSet,
       aiCaptionResult: request.aiCaptionResult,
+      // Like the file store: a landscape clip keeps "fill the screen".
+      pictureFit: request.pictureFit,
       mediaContentFingerprint: fingerprint,
       uploadedMedia:
           request.uploadedMedia?.mediaContentFingerprint == fingerprint

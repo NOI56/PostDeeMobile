@@ -92,6 +92,88 @@ and moves to the Developer Device Platform on Google Cloud; the test itself
 
 Newest first. Times are seconds.
 
+### 2026-12-12: Media3 asks the encoder for the full size
+
+Branch `claude/media3-full-size-encode` (main 1269848e plus
+`Media3EncoderSize.kt`), debug build, Test Lab run
+`postdee-bench-20261211-234320`. The Staging project's free quota was used
+up by the run below, so the owner had this run billed to the Production
+Firebase project (Test Lab results switched on there; no app setting
+changed). All 9 steps passed on all five phones. On the four phones whose
+encoders do not list 1080x1920, the app logged "No encoder lists 1080x1920;
+asking for it exactly" and Media3 then made every split part, the clip
+editor export and the portrait post file at 1080x1920 on the video hardware
+(`transcodeParts` all, `ffmpegParts 0`, `renders 1`, SSIM 0.955-0.968). The
+Galaxy A06 lists the size, kept today's path and stayed on Media3.
+
+| Step (seconds; before the fix in brackets) | OPPO A79 5G | Galaxy A10 | OPPO A38 | realme C11 | Galaxy A06 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 06 split, automatic | 40.2 (51.8) | 53.6 (68.5) | 44.8 (crashed) | 72.3 | 37.1 |
+| 07 split, exact cuts | 44.0 (44.2) | 58.0 (57.0) | 46.0 | 79.0 | 39.8 |
+| 08 clip editor export | 26.3 (22.9) | 37.5 (59.0) | 27.6 | 49.8 | 26.8 |
+| 09 post file "portrait" | 19.3 (30.4) | 26.1 (59.2) | 20.4 | 36.3 | 17.7 |
+| App memory at its peak | 760 MB | 513 MB | 786 MB | 590 MB | 746 MB |
+
+- The OPPO A38 no longer crashes; its times match the Galaxy A06 with the
+  same chip.
+- Steps 06-09 together: Galaxy A10 244 s to 175 s, OPPO A79 5G 149 s to
+  130 s. The exact-cut split takes as long as FFmpeg did on these two
+  phones, and the OPPO A79 5G's clip editor export is about 3 s slower than
+  its FFmpeg export (FFmpeg's hardware encode is quick there); every other
+  step is faster or unchanged.
+- The realme C11's log was cut short in the run before the fix, so it has no
+  "before" times.
+- The Galaxy A06 was 1-5 s slower than on 2026-12-07 with the same code path;
+  runs vary by a few seconds.
+
+### 2026-12-11: more brands, and Media3 shrinking the picture
+
+The owner asked how often Media3 falls back to FFmpeg. Google Analytics is
+not switched on in either Firebase project, so the `media3_render` and
+`clip_split_engine` events had never been stored. This run (main fbbd8ee1,
+debug build, Test Lab run `postdee-bench-20261211-223619`) tried brands the
+earlier runs had not. Test Lab has no vivo phone, and its only Xiaomi phone is
+the Xiaomi 14.
+
+| Phone | Chip, RAM, Android | Result |
+| --- | --- | --- |
+| OPPO A79 5G (CPH2557) | MediaTek MT6833, 4 GB, 14 | 9/9 passed; every Media3 job fell back to FFmpeg |
+| Galaxy A10 (SM-A105FN) | Exynos 7884B, 2 GB, 10 | 9/9 passed; every Media3 job fell back to FFmpeg |
+| realme C11 2021 (RMX3231) | Unisoc SC9863A, 2 GB, 11 | 9/9 passed; its log ends after step 05, where Media3 was encoding at 592x1056 |
+| OPPO A38 (CPH2579) | MediaTek MT6769V, 4 GB, 14 | the app process crashed in step 06 (a Media3 split part) |
+| Xiaomi 14 | Snapdragon 8 Gen 3, 15 | inconclusive: HyperOS install prompts, the test never started |
+
+| Step (seconds; in brackets the Media3 work thrown away) | OPPO A79 5G | Galaxy A10 |
+| --- | ---: | ---: |
+| 05 AI caption Smart (preview) | 14.8 | 42.4 |
+| 06 split 60 s into 2 parts, automatic | 51.8 (15.6) | 68.5 (22.1) |
+| 07 split 60 s into 3 parts, exact cuts | 44.2 (9.4) | 57.0 (13.6) |
+| 08 clip editor export (40 s) | 22.9 (refused at once) | 59.0 (30.0) |
+| 09 post file "portrait" (30 s to 9:16) | 30.4 (refused at once) | 59.2 (19.3) |
+
+Findings:
+
+- **Media3 shrank the picture.** `MediaRenderer.kt` and `ClipCutter.kt`
+  encode portrait frames upright (`setPortraitEncodingEnabled(true)`) with
+  Media3's encoder fallback on. These phones' H.264 encoders list only
+  landscape sizes or a 16-pixel grid, so for 1080x1920 the fallback picked
+  816x1440 (OPPO A79 5G and A38), 594x1056 (Galaxy A10) or 592x1056
+  (realme C11). The checks rejected every such file (`check_failed`,
+  `check_size`) and FFmpeg made it again. FFmpeg asked the same encoders
+  (`c2.mtk.avc.encoder`, `OMX.Exynos.AVC.Encoder`) for 1088x1920 and got
+  it, so the hardware can do the full size.
+- On the OPPO A79 5G the clip editor and portrait renders were refused before
+  starting (`unsupported_format` within 0.1 s): the size check did not round
+  1080 up to the encoder's grid.
+- On the OPPO A38 the encoder ran at 816x1440 while its output buffers piled
+  up (464 waiting) and the phone's free memory fell to about 12 MB; the log
+  ends 30 s before Test Lab reported the crash, so the exact cause is not
+  known. The Galaxy A06 (same chip family) passed on 2026-12-06 and 12-07.
+- Every phone that finished gave correct files, through FFmpeg.
+- Fixed by `Media3EncoderSize.kt` (run above): Media3's size fallback stays
+  on only when an encoder keeps the exact size, and the render size check
+  rounds sizes up to the codec's grid.
+
 ### 2026-12-07: the B-frame exact-cut fix on real phones
 
 Branch `claude/exact-cut-bframes` (PR #511) merged with main 97950f75,

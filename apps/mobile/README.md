@@ -1,5 +1,47 @@
 # PostDee Mobile
 
+## Edited clips and chosen covers survive Android's cache purge (2026-12-12)
+
+Branch `claude/edited-clip-survives-purge`. PR #653 moved picked clips out
+of Android's cache after the low-storage purge deleted them mid-post on the
+shared Pixel_8 (`/data` about 95% full, a purge about once a minute). Its
+review named the clip editor's exports as the same gap.
+
+- **Edited clips.** Every clip editor or preview-scissors export was
+  written under `Directory.systemTemp` (`code_cache` on Android), and
+  Create post kept that file as its clip until a save copied it into the
+  draft. A purge in between lost the edit; the seller saw "ไฟล์คลิปใน
+  เครื่องหายไป เลือกคลิปเดิมอีกครั้ง" and had to edit again. Exports now
+  live in the app support folder (`clip-edit-work/postdee-clip-edit-*`),
+  which Android never purges.
+- **Chosen cover.** The cover the seller picks (and the clip's preview
+  poster, made by the same processor) was in `code_cache` too, and the
+  draft save inside Save and Post refuses a missing cover file ("Cover
+  image is unavailable."), so a purge made both fail. Covers now live in
+  `cover-work/postdee-cover-*` in the app support folder.
+- **Leftovers are still removed.** The app now removes its own leftovers,
+  as the split work already did: before the next export (or cover), a
+  folder an earlier app run left untouched for 24 hours is deleted. A
+  folder this run made is never deleted that way, nor is an export holding
+  a clip being edited again. A replaced edit or cover is deleted at once,
+  as before. The shared rule is in `kept_work_directory.dart`, which the
+  split work (`createClipSplitWorkDirectory`) now uses too.
+- **Left alone.** Short-lived work files (caption audio and previews,
+  frame stills, cover strips) stay in the cache. So do the send's prepared
+  files: a send already checks them and makes them again when they are
+  gone. Android clears `code_cache` on an app update, so old exports there
+  need no clean-up.
+- **No new text.** Nothing the seller reads changed.
+- **Tests.** `clip_edit_export_test.dart` (new group "in the app support
+  folder": the export lands there, a stale export from an earlier run is
+  removed, this run's export stays however old, an export holding the
+  clip being edited stays) and `cover_image_processor_test.dart` (the
+  cover lands in `cover-work` and is removed with its result; stale
+  covers from an earlier run go, recent, this run's and other folders
+  stay). `clip_split_work_directory_test.dart` still passes unchanged.
+- **Not checked on a phone.** No APK was built and nothing was installed
+  on the shared Pixel_8.
+
 ## Cuts, renders and smaller uploads made while the caption is written (2026-12-12)
 
 Branch `claude/vigorous-napier-80643a`. The owner felt posting was slow:

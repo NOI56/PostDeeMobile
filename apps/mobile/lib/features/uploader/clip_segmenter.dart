@@ -8,8 +8,8 @@ import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_kit_config.dart';
 import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_session.dart';
 import 'package:ffmpeg_kit_flutter_new_video/ffprobe_session.dart';
 import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
-import 'package:path_provider/path_provider.dart';
 
+import 'kept_work_directory.dart';
 import 'platform_publish_preflight.dart';
 import 'publish_media_probe.dart';
 import 'publish_picture_shape.dart';
@@ -400,56 +400,25 @@ Future<void> _deleteDirectory(Directory directory) async {
 /// Parts older than this are leftovers from a split the app never finished.
 const clipSplitWorkStaleAfter = Duration(hours: 6);
 
-// Work folders this app run created. Create post may still hold a part of
-// one as its clip (an editor trim, a split part) for any length of time, and
-// discarded splits remove their own folders, so only folders left by an
-// earlier run (the app was closed mid-split) count as leftovers.
-final _clipSplitWorkThisRun = <String>{};
-
-String _clipSplitWorkName(String path) => path.split(RegExp(r'[\\/]')).last;
-
 /// Split parts can be large (a full-length member is as big as the source).
 /// Android may delete files in the OS cache folder (`Directory.systemTemp`,
 /// which is `code_cache`) while a split is still writing them whenever the
 /// device is low on storage. Keep the work in the app support folder, which
 /// Android never purges, next to the draft store that adopts the parts.
+/// Create post may still hold a part of a folder this run made as its clip
+/// (an editor trim, a split part) for any length of time, and discarded
+/// splits remove their own folders, so only folders left by an earlier run
+/// (the app was closed mid-split) count as leftovers.
 Future<Directory> createClipSplitWorkDirectory(String prefix,
-    {Future<Directory> Function()? supportDirectory,
-    DateTime Function()? now}) async {
-  final support = await (supportDirectory ?? getApplicationSupportDirectory)();
-  final root =
-      Directory('${support.path}${Platform.pathSeparator}clip-split-work');
-  await root.create(recursive: true);
-  await _removeStaleClipSplitWork(root, prefix, (now ?? DateTime.now)());
-  final created = await root.createTemp(prefix);
-  _clipSplitWorkThisRun.add(_clipSplitWorkName(created.path));
-  return created;
-}
-
-Future<void> _removeStaleClipSplitWork(
-    Directory root, String prefix, DateTime now) async {
-  try {
-    await for (final entry in root.list(followLinks: false)) {
-      if (entry is! Directory) continue;
-      final name = _clipSplitWorkName(entry.path);
-      if (!name.startsWith(prefix)) continue;
-      if (_clipSplitWorkThisRun.contains(name)) continue;
-      // A part being written keeps updating; judge by the newest file, or by
-      // the folder itself while it is still empty.
-      DateTime? newest;
-      await for (final file in entry.list(followLinks: false)) {
-        final modified = (await file.stat()).modified;
-        if (newest == null || modified.isAfter(newest)) newest = modified;
-      }
-      newest ??= (await entry.stat()).modified;
-      if (now.difference(newest) > clipSplitWorkStaleAfter) {
-        await entry.delete(recursive: true);
-      }
-    }
-  } on FileSystemException {
-    // Cleanup is best effort; it must never block a new split.
-  }
-}
+        {Future<Directory> Function()? supportDirectory,
+        DateTime Function()? now}) =>
+    createKeptWorkDirectory(
+      folder: 'clip-split-work',
+      prefix: prefix,
+      staleAfter: clipSplitWorkStaleAfter,
+      supportDirectory: supportDirectory,
+      now: now,
+    );
 
 const _cancelled = ClipSegmentException('หยุดแบ่งคลิปแล้ว', isCancelled: true);
 const _failed = ClipSegmentException('แบ่งคลิปไม่สำเร็จ กรุณาลองอีกครั้ง');

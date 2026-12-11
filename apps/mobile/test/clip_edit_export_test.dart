@@ -259,6 +259,7 @@ void main() {
     final separator = Platform.pathSeparator;
     late Directory root;
     late Directory temporary;
+    late Directory support;
     late List<List<String>> commands;
     late List<String> probed;
     late List<String> outputProbes;
@@ -272,6 +273,7 @@ void main() {
     setUp(() {
       root = Directory.systemTemp.createTempSync('postdee-clip-edit-test-');
       temporary = Directory('${root.path}${separator}temp')..createSync();
+      support = Directory('${root.path}${separator}support')..createSync();
       clipA = File('${root.path}${separator}clip-a.mp4')
         ..writeAsBytesSync([1, 2, 3]);
       clipB = File('${root.path}${separator}clip-b.mp4')
@@ -334,11 +336,13 @@ void main() {
       Duration stallTimeout = const Duration(seconds: 5),
       Future<Media3CheckedRender?> Function()? findNativeRender,
       Future<Directory> Function(String prefix)? createTemporaryDirectory,
+      bool inAppSupport = false,
     }) =>
         FfmpegClipEditExporter(
           isAndroid: isAndroid,
           isIOS: isIOS,
-          temporaryRoot: temporary,
+          exportRoot: inAppSupport ? null : temporary,
+          supportDirectory: () async => support,
           createTemporaryDirectory: createTemporaryDirectory,
           now: now,
           renderTimeout: const Duration(seconds: 10),
@@ -844,7 +848,7 @@ void main() {
       final result = await FfmpegClipEditExporter(
         isAndroid: true,
         isIOS: false,
-        temporaryRoot: Directory('${root.path}${separator}missing'),
+        exportRoot: Directory('${root.path}${separator}missing'),
         createTemporaryDirectory: (prefix) => temporary.createTemp(prefix),
         renderTimeout: const Duration(seconds: 10),
         progressPollInterval: const Duration(milliseconds: 2),
@@ -857,6 +861,95 @@ void main() {
       ).call(ClipEditExportRequest(project: twoPieces()));
       expect(result.file.existsSync(), isTrue);
       await result.cleanupTemporaryFiles();
+    });
+
+    group('in the app support folder', () {
+      // Android empties the OS cache folder (`Directory.systemTemp`, which is
+      // `code_cache`) whenever the phone runs low on storage; Create post
+      // keeps the edited clip as its clip, so it must live elsewhere.
+      String exportsRoot() => '${support.path}$separator$clipEditExportFolder';
+
+      test('an export is written there, not in the OS cache folder', () async {
+        final result = await exporter(inAppSupport: true)
+            .call(ClipEditExportRequest(project: twoPieces()));
+        expect(result.file.existsSync(), isTrue);
+        expect(result.file.parent.parent.path, exportsRoot());
+        expect(result.file.parent.path.split(separator).last,
+            startsWith(clipEditExportDirectoryPrefix));
+        expect(result.file.path, isNot(startsWith(temporary.path)));
+        await result.cleanupTemporaryFiles();
+        expect(result.file.parent.existsSync(), isFalse);
+      });
+
+      test('a stale export from an earlier run is removed; a recent one and '
+          'other folders stay', () async {
+        final now = DateTime.now().add(const Duration(days: 2));
+        Directory folder(String name, Duration age) {
+          final directory = Directory('${exportsRoot()}$separator$name')
+            ..createSync(recursive: true);
+          File('${directory.path}${separator}edit.mp4')
+            ..writeAsBytesSync([1])
+            ..setLastModifiedSync(now.subtract(age));
+          return directory;
+        }
+
+        final stale = folder('${clipEditExportDirectoryPrefix}earlier-run',
+            const Duration(hours: 25));
+        final recent = folder(
+            '${clipEditExportDirectoryPrefix}recent', const Duration(hours: 1));
+        final other = folder('other-folder', const Duration(days: 3));
+
+        final result = await exporter(inAppSupport: true, now: () => now)
+            .call(ClipEditExportRequest(project: twoPieces()));
+        expect(stale.existsSync(), isFalse);
+        expect(recent.existsSync(), isTrue);
+        expect(other.existsSync(), isTrue);
+        expect(result.file.existsSync(), isTrue);
+        await result.cleanupTemporaryFiles();
+      });
+
+      test('an export this run made stays, however old: Create post may still '
+          'hold it as its clip', () async {
+        final first = await exporter(inAppSupport: true)
+            .call(ClipEditExportRequest(project: twoPieces()));
+        File('${first.file.parent.path}${separator}old.txt')
+          ..writeAsBytesSync([1])
+          ..setLastModifiedSync(DateTime(2020));
+        first.file.setLastModifiedSync(DateTime(2020));
+
+        // Create post left open for days, then another clip edited.
+        final later = DateTime.now().add(const Duration(days: 3));
+        final second = await exporter(
+          inAppSupport: true,
+          now: () => later,
+          sources: {clipB.path: _video()},
+        ).call(ClipEditExportRequest(
+            project: ClipEditProject.single(source(clipB)).splitAt(4)!));
+        expect(first.file.existsSync(), isTrue);
+        expect(second.file.existsSync(), isTrue);
+        await first.cleanupTemporaryFiles();
+        await second.cleanupTemporaryFiles();
+      });
+
+      test('an old export holding a clip being edited again stays', () async {
+        final now = DateTime.now().add(const Duration(days: 2));
+        final editing = Directory(
+            '${exportsRoot()}$separator${clipEditExportDirectoryPrefix}editing')
+          ..createSync(recursive: true);
+        final earlier = File('${editing.path}${separator}earlier-edit.mp4')
+          ..writeAsBytesSync([1, 2, 3])
+          ..setLastModifiedSync(now.subtract(const Duration(days: 2)));
+
+        final result = await exporter(
+          inAppSupport: true,
+          now: () => now,
+          sources: {earlier.path: _video()},
+        ).call(ClipEditExportRequest(
+            project: ClipEditProject.single(source(earlier)).splitAt(4)!));
+        expect(earlier.existsSync(), isTrue);
+        expect(result.file.existsSync(), isTrue);
+        await result.cleanupTemporaryFiles();
+      });
     });
 
     group('the native render first', () {

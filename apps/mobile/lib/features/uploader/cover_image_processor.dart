@@ -8,6 +8,7 @@ import 'package:ffmpeg_kit_flutter_new_video/ffprobe_session.dart';
 import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
 import 'package:flutter/services.dart';
 
+import 'kept_work_directory.dart';
 import 'publish_picture_shape.dart';
 import 'publish_video_plan.dart';
 import 'video_hdr_probe.dart';
@@ -211,6 +212,33 @@ typedef CoverWorkingDirectoryDeleter = Future<void> Function(
   Directory directory,
 );
 
+/// The app support folder's folder that holds cover working folders. Create
+/// post keeps the chosen cover until a save or a send copies it into the
+/// draft, and both fail when its file is gone, so it must not be in the OS
+/// cache folder, which Android empties whenever storage runs low (see
+/// `kept_work_directory.dart`).
+const coverWorkFolder = 'cover-work';
+
+/// Every cover working folder starts with this.
+const coverWorkDirectoryPrefix = 'postdee-cover-';
+
+/// A cover working folder an earlier app run left, untouched for this long,
+/// is a leftover, removed before the next cover is made. A folder this run
+/// made is never removed this way.
+const coverWorkStaleAfter = Duration(hours: 24);
+
+/// A new cover working folder in [coverWorkFolder].
+Future<Directory> createCoverWorkDirectory(
+        {Future<Directory> Function()? supportDirectory,
+        DateTime Function()? now}) =>
+    createKeptWorkDirectory(
+      folder: coverWorkFolder,
+      prefix: coverWorkDirectoryPrefix,
+      staleAfter: coverWorkStaleAfter,
+      supportDirectory: supportDirectory,
+      now: now,
+    );
+
 class CoverImageException implements Exception {
   const CoverImageException(this.message);
 
@@ -367,11 +395,13 @@ class FfmpegCoverImageProcessor {
     VideoHdrProbe? probeHdr,
     CoverWorkingDirectoryCreator? createWorkingDirectory,
     CoverWorkingDirectoryDeleter? deleteWorkingDirectory,
+    Future<Directory> Function()? supportDirectory,
   })  : _runCommand = runCommand ?? _runFfmpegCommand,
         _probeLastFrame = probeLastFrame ?? probeCoverLastFrameMs,
         _probeHdr = probeHdr ?? probeVideoIsHdr,
         _createWorkingDirectory = createWorkingDirectory ??
-            (() => Directory.systemTemp.createTemp('postdee-cover-')),
+            (() =>
+                createCoverWorkDirectory(supportDirectory: supportDirectory)),
         _deleteWorkingDirectory =
             deleteWorkingDirectory ?? _deleteDirectoryBestEffort;
 

@@ -14,6 +14,14 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Edited clips and chosen covers survive Android's cache purge (2026-12-12, local candidate)
+
+- After PR #653 moved picked clips out of the cache, its review named clip editor exports as the same gap: `FfmpegClipEditExporter` wrote every export under `Directory.systemTemp` (Android `code_cache`), and Create post kept the file as its clip until a save copied it into the draft. On a nearly full phone Android emptied that folder about once a minute, so the edit was lost.
+- Exports now go to `<app support>/clip-edit-work/postdee-clip-edit-*` (`clipEditExportFolder`; constructor `exportRoot` and `supportDirectory` replace `temporaryRoot`). `_purgeStaleExports` keeps its 24-hour age rule and its rule that a folder holding one of the project's sources is never removed, and now also never removes a folder this app run made.
+- Chosen covers (and the preview poster, same processor) go to `<app support>/cover-work/postdee-cover-*` (`createCoverWorkDirectory`, 24 hours), because the draft save inside Save and Post fails with "Cover image is unavailable." when the cover file is gone.
+- New `kept_work_directory.dart` (`keptWorkRoot`, `createKeptWorkDirectory`, `keepWorkForThisRun`, `removeStaleKeptWork`) holds the rule `createClipSplitWorkDirectory` already used; the split work now goes through it unchanged, except that one unreadable folder no longer stops the sweep of the others.
+- Left in the OS cache on purpose: short-lived work files (caption audio and visual previews, frame stills, cover strips, calendar cover frames, server thumbnails) and the send's prepared files, which a send checks (`stillOnDisk`) and makes again when gone. Android clears `code_cache` on an app update, so old exports there need no migration.
+
 ## Send files made while the caption is written, and smaller uploads (2026-12-12, local candidate)
 
 - Owner question 2026-12-12: posting felt slow because every cut and render waited for Post. New part `uploader_early_render.dart` (`_EarlyPublishRender`, kept beside the state through an `Expando` so `uploader_screen.dart` gains only hook lines) makes a single Android post's files once the seller is past the clip step, for a trimmed part or a whole clip that needs an encode or a channel's own copy. Nothing is uploaded ahead.

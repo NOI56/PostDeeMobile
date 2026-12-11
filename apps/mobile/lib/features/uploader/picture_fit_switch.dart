@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/motion/postdee_motion_tokens.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_line_breaks.dart';
+import '../shared/postdee_press_feedback.dart';
 import 'publish_video_plan.dart';
 import 'uploader_localizations.dart';
 
@@ -64,94 +65,112 @@ class PictureFitSwitch extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onVerticalDragUpdate: enabled
-                    ? (details) {
-                        final dy = details.primaryDelta ?? 0;
-                        if (dy.abs() < 1) return;
-                        final next = dy < 0
-                            ? PublishPictureFit.whole
-                            : PublishPictureFit.fill;
-                        if (next != value) onChanged(next);
-                      }
-                    : null,
-                child: SizedBox(
-                  width: _trackWidth,
-                  height: _trackHeight,
-                  child: Stack(
-                    children: [
-                      Positioned.fill(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: AppTheme.border,
-                            borderRadius:
-                                BorderRadius.circular(_trackWidth / 2),
-                          ),
-                        ),
-                      ),
-                      AnimatedAlign(
-                        key: const ValueKey('uploader-picture-fit-knob'),
-                        alignment: fills
-                            ? Alignment.bottomCenter
-                            : Alignment.topCenter,
-                        duration:
-                            animate ? PostDeeMotion.stateChange : Duration.zero,
-                        curve: PostDeeMotion.enter,
-                        child: Padding(
-                          padding: const EdgeInsets.all(_knobInset),
-                          child: Container(
-                            width: _trackWidth - _knobInset * 2,
-                            height: _trackHeight / 2 - _knobInset * 2,
+              PostDeePressFeedback(
+                enabled: enabled,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  // One tap target for the whole switch: the end tapped is
+                  // the one chosen.
+                  onTapUp: enabled
+                      ? (details) {
+                          final next =
+                              details.localPosition.dy < _trackHeight / 2
+                                  ? PublishPictureFit.whole
+                                  : PublishPictureFit.fill;
+                          if (next != value) onChanged(next);
+                        }
+                      : null,
+                  onVerticalDragUpdate: enabled
+                      ? (details) {
+                          final dy = details.primaryDelta ?? 0;
+                          if (dy.abs() < 1) return;
+                          final next = dy < 0
+                              ? PublishPictureFit.whole
+                              : PublishPictureFit.fill;
+                          if (next != value) onChanged(next);
+                        }
+                      : null,
+                  child: SizedBox(
+                    width: _trackWidth,
+                    height: _trackHeight,
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: DecoratedBox(
                             decoration: BoxDecoration(
-                              color: AppTheme.glass,
-                              borderRadius: BorderRadius.circular(
-                                  (_trackWidth - _knobInset * 2) / 2),
-                              boxShadow: const [
-                                BoxShadow(
-                                  color: Color(0x2E000000),
-                                  blurRadius: 4,
-                                  offset: Offset(0, 1),
-                                ),
-                              ],
+                              color: AppTheme.border,
+                              borderRadius:
+                                  BorderRadius.circular(AppTheme.pillRadius),
                             ),
                           ),
                         ),
-                      ),
-                      Positioned.fill(
-                        child: Column(
-                          children: [
-                            Expanded(
-                              child: _PictureFitEnd(
-                                key: const ValueKey('uploader-picture-fit-whole'),
-                                fit: PublishPictureFit.whole,
-                                selected: !fills,
-                                title: uploaderText(
-                                    context, 'เห็นภาพครบ', 'Whole picture'),
-                                detail: uploaderText(context, 'มีขอบดำบนล่าง',
-                                    'Black bars above and below'),
-                                frame: frame,
-                                onChanged: onChanged,
+                        AnimatedAlign(
+                          key: const ValueKey('uploader-picture-fit-knob'),
+                          alignment: fills
+                              ? Alignment.bottomCenter
+                              : Alignment.topCenter,
+                          duration: animate
+                              ? PostDeeMotion.stateChange
+                              : Duration.zero,
+                          curve: PostDeeMotion.enter,
+                          child: Padding(
+                            padding: const EdgeInsets.all(_knobInset),
+                            child: Container(
+                              width: _trackWidth - _knobInset * 2,
+                              height: _trackHeight / 2 - _knobInset * 2,
+                              decoration: BoxDecoration(
+                                color: AppTheme.glass,
+                                borderRadius:
+                                    BorderRadius.circular(AppTheme.pillRadius),
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Color(0x2E000000),
+                                    blurRadius: 4,
+                                    offset: Offset(0, 1),
+                                  ),
+                                ],
                               ),
                             ),
-                            Expanded(
-                              child: _PictureFitEnd(
-                                key: const ValueKey('uploader-picture-fit-fill'),
-                                fit: PublishPictureFit.fill,
-                                selected: fills,
-                                title: uploaderText(
-                                    context, 'เต็มจอ', 'Fill the screen'),
-                                detail: uploaderText(context,
-                                    'ตัดขอบซ้ายขวาออก',
-                                    'Left and right edges cut off'),
-                                frame: frame,
-                                onChanged: onChanged,
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
-                      ),
-                    ],
+                        Positioned.fill(
+                          child: Column(
+                            children: [
+                              Expanded(
+                                child: _PictureFitEnd(
+                                  key: const ValueKey(
+                                      'uploader-picture-fit-whole'),
+                                  fit: PublishPictureFit.whole,
+                                  selected: !fills,
+                                  title: uploaderText(
+                                      context, 'เห็นภาพครบ', 'Whole picture'),
+                                  detail: uploaderText(context, 'มีขอบดำบนล่าง',
+                                      'Black bars above and below'),
+                                  frame: frame,
+                                  onChanged: onChanged,
+                                ),
+                              ),
+                              Expanded(
+                                child: _PictureFitEnd(
+                                  key: const ValueKey(
+                                      'uploader-picture-fit-fill'),
+                                  fit: PublishPictureFit.fill,
+                                  selected: fills,
+                                  title: uploaderText(
+                                      context, 'เต็มจอ', 'Fill the screen'),
+                                  detail: uploaderText(
+                                      context,
+                                      'ตัดขอบซ้ายขวาออก',
+                                      'Left and right edges cut off'),
+                                  frame: frame,
+                                  onChanged: onChanged,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -211,17 +230,15 @@ class _PictureFitEnd extends StatelessWidget {
       inMutuallyExclusiveGroup: true,
       label: title,
       hint: detail,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: enabled ? () => onChanged(fit) : null,
-        child: Center(
-          child: AnimatedOpacity(
-            opacity: selected ? 1 : .45,
-            duration: MediaQuery.disableAnimationsOf(context)
-                ? Duration.zero
-                : PostDeeMotion.stateChange,
-            child: _TinyScreen(fit: fit, frame: frame, selected: selected),
-          ),
+      // The switch takes the taps; this only gives screen readers the action.
+      onTap: enabled ? () => onChanged(fit) : null,
+      child: Center(
+        child: AnimatedOpacity(
+          opacity: selected ? 1 : .45,
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : PostDeeMotion.stateChange,
+          child: _TinyScreen(fit: fit, frame: frame, selected: selected),
         ),
       ),
     );
@@ -265,14 +282,14 @@ class _TinyScreen extends StatelessWidget {
       height: height + 4,
       padding: const EdgeInsets.all(1.5),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(5),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm / 2),
         border: Border.all(
           color: selected ? AppTheme.selectedOutline : Colors.transparent,
           width: 1.5,
         ),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm / 4),
         child: ColoredBox(color: Colors.black, child: picture),
       ),
     );

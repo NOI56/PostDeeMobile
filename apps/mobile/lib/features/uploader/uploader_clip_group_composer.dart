@@ -72,6 +72,10 @@ class _ClipCaptionComposer {
   bool savingReview = false;
   bool submittingReview = false;
 
+  /// The part whose edited clip is being saved
+  /// (uploader_clip_group_part_edit.dart).
+  String? savingPartId;
+
   /// Whether the parts get numbers (uploader_clip_part_numbers.dart), saved
   /// with the set as [ClipGroupDraft.numberPartsInCaptions]: always, since
   /// the switch went on 2026-12-11, unless a part may have been sent, when

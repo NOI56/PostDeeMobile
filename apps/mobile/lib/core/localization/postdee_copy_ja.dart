@@ -8,6 +8,7 @@ import 'postdee_copy_catalog_gaps.dart';
 import 'postdee_copy_cloud_clip.dart';
 import 'postdee_copy_draft_account_set.dart';
 import 'postdee_copy_extra_set_lowering.dart';
+import 'postdee_copy_split_part_edit.dart';
 import 'postdee_copy_free_welcome.dart';
 import 'postdee_copy_japan_seller.dart';
 import 'postdee_copy_payment_pending.dart';
@@ -34,6 +35,7 @@ const japaneseUiTranslations = <String, String>{
   ...freeWelcomeJapaneseUiTranslations,
   ...businessCreditsJapaneseUiTranslations,
   ...extraSetLoweringJapaneseUiTranslations,
+  ...splitPartEditJapaneseUiTranslations,
   ...paymentPendingJapaneseUiTranslations,
   ...backgroundSendJapaneseUiTranslations,
   'Sign out?':

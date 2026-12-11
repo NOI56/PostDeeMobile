@@ -69,6 +69,7 @@ class _Harness {
     bool canAdd = true,
     double? deviceTouchSlop,
     ClipEditorSection? section,
+    ClipEditorLengthLimit? lengthLimit,
     PickedVideoFile video = _video,
   }) async {
     final previous = VideoPlayerPlatform.instance;
@@ -109,6 +110,7 @@ class _Harness {
                     },
                     poster: poster,
                     section: section,
+                    lengthLimit: lengthLimit,
                     readVideoMetadata: (path) async => const VideoDimensions(
                         width: 1920, height: 1080, durationSeconds: 15),
                     pickVideo: canAdd
@@ -961,6 +963,60 @@ void main() {
       await tester.pumpAndSettle();
       expect(findDisplayText('Fits Facebook Reels (up to 0:44.5)'),
           findsOneWidget);
+    });
+  });
+
+  group('a part of a split clip set', () {
+    // Owner request 2026-12-11: the scissors on "คลิปที่แบ่งไว้" edit one
+    // part. Any edit makes a new file, and it keeps to the part's channels.
+    const limit = ClipEditorLengthLimit(
+        channels: ['YouTube Shorts'], minimumSeconds: 1, maximumSeconds: 70);
+
+    testWidgets('a clip added past the limit is not used', (tester) async {
+      final harness = _Harness(tester)
+        ..pickAnswer = const PickedVideoFile(
+            name: 'second.mp4', path: 'second.mp4', sizeBytes: 10);
+      await harness.open(lengthLimit: limit);
+      ClipEditRoundButton next() =>
+          tester.widget<ClipEditRoundButton>(harness.key('clip-editor-done'));
+
+      expect(findDisplayText('พอดีกับ YouTube Shorts (ไม่เกิน 1:10.0)'),
+          findsOneWidget);
+      // No line about every channel: the new file is this part's only.
+      expect(harness.key('clip-editor-section-every-channel'), findsNothing);
+      expect(next().primary, isTrue);
+
+      // 1:00 + 0:15 is longer than the part's channels take.
+      await harness.tap('clip-editor-add');
+      expect(next().primary, isFalse);
+      await harness.tap('clip-editor-done');
+      expect(harness.exports, isEmpty);
+      expect(harness.results, isEmpty);
+      expect(find.text('ยาวเกินไป 0:05.0 ตัดออกอีกหน่อย'), findsOneWidget);
+    });
+
+    testWidgets('a plain trim makes a new file; no edit changes nothing',
+        (tester) async {
+      final harness = _Harness(tester);
+      await harness.open(lengthLimit: limit);
+      await harness.tap('clip-editor-done');
+      expect(harness.exports, isEmpty);
+      expect(harness.results.single!.edited, isFalse);
+
+      await harness.open(lengthLimit: limit);
+      await harness.tapPieceUnderLine();
+      await tester.drag(
+          harness.key('clip-editor-handle-start'), const Offset(120, 0));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 2));
+      await harness.tap('clip-editor-done');
+      // Never handed back as a section of the clip to cut later.
+      expect(find.text('ใช้คลิปนี้กับทุกช่องทางไหม'), findsNothing);
+      expect(harness.exports.single.pieces, hasLength(1));
+      final result = harness.results.last!;
+      expect(result.edited, isTrue);
+      expect(result.section, isNull);
+      expect(result.video.path, 'edited.mp4');
     });
   });
 

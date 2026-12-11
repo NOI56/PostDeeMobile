@@ -16,6 +16,7 @@ import 'package:postdee_mobile/features/uploader/clip_split_plan.dart';
 import 'package:postdee_mobile/features/uploader/clip_split_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_trim_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_trim_strip.dart';
+import 'package:video_player/video_player.dart';
 // Reuses video_player's existing platform fake; no native player is started.
 // ignore: depend_on_referenced_packages
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
@@ -78,6 +79,8 @@ void main() {
       bool direct = false,
       Set<SocialPlatform> platforms = _platforms,
       File? videoFile,
+      int? videoWidth,
+      int? videoHeight,
       VideoTrimFrameSource? frameSource,
       Future<void> Function(ClipSplitSegment)? preview,
       ValueChanged<ClipSplitPlan?>? onResult}) async {
@@ -108,6 +111,8 @@ void main() {
                                 videoName: 'คลิปสินค้าของฉัน.mp4',
                                 initialPlatforms: platforms,
                                 videoFile: videoFile,
+                                videoWidth: videoWidth,
+                                videoHeight: videoHeight,
                                 frameSource: frameSource,
                                 tikTokDirectPost: direct,
                                 previewSegment: preview,
@@ -857,6 +862,36 @@ void main() {
     await tester.pump();
     expect(platform.disposeCounts[1], 1);
   });
+
+  for (final known in const [true, false]) {
+    testWidgets(
+        known
+            ? 'a part preview shows a squeezed clip in its real shape'
+            : 'a part preview without a known size keeps the player shape',
+        (tester) async {
+      // Owner, 2026-12-12: a landscape game clip stored 1080 x 2400 in
+      // non-square pixels showed narrow. The player reports the stored size.
+      final previousPlatform = VideoPlayerPlatform.instance;
+      final platform = PreviewEnglishPlatform()
+        ..duration = const Duration(seconds: 270)
+        ..size = const Size(1080, 2400);
+      VideoPlayerPlatform.instance = platform;
+      addTearDown(() => VideoPlayerPlatform.instance = previousPlatform);
+      await mount(tester,
+          videoFile: File('game-source.mp4'),
+          videoWidth: known ? 5333 : null,
+          videoHeight: known ? 2400 : null,
+          frameSource: (_, __) async => null);
+      await openParts(tester, SocialPlatform.youtubeShorts);
+      await tap(tester, 'clip-split-preview-0');
+      final player = tester.getRect(find.byType(VideoPlayer));
+      expect(player.width / player.height,
+          closeTo(known ? 5333 / 2400 : 1080 / 2400, 0.01));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(() async {});
+      await tester.pump();
+    });
+  }
 
   testWidgets('account change removes the source frame from range preview',
       (tester) async {

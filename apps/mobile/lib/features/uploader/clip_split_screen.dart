@@ -85,6 +85,16 @@ class ClipSplitScreen extends StatefulWidget {
 }
 
 class _ClipSplitScreenState extends State<ClipSplitScreen> {
+  /// The clip's upright width over height from [ClipSplitScreen.videoWidth]
+  /// and [ClipSplitScreen.videoHeight] (square pixels), or null.
+  double? get _pictureAspectRatio {
+    final width = widget.videoWidth;
+    final height = widget.videoHeight;
+    return width != null && height != null && width > 0 && height > 0
+        ? width / height
+        : null;
+  }
+
   static const _platformOrder = [
     SocialPlatform.facebookReels,
     SocialPlatform.youtubeShorts,
@@ -457,7 +467,10 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
       } else if (widget.videoFile != null) {
         await Navigator.of(context).push<void>(MaterialPageRoute(
           builder: (_) => _ClipRangePreviewScreen(
-              file: widget.videoFile!, segment: segment, owner: _owner),
+              file: widget.videoFile!,
+              segment: segment,
+              owner: _owner,
+              pictureAspectRatio: _pictureAspectRatio),
         ));
       }
     } catch (_) {
@@ -1294,10 +1307,18 @@ class _ClipStill extends StatelessWidget {
 
 class _ClipRangePreviewScreen extends StatefulWidget {
   const _ClipRangePreviewScreen(
-      {required this.file, required this.segment, required this.owner});
+      {required this.file,
+      required this.segment,
+      required this.owner,
+      this.pictureAspectRatio});
   final File file;
   final ClipSplitSegment segment;
   final AuthSessionBinding owner;
+
+  /// The clip's upright shape in square pixels when known. The player
+  /// reports a clip stored in non-square pixels in its stored shape, which
+  /// squeezed it here (owner, 2026-12-12).
+  final double? pictureAspectRatio;
   @override
   State<_ClipRangePreviewScreen> createState() =>
       _ClipRangePreviewScreenState();
@@ -1462,7 +1483,8 @@ class _ClipRangePreviewScreenState extends State<_ClipRangePreviewScreen>
                       color: Colors.black,
                       child: Center(
                           child: AspectRatio(
-                              aspectRatio: controller.value.aspectRatio,
+                              aspectRatio: widget.pictureAspectRatio ??
+                                  controller.value.aspectRatio,
                               child: VideoPlayer(controller)))),
           ready: ready,
           playing: playing,

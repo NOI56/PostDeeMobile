@@ -402,12 +402,16 @@ void main() {
         isFalse);
   });
 
-  testWidgets('two targets preserve unrelated edits during generation and undo',
+  testWidgets('two targets preserve unrelated edits and undo; boxes wait',
       (tester) async {
     final fixture = _Fixture()..gate = Completer<RealClipCaptionResult>();
     await _start(tester, fixture);
     await tester.enterText(find.byKey(_main), 'ข้อความเดิม');
     await _toggle(tester);
+    await _show(tester, _field('YOUTUBE_SHORTS'));
+    await tester.enterText(_field('YOUTUBE_SHORTS'), 'แก้ YouTube ก่อนใช้ AI');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
     await _selectTargets(tester, ['INSTAGRAM_REELS', 'TIKTOK']);
     await _generate(tester, selectAll: false, pending: true);
     expect(fixture.requests.single.toJson()['platforms'],
@@ -419,10 +423,10 @@ void main() {
                 find.byKey(const ValueKey('uploader-ai-generate-button')))
             .onPressed,
         isNull);
+    // Typing while AI writes would throw its result away, so every box
+    // waits, a channel the AI is not writing for too.
     await _show(tester, _field('YOUTUBE_SHORTS'));
-    await tester.enterText(_field('YOUTUBE_SHORTS'), 'แก้ YouTube ระหว่างรอ');
-    FocusManager.instance.primaryFocus?.unfocus();
-    await tester.pump();
+    expect(tester.widget<TextField>(_field('YOUTUBE_SHORTS')).readOnly, isTrue);
     fixture.gate!.complete(_result());
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('uploader-platform-ai-preview')),
@@ -430,7 +434,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('uploader-platform-ai-apply')));
     await tester.pumpAndSettle();
     expect(
-        await _text(tester, _field('YOUTUBE_SHORTS')), 'แก้ YouTube ระหว่างรอ');
+        await _text(tester, _field('YOUTUBE_SHORTS')), 'แก้ YouTube ก่อนใช้ AI');
     expect(await _text(tester, _field('TIKTOK')), 'AI สำหรับ TIKTOK\n\n#รีวิว');
     await _show(tester, _field('FACEBOOK_REELS'));
     await tester.enterText(_field('FACEBOOK_REELS'), 'แก้ Facebook หลังใช้ AI');
@@ -443,7 +447,7 @@ void main() {
     expect(await _text(tester, _field('TIKTOK')), 'ข้อความเดิม');
     expect(await _text(tester, _field('INSTAGRAM_REELS')), 'ข้อความเดิม');
     expect(
-        await _text(tester, _field('YOUTUBE_SHORTS')), 'แก้ YouTube ระหว่างรอ');
+        await _text(tester, _field('YOUTUBE_SHORTS')), 'แก้ YouTube ก่อนใช้ AI');
     expect(await _text(tester, _field('FACEBOOK_REELS')),
         'แก้ Facebook หลังใช้ AI');
   });
@@ -556,19 +560,19 @@ void main() {
     expect(await _text(tester, _field('TIKTOK')), 'ข้อความที่พิมพ์ไว้');
   });
 
-  testWidgets('manual changes during AI generation are not overwritten',
+  testWidgets('caption boxes cannot be typed in while AI writes',
       (tester) async {
     final fixture = _Fixture()..gate = Completer<RealClipCaptionResult>();
     await _start(tester, fixture);
     await _toggle(tester);
     await _generate(tester, pending: true);
     await _show(tester, _field('TIKTOK'));
-    await tester.enterText(_field('TIKTOK'), 'ข้อความใหม่ระหว่างรอ');
+    expect(tester.widget<TextField>(_field('TIKTOK')).readOnly, isTrue);
     fixture.gate!.complete(_result());
     await tester.pumpAndSettle();
-    expect(await _text(tester, _field('TIKTOK')), 'ข้อความใหม่ระหว่างรอ');
+    // Nothing could be typed over it, so the AI's result arrives.
     expect(find.byKey(const ValueKey('uploader-platform-ai-preview')),
-        findsNothing);
+        findsOneWidget);
   });
 
   testWidgets('dismissing AI preview keeps the manually written captions',

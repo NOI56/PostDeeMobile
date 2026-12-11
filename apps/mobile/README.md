@@ -1,5 +1,30 @@
 # PostDee Mobile
 
+## Separate captions: the channel menu follows the post, and boxes wait for AI (2026-12-11)
+
+Branch `claude/caption-channels-lock-while-ai`. Two owner requests on the
+caption step with separate captions per channel on:
+
+- The "ช่องทาง" menu above the caption box listed all five caption channels.
+  It now holds the post's own caption channels, in the same order as before;
+  before any channel is chosen it holds the connected ones, and only with
+  nothing connected all five. "เลือกช่องทางให้ AI เขียน" (PR #628) uses the
+  same list, so it also falls back to the connected channels. When the
+  channel last shown is not in the post, the menu opens on the post's first
+  channel. Captions already written for a channel the post no longer has
+  stay in the draft and come back if that channel is chosen again.
+- While AI writes separate captions, the caption boxes cannot be typed in
+  (read-only), on a single post and in a split clip set. Typing into one
+  used to make the app throw the AI's result away when it arrived, so the
+  seller saw no captions. The menu still switches channels, and Cancel
+  still stops the AI. The one shared caption box (separate captions off)
+  is unchanged: typing there during the wait still keeps the seller's text
+  and drops the AI result, with a notice saying so.
+- Two older tests typed into a box while AI wrote; they now check the box
+  is locked and that the result arrives. New tests:
+  `test/uploader_caption_channel_menu_test.dart` and a split-set case in
+  `test/uploader_clip_group_submission_test.dart`.
+
 ## Simpler caption page for split clip sets (2026-12-11)
 
 Branch `claude/split-caption-cleanup`. The owner looked at a split set's

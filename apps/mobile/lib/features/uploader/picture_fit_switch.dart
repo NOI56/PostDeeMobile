@@ -23,8 +23,9 @@ class PictureFitSwitch extends StatelessWidget {
     this.frame,
   });
 
-  /// Room the switch and its name take beside the clip card.
-  static const width = 64.0;
+  /// Room the switch and its name take beside the clip card: wide enough
+  /// for "เห็นภาพครบ" on one line.
+  static const width = 76.0;
 
   static const _trackWidth = 48.0;
   static const _trackHeight = 100.0;

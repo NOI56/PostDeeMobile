@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/features/calendar/calendar_legacy_cover_frame.dart';
 import 'package:postdee_mobile/features/calendar/calendar_cover_video_proxy.dart';
+import 'package:postdee_mobile/features/uploader/publish_picture_shape.dart';
 
 const _jpeg = [0xff, 0xd8, 0xff, 0xd9];
 final _videoUrl =
@@ -271,7 +272,12 @@ void main() {
     expect(arguments.indexOf('-ss'), lessThan(arguments.indexOf('-i')));
     expect(arguments[arguments.indexOf('-ss') + 1], '1.500');
     expect(arguments[arguments.indexOf('-i') + 1], video.path);
-    expect(arguments[arguments.indexOf('-vf') + 1],
+    // Square pixels first: a clip stored squeezed (a landscape game
+    // recording stored 1080x2400 at 400:81) gave squeezed strip stills in
+    // the clip editor, trimmer and splitter (owner, 2026-12-12).
+    expect(
+        arguments[arguments.indexOf('-vf') + 1],
+        '$publishSquarePixelsFilter,'
         'scale=288:512:force_original_aspect_ratio=increase,crop=288:512');
     expect(await directory.exists(), isFalse);
   });

@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,8 +9,6 @@ import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/platform/postdee_screen_awake.dart';
 import 'package:postdee_mobile/features/captions/caption_writing_style_store.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
-import 'package:postdee_mobile/features/uploader/channel_trim.dart';
-import 'package:postdee_mobile/features/uploader/clip_editor_screen.dart';
 import 'package:postdee_mobile/features/uploader/clip_segmenter.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft_store.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft.dart';
@@ -77,11 +74,6 @@ class _Fixture extends VideoEnglishFixture {
   UploaderRealClipCaptionGenerator? generateCaption;
   // Counts the AI caption's local preparation (stills of the source clip).
   var frameExtractions = 0;
-
-  /// The phone's clip editor, behind the scissors on each split part; off
-  /// like on the web unless a test turns it on.
-  bool clipEditor = false;
-  UploaderClipEditorLauncher? openClipEditor;
 
   @override
   Future<void> mount(WidgetTester tester, {bool settle = true}) async {
@@ -166,8 +158,6 @@ class _Fixture extends VideoEnglishFixture {
           return segmentGate == null ? result(request) : segmentGate!.future;
         },
         captionWritingStyleStore: styleStore,
-        enableClipEditor: clipEditor,
-        openClipEditor: openClipEditor,
         // No FFmpeg in widget tests: the AI caption gets no stills.
         extractFrames: (_, {int maxFrames = 10}) async {
           frameExtractions++;
@@ -1809,117 +1799,4 @@ void main() {
       expect(find.byType(ClipSplitScreen), findsNothing);
     });
   }
-
-  group('scissors on each split part (owner request 2026-12-11)', () {
-    Future<ClipGroupDraft> backToClipStep(
-        WidgetTester tester, _Fixture fixture) async {
-      await prepare(tester, fixture);
-      final group = (await fixture.store.listClipGroups()).single;
-      await _tap(tester, 'uploader-wizard-back');
-      await revealVideoEnglishControl(tester, _key('uploader-prepared-clips'));
-      return group;
-    }
-
-    testWidgets('a part takes the editor\'s new clip within its channels',
-        (tester) async {
-      final requests = <ClipEditorRequest>[];
-      var editCleanups = 0;
-      late PickedVideoFile edited;
-      final fixture = _Fixture()
-        ..clipEditor = true
-        ..openClipEditor = (_, request) async {
-          requests.add(request);
-          return ClipEditorResult(
-              video: edited,
-              edited: true,
-              cleanup: () async => editCleanups++);
-        };
-      addTearDown(fixture.dispose);
-      final group = await backToClipStep(tester, fixture);
-      edited = fixture.makeVideo('edited-part.mp4',
-          duration: 30, width: 720, height: 1280);
-      final part = group.items.first;
-      final before = {
-        for (final item in group.items)
-          item.draftId: fixture.store.drafts[item.draftId]!
-      };
-      for (final item in group.items) {
-        expect(_key('uploader-prepared-clip-edit-${item.draftId}'),
-            findsOneWidget);
-      }
-
-      await _tap(tester, 'uploader-prepared-clip-edit-${part.draftId}');
-      // The editor opens on the part's own file, kept to its channels.
-      final request = requests.single;
-      expect(request.video.path, before[part.draftId]!.videoPath);
-      expect(request.section, isNull);
-      final platforms = SocialPlatform.values
-          .where((p) => part.platformApiValues.contains(p.apiValue))
-          .toList();
-      final rules = [
-        for (final platform in platforms) platformVideoDurationRule(platform)!
-      ];
-      expect(request.lengthLimit!.channels,
-          [for (final platform in platforms) platform.label]);
-      expect(request.lengthLimit!.maximumSeconds,
-          rules.map(channelTrimMaximumSeconds).reduce(math.min));
-      expect(request.lengthLimit!.minimumSeconds,
-          rules.map(channelTrimMinimumSeconds).reduce(math.max));
-
-      // Its new file replaces only that part's video.
-      final saved = fixture.store.drafts[part.draftId]!;
-      expect(saved.videoPath, edited.path);
-      expect(saved.videoWidth, 720);
-      expect(saved.videoHeight, 1280);
-      expect(saved.caption, before[part.draftId]!.caption);
-      expect(saved.clipGroupId, group.id);
-      for (final item in group.items.skip(1)) {
-        expect(fixture.store.drafts[item.draftId], same(before[item.draftId]));
-      }
-      final after = (await fixture.store.listClipGroups()).single;
-      expect([for (final item in after.items) item.draftId],
-          [for (final item in group.items) item.draftId]);
-      expect(fixture.store.drafts[group.sourceDraftId]!.videoPath,
-          isNot(edited.path));
-      expect(editCleanups, 1);
-      expect(find.text('บันทึกคลิปที่ตัดต่อแล้ว'), findsOneWidget);
-      // Still on the clip step, with the part's scissors back.
-      expect(_key('uploader-prepared-clips'), findsOneWidget);
-      expect(_key('uploader-prepared-clip-edit-${part.draftId}'), findsOneWidget);
-      expect(fixture.apiWrites, 0);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('closing the editor keeps the part as it was', (tester) async {
-      var opened = 0;
-      final fixture = _Fixture()
-        ..clipEditor = true
-        ..openClipEditor = (_, __) async {
-          opened++;
-          return null;
-        };
-      addTearDown(fixture.dispose);
-      final group = await backToClipStep(tester, fixture);
-      final part = group.items.last;
-      final before = fixture.store.drafts[part.draftId];
-      final saves = fixture.store.savedRequests.length;
-
-      await _tap(tester, 'uploader-prepared-clip-edit-${part.draftId}');
-      expect(opened, 1);
-      expect(fixture.store.drafts[part.draftId], same(before));
-      expect(fixture.store.savedRequests, hasLength(saves));
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('no scissors where the clip editor is not offered',
-        (tester) async {
-      final fixture = _Fixture();
-      addTearDown(fixture.dispose);
-      final group = await backToClipStep(tester, fixture);
-      for (final item in group.items) {
-        expect(
-            _key('uploader-prepared-clip-edit-${item.draftId}'), findsNothing);
-      }
-    });
-  });
 }

@@ -14,6 +14,14 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Scissors on split parts removed (2026-12-11, local candidate)
+
+- Owner decision the same day, after seeing them in Staging test build 12324
+  (main a61584a9): a part can already be trimmed while the clip is split
+  ("ปรับ" on the split screen), so the scissors on each part in
+  "คลิปที่แบ่งไว้" are not needed. They are removed; the list of parts stays.
+  No Google Play build had them.
+
 ## Scissors on each split part (2026-12-11, local candidate)
 
 - Owner request: on a split set's clip step, put scissors on each part in

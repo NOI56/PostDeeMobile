@@ -1,5 +1,28 @@
 # PostDee Mobile
 
+## Typing a missing caption keeps the keyboard (2026-12-11)
+
+Branch `claude/caption-banner-keeps-focus`. Found on Pixel_8 (Staging 12324)
+while checking the day's work: with separate captions on and a channel's
+caption empty, Next shows the red "เพิ่มแคปชั่น Instagram Reels ก่อนโพสต์".
+Typing the first letter in that box removed the notice, and the box lost its
+keyboard, so only one letter went in. It happened on a single post and on a
+split clip set.
+
+- **Cause.** A step's list keeps its rows by position. Each notice above the
+  step title (the red error, the success line, the "sent before" note, the
+  hint about channels a draft can no longer use, "ดูโพสต์นี้") had a row of
+  its own, so a notice that came or went moved every row under it, and the
+  caption box was rebuilt as a new one.
+- **Fix.** Those notices now share one row that is always there
+  (`_buildStepNotices` in `uploader_step_notices.dart`), so nothing under it
+  moves. They look and read the same.
+- **Tests.** `test/uploader_notice_keeps_focus_test.dart` (single post) and
+  "typing an empty part caption keeps the keyboard" in
+  `test/uploader_clip_split_test.dart` (split set); both failed before the
+  fix. `uploader_screen.dart` ceiling lowered to 11,900 lines.
+- **Not done.** Not checked on a phone yet.
+
 ## EP instead of part numbers in split set captions (2026-12-11)
 
 Branch `claude/split-ep-in-caption`. The owner asked whether "(ตอน 1)" goes

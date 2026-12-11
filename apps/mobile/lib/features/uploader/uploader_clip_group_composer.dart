@@ -815,7 +815,11 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
                   case final prefix?)
                 platform: prefix,
             },
-            readOnly: _formBusy || c.sharedLocked || !c.editable(item),
+            // Typing while AI writes would throw its result away.
+            readOnly: _formBusy ||
+                _isGeneratingCaption ||
+                c.sharedLocked ||
+                !c.editable(item),
             onChanged: (target, value) {
               if (!c.owned ||
                   !identical(c, _clipCaptionComposer) ||

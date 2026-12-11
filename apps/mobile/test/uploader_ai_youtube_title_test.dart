@@ -346,8 +346,12 @@ void main() {
     final target =
         find.byKey(const ValueKey('ai-caption-target-YOUTUBE_SHORTS'));
     await revealCaptionControl(tester, target);
-    await tester.tap(target);
-    await tester.pumpAndSettle();
+    // YouTube is the only connected channel, so it opens ticked.
+    if (!tester.widget<FilterChip>(target).selected) {
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+    expect(tester.widget<FilterChip>(target).selected, isTrue);
     responses.add(_result(platforms: ['YOUTUBE_SHORTS']));
     await generateCaption(tester);
     await tester.pumpAndSettle();

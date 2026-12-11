@@ -1823,6 +1823,45 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('separate caption boxes cannot be typed in while AI writes',
+        (tester) async {
+      final fixture = _Fixture();
+      addTearDown(fixture.dispose);
+      await fixture.seed();
+      final gate = Completer<RealClipCaptionResult>();
+      fixture.aiGate = gate;
+      await fixture.mount(tester);
+      await _tap(tester, 'uploader-platform-captions-toggle');
+      await revealVideoEnglishControl(tester, field(0));
+      expect(tester.widget<TextField>(field(0)).readOnly, isFalse);
+      await _tap(tester, 'uploader-ai-generate-button');
+      final chip = _key('ai-caption-target-$_platform');
+      if (!tester.widget<FilterChip>(chip).selected) {
+        await tester.tap(chip);
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(_key('uploader-ai-target-confirm'));
+      for (var i = 0; i < 20; i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(fixture.aiRequests, hasLength(1));
+      // Typing while AI writes would throw its result away.
+      for (var part = 0; part < _partIds.length; part++) {
+        await revealVideoEnglishControl(tester, field(part));
+        expect(tester.widget<TextField>(field(part)).readOnly, isTrue,
+            reason: 'part ${part + 1} waits for AI');
+      }
+      gate.complete(answer(openings));
+      await _settle(tester);
+      await _tap(tester, 'uploader-platform-ai-apply');
+      await revealVideoEnglishControl(tester, field(0));
+      expect(tester.widget<TextField>(field(0)).readOnly, isFalse);
+      expect(fieldText(tester, 0), 'The boss fight starts\n$aiInstagram');
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets(
         'lines AI wrote for one caption carry into separate captions',
         (tester) async {

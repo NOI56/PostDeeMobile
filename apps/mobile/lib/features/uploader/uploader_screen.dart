@@ -58,6 +58,7 @@ import 'uploader_shrinking_footer.dart';
 import 'uploader_channel_tile_motion.dart';
 import 'clip_group_draft.dart';
 import 'clip_group_caption_context.dart';
+import 'clip_group_display_order.dart';
 import 'clip_group_draft_store.dart';
 import 'clip_group_draft_edit.dart';
 import 'clip_group_draft_list.dart';
@@ -9056,7 +9057,8 @@ class _UploaderScreenState extends State<UploaderScreen>
           PostDeeBalancedWrap(child: Text(uploaderText(context, 'คลิปที่แบ่งไว้', 'Split parts'),
               style: Theme.of(context).textTheme.titleSmall)),
           const SizedBox(height: AppTheme.spaceSm),
-          for (final item in composer.group.items)
+          for (final item
+              in clipGroupDisplayOrder(composer.group, composer.group.items))
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: PostDeeBalancedWrap(child: Text(clipGroupPartLabel(context, composer.group, item))),

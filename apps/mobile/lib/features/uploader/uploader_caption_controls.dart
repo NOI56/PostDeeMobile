@@ -274,12 +274,25 @@ extension _UploaderCaptionControls on _UploaderScreenState {
         onOpenSettings: _openCaptionSettingsFromGuide,
       );
 
-  /// The channels "choose channels for AI" offers: only the post's own
-  /// (owner request 2026-12-11), or every caption channel before any is
-  /// chosen.
-  List<SocialPlatform> get _aiCaptionTargetChoices {
+  /// The caption channels "choose channels for AI" and the separate
+  /// captions' channel menu offer (owner requests 2026-12-11): the post's
+  /// own, else the connected ones before any is chosen, else every caption
+  /// channel.
+  List<SocialPlatform> get _captionChannelChoices {
     final own = captionPlatforms.where(_selectedPlatforms.contains).toList();
-    return own.isEmpty ? captionPlatforms : own;
+    if (own.isNotEmpty) return own;
+    final connected =
+        captionPlatforms.where(_connectedPlatforms.contains).toList();
+    return connected.isEmpty ? captionPlatforms : connected;
+  }
+
+  /// The channel whose separate caption is on screen: the one last picked,
+  /// or the first offered when that one is not offered.
+  SocialPlatform get _visibleCaptionPlatform {
+    final choices = _captionChannelChoices;
+    return choices.contains(_captionEditingPlatform)
+        ? _captionEditingPlatform
+        : choices.first;
   }
 
   /// The seller's last answer per channel on this device. A missing or
@@ -323,7 +336,7 @@ extension _UploaderCaptionControls on _UploaderScreenState {
       final source = _localFilePathController.text;
       final generation = _captionGeneration;
       final owner = PostDeeAuthSessionStore.instance.session.stableUserId;
-      final offered = _aiCaptionTargetChoices;
+      final offered = _captionChannelChoices;
       _updateCaptionState(() => _captionControlsOpen = true);
       Set<SocialPlatform>? confirmed;
       try {
@@ -849,8 +862,8 @@ extension _UploaderCaptionControls on _UploaderScreenState {
             key: _captionCategoryAnchorKey,
             child: CaptionPlatformCategoryDropdown(
               fieldKey: const ValueKey('uploader-caption-platform'),
-              value: _captionEditingPlatform,
-              platforms: captionPlatforms,
+              value: _visibleCaptionPlatform,
+              platforms: _captionChannelChoices,
               label: uploaderText(context, 'ช่องทาง', 'Channel'),
               onChanged: _formBusy
                   ? null
@@ -871,8 +884,10 @@ extension _UploaderCaptionControls on _UploaderScreenState {
                 platform: _platformSettings.platformCaptions[platform] ??
                     _captionController.text,
             },
-            visiblePlatforms: [_captionEditingPlatform],
-            readOnly: _formBusy,
+            visiblePlatforms: [_visibleCaptionPlatform],
+            // Typing while AI writes would throw its result away (owner
+            // request 2026-12-11), so the boxes wait with it.
+            readOnly: _formBusy || _isGeneratingCaption,
             onChanged: _editPlatformCaption,
             validationMessage: _platformCaptionError,
           ),

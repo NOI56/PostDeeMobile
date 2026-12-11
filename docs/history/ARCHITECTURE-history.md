@@ -14,6 +14,11 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Landscape picture switch beside the clip card (2026-12-11, local candidate)
+
+- Owner pick "C" after APK 12322: the two-tile `PictureFitChoice` card becomes `PictureFitSwitch`, a small vertical switch placed by `_withPictureFitSwitch` on the right of the centred clip card. Its ends draw the clip's first-frame still (`_pictureFitFrame`, never a chosen cover); tap or drag changes `_pictureFit`. The old heading and question are its semantics label, so no copy changed.
+- `PostVideoPreviewScreen.pictureAspectRatio` carries the composer's square-pixel upright shape (`_clipPictureAspectRatio`) to the full-screen preview, which used `VideoPlayerValue.aspectRatio` (the stored shape) and so played a 400:81 clip squeezed upright, whole or filled. The clip-set part preview still uses the player's shape.
+
 ## Simpler caption page for split clip sets (2026-12-11, local candidate)
 
 - Owner request: remove the part-number switch and the opening-line fields from a split set's caption step, keep the AI's per-part lines so parts do not read alike, and hide the main caption while separate captions are on.

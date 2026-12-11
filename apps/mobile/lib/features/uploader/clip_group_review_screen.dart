@@ -1063,8 +1063,17 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
         _syncDrafts();
         _result = widget.showsSendProgress;
         _justCompleted = result.remaining == 0 && result.group.isComplete;
-        _error = result.remaining > 0
+        // The member's own Cancel on the send page is not a failure: the
+        // parts not yet sent wait here to be edited (owner, 2026-12-11).
+        final cancelled = result.cancelled && result.remaining > 0;
+        _error = result.remaining > 0 && !cancelled
             ? clipGroupIncompleteText(context, result.completed, result.error)
+            : null;
+        _message = cancelled
+            ? _text(
+                'ยกเลิกการส่งแล้ว ตอนที่ยังไม่ส่งยังอยู่ในชุดคลิป แก้แล้วส่งใหม่ได้',
+                'Sending cancelled. Parts not yet sent stay in this set, so '
+                    'you can edit them and send again.')
             : null;
       });
     } catch (error) {

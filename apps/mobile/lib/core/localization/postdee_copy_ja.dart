@@ -2048,6 +2048,12 @@ const japaneseUiTranslations = <String, String>{
       'PostDeeは投稿を作成する前に停止します。下書きはこの端末に残るため、あとで送信できます。',
   'Keep sending':
       '送信を続ける',
+  'Cancel sending this set?':
+      'このセットの送信をキャンセルしますか？',
+  'Parts PostDee already received still go out. The rest stop and stay in this set, so you can edit them and send again.':
+      'PostDeeが受け取ったパートはそのまま投稿されます。残りは止まってこのセットに残るため、編集して送り直せます。',
+  'Sending cancelled. Parts not yet sent stay in this set, so you can edit them and send again.':
+      '送信をキャンセルしました。まだ送っていないパートはこのセットに残っているため、編集して送り直せます。',
   'Sending cancelled. Your draft is still on this device.':
       '送信をキャンセルしました。下書きはこの端末に残っています。',
   'Something went wrong while sending your post. Check your internet and try again.':

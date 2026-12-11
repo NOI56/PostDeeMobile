@@ -276,6 +276,9 @@ const _messages = <String, String>{
   'ยกเลิกการส่งโพสต์นี้ไหม': 'Cancel sending this post?',
   'ระบบจะหยุดก่อนสร้างโพสต์ ร่างยังอยู่ในเครื่อง ส่งใหม่ได้ภายหลัง':
       'PostDee stops before the post is created. Your draft stays on this device, so you can send it later.',
+  'ยกเลิกการส่งชุดคลิปนี้ไหม': 'Cancel sending this set?',
+  'ตอนที่ PostDee รับแล้วจะโพสต์ตามเดิม ตอนที่เหลือจะหยุด และยังอยู่ในชุดคลิปให้แก้แล้วส่งใหม่ได้':
+      'Parts PostDee already received still go out. The rest stop and stay in this set, so you can edit them and send again.',
   'ส่งโพสต์ต่อ': 'Keep sending',
   'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดรายการโพสต์อีกครั้ง':
       'You switched PostDee accounts. Please reopen the post list.',

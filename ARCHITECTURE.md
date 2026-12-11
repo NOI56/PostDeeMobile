@@ -2565,7 +2565,20 @@ when a clip split or a reopened clip set lands on it, since 2026-12-04) and
 uploads only after the tap. The preview decodes only keyframes when they are
 at most 1.2 s apart, or, since 2026-12-04, when the clip is long enough that
 keyframes at most 10 s apart still give at least 20 pictures; other clips
-decode every frame. The phone has 60 s (Standard) or 90 s (Smart) from the
+decode every frame. Since 2026-12-12 (owner decision) the AI looks at the
+first 3 minutes of a clip at most (`aiCaptionMaxSourceSeconds`,
+`caption_media_limits.dart`): the sound file and the Smart preview stop there
+(`-t 180`), the stills are spread over them, a small clip over 3 minutes is
+not sent whole, and a split set asks opening lines only for parts that start
+inside them. The clip's own AAC sound is copied as it is when it stays small
+(8 MiB for the sound file, 4 MiB inside the preview; `caption_audio_copy.dart`),
+since FFmpeg's AAC encoder took 6-14 s per minute on slow phones; other sound
+is encoded as before. The keyframe probe prints a CSV listing (FFmpegKit hands
+each printed piece of output to Dart, so the JSON listing took 2-5 s) and may
+take 8 s; it never writes its listing with `-o`, which FFmpegKit's FFprobe
+kept for later reads. Clips above 1080p take their stills one at a time on two
+decoder threads, after four 4K decodes at once ran a 2 GB phone out of
+memory. The phone has 60 s (Standard) or 90 s (Smart) from the
 tap to prepare and upload, and the same limit starts again when the request
 is sent, so slow preparation is no longer taken out of the AI's time; either
 limit ends with an uncharged "try again" (one limit of 30 s / 60 s from the

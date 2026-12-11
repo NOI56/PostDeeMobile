@@ -14,6 +14,15 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Faster AI caption media and the 3-minute look (2026-12-12, local candidate)
+
+- Test Lab (`postdee-bench-20261212-020033`, Galaxy A10, realme C11, Galaxy A06, Galaxy A25) timed each part of the caption preparation. FFmpeg's AAC encoder took most of it (14 s for 60 s of sound on the realme C11, 6 s on the Galaxy A10), in both the Standard sound file and the Smart preview; the keyframe probe took 2-5 s and timed out at 5 s on two phones, which then decoded every frame; Media3 made the Smart preview slower on 3 of 4 phones and up to 10x larger, so it was dropped; and four 4K still decodes at once ran the 2 GB Galaxy A10 out of memory.
+- `caption_audio_copy.dart`: one FFprobe media read decides whether the clip's own AAC track (mono or stereo, known size) is copied: up to 8 MiB for the Standard sound file, 4 MiB inside the Smart preview. A copy that fails or holds no sound is encoded as before.
+- Keyframe probe: CSV listing (`-of csv=p=0`, `parseCaptionKeyframeListing`) without printing it to the device log, 8 s limit (was 5 s). A first version wrote the listing with FFprobe's `-o`; Test Lab (`postdee-bench-20261212-025404`) then showed clip split and post-file FFprobe checks failing on all four phones, because FFmpegKit's FFprobe kept the output file for later reads. The sound check now runs after the keyframe probe, not beside it.
+- `clip_frame_extractor.dart`: clips above 1080p take their stills one at a time with `-threads 2`.
+- Owner decision: AI captions look at the first 3 minutes at most (`caption_media_limits.dart`, `-t 180` on the sound file and preview, stills spread over them, no whole-clip upload of a longer clip, split-set opening lines only for parts starting inside them).
+- Test Lab after the fixes (`postdee-bench-20261212-033702`): all 19 steps passed on all four phones, no FFprobe check failure. Standard sound 0.5-2.6 s (encoded: 1.9-12.9 s); Smart preview 5.6-17.6 s (43.6 s on the realme C11 and 36.6 s on the Galaxy A10 before); 4K preview and stills together 11-36 s with no crash.
+
 ## Media3 crash guard (2026-12-12, local candidate)
 
 - An OPPO A38 crashed in its video encoder during a Media3 split part on Test Lab (2026-12-11), and the `nativeMediaRenderEnabled` kill switch only changes with a release. New `Media3CrashGuard` (`apps/mobile/lib/features/uploader/media3_crash_guard.dart`): `startNativeMediaRender` and `startNativeClipCut` write a running file under the app support folder's `media3-guard/` until the native side answers; `readNativeMediaRenderCapabilities` and both starts ask `allowsMedia3()` first.

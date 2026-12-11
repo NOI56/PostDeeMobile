@@ -541,6 +541,13 @@ extension _UploaderEarlyRender on _UploaderScreenState {
         (key.sourcePath != work.inputs.sourcePath &&
             kept.references(work.inputs.sourcePath))) {
       unawaited(kept.discard().catchError((Object _) {}));
+      // The send renders next: let the smaller encode stop first, within
+      // reason, as for discarded work.
+      if (shrinking != null && work.shrunk == null) {
+        await shrinking
+            .then<void>((_) {}, onError: (Object _) {})
+            .timeout(_earlyRenderStopWait, onTimeout: () {});
+      }
       return null;
     }
     return kept.rekeyed(key);

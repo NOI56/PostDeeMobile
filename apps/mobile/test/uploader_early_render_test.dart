@@ -1167,4 +1167,37 @@ void main() {
     expect(harness.videoUploads, isEmpty);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+      'when Post cannot use the files made ahead, it waits for the smaller '
+      'encode to stop before rendering again', (tester) async {
+    final harness = await _harness(tester)
+      ..sourceBitRate = 20000000
+      ..tikTokPassesThrough = true
+      ..renderGate = Completer<void>();
+    await harness.seed(platforms: {'TIKTOK'}, clipNotInDraftFolder: true);
+    await harness.mount(tester);
+    await goToUploaderStep(tester, 1);
+    await tester.pumpAndSettle();
+    // TikTok's file is the picked clip itself; its smaller encode is held.
+    expect(harness.requests, hasLength(2));
+
+    await goToUploaderStep(tester, 3);
+    await tester.pumpAndSettle();
+    harness.posted = true;
+    await tester.tap(_key('publish-review-confirm'));
+    await _settleWork(tester);
+    expect(harness.requests, hasLength(2),
+        reason: 'The send prepares nothing while the encode still runs');
+
+    harness.renderGate!.complete();
+    await tester.pumpAndSettle();
+
+    expect(harness.requests, hasLength(3));
+    final draftClip = harness.store.savedRequests.last.videoFile.path;
+    expect(harness.requests.last.inputFile.path, draftClip);
+    expect(harness.posts.single.platforms, ['TIKTOK']);
+    expect(harness.madeLeft, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
 }

@@ -88,9 +88,9 @@ extension _UploaderEarlyShrink on _UploaderScreenState {
             mainFileName: video.fileName,
             mainContentType: video.contentType,
           )
-            ..mainSizeBytes = video.sizeBytes
-            ..mainWidth = video.width
-            ..mainHeight = video.height
+            ..mainSizeBytes = shrunk.media.sizeBytes
+            ..mainWidth = shrunk.media.width
+            ..mainHeight = shrunk.media.height
             ..tikTok = whole.tikTok == null ? null : video
             ..mainMedia = shrunk.media
             ..mainReencoded = true
@@ -127,14 +127,14 @@ extension _UploaderEarlyShrink on _UploaderScreenState {
           replacedPaths.add(part.file.path);
           files.add(_TrimPreparedFile(part.need,
               file: video.file, fileName: video.fileName)
-            ..width = video.width
-            ..height = video.height
+            ..width = shrunk.media.width
+            ..height = shrunk.media.height
             ..preparationPolicy =
                 tikTokRules ? video.videoPreparationPolicy : null
             ..durationSeconds = tikTokRules
                 ? video.durationSeconds
                 : shrunk.media.durationSeconds
-            ..sizeBytes = video.sizeBytes
+            ..sizeBytes = shrunk.media.sizeBytes
             ..contentType = video.contentType
             ..reencoded = true
             ..metadata = shrunk.media
@@ -236,15 +236,21 @@ extension _UploaderEarlyShrink on _UploaderScreenState {
         ? null
         : video.measuredMedia ?? await read(video.file);
     final duration = measured?.durationSeconds;
+    final bytes = measured?.sizeBytes;
+    // Measured, clearly smaller, as long as the file it replaces (within a
+    // second), under TikTok's preparation when TikTok's rules apply, and
+    // accepted by every destination that takes it.
     if (measured != null &&
         duration != null &&
+        bytes != null &&
+        bytes > 0 &&
+        (measured.width ?? 0) > 0 &&
+        (measured.height ?? 0) > 0 &&
         !stopped() &&
         (!tikTokRules ||
             video.videoPreparationPolicy == tikTokVideoPreparationPolicy) &&
-        video.sizeBytes * 100 <=
-            beforeBytes * publishShrinkMaximumSizePercent &&
-        (duration - beforeDuration).abs() <=
-            (beforeDuration > 100 / 3 ? beforeDuration * .03 : 1.0) &&
+        bytes * 100 <= beforeBytes * publishShrinkMaximumSizePercent &&
+        (duration - beforeDuration).abs() <= 1.0 &&
         platforms.every((platform) => _publishFileServes(platform, measured))) {
       return (video: video, media: measured);
     }

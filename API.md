@@ -5353,19 +5353,27 @@ AI caption trace {"tier":"smart","mode":"AUDIO_WITH_FRAMES","channels":1,"status
   `input` (everything sent, media and cached tokens included), `output`,
   `thinking` (billed at the output price), `cached`, `inputByModality`
   (`text`, `image`, `video`, `audio`, `document`, only those present) and
-  `cachedByModality` when something was cached. It is absent after an HTTP
-  error, a timeout or a cut-off call.
+  `cachedByModality` when something was cached. Since 2026-12-12 it also has
+  `toolUse` and `toolUseByModality` when Gemini reported tokens for content it
+  fetched itself (`toolUsePromptTokenCount`, billed as input; a clip sent as a
+  link may be counted there), and `unlisted` when `totalTokenCount` is larger
+  than input, tool use, output and thinking together (not priced; normally
+  absent). It is absent after an HTTP error, a timeout or a cut-off call.
 - **`tokenUsage` (2026-12-12):** one cost summary per caption, present when at
   least one Gemini call was made: `meteredRequests` (calls that reported
   counts), `unmeteredRequests` (calls that were sent but reported none, for
   example the losing model's call cut off when the other model won, or a
   stage timeout; Google may still bill them, so the cost is then a floor; an
   HTTP error is not counted), the totals `inputTokens`, `inputByModality`,
-  `cachedTokens`, `outputTokens` and `thinkingTokens`, `audioSeconds` (the
-  evidence stage's audio tokens at 32 per second, absent without audio),
+  `toolUseTokens` and `toolUseByModality` (fetched content, only when
+  present, priced as input with audio at the audio price), `unlistedTokens`
+  (only when present, not priced), `cachedTokens`, `outputTokens` and
+  `thinkingTokens`, `audioSeconds` (the evidence stage's audio tokens, fetched
+  audio included, at 32 per second, absent without audio),
   `clipSeconds` (end of the last part, only on a request with `parts`),
   `estimatedUsd` (rounded to 0.000001), `byModel` (per model: metered and
-  unmetered calls, input, output and thinking tokens, `estimatedUsd` when the
+  unmetered calls, input, output and thinking tokens, `toolUseTokens` when
+  present, `estimatedUsd` when the
   model has a price) and `unpricedModels` when a model without a price used
   tokens. The prices are Google's paid-tier Standard prices for
   `gemini-2.5-flash-lite`, `gemini-3.1-flash-lite` and

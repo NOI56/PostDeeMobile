@@ -63,6 +63,36 @@ describe('readGeminiTokenUsage', () => {
     })).toEqual({ input: 1500, output: 0, thinking: 0, cached: 0, inputByModality: { video: 1500 } });
   });
 
+  // Staging 2026-12-12: a clip sent to 2.5 as a link showed no clip tokens in
+  // `promptTokenCount`; content a model fetches itself may be counted under
+  // `toolUsePromptTokenCount`, which was read nowhere.
+  it('reads tokens of content the model fetched itself, split by modality', () => {
+    expect(readGeminiTokenUsage({
+      usageMetadata: {
+        promptTokenCount: 3101,
+        candidatesTokenCount: 123,
+        toolUsePromptTokenCount: 5460,
+        totalTokenCount: 8684,
+        promptTokensDetails: [{ modality: 'TEXT', tokenCount: 521 }, { modality: 'IMAGE', tokenCount: 2580 }],
+        toolUsePromptTokensDetails: [{ modality: 'VIDEO', tokenCount: 3540 }, { modality: 'AUDIO', tokenCount: 1920 }]
+      }
+    })).toEqual({
+      input: 3101, output: 123, thinking: 0, cached: 0,
+      inputByModality: { text: 521, image: 2580 },
+      toolUse: 5460, toolUseByModality: { video: 3540, audio: 1920 }
+    });
+  });
+
+  it('reports total tokens that no other count explains', () => {
+    expect(readGeminiTokenUsage({
+      usageMetadata: { promptTokenCount: 3101, candidatesTokenCount: 123, thoughtsTokenCount: 10, totalTokenCount: 8694 }
+    })).toEqual({ input: 3101, output: 123, thinking: 10, cached: 0, inputByModality: {}, unlisted: 5460 });
+    // A total that matches, or is below, the listed counts adds nothing.
+    expect(readGeminiTokenUsage({
+      usageMetadata: { promptTokenCount: 3101, candidatesTokenCount: 123, totalTokenCount: 3000 }
+    })).toEqual({ input: 3101, output: 123, thinking: 0, cached: 0, inputByModality: {} });
+  });
+
   it('returns undefined when the response carries no usage', () => {
     expect(readGeminiTokenUsage({ candidates: [] })).toBeUndefined();
     expect(readGeminiTokenUsage({ usageMetadata: 'none' })).toBeUndefined();
@@ -109,6 +139,14 @@ describe('estimateCaptionRequestUsd', () => {
     expect(estimateCaptionRequestUsd('gemini-2.5-flash-lite', {
       input: 1_000_000, output: 0, thinking: 0, cached: 0, inputByModality: {}
     })).toBeCloseTo(0.1, 9);
+  });
+
+  it('prices tokens of fetched content as input, audio at the audio rate', () => {
+    // 2.5 Flash-Lite: 1,000 text + 1,500 fetched video at 0.10, 500 fetched audio at 0.30.
+    expect(estimateCaptionRequestUsd('gemini-2.5-flash-lite', {
+      input: 1000, output: 0, thinking: 0, cached: 0, inputByModality: { text: 1000 },
+      toolUse: 2000, toolUseByModality: { video: 1500, audio: 500 }
+    })).toBeCloseTo(0.0004, 9);
   });
 
   it('returns undefined for a model without a price', () => {
@@ -177,6 +215,29 @@ describe('summarizeCaptionTokenUsage', () => {
       byModel: [{ model: 'gemini-2.5-flash-lite', meteredRequests: 1, unmeteredRequests: 0,
         inputTokens: 420, outputTokens: 40, thinkingTokens: 0, estimatedUsd: 0.000058 }]
     });
+  });
+
+  it('totals fetched-content and unexplained tokens apart from the prompt', () => {
+    const summary = summarizeCaptionTokenUsage([
+      { model: 'gemini-2.5-flash-lite', stage: 'evidence', result: 'ok',
+        tokens: { input: 3101, output: 123, thinking: 0, cached: 0, inputByModality: { text: 521, image: 2580 },
+          toolUse: 5460, toolUseByModality: { video: 3540, audio: 1920 } } },
+      { model: 'gemini-2.5-flash-lite', stage: 'write', result: 'ok',
+        tokens: { input: 1846, output: 503, thinking: 0, cached: 0, inputByModality: { text: 1846 }, unlisted: 7 } }
+    ]);
+
+    expect(summary).toMatchObject({
+      inputTokens: 4947,
+      inputByModality: { text: 2367, image: 2580 },
+      toolUseTokens: 5460,
+      toolUseByModality: { video: 3540, audio: 1920 },
+      unlistedTokens: 7,
+      // 1,920 fetched audio tokens of the evidence stage = 60 s.
+      audioSeconds: 60,
+      byModel: [{ model: 'gemini-2.5-flash-lite', meteredRequests: 2, inputTokens: 4947, toolUseTokens: 5460 }]
+    });
+    // Prompt 4,947 + fetched video 3,540 at 0.10, fetched audio 1,920 at 0.30, output 626 at 0.40 = 0.0016751, rounded to 6 places.
+    expect(summary?.estimatedUsd).toBeCloseTo(0.001675, 6);
   });
 
   it('counts a failed HTTP request as neither metered nor possibly billed', () => {

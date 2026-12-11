@@ -20,6 +20,18 @@ export type CaptionRequestTokens = {
   inputByModality: Partial<Record<CaptionTokenModality, number>>;
   /** `cacheTokensDetails` by modality, only when something was cached. */
   cachedByModality?: Partial<Record<CaptionTokenModality, number>>;
+  /**
+   * `toolUsePromptTokenCount`, only when above 0: content the model fetched
+   * itself, which may include a clip sent as a link. Billed as input.
+   */
+  toolUse?: number;
+  /** `toolUsePromptTokensDetails` by modality, only with `toolUse`. */
+  toolUseByModality?: Partial<Record<CaptionTokenModality, number>>;
+  /**
+   * `totalTokenCount` beyond input, tool use, output and thinking, only when
+   * above 0. Normally absent; tokens counted here are not priced.
+   */
+  unlisted?: number;
 };
 
 const modalities: Record<string, CaptionTokenModality> = {
@@ -54,13 +66,21 @@ export const readGeminiTokenUsage = (payload: unknown): CaptionRequestTokens | u
   const inputByModality = readModalityCounts(fields.promptTokensDetails);
   const cachedByModality = readModalityCounts(fields.cacheTokensDetails);
   const cached = readCount(fields.cachedContentTokenCount) ?? sumCounts(cachedByModality);
+  const toolUseByModality = readModalityCounts(fields.toolUsePromptTokensDetails);
+  const toolUse = readCount(fields.toolUsePromptTokenCount) ?? sumCounts(toolUseByModality);
+  const input = readCount(fields.promptTokenCount) ?? sumCounts(inputByModality);
+  const output = readCount(fields.candidatesTokenCount) ?? 0;
+  const thinking = readCount(fields.thoughtsTokenCount) ?? 0;
+  const unlisted = (readCount(fields.totalTokenCount) ?? 0) - input - toolUse - output - thinking;
   return {
-    input: readCount(fields.promptTokenCount) ?? sumCounts(inputByModality),
-    output: readCount(fields.candidatesTokenCount) ?? 0,
-    thinking: readCount(fields.thoughtsTokenCount) ?? 0,
+    input,
+    output,
+    thinking,
     cached,
     inputByModality,
-    ...(cached > 0 && Object.keys(cachedByModality).length > 0 ? { cachedByModality } : {})
+    ...(cached > 0 && Object.keys(cachedByModality).length > 0 ? { cachedByModality } : {}),
+    ...(toolUse > 0 ? { toolUse, ...(Object.keys(toolUseByModality).length > 0 ? { toolUseByModality } : {}) } : {}),
+    ...(unlisted > 0 ? { unlisted } : {})
   };
 };
 
@@ -108,9 +128,11 @@ export const estimateCaptionRequestUsd = (model: string, tokens: CaptionRequestT
   const audio = Math.min(tokens.inputByModality.audio ?? 0, tokens.input);
   const freshAudio = Math.max(0, audio - cachedAudio);
   const freshOther = Math.max(0, tokens.input - audio - cachedOther);
+  const toolUse = tokens.toolUse ?? 0;
+  const toolUseAudio = Math.min(tokens.toolUseByModality?.audio ?? 0, toolUse);
   return (
-    freshOther * price.input +
-    freshAudio * price.audioInput +
+    (freshOther + toolUse - toolUseAudio) * price.input +
+    (freshAudio + toolUseAudio) * price.audioInput +
     cachedOther * price.cachedInput +
     cachedAudio * price.cachedAudioInput +
     (tokens.output + tokens.thinking) * price.output
@@ -129,6 +151,8 @@ export type CaptionModelTokenUsage = {
   meteredRequests: number;
   unmeteredRequests: number;
   inputTokens: number;
+  /** Fetched-content tokens (`toolUse`), only when above 0. */
+  toolUseTokens?: number;
   outputTokens: number;
   thinkingTokens: number;
   /** Absent for a model without a price. */
@@ -147,6 +171,11 @@ export type CaptionTokenUsageSummary = {
   unmeteredRequests: number;
   inputTokens: number;
   inputByModality: Partial<Record<CaptionTokenModality, number>>;
+  /** Tokens of content the models fetched themselves; only when above 0. */
+  toolUseTokens?: number;
+  toolUseByModality?: Partial<Record<CaptionTokenModality, number>>;
+  /** Total tokens no other count explains (not priced); only when above 0. */
+  unlistedTokens?: number;
   cachedTokens: number;
   outputTokens: number;
   thinkingTokens: number;
@@ -173,9 +202,10 @@ export const summarizeCaptionTokenUsage = (
   options: { clipSeconds?: number } = {}
 ): CaptionTokenUsageSummary | undefined => {
   if (requests.length === 0) return undefined;
-  const byModel = new Map<string, CaptionModelTokenUsage & { usd: number }>();
+  const byModel = new Map<string, CaptionModelTokenUsage & { usd: number; toolUse: number }>();
   const inputByModality: Partial<Record<CaptionTokenModality, number>> = {};
-  const totals = { metered: 0, unmetered: 0, input: 0, cached: 0, output: 0, thinking: 0, usd: 0 };
+  const toolUseByModality: Partial<Record<CaptionTokenModality, number>> = {};
+  const totals = { metered: 0, unmetered: 0, input: 0, toolUse: 0, unlisted: 0, cached: 0, output: 0, thinking: 0, usd: 0 };
   let evidenceAudioTokens = 0;
 
   for (const request of requests) {
@@ -183,7 +213,7 @@ export const summarizeCaptionTokenUsage = (
     if (!model) {
       model = {
         model: request.model, meteredRequests: 0, unmeteredRequests: 0,
-        inputTokens: 0, outputTokens: 0, thinkingTokens: 0, usd: 0
+        inputTokens: 0, outputTokens: 0, thinkingTokens: 0, usd: 0, toolUse: 0
       };
       byModel.set(request.model, model);
     }
@@ -199,16 +229,23 @@ export const summarizeCaptionTokenUsage = (
     model.inputTokens += tokens.input;
     model.outputTokens += tokens.output;
     model.thinkingTokens += tokens.thinking;
+    model.toolUse += tokens.toolUse ?? 0;
     totals.metered += 1;
     totals.input += tokens.input;
+    totals.toolUse += tokens.toolUse ?? 0;
+    totals.unlisted += tokens.unlisted ?? 0;
     totals.cached += tokens.cached;
     totals.output += tokens.output;
     totals.thinking += tokens.thinking;
     for (const [modality, count] of Object.entries(tokens.inputByModality) as [CaptionTokenModality, number][]) {
       inputByModality[modality] = (inputByModality[modality] ?? 0) + count;
     }
+    for (const [modality, count] of Object.entries(tokens.toolUseByModality ?? {}) as [CaptionTokenModality, number][]) {
+      toolUseByModality[modality] = (toolUseByModality[modality] ?? 0) + count;
+    }
     if (request.stage === 'evidence') {
-      evidenceAudioTokens = Math.max(evidenceAudioTokens, tokens.inputByModality.audio ?? 0);
+      evidenceAudioTokens = Math.max(evidenceAudioTokens,
+        (tokens.inputByModality.audio ?? 0) + (tokens.toolUseByModality?.audio ?? 0));
     }
     const usd = estimateCaptionRequestUsd(request.model, tokens) ?? 0;
     model.usd += usd;
@@ -225,14 +262,18 @@ export const summarizeCaptionTokenUsage = (
     unmeteredRequests: totals.unmetered,
     inputTokens: totals.input,
     inputByModality,
+    ...(totals.toolUse > 0 ? { toolUseTokens: totals.toolUse } : {}),
+    ...(Object.keys(toolUseByModality).length > 0 ? { toolUseByModality } : {}),
+    ...(totals.unlisted > 0 ? { unlistedTokens: totals.unlisted } : {}),
     cachedTokens: totals.cached,
     outputTokens: totals.output,
     thinkingTokens: totals.thinking,
     ...(evidenceAudioTokens > 0 ? { audioSeconds: Math.round(evidenceAudioTokens / audioTokensPerSecond) } : {}),
     ...(options.clipSeconds === undefined ? {} : { clipSeconds: options.clipSeconds }),
     estimatedUsd: roundUsd(totals.usd),
-    byModel: models.map(({ usd, ...model }) => ({
+    byModel: models.map(({ usd, toolUse, ...model }) => ({
       ...model,
+      ...(toolUse > 0 ? { toolUseTokens: toolUse } : {}),
       ...(isPriced(model.model) ? { estimatedUsd: roundUsd(usd) } : {})
     })),
     ...(unpricedModels.length > 0 ? { unpricedModels } : {})

@@ -15,6 +15,14 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Fetched-content tokens in the caption trace (2026-12-12, local candidate)
+
+Staging url mode (`AI_CAPTION_MEDIA_INPUT=url`) showed `gemini-2.5-flash-lite` counting no clip tokens at all for a whole clip sent as a link (only text and the 10 still frames), while `gemini-3.1-flash-lite` counted 5,460 video tokens for the same link. Yet 2.5's evidence call took 8–10 s on a 60-second clip and passed the 31 s stage limit on a 4-minute clip, which suggests it does work on the clip. Gemini can report tokens of content it fetched itself under `toolUsePromptTokenCount`, which the trace did not read.
+
+- `requests[].tokens` adds `toolUse` and `toolUseByModality` (from `toolUsePromptTokenCount` / `toolUsePromptTokensDetails`) and `unlisted` (`totalTokenCount` beyond input, tool use, output and thinking), each only when present.
+- `tokenUsage` adds `toolUseTokens`, `toolUseByModality` and `unlistedTokens`, and `byModel[].toolUseTokens`, each only when present. Tool-use tokens are priced as input (audio at the audio price) and their audio counts toward `audioSeconds`; unlisted tokens are not priced.
+- Log only: no request or response field, price, environment variable or database change. Nothing a seller sees changes.
+
 ## Token counts and cost in the caption trace (2026-12-12, local candidate)
 
 The owner could only estimate what one AI caption costs (Standard about 0.15-0.4 THB, Smart about 0.7-2.3 THB for clips up to 3 minutes) because thinking tokens and backup runs were unknown: the token counts every Gemini response carries were read nowhere.

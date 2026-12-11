@@ -335,7 +335,11 @@ void main() {
           findsNothing);
     }
     await closeCaptionSheet(tester);
-    for (final entry in _captions.entries) {
+    // The channel menu holds the post's channels; the others' captions stay
+    // in the draft (checked after saving below).
+    for (final entry in _captions.entries.where((entry) =>
+        entry.key == SocialPlatform.tiktok ||
+        entry.key == SocialPlatform.facebookReels)) {
       final field =
           find.byKey(ValueKey('uploader-caption-${entry.key.apiValue}'));
       await revealCaptionControl(tester, field);

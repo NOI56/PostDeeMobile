@@ -1578,6 +1578,57 @@ void main() {
     });
   }
 
+  // Owner report 2026-12-11: typing the first letter removed the red notice
+  // and the part's caption box lost its keyboard.
+  testWidgets('typing an empty part caption keeps the keyboard',
+      (tester) async {
+    final fixture = _Fixture(locale: const Locale('en'))..connected = true;
+    addTearDown(fixture.dispose);
+    await prepare(tester, fixture, all: false);
+    final group = (await fixture.store.listClipGroups()).single;
+    await revealVideoEnglishControl(
+        tester, _key('uploader-platform-captions-toggle'));
+    await _tap(tester, 'uploader-platform-captions-toggle');
+    for (final platform in [
+      SocialPlatform.tiktok,
+      SocialPlatform.youtubeShorts,
+      SocialPlatform.instagramReels,
+      SocialPlatform.facebookReels
+    ]) {
+      final count = group.items
+          .where((item) => item.platformApiValues.contains(platform.apiValue))
+          .length;
+      for (var part = 0; part < count; part++) {
+        if (platform == SocialPlatform.facebookReels && part == 1) continue;
+        await tester.enterText(
+            await captionField(tester, fixture, platform, part),
+            '${platform.label} caption ${part + 1}');
+      }
+    }
+    await _tap(tester, 'uploader-wizard-next');
+    final notice = find.text('Add a Facebook Reels caption before posting');
+    expect(notice, findsOneWidget);
+
+    final field =
+        await captionField(tester, fixture, SocialPlatform.facebookReels, 1);
+    await tester.showKeyboard(field);
+    await tester.pump();
+    EditableText editable() => tester.widget<EditableText>(
+        find.descendant(of: field, matching: find.byType(EditableText)));
+    expect(editable().focusNode.hasFocus, isTrue);
+
+    tester.testTextInput.enterText('F');
+    await tester.pumpAndSettle();
+    expect(notice, findsNothing);
+    expect(editable().focusNode.hasFocus, isTrue,
+        reason: 'the box keeps its keyboard when the notice above it goes');
+    tester.testTextInput.enterText('Fb');
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(field).controller!.text, 'Fb');
+    expect(fixture.apiWrites, 0);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('English inline prompt uses translated actions', (tester) async {
     final fixture = _Fixture(locale: const Locale('en'));
     addTearDown(fixture.dispose);

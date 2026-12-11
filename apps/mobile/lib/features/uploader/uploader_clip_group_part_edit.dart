@@ -17,7 +17,8 @@ extension _UploaderClipGroupPartEdit on _UploaderScreenState {
           PostDeeBalancedWrap(child: Text(uploaderText(context, 'คลิปที่แบ่งไว้', 'Split parts'),
               style: Theme.of(context).textTheme.titleSmall)),
           const SizedBox(height: AppTheme.spaceSm),
-          for (final item in composer.group.items)
+          for (final item
+              in clipGroupDisplayOrder(composer.group, composer.group.items))
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: PostDeeBalancedWrap(child: Text(clipGroupPartLabel(context, composer.group, item))),

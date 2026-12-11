@@ -58,6 +58,7 @@ import 'uploader_shrinking_footer.dart';
 import 'uploader_channel_tile_motion.dart';
 import 'clip_group_draft.dart';
 import 'clip_group_caption_context.dart';
+import 'clip_group_display_order.dart';
 import 'clip_group_draft_store.dart';
 import 'clip_group_draft_edit.dart';
 import 'clip_group_draft_list.dart';

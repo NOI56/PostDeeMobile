@@ -19,6 +19,7 @@ import 'package:postdee_mobile/features/uploader/clip_edit_style.dart';
 import 'package:postdee_mobile/features/uploader/clip_editor_screen.dart';
 import 'package:postdee_mobile/features/uploader/device_storage_full.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
+import 'package:video_player/video_player.dart';
 // Reuses video_player's existing platform fake; no native player is started.
 // ignore: depend_on_referenced_packages
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
@@ -458,6 +459,28 @@ void main() {
       expect(harness.key('clip-editor-frame-edge'), findsOneWidget);
       final preview = rectOf(tester, 'clip-editor-preview');
       expect(preview, canvas);
+    });
+
+    testWidgets('a clip stored squeezed shows in its real shape',
+        (tester) async {
+      // Owner, 2026-12-12: a landscape game clip stored 1080 x 2400 in
+      // non-square pixels showed narrow here. The player reports the stored
+      // size; the clip's own size is its real (square-pixel) shape.
+      final harness = _Harness(tester);
+      harness.platform.size = const Size(1080, 2400);
+      await harness.open(
+          video: const PickedVideoFile(
+        name: 'game.mp4',
+        path: 'game-source.mp4',
+        sizeBytes: 4096,
+        width: 5333,
+        height: 2400,
+        durationSeconds: 60,
+      ));
+      final player = tester.getRect(find.byType(VideoPlayer));
+      expect(player.width / player.height, closeTo(5333 / 2400, 0.01));
+      final canvas = rectOf(tester, 'clip-editor-canvas');
+      expect(canvas.width / canvas.height, closeTo(5333 / 2400, 0.01));
     });
 
     testWidgets('the stage stays black and outlined in the dark theme',

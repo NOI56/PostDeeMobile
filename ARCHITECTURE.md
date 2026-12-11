@@ -1618,6 +1618,21 @@ encode) and the clip editor export. A `media3_render` analytics event records
 kind, outcome and time buckets; test builds keep `media3-render-debug.log`
 and the last rejected outputs.
 
+A failed Media3 job falls back to FFmpeg, but a crash inside a phone's video
+codec ends the whole app, and `nativeMediaRenderEnabled` only changes with a
+release. `Media3CrashGuard` (`media3_crash_guard.dart`, 2026-12-12) therefore
+writes a small running file in the app support folder (`media3-guard/`) for
+every native render (`startNativeMediaRender`) and clip cut
+(`startNativeClipCut`) until the native side answers. A running file left by
+an earlier run of the same app build counts one strike for that build, since
+one may be Android ending the app in the background or the seller closing it;
+at the second strike (`media3CrashGuardStrikes`) that build stops using Media3
+on the phone: the capabilities read as null and native starts answer
+`unavailable`, so every render and split goes to FFmpeg. A new build starts
+again from no strikes, and running files from another build (an update ends
+the app) are dropped. Every step fails open. A `media3_crash_guard` analytics
+event counts the unfinished jobs once, when a build is blocked.
+
 Step headers identify the current step out of four. The primary Next button
 names the destination; progress buttons remain optional navigation shortcuts.
 An earlier step's check mark follows that step's own Next check: channels pass

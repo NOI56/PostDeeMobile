@@ -12,6 +12,7 @@ import 'postdee_copy_cloud_clip.dart';
 import 'postdee_copy_es_account.dart';
 import 'postdee_copy_es_create.dart';
 import 'postdee_copy_extra_set_lowering.dart';
+import 'postdee_copy_split_part_edit.dart';
 import 'postdee_copy_free_welcome.dart';
 import 'postdee_copy_payment_pending.dart';
 import 'postdee_copy_plan_cards.dart';
@@ -28,6 +29,7 @@ const spanishUiTranslations = <String, String>{
   ...freeWelcomeSpanishUiTranslations,
   ...businessCreditsSpanishUiTranslations,
   ...extraSetLoweringSpanishUiTranslations,
+  ...splitPartEditSpanishUiTranslations,
   ...paymentPendingSpanishUiTranslations,
   ...youTubeChannelSpanishUiTranslations,
   ...connectOtherAccountSpanishUiTranslations,

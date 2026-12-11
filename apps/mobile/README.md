@@ -1,5 +1,31 @@
 # PostDee Mobile
 
+## Scissors on each split part (2026-12-11)
+
+Branch `claude/split-row-scissors`. The owner asked for scissors on each
+part in "คลิปที่แบ่งไว้" on a split set's clip step, like the scissors on the
+full-screen preview, so a seller can still edit a part (or add clips to it)
+after the split, and the new file is made as soon as they finish.
+
+- Each part's row has scissors (phones only, where the clip editor exists).
+  They open the same clip editor on that part's own file. The editor shows
+  the fit line for the part's channels ("พอดีกับ YouTube Shorts (ไม่เกิน
+  2:59.5)") and refuses Next while the edit is too long or too short, so an
+  added clip cannot push a YouTube Shorts part past its limit.
+- Any change, a plain trim included, is exported when the seller taps Next,
+  and the new file replaces only that part's video. The caption, channels,
+  account set, the other parts and the original clip stay. A cover chosen
+  for that part, and TikTok's checks of the old file, are dropped; the toast
+  says to choose the cover again when there was one.
+- A part that may have been sent has no scissors. Closing the editor changes
+  nothing. While the new file is saved the row shows a spinner.
+- The review step still shows the part's original time range from the
+  split, not the edited length.
+- **Tests.** `test/clip_editor_screen_test.dart` ("a part of a split clip
+  set"), `test/clip_group_draft_edit_test.dart` (the part video save) and
+  `test/uploader_clip_split_test.dart` ("scissors on each split part").
+- **Not checked on a phone yet.**
+
 ## Simpler caption page for split clip sets (2026-12-11)
 
 Branch `claude/split-caption-cleanup`. The owner looked at a split set's

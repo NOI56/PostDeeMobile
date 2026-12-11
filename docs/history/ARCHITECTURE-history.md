@@ -14,6 +14,11 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Scissors on each split part (2026-12-11, local candidate)
+
+- Owner request: scissors on each part in "คลิปที่แบ่งไว้" open the clip editor on that part and save its new file in place.
+- `ClipEditorRequest.lengthLimit` (`ClipEditorLengthLimit`) gives the editor a fit line and a Next check without a section, so every change is exported. `_UploaderClipGroupPartEdit` (`uploader_clip_group_part_edit.dart`, which now also builds the "คลิปที่แบ่งไว้" card moved out of `uploader_screen.dart`) saves it with `clipGroupMemberVideoSaveRequest`, after checking that the part's clip did not change and the part was not sent, then reloads the set. `_ClipCaptionComposer.savingPartId` shows a spinner on the row meanwhile.
+
 ## Simpler caption page for split clip sets (2026-12-11, local candidate)
 
 - Owner request: remove the part-number switch and the opening-line fields from a split set's caption step, keep the AI's per-part lines so parts do not read alike, and hide the main caption while separate captions are on.

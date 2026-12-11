@@ -46,6 +46,28 @@ Future<Media3RenderOutcome> _written(MediaRenderRequest request,
   return Media3RenderOutcome(file: File(request.outputPath));
 }
 
+/// Progress reports a test has seen, which a fake render waits on instead
+/// of on time.
+class _ShownProgress {
+  final _waits = <({double atLeast, Completer<void> seen})>[];
+
+  /// Records a shown [fraction] and wakes every wait it reaches.
+  void add(double fraction) {
+    _waits.removeWhere((wait) {
+      if (fraction < wait.atLeast) return false;
+      wait.seen.complete();
+      return true;
+    });
+  }
+
+  /// Completes at the first report of at least [fraction] from now on.
+  Future<void> reaching(double fraction) {
+    final seen = Completer<void>();
+    _waits.add((atLeast: fraction, seen: seen));
+    return seen.future;
+  }
+}
+
 List<String> _names(Directory directory) => directory.existsSync()
     ? (directory.listSync().map((entry) => entry.uri.pathSegments.last).toList()
       ..sort())
@@ -385,6 +407,7 @@ void main() {
       bool isAndroid = true,
       bool isIOS = false,
       Duration timeout = const Duration(seconds: 1),
+      void Function(String path)? onProbe,
     }) =>
         FfmpegTikTokVideoPreparer(
           isAndroid: isAndroid,
@@ -392,6 +415,7 @@ void main() {
           createTemporaryDirectory: (_) async => temporary..createSync(),
           probe: (path) async {
             probes.add(path);
+            onProbe?.call(path);
             final TikTokVideoMetadata? measured;
             if (path == input.path) {
               measured = sourceVideo;
@@ -418,12 +442,17 @@ void main() {
           media3Render: media3?.call,
         );
 
-    /// A render that writes [times] (seconds) to its progress file, one every
-    /// [step], then succeeds.
+    /// A render that writes [times] (seconds) to its progress file, one at a
+    /// time, then succeeds. After each line it waits for [shown] of that
+    /// time, never for a fixed delay, so the preparer's poll reads the line
+    /// before the next one is written or the render ends, however slowly
+    /// it runs. [onStart] runs as the render starts.
     TikTokVideoRunner progressRun(List<double> times,
-        {Duration step = const Duration(milliseconds: 20)}) {
+        {required Future<void> Function(double seconds) shown,
+        void Function()? onStart}) {
       return (arguments) async {
         commands.add(arguments);
+        onStart?.call();
         final progress = File(arguments[arguments.indexOf('-progress') + 1]);
         final done = Completer<bool>();
         unawaited(() async {
@@ -432,7 +461,7 @@ void main() {
                 'out_time_us=${(seconds * 1000000).round()}\n'
                 'progress=continue\n',
                 mode: FileMode.append);
-            await Future<void>.delayed(step);
+            await shown(seconds);
           }
           File(arguments.last).writeAsBytesSync([3, 2, 1, 4]);
           done.complete(true);
@@ -1041,6 +1070,7 @@ void main() {
       test('without onAttempt, progress never goes back after a fallback',
           () async {
         final reported = <double>[];
+        final shown = _ShownProgress();
         final media3 = _FakeMedia3((request, onProgress) async {
           onProgress?.call(.2);
           onProgress?.call(.6);
@@ -1050,10 +1080,19 @@ void main() {
           sourceVideo: mpeg4,
           output: mainOutput,
           media3: media3,
-          timeout: const Duration(seconds: 5),
-          run: progressRun([.1, .3, .7, .9]),
+          timeout: const Duration(seconds: 10),
+          // The 1 s clip makes each time its fraction; .1 and .3 stay under
+          // the .6 already shown, so only .7 and .9 are waited for.
+          run: progressRun([.1, .3, .7, .9],
+              shown: (seconds) =>
+                  seconds > .6 ? shown.reaching(seconds) : Future.value()),
         ).call(TikTokVideoPreparationRequest(
-            inputFile: input, fileName: 'a.mp4', onProgress: reported.add));
+            inputFile: input,
+            fileName: 'a.mp4',
+            onProgress: (fraction) {
+              reported.add(fraction);
+              shown.add(fraction);
+            }));
         expect(commands, hasLength(1));
         expect(reported.first, 0);
         expect(reported.where((fraction) => fraction == 0), hasLength(1));
@@ -1068,25 +1107,32 @@ void main() {
       test('FFmpeg after Media3 is announced as render 2 and counts from 0',
           () async {
         final events = <String>[];
+        final shown = _ShownProgress();
+        void Function(double fraction)? media3Progress;
         final media3 = _FakeMedia3((request, onProgress) async {
+          media3Progress = onProgress;
           onProgress?.call(.2);
           onProgress?.call(.6);
-          // A report that arrives after the try ended changes nothing.
-          Timer(const Duration(milliseconds: 5), () => onProgress?.call(.95));
           return const Media3RenderOutcome(failure: 'timeout');
         });
         final result = await processor(
           sourceVideo: mpeg4,
           output: mainOutput,
           media3: media3,
-          timeout: const Duration(seconds: 5),
-          run: progressRun([.1, .3, .7]),
+          timeout: const Duration(seconds: 10),
+          run: progressRun([.1, .3, .7],
+              shown: shown.reaching,
+              // A Media3 report that arrives after its try ended changes
+              // nothing.
+              onStart: () => media3Progress?.call(.95)),
         ).call(TikTokVideoPreparationRequest(
             inputFile: input,
             fileName: 'a.mp4',
-            onProgress: (fraction) => events.add('$fraction'),
+            onProgress: (fraction) {
+              events.add('$fraction');
+              shown.add(fraction);
+            },
             onAttempt: (attempt, total) => events.add('try $attempt/$total')));
-        await Future<void>.delayed(const Duration(milliseconds: 20));
         // A 30 FPS 720p main has a one-step ladder; Media3 adds one render.
         expect(events, [
           '0.0',
@@ -1099,6 +1145,40 @@ void main() {
           '0.7',
           '1.0',
         ]);
+        await result.cleanupTemporaryFiles();
+      });
+
+      test('a Media3 report that arrives while its file is checked is late',
+          () async {
+        final events = <String>[];
+        void Function(double fraction)? media3Progress;
+        var lateReports = 0;
+        final media3 = _FakeMedia3((request, onProgress) {
+          media3Progress = onProgress;
+          onProgress?.call(.4);
+          return _written(request);
+        });
+        final result = await processor(
+          sourceVideo: mpeg4,
+          output: mainOutput,
+          media3: media3,
+          // Today's checks cannot read the Media3 file, so FFmpeg makes it.
+          media3Unreadable: true,
+          // Media3 reports again after it answered, while its file is
+          // measured.
+          onProbe: (path) {
+            if (!path.contains('media3_')) return;
+            lateReports += 1;
+            media3Progress?.call(.95);
+          },
+        ).call(TikTokVideoPreparationRequest(
+            inputFile: input,
+            fileName: 'a.mp4',
+            onProgress: (fraction) => events.add('$fraction'),
+            onAttempt: (attempt, total) => events.add('try $attempt/$total')));
+        expect(lateReports, 1);
+        expect(events, ['0.0', '0.4', 'try 2/2', '0.0', '1.0']);
+        expect(commands, hasLength(1));
         await result.cleanupTemporaryFiles();
       });
 

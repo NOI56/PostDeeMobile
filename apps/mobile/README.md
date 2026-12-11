@@ -1,5 +1,31 @@
 # PostDee Mobile
 
+## Media3 fallback progress tests wait on reports, not time (2026-12-11)
+
+Branch `claude/quirky-brattain-a45c78`. "FFmpeg after Media3 is announced as
+render 2 and counts from 0" in `test/tiktok_video_preparer_media3_test.dart`
+failed in a full `flutter test` run and once in three runs alone; "without
+onAttempt, progress never goes back after a fallback" had failed in an
+earlier full run.
+
+- **Why they flaked.** The fake FFmpeg wrote one progress line every 20 ms
+  and expected the preparer's 2 ms poll to read each one before the next
+  and before the render ended. On a busy machine two lines were read
+  together, or the last ones were never read before the watch stopped, so
+  a shown value went missing (0.1 then 1.0). The fake Media3 also sent a
+  "late" report on a 5 ms timer, which could land while the preparer was
+  still deleting the failed Media3 file.
+- **Tests.** The fake FFmpeg now writes the next line only after the
+  preparer has shown the last one, and the late Media3 report is sent when
+  FFmpeg starts. A new test sends a Media3 report while its file is being
+  checked.
+- **App fix.** That new test showed a real gap: a Media3 progress report
+  arriving after its render answered, while its file was checked or deleted,
+  was still shown, so the bar could jump (to 95%) before the FFmpeg render
+  and, without attempt announcements, hold there. `_tryMedia3` now passes on
+  Media3 progress only until the render answers.
+- **Not done.** Not checked on a phone (progress display only).
+
 ## Typing a missing caption keeps the keyboard (2026-12-11)
 
 Branch `claude/caption-banner-keeps-focus`. Found on Pixel_8 (Staging 12324)

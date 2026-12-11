@@ -1006,6 +1006,10 @@ class FfmpegTikTokVideoPreparer {
     try {
       await _deleteQuietly(target);
       Media3RenderOutcome? outcome;
+      // Media3's progress counts only until its render answers: a report
+      // that arrives later, while its file is checked or deleted, is late
+      // and never moves the shown progress.
+      var rendering = true;
       try {
         outcome = await render(
           publishMedia3Request(
@@ -1028,12 +1032,16 @@ class FfmpegTikTokVideoPreparer {
                 publishVideoEncodeFilter(spec, sourceIsHdr: source.isHdr),
           ),
           isCancelled: request.isCancelled,
-          onProgress: onProgress,
+          onProgress: (fraction) {
+            if (rendering) onProgress(fraction);
+          },
           timeout: timeout,
         );
       } catch (_) {
         // A broken native path is a failed attempt, never a failed post.
         outcome = null;
+      } finally {
+        rendering = false;
       }
       rendered = outcome?.file;
       if (outcome?.cancelled ?? false) {
@@ -1432,23 +1440,18 @@ class FfmpegTikTokVideoPreparer {
           toneMap: current.toneMapHdr,
         );
     if (media3 != null) {
-      var listening = true;
-      final TikTokVideoMetadata? verified;
-      try {
-        verified = await _tryMedia3(
-            media3, request, probed, source, spec, output, renderBudget(spec),
-            (fraction) {
-          // A late report after the try ended never moves the ladder's.
-          if (!listening || !fraction.isFinite) return;
-          final value = math.min(.99, fraction);
-          if (value > reported) {
-            reported = value;
-            _report(request, value);
-          }
-        });
-      } finally {
-        listening = false;
-      }
+      // _tryMedia3 passes on only reports made while Media3 renders, so a
+      // late one never moves the ladder's progress.
+      final verified = await _tryMedia3(
+          media3, request, probed, source, spec, output, renderBudget(spec),
+          (fraction) {
+        if (!fraction.isFinite) return;
+        final value = math.min(.99, fraction);
+        if (value > reported) {
+          reported = value;
+          _report(request, value);
+        }
+      });
       if (verified != null) {
         return (
           metadata: verified,

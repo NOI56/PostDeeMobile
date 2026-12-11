@@ -188,8 +188,9 @@ extension _UploaderClipGroupSend on _UploaderScreenState {
           context,
           'PostDee รับคลิปเหล่านี้แล้ว แต่ยังไม่ได้ยืนยันว่าขึ้นครบทุกช่องทาง ดูสถานะล่าสุดในรายละเอียดโพสต์',
           'PostDee has these clips. That does not mean they are live on every channel yet. Open post details for the latest status.'),
+      // Listed as the review lists them; the parts went out in source order.
       parts: [
-        for (final item in group.activeItems)
+        for (final item in clipGroupDisplayOrder(group, group.activeItems))
           PublishFlowSetPart(
             id: item.draftId,
             label: clipGroupPartLabel(context, group, item),

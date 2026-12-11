@@ -23,6 +23,7 @@ import '../platforms/social_platform.dart';
 import '../posts/posts_screen.dart';
 import 'clip_group_draft.dart';
 import 'clip_group_caption_chrome.dart';
+import 'clip_group_display_order.dart';
 import 'clip_group_localizations.dart';
 import 'clip_group_review_parts.dart';
 import 'clip_group_send_art.dart';
@@ -255,6 +256,26 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
   }
 
   bool get _actionBusy => _busy || _sharedCaptionBusy;
+
+  /// The parts as the review lists them: whole clips first, then each
+  /// channel's parts together (clip_group_display_order.dart). Sending
+  /// keeps the set's own order.
+  List<ClipGroupItem> get _listedItems {
+    if (!identical(_listedFor, _group)) {
+      _listedFor = _group;
+      _listed = clipGroupDisplayOrder(_group, _group.items);
+    }
+    return _listed;
+  }
+
+  ClipGroupDraft? _listedFor;
+  List<ClipGroupItem> _listed = const [];
+
+  /// [ClipGroupDraft.activeItems] in [_listedItems] order.
+  List<ClipGroupItem> get _listedActiveItems => [
+        for (final item in _listedItems)
+          if (_group.platformsFor(item).isNotEmpty) item
+      ];
   List<ClipGroupItem> get _pending =>
       _group.activeItems.where((item) => !item.isAccepted).toList();
   bool get _owned =>
@@ -1247,7 +1268,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                                       const SizedBox(height: AppTheme.spaceLg),
                                       _deliveryChoices(),
                                       const SizedBox(height: AppTheme.spaceLg),
-                                      for (final item in _group.items) ...[
+                                      for (final item in _listedItems) ...[
                                         _scheduleCard(item),
                                         const SizedBox(height: AppTheme.spaceMd)
                                       ],
@@ -1258,7 +1279,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                                           style: TextStyle(
                                               color: AppTheme.textSecondary))),
                                     ] else ...[
-                                      for (final item in _group.items) ...[
+                                      for (final item in _listedItems) ...[
                                         _confirmCard(item),
                                         const SizedBox(height: AppTheme.spaceMd)
                                       ],
@@ -1340,7 +1361,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                       separatorBuilder: (_, __) =>
                           Divider(height: 1, color: AppTheme.borderSoft),
                       itemBuilder: (context, index) {
-                        final item = _group.items[index];
+                        final item = _listedItems[index];
                         return Padding(
                           padding: const EdgeInsets.symmetric(
                               vertical: AppTheme.spaceMd),
@@ -1439,9 +1460,9 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
   Widget _clipsCard() => PostDeeCard(
       key: const ValueKey('clip-group-clips'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (var index = 0; index < _group.items.length; index++) ...[
+        for (final (index, item) in _listedItems.indexed) ...[
           if (index > 0) const Divider(height: AppTheme.spaceXl),
-          _clipRow(_group.items[index]),
+          _clipRow(item),
         ],
         if (_group.items.any((item) =>
             !item.isAccepted &&
@@ -1547,7 +1568,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
               ],
               ClipGroupReviewPartRows(
                 rows: [
-                  for (final item in _group.activeItems)
+                  for (final item in _listedActiveItems)
                     _rowData(item, showPlatforms: !_sameChannelsForAll)
                 ],
                 onOpen: _owned && !_actionBusy && !_navigating
@@ -1580,7 +1601,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
 
   /// Parts the whole-set helper may fill: not accepted, not already started
   /// and still on this device, in row order.
-  List<ClipGroupItem> get _setTimeTargets => _group.activeItems
+  List<ClipGroupItem> get _setTimeTargets => _listedActiveItems
       .where((item) =>
           !item.isAccepted &&
           _drafts[item.draftId] != null &&
@@ -2196,7 +2217,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                 'PostDee has these clips. That does not mean they are live on every channel yet. Open post details for the latest status.'),
             style: TextStyle(color: AppTheme.textSecondary))),
         const SizedBox(height: AppTheme.spaceMd),
-        for (final item in _group.activeItems) ...[
+        for (final item in _listedActiveItems) ...[
           ListTile(
               contentPadding: EdgeInsets.zero,
               leading: item.isAccepted && _justCompleted && _group.isComplete

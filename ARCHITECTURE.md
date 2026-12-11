@@ -1439,21 +1439,7 @@ top-right corner (owner request 2026-12-02); they close the preview with
 `PostVideoPreviewAction.editClip` and the composer opens the editor with no
 `ClipEditorSection`, so any edit, a plain trim included, makes a new clip for
 every channel and closing the editor changes nothing. Previews of clip set
-parts and sent posts have no scissors. After a split, each part in
-"คลิปที่แบ่งไว้" on the set's clip step has scissors (owner request
-2026-12-11, `uploader_clip_group_part_edit.dart`, phones only) that open the
-editor on that part's own draft file with a `ClipEditorLengthLimit` (the
-part's channel names and the strictest minimum and maximum of their trim
-rules) instead of a section: the fit line shows, Next refuses an edit that
-does not fit, and any change, a plain trim included, is exported. The new
-file replaces only that part's video through
-`clipGroupMemberVideoSaveRequest` (`clip_group_draft_edit.dart`): the
-caption, channels, schedule and set stay; the chosen cover frame, TikTok's
-checked length and account check and the music and branded-content
-confirmations of the old file are dropped; the store may move the export
-in. The part's `ClipGroupItem` keeps its source interval, so its EP number
-and opening line stay, and the review still shows the original time range.
-A part that may have been sent has no scissors. On the clip split screen "ปรับ" on a
+parts and sent posts have no scissors. On the clip split screen "ปรับ" on a
 part opens the editor too (owner request 2026-12-04, in place of the
 frame-button `ClipSplitPartScreen`, which stays only for a plan without its
 clip file): `clip_split_part_editor.dart` gives the `ClipEditorSection` a

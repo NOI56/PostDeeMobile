@@ -52,7 +52,8 @@ class ClipEditorRequest {
     this.ownerSession,
     this.poster,
     this.section,
-  });
+    this.lengthLimit,
+  }) : assert(section == null || lengthLimit == null);
 
   /// The clip now in the composer.
   final PickedVideoFile video;
@@ -82,6 +83,29 @@ class ClipEditorRequest {
   /// Set when the editor chooses the part of the clip that channels too
   /// long for the whole clip receive; null for a plain edit.
   final ClipEditorSection? section;
+
+  /// Set when the editor makes a new file for one part of a split clip
+  /// set; never with [section].
+  final ClipEditorLengthLimit? lengthLimit;
+}
+
+/// One part of a split clip set, from the scissors on "คลิปที่แบ่งไว้"
+/// (owner request 2026-12-11). Like a plain edit, any change (a trim
+/// included) makes a new file, but it has to fit every channel the part
+/// goes to, so the editor shows the limit as it does for a section.
+class ClipEditorLengthLimit {
+  const ClipEditorLengthLimit({
+    required this.channels,
+    required this.minimumSeconds,
+    required this.maximumSeconds,
+  });
+
+  /// The part's channel names, such as "YouTube Shorts".
+  final List<String> channels;
+
+  /// The shortest and longest edit every channel in [channels] takes.
+  final double minimumSeconds;
+  final double maximumSeconds;
 }
 
 /// The editor in place of "เลือกช่วงคลิป" (owner decision 2026-11-30). A
@@ -284,6 +308,26 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
   ClipEditorSection? get _section => _request.section;
 
   ClipEditorPart? get _part => _request.section?.part;
+
+  /// The channels and lengths the status line checks: the section's or the
+  /// split part's; null for a plain edit.
+  ({List<String> channels, double minimum, double maximum})? get _limits {
+    if (_section case final section?) {
+      return (
+        channels: section.channels,
+        minimum: section.minimumSeconds,
+        maximum: section.maximumSeconds,
+      );
+    }
+    if (_request.lengthLimit case final limit?) {
+      return (
+        channels: limit.channels,
+        minimum: limit.minimumSeconds,
+        maximum: limit.maximumSeconds,
+      );
+    }
+    return null;
+  }
 
   @override
   void initState() {
@@ -1090,6 +1134,11 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
       Navigator.of(context)
           .pop(ClipEditorResult(video: _request.video, edited: false));
       return;
+    } else if (_sectionProblem(context, project, toast: true)
+        case final problem?) {
+      // A split part's new file still has to fit its channels.
+      _showToast(problem, warning: true);
+      return;
     }
     final generation = ++_exportGeneration;
     bool stale() =>
@@ -1163,15 +1212,15 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
   /// null. [toast] words it as what to do next.
   String? _sectionProblem(BuildContext context, ClipEditProject project,
       {bool toast = false}) {
-    final section = _section;
-    if (section == null) return null;
+    final limits = _limits;
+    if (limits == null) return null;
     final length = project.durationSeconds;
-    if (length > section.maximumSeconds + _lengthTolerance) {
+    if (length > limits.maximum + _lengthTolerance) {
       // Tenths up, so a few hundredths over never reads as 0:00.0.
       final over = formatTrimTime(
-          ((length - section.maximumSeconds) * 10 - 0.000001).ceil() / 10);
-      final channels = joinTrimChannelNames(section.channels);
-      final limit = formatTrimTime(section.maximumSeconds);
+          ((length - limits.maximum) * 10 - 0.000001).ceil() / 10);
+      final channels = joinTrimChannelNames(limits.channels);
+      final limit = formatTrimTime(limits.maximum);
       return toast
           ? clipEditText(context, 'ยาวเกินไป $over ตัดออกอีกหน่อย',
               '$over too long. Trim a little more.')
@@ -1180,8 +1229,8 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
               'ยาวเกินไป $over · $channels รับได้ไม่เกิน $limit',
               '$over too long · $channels takes up to $limit');
     }
-    if (length + _lengthTolerance < section.minimumSeconds) {
-      final minimum = formatTrimTime(section.minimumSeconds);
+    if (length + _lengthTolerance < limits.minimum) {
+      final minimum = formatTrimTime(limits.minimum);
       return toast
           ? clipEditText(context, 'สั้นเกินไป ต้องยาวอย่างน้อย $minimum',
               'Too short. It needs at least $minimum.')
@@ -1281,7 +1330,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     return Column(
       children: [
         Expanded(child: _top(context)),
-        if (_section != null) _sectionStatus(context),
+        if (_limits != null) _sectionStatus(context),
         const SizedBox(height: AppTheme.spaceSm),
         _controls(context),
         const SizedBox(height: AppTheme.spaceXs),
@@ -1339,10 +1388,10 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
         AppTheme.captionText.copyWith(color: ClipEditStyle.textSecondary);
     final part = _part;
     // A shared part says so; any other section says when an edit makes a
-    // new clip for every channel.
+    // new clip for every channel. A split part's new file is its own.
     final note = part != null
         ? part.note(context)
-        : _plainSection(project) == null
+        : _section != null && _plainSection(project) == null
             ? _everyChannelNote(context)
             : null;
     return Padding(
@@ -1391,9 +1440,9 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
   static const _statusNoteGap = 2.0;
 
   String _sectionFits(BuildContext context) {
-    final section = _section!;
-    final channels = joinTrimChannelNames(section.channels);
-    final limit = formatTrimTime(section.maximumSeconds);
+    final limits = _limits!;
+    final channels = joinTrimChannelNames(limits.channels);
+    final limit = formatTrimTime(limits.maximum);
     return clipEditText(context, 'พอดีกับ $channels (ไม่เกิน $limit)',
         'Fits $channels (up to $limit)');
   }
@@ -1408,10 +1457,10 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
   /// plus the every-channel line.
   double _sectionStatusRoom(BuildContext context, double width,
       TextStyle statusStyle, TextStyle noteStyle) {
-    final section = _section!;
-    final channels = joinTrimChannelNames(section.channels);
-    final limit = formatTrimTime(section.maximumSeconds);
-    final minimum = formatTrimTime(section.minimumSeconds);
+    final limits = _limits!;
+    final channels = joinTrimChannelNames(limits.channels);
+    final limit = formatTrimTime(limits.maximum);
+    final minimum = formatTrimTime(limits.minimum);
     const sampleOver = '8:88.8';
     final readings = [
       _sectionFits(context),
@@ -1432,7 +1481,11 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
           status, height(keepWordsTogether(reading), statusStyle, width));
     }
     final part = _part;
-    final note = part == null ? _everyChannelNote(context) : part.note(context);
+    final note = part != null
+        ? part.note(context)
+        : _section != null
+            ? _everyChannelNote(context)
+            : null;
     return note == null
         ? status
         : status + _statusNoteGap + height(note, noteStyle, width);

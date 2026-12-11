@@ -135,6 +135,7 @@ export '../shared/post_schedule_policy.dart';
 
 part 'uploader_clip_group.dart';
 part 'uploader_clip_group_composer.dart';
+part 'uploader_clip_group_part_edit.dart';
 part 'uploader_clip_group_send.dart';
 part 'uploader_caption_controls.dart';
 part 'uploader_separate_schedule.dart';
@@ -9044,34 +9045,6 @@ class _UploaderScreenState extends State<UploaderScreen>
         }
       },
       child: motionBody,
-    );
-  }
-
-  Widget _buildPreparedClips(BuildContext context) {
-    final composer = _clipCaptionComposer!;
-    return PostDeeCard(
-      key: const ValueKey('uploader-prepared-clips'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          PostDeeBalancedWrap(child: Text(uploaderText(context, 'คลิปที่แบ่งไว้', 'Split parts'),
-              style: Theme.of(context).textTheme.titleSmall)),
-          const SizedBox(height: AppTheme.spaceSm),
-          for (final item
-              in clipGroupDisplayOrder(composer.group, composer.group.items))
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: PostDeeBalancedWrap(child: Text(clipGroupPartLabel(context, composer.group, item))),
-              subtitle: PostDeeBalancedWrap(child: Text(captionPlatforms
-                  .where((platform) => item.platformApiValues.contains(platform.apiValue))
-                  .map((platform) => platform.label).join(' · '))),
-            ),
-          PostDeeBalancedWrap(child: Text(uploaderText(context,
-              'ชุดคลิปนี้แบ่งคลิปไว้แล้ว หากต้องการเปลี่ยนต้นฉบับ ให้สร้างโพสต์ใหม่',
-              'This set is already split into parts. To use a different original video, create a new post.'),
-              style: Theme.of(context).textTheme.bodySmall)),
-        ],
-      ),
     );
   }
 

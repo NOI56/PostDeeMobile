@@ -251,7 +251,12 @@ Current Stack:
   "ปรับ" on a part of a split clip opens the same editor on that part (owner
   request 2026-12-04): edges stay between the parts beside it, crop is
   greyed out, no clip can be added, and Next needs one piece
-  (`clip_split_part_editor.dart`, `clip_editor_part.dart`)
+  (`clip_split_part_editor.dart`, `clip_editor_part.dart`). On a split
+  set's clip step each part in "คลิปที่แบ่งไว้" has scissors (owner request
+  2026-12-11) that open the same editor on that part's own file, kept to
+  the lengths its channels take; any edit, a plain trim included, makes a
+  new file that replaces only that part's video
+  (`uploader_clip_group_part_edit.dart`)
 - Sending in the background (2026-12-11, owner): on Android a member may leave the app while a post is
   prepared and uploaded; the send page starts a `dataSync` foreground service with a progress
   notification (`BackgroundSendService.kt`, `postdee_background_send.dart`). Changing its service type

@@ -7,7 +7,10 @@ import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_settings.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
 
-PublishDraft _draft({bool uploaded = false, PublishDraftCover? cover}) =>
+PublishDraft _draft(
+        {bool uploaded = false,
+        PublishDraftCover? cover,
+        PlatformPublishSettings settings = const PlatformPublishSettings()}) =>
     PublishDraft(
       version: publishDraftManifestVersion,
       id: 'part',
@@ -24,6 +27,7 @@ PublishDraft _draft({bool uploaded = false, PublishDraftCover? cover}) =>
       platformApiValues: {'YOUTUBE_SHORTS'},
       clipGroupId: 'group',
       cover: cover,
+      platformSettings: settings,
       uploadedMedia: uploaded
           ? const PublishDraftUploadedMedia(
               mediaContentFingerprint: 'fingerprint',
@@ -122,6 +126,64 @@ void main() {
             platformSettings: settings, now: DateTime.utc(2026, 2)),
         throwsA(isA<PublishDraftValidationException>()));
   });
+  test('an edited clip replaces the part video and what belonged to the old one',
+      () {
+    // The scissors on "คลิปที่แบ่งไว้" (owner request 2026-12-11).
+    const settings = PlatformPublishSettings(
+        usePlatformCaptions: true,
+        platformCaptions: {SocialPlatform.youtubeShorts: 'part caption'},
+        tiktokMusicUsageConfirmed: true,
+        tiktokBrandedContentPolicyConfirmed: true,
+        tiktokCreatorInfoRevision: 'revision',
+        tiktokVideoDurationSeconds: 120);
+    final draft = _draft(cover: oldCover, settings: settings);
+    final request = clipGroupMemberVideoSaveRequest(draft,
+        videoFile: File('/edited.mp4'),
+        videoName: 'edited.mp4',
+        videoSizeBytes: 34,
+        videoWidth: 720,
+        videoHeight: 1280,
+        now: DateTime.utc(2026, 2));
+    expect(request.id, draft.id);
+    expect(request.createdAt, draft.createdAt);
+    expect(request.updatedAt, DateTime.utc(2026, 2));
+    expect(request.videoFile.path, '/edited.mp4');
+    expect(request.videoName, 'edited.mp4');
+    expect(request.videoSizeBytes, 34);
+    expect(request.videoWidth, 720);
+    expect(request.videoHeight, 1280);
+    // The editor's file is disposable, so the store may move it in.
+    expect(request.moveVideoFile, isTrue);
+    // The caption, channels and set stay.
+    expect(request.caption, draft.caption);
+    expect(request.aiGuidance, draft.aiGuidance);
+    expect(request.platformApiValues, draft.platformApiValues);
+    expect(request.clipGroupId, draft.clipGroupId);
+    expect(request.platformSettings.platformCaptions,
+        {SocialPlatform.youtubeShorts: 'part caption'});
+    // A frame of the old file and TikTok's checks of it do not carry over.
+    expect(request.coverImageFile, isNull);
+    expect(request.coverDesign, isNull);
+    expect(request.platformSettings.tiktokMusicUsageConfirmed, isFalse);
+    expect(request.platformSettings.tiktokBrandedContentPolicyConfirmed,
+        isFalse);
+    expect(request.platformSettings.tiktokCreatorInfoRevision, isNull);
+    expect(request.platformSettings.tiktokVideoDurationSeconds, isNull);
+    expect(request.uploadedMedia, isNull);
+  });
+
+  test('a part that may have been sent keeps its clip', () {
+    expect(
+        () => clipGroupMemberVideoSaveRequest(_draft(uploaded: true),
+            videoFile: File('/edited.mp4'),
+            videoName: 'edited.mp4',
+            videoSizeBytes: 34,
+            videoWidth: null,
+            videoHeight: null,
+            now: DateTime.utc(2026, 2)),
+        throwsA(isA<PublishDraftValidationException>()));
+  });
+
   test('an ambiguous upload cannot be rewritten by a group caption edit', () {
     expect(
       () => clipGroupMemberSaveRequest(_draft(uploaded: true),

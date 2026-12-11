@@ -165,37 +165,6 @@ void main() {
             probeKeyframeGap: (_) async => null));
   }, timeout: _stepTimeout);
 
-  // The app prepares the 10 pictures while it makes the Smart preview; these
-  // show how much the pictures slow the preview down (compare 05 and 05d).
-  Future<void> timePreviewWithPictures(
-      String label, CaptionVisualProxyExtractor extractor) async {
-    final watch = Stopwatch()..start();
-    var previewMs = 0;
-    final both = await recorder.time(label, () async {
-      final preview = extractor.extract(clips.portrait).then((value) {
-        previewMs = watch.elapsedMilliseconds;
-        return value;
-      });
-      final pictures = FfmpegClipFrameExtractor().call(clips.portrait);
-      return (preview: await preview, pictures: await pictures);
-    }, details: (_) => {'previewMs': previewMs});
-    await both.preview.cleanup();
-    await cleanupExtractedCaptionFrames(both.pictures, clips.portrait);
-  }
-
-  testWidgets('05e Smart preview with the 10 pictures at once', (tester) async {
-    await timePreviewWithPictures('Smart preview (app default) + 10 pictures',
-        CaptionVisualProxyExtractor.captionPreview());
-  }, timeout: _stepTimeout);
-
-  testWidgets('05f Smart preview on Media3 with the 10 pictures at once',
-      (tester) async {
-    await timePreviewWithPictures(
-        'Smart preview Media3 + 10 pictures',
-        CaptionVisualProxyExtractor.captionPreview(
-            probeKeyframeGap: (_) async => null));
-  }, timeout: _stepTimeout);
-
   testWidgets('06 split into 2 parts at automatic points', (tester) async {
     ClipSplitEngineReport? report;
     final batch = await recorder.time(

@@ -894,6 +894,53 @@ PublishVideoEncodeSpec? publishMainSpecWithinCaps(
           audioChannels: caps.audioChannels);
 }
 
+/// A main file that would be uploaded with its source's own streams is
+/// worth encoding again once its video rate is at least this share of the
+/// rate the encode uses (owner decision 2026-12-12): a phone records
+/// 1080p30 at about 17-20 Mbps, while 8 Mbps is the recommended upload rate,
+/// so the upload is about half as big.
+const publishShrinkMinimumRatePercent = 150;
+
+/// A smaller main is used only when it is at most this share of the file it
+/// replaces; otherwise the untouched file, which looks better, is sent.
+const publishShrinkMaximumSizePercent = 85;
+
+/// The encode that makes a smaller main from [source], a file whose own
+/// streams would otherwise be uploaded: the 1080p-class main
+/// [planPublishVideos] plans for it, at the recommended rate for its size and
+/// frame rate (8 Mbps for 1080p up to 30 FPS, 12 Mbps above), kept under
+/// Instagram's hard limit when Instagram or Threads takes main
+/// ([forInstagram]). Null when [source] is not worth shrinking or is left to
+/// the send's own rules: its video rate is unknown or below
+/// [publishShrinkMinimumRatePercent] of the encode's, it is HDR, above
+/// 1080p class or in non-square pixels, or no uniform size fits it.
+PublishVideoEncodeSpec? publishShrinkSpec(
+  PublishVideoSource source, {
+  required bool forInstagram,
+  int uploadMaxBytes = publishUploadMaxBytes,
+}) {
+  final rate = source.estimatedVideoBitsPerSecond;
+  if (rate == null ||
+      source.isHdr ||
+      source.isAbove1080Class ||
+      !source.hasSquarePixels) {
+    return null;
+  }
+  final spec = _mainSpec(
+    source,
+    targetFrameRate(
+        averageFrameRate: source.averageFrameRate,
+        realFrameRate: source.realFrameRate),
+    uploadMaxBytes,
+    videoBitrateLimit: forInstagram ? instagramReelsMaxVideoBitsPerSecond : null,
+  );
+  if (spec == null ||
+      rate * 100 < spec.videoBitsPerSecond * publishShrinkMinimumRatePercent) {
+    return null;
+  }
+  return spec;
+}
+
 PublishVideoEncodeSpec _compactSpec(
         PublishVideoSource source, int frameRate, int uploadMaxBytes) =>
     _encodeSpec(

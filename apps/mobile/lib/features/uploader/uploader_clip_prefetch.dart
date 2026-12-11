@@ -75,7 +75,10 @@ extension _UploaderClipPrefetch on _UploaderScreenState {
       sourceName: draft.videoName,
       tikTokMaxDurationSeconds: tikTokMaxDurationSeconds,
       files: _wholeClipPreparationFiles(
-          planned: platforms, sent: platforms, prepareTikTok: prepareTikTok),
+          planned: platforms,
+          sent: platforms,
+          prepareTikTok: prepareTikTok,
+          fit: draft.pictureFit),
     );
     if (key == null) return;
     final prefetch = _ClipPrefetch(key);

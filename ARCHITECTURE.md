@@ -1262,9 +1262,11 @@ original untouched because a browser cannot re-encode.
   - **Portrait:** a 1080x1920 canvas padded with black bars and never cropped.
     It goes to Facebook Reels when the clip is not 9:16, and to YouTube Shorts
     when the clip is landscape. Both destinations share this one file.
-  - **Fill the screen (seller's choice):** a landscape clip shows a choice
-    on the clip step (`PictureFitChoice`, owner request 2026-12-10): "เห็นภาพครบ"
-    (the default, the plan above) or "เต็มจอ". With `PublishPictureFit.fill`
+  - **Fill the screen (seller's choice):** a landscape clip shows a small
+    vertical switch on the right of its clip card (`PictureFitSwitch`, owner
+    request 2026-12-10, switch since 2026-12-11): "เห็นภาพครบ" (the default,
+    the plan above) or "เต็มจอ"; the clip card and the full-screen preview
+    follow it, the preview in the clip's square-pixel shape. With `PublishPictureFit.fill`
     the plan treats the clip as the 1080x1920 picture its middle makes:
     main is always encoded (with or without TikTok, never passed through)
     with `PublishVideoEncodeSpec.cropToFill`, which cuts the middle of the

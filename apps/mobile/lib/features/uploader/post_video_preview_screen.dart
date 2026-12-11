@@ -35,6 +35,7 @@ class PostVideoPreviewScreen extends StatefulWidget {
     this.probeHdr,
     this.offerClipEdit = false,
     this.fillsScreen = false,
+    this.pictureAspectRatio,
   })  : assert(videoFile != null),
         videoUrl = null,
         networkControllerFactory = null;
@@ -53,7 +54,8 @@ class PostVideoPreviewScreen extends StatefulWidget {
         ownerSession = null,
         probeHdr = null,
         offerClipEdit = false,
-        fillsScreen = false;
+        fillsScreen = false,
+        pictureAspectRatio = null;
 
   final File? videoFile;
   final Uri? videoUrl;
@@ -76,6 +78,13 @@ class PostVideoPreviewScreen extends StatefulWidget {
   /// The seller chose to fill the screen with this landscape clip: it plays
   /// in a 9:16 frame filled by its middle, as it will be posted.
   final bool fillsScreen;
+
+  /// The clip's upright width / height in square pixels, when the caller
+  /// already knows it. The player reports a clip with non-square pixels in
+  /// its stored shape (a 400:81 clip stored 1080 x 2400), which would show
+  /// a landscape clip squeezed upright; this shape shows it as it is posted
+  /// from the first frame.
+  final double? pictureAspectRatio;
 
   @override
   State<PostVideoPreviewScreen> createState() => _PostVideoPreviewScreenState();
@@ -556,7 +565,10 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
         ),
       );
     }
-    final aspectRatio = controller.value.aspectRatio;
+    final known = widget.pictureAspectRatio;
+    final aspectRatio = known != null && known.isFinite && known > 0
+        ? known
+        : controller.value.aspectRatio;
     final validAspect = aspectRatio.isFinite && aspectRatio > 0;
     final player = VideoPlayer(
       controller,

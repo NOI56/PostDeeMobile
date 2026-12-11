@@ -1,5 +1,35 @@
 # PostDee Mobile
 
+## A small switch beside a landscape clip, and previews that are not squeezed (2026-12-11)
+
+Branch `claude/landscape-fit-switch`. On APK 12322 the owner found the card
+under a landscape clip ("คลิปนี้เป็นแนวนอน" with two large tiles) too big
+and in the way, and picked mock-up "C" from three: a small vertical switch
+beside the clip. They also asked that the full-screen preview open in the
+chosen look from the start.
+
+- The card is gone. A landscape clip gets `PictureFitSwitch`
+  (`picture_fit_switch.dart`) on the right of the clip card, which stays in
+  the middle (`_withPictureFitSwitch` in `uploader_picture_fit.dart`; a
+  very narrow screen shrinks the switch). The top end is the whole picture
+  (the default), the bottom end fills the screen; each end draws the clip's
+  own first frame that way, never a chosen cover. The knob slides to the
+  chosen end, whose name is written under the switch. A tap on an end or a
+  drag up or down changes it, and the clip card follows at once. The old
+  heading and question are now the switch's spoken label, so no new copy.
+- The full-screen preview ("ดูคลิป" and the review's "พรีวิว") gets the
+  clip's square-pixel shape (`PostVideoPreviewScreen.pictureAspectRatio`).
+  The player reports a clip with non-square pixels in its stored shape: a
+  400:81 clip stored 1080 x 2400 played squeezed upright in both choices on
+  12322. It now shows landscape with black bars, or its middle filling
+  9:16, from the first frame. Ordinary clips looked right and still do.
+- **Tests.** `clip ratio` in `test/posting_readiness_ux_test.dart` (the
+  switch sits right of the centred card, whole by default, tap and drag,
+  translations through its spoken label) and the non-square case in
+  `test/post_video_preview_screen_test.dart`.
+- **Not done.** A part of a split set still previews in the player's shape
+  and without the fill (`clip_group_review_screen.dart`).
+
 ## Scissors on each split part (2026-12-11)
 
 Branch `claude/split-row-scissors`. The owner asked for scissors on each

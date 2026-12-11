@@ -114,7 +114,7 @@ import 'publish_review_screen.dart';
 import 'publish_schedule_panel.dart';
 import 'publish_separate_schedule.dart';
 import 'publish_post_preview.dart';
-import 'picture_fit_choice.dart';
+import 'picture_fit_switch.dart';
 import 'publish_video_plan.dart';
 import 'post_video_preview_screen.dart';
 import 'tiktok_video_preparer.dart';
@@ -3876,10 +3876,10 @@ class _UploaderScreenState extends State<UploaderScreen>
     unawaited(_loadPostQuota());
   }
 
-  // Any shape can be posted. A landscape clip gets the choice between its
-  // whole picture and filling the screen ([_UploaderPictureFit]); another
-  // clip that is not 9:16 gets a quiet note about the padded copy Facebook
-  // receives.
+  // Any shape can be posted. A landscape clip gets the switch between its
+  // whole picture and filling the screen beside its card instead
+  // ([_UploaderPictureFit]); another clip that is not 9:16 gets a quiet note
+  // about the padded copy Facebook receives.
   Widget _buildAspectNotice() {
     final width = _readPositiveInt(_widthController);
     final height = _readPositiveInt(_heightController);
@@ -3888,7 +3888,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         isVerticalNineBySixteen(width: width, height: height)) {
       return const SizedBox.shrink();
     }
-    if (width > height) return _buildPictureFitChoice();
+    if (width > height) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: PostDeeNotice(
@@ -8709,7 +8709,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                             ),
                             SizedBox(height: _currentStep == 0 ? 12 : 16),
                             if (_currentStep == 0) ...[
-                              _press(
+                              _withPictureFitSwitch(_press(
                                   _VideoPreviewCard(
                                     videoName: _selectedVideoName,
                                     coverImagePath:
@@ -8730,7 +8730,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                     preparing: _preparingClip,
                                     preparingImagePath: _preparingThumbnailPath,
                                   ),
-                                  enabled: !_formBusy),
+                                  enabled: !_formBusy)),
                               if (_preparingClip != null) ...[
                                 const SizedBox(height: 12),
                                 Center(

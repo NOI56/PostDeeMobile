@@ -4,10 +4,13 @@
 // It calls the same code the app uses, makes local files only and deletes
 // them: nothing is uploaded, posted, or charged. See docs/DEVICE_BENCHMARK.md.
 
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
+import 'package:postdee_mobile/features/uploader/caption_media/caption_audio_copy.dart';
 import 'package:postdee_mobile/features/uploader/caption_media/caption_audio_extractor.dart';
 import 'package:postdee_mobile/features/uploader/caption_media/caption_visual_proxy_extractor.dart';
 import 'package:postdee_mobile/features/uploader/clip_edit_export.dart';
@@ -106,6 +109,21 @@ void main() {
     await audio.cleanup();
   }, timeout: _stepTimeout);
 
+  testWidgets('04b AI caption Standard: sound encoded as before',
+      (tester) async {
+    // Reads only whether there is sound, so the file is always encoded: the
+    // way every build before 2026-12-12 made it, to compare with step 04.
+    final audio = await recorder.time(
+      'AI caption Standard (sound, encoded)',
+      () => CaptionAudioExtractor(
+              hasAudioStream: (file) async =>
+                  (await inspectCaptionAudio(file))?.hasAudio)
+          .extract(clips.portrait),
+      details: (audio) => {'kb': audio.file.lengthSync() ~/ 1024},
+    );
+    await audio.cleanup();
+  }, timeout: _stepTimeout);
+
   testWidgets('05 AI caption Smart: preview video', (tester) async {
     final preview = await recorder.time(
       'AI caption Smart (preview video)',
@@ -114,6 +132,57 @@ void main() {
       details: (preview) => {'kb': preview.file.lengthSync() ~/ 1024},
     );
     await preview.cleanup();
+  }, timeout: _stepTimeout);
+
+  // The Smart preview's parts on their own (2026-12-12): the keyframe probe,
+  // then each way of making the preview, so a slow phone shows which part is
+  // slow. Test builds also log 'PostDee caption preview' and 'PostDee caption
+  // sound' lines with the engine and times.
+  testWidgets('05a Smart preview: keyframe probe', (tester) async {
+    await recorder.time(
+      'Smart preview keyframe probe',
+      () => probeCaptionPreviewKeyframes(clips.portrait),
+      details: (keyframes) => {
+        'gap': keyframes?.largestGapSeconds,
+        'duration': keyframes?.durationSeconds,
+        'keyframesOnly': captionPreviewDecodesKeyframesOnly(keyframes),
+      },
+    );
+  }, timeout: _stepTimeout);
+
+  Future<void> timePreview(
+      String label, CaptionVisualProxyExtractor extractor) async {
+    final preview = await recorder.time(
+      label,
+      () => extractor.extract(clips.portrait),
+      details: (preview) => {'kb': preview.file.lengthSync() ~/ 1024},
+    );
+    await preview.cleanup();
+  }
+
+  testWidgets('05b Smart preview: FFmpeg keyframes only', (tester) async {
+    await timePreview(
+        'Smart preview FFmpeg keyframes only',
+        CaptionVisualProxyExtractor.captionPreview(
+            probeKeyframeGap: (_) async =>
+                const CaptionPreviewKeyframes(largestGapSeconds: 1)));
+  }, timeout: _stepTimeout);
+
+  testWidgets('05b2 Smart preview: keyframes only, sound encoded',
+      (tester) async {
+    await timePreview(
+        'Smart preview keyframes only, sound encoded',
+        CaptionVisualProxyExtractor.captionPreview(
+            probeKeyframeGap: (_) async =>
+                const CaptionPreviewKeyframes(largestGapSeconds: 1),
+            inspectAudio: (_) async => null));
+  }, timeout: _stepTimeout);
+
+  testWidgets('05c Smart preview: FFmpeg every frame', (tester) async {
+    await timePreview(
+        'Smart preview FFmpeg every frame',
+        CaptionVisualProxyExtractor.captionPreview(
+            probeKeyframeGap: (_) async => null));
   }, timeout: _stepTimeout);
 
   testWidgets('06 split into 2 parts at automatic points', (tester) async {
@@ -227,5 +296,131 @@ void main() {
       );
       await prepared.cleanupTemporaryFiles();
     }
+  }, timeout: _stepTimeout);
+
+  // A 4K phone recording (2026-12-12, owner): every output is 1080p class, so
+  // the phone decodes each 4K picture first and a cut cannot be a plain copy.
+  // The clip is optional; a run that did not push it skips these steps.
+  Future<File?> fourKClip() async {
+    final support = await getApplicationSupportDirectory();
+    final clip = File('${support.path}${Platform.pathSeparator}'
+        '$benchClipFolderName${Platform.pathSeparator}$benchFourKClipName');
+    return await clip.exists() && await clip.length() > 0 ? clip : null;
+  }
+
+  testWidgets('10a 4K: split 20 s into 2 parts (automatic)', (tester) async {
+    final clip = await fourKClip();
+    if (clip == null) return;
+    final media = await const FfmpegPublishMediaProbe().call(clip);
+    ClipSplitEngineReport? report;
+    final batch = await recorder.time(
+      '4K split 20 s into 2 parts (automatic)',
+      () => FastClipSegmenter(onReport: (value) => report = value)
+          .call(ClipSegmentRequest(
+        inputFile: clip,
+        fileName: benchFourKClipName,
+        ranges: [
+          _range(0, 0, 10, automatic: true),
+          _range(1, 10, 20, automatic: true),
+        ],
+        displayWidth: media.width,
+        displayHeight: media.height,
+      )),
+      details: (batch) => _splitDetails(batch, report),
+    );
+    await batch.cleanupTemporaryFiles();
+  }, timeout: _stepTimeout);
+
+  testWidgets('10b 4K: files for posting to 4 channels', (tester) async {
+    final clip = await fourKClip();
+    if (clip == null) return;
+    final media = await const FfmpegPublishMediaProbe().call(clip);
+    final source = PublishVideoSource.fromMediaMetadata(media)!;
+    final plan = planPublishVideos(
+      source: source,
+      platforms: {
+        SocialPlatform.tiktok,
+        SocialPlatform.youtubeShorts,
+        SocialPlatform.instagramReels,
+        SocialPlatform.facebookReels,
+      },
+      mainMustBePrepared: true,
+    );
+    final prepare = FfmpegTikTokVideoPreparer().call;
+    final files = <(String, PublishVideoEncodeSpec?, bool)>[
+      ('main', plan.main, plan.mainMayPassThrough),
+      for (final variant in plan.extraVariants)
+        (variant.name, plan.specFor(variant), false),
+    ];
+    for (final (name, spec, passThrough) in files) {
+      var renders = 1;
+      final prepared = await recorder.time(
+        '4K post file "$name" from 20 s',
+        () => prepare(TikTokVideoPreparationRequest(
+          inputFile: clip,
+          fileName: benchFourKClipName,
+          maxDurationSeconds: 600,
+          spec: spec,
+          allowPassthrough: passThrough,
+          onAttempt: (attempt, _) => renders = attempt,
+        )),
+        details: (prepared) => {
+          'width': prepared.width,
+          'height': prepared.height,
+          'untouched': prepared.isPassthrough,
+          'renders': renders,
+        },
+      );
+      await prepared.cleanupTemporaryFiles();
+    }
+  }, timeout: _stepTimeout);
+
+  testWidgets('10c 4K: 10 still pictures', (tester) async {
+    final clip = await fourKClip();
+    if (clip == null) return;
+    final frames = await recorder.time(
+      '4K extract 10 still pictures',
+      () => FfmpegClipFrameExtractor().call(clip),
+      details: (frames) => {'pictures': frames.length},
+    );
+    await cleanupExtractedCaptionFrames(frames, clip);
+  }, timeout: _stepTimeout);
+
+  testWidgets('10d 4K: Smart preview as the app makes it', (tester) async {
+    final clip = await fourKClip();
+    if (clip == null) return;
+    final preview = await recorder.time(
+      '4K Smart preview (app default)',
+      () => CaptionVisualProxyExtractor.captionPreview().extract(clip),
+      details: (preview) => {'kb': preview.file.lengthSync() ~/ 1024},
+    );
+    await preview.cleanup();
+  }, timeout: _stepTimeout);
+
+  testWidgets('10e 4K: preview and stills together, as the app makes them',
+      (tester) async {
+    // Last, because a phone that runs out of memory here ends the run. The
+    // caption step prepares the Smart preview and the 10 stills at once.
+    final clip = await fourKClip();
+    if (clip == null) return;
+    final made = await recorder.time(
+      '4K Smart preview and 10 stills together',
+      () async {
+        final results = await Future.wait<Object>([
+          CaptionVisualProxyExtractor.captionPreview().extract(clip),
+          FfmpegClipFrameExtractor().call(clip),
+        ]);
+        return (
+          preview: results[0] as CaptionVisualProxyArtifact,
+          frames: results[1] as List<File>,
+        );
+      },
+      details: (made) => {
+        'kb': made.preview.file.lengthSync() ~/ 1024,
+        'pictures': made.frames.length,
+      },
+    );
+    await made.preview.cleanup();
+    await cleanupExtractedCaptionFrames(made.frames, clip);
   }, timeout: _stepTimeout);
 }

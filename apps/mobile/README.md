@@ -1,5 +1,42 @@
 # PostDee Mobile
 
+## Cover picker like TikTok's, with a profile preview (2026-12-11)
+
+PR #640 (main 5b07797d), branch `claude/cover-picker-preview`. The owner
+showed the cover picker squeezing a landscape test clip (all colour bars
+visible, a circle drawn as a tall oval) and asked for a picker like
+TikTok's, with a "พรีวิว" button.
+
+- **Cause of the squeeze.** The picker drew the player at the size it
+  reports, which is the stored shape. A clip stored 1080x2400 with a 400:81
+  pixel ratio (a landscape game recording) showed upright and narrow, while
+  the saved cover (square-pixel filter, middle 9:16 cut) was right: the
+  seller saw something other than the cover they got. #629 had fixed the
+  full-screen preview the same way; the picker was missed.
+- **Fix.** The composer passes the clip's square-pixel shape
+  (`CoverEditorRequest.pictureAspectRatio`, from `_clipPictureAspectRatio`)
+  and the picture fills the 9:16 box from the middle, the same cut as the
+  saved cover. A split-set part has no shape passed (parts are made in
+  square pixels since #623) and keeps the player's size.
+- **TikTok-style picker.** The slider is a strip of ten 9:16 stills with a
+  green window over the chosen frame (`cover_frame_strip.dart`); the same
+  slider lies over it unseen, so taps, drags, screen readers and keyboards
+  work as before. Stills are read by FFmpeg in square pixels with one
+  keyframe seek each (`cover_frame_stills.dart`), one at a time after the
+  player opened. The 1/8 at the top and bottom that a 3:4 profile tile
+  leaves out is dimmed, and "พรีวิว" opens a profile grid mock with the
+  cover as its first tile and a note that TikTok and Instagram trim a little
+  (`cover_profile_preview_screen.dart`). Both only when TikTok or Instagram
+  is among the channels. No cover text or uploaded image (retired
+  2026-11-14).
+- **Other.** `_openCoverEditor` moved from `uploader_screen.dart` to
+  `uploader_cover_editor.dart`. New copy in all seven languages.
+- **Checks.** New `cover_editor_profile_preview_test.dart` and
+  `cover_frame_stills_test.dart`; local CI on head c42c89e5 (Actions
+  blocked): API 6,914 passed, Flutter 10,414 passed, analyze clean.
+- **Not done.** Not checked on a phone. The clip editor's own strip stills
+  still ignore the pixel ratio (pre-existing).
+
 ## Media3 fallback progress tests wait on reports, not time (2026-12-11)
 
 Branch `claude/quirky-brattain-a45c78`. "FFmpeg after Media3 is announced as

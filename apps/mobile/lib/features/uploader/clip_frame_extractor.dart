@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_kit.dart';
+import 'package:ffmpeg_kit_flutter_new_video/ffprobe_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
 
 import '../../core/media/video_duration_probe.dart';
@@ -81,12 +82,14 @@ List<String> buildClipFrameArguments({
   required double seconds,
   required String inputPath,
   required String outputPath,
+  int? decoderThreads,
 }) =>
     [
       '-y',
       // Fast-seek before input, grab a single frame as a JPEG.
       '-ss',
       seconds.toStringAsFixed(2),
+      if (decoderThreads != null) ...['-threads', '$decoderThreads'],
       '-i',
       inputPath,
       '-frames:v',
@@ -105,21 +108,55 @@ List<String> buildClipFrameArguments({
 /// audio or Smart preview that is prepared alongside.
 const captionFrameExtractionLanes = 4;
 
+/// A clip bigger than 1080p (a 4K recording) takes its frames one at a time,
+/// each decoded on [captionFrameLargeClipDecoderThreads] threads. Four 4K
+/// decodes at once ran a 2 GB Galaxy A10 out of memory and Android closed the
+/// app (Test Lab, 2026-12-12).
+const captionFrameLargeClipShortSide = 1080;
+const captionFrameLargeClipDecoderThreads = 2;
+
+/// Whether a clip of [width] x [height] needs the one-at-a-time frames.
+/// Unknown sizes keep the usual lanes, as before.
+bool captionFramesNeedLargeClipCare(int? width, int? height) {
+  if (width == null || height == null || width <= 0 || height <= 0) {
+    return false;
+  }
+  return math.min(width, height) > captionFrameLargeClipShortSide;
+}
+
+/// Reads a clip's duration and picture size in one look; any part may be
+/// null when it cannot be read.
+typedef ClipFrameSourceProbe = Future<({double? duration, int? width, int? height})>
+    Function(File videoFile);
+
 /// Runs one FFmpeg command and says whether it succeeded. Injectable so the
 /// extractor can be tested without the native plugin.
 typedef ClipFrameFfmpegRunner = Future<bool> Function(List<String> arguments);
 
 class FfmpegClipFrameExtractor {
+  /// [probeSource] reads the duration and the picture size together. Without
+  /// it, an injected [probeDuration] gives the duration and the size stays
+  /// unknown; with neither, one native read gives both.
   FfmpegClipFrameExtractor({
     VideoDurationProbe? probeDuration,
+    ClipFrameSourceProbe? probeSource,
     bool? nativeFfmpegAvailable,
     ClipFrameFfmpegRunner? runFfmpeg,
   })  : probeDuration = probeDuration ?? const FfprobeVideoDurationProbe().call,
+        probeSource = probeSource ??
+            (probeDuration == null
+                ? _probeNativeSource
+                : (videoFile) async => (
+                      duration: await probeDuration(videoFile),
+                      width: null,
+                      height: null,
+                    )),
         nativeFfmpegAvailable =
             nativeFfmpegAvailable ?? (Platform.isAndroid || Platform.isIOS),
         runFfmpeg = runFfmpeg ?? _runNativeFfmpeg;
 
   final VideoDurationProbe probeDuration;
+  final ClipFrameSourceProbe probeSource;
   final bool nativeFfmpegAvailable;
   final ClipFrameFfmpegRunner runFfmpeg;
 
@@ -134,8 +171,9 @@ class FfmpegClipFrameExtractor {
     final directory = await Directory.systemTemp.createTemp('postdee-frames-');
     var succeeded = false;
     try {
-      final duration = await probeDuration(videoFile);
-      final timestamps = captionFrameTimestamps(duration, maxFrames);
+      final probe = await probeSource(videoFile);
+      final largeClip = captionFramesNeedLargeClipCare(probe.width, probe.height);
+      final timestamps = captionFrameTimestamps(probe.duration, maxFrames);
       // Filled by index, so the frames keep the clip's order however the
       // lanes finish.
       final extracted = List<File?>.filled(timestamps.length, null);
@@ -151,6 +189,8 @@ class FfmpegClipFrameExtractor {
             seconds: timestamps[index],
             inputPath: videoFile.path,
             outputPath: output.path,
+            decoderThreads:
+                largeClip ? captionFrameLargeClipDecoderThreads : null,
           ));
           if (succeededFrame && await output.exists()) {
             extracted[index] = output;
@@ -162,7 +202,10 @@ class FfmpegClipFrameExtractor {
       }
 
       await Future.wait([
-        for (var count = 0; count < captionFrameExtractionLanes; count++) lane(),
+        for (var count = 0;
+            count < (largeClip ? 1 : captionFrameExtractionLanes);
+            count++)
+          lane(),
       ]);
       final frames = extracted.whereType<File>().toList();
 
@@ -171,6 +214,31 @@ class FfmpegClipFrameExtractor {
     } finally {
       if (!succeeded) await directory.delete(recursive: true);
     }
+  }
+}
+
+Future<({double? duration, int? width, int? height})> _probeNativeSource(
+    File videoFile) async {
+  try {
+    final session = await FFprobeKit.getMediaInformation(videoFile.path);
+    final information = session.getMediaInformation();
+    if (information == null) return (duration: null, width: null, height: null);
+    final seconds = double.tryParse(information.getDuration() ?? '');
+    int? width;
+    int? height;
+    for (final stream in information.getStreams()) {
+      if (stream.getType() != 'video') continue;
+      width = stream.getWidth();
+      height = stream.getHeight();
+      break;
+    }
+    return (
+      duration: seconds != null && seconds > 0 ? seconds : null,
+      width: width,
+      height: height,
+    );
+  } catch (_) {
+    return (duration: null, width: null, height: null);
   }
 }
 

@@ -2,14 +2,13 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_kit.dart';
-import 'package:ffmpeg_kit_flutter_new_video/ffprobe_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/media/video_duration_probe.dart';
+import 'caption_audio_copy.dart';
 
-typedef CaptionAudioFfmpegRunner = Future<bool> Function(
-    List<String> arguments);
+typedef CaptionAudioFfmpegRunner = Future<bool> Function(List<String> arguments);
 typedef CaptionAudioStreamProbe = Future<bool?> Function(File source);
 typedef CaptionAudioWorkingDirectoryFactory = Future<Directory> Function();
 
@@ -123,14 +122,22 @@ class CaptionAudioChunksArtifact {
 }
 
 class CaptionAudioExtractor {
+  /// [inspectAudio] reads the clip's sound once, both to check there is any
+  /// and to decide whether [extract] can copy it as it is (see
+  /// [captionAudioCanCopy]). A test that passes only [hasAudioStream] always
+  /// gets the encoded file.
   CaptionAudioExtractor({
     CaptionAudioFfmpegRunner? runFfmpeg,
     CaptionAudioStreamProbe? hasAudioStream,
+    CaptionAudioInspector? inspectAudio,
     VideoDurationProbe? probeDuration,
     CaptionAudioWorkingDirectoryFactory? createWorkingDirectory,
     Duration probeRetryDelay = _defaultCaptionAudioProbeRetryDelay,
   })  : _runFfmpeg = runFfmpeg ?? _runNativeFfmpeg,
-        _hasAudioStream = hasAudioStream ?? _probeNativeAudioStream,
+        _inspectAudio = inspectAudio ??
+            (hasAudioStream == null
+                ? inspectCaptionAudio
+                : _inspectionFromStreamProbe(hasAudioStream)),
         _probeDuration =
             probeDuration ?? const FfprobeVideoDurationProbe().call,
         _createWorkingDirectory =
@@ -138,7 +145,7 @@ class CaptionAudioExtractor {
         _probeRetryDelay = probeRetryDelay;
 
   final CaptionAudioFfmpegRunner _runFfmpeg;
-  final CaptionAudioStreamProbe _hasAudioStream;
+  final CaptionAudioInspector _inspectAudio;
   final VideoDurationProbe _probeDuration;
   final CaptionAudioWorkingDirectoryFactory _createWorkingDirectory;
   final Duration _probeRetryDelay;
@@ -151,7 +158,8 @@ class CaptionAudioExtractor {
     }
 
     final watch = Stopwatch()..start();
-    if (!await _readAudioStreamSafely(source)) {
+    final inspection = await _inspectSafely(source);
+    if (!inspection.hasAudio) {
       throw const CaptionAudioExtractionException(
         CaptionAudioExtractionFailure.noAudioStream,
       );
@@ -166,7 +174,9 @@ class CaptionAudioExtractor {
         'postdee-ai-edit-audio.m4a',
       );
       final encodeStartMs = watch.elapsedMilliseconds;
-      final succeeded = await _runFfmpeg([
+      final copied = captionAudioCanCopy(inspection.source) &&
+          await _copyAudio(source, output);
+      final succeeded = copied || await _runFfmpeg([
         '-y',
         '-i',
         source.path,
@@ -195,14 +205,15 @@ class CaptionAudioExtractor {
       }
 
       final checkStartMs = watch.elapsedMilliseconds;
-      if (!await _readAudioStreamSafely(output)) {
+      if (!copied && !(await _inspectSafely(output)).hasAudio) {
         throw const CaptionAudioExtractionException(
           CaptionAudioExtractionFailure.emptyOutput,
         );
       }
       if (!kReleaseMode) {
         // Test builds log where the time went, for the device benchmark.
-        debugPrint('PostDee caption sound: inspectMs=$inspectMs '
+        debugPrint('PostDee caption sound: copied=$copied '
+            'inspectMs=$inspectMs '
             'encodeMs=${checkStartMs - encodeStartMs} '
             'checkMs=${watch.elapsedMilliseconds - checkStartMs}');
       }
@@ -232,7 +243,7 @@ class CaptionAudioExtractor {
       );
     }
 
-    if (!await _readAudioStreamSafely(source)) {
+    if (!(await _inspectSafely(source)).hasAudio) {
       throw const CaptionAudioExtractionException(
         CaptionAudioExtractionFailure.noAudioStream,
       );
@@ -301,7 +312,8 @@ class CaptionAudioExtractor {
       }
 
       for (final file in files) {
-        if (await file.length() <= 0 || !await _readAudioStreamSafely(file)) {
+        if (await file.length() <= 0 ||
+            !(await _inspectSafely(file)).hasAudio) {
           throw const CaptionAudioExtractionException(
             CaptionAudioExtractionFailure.emptyOutput,
           );
@@ -329,12 +341,41 @@ class CaptionAudioExtractor {
     }
   }
 
-  Future<bool> _readAudioStreamSafely(File source) async {
+  /// Copies the first sound track as it is; false (and no file left) when
+  /// the copy fails or holds no sound, so the caller encodes instead.
+  Future<bool> _copyAudio(File source, File output) async {
+    try {
+      final copied = await _runFfmpeg([
+        '-y',
+        '-i',
+        source.path,
+        '-map',
+        '0:a:0',
+        '-c:a',
+        'copy',
+        output.path,
+      ]);
+      if (copied &&
+          await output.exists() &&
+          await output.length() > 0 &&
+          (await _inspectAudio(output))?.hasAudio == true) {
+        return true;
+      }
+    } catch (_) {
+      // Encoding below still makes the file.
+    }
+    try {
+      if (await output.exists()) await output.delete();
+    } catch (_) {}
+    return false;
+  }
+
+  Future<CaptionAudioInspection> _inspectSafely(File source) async {
     for (var attempt = 1; attempt <= _captionAudioProbeAttempts; attempt += 1) {
       try {
-        final hasAudioStream = await _hasAudioStream(source);
-        if (hasAudioStream != null) {
-          return hasAudioStream;
+        final inspection = await _inspectAudio(source);
+        if (inspection != null) {
+          return inspection;
         }
       } catch (_) {
         // A native FFprobe session can fail briefly after file selection.
@@ -379,17 +420,14 @@ Future<bool> _runNativeFfmpeg(List<String> arguments) async {
   return ReturnCode.isSuccess(await session.getReturnCode());
 }
 
-Future<bool?> _probeNativeAudioStream(File source) async {
-  final session = await FFprobeKit.getMediaInformation(source.path);
-  final mediaInformation = session.getMediaInformation();
-  if (mediaInformation == null) {
-    return null;
-  }
-
-  return mediaInformation.getStreams().any(
-        (stream) => stream.getType() == 'audio',
-      );
-}
+CaptionAudioInspector _inspectionFromStreamProbe(
+        CaptionAudioStreamProbe hasAudioStream) =>
+    (source) async {
+      final hasAudio = await hasAudioStream(source);
+      return hasAudio == null
+          ? null
+          : CaptionAudioInspection(hasAudio: hasAudio);
+    };
 
 Future<Directory> _createSystemWorkingDirectory() =>
     Directory.systemTemp.createTemp('postdee-ai-edit-audio-');

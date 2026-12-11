@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/features/uploader/caption_media/caption_audio_copy.dart';
 import 'package:postdee_mobile/features/uploader/caption_media/caption_audio_extractor.dart';
 
 void main() {
@@ -274,5 +275,94 @@ void main() {
       ),
     );
     expect(await workingDirectory!.exists(), isFalse);
+  });
+
+  group("the clip's own sound", () {
+    const smallAac = CaptionAudioInspection(
+      hasAudio: true,
+      source: CaptionAudioSource(
+          codec: 'aac',
+          channels: 2,
+          bitsPerSecond: 128000,
+          durationSeconds: 60),
+    );
+
+    Future<(CaptionAudioArtifact, List<List<String>>)> extractWith(
+      CaptionAudioInspection? Function(File file) inspect, {
+      bool Function(List<String> arguments)? succeeds,
+    }) async {
+      final runs = <List<String>>[];
+      final extractor = CaptionAudioExtractor(
+        inspectAudio: (file) async => inspect(file),
+        runFfmpeg: (arguments) async {
+          runs.add(arguments);
+          final ok = succeeds?.call(arguments) ?? true;
+          if (ok) await File(arguments.last).writeAsBytes([4, 5, 6]);
+          return ok;
+        },
+        createWorkingDirectory: createWorkingDirectory,
+        probeRetryDelay: Duration.zero,
+      );
+      final artifact = await extractor.extract(source);
+      addTearDown(artifact.cleanup);
+      return (artifact, runs);
+    }
+
+    test('small AAC sound is copied as it is, from its first track', () async {
+      final (artifact, runs) = await extractWith((_) => smallAac);
+      expect(runs.single, [
+        '-y',
+        '-i',
+        source.path,
+        '-map',
+        '0:a:0',
+        '-c:a',
+        'copy',
+        artifact.file.path,
+      ]);
+      expect(artifact.file.path, endsWith('.m4a'));
+      expect(await artifact.file.readAsBytes(), [4, 5, 6]);
+    });
+
+    test('a copy that fails or holds no sound is encoded instead', () async {
+      final (failed, failedRuns) = await extractWith((_) => smallAac,
+          succeeds: (arguments) => !arguments.contains('copy'));
+      expect(failedRuns, hasLength(2));
+      expect(failedRuns.last, containsAllInOrder(['-c:a', 'aac', '-b:a', '64k']));
+      expect(await failed.file.readAsBytes(), [4, 5, 6]);
+
+      // The copied file reads back without sound; the encoded one has it.
+      var outputReads = 0;
+      final (silent, silentRuns) = await extractWith((file) {
+        if (file.path == source.path) return smallAac;
+        outputReads += 1;
+        return CaptionAudioInspection(hasAudio: outputReads > 1);
+      });
+      expect(silentRuns, hasLength(2));
+      expect(silentRuns.last, containsAllInOrder(['-c:a', 'aac']));
+      expect(await silent.file.exists(), isTrue);
+    });
+
+    test('other, large or unknown sound is encoded as before', () async {
+      for (final audio in const [
+        CaptionAudioSource(
+            codec: 'mp3', bitsPerSecond: 128000, durationSeconds: 60),
+        // 8 MiB is about 8:44 at 128 kbps.
+        CaptionAudioSource(
+            codec: 'aac', bitsPerSecond: 128000, durationSeconds: 600),
+        CaptionAudioSource(codec: 'aac', durationSeconds: 60),
+        CaptionAudioSource(codec: 'aac', bitsPerSecond: 128000),
+        CaptionAudioSource(
+            codec: 'aac',
+            channels: 6,
+            bitsPerSecond: 384000,
+            durationSeconds: 60),
+      ]) {
+        final (_, runs) = await extractWith(
+            (_) => CaptionAudioInspection(hasAudio: true, source: audio));
+        expect(runs.single, containsAllInOrder(['-ac', '1', '-ar', '16000']));
+        expect(runs.single, isNot(contains('copy')));
+      }
+    });
   });
 }

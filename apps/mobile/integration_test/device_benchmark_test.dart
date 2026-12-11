@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
+import 'package:postdee_mobile/features/uploader/caption_media/caption_audio_copy.dart';
 import 'package:postdee_mobile/features/uploader/caption_media/caption_audio_extractor.dart';
 import 'package:postdee_mobile/features/uploader/caption_media/caption_visual_proxy_extractor.dart';
 import 'package:postdee_mobile/features/uploader/clip_edit_export.dart';
@@ -108,6 +109,21 @@ void main() {
     await audio.cleanup();
   }, timeout: _stepTimeout);
 
+  testWidgets('04b AI caption Standard: sound encoded as before',
+      (tester) async {
+    // Reads only whether there is sound, so the file is always encoded: the
+    // way every build before 2026-12-12 made it, to compare with step 04.
+    final audio = await recorder.time(
+      'AI caption Standard (sound, encoded)',
+      () => CaptionAudioExtractor(
+              hasAudioStream: (file) async =>
+                  (await inspectCaptionAudio(file))?.hasAudio)
+          .extract(clips.portrait),
+      details: (audio) => {'kb': audio.file.lengthSync() ~/ 1024},
+    );
+    await audio.cleanup();
+  }, timeout: _stepTimeout);
+
   testWidgets('05 AI caption Smart: preview video', (tester) async {
     final preview = await recorder.time(
       'AI caption Smart (preview video)',
@@ -149,20 +165,22 @@ void main() {
         'Smart preview FFmpeg keyframes only',
         CaptionVisualProxyExtractor.captionPreview(
             probeKeyframeGap: (_) async =>
+                const CaptionPreviewKeyframes(largestGapSeconds: 1)));
+  }, timeout: _stepTimeout);
+
+  testWidgets('05b2 Smart preview: keyframes only, sound encoded',
+      (tester) async {
+    await timePreview(
+        'Smart preview keyframes only, sound encoded',
+        CaptionVisualProxyExtractor.captionPreview(
+            probeKeyframeGap: (_) async =>
                 const CaptionPreviewKeyframes(largestGapSeconds: 1),
-            tryMedia3: false));
+            inspectAudio: (_) async => null));
   }, timeout: _stepTimeout);
 
   testWidgets('05c Smart preview: FFmpeg every frame', (tester) async {
     await timePreview(
         'Smart preview FFmpeg every frame',
-        CaptionVisualProxyExtractor.captionPreview(
-            probeKeyframeGap: (_) async => null, tryMedia3: false));
-  }, timeout: _stepTimeout);
-
-  testWidgets('05d Smart preview: Media3 every frame', (tester) async {
-    await timePreview(
-        'Smart preview Media3 every frame',
         CaptionVisualProxyExtractor.captionPreview(
             probeKeyframeGap: (_) async => null));
   }, timeout: _stepTimeout);
@@ -379,15 +397,30 @@ void main() {
     await preview.cleanup();
   }, timeout: _stepTimeout);
 
-  testWidgets('10e 4K: Smart preview on Media3, every frame', (tester) async {
+  testWidgets('10e 4K: preview and stills together, as the app makes them',
+      (tester) async {
+    // Last, because a phone that runs out of memory here ends the run. The
+    // caption step prepares the Smart preview and the 10 stills at once.
     final clip = await fourKClip();
     if (clip == null) return;
-    final preview = await recorder.time(
-      '4K Smart preview Media3 every frame',
-      () => CaptionVisualProxyExtractor.captionPreview(
-          probeKeyframeGap: (_) async => null).extract(clip),
-      details: (preview) => {'kb': preview.file.lengthSync() ~/ 1024},
+    final made = await recorder.time(
+      '4K Smart preview and 10 stills together',
+      () async {
+        final results = await Future.wait<Object>([
+          CaptionVisualProxyExtractor.captionPreview().extract(clip),
+          FfmpegClipFrameExtractor().call(clip),
+        ]);
+        return (
+          preview: results[0] as CaptionVisualProxyArtifact,
+          frames: results[1] as List<File>,
+        );
+      },
+      details: (made) => {
+        'kb': made.preview.file.lengthSync() ~/ 1024,
+        'pictures': made.frames.length,
+      },
     );
-    await preview.cleanup();
+    await made.preview.cleanup();
+    await cleanupExtractedCaptionFrames(made.frames, clip);
   }, timeout: _stepTimeout);
 }

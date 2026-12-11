@@ -6,7 +6,7 @@ import 'dart:typed_data';
 import 'dart:ui' show lerpDouble;
 
 import 'package:clock/clock.dart';
-import 'package:flutter/foundation.dart' show mapEquals;
+import 'package:flutter/foundation.dart' show kIsWeb, mapEquals;
 import 'package:flutter/material.dart';
 import '../../core/localization/postdee_text.dart';
 import 'package:flutter/services.dart'
@@ -154,6 +154,8 @@ part 'uploader_long_clip.dart';
 part 'uploader_publish_files.dart';
 part 'uploader_publish_refusals.dart';
 part 'uploader_clip_prefetch.dart';
+part 'uploader_early_render.dart';
+part 'uploader_early_shrink.dart';
 part 'uploader_action_bar.dart';
 part 'uploader_step_navigation.dart';
 part 'uploader_clip_editor.dart';
@@ -1207,6 +1209,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _switchClosedTikTokDirectPost();
       _switchClosedFacebookPageDraft();
     });
+    _scheduleEarlyPublishRender();
   }
 
   /// Fails open, unlike TikTok Direct Post: only an explicit
@@ -4069,6 +4072,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     _replaceCaptionPreparation(null);
     _discardKeptPublishPreparation();
     _dropClipPrefetch();
+    _dropEarlyPublishRender();
     WidgetsBinding.instance.removeObserver(this);
     PostDeeAuthSessionStore.instance
         .removeListener(_handleCaptionQuotaSessionChanged);
@@ -6122,6 +6126,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         _activeIsClipGroupSource = saved.isClipGroupSource;
         _platformSettings = saved.platformSettings;
         _selectedVideoName = saved.videoName;
+        _earlyPublishRenderClipSaved(localPath, saved.videoPath);
         _localFilePathController.text = saved.videoPath;
         _fileNameController.text = saved.videoName;
         _sizeBytesController.text = saved.videoSizeBytes.toString();
@@ -6249,6 +6254,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     // The next caption belongs to a new post, even from the same file.
     _lastLearnedCaptionEdit = null;
     _discardKeptPublishPreparation();
+    _dropEarlyPublishRender();
     final keepReview = _clipCaptionComposer?.submittingReview == true &&
         _clipCaptionComposer!.owned;
     if (!keepReview) {
@@ -7417,7 +7423,8 @@ class _UploaderScreenState extends State<UploaderScreen>
             files: _wholeClipPreparationFiles(
                 planned: Set<SocialPlatform>.of(_selectedPlatforms),
                 sent: submittedPlatforms,
-                prepareTikTok: needsTikTokPreparation));
+                prepareTikTok: needsTikTokPreparation,
+                fit: submittedDraft.pictureFit));
         // Files a clip set is still making ahead for this clip are waited
         // for here, which is preparation, not a check (seen on a phone
         // 2026-12-02: the line read "checking" for 40 s).
@@ -7426,7 +7433,8 @@ class _UploaderScreenState extends State<UploaderScreen>
         }
         // Files a failed attempt made from these same inputs are sent again
         // as they are; any other kept set is deleted before anything is made.
-        final reused = await _takeKeptPublishPreparation(preparationKey);
+        final reused = await _takeKeptPublishPreparation(preparationKey,
+            report: report, isCancelled: cancelRequested);
         keepForRetry = reused;
         // This source's files (one render until _preparePublishFiles plans
         // them) take the bar's render part.

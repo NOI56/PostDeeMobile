@@ -28,6 +28,9 @@ extension _UploaderClipEditor on _UploaderScreenState {
     }
     final source = _videoDurationSeconds;
     _isOpeningClipEditor = true;
+    // The editor renders on the same video engine, and an edit replaces the
+    // clip, so files made ahead for this clip stop and go.
+    _dropEarlyPublishRender();
     try {
       final session = PostDeeAuthSessionStore.instance.captureSession();
       final result = await (widget.openClipEditor ?? showClipEditor)(

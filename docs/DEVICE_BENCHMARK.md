@@ -22,6 +22,7 @@ needed.
 | 04b Standard, encoded | `CaptionAudioExtractor(hasAudioStream: ...)` | The sound file the way builds before 2026-12-12 made it |
 | 05 AI caption Smart | `CaptionVisualProxyExtractor.captionPreview` | The preview video sent for a Smart caption |
 | 05a-05c Smart parts | `probeCaptionPreviewKeyframes`, preview with keyframes forced | The keyframe probe, keyframes-only (copied or encoded sound) and every-frame previews |
+| 05d-05e split set | `extract(windows:)`, `NativeCaptionWindowMedia` | Ten 3 s windows of the clip: sound copied or encoded, then Smart's preview and stills as the app makes them; each logs the media's length (30 s expected) |
 | 06 split, automatic points | `FastClipSegmenter` | Clip split into 2 parts (copy engine) |
 | 07 split, exact points | `FastClipSegmenter` | Clip split into 3 parts at chosen points |
 | 08 clip editor export | `FfmpegClipEditExporter` | Split, delete the middle, export |

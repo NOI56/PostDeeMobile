@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import '../../../core/media/video_duration_probe.dart';
 import 'caption_audio_copy.dart';
 import 'caption_media_limits.dart';
+import 'caption_source_windows.dart';
 
 typedef CaptionAudioFfmpegRunner = Future<bool> Function(List<String> arguments);
 typedef CaptionAudioStreamProbe = Future<bool?> Function(File source);
@@ -151,7 +152,11 @@ class CaptionAudioExtractor {
   final CaptionAudioWorkingDirectoryFactory _createWorkingDirectory;
   final Duration _probeRetryDelay;
 
-  Future<CaptionAudioArtifact> extract(File source) async {
+  /// The clip's sound for an AI caption: its first
+  /// [aiCaptionMaxSourceSeconds], or with [windows] those stretches of it
+  /// one after the other (a split set, see `caption_source_windows.dart`).
+  Future<CaptionAudioArtifact> extract(File source,
+      {CaptionSourceWindows? windows}) async {
     if (!await source.exists()) {
       throw const CaptionAudioExtractionException(
         CaptionAudioExtractionFailure.sourceMissing,
@@ -175,13 +180,18 @@ class CaptionAudioExtractor {
         'postdee-ai-edit-audio.m4a',
       );
       final encodeStartMs = watch.elapsedMilliseconds;
-      final copied = captionAudioCanCopy(inspection.source) &&
-          await _copyAudio(source, output);
+      final sent = inspection.source;
+      final copied = captionAudioCanCopy(
+              windows == null ? sent : sent?.lasting(windows.totalSeconds)) &&
+          await _copyAudio(source, output, windows);
       final succeeded = copied || await _runFfmpeg([
         '-y',
-        '-i',
-        source.path,
-        '-vn',
+        if (windows == null) ...[
+          '-i',
+          source.path,
+          '-vn',
+        ] else
+          ...captionWindowsSoundInputs(source.path, windows),
         '-ac',
         '1',
         '-ar',
@@ -191,7 +201,9 @@ class CaptionAudioExtractor {
         '-b:a',
         '64k',
         '-t',
-        '$aiCaptionMaxSourceSeconds',
+        windows == null
+            ? '$aiCaptionMaxSourceSeconds'
+            : captionWindowTime(windows.totalSeconds),
         output.path,
       ]);
 
@@ -216,6 +228,7 @@ class CaptionAudioExtractor {
       if (!kReleaseMode) {
         // Test builds log where the time went, for the device benchmark.
         debugPrint('PostDee caption sound: copied=$copied '
+            'windows=${windows?.windows.length ?? 0} '
             'inspectMs=$inspectMs '
             'encodeMs=${checkStartMs - encodeStartMs} '
             'checkMs=${watch.elapsedMilliseconds - checkStartMs}');
@@ -346,20 +359,60 @@ class CaptionAudioExtractor {
 
   /// Copies the first sound track as it is; false (and no file left) when
   /// the copy fails or holds no sound, so the caller encodes instead.
-  Future<bool> _copyAudio(File source, File output) async {
+  ///
+  /// With [windows] the track is copied whole (up to the last window) and
+  /// then cut into the windows: cutting the clip itself would start each
+  /// window's sound at the picture's keyframe before it, adding sound the
+  /// AI should not hear.
+  Future<bool> _copyAudio(File source, File output,
+      [CaptionSourceWindows? windows]) async {
+    final folder = output.parent.path;
+    final separator = Platform.pathSeparator;
+    final whole = File('$folder${separator}postdee-ai-edit-audio-whole.m4a');
+    final list = File('$folder${separator}postdee-ai-edit-audio.ffconcat');
     try {
-      final copied = await _runFfmpeg([
-        '-y',
-        '-i',
-        source.path,
-        '-map',
-        '0:a:0',
-        '-c:a',
-        'copy',
-        '-t',
-        '$aiCaptionMaxSourceSeconds',
-        output.path,
-      ]);
+      final copied = windows == null
+          ? await _runFfmpeg([
+              '-y',
+              '-i',
+              source.path,
+              '-map',
+              '0:a:0',
+              '-c:a',
+              'copy',
+              '-t',
+              '$aiCaptionMaxSourceSeconds',
+              output.path,
+            ])
+          : await _runFfmpeg([
+                '-y',
+                '-t',
+                captionWindowTime(windows.lastSourceSecond),
+                '-i',
+                source.path,
+                '-map',
+                '0:a:0',
+                '-c:a',
+                'copy',
+                whole.path,
+              ]) &&
+              await _writeConcatList(list, whole, windows) &&
+              await _runFfmpeg([
+                '-y',
+                '-f',
+                'concat',
+                '-safe',
+                '0',
+                '-i',
+                list.path,
+                '-map',
+                '0:a:0',
+                '-c:a',
+                'copy',
+                '-t',
+                captionWindowTime(windows.totalSeconds),
+                output.path,
+              ]);
       if (copied &&
           await output.exists() &&
           await output.length() > 0 &&
@@ -368,11 +421,24 @@ class CaptionAudioExtractor {
       }
     } catch (_) {
       // Encoding below still makes the file.
+    } finally {
+      for (final file in [whole, list]) {
+        try {
+          if (await file.exists()) await file.delete();
+        } catch (_) {}
+      }
     }
     try {
       if (await output.exists()) await output.delete();
     } catch (_) {}
     return false;
+  }
+
+  Future<bool> _writeConcatList(
+      File list, File media, CaptionSourceWindows windows) async {
+    await list.writeAsString(captionWindowsConcatList(media.path, windows),
+        flush: true);
+    return true;
   }
 
   Future<CaptionAudioInspection> _inspectSafely(File source) async {

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/features/uploader/caption_media/caption_source_windows.dart';
 import 'package:postdee_mobile/features/uploader/caption_media/caption_audio_copy.dart';
 import 'package:postdee_mobile/features/uploader/caption_media/caption_visual_proxy_extractor.dart';
 
@@ -211,6 +212,73 @@ void main() {
       final artifact = await extractor.extract(sourceClip());
       addTearDown(artifact.cleanup);
       expect(runs.single, isNot(contains('-skip_frame:v')));
+    });
+  });
+
+  group('a split set: the start of every part', () {
+    final windows = captionPartWindows([
+      (start: 0, end: 120),
+      (start: 120, end: 240),
+    ])!;
+
+    Future<(List<List<String>>, String?)> runWith(
+        {double gap = 1.0,
+        File? sound,
+        bool Function(List<String> arguments)? succeeds}) async {
+      final runs = <List<String>>[];
+      String? list;
+      final extractor = CaptionVisualProxyExtractor.captionPreview(
+        probeKeyframeGap: (_) async => CaptionPreviewKeyframes(
+            largestGapSeconds: gap, durationSeconds: 600),
+        inspectAudio: (_) async => null,
+        runFfmpeg: (arguments) async {
+          runs.add(arguments);
+          list ??= File(arguments[arguments.indexOf('-i') + 1])
+              .readAsStringSync();
+          final ok = succeeds?.call(arguments) ?? true;
+          if (ok) File(arguments.last).writeAsBytesSync([4, 5, 6]);
+          return ok;
+        },
+      );
+      final artifact = await extractor.extract(sourceClip(),
+          windows: windows, windowsSound: sound);
+      addTearDown(artifact.cleanup);
+      return (runs, list);
+    }
+
+    test('joins the windows and copies the sound cut to the same windows',
+        () async {
+      final sound = File('${Directory.systemTemp.path}/windows-sound.m4a');
+      final (runs, list) = await runWith(sound: sound);
+      final arguments = runs.single;
+      expect(
+          arguments,
+          containsAllInOrder([
+            '-skip_frame:v', 'nokey', '-f', 'concat', '-safe', '0', '-i', //
+            '-i', sound.path, '-map', '0:v:0', '-map', '1:a:0', //
+            '-c:a', 'copy', '-t', '60.000',
+          ]));
+      expect(list, contains('inpoint 120.000\noutpoint 150.000'));
+    });
+
+    test('without sound the preview has none', () async {
+      final (runs, _) = await runWith();
+      expect(runs.single, contains('-an'));
+      expect(runs.single, isNot(contains('1:a:0')));
+    });
+
+    test('keyframes far apart decode every frame, whatever the clip length',
+        () async {
+      final (runs, _) = await runWith(gap: 4);
+      expect(runs.single, isNot(contains('-skip_frame:v')));
+    });
+
+    test('a failed keyframes-only preview decodes every frame', () async {
+      final (runs, _) = await runWith(
+          succeeds: (arguments) => !arguments.contains('-skip_frame:v'));
+      expect(runs, hasLength(2));
+      expect(runs.last, isNot(contains('-skip_frame:v')));
+      expect(runs.last, containsAllInOrder(['-f', 'concat']));
     });
   });
 

@@ -7,6 +7,7 @@ import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
 
 import '../../core/media/video_duration_probe.dart';
 import 'caption_media/caption_media_limits.dart';
+import 'caption_media/caption_source_windows.dart';
 
 /// Extracts still frames from a local clip for AI captions on every paid plan,
 /// so Gemini also "looks at" the clip. Injectable so the uploader can be tested
@@ -161,8 +162,12 @@ class FfmpegClipFrameExtractor {
   final bool nativeFfmpegAvailable;
   final ClipFrameFfmpegRunner runFfmpeg;
 
+  /// Frames over the clip's first [aiCaptionMaxSourceSeconds], or with
+  /// [windows] over those stretches joined (a split set); each frame's
+  /// [captionFrameSeconds] is its time on the media the AI is shown.
   Future<List<File>> call(File videoFile,
-      {int maxFrames = aiCaptionMaxFrames}) async {
+      {int maxFrames = aiCaptionMaxFrames,
+      CaptionSourceWindows? windows}) async {
     // FFmpegKit runs only on the phone. Elsewhere (desktop tests and tools)
     // frames are skipped instead of waiting on a plugin that never answers.
     if (!nativeFfmpegAvailable || maxFrames < 1 || !await videoFile.exists()) {
@@ -176,7 +181,8 @@ class FfmpegClipFrameExtractor {
       final largeClip = captionFramesNeedLargeClipCare(probe.width, probe.height);
       // Only the part of the clip AI captions look at.
       final timestamps = captionFrameTimestamps(
-          aiCaptionSourceSeconds(probe.duration), maxFrames);
+          windows?.totalSeconds ?? aiCaptionSourceSeconds(probe.duration),
+          maxFrames);
       // Filled by index, so the frames keep the clip's order however the
       // lanes finish.
       final extracted = List<File?>.filled(timestamps.length, null);
@@ -189,7 +195,8 @@ class FfmpegClipFrameExtractor {
             '${directory.path}${Platform.pathSeparator}frame_${index + 1}.jpg',
           );
           final succeededFrame = await runFfmpeg(buildClipFrameArguments(
-            seconds: timestamps[index],
+            seconds: windows?.sourceSecondAt(timestamps[index]) ??
+                timestamps[index],
             inputPath: videoFile.path,
             outputPath: output.path,
             decoderThreads:

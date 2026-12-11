@@ -14,6 +14,12 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Split sets show the AI the start of every part (2026-12-12, local candidate)
+
+- Owner decision, the same day as the 3-minute look: a split set made from a clip over 3 minutes would otherwise give opening lines only to parts starting in the first 3 minutes, and none at all when one such part is left. The AI now sees the start of every part, joined: the 3 minutes shared evenly, at most 30 s a part (`captionPartWindowSeconds`, `captionPartWindows`), so 10 parts get 18 s and 30 parts 6 s. Overlapping parts (channels split differently) keep their own windows.
+- `CaptionAudioExtractor.extract(windows:)`: copyable AAC is copied up to the last window, then cut with an FFmpeg concat list (cutting the clip itself would start each window's sound at the video keyframe before it); other sound is read per window (`-ss`/`-t` inputs joined by the `concat` filter) and encoded. `CaptionVisualProxyExtractor.extract(windows:, windowsSound:)` decodes the concat list (keyframes only only when keyframes are at most 1.2 s apart) and copies the windows' sound. `FfmpegClipFrameExtractor.call(windows:)` spreads stills over the joined windows. `CaptionWindowMedia` (`NativeCaptionWindowMedia`) bundles the three for the uploader, injectable for tests.
+- `_composerCaptionParts` sends part ranges on the joined media; still times are on it too. `_CaptionPreparation.windowsKey` keeps prepared media from being sent for other parts.
+
 ## Faster AI caption media and the 3-minute look (2026-12-12, local candidate)
 
 - Test Lab (`postdee-bench-20261212-020033`, Galaxy A10, realme C11, Galaxy A06, Galaxy A25) timed each part of the caption preparation. FFmpeg's AAC encoder took most of it (14 s for 60 s of sound on the realme C11, 6 s on the Galaxy A10), in both the Standard sound file and the Smart preview; the keyframe probe took 2-5 s and timed out at 5 s on two phones, which then decoded every frame; Media3 made the Smart preview slower on 3 of 4 phones and up to 10x larger, so it was dropped; and four 4K still decodes at once ran the 2 GB Galaxy A10 out of memory.

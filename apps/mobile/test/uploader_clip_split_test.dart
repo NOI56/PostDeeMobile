@@ -9,6 +9,8 @@ import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/platform/postdee_screen_awake.dart';
 import 'package:postdee_mobile/features/captions/caption_writing_style_store.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
+import 'package:postdee_mobile/features/uploader/caption_media/caption_window_media.dart';
+import 'package:postdee_mobile/features/uploader/caption_media/caption_source_windows.dart';
 import 'package:postdee_mobile/features/uploader/caption_media/caption_audio_extractor.dart';
 import 'package:postdee_mobile/features/uploader/caption_media/caption_visual_proxy_extractor.dart';
 import 'package:postdee_mobile/features/uploader/clip_segmenter.dart';
@@ -174,6 +176,7 @@ class _Fixture extends VideoEnglishFixture {
               file: File('${folder.path}/sound.m4a')..writeAsBytesSync([1]),
               workingDirectory: folder);
         },
+        captionWindowMedia: const _NoWindowMedia(),
         extractCancellableCaptionVisualProxy: (_, __) async {
           final folder =
               await Directory.systemTemp.createTemp('postdee-test-preview-');
@@ -1817,4 +1820,27 @@ void main() {
       expect(find.byType(ClipSplitScreen), findsNothing);
     });
   }
+}
+
+/// A split set's part-start media never gets made here: no FFmpeg in widget
+/// tests.
+class _NoWindowMedia implements CaptionWindowMedia {
+  const _NoWindowMedia();
+
+  @override
+  Future<CaptionAudioArtifact> sound(File source, CaptionSourceWindows windows) =>
+      throw const CaptionAudioExtractionException(
+          CaptionAudioExtractionFailure.ffmpegFailed);
+
+  @override
+  Future<CaptionVisualProxyArtifact> preview(
+          File source, CaptionSourceWindows windows,
+          {File? sound, required CaptionVisualProxyCancellation cancellation}) =>
+      throw const CaptionVisualProxyException(
+          CaptionVisualProxyFailure.ffmpegFailed);
+
+  @override
+  Future<List<File>> frames(File source, CaptionSourceWindows windows,
+          {int maxFrames = 10}) async =>
+      const [];
 }

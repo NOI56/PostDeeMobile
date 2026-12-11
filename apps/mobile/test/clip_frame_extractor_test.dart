@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/features/uploader/caption_media/caption_source_windows.dart';
 import 'package:postdee_mobile/features/uploader/clip_frame_extractor.dart';
 
 void main() {
@@ -212,6 +213,42 @@ void main() {
     test('an unknown duration keeps the single frame at the start', () {
       expect(captionFrameTimestamps(null, aiCaptionMaxFrames), [0]);
       expect(captionFrameTimestamps(0, aiCaptionMaxFrames), [0]);
+    });
+  });
+
+  group('a split set: the start of every part', () {
+    test('stills spread over the joined windows, timed on that media',
+        () async {
+      final windows = captionPartWindows([
+        (start: 0, end: 120),
+        (start: 120, end: 240),
+        (start: 240, end: 360),
+      ])!;
+      final seeks = <double>[];
+      final extractor = FfmpegClipFrameExtractor(
+        probeSource: (_) async => (duration: 360.0, width: 1080, height: 1920),
+        nativeFfmpegAvailable: true,
+        runFfmpeg: (arguments) async {
+          seeks.add(double.parse(arguments[arguments.indexOf('-ss') + 1]));
+          File(arguments.last).writeAsBytesSync([1]);
+          return true;
+        },
+      );
+      final source = File('${Directory.systemTemp.path}/windows-clip.mp4')
+        ..writeAsBytesSync([1]);
+      addTearDown(() => source.deleteSync());
+      final frames = await extractor(source, maxFrames: 10, windows: windows);
+      addTearDown(() => frames.first.parent.deleteSync(recursive: true));
+      final times = [for (final frame in frames) captionFrameSeconds[frame]!];
+      expect(times, captionFrameTimestamps(90, 10));
+      seeks.sort();
+      for (final (index, time) in times.indexed) {
+        expect(seeks[index], closeTo(windows.sourceSecondAt(time), 0.01));
+      }
+      // Every part shows up in the stills.
+      expect(seeks.where((s) => s < 30), isNotEmpty);
+      expect(seeks.where((s) => s >= 120 && s < 150), isNotEmpty);
+      expect(seeks.where((s) => s >= 240 && s < 270), isNotEmpty);
     });
   });
 }

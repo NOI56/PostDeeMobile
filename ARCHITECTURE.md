@@ -2569,8 +2569,19 @@ decode every frame. Since 2026-12-12 (owner decision) the AI looks at the
 first 3 minutes of a clip at most (`aiCaptionMaxSourceSeconds`,
 `caption_media_limits.dart`): the sound file and the Smart preview stop there
 (`-t 180`), the stills are spread over them, a small clip over 3 minutes is
-not sent whole, and a split set asks opening lines only for parts that start
-inside them. The clip's own AAC sound is copied as it is when it stays small
+not sent whole. A split set made from a longer clip shows the AI the start
+of every part instead (`caption_source_windows.dart`,
+`uploader_caption_windows.dart`): the 3 minutes are shared out evenly, at most
+30 s a part (ten parts 18 s each, thirty parts 6 s each), a part shorter than
+its share shown whole. The sound is copied up to the last window and cut with
+FFmpeg's concat list (`inpoint`/`outpoint`), or, when it cannot be copied,
+read window by window (`-ss`/`-t` per input) and encoded; the Smart preview
+decodes the same concat list and copies that sound; stills spread over the
+joined windows. Part ranges and still times in the request are times on that
+joined media, and a preparation records its windows (`windowsKey`) so media
+for other parts is never sent. A set whose parts cannot be windowed (more than
+30 parts, or a clip length the app could not read) keeps the first 3 minutes
+and asks opening lines only for parts that start inside them. The clip's own AAC sound is copied as it is when it stays small
 (8 MiB for the sound file, 4 MiB inside the preview; `caption_audio_copy.dart`),
 since FFmpeg's AAC encoder took 6-14 s per minute on slow phones; other sound
 is encoded as before. The keyframe probe prints a CSV listing (FFmpegKit hands

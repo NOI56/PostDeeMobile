@@ -96,6 +96,26 @@ and moves to the Developer Device Platform on Google Cloud; the test itself
 
 Newest first. Times are seconds.
 
+### 2026-12-12: split sets show the AI the start of every part
+
+Branch `claude/caption-part-starts` (commit 9a27bcba), debug build, run
+`postdee-bench-20261212-054634`, billed to the Production Firebase project
+with the owner's approval. All 22 steps passed on all four phones. Ten 3 s
+windows, 6 s apart, stand in for ten parts of the 60 s clip; every result was
+30.0 s long, so each window was cut where it should be.
+
+| Step (seconds) | realme C11 | Galaxy A10 | Galaxy A06 | Galaxy A25 5G |
+| --- | ---: | ---: | ---: | ---: |
+| 05d sound, copied and cut (477 KB) | 1.1 | 1.1 | 1.2 | 0.6 |
+| 05d2 sound, encoded window by window (195 KB) | 7.8 | 4.8 | 4.2 | 1.7 |
+| 05e Smart: sound, then preview and 10 stills (794 KB) | 13.3 | 13.1 | 18.0 | 6.0 |
+| For comparison, 05 Smart preview of the first 60 s | 17.6 | 16.9 | 7.7 | 5.5 |
+
+- Every phone decoded keyframes only and copied the windows' sound
+  (`PostDee caption preview: keyframesOnly=true copyAudio=true windows=10`).
+- On the Galaxy A06 the keyframe probe took 4.1 s while the stills ran beside
+  it, so its step 05e was slower than its plain preview.
+
 ### 2026-12-12: faster AI caption media
 
 Branch `claude/caption-prep-speed`, debug build, billed to the Production

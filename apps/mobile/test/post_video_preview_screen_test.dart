@@ -126,6 +126,7 @@ Widget _testApp({
   AuthSessionBinding? ownerSession,
   VideoHdrProbe? probeHdr,
   bool fillsScreen = false,
+  double? pictureAspectRatio,
 }) =>
     MaterialApp(
       theme: theme ?? AppTheme.light,
@@ -143,6 +144,7 @@ Widget _testApp({
         ownerSession: ownerSession,
         probeHdr: probeHdr,
         fillsScreen: fillsScreen,
+        pictureAspectRatio: pictureAspectRatio,
       ),
     );
 
@@ -263,6 +265,38 @@ void main() {
                 find.descendant(of: filled, matching: find.byType(FittedBox)))
             .fit,
         BoxFit.cover);
+    await tester.pumpWidget(const SizedBox());
+    await _settleNativeDisposal(tester);
+  });
+
+  testWidgets(
+      'a clip with non-square pixels plays in its real shape, whole or '
+      'filled', (tester) async {
+    // The player reports the stored 1080 x 1920 shape; the composer knows
+    // the clip is 2400 x 1080 once its pixels are square (a 400:81 clip).
+    const realShape = 2400 / 1080;
+    await tester.pumpWidget(_testApp(
+        postPreview: previewData(), pictureAspectRatio: realShape));
+    await tester.pumpAndSettle();
+    final player = find.byKey(const ValueKey('post-video-preview-player'));
+    final whole = find.ancestor(of: player, matching: find.byType(AspectRatio));
+    expect(tester.widget<AspectRatio>(whole.first).aspectRatio, realShape);
+    expect(find.byKey(const ValueKey('post-video-preview-filled')),
+        findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await _settleNativeDisposal(tester);
+
+    await tester.pumpWidget(_testApp(
+        postPreview: previewData(),
+        fillsScreen: true,
+        pictureAspectRatio: realShape));
+    await tester.pumpAndSettle();
+    final filled = find.byKey(const ValueKey('post-video-preview-filled'));
+    expect(tester.widget<AspectRatio>(filled).aspectRatio, 9 / 16);
+    final picture = tester.widget<SizedBox>(find.ancestor(
+        of: find.byKey(const ValueKey('post-video-preview-player')),
+        matching: find.byType(SizedBox)).first);
+    expect(picture.width! / picture.height!, closeTo(realShape, 1e-9));
     await tester.pumpWidget(const SizedBox());
     await _settleNativeDisposal(tester);
   });

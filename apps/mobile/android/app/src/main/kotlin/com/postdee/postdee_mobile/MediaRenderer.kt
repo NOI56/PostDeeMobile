@@ -156,6 +156,8 @@ class MediaRenderer(context: Context) {
         val prepared = try {
             MediaRenderPreflight.check(job.request)
         } catch (refusal: MediaRenderPreflight.Refusal) {
+            // Codec names and sizes only, never paths.
+            Log.i(TAG, "A render was refused: ${refusal.code} (${refusal.message})")
             mainHandler.post {
                 finish(job, failure(refusal.code, refusal.message ?: refusal.code, job.sensitiveText), true, false)
             }
@@ -173,15 +175,17 @@ class MediaRenderer(context: Context) {
             }
             return
         }
-        mainHandler.post { start(job, prepared) }
+        // Off the main thread: the first call lists the phone's codecs.
+        val keepsSize = Media3EncoderSize.keepsExactSizeLogged(TAG, job.request.outputWidth, job.request.outputHeight)
+        mainHandler.post { start(job, prepared, keepsSize) }
     }
 
-    private fun start(job: Job, prepared: MediaRenderPreflight.Prepared) {
+    private fun start(job: Job, prepared: MediaRenderPreflight.Prepared, keepsSize: Boolean) {
         if (job.isAnswered) return
         try {
             val grid = ConstantFrameRateGrid(job.request.frameRate, prepared.itemDurationsUs)
             job.expectedFrames = grid.totalFrames
-            val transformer = buildTransformer(job)
+            val transformer = buildTransformer(job, keepsSize)
             job.transformer = transformer
             transformer.start(composition(job.request, prepared, grid), job.request.outputPath)
         } catch (error: Throwable) {
@@ -197,9 +201,13 @@ class MediaRenderer(context: Context) {
         }
     }
 
-    private fun buildTransformer(job: Job): Transformer {
+    /**
+     * [keepsSize]: whether some encoder keeps the output size, so Media3 may
+     * adjust the picture's size (see Media3EncoderSize).
+     */
+    private fun buildTransformer(job: Job, keepsSize: Boolean): Transformer {
         val request = job.request
-        val encoderFactory = DefaultEncoderFactory.Builder(appContext)
+        fun encoders(enableFallback: Boolean) = DefaultEncoderFactory.Builder(appContext)
             .setRequestedVideoEncoderSettings(
                 VideoEncoderSettings.Builder()
                     .setBitrate(request.videoBitrate)
@@ -210,8 +218,10 @@ class MediaRenderer(context: Context) {
             .setRequestedAudioEncoderSettings(
                 AudioEncoderSettings.Builder().setBitrate(request.audio.bitrate).build(),
             )
-            .setEnableFallback(true)
+            .setEnableFallback(enableFallback)
             .build()
+        // Sound keeps its fallback either way.
+        val encoderFactory = SplitEncoderFactory(audio = encoders(true), video = encoders(keepsSize))
         val builder = Transformer.Builder(appContext)
             .setEncoderFactory(ConstantRateEncoderFactory(encoderFactory, request.frameRate))
             .setVideoMimeType(MimeTypes.VIDEO_H264)
@@ -818,7 +828,8 @@ internal object MediaRenderPreflight {
 
     /**
      * True when some decoder (or encoder) of [mime] takes [width] x [height]
-     * (either way round: some list only landscape sizes) at [frameRate].
+     * (either way round: some list only landscape sizes; rounded up to the
+     * codec's grid) at [frameRate].
      */
     private fun videoCodecSupports(
         codecs: Array<MediaCodecInfo>,
@@ -845,10 +856,14 @@ internal object MediaRenderPreflight {
 
     private fun fits(capabilities: MediaCodecInfo.VideoCapabilities, width: Int, height: Int, frameRate: Float?): Boolean {
         return try {
-            if (!capabilities.isSizeSupported(width, height)) return false
+            // A codec that lists a 16-pixel grid takes 1080 as 1088, as phone
+            // camera recordings and FFmpeg's requests to the same encoder show.
+            val alignedWidth = Media3EncoderSize.alignedUp(width, capabilities.widthAlignment)
+            val alignedHeight = Media3EncoderSize.alignedUp(height, capabilities.heightAlignment)
+            if (!capabilities.isSizeSupported(alignedWidth, alignedHeight)) return false
             if (frameRate == null || frameRate <= 0f) return true
             // Listed rates are often conservative; only a clear shortfall refuses.
-            capabilities.getSupportedFrameRatesFor(width, height).upper >= frameRate * 0.9
+            capabilities.getSupportedFrameRatesFor(alignedWidth, alignedHeight).upper >= frameRate * 0.9
         } catch (_: RuntimeException) {
             true
         }

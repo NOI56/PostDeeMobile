@@ -6,6 +6,7 @@ import '../../core/localization/postdee_text.dart';
 import '../../core/auth/auth_session.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/network/api_error_message.dart';
+import '../../core/platform/postdee_background_send.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
@@ -23,6 +24,7 @@ import '../shared/postdee_status_sheet.dart';
 import '../shared/postdee_success_mark.dart';
 import '../shared/postdee_toast.dart';
 import '../shared/tiktok_draft_next_step.dart';
+import 'publish_background_send.dart';
 import 'publish_flow_localizations.dart';
 import 'publish_flow_set_result.dart';
 import 'publish_submission_localizations.dart';
@@ -215,6 +217,11 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
   int _publishAttempt = 0;
   late final AuthSessionBinding _viewPostSession;
 
+  /// The sending notification that keeps PostDee running while the member
+  /// is in another app; null where that is not possible, so the page asks
+  /// them to keep it open instead.
+  PostDeeBackgroundSendSession? _backgroundSend;
+
   @override
   void initState() {
     super.initState();
@@ -231,6 +238,10 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final resumed = state == AppLifecycleState.resumed;
+    // Back in PostDee, this page shows how the send went.
+    if (resumed && !_appIsResumed) {
+      unawaited(PostDeeBackgroundSend.clearNotice());
+    }
     if (mounted && _appIsResumed != resumed) {
       setState(() => _appIsResumed = resumed);
     }
@@ -247,6 +258,7 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
 
   @override
   void dispose() {
+    _endBackgroundSend(null);
     _releaseCancellation(widget.cancellation);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -263,6 +275,15 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
   }
 
   bool get _cancelRequested => widget.cancellation?.isRequested ?? false;
+
+  /// Removes the sending notification, leaving [notice] when the member is
+  /// in another app and should hear how the send went.
+  void _endBackgroundSend(BackgroundSendNotice? notice) {
+    final session = _backgroundSend;
+    if (session == null) return;
+    _backgroundSend = null;
+    unawaited(session.end(notice: notice));
+  }
 
   _PublishCancelState get _cancelState {
     final cancellation = widget.cancellation;
@@ -292,10 +313,23 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
       _progress = _initialProgress;
     });
 
+    // Started while the page is on screen: Android refuses it from the
+    // background. Without it the send works as before, with the app open.
+    if (PostDeeBackgroundSend.isSupported) {
+      final session = await PostDeeBackgroundSend.begin(
+          publishBackgroundStatus(context, _initialProgress));
+      if (!mounted || attempt != _publishAttempt) {
+        await session?.end();
+        return;
+      }
+      if (session != null) setState(() => _backgroundSend = session);
+    }
+
     try {
       final post = await widget.publish((progress) {
         if (!mounted || attempt != _publishAttempt) return;
         setState(() => _progress = progress);
+        _backgroundSend?.update(publishBackgroundStatus(context, progress));
       });
 
       if (!mounted || attempt != _publishAttempt) return;
@@ -303,10 +337,17 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
 
       // No result: the caller already explained why (including a cancel).
       if (post == null) {
+        _endBackgroundSend(_appIsResumed || _cancelRequested
+            ? null
+            : publishBackgroundStoppedNotice(context));
         Navigator.of(context).pop();
         return;
       }
 
+      _endBackgroundSend(_appIsResumed
+          ? null
+          : publishBackgroundDoneNotice(context,
+              isScheduled: widget.isScheduled));
       setState(() {
         _isPublishing = false;
         _post = post;
@@ -327,9 +368,12 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
       // A cancelled attempt never sent the post request, so a late error
       // from its unfinished work has nothing left to retry.
       if (_cancelRequested) {
+        _endBackgroundSend(null);
         Navigator.of(context).pop();
         return;
       }
+      _endBackgroundSend(
+          _appIsResumed ? null : publishBackgroundFailedNotice(context));
       setState(() {
         _isPublishing = false;
         _publishError = error;
@@ -479,6 +523,7 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
                           progress: _progress,
                           animate: _appIsResumed,
                           cancelState: _cancelState,
+                          canLeaveApp: _backgroundSend != null,
                           onCancel: _confirmCancel,
                         ),
             ),
@@ -563,6 +608,7 @@ class _PublishingView extends StatefulWidget {
     required this.progress,
     required this.animate,
     this.cancelState = _PublishCancelState.unavailable,
+    this.canLeaveApp = false,
     this.onCancel,
   });
 
@@ -570,6 +616,10 @@ class _PublishingView extends StatefulWidget {
   final PublishFlowProgress progress;
   final bool animate;
   final _PublishCancelState cancelState;
+
+  /// The send goes on in another app, so the notice says the member may
+  /// leave instead of asking them to keep this page open.
+  final bool canLeaveApp;
   final VoidCallback? onCancel;
 
   @override
@@ -933,14 +983,17 @@ class _PublishingViewState extends State<_PublishingView>
       : publishProgressBySteps;
 
   String get _foregroundNotice => switch (widget.cancelState) {
-        _PublishCancelState.unavailable =>
-          'เปิดหน้านี้ไว้ระหว่างเตรียมและส่ง ขั้นตอนนี้ยังยกเลิกไม่ได้',
-        _PublishCancelState.available =>
-          'เปิดหน้านี้ไว้ระหว่างเตรียมและส่ง ยกเลิกได้จนกว่าจะเริ่มสร้างโพสต์',
+        _PublishCancelState.unavailable => widget.canLeaveApp
+            ? publishLeaveAppNotice
+            : 'เปิดหน้านี้ไว้ระหว่างเตรียมและส่ง ขั้นตอนนี้ยังยกเลิกไม่ได้',
+        _PublishCancelState.available => widget.canLeaveApp
+            ? publishLeaveAppCancellableNotice
+            : publishKeepOpenCancellableNotice,
         _PublishCancelState.cancelling =>
           'กำลังหยุดการส่ง ร่างยังอยู่ในเครื่อง',
-        _PublishCancelState.committed =>
-          'เริ่มสร้างโพสต์แล้ว ยกเลิกไม่ได้ เปิดหน้านี้ไว้จนเสร็จ',
+        _PublishCancelState.committed => widget.canLeaveApp
+            ? publishLeaveAppCommittedNotice
+            : 'เริ่มสร้างโพสต์แล้ว ยกเลิกไม่ได้ เปิดหน้านี้ไว้จนเสร็จ',
       };
 
   Widget _cancelButton() {

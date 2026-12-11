@@ -104,6 +104,7 @@ import 'publish_draft_store.dart';
 import 'publish_draft_store_factory.dart';
 import 'publish_media_identity.dart';
 import 'publish_media_probe.dart';
+import 'publish_background_send.dart';
 import 'publish_flow_localizations.dart';
 import 'publish_flow_screen.dart';
 import 'publish_flow_set_result.dart';
@@ -8886,8 +8887,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 key: const ValueKey('uploader-send-foreground-notice'),
                                 icon: Icons.info_outline,
                                 subtle: true,
-                                message: localizeReviewMessage(context,
-                                    'เปิดหน้านี้ไว้ระหว่างเตรียมและส่ง ยกเลิกได้จนกว่าจะเริ่มสร้างโพสต์'),
+                                message: reviewSendNotice(context),
                               ),
                               const SizedBox(height: 10),
                             ],

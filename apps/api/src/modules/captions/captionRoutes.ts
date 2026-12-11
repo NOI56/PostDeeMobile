@@ -396,6 +396,9 @@ export const registerCaptionRoutes = (
     // Given only with AI_CAPTION_MEDIA_INPUT=url: the clip goes to Gemini as
     // a signed link instead of downloaded bytes. Frames stay inline.
     linkClipMedia?: (videoS3Key: string, options?: AiMediaFetchOptions) => Promise<RealClipMediaLink>;
+    // The tiers that use `linkClipMedia` (default: every tier); the others
+    // download the clip as in inline mode (captionClipLinks.ts).
+    linkClipTiers?: readonly RealClipCaptionTier[];
     // Basic's one-time welcome grant: its AI caption credits (Standard 1,
     // Smart 2, never add-on credits). Missing: an in-memory grant store
     // (tests and local runs); the app passes the shared service.
@@ -1020,7 +1023,7 @@ export const registerCaptionRoutes = (
               maxBytes: realClipCaptionClipMaxBytes,
               signal: deadline.signal
             };
-            const linkClip = options.linkClipMedia;
+            const linkClip = options.linkClipTiers?.includes(captionTier) === false ? undefined : options.linkClipMedia;
             const audio = await deadline.run<RealClipMediaPart | RealClipMediaLink>(() => linkClip
               ? linkClip(validation.request.videoS3Key, clipOptions)
               : fetchClipMedia(validation.request.videoS3Key, clipOptions)).catch((error: unknown) => {

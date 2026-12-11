@@ -257,6 +257,11 @@ Current Stack:
   the lengths its channels take; any edit, a plain trim included, makes a
   new file that replaces only that part's video
   (`uploader_clip_group_part_edit.dart`)
+- Sending in the background (2026-12-11, owner): on Android a member may leave the app while a post is
+  prepared and uploaded; the send page starts a `dataSync` foreground service with a progress
+  notification (`BackgroundSendService.kt`, `postdee_background_send.dart`). Changing its service type
+  or permissions needs the Play Console foreground service declaration updated too
+  (`docs/PLAY_STORE_LISTING.md`, 6.1)
 - AI video editing is retired; see Retired Features above
 
 Note: Use the workspace Flutter SDK at `.tools/flutter/bin/flutter.bat` in the root checkout (Flutter 3.44.1 / Dart 3.12.1, the version CI pins). It is gitignored, so a linked worktree does not contain it; find the root with `git rev-parse --path-format=absolute --git-common-dir`. A global `flutter` on `PATH` may be a different version. Do not claim `flutter analyze` or `flutter test` passed if they haven't been actually run.

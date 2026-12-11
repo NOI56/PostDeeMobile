@@ -6,6 +6,7 @@
 // The whole Portuguese catalog is [portugueseUiTranslations]: the
 // shared messages below plus the parts it spreads in (the plan sales
 // copy lives with the other languages in postdee_copy_plan_sales.dart).
+import 'postdee_copy_background_send.dart';
 import 'postdee_copy_business_credits.dart';
 import 'postdee_copy_catalog_gaps.dart';
 import 'postdee_copy_cloud_clip.dart';
@@ -31,6 +32,7 @@ const portugueseUiTranslations = <String, String>{
   ...extraSetLoweringPortugueseUiTranslations,
   ...splitPartEditPortugueseUiTranslations,
   ...paymentPendingPortugueseUiTranslations,
+  ...backgroundSendPortugueseUiTranslations,
   ...youTubeChannelPortugueseUiTranslations,
   ...connectOtherAccountPortugueseUiTranslations,
   ...cloudClipPortugueseUiTranslations,

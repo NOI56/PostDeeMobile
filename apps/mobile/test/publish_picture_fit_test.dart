@@ -165,6 +165,20 @@ void main() {
           ":h='min(ih,max(2,trunc(iw*1920/1080/2)*2))'");
     });
 
+    test('a small still is scaled once, by the shape viewers see', () {
+      // Owner, 2026-12-12: widening a clip stored in non-square pixels to
+      // its full size first (5333x2400 for a 1080x2400 game recording at
+      // 400:81) and shrinking it after made each strip still about three
+      // times slower. One scale by the seen shape (`sar` counts the pixel
+      // ratio, and is 1 when the file gives none) fills the box instead.
+      expect(
+          publishSquarePixelsFillScaleFilter(108, 192),
+          "scale=w='max(108,ceil(192*iw*sar/ih/2)*2)'"
+          ":h='max(192,ceil(108*ih/(iw*sar)/2)*2)',setsar=1");
+      expect(publishSquarePixelsFillScaleFilter(108, 192),
+          isNot(contains(publishSquarePixelsFilter)));
+    });
+
     test('the whole picture is never cut', () {
       final whole = planPublishVideos(
               source: _source(),

@@ -30,14 +30,12 @@ void main() {
     expect(arguments[input + 1], 'in put.mp4');
     expect(arguments.last, 'out.jpg');
     expect(arguments[arguments.indexOf('-frames:v') + 1], '1');
-    final filters = arguments[arguments.indexOf('-vf') + 1].split(',');
-    // A clip stored in non-square pixels is widened before the cut, so the
-    // strip is not squeezed (owner, 2026-12-11).
+    // One scale by the shape viewers see, so a clip stored in non-square
+    // pixels is not squeezed (owner, 2026-12-11) and is not first widened to
+    // its full size, which made each still about three times slower
+    // (2026-12-12).
     expect(arguments[arguments.indexOf('-vf') + 1],
-        startsWith(publishSquarePixelsFilter));
-    expect(filters, contains('crop=108:192'));
-    expect(filters,
-        contains('scale=108:192:force_original_aspect_ratio=increase'));
+        '${publishSquarePixelsFillScaleFilter(108, 192)},crop=108:192');
   });
 
   group('FfmpegCoverFrameStills', () {

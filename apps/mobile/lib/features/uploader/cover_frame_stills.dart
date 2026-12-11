@@ -62,11 +62,7 @@ List<String> buildCoverFrameStillArguments({
       '-frames:v',
       '1',
       '-vf',
-      [
-        publishSquarePixelsFilter,
-        'scale=$coverFrameStillWidth:$coverFrameStillHeight:$_fillAspect',
-        'crop=$coverFrameStillWidth:$coverFrameStillHeight',
-      ].join(','),
+      '$_stillScale,crop=$coverFrameStillWidth:$coverFrameStillHeight',
       '-an',
       '-sn',
       '-dn',
@@ -75,7 +71,10 @@ List<String> buildCoverFrameStillArguments({
       outputPath,
     ];
 
-const _fillAspect = 'force_original_aspect_ratio=increase';
+/// One scale by the shape viewers see, so a clip stored in non-square
+/// pixels is neither squeezed nor first widened to its full size.
+final _stillScale = publishSquarePixelsFillScaleFilter(
+    coverFrameStillWidth, coverFrameStillHeight);
 
 typedef CoverFrameStillCommandRunner = Future<bool> Function(
     List<String> arguments);

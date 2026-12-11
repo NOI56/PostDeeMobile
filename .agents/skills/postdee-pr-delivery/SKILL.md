@@ -11,8 +11,14 @@ The rules are in `AGENTS.md`: "Shared main-first rule", "Mandatory Baseline and 
 
 1. `git fetch origin main`; `git merge-base --is-ancestor origin/main HEAD` must succeed, otherwise merge `main` into the branch first.
 2. Run the affected tests locally before pushing. Actions minutes are limited: a full `ci.yml` run takes about 32 minutes, Backend API about 3 and Flutter Mobile about 29 (session history, 2026-11-13).
-3. List the diff with `git diff --name-only origin/main...HEAD` and check it holds only the intended files. Keep the generated Windows plugin files out of the commit (see "Generated Windows files" in `postdee-dev`).
-4. Push the branch and open its pull request against `main` (`gh pr create --base main`), or push to update the one that exists.
+3. Claude Code only, when the diff is not documentation only (section 2): run `/code-review medium` on the task branch (its diff from `origin/main`) once the change is finished, before this push, so its fixes ride the same CI run (owner decision 2026-12-11; the rule is the "reviews its own code before merging" bullet in `AGENTS.md`).
+   - 🔴 Important: fix it, with a regression test first when it is a code bug, or write in the pull request why it is wrong.
+   - 🟡 Nit: fix only when trivial.
+   - 🟣 Pre-existing: list it in the final summary; do not widen the pull request for it.
+   - Rerun the affected tests after fixes. Review again only if code changes later for a reason other than its findings or a merge of `main`.
+   - Never `max` or `ultra`, and never the paid managed Code Review service, without the owner.
+4. List the diff with `git diff --name-only origin/main...HEAD` and check it holds only the intended files. Keep the generated Windows plugin files out of the commit (see "Generated Windows files" in `postdee-dev`).
+5. Push the branch and open its pull request against `main` (`gh pr create --base main`), or push to update the one that exists. When step 3 ran, put its result in the pull request body: the level, the findings by severity, and what was done with each Important one.
 
 ## 2. Which CI the pull request gets
 

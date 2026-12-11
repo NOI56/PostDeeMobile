@@ -118,7 +118,7 @@ describe('provider trace events', () => {
     });
     const withUsage = (payload: unknown, usageMetadata: unknown) => ({
       ok: true, status: 200,
-      json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(payload) }] } }], usageMetadata })
+      json: async (): Promise<unknown> => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(payload) }] } }], usageMetadata })
     });
     const fetchImpl = vi.fn(async (_url: string, _init: RequestInit) => withUsage({ noChange: true }, usage(900, 0, 30)));
     fetchImpl.mockImplementationOnce(async () => failed(429))

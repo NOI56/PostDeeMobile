@@ -173,14 +173,14 @@ class ProfilePhotoStore extends ChangeNotifier {
   /// Keeps [bytes] (a PNG from the crop) as the signed-in account's
   /// picture. Throws when it cannot be kept; the old picture stays then.
   Future<void> save(Uint8List bytes) async {
-    final binding = _sessions.captureSession();
     final owner = _owner;
     if (owner == null) throw StateError('No account is signed in.');
     if (bytes.isEmpty || bytes.length > profilePhotoMaxBytes) {
       throw const FormatException('The picture is too large.');
     }
     await _storage.write(owner, bytes);
-    if (!binding.isCurrent) return;
+    // Kept for the account it was chosen for, even if another account
+    // signed in meanwhile; [photo] shows only the signed-in one's.
     _photos[owner] = bytes;
     notifyListeners();
   }

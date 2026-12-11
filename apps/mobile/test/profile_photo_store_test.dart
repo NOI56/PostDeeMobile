@@ -129,6 +129,8 @@ void main() {
     sessions.signIn(_account('b'));
     await saving;
     expect(store.photo, isNull);
+    sessions.signIn(_account('a'));
+    expect(store.photo, png);
   });
 
   group('FileProfilePhotoStorage', () {

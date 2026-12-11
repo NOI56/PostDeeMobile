@@ -169,14 +169,14 @@ class _Fixture extends VideoEnglishFixture {
         },
         extractCaptionAudio: (_) async {
           final folder =
-              await Directory.systemTemp.createTemp('postdee-test-sound-');
+              Directory.systemTemp.createTempSync('postdee-test-sound-');
           return CaptionAudioArtifact(
               file: File('${folder.path}/sound.m4a')..writeAsBytesSync([1]),
               workingDirectory: folder);
         },
         extractCancellableCaptionVisualProxy: (_, __) async {
           final folder =
-              await Directory.systemTemp.createTemp('postdee-test-preview-');
+              Directory.systemTemp.createTempSync('postdee-test-preview-');
           return CaptionVisualProxyArtifact(
               file: File('${folder.path}/preview.mp4')..writeAsBytesSync([1]),
               workingDirectory: folder);

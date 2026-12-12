@@ -272,13 +272,12 @@ void main() {
     expect(arguments.indexOf('-ss'), lessThan(arguments.indexOf('-i')));
     expect(arguments[arguments.indexOf('-ss') + 1], '1.500');
     expect(arguments[arguments.indexOf('-i') + 1], video.path);
-    // Square pixels first: a clip stored squeezed (a landscape game
-    // recording stored 1080x2400 at 400:81) gave squeezed strip stills in
-    // the clip editor, trimmer and splitter (owner, 2026-12-12).
-    expect(
-        arguments[arguments.indexOf('-vf') + 1],
-        '$publishSquarePixelsFilter,'
-        'scale=288:512:force_original_aspect_ratio=increase,crop=288:512');
+    // Scaled by the shape viewers see: a clip stored squeezed (a landscape
+    // game recording stored 1080x2400 at 400:81) gave squeezed strip stills
+    // in the clip editor, trimmer and splitter, and widening it to full size
+    // first made each still about three times slower (owner, 2026-12-12).
+    expect(arguments[arguments.indexOf('-vf') + 1],
+        '${publishSquarePixelsFillScaleFilter(288, 512)},crop=288:512');
     expect(await directory.exists(), isFalse);
   });
 

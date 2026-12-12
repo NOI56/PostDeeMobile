@@ -21,6 +21,7 @@ import 'features/notifications/background_push_recorder.dart';
 import 'features/notifications/firebase_push_messaging_gateway.dart';
 import 'features/notifications/notification_history_store.dart';
 import 'features/notifications/push_notification.dart';
+import 'features/profile/profile_photo_store.dart';
 import 'features/shared/post_thumbnail_server_upload.dart';
 import 'features/shared/post_thumbnail_store.dart';
 
@@ -66,6 +67,10 @@ Future<void> _startPostDee(bool sentryEnabled) async {
   // loading the clip each time, and a sent post's still is uploaded as its
   // server thumbnail. Widget tests leave this off.
   enablePostThumbnailUploads(store: PostThumbnailStore.instance);
+  // The member's profile picture is kept on this device only (a file on a
+  // phone, the browser's storage on the website). Widget tests leave this
+  // off.
+  ProfilePhotoStore.instance.enable();
   // The in-app notifications list keeps each signed-in account's last 30 days
   // on this phone, so it is still there after a restart. Widget tests leave
   // this off and keep the list in memory.

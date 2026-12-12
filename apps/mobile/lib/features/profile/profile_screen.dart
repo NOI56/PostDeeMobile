@@ -52,6 +52,7 @@ import 'japan_seller_notice_visibility.dart';
 import 'postdee_store_listing.dart';
 import 'profile_draft_store.dart';
 import 'profile_ui_motion.dart';
+import 'profile_avatar.dart';
 
 part 'profile_free_welcome.dart';
 part 'profile_plan_renewal.dart';
@@ -1404,22 +1405,25 @@ class _ProfileHeaderCard extends StatelessWidget {
               padding: const EdgeInsets.all(16),
               child: Row(
                 children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: AppTheme.mint,
-                      shape: BoxShape.circle,
-                    ),
-                    child: PostDeeBalancedWrap(child: Text(
-                      initial,
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.accentCyanInk,
+                  ProfileAvatar(
+                    size: 48,
+                    fallback: Container(
+                      width: 48,
+                      height: 48,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: AppTheme.mint,
+                        shape: BoxShape.circle,
                       ),
-                    )),
+                      child: PostDeeBalancedWrap(child: Text(
+                        initial,
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.accentCyanInk,
+                        ),
+                      )),
+                    ),
                   ),
                   const SizedBox(width: 14),
                   Expanded(

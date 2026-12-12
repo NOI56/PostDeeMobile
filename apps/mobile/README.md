@@ -1,5 +1,34 @@
 # PostDee Mobile
 
+## Profile picture on the phone, and a TikTok-like cover preview (2026-12-12)
+
+Branch `claude/profile-photo-preview`. Owner request after seeing build
+12326 on the Pixel_8: the cover picker's "พรีวิว" should look like TikTok's
+(the member's profile picture and name above the grid), and members should
+be able to set a profile picture on "แก้ไขโปรไฟล์" that the preview follows.
+The owner chose to keep the picture only on the device ("เก็บแค่ในเครื่อง").
+
+- **Profile picture.** Tapping the avatar or "เปลี่ยนรูปโปรไฟล์" on
+  "แก้ไขโปรไฟล์" opens the photo picker, then the store link's circle crop
+  worded for a profile picture (`LinkInBioLogoCropDialog(profilePicture:
+  true)`); with a picture set, a sheet offers a new one or "ลบรูปโปรไฟล์".
+  The picture is kept at once (apart from "บันทึก"), as a PNG of up to 512 x 512 and
+  at most 512 KB per account: a file under the app's support folder on a
+  phone (named by a hash of the account id), the browser's storage on the
+  website (`profile_photo_store.dart`). It is never uploaded, so a new
+  phone, a reinstall or another browser starts without it. Deleting the
+  account removes it with the profile draft.
+- **Where it shows.** `ProfileAvatar` (`profile_avatar.dart`) follows the
+  store, so the Account card, the Home avatar, the website's sidebar and
+  Account page, "แก้ไขโปรไฟล์" and the cover preview change at once;
+  without a picture each keeps its initial or person circle.
+- **Cover preview.** The picture (88 dp) and the display name sit above one
+  edge-to-edge grid row whose first 3:4 tile is the cover; the grey
+  placeholder tiles and the trim note are gone (the picker's dimmed bands
+  still show the trim).
+- **Legal documents.** Unchanged: the picture never leaves the device.
+  The privacy policy's list of device-only data does not name it yet.
+
 ## Cuts, renders and smaller uploads made while the caption is written (2026-12-12)
 
 Branch `claude/vigorous-napier-80643a`. The owner felt posting was slow:

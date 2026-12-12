@@ -86,6 +86,18 @@ String publishFitPadFilter(int width, int height) =>
 const publishSquarePixelsFilter =
     "scale=w='iw*max(1,sar)':h='ih*max(1,1/sar)',setsar=1";
 
+/// One FFmpeg `scale` that makes a picture just cover [width] x [height] by
+/// the shape viewers see (`sar` counts non-square pixels and is 1 when the
+/// file gives none), at even sides, in square pixels; a `crop` of
+/// [width] x [height] then cuts the middle. For small stills: unlike
+/// [publishSquarePixelsFilter] followed by a fill scale, it never widens a
+/// squeezed picture to its full size first, which made each strip still of
+/// a 1080x2400 game recording at 400:81 about three times slower
+/// (2026-12-12).
+String publishSquarePixelsFillScaleFilter(int width, int height) =>
+    "scale=w='max($width,ceil($height*iw*sar/ih/2)*2)'"
+    ":h='max($height,ceil($width*ih/(iw*sar)/2)*2)',setsar=1";
+
 /// FFmpeg's cut of the middle of a square-pixel picture to the shape of
 /// [width] x [height], for the seller's "fill the screen" choice: the full
 /// height of a wider picture, or the full width of a taller one, at even

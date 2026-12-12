@@ -1460,6 +1460,14 @@ const accountUiTranslations = <String, (String, String)>{
     'Mua thêm tối đa 1 tài khoản',
     'Makakabili ng hanggang 1 pang account'
   ),
+  'Each account has its own channels and post calendar': (
+    'Mỗi tài khoản có kênh và lịch bài đăng riêng',
+    'May sariling mga channel at kalendaryo ng post ang bawat account'
+  ),
+  'Each account has its own channels, post calendar and post stats': (
+    'Mỗi tài khoản có kênh, lịch bài đăng và thống kê bài đăng riêng',
+    'May sariling mga channel, kalendaryo ng post at stats ng post ang bawat account'
+  ),
   'Cannot buy more accounts': (
     'Không mua thêm tài khoản được',
     'Hindi makakabili ng dagdag na account'

@@ -68,10 +68,14 @@ class AccountSetSheetFooter {
     required this.label,
     required this.key,
     this.enabled = true,
+    this.detail,
   });
 
   final String label;
   final Key key;
+
+  /// A quieter line under [label], such as what a bought account holds.
+  final String? detail;
 
   /// False shows the row without letting it be tapped.
   final bool enabled;
@@ -89,6 +93,19 @@ class AccountSetPickerChoice {
   final int? setNumber;
   final bool footer;
 }
+
+/// What a bought account holds, under the account sheet's buy row on
+/// Connect channels and the Calendar (owner, 2026-12-13).
+String accountSetHoldsText(BuildContext context) => postDeeText(
+    context,
+    'แต่ละบัญชีมีช่องทางและปฏิทินโพสต์ของตัวเอง',
+    'Each account has its own channels and post calendar');
+
+/// The website cannot sell extra accounts: where to buy them instead.
+String extraAccountSetsBuyInAppText(BuildContext context) => postDeeText(
+    context,
+    'ซื้อชุดบัญชีเพิ่มได้ในแอปมือถือ ชุดที่ซื้อไว้ใช้บนเว็บนี้ได้เลย',
+    'Buy extra account sets in the mobile app. Sets you buy there work on this website too.');
 
 /// "ทุกบัญชี": every account set together (post stats).
 String allAccountSetsText(BuildContext context) =>
@@ -537,10 +554,11 @@ class _AccountSetSheetFooterRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ink = onTap == null ? AppTheme.textMuted : AppTheme.accentCyanInk;
+    final detail = footer.detail;
     return Semantics(
       button: true,
       enabled: onTap != null,
-      label: footer.label,
+      label: detail == null ? footer.label : '${footer.label}, $detail',
       excludeSemantics: true,
       child: PostDeePressFeedback(
         child: Material(
@@ -560,8 +578,19 @@ class _AccountSetSheetFooterRow extends StatelessWidget {
                     horizontal: AppTheme.spaceMd, vertical: AppTheme.spaceSm),
                 child: Row(children: [
                   Expanded(
-                    child: PostDeeBalancedWrap(child: Text(keepWordsTogether(footer.label),
-                        style: AppTheme.bodyStrong.copyWith(color: ink))),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        PostDeeBalancedWrap(child: Text(keepWordsTogether(footer.label),
+                            style: AppTheme.bodyStrong.copyWith(color: ink))),
+                        if (detail != null) ...[
+                          const SizedBox(height: 2),
+                          PostDeeBalancedWrap(
+                              child: Text(keepWordsTogether(detail),
+                                  style: AppTheme.captionText)),
+                        ],
+                      ],
+                    ),
                   ),
                 ]),
               ),

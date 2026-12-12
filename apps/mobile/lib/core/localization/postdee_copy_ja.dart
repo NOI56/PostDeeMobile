@@ -1094,6 +1094,10 @@ const japaneseUiTranslations = <String, String>{
       'アカウントを最大{count}個まで追加購入可能',
   'Buy up to 1 more account':
       'アカウントを最大1個まで追加購入可能',
+  'Each account has its own channels and post calendar':
+      'アカウントごとにチャンネルと投稿カレンダーが分かれます',
+  'Each account has its own channels, post calendar and post stats':
+      'アカウントごとにチャンネル、投稿カレンダー、投稿の統計が分かれます',
   'Cannot buy more accounts':
       'アカウントの追加購入不可',
   'Schedule up to {days} days ahead':

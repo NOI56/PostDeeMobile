@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
+import 'package:postdee_mobile/core/layout/postdee_layout.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
@@ -9,6 +10,7 @@ import 'package:postdee_mobile/features/calendar/calendar_screen.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/line_break_expectations.dart';
 import 'support/publish_preflight_fixtures.dart';
 import 'support/uploader_wizard_test_navigation.dart';
 import 'uploader_video_english_test.dart'
@@ -127,6 +129,7 @@ CalendarScreen _calendar({
   String? owner,
   CalendarAddPostForAccountSet? onAdd,
   Object? connectionsError,
+  Future<void> Function()? onBuyMoreAccounts,
 }) =>
     CalendarScreen(
       now: () => _now,
@@ -138,6 +141,7 @@ CalendarScreen _calendar({
         return connections();
       },
       onAddPostForDateInAccountSet: onAdd ?? (_, __) {},
+      onBuyMoreAccounts: onBuyMoreAccounts,
     );
 
 Finder _key(String key) => find.byKey(ValueKey(key));
@@ -541,6 +545,219 @@ void main() {
         await _pickSet(tester, 1, 3);
         expect(_key('calendar-account-set-selected-locked'), findsOneWidget);
         await _pickSet(tester, 3, 2);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
+  // Buying more accounts from the calendar (owner, 2026-12-13): a member who
+  // may buy another account sees the account card even with one account,
+  // like Connect channels, and the account sheet ends with a buy row that
+  // says what an account holds. The row opens Connect channels' purchase
+  // (the shell's [CalendarScreen.onBuyMoreAccounts]); the website, which
+  // cannot sell, says to buy in the mobile app instead.
+  group('buying more accounts from the calendar', () {
+    tearDown(() {
+      AppTheme.applyThemeMode(ThemeMode.light);
+      PostDeeLayout.debugIsWebOverride = null;
+    });
+
+    SocialConnectionList oneSet({bool purchasable = true}) =>
+        SocialConnectionList(
+          _set(1, [_shopA], primary: true).connections,
+          multiAccountEnabled: true,
+          accountSetLimit: 1,
+          accountSetMax: 10,
+          accountSets: [_set(1, [_shopA], name: 'Shop A', primary: true)],
+          accountSetIncluded: 1,
+          accountSetBought: 0,
+          extraSetsPurchasable: purchasable,
+        );
+
+    SocialConnectionList twoSets({bool purchasable = true}) =>
+        SocialConnectionList(
+          _twoSets().first.connections,
+          multiAccountEnabled: true,
+          accountSetLimit: 2,
+          accountSetMax: 10,
+          accountSets: _twoSets(),
+          accountSetIncluded: 1,
+          accountSetBought: 1,
+          extraSetsPurchasable: purchasable,
+        );
+
+    // Set 1, no set and another post without a set: all of them belong to
+    // the one account.
+    List<CalendarPostResult> oneSetPosts() => [
+          _post('post-set-1', DateTime(2026, 11, 12, 10), accountSet: 1),
+          _post('post-no-set', DateTime(2026, 11, 13, 10)),
+          _post('post-other', DateTime(2026, 11, 14, 10)),
+        ];
+
+    testWidgets(
+        'one account that can buy: the card shows, every post stays and '
+        'the sheet offers more accounts', (tester) async {
+      _setView(tester, const Size(393, 1400));
+      var connections = oneSet();
+      var reads = 0;
+      var buys = 0;
+      await tester.pumpWidget(_app(_calendar(
+          connections: () {
+            reads++;
+            return connections;
+          },
+          posts: oneSetPosts,
+          onBuyMoreAccounts: () async {
+            buys++;
+            connections = twoSets(purchasable: false);
+          })));
+      await tester.pumpAndSettle();
+
+      expect(_key('calendar-account-set-card'), findsOneWidget);
+      expect(_key('calendar-account-set-selector-1'), findsOneWidget);
+      expect(
+          find.descendant(
+              of: _key('calendar-account-set-card'),
+              matching: find.text('Shop A')),
+          findsOneWidget);
+      expect(_key('calendar-account-set-selector-channel-on-TIKTOK'),
+          findsOneWidget);
+      // One account: the calendar still shows every post.
+      expect(_summary(tester), startsWith('สัปดาห์นี้ 3 โพสต์'));
+      expect(_dayLabel(tester, 14), contains('มี 1 โพสต์'));
+
+      await _tap(tester, _key('calendar-account-set-selector-1'));
+      expect(find.text('เลือกบัญชี'), findsOneWidget);
+      expect(_key('calendar-account-set-1'), findsOneWidget);
+      expect(_key('calendar-account-set-buy'), findsOneWidget);
+      expect(
+          find.descendant(
+              of: _key('calendar-account-set-buy'),
+              matching: findDisplayText('ซื้อบัญชีเพิ่ม')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: _key('calendar-account-set-buy'),
+              matching:
+                  findDisplayText('แต่ละบัญชีมีช่องทางและปฏิทินโพสต์ของตัวเอง')),
+          findsOneWidget);
+      final semantics = tester.ensureSemantics();
+      expect(tester.getSemantics(_key('calendar-account-set-buy')).label,
+          contains('แต่ละบัญชีมีช่องทาง'));
+      semantics.dispose();
+
+      final readsBefore = reads;
+      await _tap(tester, _key('calendar-account-set-buy'));
+      expect(buys, 1);
+      expect(_key('calendar-account-set-sheet'), findsNothing);
+      // The accounts are read again: the bought account is on the calendar.
+      expect(reads, greaterThan(readsBefore));
+      expect(_key('calendar-account-set-selector-1'), findsOneWidget);
+      await _tap(tester, _key('calendar-account-set-selector-1'));
+      expect(_key('calendar-account-set-2'), findsOneWidget);
+      // At the most accounts there is nothing more to buy.
+      expect(_key('calendar-account-set-buy'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'one account that cannot buy, or a screen without the purchase, '
+        'shows no card', (tester) async {
+      _setView(tester, const Size(393, 1400));
+      for (final (connections, canOpen) in [
+        (oneSet(purchasable: false), true),
+        (oneSet(), false),
+      ]) {
+        await tester.pumpWidget(_app(_calendar(
+            connections: () => connections,
+            posts: oneSetPosts,
+            onBuyMoreAccounts: canOpen ? () async {} : null)));
+        await tester.pumpAndSettle();
+        expect(_key('calendar-account-set-card'), findsNothing);
+        expect(_summary(tester), startsWith('สัปดาห์นี้ 3 โพสต์'));
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('two accounts that can buy more list the buy row last',
+        (tester) async {
+      _setView(tester, const Size(393, 1400));
+      var buys = 0;
+      await tester.pumpWidget(_app(_calendar(
+          connections: twoSets, onBuyMoreAccounts: () async => buys++)));
+      await tester.pumpAndSettle();
+      // Two accounts: one at a time, as before.
+      expect(_summary(tester), startsWith('สัปดาห์นี้ 2 โพสต์'));
+      await _tap(tester, _key('calendar-account-set-selector-1'));
+      expect(_key('calendar-account-set-2'), findsOneWidget);
+      expect(_key('calendar-account-set-buy'), findsOneWidget);
+      expect(
+          tester.getTopLeft(_key('calendar-account-set-buy')).dy,
+          greaterThan(
+              tester.getTopLeft(_key('calendar-account-set-2')).dy));
+      // Picking an account still switches the calendar, without buying.
+      await _tap(tester, _key('calendar-account-set-2'));
+      expect(_key('calendar-account-set-selector-2'), findsOneWidget);
+      expect(buys, 0);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the website says to buy in the mobile app', (tester) async {
+      PostDeeLayout.debugIsWebOverride = true;
+      _setView(tester, const Size(393, 1400));
+      await tester.pumpWidget(
+          _app(_calendar(connections: oneSet, posts: oneSetPosts)));
+      await tester.pumpAndSettle();
+      expect(_key('calendar-account-set-card'), findsOneWidget);
+      await _tap(tester, _key('calendar-account-set-selector-1'));
+      await _tap(tester, _key('calendar-account-set-buy'));
+      expect(
+          findDisplayText(
+              'ซื้อชุดบัญชีเพิ่มได้ในแอปมือถือ ชุดที่ซื้อไว้ใช้บนเว็บนี้ได้เลย'),
+          findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final (locale, size, buy, detail) in [
+      (
+        const Locale('th'),
+        const Size(320, 700),
+        'ซื้อบัญชีเพิ่ม',
+        'แต่ละบัญชีมีช่องทางและปฏิทินโพสต์ของตัวเอง'
+      ),
+      (
+        const Locale('en'),
+        const Size(360, 780),
+        'Buy more accounts',
+        'Each account has its own channels and post calendar'
+      ),
+    ]) {
+      testWidgets(
+          '${locale.languageCode} buy row fits ${size.width.toInt()}dp at 2x',
+          (tester) async {
+        _setView(tester, size);
+        await tester.pumpWidget(_app(
+            _calendar(
+                connections: oneSet,
+                posts: oneSetPosts,
+                onBuyMoreAccounts: () async {}),
+            locale: locale,
+            scale: 2));
+        await tester.pumpAndSettle();
+        await _tap(tester, _key('calendar-account-set-selector-1'));
+        await tester.ensureVisible(_key('calendar-account-set-buy'));
+        await tester.pumpAndSettle();
+        expect(
+            find.descendant(
+                of: _key('calendar-account-set-buy'),
+                matching: findDisplayText(buy)),
+            findsOneWidget);
+        expect(
+            find.descendant(
+                of: _key('calendar-account-set-buy'),
+                matching: findDisplayText(detail)),
+            findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }

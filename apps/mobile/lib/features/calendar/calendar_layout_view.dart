@@ -99,7 +99,8 @@ class CalendarLayoutView {
   final DateTime? nextPostDay;
   final bool selectedDayIsPast;
 
-  /// The seller's account sets when they have two or more; empty otherwise.
+  /// The seller's account sets while the calendar shows its account card
+  /// (two or more, or one while more are on sale); empty otherwise.
   final List<SocialAccountSet> accountSets;
 
   /// The set the calendar shows, or null while it shows every post.
@@ -130,7 +131,7 @@ class CalendarLayoutView {
   /// Reads everything again; null while a read is running.
   final VoidCallback? refresh;
 
-  /// Opens the account-set picker; null while there is one set or none.
+  /// Opens the account-set picker; null while no account card shows.
   final VoidCallback? chooseAccountSet;
 
   SocialAccountSet? get shownAccountSetEntry {

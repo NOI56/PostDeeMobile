@@ -12,6 +12,7 @@ import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../legal/japan_seller_notice.dart';
 import '../legal/legal_document_screen.dart';
+import '../platforms/account_set_picker.dart' show accountSetHoldsText;
 import '../platforms/social_platform.dart';
 import '../shared/post_schedule_policy.dart';
 import '../shared/postdee_line_breaks.dart';
@@ -2042,9 +2043,9 @@ class _PlanCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 13),
-          for (final feature in plan.features)
+          for (final feature in plan.features) ...[
             Padding(
-              padding: const EdgeInsets.only(bottom: 8),
+              padding: EdgeInsets.only(bottom: feature.detail == null ? 8 : 2),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -2072,6 +2073,23 @@ class _PlanCard extends StatelessWidget {
                 ],
               ),
             ),
+            if (feature.detail case final detail?)
+              // Under its row, lined up with the row's text (icon 18 + gap 8).
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 26, bottom: 8),
+                child: PostDeeBalancedWrap(
+                  child: Text(
+                    keepWordsTogether(detail),
+                    key: ValueKey('paywall-plan-feature-detail-${plan.id}'),
+                    style: TextStyle(
+                      fontSize: AppTheme.fontCaption,
+                      height: 1.4,
+                      color: AppTheme.textMuted,
+                    ),
+                  ),
+                ),
+              ),
+          ],
           if (plan.salesClosed && !plan.isCurrent && plan.id != 'basic') ...[
             // The website shows it too, although it sells nothing.
             const SizedBox(height: 7),

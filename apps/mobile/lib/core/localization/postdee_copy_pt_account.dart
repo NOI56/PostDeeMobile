@@ -1040,6 +1040,10 @@ const portugueseAccountUiTranslations = <String, String>{
       'Compre até {count} contas a mais',
   'Buy up to 1 more account':
       'Compre até 1 conta a mais',
+  'Each account has its own channels and post calendar':
+      'Cada conta tem seus próprios canais e calendário de posts',
+  'Each account has its own channels, post calendar and post stats':
+      'Cada conta tem seus próprios canais, calendário e estatísticas dos posts',
   'Cannot buy more accounts':
       'Não permite comprar mais contas',
   '{count} AI caption credits a month':

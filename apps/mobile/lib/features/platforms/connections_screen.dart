@@ -311,6 +311,7 @@ class ConnectionsScreen extends StatelessWidget {
     this.authSession,
     this.webLayout = false,
     this.showPlanChangeIntro = false,
+    this.openExtraSetsOnStart = false,
   });
 
   final PostDeeApiClient? apiClient;
@@ -327,6 +328,12 @@ class ConnectionsScreen extends StatelessWidget {
   /// explains at the top why channels must be connected again, while any
   /// account still reads `reconnectReason: plan_changed`.
   final bool showPlanChangeIntro;
+
+  /// Opened from another screen's "ซื้อบัญชีเพิ่ม" (the Calendar's account
+  /// sheet): the purchase sheet opens by itself, once, when the first
+  /// answer shows the member may buy. Afterwards the member is where the
+  /// new account's channels get connected.
+  final bool openExtraSetsOnStart;
 
   /// Draws the website's Channels page (its own header, account tabs and a
   /// grid of channel cards) instead of the phone screen. The state and every
@@ -348,6 +355,7 @@ class ConnectionsScreen extends StatelessWidget {
           authSession: authSession,
           webLayout: true,
           showPlanChangeIntro: showPlanChangeIntro,
+          openExtraSetsOnStart: openExtraSetsOnStart,
         ),
       );
     }
@@ -378,6 +386,7 @@ class ConnectionsScreen extends StatelessWidget {
               launchStoreManagement: launchStoreManagement,
               authSession: authSession,
               showPlanChangeIntro: showPlanChangeIntro,
+              openExtraSetsOnStart: openExtraSetsOnStart,
             ),
           ],
         ),
@@ -398,6 +407,7 @@ class ConnectedPlatformsCard extends StatefulWidget {
     this.authSession,
     this.webLayout = false,
     this.showPlanChangeIntro = false,
+    this.openExtraSetsOnStart = false,
   });
 
   final PostDeeApiClient? apiClient;
@@ -406,6 +416,9 @@ class ConnectedPlatformsCard extends StatefulWidget {
 
   /// See [ConnectionsScreen.showPlanChangeIntro].
   final bool showPlanChangeIntro;
+
+  /// See [ConnectionsScreen.openExtraSetsOnStart].
+  final bool openExtraSetsOnStart;
 
   /// Lays the card out as the website's Channels page; see
   /// [ConnectionsScreen.webLayout].
@@ -493,6 +506,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   // The plan-change explanation was asked for: by the opener after a
   // purchase, or by a purchase made from this screen's plans.
   late bool _planChangeIntro = widget.showPlanChangeIntro;
+  // The purchase sheet still waits to open ([ConnectionsScreen.openExtraSetsOnStart]).
+  late bool _extraSetsOnStartPending = widget.openExtraSetsOnStart;
 
   String _text(String thai, String english) =>
       _connectionsText(context, thai, english);
@@ -655,12 +670,28 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         _loading = false;
       });
       widget.onConnectionsChanged?.call(_reportedConnectedCount);
+      _openExtraSetsIfAsked();
     } catch (error) {
       if (!_loadIsCurrent(generation, owner)) return;
+      // A failed first read does not open the purchase later on its own.
+      _extraSetsOnStartPending = false;
       _setStatusUnavailable(error);
     } finally {
       if (_loadIsCurrent(generation, owner)) _drainOAuthRefresh();
     }
+  }
+
+  /// Opens the purchase sheet once when the screen was opened to buy and
+  /// the first answer shows the member may buy; otherwise the screen just
+  /// shows the accounts.
+  void _openExtraSetsIfAsked() {
+    if (!_extraSetsOnStartPending) return;
+    _extraSetsOnStartPending = false;
+    if (!_canAddSet) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _actionsLocked || !_canAddSet) return;
+      unawaited(_openExtraSets());
+    });
   }
 
   /// Stores a connections answer. With account sets it keeps the selected
@@ -723,10 +754,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     // count on the website, so say where to buy instead of a sheet that
     // would fail at the store step.
     if (!PostDeeLayout.canBuyPlans) {
-      _showMessage(_connectionsText(
-          context,
-          'ซื้อชุดบัญชีเพิ่มได้ในแอปมือถือ ชุดที่ซื้อไว้ใช้บนเว็บนี้ได้เลย',
-          'Buy extra account sets in the mobile app. Sets you buy there work on this website too.'),
+      _showMessage(extraAccountSetsBuyInAppText(context),
           tone: PostDeeToastTone.info);
       return;
     }
@@ -2161,6 +2189,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         footer: AccountSetSheetFooter(
           key: const ValueKey('profile-account-set-add'),
           label: _text('ซื้อบัญชีเพิ่ม', 'Buy more accounts'),
+          detail: accountSetHoldsText(context),
           enabled: !_actionsLocked,
         ),
         action: _openExtraSets,

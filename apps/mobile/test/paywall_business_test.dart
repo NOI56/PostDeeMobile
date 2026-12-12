@@ -23,7 +23,8 @@ const _businessSku = 'postdee_business_monthly';
 SubscriptionStatusResult _status(String plan,
         {bool available = true,
         String? purchasedPlan,
-        Map<String, int>? extraSetsByPlan}) =>
+        Map<String, int>? extraSetsByPlan,
+        PostStatsAccess postStats = PostStatsAccess.off}) =>
     SubscriptionStatusResult(
         userId: _owner,
         plan: plan,
@@ -35,7 +36,8 @@ SubscriptionStatusResult _status(String plan,
         maxProfileLinks: plan == 'BUSINESS' ? 50 : 2,
         canSchedule: plan != 'BASIC',
         canUseAiCaptions: plan != 'BASIC',
-        canUseAnalytics: false);
+        canUseAnalytics: false,
+        postStats: postStats);
 
 StoreSubscriptionVerificationResult _verified({bool available = true}) =>
     StoreSubscriptionVerificationResult(
@@ -164,6 +166,7 @@ class _Fixture {
   String? purchasedPlan;
   bool available = true;
   Map<String, int>? extraSetsByPlan;
+  PostStatsAccess postStats = PostStatsAccess.off;
   int reads = 0;
   final callbacks = <String>[];
   Widget app({String language = 'en', bool dark = false, double scale = 1}) {
@@ -193,7 +196,8 @@ class _Fixture {
               return _status(plan,
                   available: available,
                   purchasedPlan: purchasedPlan,
-                  extraSetsByPlan: extraSetsByPlan);
+                  extraSetsByPlan: extraSetsByPlan,
+                  postStats: postStats);
             }));
   }
 
@@ -424,6 +428,68 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  // What an extra account holds (owner, 2026-12-13): under "buy up to N",
+  // Pro and Business say each account has its own channels and post
+  // calendar, and post stats too while the server has them on. Starter's
+  // "cannot buy" line says nothing more.
+  for (final (language, stats, one, detail) in [
+    ('th', false, 'ซื้อบัญชีเพิ่มได้ 1 บัญชี',
+        'แต่ละบัญชีมีช่องทางและปฏิทินโพสต์ของตัวเอง'),
+    ('th', true, 'ซื้อบัญชีเพิ่มได้ 1 บัญชี',
+        'แต่ละบัญชีมีช่องทาง ปฏิทินโพสต์ และสถิติโพสต์ของตัวเอง'),
+    ('en', false, 'Buy up to 1 more account',
+        'Each account has its own channels and post calendar'),
+    ('en', true, 'Buy up to 1 more account',
+        'Each account has its own channels, post calendar and post stats'),
+  ]) {
+    testWidgets(
+        'Pro and Business say what an extra account holds '
+        '($language, stats ${stats ? 'on' : 'off'})', (tester) async {
+      final fixture = _Fixture()
+        ..extraSetsByPlan = const {
+          'BASIC': 0,
+          'STARTER': 0,
+          'PRO': 1,
+          'BUSINESS': 5,
+        }
+        ..postStats = stats
+            ? const PostStatsAccess(enabled: true, included: false)
+            : PostStatsAccess.off;
+      addTearDown(fixture.dispose);
+      await tester.pumpWidget(fixture.app(language: language));
+      await tester.pumpAndSettle();
+      for (final plan in ['pro', 'business']) {
+        final line = _key('paywall-plan-feature-detail-$plan');
+        await _reveal(tester, line);
+        // keepWordsTogether joins Thai compounds with an invisible joiner.
+        expect(tester.widget<Text>(line).data!.replaceAll('\u2060', ''),
+            detail);
+      }
+      expect(_key('paywall-plan-feature-detail-starter'), findsNothing);
+      expect(_key('paywall-plan-feature-detail-basic'), findsNothing);
+      // The line sits under Pro's "buy up to 1" row.
+      await _reveal(tester, find.text(one));
+      expect(
+          tester.getTopLeft(_key('paywall-plan-feature-detail-pro')).dy,
+          greaterThan(tester.getTopLeft(find.text(one)).dy));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  // Without the server's numbers there is no extra-account row, so no line.
+  testWidgets('no extra-account row, no line about what an account holds',
+      (tester) async {
+    final fixture = _Fixture();
+    addTearDown(fixture.dispose);
+    await tester.pumpWidget(fixture.app(language: 'th'));
+    await tester.pumpAndSettle();
+    expect(find.byWidgetPredicate((widget) {
+      final key = widget.key;
+      return key is ValueKey<String> &&
+          key.value.startsWith('paywall-plan-feature-detail-');
+    }), findsNothing);
+  });
 
   // Extra accounts per plan (owner, 2026-12-09): Starter cannot buy, Pro
   // can buy 1 and Business 5. The cards name them only when the server

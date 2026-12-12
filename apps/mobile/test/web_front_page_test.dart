@@ -177,6 +177,39 @@ void main() {
     expect(english['plan.basic.4']!.contains('AI'), isFalse);
   });
 
+  test('Pro and Business name the extra accounts and what each holds '
+      '(2026-12-13)', () {
+    // Pro can buy 1 more account and Business 5 (owner, 2026-12-09); each
+    // account has its own channels, post calendar and post stats. Starter
+    // cannot buy, so its card says nothing about accounts.
+    final copy = readCopy();
+    final used = keysUsedBy('data-i18n');
+    expect(used, containsAll(['plan.pro.6', 'plan.business.6']));
+    expect(used.where((key) => key.startsWith('plan.starter.')),
+        isNot(contains('plan.starter.6')));
+    for (final lang in copy.keys) {
+      final table = copy[lang]!;
+      expect(table['plan.pro.6'], contains('1'), reason: lang);
+      expect(table['plan.business.6'], contains('5'), reason: lang);
+    }
+    final thai = copy['th']!;
+    expect(thai['plan.pro.6'], startsWith('ซื้อบัญชีเพิ่มได้ 1 บัญชี'));
+    expect(thai['plan.business.6'], startsWith('ซื้อบัญชีเพิ่มได้ 5 บัญชี'));
+    for (final key in ['plan.pro.6', 'plan.business.6']) {
+      expect(thai[key], contains('ปฏิทินโพสต์'));
+      expect(thai[key], contains('สถิติโพสต์'));
+    }
+    final english = copy['en']!;
+    expect(english['plan.pro.6'], startsWith('Buy up to 1 more account'));
+    expect(english['plan.business.6'], startsWith('Buy up to 5 more accounts'));
+    // The new line closes each card, after "everything in …".
+    final pro = indexHtml.indexOf('data-i18n="plan.pro.6"');
+    expect(pro, greaterThan(indexHtml.indexOf('data-i18n="plan.pro.5"')));
+    final business = indexHtml.indexOf('data-i18n="plan.business.6"');
+    expect(business,
+        greaterThan(indexHtml.indexOf('data-i18n="plan.business.5"')));
+  });
+
   test('the app still starts at /app/ and the page is a Flutter template', () {
     expect(indexHtml, contains(r'<base href="$FLUTTER_BASE_HREF">'));
     expect(indexHtml, contains("load('flutter_bootstrap.js')"));

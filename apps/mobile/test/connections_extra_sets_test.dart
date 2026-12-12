@@ -222,6 +222,7 @@ Future<List<Uri>> _show(
   Size size = const Size(393, 1600),
   StoreExtraAccountSetsService? service,
   VoidCallback? openPlans,
+  bool openExtraSets = false,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -252,6 +253,7 @@ Future<List<Uri>> _show(
         launched.add(uri);
         return true;
       },
+      openExtraSetsOnStart: openExtraSets,
     ),
   ));
   await tester.pumpAndSettle();
@@ -472,6 +474,13 @@ void main() {
     await _openPicker(tester);
     expect(find.text('เลือกบัญชี'), findsOneWidget);
     expect(findDisplayText('ซื้อบัญชีเพิ่ม'), findsOneWidget);
+    // The buy row says what an account holds (owner, 2026-12-13).
+    expect(
+        find.descendant(
+            of: _key('profile-account-set-add'),
+            matching:
+                findDisplayText('แต่ละบัญชีมีช่องทางและปฏิทินโพสต์ของตัวเอง')),
+        findsOneWidget);
     // The chosen account's row is tinted and the channels show which are on.
     expect(_key('account-set-1-channel-on-TIKTOK'), findsOneWidget);
     expect(_key('account-set-1-channel-off-YOUTUBE_SHORTS'), findsOneWidget);
@@ -523,6 +532,47 @@ void main() {
     await _tap(tester, _key('profile-extra-sets-success-ok'));
     await _openPicker(tester);
     expect(_key('profile-account-set-5'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  // Opened from the calendar's buy row (owner, 2026-12-13): the purchase
+  // sheet opens by itself once the accounts show the member may buy, and
+  // only once.
+  testWidgets('opened to buy, the purchase sheet opens once the accounts load',
+      (tester) async {
+    final api = _Api(
+        _sets(1, limit: 1, max: 10, included: 1, bought: 0, purchasable: true),
+        extraSets: _status(included: 1));
+    final service = StoreExtraAccountSetsService(
+      gateway: _Gateway(),
+      billingEnabled: true,
+      supportsPlatform: true,
+      loadStatus: () async => api.extraSets!,
+      refreshStatus: () async => api.extraSets!,
+      preparePurchase: () async {},
+      wait: (_) async {},
+    );
+    await _show(tester, api, service: service, openExtraSets: true);
+    expect(_key('extra-account-sets-sheet'), findsOneWidget);
+    await _tap(tester, _key('extra-account-sets-close'));
+    expect(_key('extra-account-sets-sheet'), findsNothing);
+    // The screen itself stays, with the account selector.
+    expect(_key('profile-account-set-selector'), findsOneWidget);
+    // It opens once: the buy row in the account sheet is the way back.
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(_key('extra-account-sets-sheet'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('opened to buy by a member who cannot buy, the screen just shows',
+      (tester) async {
+    final api = _Api(
+        _sets(1, limit: 1, max: 10, included: 1, bought: 0),
+        extraSets: _status(included: 1, eligible: false));
+    await _show(tester, api, openExtraSets: true);
+    expect(_key('extra-account-sets-sheet'), findsNothing);
+    expect(_key('profile-account-set-selector'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

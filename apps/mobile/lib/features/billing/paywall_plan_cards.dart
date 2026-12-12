@@ -6,9 +6,13 @@ part of 'paywall_screen.dart';
 // schedule-ahead days, store links, the plan's perks, then extra accounts.
 
 class _PlanFeature {
-  const _PlanFeature(this.text, {this.included = true});
+  const _PlanFeature(this.text, {this.included = true, this.detail});
 
   final String text;
+
+  /// A quieter line under [text], already in the reader's language (what an
+  /// extra account holds, under "buy up to N").
+  final String? detail;
 
   /// Limitations render with a gray dash — never a green check, per the
   /// design handoff.
@@ -213,10 +217,22 @@ extension _PaywallPlanCards on _PaywallScreenState {
           _paywallText(context, 'ซื้อบัญชีเพิ่มไม่ได้', 'Cannot buy more accounts'),
           included: false);
     }
-    return _PlanFeature(most == 1
-        ? _paywallText(
-            context, 'ซื้อบัญชีเพิ่มได้ 1 บัญชี', 'Buy up to 1 more account')
-        : _paywallText(context, 'ซื้อบัญชีเพิ่มได้ $most บัญชี',
-            'Buy up to $most more accounts'));
+    return _PlanFeature(
+        most == 1
+            ? _paywallText(
+                context, 'ซื้อบัญชีเพิ่มได้ 1 บัญชี', 'Buy up to 1 more account')
+            : _paywallText(context, 'ซื้อบัญชีเพิ่มได้ $most บัญชี',
+                'Buy up to $most more accounts'),
+        detail: _extraAccountHolds);
   }
+
+  /// What an extra account holds, so a new member sees the separate
+  /// calendar and stats before buying (owner, 2026-12-13). Post stats are
+  /// named only while the server has them on, as the Starter card does.
+  String get _extraAccountHolds => _subscription?.postStats.enabled == true
+      ? _paywallText(
+          context,
+          'แต่ละบัญชีมีช่องทาง ปฏิทินโพสต์ และสถิติโพสต์ของตัวเอง',
+          'Each account has its own channels, post calendar and post stats')
+      : accountSetHoldsText(context);
 }

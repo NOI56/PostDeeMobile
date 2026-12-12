@@ -1,5 +1,41 @@
 # PostDee Mobile
 
+## Calendar account card for members who can buy more accounts (2026-12-13)
+
+Branch `claude/calendar-account-card`. The owner asked that a Pro or Business
+member see on the Calendar that each account can be looked at on its own, and
+that new customers learn from the plans what an extra account gives. They
+approved a mockup and asked for the account picker to look like Connect
+channels' ("เหมือนเชื่อมต่อช่องทาง"). This is round 1; a separate store link
+per account (round 2) needs an API and database change and is not here.
+
+- **Calendar.** The account card (number, name, channel logos, "เปลี่ยน ▾")
+  also shows with one account while the member may buy another
+  (`SocialConnectionList.extraSetsPurchasable`), not only with two or more.
+  With one account the calendar still shows every post. While the member may
+  buy, the "เลือกบัญชี" sheet ends with "ซื้อบัญชีเพิ่ม" and the line
+  "แต่ละบัญชีมีช่องทางและปฏิทินโพสต์ของตัวเอง" (key
+  `calendar-account-set-buy`). On the phone the row opens Connect channels
+  with its purchase sheet already open (`CalendarScreen.onBuyMoreAccounts`
+  from the shell, `ConnectionsScreen.openExtraSetsOnStart`), and the
+  calendar reads the accounts again when the member comes back. The website
+  calendar shows the same card and its row says to buy in the mobile app.
+  Starter and Basic members with one account see no card, as before.
+- **Connect channels.** The sheet's "ซื้อบัญชีเพิ่ม" row carries the same
+  second line. Opened to buy, the purchase sheet opens once, after the first
+  answer shows the member may buy; a member who cannot buy just sees the
+  screen.
+- **Plans page.** Under "ซื้อบัญชีเพิ่มได้ N บัญชี" on Pro and Business:
+  "แต่ละบัญชีมีช่องทาง ปฏิทินโพสต์ และสถิติโพสต์ของตัวเอง" while post stats
+  are on, otherwise the line without stats (key
+  `paywall-plan-feature-detail-<plan>`). Starter's "cannot buy" row has none.
+- **Website front page.** Pro and Business get a last line: buy up to 1 (5)
+  more accounts, each with its own channels, post calendar and post stats,
+  in all seven languages (`plan.pro.6`, `plan.business.6`).
+- Tests: `calendar_account_sets_test.dart` ("buying more accounts from the
+  calendar"), `connections_extra_sets_test.dart`, `paywall_business_test.dart`
+  and `web_front_page_test.dart`. Not checked on a phone.
+
 ## Create post: each channel's settings before the clip, all five channels (2026-12-13)
 
 Branch `claude/channel-settings-before-clip`. The owner saw Create post move

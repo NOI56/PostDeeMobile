@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../core/auth/auth_session.dart';
+import '../../core/layout/postdee_layout.dart';
 import '../../core/localization/postdee_localizations.dart';
 import '../../core/localization/postdee_phrase_join.dart';
 import '../../core/localization/postdee_text.dart';
@@ -92,6 +93,7 @@ class CalendarScreen extends StatefulWidget {
     this.initialWeekView = true,
     this.layoutBuilder,
     this.postResultSignal,
+    this.onBuyMoreAccounts,
   });
 
   final int refreshToken;
@@ -140,6 +142,12 @@ class CalendarScreen extends StatefulWidget {
 
   /// Post results that reached the app; null uses the app's shared signal.
   final PostResultSignal? postResultSignal;
+
+  /// Opens the purchase of more accounts (Connect channels with its buy
+  /// sheet) and completes when the member is back; the accounts are then
+  /// read again. Null offers no purchase on the phone; the website never
+  /// sells and says to buy in the mobile app instead.
+  final Future<void> Function()? onBuyMoreAccounts;
 
   @override
   State<CalendarScreen> createState() => _CalendarScreenState();
@@ -1372,7 +1380,7 @@ class _CalendarScreenState extends State<CalendarScreen>
             children: [
               _buildHeader(),
               const SizedBox(height: 12),
-              if (_shownAccountSet != null) ...[
+              if (_showsAccountSetSelector) ...[
                 _buildAccountSetSelector(),
                 const SizedBox(height: AppTheme.spaceMd),
               ],
@@ -1530,9 +1538,29 @@ class _CalendarScreenState extends State<CalendarScreen>
     );
   }
 
+  /// Whether the account sheet offers more accounts: the member may buy
+  /// another now, and this screen can open the purchase (the phone's
+  /// [CalendarScreen.onBuyMoreAccounts]) or say where to buy (the website).
+  bool get _offersMoreAccounts {
+    final sets = _accountSets;
+    return sets != null &&
+        sets.extraSetsEnabled &&
+        sets.extraSetsPurchasable &&
+        (widget.onBuyMoreAccounts != null || !PostDeeLayout.canBuyPlans);
+  }
+
+  /// Whether the account card shows: two or more accounts, or one account
+  /// while more are on sale, so a member who may buy sees that the calendar
+  /// shows each account on its own, as Connect channels does (owner,
+  /// 2026-12-13). With one account the calendar still shows every post.
+  bool get _showsAccountSetSelector {
+    final entries = _calendarAccountSets;
+    return entries.length >= 2 || (entries.isNotEmpty && _offersMoreAccounts);
+  }
+
   /// The account set on screen, framed like Connect channels' selector. It
-  /// opens "เลือกบัญชี"; the calendar only switches the view, so the sheet
-  /// has no buying row and there is no rename action here.
+  /// opens "เลือกบัญชี", whose last row buys more accounts while the member
+  /// may; there is no rename action here.
   Widget _buildAccountSetSelector() {
     final entries = _calendarAccountSets;
     final shown = _shownAccountSet;
@@ -1565,14 +1593,41 @@ class _CalendarScreenState extends State<CalendarScreen>
       sets: entries,
       selectedSetNumber: selected,
       keyPrefix: 'calendar-account-set',
+      footer: _offersMoreAccounts
+          ? AccountSetSheetFooter(
+              key: const ValueKey('calendar-account-set-buy'),
+              label: _text('ซื้อบัญชีเพิ่ม', 'Buy more accounts'),
+              detail: accountSetHoldsText(context),
+            )
+          : null,
     );
-    final setNumber = choice?.setNumber;
-    if (setNumber == null ||
-        setNumber == selected ||
-        !_loadStillOwned(generation, owner)) {
+    if (choice == null || !_loadStillOwned(generation, owner)) return;
+    if (choice.footer) {
+      await _buyMoreAccounts(generation, owner);
       return;
     }
+    final setNumber = choice.setNumber;
+    if (setNumber == null || setNumber == selected) return;
     setState(() => _chosenAccountSet = setNumber);
+  }
+
+  /// The account sheet's buy row. The phone opens Connect channels' purchase
+  /// and reads the accounts again once the member is back, so a bought
+  /// account shows here; the website, which cannot sell, says where to buy.
+  Future<void> _buyMoreAccounts(int generation, String? owner) async {
+    if (!PostDeeLayout.canBuyPlans) {
+      ScaffoldMessenger.of(context).showSnackBar(postDeeToast(
+          Text(_text(
+              'ซื้อชุดบัญชีเพิ่มได้ในแอปมือถือ ชุดที่ซื้อไว้ใช้บนเว็บนี้ได้เลย',
+              'Buy extra account sets in the mobile app. Sets you buy there work on this website too.')),
+          tone: PostDeeToastTone.info));
+      return;
+    }
+    final open = widget.onBuyMoreAccounts;
+    if (open == null) return;
+    await open();
+    if (!_loadStillOwned(generation, owner)) return;
+    unawaited(_loadPosts(silent: true));
   }
 
   Widget _buildHeader() {
@@ -1723,8 +1778,9 @@ class _CalendarScreenState extends State<CalendarScreen>
     final busy = _isLoading || _isRefreshing;
     final counts = _dayCounts;
     final shown = _shownAccountSet;
-    final accountSets =
-        shown == null ? const <SocialAccountSet>[] : _calendarAccountSets;
+    final accountSets = _showsAccountSetSelector
+        ? _calendarAccountSets
+        : const <SocialAccountSet>[];
     return CalendarLayoutView(
       today: DateTime(now.year, now.month, now.day),
       selectedDay: _activeDay,
@@ -1769,9 +1825,10 @@ class _CalendarScreenState extends State<CalendarScreen>
           setState(() => _platformFilter = platform),
       showToday: () => _selectDay(_now().toLocal()),
       refresh: busy ? null : () => unawaited(_loadPosts()),
-      chooseAccountSet: shown == null
+      chooseAccountSet: accountSets.isEmpty
           ? null
-          : () => unawaited(_openAccountSetPicker(accountSets, shown)),
+          : () => unawaited(_openAccountSetPicker(
+              accountSets, shown ?? accountSets.first.setNumber)),
     );
   }
 

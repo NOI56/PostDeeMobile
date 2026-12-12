@@ -427,6 +427,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
                   initialScheduleDate: date, initialAccountSet: accountSet)),
           loadSocialConnections: widget.loadSocialConnections,
           onOpenCalendarPostDetail: _openCalendarPostDetail,
+          onBuyMoreAccounts: () => _openHomeConnections(openExtraSets: true),
         ),
         // Preserve existing tab indices after retiring post analytics.
         const SizedBox.shrink(),
@@ -951,7 +952,9 @@ class _PostDeeShellState extends State<PostDeeShell> {
     }
   }
 
-  Future<void> _openHomeConnections() async {
+  /// [openExtraSets] opens the purchase of more accounts right away (the
+  /// Calendar's buy row).
+  Future<void> _openHomeConnections({bool openExtraSets = false}) async {
     if (!mounted ||
         _isHomeConnectionsOpen ||
         _composerRoute != null ||
@@ -965,7 +968,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
       return;
     }
     final route = MaterialPageRoute<void>(
-      builder: (_) => const ConnectionsScreen(),
+      builder: (_) => ConnectionsScreen(openExtraSetsOnStart: openExtraSets),
     );
     setState(() {
       _isHomeConnectionsOpen = true;

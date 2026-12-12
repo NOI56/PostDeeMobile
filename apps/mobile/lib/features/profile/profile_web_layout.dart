@@ -305,20 +305,23 @@ class _ProfileWebLayoutState extends State<_ProfileWebLayout> {
           label: _text('ชื่อที่แสดง', 'Display name'),
           value: Row(
             children: [
-              Container(
-                width: PostDeeWebMetrics.avatarSize,
-                height: PostDeeWebMetrics.avatarSize,
-                alignment: Alignment.center,
-                decoration:
-                    BoxDecoration(color: AppTheme.mint, shape: BoxShape.circle),
-                child: PostDeeBalancedWrap(child: Text(
-                  initial,
-                  style: AppTheme.uiFont(
-                    fontSize: AppTheme.fontBody,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.accentCyanInk,
-                  ),
-                )),
+              ProfileAvatar(
+                size: PostDeeWebMetrics.avatarSize,
+                fallback: Container(
+                  width: PostDeeWebMetrics.avatarSize,
+                  height: PostDeeWebMetrics.avatarSize,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                      color: AppTheme.mint, shape: BoxShape.circle),
+                  child: PostDeeBalancedWrap(child: Text(
+                    initial,
+                    style: AppTheme.uiFont(
+                      fontSize: AppTheme.fontBody,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.accentCyanInk,
+                    ),
+                  )),
+                ),
               ),
               const SizedBox(width: AppTheme.spaceMd),
               Flexible(

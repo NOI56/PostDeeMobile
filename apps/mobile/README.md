@@ -1,5 +1,131 @@
 # PostDee Mobile
 
+## Edited clips and chosen covers survive Android's cache purge (2026-12-12)
+
+Branch `claude/edited-clip-survives-purge`. PR #653 moved picked clips out
+of Android's cache after the low-storage purge deleted them mid-post on the
+shared Pixel_8 (`/data` about 95% full, a purge about once a minute). Its
+review named the clip editor's exports as the same gap.
+
+- **Edited clips.** Every clip editor or preview-scissors export was
+  written under `Directory.systemTemp` (`code_cache` on Android), and
+  Create post kept that file as its clip until a save copied it into the
+  draft. A purge in between lost the edit; the seller saw "ไฟล์คลิปใน
+  เครื่องหายไป เลือกคลิปเดิมอีกครั้ง" and had to edit again. Exports now
+  live in the app support folder (`clip-edit-work/postdee-clip-edit-*`),
+  which Android never purges.
+- **Chosen cover.** The cover the seller picks (and the clip's preview
+  poster, made by the same processor) was in `code_cache` too, and the
+  draft save inside Save and Post refuses a missing cover file ("Cover
+  image is unavailable."), so a purge made both fail. Covers now live in
+  `cover-work/postdee-cover-*` in the app support folder.
+- **Leftovers are still removed.** The app now removes its own leftovers,
+  as the split work already did: before the next export (or cover), a
+  folder an earlier app run left untouched for 24 hours is deleted. A
+  folder this run made is never deleted that way, nor is an export holding
+  a clip being edited again. A replaced edit or cover is deleted at once,
+  as before. Because Android no longer clears these folders, Create post
+  also looks for such leftovers once per app run when it opens, so an
+  edited clip does not stay forever when the seller never edits again.
+  The shared rule is in `kept_work_directory.dart`, which the split work
+  (`createClipSplitWorkDirectory`) now uses too.
+- **Left alone.** Short-lived work files (caption audio and previews,
+  frame stills, cover strips) stay in the cache. So do the send's prepared
+  files: a send already checks them and makes them again when they are
+  gone. Android clears `code_cache` on an app update, so old exports there
+  need no clean-up.
+- **No new text.** Nothing the seller reads changed.
+- **Tests.** `clip_edit_export_test.dart` (new group "in the app support
+  folder": the export lands there, a stale export from an earlier run is
+  removed, this run's export stays however old, an export holding the
+  clip being edited stays, opening Create post sweeps once per run) and `cover_image_processor_test.dart` (the
+  cover lands in `cover-work` and is removed with its result; stale
+  covers from an earlier run go, recent, this run's and other folders
+  stay). `clip_split_work_directory_test.dart` still passes unchanged.
+- **Not checked on a phone.** No APK was built and nothing was installed
+  on the shared Pixel_8.
+
+## Picked clips and paid AI captions survive Android's cache purge (2026-12-12)
+
+Branch `claude/picked-clip-survives-purge`. Seen while measuring AI caption
+cost on Staging 12326 (record PR #651): on the low-storage Pixel_8 (/data
+about 94% full) Android's `DeviceStorageMonitorService` empties every app's
+cache about once a minute ("Failed to free ... on storage device at /data").
+`ClipPicker.kt` copied each picked clip into `cache/picked_clips`, so the clip
+vanished while the seller was still writing. Budget phones with nearly full
+storage hit the same purge, and so does "Clear cache" in the phone's settings.
+
+- **What sellers lost.** Asking AI after a purge said "ไม่พบไฟล์วิดีโอในเครื่อง".
+  A purge during the AI request: the server answered and charged (Staging
+  trace 21:31:22 UTC, credit 361 → 360), but no choices showed and an earlier
+  "AI วิเคราะห์คลิปไม่สำเร็จ …" note stayed. A purge while the choices were open:
+  "ใช้แคปชั่นนี้" closed the sheet and left the box empty (Smart, 2 credits,
+  21:23:46 and 21:08:01 UTC). Saving a draft said "เลือกวิดีโอจากเครื่องก่อนบันทึกร่าง".
+- **Cause of the lost captions.** An AI answer is matched to its clip by the
+  clip file's time and size (`_captionInputContext`, `_captionInputFit`). With
+  the file gone the match failed, and the answer was dropped without a word.
+- **Fix, native.** Copies and stills now live in `files/picked_clips` and
+  `files/picked_clip_thumbnails` (`PickedClipCache.inAppFiles`), which Android
+  never empties to free storage. The start-up cleanup still deletes copies
+  from earlier runs (#433) and now also deletes the old `cache/` folders
+  earlier builds left (`PickedClipCache.removeFromCache`). Drafts keep their
+  own copy under `files/publish-drafts`, so drafts from earlier builds are
+  untouched.
+- **Fix, app.** A clip file that vanished since it was last read keeps its
+  last-read time and size for that match (`uploader_clip_file_gone.dart`),
+  so an answer already paid for still shows and applies. A new answer clears
+  the earlier "AI could not analyse" note. With the clip file gone, saving a
+  draft, asking AI or sending says "ไฟล์คลิปในเครื่องหายไป เลือกคลิปเดิมอีกครั้ง
+  ข้อความที่เขียนไว้ยังอยู่" (all seven languages); choosing the clip again keeps
+  the text.
+- **Checks.** New `uploader_caption_missing_clip_test.dart` (6, all failed
+  before the fix) and 4 new cases in `PickedClipCacheTest.kt` (11 pass).
+  `/code-review medium`: no Important findings.
+- **Pixel_8.** Profile APK 12327 (`--build-number=8327`, x86_64) from
+  57a9b43c (this branch merged with main acbe606d), SHA-256
+  729220bbd0b9bfbbb1a29ec4af7e9b94e655f380200d6c8a0f7e1267f5014df3, installed
+  with the guarded updater over 12326 (owner OK'd the storage-reserve trick
+  again; restored to null), UID 10197, draft JSON fingerprint unchanged.
+  The picked 1-minute clip landed in `files/picked_clips` and was still there
+  after the purges at 22:32:48, 22:33:49 (during a Standard caption request;
+  the choice sheet showed) and 22:34:49 GMT (with the sheet open; "ใช้แคปชั่นนี้"
+  filled the box). The draft then saved (23 drafts; this test draft is left
+  in the list). Nothing posted.
+- **Not done.** A clip edited with the clip editor or the preview's scissors
+  still lives in `code_cache/postdee-clip-edit-*`, so a purge can still delete
+  it (pre-existing). Copies made during one long app run stay until the next
+  start: Android can no longer reclaim them, so a phone that is already full
+  answers "phone full" on the next pick instead of losing a clip mid-post.
+
+## Profile picture on the phone, and a TikTok-like cover preview (2026-12-12)
+
+Branch `claude/profile-photo-preview`. Owner request after seeing build
+12326 on the Pixel_8: the cover picker's "พรีวิว" should look like TikTok's
+(the member's profile picture and name above the grid), and members should
+be able to set a profile picture on "แก้ไขโปรไฟล์" that the preview follows.
+The owner chose to keep the picture only on the device ("เก็บแค่ในเครื่อง").
+
+- **Profile picture.** Tapping the avatar or "เปลี่ยนรูปโปรไฟล์" on
+  "แก้ไขโปรไฟล์" opens the photo picker, then the store link's circle crop
+  worded for a profile picture (`LinkInBioLogoCropDialog(profilePicture:
+  true)`); with a picture set, a sheet offers a new one or "ลบรูปโปรไฟล์".
+  The picture is kept at once (apart from "บันทึก"), as a PNG of up to 512 x 512 and
+  at most 512 KB per account: a file under the app's support folder on a
+  phone (named by a hash of the account id), the browser's storage on the
+  website (`profile_photo_store.dart`). It is never uploaded, so a new
+  phone, a reinstall or another browser starts without it. Deleting the
+  account removes it with the profile draft.
+- **Where it shows.** `ProfileAvatar` (`profile_avatar.dart`) follows the
+  store, so the Account card, the Home avatar, the website's sidebar and
+  Account page, "แก้ไขโปรไฟล์" and the cover preview change at once;
+  without a picture each keeps its initial or person circle.
+- **Cover preview.** The picture (88 dp) and the display name sit above one
+  edge-to-edge grid row whose first 3:4 tile is the cover; the grey
+  placeholder tiles and the trim note are gone (the picker's dimmed bands
+  still show the trim).
+- **Legal documents.** Unchanged: the picture never leaves the device.
+  The privacy policy's list of device-only data does not name it yet.
+
 ## Cuts, renders and smaller uploads made while the caption is written (2026-12-12)
 
 Branch `claude/vigorous-napier-80643a`. The owner felt posting was slow:

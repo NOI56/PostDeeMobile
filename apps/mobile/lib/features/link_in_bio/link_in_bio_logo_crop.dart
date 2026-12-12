@@ -42,10 +42,17 @@ Future<Uint8List> cropLinkInBioLogo(ui.Image image, Rect source) async {
 
 class LinkInBioLogoCropDialog extends StatefulWidget {
   const LinkInBioLogoCropDialog(
-      {super.key, required this.bytes, this.exportImage});
+      {super.key,
+      required this.bytes,
+      this.exportImage,
+      this.profilePicture = false});
 
   final Uint8List bytes;
   final Future<Uint8List> Function(ui.Image image, Rect source)? exportImage;
+
+  /// Words for the member's profile picture (owner request 2026-12-12)
+  /// instead of a store logo; the crop itself is the same.
+  final bool profilePicture;
 
   @override
   State<LinkInBioLogoCropDialog> createState() =>
@@ -129,7 +136,10 @@ class _LinkInBioLogoCropDialogState extends State<LinkInBioLogoCropDialog> {
       if (mounted && route?.isCurrent == true) {
         setState(() {
           _saving = false;
-          _error = 'บันทึกโลโก้ไม่สำเร็จ กรุณาลองใหม่';
+          _error = widget.profilePicture
+              ? linkInBioText(context, 'บันทึกรูปไม่สำเร็จ กรุณาลองใหม่',
+                  'Could not save the picture. Try again.')
+              : 'บันทึกโลโก้ไม่สำเร็จ กรุณาลองใหม่';
         });
       }
     } finally {
@@ -138,8 +148,11 @@ class _LinkInBioLogoCropDialogState extends State<LinkInBioLogoCropDialog> {
   }
 
   Widget _preview(double diameter) => Semantics(
-      label: linkInBioText(context, 'ลากรูปเพื่อเลือกตำแหน่งโลโก้ในวงกลม',
-          'Drag the image to position your logo in the circle'),
+      label: widget.profilePicture
+          ? linkInBioText(context, 'ลากรูปเพื่อเลือกตำแหน่งรูปในวงกลม',
+              'Drag the picture to position it in the circle')
+          : linkInBioText(context, 'ลากรูปเพื่อเลือกตำแหน่งโลโก้ในวงกลม',
+              'Drag the image to position your logo in the circle'),
       child: GestureDetector(
           key: const ValueKey('link-in-bio-logo-crop-preview'),
           behavior: HitTestBehavior.opaque,
@@ -180,7 +193,11 @@ class _LinkInBioLogoCropDialogState extends State<LinkInBioLogoCropDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-          title: PostDeeBalancedWrap(child: Text(linkInBioText(context, 'ปรับตำแหน่งโลโก้', 'Adjust logo'))),
+          title: PostDeeBalancedWrap(
+              child: Text(widget.profilePicture
+                  ? linkInBioText(
+                      context, 'ปรับตำแหน่งรูปโปรไฟล์', 'Adjust profile picture')
+                  : linkInBioText(context, 'ปรับตำแหน่งโลโก้', 'Adjust logo'))),
           content: SizedBox(
               width: 320,
               child: SingleChildScrollView(
@@ -232,7 +249,9 @@ class _LinkInBioLogoCropDialogState extends State<LinkInBioLogoCropDialog> {
                 onPressed: _image == null || _saving ? null : _confirm,
                 child: PostDeeBalancedWrap(child: Text(_saving
                     ? linkInBioText(context, 'กำลังบันทึก…', 'Saving…')
-                    : linkInBioText(context, 'ใช้โลโก้นี้', 'Use this logo'))))),
+                    : widget.profilePicture
+                        ? linkInBioText(context, 'ใช้รูปนี้', 'Use this picture')
+                        : linkInBioText(context, 'ใช้โลโก้นี้', 'Use this logo'))))),
           ]);
 }
 

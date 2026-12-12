@@ -23,9 +23,6 @@ final _png = Uint8List.fromList(const [
   0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
 ]);
 
-const _note =
-    'TikTok and Instagram profiles trim a little off the top and bottom of the cover.';
-
 Future<CoverEnglishFixture> _mount(WidgetTester tester,
     [CoverEnglishFixture? value,
     void Function(CoverEnglishFixture)? setUp]) async {
@@ -35,18 +32,6 @@ Future<CoverEnglishFixture> _mount(WidgetTester tester,
   addTearDown(() => fixture.close(tester));
   await fixture.mount(tester);
   return fixture;
-}
-
-/// Scrolls the preview page to its note under the grid.
-Future<Finder> _revealNote(WidgetTester tester) async {
-  final note = find.byKey(const ValueKey('cover-profile-preview-note'));
-  await tester.scrollUntilVisible(note, 200,
-      scrollable: find
-          .descendant(
-              of: find.byKey(const ValueKey('cover-profile-preview-screen')),
-              matching: find.byType(Scrollable))
-          .first);
-  return note;
 }
 
 Slider _slider(WidgetTester tester) =>
@@ -177,8 +162,9 @@ void main() {
     expect(find.byKey(const ValueKey('cover-profile-preview-screen')),
         findsOneWidget);
     expect(find.text('Preview'), findsOneWidget);
-    await _revealNote(tester);
-    expect(find.text(_note), findsOneWidget);
+    // Like TikTok's preview: no note and no placeholder tiles.
+    expect(find.byKey(const ValueKey('cover-profile-preview-avatar')),
+        findsOneWidget);
     final tile = find.byKey(const ValueKey('cover-profile-preview-tile'));
     final size = tester.getSize(tile);
     expect(size.width / size.height, closeTo(3 / 4, 0.01));
@@ -208,12 +194,8 @@ void main() {
   });
 
   for (final sample in const [
-    (
-      Locale('th'),
-      'พรีวิว',
-      'ในหน้าโปรไฟล์ TikTok และ Instagram ช่องปกจะตัดบนกับล่างออกนิดหน่อย'
-    ),
-    (Locale('ja'), 'プレビュー', 'TikTokとInstagramのプロフィールでは、カバー画像の上下が少し切り取られます。'),
+    (Locale('th'), 'พรีวิว', 'หน้าปกในหน้าโปรไฟล์'),
+    (Locale('ja'), 'プレビュー', 'プロフィールでのカバー画像'),
   ]) {
     testWidgets('Preview speaks ${sample.$1.languageCode}', (tester) async {
       await _mount(tester, CoverEnglishFixture(locale: sample.$1));
@@ -221,8 +203,7 @@ void main() {
       expect(find.descendant(of: button, matching: find.text(sample.$2)),
           findsOneWidget);
       await tapCoverEnglish(tester, 'cover-profile-preview-button');
-      await _revealNote(tester);
-      expect(find.text(sample.$3), findsOneWidget);
+      expect(find.bySemanticsLabel(sample.$3), findsOneWidget);
     });
   }
 }

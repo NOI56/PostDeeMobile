@@ -1530,8 +1530,17 @@ each checked by a probe. The short side is at most 1080 and the long side at
 most 2560. The edited file then replaces the clip exactly like picking a new
 one, so drafts copy it and every later step (trim to fit, splitting,
 AI captions, cover) works on it unchanged. Working folders start
-with `postdee-clip-edit-`; a replaced edit is deleted and leftovers older than
-24 hours are removed before the next export. The server contract is unchanged.
+with `postdee-clip-edit-` and live in the app support folder's
+`clip-edit-work` (`clipEditExportFolder`), not the OS cache folder, which
+Android empties whenever storage runs low while Create post still holds the
+edit as its clip. A replaced edit is deleted; a folder an earlier app run
+left, untouched for 24 hours, is removed before the next export unless it
+holds a clip being edited again, and a folder the current run made never is;
+Create post also sweeps such leftovers once per app run when it opens.
+The chosen cover (`FfmpegCoverImageProcessor`, also the clip's preview
+poster) is kept the same way in `cover-work` (`createCoverWorkDirectory`),
+because a save or a send fails when its file is gone. Both use the shared
+helpers in `kept_work_directory.dart`. The server contract is unchanged.
 The edit history is not saved: reopening a draft edits its saved file as one
 clip.
 
@@ -1576,7 +1585,8 @@ part gets its index at the front. So a TikTok part from a variable-rate clip
 stays on FFmpeg exactly as before. Part drafts and the
 clip group record the real (possibly moved) ranges. Parts are written in
 work folders under the app support folder's `clip-split-work`
-(`createClipSplitWorkDirectory`); a folder an earlier app run left
+(`createClipSplitWorkDirectory`, through `kept_work_directory.dart`); a
+folder an earlier app run left
 (unchanged for 6 hours, `clipSplitWorkStaleAfter`) is removed before a new
 split, but a folder made in the current run never is, because Create post may
 still hold one of its parts as its clip. Media fingerprints hash
@@ -1998,7 +2008,7 @@ Rules:
   accepts old clients; strict `multipart` closes that remaining path.
 - Every route except `GET /health` sits behind a global per-address rate limit (`RATE_LIMIT_WINDOW_MS`); since 2026-11-18 it counts anonymous requests (`RATE_LIMIT_MAX_REQUESTS`), requests carrying a sign-in token and store visitors (both `RATE_LIMIT_ADDRESS_MAX_REQUESTS`) separately per address, so customers sharing a mobile-network address do not share one limit, and every signed-in request also counts per account (`RATE_LIMIT_MAX_REQUESTS`). Auth and admin routes add fixed per-address buckets, and upload, store-link image, AI caption, social-connection, resync and support-chat routes add fixed per-account buckets (see Rate Limits in `API.md`).
 - Public store pages read their page, owner membership and image bytes through short in-process caches (`publicStoreCache.ts`: 10 s, 10 min for images); writes through the store clear the page cache at once. Public images carry an ETag and `private, max-age=300`. This relies on the single API instance, like the in-process publish scheduler.
-- A clip-caption request that finds every AI media slot busy waits up to 10 s, first come first served, before answering `503 AI_MEDIA_BUSY`. Since 2026-11-28 it waits only while the AI work could still finish (10 s Standard, 20 s Smart must remain), and an app that sends `clientTimeoutMs` may spend the rest of its time in the queue instead of the fixed 10 s; the caption trace records `slotWaitMs`. With `AI_CAPTION_MEDIA_INPUT=url` (off by default, 2026-11-28) the clip goes to Gemini as its signed storage link (`fileData`) after a one-byte type and size check, so a request holds only its still frames.
+- A clip-caption request that finds every AI media slot busy waits up to 10 s, first come first served, before answering `503 AI_MEDIA_BUSY`. Since 2026-11-28 it waits only while the AI work could still finish (10 s Standard, 20 s Smart must remain), and an app that sends `clientTimeoutMs` may spend the rest of its time in the queue instead of the fixed 10 s; the caption trace records `slotWaitMs`. With `AI_CAPTION_MEDIA_INPUT=url` (off by default, 2026-11-28) the clip goes to Gemini as its signed storage link (`fileData`) after a one-byte type and size check, so a request holds only its still frames. Since 2026-12-12 that applies only to tiers whose primary model is outside the Gemini 1 and 2 families (`captionClipLinks.ts`): Smart on `gemini-3.5-flash-lite` takes the link, while Standard on `gemini-2.5-flash-lite` downloads the clip as in inline mode, because 2.5 reads a linked clip about three times slower.
 - Starter unlocks real-clip AI captioning from audio.
 - Pro unlocks AI captioning from audio plus selected frames, subject to its
   release gates. Social post analytics and AI auto editing are retired;

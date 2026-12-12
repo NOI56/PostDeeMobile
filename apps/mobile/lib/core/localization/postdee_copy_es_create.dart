@@ -674,8 +674,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Desliza para elegir un fotograma de tu video',
   'Move the slider to preview a frame, then use it as your cover.':
       'Mueve el control deslizante para ver un fotograma y luego úsalo como portada.',
-  'TikTok and Instagram profiles trim a little off the top and bottom of the cover.':
-      'Los perfiles de TikTok e Instagram recortan un poco la parte de arriba y de abajo de la portada.',
   'Cover on your profile':
       'Portada en tu perfil',
   'Regular':

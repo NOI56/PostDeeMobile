@@ -55,6 +55,7 @@ import 'caption_media/caption_source_windows.dart';
 import 'caption_media/caption_window_media.dart';
 import 'caption_media/caption_visual_proxy_extractor.dart';
 import 'clip_display_name.dart';
+import 'clip_edit_export.dart' show removeStaleClipEditExportsOncePerRun;
 import 'clip_editor_screen.dart';
 import 'clip_frame_extractor.dart';
 import 'uploader_collapsing_header.dart';
@@ -83,6 +84,7 @@ import 'plan_prompt_copy.dart';
 import 'caption_quota_strip.dart';
 import 'caption_settings_guide_layer.dart';
 import 'caption_localizations.dart';
+import 'clip_file_gone_message.dart';
 import 'instagram_hashtag_limit.dart';
 import 'long_clip_actions.dart';
 import 'long_clip_guide_layer.dart';
@@ -164,6 +166,7 @@ part 'uploader_platform_settings.dart';
 part 'uploader_autosave.dart';
 part 'uploader_open_draft.dart';
 part 'uploader_caption_draft.dart';
+part 'uploader_clip_file_gone.dart';
 part 'uploader_picture_fit.dart';
 part 'uploader_clip_part_numbers.dart';
 part 'uploader_clip_part_openings.dart';
@@ -1455,6 +1458,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   BuildContext? _captionStyleSheetContext;
   BuildContext? _platformCaptionPreviewContext;
   _GeneratedCaptionResult? _latestGeneratedCaption;
+  _CaptionClipSeen? _captionClipSeen;
   Map<SocialPlatform, String>? _platformCaptionsBeforeAi;
   Set<SocialPlatform> _platformCaptionUndoPlatforms = const {};
   bool _platformCaptionReviewBeforeAi = false;
@@ -2785,6 +2789,9 @@ class _UploaderScreenState extends State<UploaderScreen>
     PostDeeAuthSessionStore.instance
         .addListener(_handleCaptionQuotaSessionChanged);
     unawaited(_loadCaptionQuota());
+    // Edited clips and covers an earlier app run left (once per run).
+    unawaited(removeStaleClipEditExportsOncePerRun());
+    unawaited(removeStaleCoverWorkOncePerRun());
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     _appIsResumed = lifecycle == null || lifecycle == AppLifecycleState.resumed;
     _prefillPostAgain();
@@ -4425,7 +4432,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           'เลือกคลิปจากเครื่องก่อนให้ AI เขียนแคปชั่น');
     }
     if (!localVideoFile.existsSync()) {
-      return const _PreparedCaptionMediaFailed('ไม่พบไฟล์วิดีโอในเครื่อง');
+      return const _PreparedCaptionMediaFailed(uploaderClipFileGoneMessage);
     }
     sizeBytes ??= localVideoFile.lengthSync();
     if (fileName.isEmpty || sizeBytes < 1) {
@@ -5135,7 +5142,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     }
     if (_isClipGroupSharedCaption) _clipGroupCaptionContextInvalid = false;
     _clearCaptionLearningBaseline();
-    final sourcePath = _localFilePathController.text;
+    final sourcePath = _rememberCaptionClip();
     final originalCaption = _captionController.text;
     final originalGuidance = _aiGuidanceController.text;
     final originalLanguage = _captionLanguage;
@@ -5435,7 +5442,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           youtubeTitle: caption.youtubeTitle,
           partOpenings:
               captionParts?.openingsFrom(caption.partOpenings) ?? const {});
-      setState(() => _latestGeneratedCaption = generated);
+      setState(() => _keepCaptionAnswer(generated));
       if (!textUnchanged()) {
         setState(() => _aiCaptionErrorMessage =
             'คุณแก้ข้อความระหว่างที่ AI ทำงาน จึงเก็บข้อความที่คุณเขียนไว้');
@@ -6048,11 +6055,11 @@ class _UploaderScreenState extends State<UploaderScreen>
 
     final localPath = _localFilePathController.text.trim();
     final videoFile = localPath.isEmpty ? null : File(localPath);
-    if (videoFile == null ||
-        !videoFile.existsSync() ||
-        videoFile.lengthSync() <= 0) {
+    if (videoFile == null || !_clipFileUsable(videoFile)) {
       setState(() {
-        _errorMessage = 'เลือกวิดีโอจากเครื่องก่อนบันทึกร่าง';
+        _errorMessage = videoFile == null
+            ? 'เลือกวิดีโอจากเครื่องก่อนบันทึกร่าง'
+            : uploaderClipFileGoneMessage;
         _successMessage = null;
       });
       return null;
@@ -7049,7 +7056,7 @@ class _UploaderScreenState extends State<UploaderScreen>
 
     if (!localVideoFile.existsSync()) {
       setState(() {
-        _errorMessage = 'ไม่พบไฟล์วิดีโอในเครื่อง';
+        _errorMessage = uploaderClipFileGoneMessage;
         _successMessage = null;
       });
       return null;

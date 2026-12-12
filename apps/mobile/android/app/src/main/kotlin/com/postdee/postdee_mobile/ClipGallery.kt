@@ -20,6 +20,9 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingDeque
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 /**
  * Lists the videos stored on the phone for PostDee's own clip picker
@@ -44,7 +47,17 @@ class ClipGallery(private val activity: Activity) {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val queries = Executors.newSingleThreadExecutor()
-    private val thumbnails = Executors.newFixedThreadPool(3)
+    // Newest request first: after a fast scroll the tiles on screen get their
+    // stills before the ones scrolled past.
+    private val thumbnails = ThreadPoolExecutor(
+        3, 3, 30, TimeUnit.SECONDS,
+        object : LinkedBlockingDeque<Runnable>() {
+            override fun offer(element: Runnable): Boolean {
+                offerFirst(element)
+                return true
+            }
+        },
+    ).apply { allowCoreThreadTimeOut(true) }
     private val thumbnailFolder = File(activity.cacheDir, "gallery_thumbs")
     private var pendingAccess: MethodChannel.Result? = null
 
@@ -78,6 +91,10 @@ class ClipGallery(private val activity: Activity) {
     }
 
     fun dispose() {
+        pendingAccess?.let { pending ->
+            pendingAccess = null
+            pending.success(access())
+        }
         queries.shutdownNow()
         thumbnails.shutdownNow()
     }
@@ -112,12 +129,15 @@ class ClipGallery(private val activity: Activity) {
     private fun access(): String {
         val permissions = requestedPermissions()
         if (permissions.isEmpty()) return "notGranted"
-        if (granted(permissions.first())) return "full"
-        if (Build.VERSION.SDK_INT >= 34 && USER_SELECTED in permissions && granted(USER_SELECTED)) {
-            return "limited"
+        val prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val main = permissions.first()
+        val limited = Build.VERSION.SDK_INT >= 34 && USER_SELECTED in permissions && granted(USER_SELECTED)
+        if (granted(main) || limited) {
+            // Allowed once: a later refusal in Settings can be asked again.
+            if (prefs.getBoolean(ASKED_KEY, false)) prefs.edit().remove(ASKED_KEY).apply()
+            return if (granted(main)) "full" else "limited"
         }
-        val asked = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getBoolean(ASKED_KEY, false)
+        val asked = prefs.getBoolean(ASKED_KEY, false)
         // After a refusal the phone stops showing the prompt once it no
         // longer offers a rationale: only its settings can allow it then.
         return if (asked && !activity.shouldShowRequestPermissionRationale(permissions.first())) {
@@ -133,10 +153,9 @@ class ClipGallery(private val activity: Activity) {
             result.success("notGranted")
             return
         }
-        if (pendingAccess != null) {
-            result.error("already_active", "The permission prompt is already open", null)
-            return
-        }
+        // A prompt whose answer never came (the activity was recreated)
+        // must not keep its caller waiting.
+        pendingAccess?.success(access())
         pendingAccess = result
         activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putBoolean(ASKED_KEY, true).apply()

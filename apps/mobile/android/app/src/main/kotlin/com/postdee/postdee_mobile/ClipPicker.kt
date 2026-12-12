@@ -98,6 +98,8 @@ class ClipPicker(
         }
     }
 
+    fun dispose() = gallery.dispose()
+
     /** Returns true when the permission answer belonged to the clip gallery. */
     fun onRequestPermissionsResult(requestCode: Int): Boolean =
         gallery.onRequestPermissionsResult(requestCode)

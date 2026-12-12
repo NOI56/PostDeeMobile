@@ -60,6 +60,7 @@ class MainActivity : FlutterActivity() {
         clipCutter?.cancelAll()
         mediaRenderer?.cancelAll()
         fileDigest?.dispose()
+        clipPicker?.dispose()
         resultSounds?.dispose()
         // The Flutter engine doing a send ends with this activity, so its
         // sending notification must not stay behind.

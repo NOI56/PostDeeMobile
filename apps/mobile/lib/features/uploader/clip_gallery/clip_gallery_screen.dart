@@ -180,8 +180,16 @@ class _ClipGalleryScreenState extends State<ClipGalleryScreen>
   void _useSystemPicker() =>
       Navigator.of(context).pop(const ClipGalleryUseSystemPicker());
 
+  // A still that could not be made is asked for again when its tile
+  // comes back into view.
   Future<String?> _thumbnailOf(ClipGalleryItem item) =>
-      _thumbnails.putIfAbsent(item.uri, () => widget.source.thumbnail(item));
+      _thumbnails.putIfAbsent(item.uri, () {
+        final future = widget.source.thumbnail(item);
+        future.then<void>((path) {
+          if (path == null) _thumbnails.remove(item.uri);
+        }, onError: (Object _) => _thumbnails.remove(item.uri));
+        return future;
+      });
 
   @override
   Widget build(BuildContext context) {

@@ -596,9 +596,8 @@ automatically qualified" ([Google Play Help](https://support.google.com/googlepl
 - **ลำดับที่เจ้าของเลือก:** ส่งรุ่นที่มีสิทธิ์นี้ขึ้น Alpha (closed testing) พร้อมแบบฟอร์มก่อน
   Production ไม่ถูกแตะ ถ้าอนุมัติจึงค่อยใช้ switch กับรุ่น Production ถ้าปฏิเสธ
   รุ่นถัดไป build แบบปกติ (ไม่มีสิทธิ์) ได้ทันที
-- **ก่อนขึ้น Production:** เพิ่มในนโยบายความเป็นส่วนตัว (ไทยและอังกฤษ) หัวข้อข้อมูลที่เก็บเฉพาะในเครื่องว่า
-  แอปอ่านรายชื่อวิดีโอในเครื่อง (ชื่อ ความยาว อัลบั้ม) เพื่อแสดงให้เลือกเท่านั้น และเก็บภาพตัวอย่างขนาดเล็กใน
-  พื้นที่ชั่วคราวของแอป ไม่ส่งออกจากเครื่องจนกว่าสมาชิกเลือกคลิปไปโพสต์ และตรวจ Data safety หมวด Photos and videos
+- **นโยบายความเป็นส่วนตัว:** หัวข้อ "ข้อมูลที่เก็บเฉพาะในอุปกรณ์" (ไทยและอังกฤษ) บอกแล้วว่าแอปอ่านรายการวิดีโอในเครื่อง
+  เพื่อแสดงให้เลือกเท่านั้นและเก็บภาพตัวอย่างในพื้นที่ชั่วคราว ไม่ส่งออกจากเครื่อง (ต้องอัปโหลดฉบับใหม่ขึ้นเว็บก่อนรุ่นที่มีสิทธิ์นี้ขึ้น Production) และตรวจ Data safety หมวด Photos and videos
 
 คำตอบที่เตรียมไว้สำหรับแบบฟอร์มใน Play Console (Policy → App content → Photo and video permissions):
 
@@ -609,9 +608,8 @@ automatically qualified" ([Google Play Help](https://support.google.com/googlepl
    can find a product clip quickly, and lists only videos stored on the phone:
    the system picker mixes in cloud-only videos that must download first, which
    makes sellers wait or fail on mobile data."
-2. ทำไม Photo Picker ไม่พอ: "The system picker cannot hide cloud-only items
-   (EXTRA_LOCAL_ONLY is ignored on our test phones) and shows its own download
-   dialog we cannot explain to sellers. Sellers post several clips a day, so
+2. ทำไม Photo Picker ไม่พอ (ตรวจบน POCO ว่า `EXTRA_LOCAL_ONLY` ซ่อนคลิปออนไลน์ได้หรือไม่ก่อนส่ง แล้วแก้ประโยคให้ตรงผล): "The system picker mixes in cloud-only items
+   and shows its own download dialog we cannot explain to sellers. Sellers post several clips a day, so
    they need a fast grid of the clips already on their phone."
 3. ยังเปิดหน้าเลือกของเครื่องได้เสมอ ("เลือกจากที่อื่น") และถ้าสมาชิกไม่อนุญาต แอปยังเลือกคลิปได้ผ่านหน้าเลือกของเครื่อง
    (ตรงกับข้อ "accommodate users who do not grant broad access")

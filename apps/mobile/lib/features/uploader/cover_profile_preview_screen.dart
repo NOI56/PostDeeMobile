@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../core/auth/auth_session.dart';
 import '../../core/theme/app_theme.dart';
+import '../profile/profile_avatar.dart';
+import '../profile/profile_photo_store.dart';
+import '../shared/postdee_line_breaks.dart';
 import 'cover_editor_localizations.dart';
 
 /// How much of the cover's height a profile grid tile leaves out at the top
@@ -8,93 +12,113 @@ import 'cover_editor_localizations.dart';
 /// grids as a 3:4 tile cut from the middle of the 9:16 cover.
 const coverProfileTileTrim = (16 / 9 - 4 / 3) / 2 / (16 / 9);
 
-/// The cover picker's "พรีวิว" (owner request 2026-12-11, like TikTok's):
-/// the chosen frame as a tile of a profile grid. The profile around it is
-/// plain shapes; only the cover is real.
+/// The cover picker's "พรีวิว", laid out like TikTok's own (owner requests
+/// 2026-12-11 and 2026-12-12): the member's profile picture and name above
+/// a profile grid whose first tile is the chosen cover. The picture is the
+/// one set on "แก้ไขโปรไฟล์" and changes with it.
 class CoverProfilePreviewScreen extends StatelessWidget {
-  const CoverProfilePreviewScreen({super.key, required this.cover});
+  const CoverProfilePreviewScreen({
+    super.key,
+    required this.cover,
+    this.name,
+    this.photoStore,
+  });
 
   /// The cover in its 9:16 shape, as the picker shows it.
   final Widget cover;
 
+  /// The name under the picture; null uses the signed-in account's display
+  /// name, and none is shown without one.
+  final String? name;
+
+  /// Null uses [ProfilePhotoStore.instance].
+  final ProfilePhotoStore? photoStore;
+
   @override
   Widget build(BuildContext context) {
-    final placeholder = AppTheme.borderSoft;
+    final shownName =
+        (name ?? PostDeeAuthSessionStore.instance.session.displayName)
+                ?.trim() ??
+            '';
+    final initial =
+        shownName.isEmpty ? null : shownName.characters.first.toUpperCase();
     return Scaffold(
       key: const ValueKey('cover-profile-preview-screen'),
-      appBar: AppBar(title: const CoverEditorText('พรีวิว')),
-      body: DecoratedBox(
-        decoration: AppTheme.screenBackground,
-        child: SafeArea(
-          top: false,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(
-              AppTheme.spaceLg,
-              AppTheme.spaceXl,
-              AppTheme.spaceLg,
-              AppTheme.spaceXl,
-            ),
-            children: [
-              ExcludeSemantics(
-                child: Column(
-                  children: [
-                    Container(
-                      width: 72,
-                      height: 72,
-                      decoration: BoxDecoration(
-                        color: placeholder,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(height: AppTheme.spaceMd),
-                    Container(
-                      width: 104,
-                      height: 12,
-                      decoration: BoxDecoration(
-                        color: placeholder,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                    ),
-                  ],
+      backgroundColor: AppTheme.glass,
+      appBar: AppBar(
+        backgroundColor: AppTheme.glass,
+        title: const CoverEditorText('พรีวิว'),
+      ),
+      body: SafeArea(
+        top: false,
+        child: ListView(
+          padding: const EdgeInsets.only(
+            top: AppTheme.spaceXl,
+            bottom: AppTheme.spaceXl,
+          ),
+          children: [
+            Center(
+              child: ExcludeSemantics(
+                child: ProfileAvatar(
+                  key: const ValueKey('cover-profile-preview-avatar'),
+                  size: 88,
+                  store: photoStore,
+                  fallback: ProfileInitialCircle(size: 88, initial: initial),
                 ),
               ),
-              const SizedBox(height: AppTheme.spaceXl),
-              GridView.count(
-                crossAxisCount: 3,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                mainAxisSpacing: 2,
-                crossAxisSpacing: 2,
-                childAspectRatio: 3 / 4,
-                children: [
-                  Semantics(
-                    image: true,
-                    label: coverEditorText(
-                      context,
-                      'หน้าปกในหน้าโปรไฟล์',
-                      'Cover on your profile',
+            ),
+            if (shownName.isNotEmpty) ...[
+              const SizedBox(height: AppTheme.spaceMd),
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: AppTheme.spaceLg),
+                child: PostDeeBalancedWrap(
+                  child: Text(
+                    shownName,
+                    key: const ValueKey('cover-profile-preview-name'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: AppTheme.fontBody,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.textPrimary,
                     ),
-                    child: ClipRect(
-                      key: const ValueKey('cover-profile-preview-tile'),
-                      child: FittedBox(
-                        fit: BoxFit.cover,
-                        child: SizedBox(width: 90, height: 160, child: cover),
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: AppTheme.spaceXl),
+            // One row of the grid, edge to edge: the new post first, the
+            // other places left empty as on a fresh profile.
+            Row(
+              children: [
+                Expanded(
+                  child: AspectRatio(
+                    aspectRatio: 3 / 4,
+                    child: Semantics(
+                      image: true,
+                      label: coverEditorText(
+                        context,
+                        'หน้าปกในหน้าโปรไฟล์',
+                        'Cover on your profile',
+                      ),
+                      child: ClipRect(
+                        key: const ValueKey('cover-profile-preview-tile'),
+                        child: FittedBox(
+                          fit: BoxFit.cover,
+                          child:
+                              SizedBox(width: 90, height: 160, child: cover),
+                        ),
                       ),
                     ),
                   ),
-                  for (var index = 0; index < 5; index++)
-                    ExcludeSemantics(child: ColoredBox(color: placeholder)),
-                ],
-              ),
-              const SizedBox(height: AppTheme.spaceLg),
-              CoverEditorText(
-                'ในหน้าโปรไฟล์ TikTok และ Instagram ช่องปกจะตัดบนกับล่างออกนิดหน่อย',
-                key: const ValueKey('cover-profile-preview-note'),
-                textAlign: TextAlign.center,
-                style: AppTheme.captionText,
-              ),
-            ],
-          ),
+                ),
+                const SizedBox(width: 2),
+                const Expanded(child: SizedBox()),
+                const SizedBox(width: 2),
+                const Expanded(child: SizedBox()),
+              ],
+            ),
+          ],
         ),
       ),
     );

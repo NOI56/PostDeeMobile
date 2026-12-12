@@ -5,6 +5,7 @@
 import 'postdee_copy_background_send.dart';
 import 'postdee_copy_business_credits.dart';
 import 'postdee_copy_catalog_gaps.dart';
+import 'postdee_copy_clip_file_gone.dart';
 import 'postdee_copy_cloud_clip.dart';
 import 'postdee_copy_draft_account_set.dart';
 import 'postdee_copy_extra_set_lowering.dart';
@@ -18,8 +19,10 @@ import 'postdee_copy_support_media.dart';
 import 'postdee_copy_threads.dart';
 import 'postdee_copy_youtube_channel.dart';
 import 'postdee_copy_connect_other_account.dart';
+import 'postdee_copy_profile_photo.dart';
 
 const japaneseUiTranslations = <String, String>{
+  ...profilePhotoJapaneseUiTranslations,
   ...catalogGapJapaneseTranslations,
   ...youTubeChannelJapaneseUiTranslations,
   ...connectOtherAccountJapaneseUiTranslations,
@@ -36,6 +39,7 @@ const japaneseUiTranslations = <String, String>{
   ...extraSetLoweringJapaneseUiTranslations,
   ...paymentPendingJapaneseUiTranslations,
   ...backgroundSendJapaneseUiTranslations,
+  ...clipFileGoneJapaneseUiTranslations,
   'Sign out?':
       'ログアウトしますか？',
   'You\'ll need to sign in again to use PostDee on this phone.':
@@ -1846,8 +1850,6 @@ const japaneseUiTranslations = <String, String>{
       'スライドして動画からフレームを選択',
   'Move the slider to preview a frame, then use it as your cover.':
       'スライダーを動かしてフレームをプレビューし、カバー画像に使ってください。',
-  'TikTok and Instagram profiles trim a little off the top and bottom of the cover.':
-      'TikTokとInstagramのプロフィールでは、カバー画像の上下が少し切り取られます。',
   'Cover on your profile':
       'プロフィールでのカバー画像',
   'Center':

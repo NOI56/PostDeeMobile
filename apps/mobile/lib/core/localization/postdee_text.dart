@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'postdee_copy_background_send.dart';
 import 'postdee_copy_business_credits.dart';
 import 'postdee_copy_catalog_gaps.dart';
+import 'postdee_copy_clip_file_gone.dart';
 import 'postdee_copy_cloud_clip.dart';
 import 'postdee_copy_clip_edit.dart';
 import 'postdee_copy_common.dart';
@@ -29,6 +30,7 @@ import 'postdee_copy_youtube_channel.dart';
 import 'postdee_copy_connect_other_account.dart';
 import 'postdee_localizations.dart';
 import 'postdee_ui_languages.dart';
+import 'postdee_copy_profile_photo.dart';
 
 String postDeeLanguageCode(BuildContext context) =>
     Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
@@ -79,6 +81,7 @@ String translatePostDeeEnglish(String languageCode, String message) {
 /// app-owned English messages that every other language translates.
 final postDeeUiTranslations = Map<String, (String, String)>.unmodifiable({
   ...accountUiTranslations,
+  ...profilePhotoUiTranslations,
   ...uploaderUiTranslations,
   ...trimUiTranslations,
   ...clipEditUiTranslations,
@@ -97,6 +100,7 @@ final postDeeUiTranslations = Map<String, (String, String)>.unmodifiable({
   ...extraSetLoweringUiTranslations,
   ...paymentPendingUiTranslations,
   ...backgroundSendUiTranslations,
+  ...clipFileGoneUiTranslations,
   ...youTubeChannelUiTranslations,
   ...connectOtherAccountUiTranslations,
   ...cloudClipUiTranslations,

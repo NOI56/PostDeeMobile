@@ -156,11 +156,12 @@ class FfmpegCalendarLegacyCoverFrame {
           '-frames:v',
           '1',
           '-vf',
-          // Square pixels first, so a clip stored squeezed (non-square
-          // pixels) is cut by the shape viewers see, not drawn narrow.
-          ('$publishSquarePixelsFilter,'
-              'scale=$outputWidth:$outputHeight:force_original_aspect_ratio=increase,'
-              'crop=$outputWidth:$outputHeight'),
+          // Scaled by the shape viewers see, so a clip stored squeezed
+          // (non-square pixels) is cut as it looks, not drawn narrow.
+          [
+            publishSquarePixelsFillScaleFilter(outputWidth, outputHeight),
+            'crop=$outputWidth:$outputHeight',
+          ].join(','),
           '-an',
           '-sn',
           '-dn',

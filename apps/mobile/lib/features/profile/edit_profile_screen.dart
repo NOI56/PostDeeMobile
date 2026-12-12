@@ -2,9 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
+import '../link_in_bio/link_in_bio_localizations.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
+import '../shared/postdee_sheet.dart';
+import '../shared/postdee_toast.dart';
+import 'profile_avatar.dart';
 import 'profile_draft_store.dart';
+import 'profile_photo_picker.dart';
+import 'profile_photo_store.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({
@@ -13,9 +19,18 @@ class EditProfileScreen extends StatefulWidget {
     required this.email,
     required this.emailVerified,
     this.showStoreName = false,
+    this.photoStore,
+    this.pickPhoto,
   });
 
   final ProfileDraft initialDraft;
+
+  /// The profile picture kept on this device; null uses
+  /// [ProfilePhotoStore.instance].
+  final ProfilePhotoStore? photoStore;
+
+  /// Picks and crops a new picture; null uses [pickProfilePhoto].
+  final ProfilePhotoPicker? pickPhoto;
   final String email;
   final bool emailVerified;
 
@@ -34,8 +49,78 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       TextEditingController(text: widget.initialDraft.storeName);
   bool _isDisplayNameMissing = false;
 
+  bool _isChangingPhoto = false;
+
   String _text(String thai, String english) =>
       postDeeText(context, thai, english);
+
+  ProfilePhotoStore get _photos =>
+      widget.photoStore ?? ProfilePhotoStore.instance;
+
+  /// "เปลี่ยนรูปโปรไฟล์" (owner request 2026-12-12): with a picture set, a
+  /// sheet offers a new one or removing it; without one, the picker opens.
+  /// The picture is kept on this device at once, apart from "บันทึก".
+  Future<void> _changePhoto() async {
+    if (_isChangingPhoto) return;
+    var remove = false;
+    if (_photos.photo != null) {
+      final choice = await showPostDeeSheet<String>(
+        context: context,
+        builder: (sheetContext) => SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              PostDeePressFeedback(child: ListTile(
+                key: const ValueKey('edit-profile-photo-choose'),
+                leading: const Icon(Icons.photo_library_outlined),
+                title: Text(_text('เลือกรูปจากเครื่อง', 'Choose from your photos')),
+                onTap: () => Navigator.of(sheetContext).pop('choose'),
+              )),
+              PostDeePressFeedback(child: ListTile(
+                key: const ValueKey('edit-profile-photo-remove'),
+                leading: Icon(Icons.delete_outline, color: AppTheme.danger),
+                title: Text(
+                  _text('ลบรูปโปรไฟล์', 'Remove profile picture'),
+                  style: TextStyle(color: AppTheme.danger),
+                ),
+                onTap: () => Navigator.of(sheetContext).pop('remove'),
+              )),
+            ],
+          ),
+        ),
+      );
+      if (!mounted || choice == null) return;
+      remove = choice == 'remove';
+    }
+    setState(() => _isChangingPhoto = true);
+    try {
+      if (remove) {
+        await _photos.remove();
+        return;
+      }
+      final bytes = await (widget.pickPhoto ?? pickProfilePhoto)(context);
+      if (!mounted || bytes == null) return;
+      await _photos.save(bytes);
+    } on FormatException catch (error) {
+      if (!mounted) return;
+      _showPhotoError(localizeLinkInBioMessage(context, error.message));
+    } catch (_) {
+      if (!mounted) return;
+      _showPhotoError(_text('ใส่รูปโปรไฟล์ไม่สำเร็จ กรุณาลองใหม่',
+          'Could not set the profile picture. Try again.'));
+    } finally {
+      if (mounted) setState(() => _isChangingPhoto = false);
+    }
+  }
+
+  void _showPhotoError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(postDeeToast(
+      Text(message),
+      tone: PostDeeToastTone.error,
+    ));
+  }
 
   @override
   void dispose() {
@@ -121,30 +206,91 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
             children: [
-              // Same flat mint circle as the Account screen avatar. A profile
-              // photo cannot be uploaded, so the avatar offers no action.
+              // The member's own picture (kept on this device, owner request
+              // 2026-12-12), or the same flat mint initial circle as the
+              // Account screen avatar. Tapping it changes the picture.
               Center(
-                child: Container(
-                  key: const ValueKey('edit-profile-avatar-initial'),
-                  width: 88,
-                  height: 88,
-                  decoration: BoxDecoration(
-                    color: AppTheme.mint,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Center(
-                    child: PostDeeBalancedWrap(child: Text(
-                      initial,
-                      style: TextStyle(
-                        fontSize: 38,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.accentCyanInk,
+                child: Semantics(
+                  button: true,
+                  label: _text('เปลี่ยนรูปโปรไฟล์', 'Change profile picture'),
+                  child: PostDeePressFeedback(
+                    child: GestureDetector(
+                      key: const ValueKey('edit-profile-avatar'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _isChangingPhoto ? null : _changePhoto,
+                      child: ExcludeSemantics(
+                        child: SizedBox(
+                          width: 92,
+                          height: 92,
+                          child: Stack(
+                            children: [
+                              ProfileAvatar(
+                                size: 88,
+                                store: _photos,
+                                fallback: Container(
+                                  key: const ValueKey(
+                                      'edit-profile-avatar-initial'),
+                                  width: 88,
+                                  height: 88,
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.mint,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Center(
+                                    child: PostDeeBalancedWrap(child: Text(
+                                      initial,
+                                      style: TextStyle(
+                                        fontSize: 38,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppTheme.accentCyanInk,
+                                      ),
+                                    )),
+                                  ),
+                                ),
+                              ),
+                              Positioned(
+                                right: 0,
+                                bottom: 0,
+                                child: Container(
+                                  key: const ValueKey(
+                                      'edit-profile-avatar-camera'),
+                                  width: 30,
+                                  height: 30,
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.accent,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                        color: AppTheme.glass, width: 2),
+                                  ),
+                                  child: _isChangingPhoto
+                                      ? Padding(
+                                          padding: const EdgeInsets.all(7),
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: Colors.white,
+                                          ),
+                                        )
+                                      : Icon(Icons.photo_camera_outlined,
+                                          size: 16, color: Colors.white),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                    )),
+                    ),
                   ),
                 ),
               ),
-              const SizedBox(height: 18),
+              Center(
+                child: TextButton(
+                  key: const ValueKey('edit-profile-photo-button'),
+                  onPressed: _isChangingPhoto ? null : _changePhoto,
+                  child: PostDeeBalancedWrap(child: Text(
+                      _text('เปลี่ยนรูปโปรไฟล์', 'Change profile picture'))),
+                ),
+              ),
+              const SizedBox(height: 6),
               Container(
                 padding: const EdgeInsets.all(15),
                 decoration: BoxDecoration(

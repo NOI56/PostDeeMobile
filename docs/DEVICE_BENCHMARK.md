@@ -19,11 +19,14 @@ needed.
 | 02 read the clip | `FfmpegPublishMediaProbe` | Reading size and length after picking |
 | 03 still pictures | `FfmpegClipFrameExtractor` | Pictures for AI captions |
 | 04 AI caption Standard | `CaptionAudioExtractor` | The sound file sent for a Standard caption |
+| 04b Standard, encoded | `CaptionAudioExtractor(hasAudioStream: ...)` | The sound file the way builds before 2026-12-12 made it |
 | 05 AI caption Smart | `CaptionVisualProxyExtractor.captionPreview` | The preview video sent for a Smart caption |
+| 05a-05c Smart parts | `probeCaptionPreviewKeyframes`, preview with keyframes forced | The keyframe probe, keyframes-only (copied or encoded sound) and every-frame previews |
 | 06 split, automatic points | `FastClipSegmenter` | Clip split into 2 parts (copy engine) |
 | 07 split, exact points | `FastClipSegmenter` | Clip split into 3 parts at chosen points |
 | 08 clip editor export | `FfmpegClipEditExporter` | Split, delete the middle, export |
 | 09 files for posting | `planPublishVideos` + `FfmpegTikTokVideoPreparer` | A landscape clip sent to TikTok, YouTube, Instagram and Facebook |
+| 10a-10e 4K | the same, on `postdee-bench-4k-20s.mp4` when pushed | Split, post file, stills, Smart preview, and preview with stills together |
 
 Each step writes one `POSTDEE_BENCH {json}` line to the phone log with its
 seconds, the app's memory (`rssMb`, `peakRssMb`) and details such as which
@@ -91,6 +94,33 @@ and moves to the Developer Device Platform on Google Cloud; the test itself
 ## Results
 
 Newest first. Times are seconds.
+
+### 2026-12-12: faster AI caption media
+
+Branch `claude/caption-prep-speed`, debug build, billed to the Production
+Firebase project with the owner's approval. Before: run
+`postdee-bench-20261212-020033` (main code of the day). After: run
+`postdee-bench-20261212-033702` (commit e763f5aa), 19/19 steps on all four
+phones. The 4K clip (`postdee-bench-4k-20s.mp4`, 2160x3840, 35 Mbps, 20 s)
+was pushed with `--other-files`.
+
+| Step (seconds; before in brackets) | realme C11 | Galaxy A10 | Galaxy A06 | Galaxy A25 5G |
+| --- | ---: | ---: | ---: | ---: |
+| 04 Standard sound (copied) | 2.6 (15.4) | 2.6 (6.8) | 1.2 (4.2) | 0.5 (2.0) |
+| 05 Smart preview | 17.2 (43.6) | 17.6 (36.6) | 9.6 (13.3) | 5.6 (8.0) |
+| 05a keyframe probe | 2.1 (4.5) | 1.7 (5.0, gave up) | 1.2 (5.0, gave up) | 0.9 (2.3) |
+| 10c 4K stills | 34.1 (17.2) | 24.3 (app closed) | 13.6 (12.6) | 8.9 (7.6) |
+| 10e 4K preview and stills together | 35.5 | 26.5 | 15.1 | 10.9 |
+
+- The sound copy carries the clip's own track (949 KB for this 60 s clip
+  instead of 390 KB).
+- Inside one run the copied preview beat the encoded one by 1-7 s (05b and
+  05b2).
+- 4K stills are slower one at a time, but the Galaxy A10 (1.7 GB) no longer
+  runs out of memory, also with the preview running beside them.
+- A first version that wrote the keyframe listing with `-o` (run
+  `postdee-bench-20261212-025404`) had the fastest probe (0.2-0.7 s) but broke
+  later FFprobe checks in steps 06-10 on every phone; see ARCHITECTURE.md.
 
 ### 2026-12-12: Media3 asks the encoder for the full size
 

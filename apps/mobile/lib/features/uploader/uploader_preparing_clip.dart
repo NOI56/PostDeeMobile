@@ -136,7 +136,12 @@ class UploaderPreparingClipCard extends StatelessWidget {
               left: AppTheme.spaceSm,
               right: AppTheme.spaceSm,
               bottom: AppTheme.spaceSm,
-              child: Center(child: _SourceMark(source: clip.source)),
+              child: Center(
+                child: UploaderClipSourceMark(
+                  key: const ValueKey('uploader-clip-preparing-source'),
+                  source: clip.source,
+                ),
+              ),
             ),
         ],
       ),
@@ -188,9 +193,12 @@ class UploaderPreparingClipCard extends StatelessWidget {
 
 /// Where an online clip comes from, as plain text with a cloud: Google's
 /// guidelines ask other apps to name Google Photos in text rather than show
-/// its logo.
-class _SourceMark extends StatelessWidget {
-  const _SourceMark({required this.source});
+/// its logo. The preparing card shows it while the clip downloads, and the
+/// clip step's card keeps it once the clip is ready (owner request
+/// 2026-12-13), because the photo picker often downloads the clip behind its
+/// own dialog and the preparing card then lasts only a moment.
+class UploaderClipSourceMark extends StatelessWidget {
+  const UploaderClipSourceMark({super.key, required this.source});
 
   final PickedClipSource source;
 
@@ -201,7 +209,6 @@ class _SourceMark extends StatelessWidget {
         : uploaderText(context, 'คลิปออนไลน์', 'Online clip');
     const ink = Color(0xFF1F3A2C);
     return Container(
-      key: const ValueKey('uploader-clip-preparing-source'),
       padding: const EdgeInsets.symmetric(
           horizontal: AppTheme.spaceSm, vertical: AppTheme.spaceXs),
       decoration: BoxDecoration(

@@ -7,6 +7,7 @@ import 'uploader_video_english_test.dart'
         PreparingClipFake,
         VideoEnglishFixture,
         openVideoEnglishClipStep,
+        scrollToVideoEnglishClipCard,
         tapVideoEnglishControl;
 
 // Owner request 2026-12-10: a clip kept only online (Google Photos) takes a
@@ -16,6 +17,7 @@ import 'uploader_video_english_test.dart'
 
 const _sourceKey = ValueKey('uploader-clip-preparing-source');
 const _noteKey = ValueKey('uploader-clip-preparing-note');
+const _readySourceKey = ValueKey('uploader-video-preview-source');
 
 Future<PreparingClipFake> _pickPreparing(
   WidgetTester tester, {
@@ -67,7 +69,10 @@ void main() {
     await _finish(tester, preparing);
   });
 
-  testWidgets('the mark goes away once the clip is in the app',
+  // Owner request 2026-12-13: on a real phone the photo picker downloads the
+  // clip behind its own dialog first, so the preparing card showed the mark
+  // for only a second or two. The ready card now keeps it.
+  testWidgets('the mark stays on the card once the clip is in the app',
       (tester) async {
     final preparing = PreparingClipFake('คลิปออนไลน์.mp4',
         source: PickedClipSource.googlePhotos);
@@ -83,10 +88,96 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(_sourceKey), findsNothing);
-    expect(find.textContaining('Google Photos'), findsNothing);
+    expect(find.byKey(_noteKey), findsNothing);
+    expect(find.textContaining('ดาวน์โหลด'), findsNothing);
+    final mark = find.byKey(_readySourceKey);
+    expect(mark, findsOneWidget);
+    expect(find.descendant(of: mark, matching: find.text('Google Photos')),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('uploader-video-preview-open')),
+            matching: mark),
+        findsOneWidget);
     expect(find.text('เลือกคลิปแล้ว'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('a clip on the phone has no mark once it is in the app',
+      (tester) async {
+    final preparing = PreparingClipFake('คลิปในเครื่อง.mp4');
+    final fixture = VideoEnglishFixture(locale: const Locale('th'))
+      ..pickClip = () async => preparing.clip;
+    addTearDown(fixture.dispose);
+    await fixture.mount(tester);
+    await openVideoEnglishClipStep(tester);
+    await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
+
+    preparing.ready.complete(fixture.makeVideo('คลิปในเครื่อง.mp4'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('uploader-video-preview-open')),
+        findsOneWidget);
+    expect(find.byKey(_readySourceKey), findsNothing);
+    expect(find.textContaining('Google Photos'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('changing to a clip on the phone takes the mark away',
+      (tester) async {
+    final online = PreparingClipFake('คลิปออนไลน์.mp4',
+        source: PickedClipSource.googlePhotos);
+    final fixture = VideoEnglishFixture(locale: const Locale('th'))
+      ..pickClip = () async => online.clip;
+    addTearDown(fixture.dispose);
+    await fixture.mount(tester);
+    await openVideoEnglishClipStep(tester);
+    await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
+    online.ready.complete(fixture.makeVideo('คลิปออนไลน์.mp4'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(_readySourceKey), findsOneWidget);
+
+    final phone = PreparingClipFake('คลิปในเครื่อง.mp4');
+    fixture.pickClip = () async => phone.clip;
+    await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
+    phone.ready.complete(fixture.makeVideo('คลิปในเครื่อง.mp4'));
+    await tester.pumpAndSettle();
+    await scrollToVideoEnglishClipCard(tester);
+
+    expect(find.text('คลิปในเครื่อง.mp4'), findsOneWidget);
+    expect(find.byKey(const ValueKey('uploader-video-preview-open')),
+        findsOneWidget);
+    expect(find.byKey(_readySourceKey), findsNothing);
+    expect(find.textContaining('Google Photos'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final (locale, label) in [
+    ('en', 'Online clip'),
+    ('ja', 'Google フォト'),
+  ]) {
+    testWidgets('the ready card names where the clip came from in $locale',
+        (tester) async {
+      final preparing = PreparingClipFake('clip.mp4',
+          source: locale == 'en'
+              ? PickedClipSource.online
+              : PickedClipSource.googlePhotos);
+      final fixture = VideoEnglishFixture(locale: Locale(locale))
+        ..pickClip = () async => preparing.clip;
+      addTearDown(fixture.dispose);
+      await fixture.mount(tester);
+      await openVideoEnglishClipStep(tester);
+      await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
+      preparing.ready.complete(fixture.makeVideo('clip.mp4'));
+      await tester.pumpAndSettle();
+
+      expect(
+          find.descendant(
+              of: find.byKey(_readySourceKey), matching: find.text(label)),
+          findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('without a known size the bar still says it is downloading',
       (tester) async {

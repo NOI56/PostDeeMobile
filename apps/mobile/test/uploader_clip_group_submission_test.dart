@@ -3,6 +3,10 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/features/uploader/caption_media/caption_window_media.dart';
+import 'package:postdee_mobile/features/uploader/caption_media/caption_visual_proxy_extractor.dart';
+import 'package:postdee_mobile/features/uploader/caption_media/caption_source_windows.dart';
+import 'package:postdee_mobile/features/uploader/caption_media/caption_audio_extractor.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/features/captions/caption_episode_memory_store.dart';
@@ -80,6 +84,11 @@ class _Fixture extends VideoEnglishFixture {
   }
 
   final _trackedStore = _TrackingStore();
+
+  /// The set's original clip and each part, in seconds.
+  double sourceSeconds = 10;
+  double partSeconds = 10;
+  final windowMedia = _FakeWindowMedia();
   @override
   _TrackingStore get store => _trackedStore;
   final uploadRequests = <CreateUploadRequest>[];
@@ -134,8 +143,9 @@ class _Fixture extends VideoEnglishFixture {
 
   Future<void> seed({bool scheduled = true}) async {
     for (final id in ['reviewed-source', ..._partIds]) {
-      final video = makeVideo('$id.mp4', duration: 10);
       final partIndex = _partIds.indexOf(id);
+      final video = makeVideo('$id.mp4',
+          duration: partIndex < 0 ? sourceSeconds : partSeconds);
       await store.saveDraft(PublishDraftSaveRequest(
         id: id,
         createdAt: _now,
@@ -172,8 +182,8 @@ class _Fixture extends VideoEnglishFixture {
               ClipGroupItem(
                 draftId: _partIds[i],
                 index: i,
-                sourceStartSeconds: i * 10.0,
-                sourceEndSeconds: (i + 1) * 10.0,
+                sourceStartSeconds: i * partSeconds,
+                sourceEndSeconds: (i + 1) * partSeconds,
                 platformApiValues: platforms,
                 scheduledAt: scheduled
                     ? _now.add(Duration(days: 1 + i, hours: i)).toUtc()
@@ -220,10 +230,11 @@ class _Fixture extends VideoEnglishFixture {
         draftStore: store,
         enableRevenueCatBilling: false,
         now: () => currentTime,
-        readVideoMetadata: (_) async => const VideoDimensions(
-            width: 1080, height: 1920, durationSeconds: 10),
+        readVideoMetadata: (_) async => VideoDimensions(
+            width: 1080, height: 1920, durationSeconds: sourceSeconds),
         probePublishMedia: probeValidPublishMedia,
         prepareTikTokVideo: prepare,
+        captionWindowMedia: windowMedia,
         onPublishFinished: () => publishFinished++,
         loadSubscription: () async => quota,
         loadPostQuota: () async => quota,
@@ -1741,6 +1752,30 @@ void main() {
     });
 
     testWidgets(
+        'a set from a clip over 3 minutes shows the AI the start of every '
+        'part, each part described on that media', (tester) async {
+      final fixture = _Fixture()
+        ..sourceSeconds = 400
+        ..partSeconds = 200;
+      addTearDown(fixture.dispose);
+      await fixture.seed();
+      await fixture.mount(tester);
+      await generateShared(tester, fixture);
+      final request = fixture.aiRequests.single;
+      expect([for (final part in request.parts) part.startSeconds], [0, 30]);
+      expect([for (final part in request.parts) part.endSeconds], [30, 60]);
+      // Standard sends the parts' sound.
+      expect(request.audioS3Key, isNotNull);
+      final windows = fixture.windowMedia.soundWindows.single;
+      expect([for (final window in windows.windows) window.start], [0, 200]);
+      expect([for (final window in windows.windows) window.seconds], [30, 30]);
+      expect(fixture.windowMedia.frameWindows.single.key, windows.key);
+      expect(await shownText(tester, 1),
+          'EP 2 The boss raises its guard\n$aiShared');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
         'undoing that AI caption goes back to one caption and the earlier '
         'text', (tester) async {
       final fixture = _Fixture();
@@ -1951,5 +1986,41 @@ class _EpisodeMemory implements CaptionEpisodeMemoryStore {
   Future<void> remember(String ownerUserId, bool addEpisodes) async {
     remembered.add(addEpisodes);
     this.addEpisodes = addEpisodes;
+  }
+}
+
+/// Stand-in media for a split set's AI caption: no FFmpeg in widget tests.
+class _FakeWindowMedia implements CaptionWindowMedia {
+  final soundWindows = <CaptionSourceWindows>[];
+  final previewWindows = <CaptionSourceWindows>[];
+  final frameWindows = <CaptionSourceWindows>[];
+
+  Future<(File, Directory)> _file(String name) async {
+    final folder = await Directory.systemTemp.createTemp('postdee-test-windows-');
+    return (File('${folder.path}/$name')..writeAsBytesSync([1]), folder);
+  }
+
+  @override
+  Future<CaptionAudioArtifact> sound(
+      File source, CaptionSourceWindows windows) async {
+    soundWindows.add(windows);
+    final (file, folder) = await _file('sound.m4a');
+    return CaptionAudioArtifact(file: file, workingDirectory: folder);
+  }
+
+  @override
+  Future<CaptionVisualProxyArtifact> preview(
+      File source, CaptionSourceWindows windows,
+      {File? sound, required CaptionVisualProxyCancellation cancellation}) async {
+    previewWindows.add(windows);
+    final (file, folder) = await _file('preview.mp4');
+    return CaptionVisualProxyArtifact(file: file, workingDirectory: folder);
+  }
+
+  @override
+  Future<List<File>> frames(File source, CaptionSourceWindows windows,
+      {int maxFrames = 10}) async {
+    frameWindows.add(windows);
+    return const [];
   }
 }

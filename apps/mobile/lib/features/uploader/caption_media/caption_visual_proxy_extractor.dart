@@ -12,6 +12,7 @@ import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
 
 import 'caption_audio_copy.dart';
 import 'caption_media_limits.dart';
+import 'caption_source_windows.dart';
 
 typedef CaptionVisualProxyFfmpegRunner = Future<bool> Function(
   List<String> arguments,
@@ -208,9 +209,14 @@ class CaptionVisualProxyExtractor {
     return _startNativeFfmpeg;
   }
 
+  /// The preview of [source]; with [windows], of those stretches of it one
+  /// after the other (a split set, see `caption_source_windows.dart`), with
+  /// [windowsSound] (already cut to the same windows) as its sound, or none.
   Future<CaptionVisualProxyArtifact> extract(
     File source, {
     CaptionVisualProxyCancellation? cancellation,
+    CaptionSourceWindows? windows,
+    File? windowsSound,
   }) async {
     if (!await source.exists()) {
       throw const CaptionVisualProxyException(
@@ -226,6 +232,14 @@ class CaptionVisualProxyExtractor {
         '${workingDirectory.path}${Platform.pathSeparator}'
         'postdee-ai-edit-visual-proxy.mp4',
       );
+      if (windows != null) {
+        await _extractWindows(source, windows, windowsSound, output,
+            workingDirectory, cancellation);
+        return CaptionVisualProxyArtifact(
+          file: output,
+          workingDirectory: workingDirectory,
+        );
+      }
       final watch = Stopwatch()..start();
       // One read after the other, as a precaution: FFmpegKit's FFprobe
       // keeps some settings in shared memory between reads.
@@ -266,20 +280,84 @@ class CaptionVisualProxyExtractor {
     }
   }
 
-  /// Test builds log how each preview was made, for the device benchmark.
-  void _logPreview(bool ok, bool keyframesOnly, bool copyAudio, int probeMs,
-      Stopwatch watch) {
-    if (kReleaseMode) return;
-    debugPrint('PostDee caption preview: ok=$ok '
-        'keyframesOnly=$keyframesOnly copyAudio=$copyAudio probeMs=$probeMs '
-        'totalMs=${watch.elapsedMilliseconds}');
+  Future<void> _extractWindows(
+      File source,
+      CaptionSourceWindows windows,
+      File? sound,
+      File output,
+      Directory workingDirectory,
+      CaptionVisualProxyCancellation? cancellation) async {
+    final watch = Stopwatch()..start();
+    // A window starts decoding at the keyframe before it, so only keyframes
+    // close together keep each window's pictures inside it.
+    final keyframesOnly = await _canDecodeKeyframesOnly(source, windows: true);
+    final probeMs = watch.elapsedMilliseconds;
+    final list = File('${workingDirectory.path}${Platform.pathSeparator}'
+        'postdee-ai-edit-visual-proxy.ffconcat');
+    await list.writeAsString(captionWindowsConcatList(source.path, windows),
+        flush: true);
+    _throwIfCancelled(cancellation);
+    List<String> arguments(bool keyframesOnly) => [
+          '-y',
+          if (keyframesOnly) ...['-skip_frame:v', 'nokey'],
+          '-f',
+          'concat',
+          '-safe',
+          '0',
+          '-i',
+          list.path,
+          if (sound != null) ...['-i', sound.path],
+          '-map',
+          '0:v:0',
+          if (sound != null) ...['-map', '1:a:0'],
+          '-vf',
+          _videoFilter,
+          '-c:v',
+          'mpeg4',
+          '-q:v',
+          '5',
+          '-pix_fmt',
+          'yuv420p',
+          if (sound != null) ...['-c:a', 'copy'] else '-an',
+          '-t',
+          captionWindowTime(windows.totalSeconds),
+          '-movflags',
+          '+faststart',
+          output.path,
+        ];
+    var failure = await _encode(arguments(keyframesOnly), output, cancellation);
+    if (failure != null && keyframesOnly) {
+      if (await output.exists()) await output.delete();
+      failure = await _encode(arguments(false), output, cancellation);
+    }
+    _logPreview(failure == null, keyframesOnly, sound != null, probeMs, watch,
+        windows: windows.windows.length);
+    if (failure != null) throw CaptionVisualProxyException(failure);
   }
 
-  Future<bool> _canDecodeKeyframesOnly(File source) async {
+  /// Test builds log how each preview was made, for the device benchmark.
+  void _logPreview(bool ok, bool keyframesOnly, bool copyAudio, int probeMs,
+      Stopwatch watch,
+      {int windows = 0}) {
+    if (kReleaseMode) return;
+    debugPrint('PostDee caption preview: ok=$ok '
+        'keyframesOnly=$keyframesOnly copyAudio=$copyAudio windows=$windows '
+        'probeMs=$probeMs totalMs=${watch.elapsedMilliseconds}');
+  }
+
+  /// With [windows] only the close-keyframe rule counts: the long-clip rule
+  /// relies on many seconds of clip, and a window may be a few seconds.
+  Future<bool> _canDecodeKeyframesOnly(File source,
+      {bool windows = false}) async {
     final probe = _probeKeyframeGap;
     if (probe == null) return false;
     try {
       final keyframes = await probe(source);
+      if (windows) {
+        return keyframes != null &&
+            captionPreviewDecodesKeyframesOnly(CaptionPreviewKeyframes(
+                largestGapSeconds: keyframes.largestGapSeconds));
+      }
       final maxSeconds = _maxSeconds;
       // A preview that stops early only needs pictures up to there.
       return captionPreviewDecodesKeyframesOnly(

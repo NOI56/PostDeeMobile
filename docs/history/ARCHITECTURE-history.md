@@ -14,6 +14,12 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Split sets show the AI the start of every part (2026-12-12, local candidate)
+
+- Owner decision, the same day as the 5-minute look: a split set made from a clip over 5 minutes would otherwise give opening lines only to parts starting in the first 5 minutes, and none at all when one such part is left. The AI now sees the start of every part, joined: the 5 minutes shared evenly, at most 30 s a part (`captionPartWindowSeconds`, `captionPartWindows`), so 10 parts get 30 s and 30 parts 10 s. Overlapping parts (channels split differently) keep their own windows.
+- `CaptionAudioExtractor.extract(windows:)`: copyable AAC is copied up to the last window, then cut with an FFmpeg concat list (cutting the clip itself would start each window's sound at the video keyframe before it); other sound is read per window (`-ss`/`-t` inputs joined by the `concat` filter) and encoded. `CaptionVisualProxyExtractor.extract(windows:, windowsSound:)` decodes the concat list (keyframes only only when keyframes are at most 1.2 s apart) and copies the windows' sound. `FfmpegClipFrameExtractor.call(windows:)` spreads stills over the joined windows. `CaptionWindowMedia` (`NativeCaptionWindowMedia`) bundles the three for the uploader, injectable for tests.
+- `_composerCaptionParts` sends part ranges on the joined media; still times are on it too. `_CaptionPreparation.windowsKey` keeps prepared media from being sent for other parts.
+
 ## Edited clips and chosen covers survive Android's cache purge (2026-12-12, local candidate)
 
 - After PR #653 moved picked clips out of the cache, its review named clip editor exports as the same gap: `FfmpegClipEditExporter` wrote every export under `Directory.systemTemp` (Android `code_cache`), and Create post kept the file as its clip until a save copied it into the draft. On a nearly full phone Android emptied that folder about once a minute, so the edit was lost.

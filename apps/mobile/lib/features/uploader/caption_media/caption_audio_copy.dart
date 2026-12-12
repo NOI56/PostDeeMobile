@@ -37,6 +37,14 @@ class CaptionAudioSource {
   final int? channels;
   final int? bitsPerSecond;
   final double? durationSeconds;
+
+  /// The same sound, [seconds] long: the part of it that is sent.
+  CaptionAudioSource lasting(double seconds) => CaptionAudioSource(
+        codec: codec,
+        channels: channels,
+        bitsPerSecond: bitsPerSecond,
+        durationSeconds: seconds,
+      );
 }
 
 /// What one media read found about a clip's sound.

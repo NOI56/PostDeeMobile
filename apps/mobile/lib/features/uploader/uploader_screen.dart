@@ -51,6 +51,8 @@ import '../shared/publishing_availability.dart';
 import 'ai_caption_wait_art.dart';
 import 'caption_media/caption_audio_extractor.dart';
 import 'caption_media/caption_media_limits.dart';
+import 'caption_media/caption_source_windows.dart';
+import 'caption_media/caption_window_media.dart';
 import 'caption_media/caption_visual_proxy_extractor.dart';
 import 'clip_display_name.dart';
 import 'clip_edit_export.dart' show removeStaleClipEditExportsOncePerRun;
@@ -168,6 +170,7 @@ part 'uploader_clip_file_gone.dart';
 part 'uploader_picture_fit.dart';
 part 'uploader_clip_part_numbers.dart';
 part 'uploader_clip_part_openings.dart';
+part 'uploader_caption_windows.dart';
 part 'uploader_cover_editor.dart';
 
 typedef UploaderSubscriptionLoader = Future<SubscriptionStatusResult>
@@ -417,6 +420,7 @@ final class _PreparedCaptionMediaFailed extends _PreparedCaptionMedia {
 class _CaptionPreparation {
   _CaptionPreparation({
     required this.sourcePath,
+    this.windowsKey,
     required this.tier,
     required this.media,
     required Future<List<File>> frames,
@@ -427,8 +431,16 @@ class _CaptionPreparation {
   }
 
   final String sourcePath;
+
+  /// The part starts a split set's media shows ([CaptionSourceWindows.key]);
+  /// null for the clip's first 3 minutes.
+  final String? windowsKey;
   final String tier;
   final Future<_PreparedCaptionMedia> media;
+
+  /// Whether this preparation shows [sourcePath] the way [windows] say.
+  bool shows(String sourcePath, CaptionSourceWindows? windows) =>
+      this.sourcePath == sourcePath && windowsKey == windows?.key;
   /// Stops this preparation's Smart preview encode when it is discarded.
   final CaptionVisualProxyCancellation? previewCancellation;
   Future<List<File>>? _frames;
@@ -747,6 +759,7 @@ class UploaderScreen extends StatefulWidget {
     this.extractCaptionAudio,
     this.extractCaptionVisualProxy,
     this.extractCancellableCaptionVisualProxy,
+    this.captionWindowMedia,
     this.initialVideoPath,
     this.initialVideoName,
     this.initialVideoSizeBytes,
@@ -895,6 +908,8 @@ class UploaderScreen extends StatefulWidget {
   // encode cancelled.
   final UploaderCancellableCaptionVisualProxyExtractor?
       extractCancellableCaptionVisualProxy;
+  // A split set's AI caption media from the start of every part.
+  final CaptionWindowMedia? captionWindowMedia;
 
   // Pre-fills the screen with an already-on-device clip (e.g. the editor's
   // rendered output) so the user can post it without re-picking from gallery.
@@ -4386,9 +4401,11 @@ class _UploaderScreenState extends State<UploaderScreen>
   // video with its audio for large clips. A failure is returned, not shown, so a
   // background preparation never puts an error on screen before the tap.
   Future<_PreparedCaptionMedia> _prepareCaptionMedia(String tier,
-      {required CaptionVisualProxyCancellation previewCancellation}) async {
+      {required CaptionVisualProxyCancellation previewCancellation,
+      CaptionSourceWindows? windows}) async {
     try {
-      return await _prepareCaptionMediaOrThrow(tier, previewCancellation);
+      return await _prepareCaptionMediaOrThrow(
+          tier, previewCancellation, windows);
     } catch (_) {
       return const _PreparedCaptionMediaFailed(
           'เกิดข้อผิดพลาดระหว่างที่ AI เขียนแคปชั่น');
@@ -4396,7 +4413,8 @@ class _UploaderScreenState extends State<UploaderScreen>
   }
 
   Future<_PreparedCaptionMedia> _prepareCaptionMediaOrThrow(String tier,
-      CaptionVisualProxyCancellation previewCancellation) async {
+      CaptionVisualProxyCancellation previewCancellation,
+      CaptionSourceWindows? windows) async {
     final localFilePath = _localFilePathController.text.trim();
     final localVideoFile = localFilePath.isEmpty ? null : File(localFilePath);
     final fileName = _fileNameController.text.trim().isNotEmpty
@@ -4441,6 +4459,12 @@ class _UploaderScreenState extends State<UploaderScreen>
       );
     }
 
+    // A split set of a longer clip shows the start of every part.
+    if (windows != null) {
+      return _prepareWindowCaptionMedia(
+          localVideoFile, windows, tier, previewCancellation);
+    }
+
     // Smart watches a preview of the clip (its first 5 minutes at most).
     if (tier == captionTierSmart) {
       return _prepareCaptionPreview(localVideoFile,
@@ -4480,7 +4504,8 @@ class _UploaderScreenState extends State<UploaderScreen>
 
   Future<_PreparedCaptionMedia> _prepareCaptionPreview(File source,
       {required bool smart,
-      required CaptionVisualProxyCancellation cancellation}) async {
+      required CaptionVisualProxyCancellation cancellation,
+      Future<CaptionVisualProxyArtifact> Function()? make}) async {
     CaptionVisualProxyArtifact? proxy;
     final previousEncode = _captionPreviewEncode;
     final thisEncode = Completer<void>();
@@ -4495,7 +4520,9 @@ class _UploaderScreenState extends State<UploaderScreen>
       }
       final cancellable = widget.extractCancellableCaptionVisualProxy;
       final legacy = widget.extractCaptionVisualProxy;
-      proxy = cancellable != null
+      proxy = make != null
+          ? await make()
+          : cancellable != null
           ? await cancellable(source, cancellation)
           : legacy != null
               ? await legacy(source)
@@ -4532,11 +4559,17 @@ class _UploaderScreenState extends State<UploaderScreen>
 
   // Extracts the still frames locally; frames are an enhancement, so any
   // failure means no frames rather than an error.
-  Future<List<File>> _prepareCaptionFrames(String sourcePath) async {
+  Future<List<File>> _prepareCaptionFrames(String sourcePath,
+      [CaptionSourceWindows? windows]) async {
     if (sourcePath.isEmpty) return const [];
     final videoFile = File(sourcePath);
     if (!videoFile.existsSync()) return const [];
     try {
+      if (windows != null) {
+        return await (widget.captionWindowMedia ??
+                const NativeCaptionWindowMedia())
+            .frames(videoFile, windows, maxFrames: aiCaptionMaxFrames);
+      }
       final extractor = widget.extractFrames ?? FfmpegClipFrameExtractor().call;
       return await extractor(videoFile, maxFrames: aiCaptionMaxFrames);
     } catch (_) {
@@ -4564,10 +4597,11 @@ class _UploaderScreenState extends State<UploaderScreen>
   void _maybeStartCaptionPreparation() {
     if (!_canPrepareCaptionMedia) return;
     final sourcePath = _localFilePathController.text.trim();
+    final windows = _captionSourceWindows();
     final tier = _effectiveCaptionTier;
     final current = _captionPreparation;
     if (current != null &&
-        current.sourcePath == sourcePath &&
+        current.shows(sourcePath, windows) &&
         current.tier == tier) {
       return;
     }
@@ -4576,21 +4610,23 @@ class _UploaderScreenState extends State<UploaderScreen>
     _replaceCaptionPreparation(_newCaptionPreparation(
       sourcePath,
       tier,
-      current != null && current.sourcePath == sourcePath
+      current != null && current.shows(sourcePath, windows)
           ? current.takeFramesForReuse()
-          : _prepareCaptionFrames(sourcePath),
+          : _prepareCaptionFrames(sourcePath, windows),
+      windows,
     ));
   }
 
-  _CaptionPreparation _newCaptionPreparation(
-      String sourcePath, String tier, Future<List<File>> frames) {
+  _CaptionPreparation _newCaptionPreparation(String sourcePath, String tier,
+      Future<List<File>> frames, CaptionSourceWindows? windows) {
     final previewCancellation = CaptionVisualProxyCancellation();
     return _CaptionPreparation(
       sourcePath: sourcePath,
+      windowsKey: windows?.key,
       tier: tier,
       previewCancellation: previewCancellation,
       media: _prepareCaptionMedia(tier,
-          previewCancellation: previewCancellation),
+          previewCancellation: previewCancellation, windows: windows),
       frames: frames,
     );
   }
@@ -4608,21 +4644,23 @@ class _UploaderScreenState extends State<UploaderScreen>
   // Hands the matching preparation to a generation, or prepares now.
   _CaptionPreparation _takeCaptionPreparation(String tier) {
     final sourcePath = _localFilePathController.text.trim();
+    final windows = _captionSourceWindows();
     final current = _captionPreparation;
     _captionPreparation = null;
     if (current != null &&
-        current.sourcePath == sourcePath &&
+        current.shows(sourcePath, windows) &&
         current.tier == tier) {
       return current;
     }
-    final reusedFrames = current != null && current.sourcePath == sourcePath
-        ? current.takeFramesForReuse()
-        : null;
+    final reusedFrames =
+        current != null && current.shows(sourcePath, windows)
+            ? current.takeFramesForReuse()
+            : null;
     if (current != null) {
       unawaited(current.discard(_readSourceFile(current.sourcePath)));
     }
-    return _newCaptionPreparation(
-        sourcePath, tier, reusedFrames ?? _prepareCaptionFrames(sourcePath));
+    return _newCaptionPreparation(sourcePath, tier,
+        reusedFrames ?? _prepareCaptionFrames(sourcePath, windows), windows);
   }
 
   // A generation that ran out of time while the phone was still preparing
@@ -4633,7 +4671,8 @@ class _UploaderScreenState extends State<UploaderScreen>
     if (keepForRetry &&
         mounted &&
         _captionPreparation == null &&
-        preparation.sourcePath == _localFilePathController.text.trim() &&
+        preparation.shows(
+            _localFilePathController.text.trim(), _captionSourceWindows()) &&
         preparation.tier == _effectiveCaptionTier &&
         preparation.previewCancellation?.isCancelled != true) {
       _captionPreparation = preparation;

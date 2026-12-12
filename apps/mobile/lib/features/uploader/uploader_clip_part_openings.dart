@@ -43,9 +43,26 @@ extension _UploaderClipPartOpenings on _UploaderScreenState {
         _localFilePathController.text.trim() != c.source.videoPath) {
       return null;
     }
-    // The AI sees only the clip's first 5 minutes, so a part that starts
-    // later keeps its number without a line, and a part that runs past them
-    // is described only up to there.
+    // A longer clip's set shows the AI the start of every part, one after
+    // the other, so each part is described by its place on that media.
+    final windows = _captionSourceWindows();
+    if (windows != null) {
+      final parts = <RealClipCaptionPart>[];
+      final draftIds = <String, String>{};
+      for (final (index, item) in _composerNumberedItems(c).indexed) {
+        final id = 'p${index + 1}';
+        final start = windows.offsetOf(index);
+        parts.add(RealClipCaptionPart(
+            id: id,
+            startSeconds: start,
+            endSeconds: start + windows.windows[index].seconds));
+        draftIds[id] = item.draftId;
+      }
+      return _ComposerCaptionParts(parts, draftIds);
+    }
+    // Otherwise the AI sees only the clip's first 5 minutes, so a part that
+    // starts later keeps its number without a line, and a part that runs
+    // past them is described only up to there.
     final items = [
       for (final item in _composerNumberedItems(c))
         if (aiCaptionPartRange(item.sourceStartSeconds, item.sourceEndSeconds)

@@ -22,6 +22,7 @@ needed.
 | 04b Standard, encoded | `CaptionAudioExtractor(hasAudioStream: ...)` | The sound file the way builds before 2026-12-12 made it |
 | 05 AI caption Smart | `CaptionVisualProxyExtractor.captionPreview` | The preview video sent for a Smart caption |
 | 05a-05c Smart parts | `probeCaptionPreviewKeyframes`, preview with keyframes forced | The keyframe probe, keyframes-only (copied or encoded sound) and every-frame previews |
+| 05d-05e split set | `extract(windows:)`, `NativeCaptionWindowMedia` | Ten 3 s windows of the clip: sound copied or encoded, then Smart's preview and stills as the app makes them; each logs the media's length (30 s expected) |
 | 06 split, automatic points | `FastClipSegmenter` | Clip split into 2 parts (copy engine) |
 | 07 split, exact points | `FastClipSegmenter` | Clip split into 3 parts at chosen points |
 | 08 clip editor export | `FfmpegClipEditExporter` | Split, delete the middle, export |
@@ -94,6 +95,26 @@ and moves to the Developer Device Platform on Google Cloud; the test itself
 ## Results
 
 Newest first. Times are seconds.
+
+### 2026-12-12: split sets show the AI the start of every part
+
+Branch `claude/caption-part-starts` (commit 9a27bcba), debug build, run
+`postdee-bench-20261212-054634`, billed to the Production Firebase project
+with the owner's approval. All 22 steps passed on all four phones. Ten 3 s
+windows, 6 s apart, stand in for ten parts of the 60 s clip; every result was
+30.0 s long, so each window was cut where it should be.
+
+| Step (seconds) | realme C11 | Galaxy A10 | Galaxy A06 | Galaxy A25 5G |
+| --- | ---: | ---: | ---: | ---: |
+| 05d sound, copied and cut (477 KB) | 1.1 | 1.1 | 1.2 | 0.6 |
+| 05d2 sound, encoded window by window (195 KB) | 7.8 | 4.8 | 4.2 | 1.7 |
+| 05e Smart: sound, then preview and 10 stills (794 KB) | 13.3 | 13.1 | 18.0 | 6.0 |
+| For comparison, 05 Smart preview of the first 60 s | 17.6 | 16.9 | 7.7 | 5.5 |
+
+- Every phone decoded keyframes only and copied the windows' sound
+  (`PostDee caption preview: keyframesOnly=true copyAudio=true windows=10`).
+- On the Galaxy A06 the keyframe probe took 4.1 s while the stills ran beside
+  it, so its step 05e was slower than its plain preview.
 
 ### 2026-12-12: faster AI caption media
 

@@ -9,6 +9,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:postdee_mobile/features/uploader/caption_media/caption_window_media.dart';
+import 'package:postdee_mobile/features/uploader/caption_media/caption_source_windows.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/uploader/caption_media/caption_audio_copy.dart';
 import 'package:postdee_mobile/features/uploader/caption_media/caption_audio_extractor.dart';
@@ -183,6 +185,82 @@ void main() {
         'Smart preview FFmpeg every frame',
         CaptionVisualProxyExtractor.captionPreview(
             probeKeyframeGap: (_) async => null));
+  }, timeout: _stepTimeout);
+
+  // A split set from a clip over 5 minutes shows the AI the start of every
+  // part (2026-12-12). Ten 3 s windows, 6 s apart, stand in for ten parts:
+  // each window is a separate cut, which is what costs time.
+  final tenParts = CaptionSourceWindows([
+    for (var index = 0; index < 10; index++)
+      CaptionSourceWindow(index * 6.0, 3),
+  ]);
+
+  Future<double?> mediaSeconds(File file) async =>
+      (await inspectCaptionAudio(file))?.source?.durationSeconds;
+
+  testWidgets('05d split set, 10 parts: sound file', (tester) async {
+    final sound = await recorder.time(
+      'split set 10 parts: sound',
+      () => CaptionAudioExtractor().extract(clips.portrait, windows: tenParts),
+      details: (sound) => {'kb': sound.file.lengthSync() ~/ 1024},
+    );
+    final seconds = await mediaSeconds(sound.file);
+    recorder.record('split set 10 parts: sound length', Duration.zero,
+        ok: seconds != null, details: {'mediaSeconds': seconds});
+    await sound.cleanup();
+    expect(seconds, closeTo(30, 1.5));
+  }, timeout: _stepTimeout);
+
+  testWidgets('05d2 split set, 10 parts: sound encoded', (tester) async {
+    // Sound that cannot be copied is read window by window and encoded.
+    final sound = await recorder.time(
+      'split set 10 parts: sound encoded',
+      () => CaptionAudioExtractor(inspectAudio: (file) async {
+        final inspection = await inspectCaptionAudio(file);
+        return inspection == null
+            ? null
+            : CaptionAudioInspection(hasAudio: inspection.hasAudio);
+      }).extract(clips.portrait, windows: tenParts),
+      details: (sound) => {'kb': sound.file.lengthSync() ~/ 1024},
+    );
+    final seconds = await mediaSeconds(sound.file);
+    recorder.record('split set 10 parts: encoded length', Duration.zero,
+        ok: seconds != null, details: {'mediaSeconds': seconds});
+    await sound.cleanup();
+    expect(seconds, closeTo(30, 1.5));
+  }, timeout: _stepTimeout);
+
+  testWidgets('05e split set, 10 parts: Smart as the app makes it',
+      (tester) async {
+    // The sound first, then the preview and the stills together.
+    final made = await recorder.time(
+      'split set 10 parts: Smart sound, preview and stills',
+      () async {
+        const media = NativeCaptionWindowMedia();
+        final sound = await media.sound(clips.portrait, tenParts);
+        final results = await Future.wait<Object>([
+          media.preview(clips.portrait, tenParts,
+              sound: sound.file,
+              cancellation: CaptionVisualProxyCancellation()),
+          media.frames(clips.portrait, tenParts),
+        ]);
+        await sound.cleanup();
+        return (
+          preview: results[0] as CaptionVisualProxyArtifact,
+          frames: results[1] as List<File>,
+        );
+      },
+      details: (made) => {
+        'kb': made.preview.file.lengthSync() ~/ 1024,
+        'pictures': made.frames.length,
+      },
+    );
+    final seconds = await mediaSeconds(made.preview.file);
+    recorder.record('split set 10 parts: preview length', Duration.zero,
+        ok: seconds != null, details: {'mediaSeconds': seconds});
+    await made.preview.cleanup();
+    await cleanupExtractedCaptionFrames(made.frames, clips.portrait);
+    expect(seconds, closeTo(30, 2));
   }, timeout: _stepTimeout);
 
   testWidgets('06 split into 2 parts at automatic points', (tester) async {

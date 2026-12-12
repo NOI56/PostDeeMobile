@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/features/uploader/caption_media/caption_audio_copy.dart';
+import 'package:postdee_mobile/features/uploader/caption_media/caption_source_windows.dart';
 import 'package:postdee_mobile/features/uploader/caption_media/caption_audio_extractor.dart';
 
 void main() {
@@ -292,12 +293,15 @@ void main() {
     Future<(CaptionAudioArtifact, List<List<String>>)> extractWith(
       CaptionAudioInspection? Function(File file) inspect, {
       bool Function(List<String> arguments)? succeeds,
+      CaptionSourceWindows? windows,
+      void Function(List<String> arguments)? onRun,
     }) async {
       final runs = <List<String>>[];
       final extractor = CaptionAudioExtractor(
         inspectAudio: (file) async => inspect(file),
         runFfmpeg: (arguments) async {
           runs.add(arguments);
+          onRun?.call(arguments);
           final ok = succeeds?.call(arguments) ?? true;
           if (ok) await File(arguments.last).writeAsBytes([4, 5, 6]);
           return ok;
@@ -305,10 +309,86 @@ void main() {
         createWorkingDirectory: createWorkingDirectory,
         probeRetryDelay: Duration.zero,
       );
-      final artifact = await extractor.extract(source);
+      final artifact = await extractor.extract(source, windows: windows);
       addTearDown(artifact.cleanup);
       return (artifact, runs);
     }
+
+    group('a split set: the start of every part', () {
+      final windows = captionPartWindows([
+        (start: 0, end: 120),
+        (start: 120, end: 240),
+        (start: 240, end: 360),
+      ])!;
+
+      test('copies the track up to the last window, then cuts the windows',
+          () async {
+        String? list;
+        final (artifact, runs) = await extractWith((_) => smallAac,
+            windows: windows, onRun: (arguments) {
+          if (arguments.contains('concat')) {
+            list = File(arguments[arguments.indexOf('-i') + 1])
+                .readAsStringSync();
+          }
+        });
+        expect(runs, hasLength(2));
+        expect(runs.first, [
+          '-y', '-t', '270.000', '-i', source.path, //
+          '-map', '0:a:0', '-c:a', 'copy', runs.first.last,
+        ]);
+        expect(runs.last, [
+          '-y', '-f', 'concat', '-safe', '0', '-i', runs.last[6], //
+          '-map', '0:a:0', '-c:a', 'copy', '-t', '90.000', artifact.file.path,
+        ]);
+        expect(list, contains("file '${runs.first.last}'"));
+        expect(list, contains('inpoint 240.000\noutpoint 270.000'));
+        // Only the sound that is sent stays.
+        expect(artifact.file.parent.listSync(), [
+          isA<File>().having((f) => f.path, 'path', artifact.file.path)
+        ]);
+      });
+
+      test('the copy budget counts only the windows', () async {
+        // 1 Mbps for 10 minutes is too big whole, 90 s of it is not.
+        const big = CaptionAudioInspection(
+          hasAudio: true,
+          source: CaptionAudioSource(
+              codec: 'aac',
+              channels: 2,
+              bitsPerSecond: 600000,
+              durationSeconds: 600),
+        );
+        final (_, runs) = await extractWith((_) => big, windows: windows);
+        expect(runs.last, contains('concat'));
+      });
+
+      test('other sound is encoded from each window', () async {
+        const opus = CaptionAudioInspection(
+          hasAudio: true,
+          source: CaptionAudioSource(
+              codec: 'opus',
+              channels: 2,
+              bitsPerSecond: 96000,
+              durationSeconds: 600),
+        );
+        final (artifact, runs) =
+            await extractWith((_) => opus, windows: windows);
+        expect(runs.single, [
+          '-y',
+          ...captionWindowsSoundInputs(source.path, windows),
+          '-ac', '1', '-ar', '16000', '-c:a', 'aac', '-b:a', '64k', //
+          '-t', '90.000', artifact.file.path,
+        ]);
+      });
+
+      test('a failed cut is encoded instead', () async {
+        final (_, runs) = await extractWith((_) => smallAac,
+            windows: windows,
+            succeeds: (arguments) => !arguments.contains('concat'));
+        expect(runs, hasLength(3));
+        expect(runs.last, contains('[sound]'));
+      });
+    });
 
     test('small AAC sound is copied as it is, from its first track', () async {
       final (artifact, runs) = await extractWith((_) => smallAac);

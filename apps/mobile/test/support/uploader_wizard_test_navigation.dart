@@ -63,3 +63,48 @@ Future<void> goToUploaderStep(WidgetTester tester, int index) async {
         findsNothing);
   }
 }
+
+/// Answers every channel settings sheet that leaving the channels step opens
+/// (owner decision 2026-12-13: each chosen channel's own answers come before
+/// the clip), one after another, as a seller would: Facebook publishes with
+/// no AI label, YouTube is not for kids and has no realistic AI content, and
+/// TikTok Direct Post is seen by "only me" when offered, with its music
+/// agreement given when the sheet asks it.
+Future<void> answerChannelSettingsSheets(WidgetTester tester) async {
+  final sheet = find.byKey(const ValueKey('uploader-platform-settings-sheet'));
+  Future<void> tapIfShown(String key) async {
+    final control = find.byKey(ValueKey(key));
+    if (control.evaluate().isEmpty) return;
+    await tester.ensureVisible(control.first);
+    await tester.pumpAndSettle();
+    await tester.tap(control.first);
+    await tester.pumpAndSettle();
+  }
+
+  for (var count = 0; count < 6 && sheet.evaluate().isNotEmpty; count++) {
+    await tapIfShown('uploader-facebook-ai-no');
+    await tapIfShown('uploader-facebook-publish');
+    await tapIfShown('uploader-youtube-made-for-kids-no');
+    await tapIfShown('uploader-youtube-synthetic-no');
+    final privacy = find.byKey(const ValueKey('uploader-tiktok-privacy'));
+    if (privacy.evaluate().isNotEmpty) {
+      await tester.ensureVisible(privacy);
+      await tester.pumpAndSettle();
+      await tester.tap(privacy);
+      await tester.pumpAndSettle();
+      // The open menu's entry is the last of each label's copies.
+      final label = [
+        'เฉพาะฉัน', 'Only me', 'ผู้ติดตาม', 'Followers', 'ทุกคน', 'Everyone',
+      ].map(find.text).firstWhere((label) => label.evaluate().isNotEmpty);
+      await tester.tap(label.last);
+      await tester.pumpAndSettle();
+    }
+    // With a clip already chosen, TikTok's agreement is asked here too.
+    final music = find.byKey(const ValueKey('uploader-tiktok-music-consent'));
+    if (music.evaluate().isNotEmpty &&
+        tester.widget<CheckboxListTile>(music).value != true) {
+      await tapIfShown('uploader-tiktok-music-consent');
+    }
+    await tapIfShown('uploader-platform-settings-save');
+  }
+}

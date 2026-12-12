@@ -8333,7 +8333,10 @@ class _UploaderScreenState extends State<UploaderScreen>
                       _refreshConnectionsAfterTikTokSheet = true,
                   loadOptions: _loadBoundTikTokOptions,
                   recentOptions: recentOptions,
-                  agreementsAtReview: beforeClip,
+                  // The agreements cover the clip: with one already chosen
+                  // they are given here, as at review.
+                  agreementsAtReview: beforeClip &&
+                      _localFilePathController.text.trim().isEmpty,
                   isCurrent: isCurrent)));
       if (_refreshConnectionsAfterTikTokSheet && mounted) {
         // Refresh after the sheet closes, so the sheet's own choices are not

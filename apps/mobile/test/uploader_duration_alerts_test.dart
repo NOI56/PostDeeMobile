@@ -261,6 +261,7 @@ Future<void> _expectTicksBothWays(WidgetTester tester, String platform) async {
 /// there naming the long-clip box below.
 Future<void> _expectClipStepHolds(WidgetTester tester) async {
   await _tap(tester, 'uploader-wizard-next');
+  await answerChannelSettingsSheets(tester);
   expect(_key('uploader-step-body-0'), findsOneWidget);
   await _tap(tester, 'uploader-wizard-next');
   expect(_key('uploader-step-body-0'), findsOneWidget);

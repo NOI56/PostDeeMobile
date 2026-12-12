@@ -19,10 +19,13 @@ waited for review) and asked: "อยากให้ต้องเลือก.
   valid; the automatic one follows the caption), Facebook's publish or Page
   draft. Instagram and Threads have nothing that must be answered.
 - **Still asked at review:** TikTok's music and Branded Content agreements
-  and fresh account details cover the clip and caption, so the TikTok sheet
-  opened from the channels step hides those boxes and says they come at
-  review, where TikTok's sheet opens again with who can view kept. YouTube's
-  title from the caption is checked there too.
+  and fresh account details cover the clip and caption, so before a clip is
+  chosen the TikTok sheet on the channels step hides those boxes and says
+  they come at review, where TikTok's sheet opens again with who can view
+  kept. With a clip already chosen (a draft, post again, or back on the
+  channels step) it asks them there as before. YouTube's title from the
+  caption is checked at review too. Older tests that leave the channels step
+  answer its sheets through `answerChannelSettingsSheets`.
 - **First clip keeps the answers.** Picking the post's first clip no longer
   resets the per-clip settings (it did, because the clip used to come
   first); a different clip later still clears TikTok's per-clip choices.

@@ -783,4 +783,91 @@ void main() {
     expect(cleared.youtubeContainsSyntheticMedia, isNull);
     expect(cleared.facebookPublishMode, isNull);
   });
+
+  // Owner decision 2026-12-13: every chosen channel's own answers come
+  // before the clip; what belongs to the clip and caption waits for review.
+  group('answers the channels step needs before the clip', () {
+    const tiktokDirect =
+        PlatformPublishSettings(tiktokPublishMode: TikTokPublishMode.directPost);
+
+    test('TikTok Direct Post needs who can view, a draft needs nothing', () {
+      const draft = PlatformPublishSettings();
+      expect(draft.channelStepMessage(SocialPlatform.tiktok), isNull);
+      expect(tiktokDirect.channelStepMessage(SocialPlatform.tiktok),
+          'เลือกผู้ที่สามารถดูวิดีโอ TikTok');
+      final chosen = tiktokDirect.copyWith(
+          tiktokPrivacyLevel: TikTokPrivacyLevel.followerOfCreator);
+      // TikTok's agreements and fresh account details belong to the clip
+      // and caption, so the full check still refuses until review.
+      expect(chosen.channelStepMessage(SocialPlatform.tiktok), isNull);
+      expect(chosen.canSubmit(SocialPlatform.tiktok), isFalse);
+    });
+
+    test('TikTok: another brand cannot be promoted to only me', () {
+      final settings = tiktokDirect.copyWith(
+          tiktokPrivacyLevel: TikTokPrivacyLevel.selfOnly,
+          tiktokBrandContentToggle: true);
+      expect(settings.channelStepMessage(SocialPlatform.tiktok),
+          'ถ้าเลือก “โปรโมตแบรนด์ของบุคคลอื่น” จะตั้งเป็นเฉพาะฉันไม่ได้');
+    });
+
+    test('YouTube needs its two answers but not the title from the caption',
+        () {
+      const unanswered = PlatformPublishSettings();
+      expect(unanswered.channelStepMessage(SocialPlatform.youtubeShorts),
+          'ระบุว่าวิดีโอ YouTube ทำมาเพื่อเด็กหรือไม่');
+      final kids = unanswered.copyWith(youtubeMadeForKids: false);
+      expect(kids.channelStepMessage(SocialPlatform.youtubeShorts),
+          'ตอบว่าคลิปนี้มีภาพหรือเสียงที่ทำด้วย AI ให้ดูเหมือนจริงไหม');
+      final answered = kids.copyWith(youtubeContainsSyntheticMedia: false);
+      expect(answered.channelStepMessage(SocialPlatform.youtubeShorts), isNull);
+      // The automatic title comes from the caption, checked at review.
+      expect(answered.canSubmit(SocialPlatform.youtubeShorts), isFalse);
+    });
+
+    test('YouTube: a typed title must already be a valid title', () {
+      final settings = const PlatformPublishSettings(
+              youtubeMadeForKids: false, youtubeContainsSyntheticMedia: false)
+          .copyWith(youtubeTitle: 'a <b>');
+      expect(settings.channelStepMessage(SocialPlatform.youtubeShorts),
+          'ชื่อ YouTube ต้องไม่เกิน 100 ตัวอักษร และห้ามมี < หรือ >');
+    });
+
+    test('Facebook needs publish or Page draft', () {
+      const unanswered = PlatformPublishSettings();
+      expect(unanswered.channelStepMessage(SocialPlatform.facebookReels),
+          'เลือกว่าจะเผยแพร่หรือเก็บเป็นร่างบนเพจก่อน');
+      expect(
+          unanswered
+              .copyWith(facebookPublishMode: FacebookPublishMode.publish)
+              .channelStepMessage(SocialPlatform.facebookReels),
+          isNull);
+    });
+
+    test('Instagram and Threads have nothing that must be answered', () {
+      const settings = PlatformPublishSettings();
+      expect(settings.channelStepMessage(SocialPlatform.instagramReels), isNull);
+      expect(settings.channelStepMessage(SocialPlatform.threads), isNull);
+    });
+
+    test('a channel answered for the full check passes the channels step', () {
+      const settings = PlatformPublishSettings(
+          tiktokPublishMode: TikTokPublishMode.directPost,
+          tiktokPrivacyLevel: TikTokPrivacyLevel.publicToEveryone,
+          youtubeTitle: 'Title',
+          youtubeMadeForKids: false,
+          youtubeContainsSyntheticMedia: true,
+          facebookPublishMode: FacebookPublishMode.pageDraft);
+      for (final platform in [
+        SocialPlatform.tiktok,
+        SocialPlatform.youtubeShorts,
+        SocialPlatform.instagramReels,
+        SocialPlatform.facebookReels,
+        SocialPlatform.threads,
+      ]) {
+        expect(settings.channelStepMessage(platform), isNull,
+            reason: platform.apiValue);
+      }
+    });
+  });
 }

@@ -363,6 +363,7 @@ Future<void> _expectHeldOnClipStep(
     WidgetTester tester, _Fixture fixture, Pattern message) async {
   expect(_onStep(2), isTrue);
   await _tap(tester, 'uploader-wizard-next');
+  await answerChannelSettingsSheets(tester);
   expect(_onStep(0), isTrue, reason: _texts(tester));
   await _tap(tester, 'uploader-wizard-next');
   expect(_onStep(0), isTrue, reason: _texts(tester));
@@ -536,6 +537,7 @@ void main() {
     await fixture.mount(tester);
     await _tick(tester, 'FACEBOOK_REELS');
     await _tap(tester, 'uploader-wizard-next');
+    await answerChannelSettingsSheets(tester);
     expect(_onStep(0), isTrue, reason: _texts(tester));
     await _tap(tester, 'video-duration-trim-to-fit');
     expect(_key('video-trim-choice-sheet'), findsOneWidget);

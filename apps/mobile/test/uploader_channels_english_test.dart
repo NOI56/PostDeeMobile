@@ -10,6 +10,7 @@ import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/publish_preflight_fixtures.dart';
+import 'support/uploader_wizard_test_navigation.dart';
 import 'uploader_video_english_test.dart'
     show
         VideoEnglishFixture,
@@ -635,9 +636,11 @@ void main() {
           reason: platform);
     }
     expect(find.byKey(const ValueKey('video-trim-choice-sheet')), findsNothing);
-    // Next goes on to the clip step, whose Next names the first channel the
-    // video is too long for and the long-clip box below.
+    // Next asks the chosen channels' own settings, then goes on to the clip
+    // step, whose Next names the first channel the video is too long for
+    // and the long-clip box below.
     await tapVideoEnglishControl(tester, 'uploader-wizard-next');
+    await answerChannelSettingsSheets(tester);
     expect(find.byKey(const ValueKey('uploader-step-body-0')), findsOneWidget);
     await tapVideoEnglishControl(tester, 'uploader-wizard-next');
     expect(find.byKey(const ValueKey('uploader-step-body-0')), findsOneWidget);
@@ -799,13 +802,9 @@ void main() {
       }
       expect(channelEnglishIsSelected(tester, 'YOUTUBE_SHORTS'), isTrue);
       expect(channelEnglishIsSelected(tester, 'FACEBOOK_REELS'), isTrue);
-      // Channels' own Next leaves settings to review; review's check opens
-      // the missing YouTube answer, and closing it unsaved brings the
-      // seller back here with that answer revealed.
+      // Channels' own Next opens the missing YouTube answer, and closing
+      // it unsaved keeps the seller here with that answer revealed.
       await tapVideoEnglishControl(tester, 'uploader-wizard-next');
-      expect(find.byKey(const ValueKey('uploader-step-body-0')),
-          findsOneWidget);
-      await tapVideoEnglishControl(tester, 'uploader-progress-3');
       expect(find.byKey(const ValueKey('uploader-platform-settings-sheet')),
           findsOneWidget);
       await channelEnglishTap(tester,

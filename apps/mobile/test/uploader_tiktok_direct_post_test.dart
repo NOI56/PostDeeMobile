@@ -965,7 +965,9 @@ void main() {
       await openChannels(tester);
       expect(find.byKey(const ValueKey('uploader-platform-note-TIKTOK')),
           findsNothing);
-      expect(find.text('ต้องตั้งค่าโพสต์ตรง'), findsOneWidget);
+      // Who can view is the channels step's answer; the agreements wait for
+      // review.
+      expect(find.text('โพสต์ตรง · เฉพาะฉัน'), findsOneWidget);
     });
 
     for (final (code, switched, draftLabel) in const [

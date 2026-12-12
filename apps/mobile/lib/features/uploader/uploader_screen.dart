@@ -1026,7 +1026,6 @@ class _UploaderScreenState extends State<UploaderScreen>
   late int? _requiredAccountSet = _initialRequiredAccountSet;
   PlatformPublishSettings _platformSettings = const PlatformPublishSettings();
   bool _platformSettingsFromRestoredDraft = false;
-  bool _postAgainNeedsFirstVideo = false;
   final Map<SocialPlatform, String> _savedPlatformSettingsBindings = {};
   bool _platformSettingsSheetOpen = false;
   bool _isLoadingPlatformDefaults = false;
@@ -1832,7 +1831,8 @@ class _UploaderScreenState extends State<UploaderScreen>
           (_clipCaptionComposer != null || _selectedDurationProblem == null),
       1 => _clipCaptionComposer == null ? _hasAnyCaption : _composerHasCaption,
       2 => _clipCaptionComposer == null
-          ? _channelsRefusal() == null : _composerDestinationsReady,
+          ? _channelsRefusal() == null && _channelSettingsMissing == null
+          : _composerDestinationsReady,
       _ => false,
     };
   }
@@ -3588,7 +3588,6 @@ class _UploaderScreenState extends State<UploaderScreen>
       _reviewReturnStep = null;
       _recoveredPost = null;
       _platformSettingsFromRestoredDraft = false;
-      _postAgainNeedsFirstVideo = false;
       _savedPlatformSettingsBindings.clear();
       _platformDefaultsLoadGeneration++;
       _isLoadingPlatformDefaults = false;
@@ -4016,7 +4015,6 @@ class _UploaderScreenState extends State<UploaderScreen>
       // Explicitly carried post choices take precedence over stored defaults,
       // while the usual connection, media and fresh-consent checks still run.
       _platformSettingsFromRestoredDraft = true;
-      _postAgainNeedsFirstVideo = true;
       _clearTikTokFreshness();
     }
     for (final value in widget.initialPlatformApiValues) {
@@ -5603,6 +5601,11 @@ class _UploaderScreenState extends State<UploaderScreen>
           business: _captionQuota?.plan == 'BUSINESS');
 
   String _platformSettingsError(SocialPlatform platform) {
+    // An answer the channels step asks comes first: it is the one the
+    // channel's settings show at the top.
+    if (_platformSettings.channelStepMessage(platform) case final message?) {
+      return message;
+    }
     switch (platform) {
       case SocialPlatform.tiktok:
         return _platformSettings.tiktokValidationMessage ??
@@ -5749,8 +5752,10 @@ class _UploaderScreenState extends State<UploaderScreen>
       final sourceChanged = previousPath != video.path;
       _invalidateAiCaption(clearCaptionMetadata: false);
       setState(() {
-        if (sourceChanged &&
-            !(_postAgainNeedsFirstVideo && previousPath.isEmpty)) {
+        // The post's first clip keeps what the channels step set for this
+        // post, which comes before the clip (owner decision 2026-12-13), as
+        // "post again" keeps the old post's settings for its first video.
+        if (sourceChanged && previousPath.isNotEmpty) {
           // A different video needs its own title, declarations and consent.
           // Carry only reusable choices, just as when starting another
           // composer (the YouTube AI answer and the Instagram and Facebook AI
@@ -5789,10 +5794,7 @@ class _UploaderScreenState extends State<UploaderScreen>
             _captionNeedsReview = true;
           }
         }
-        if (sourceChanged) {
-          _postAgainNeedsFirstVideo = false;
-          _clearTikTokFreshness();
-        }
+        if (sourceChanged) _clearTikTokFreshness();
         _selectedVideoName = fileName;
         _setVideoDuration(video.durationSeconds);
         // Parts were chosen for the previous clip.
@@ -6294,7 +6296,6 @@ class _UploaderScreenState extends State<UploaderScreen>
     _reviewReturnStep = null;
     _recoveredPost = null;
     _platformSettingsFromRestoredDraft = false;
-    _postAgainNeedsFirstVideo = false;
     _savedPlatformSettingsBindings.clear();
     _platformDefaultsLoadGeneration++;
     _isLoadingPlatformDefaults = false;
@@ -8198,19 +8199,23 @@ class _UploaderScreenState extends State<UploaderScreen>
     });
   }
 
+  /// [beforeClip]: opened on the channels step, which asks only the
+  /// channel's own answers ([PlatformPublishSettings.channelStepMessage]);
+  /// what covers the clip and caption is asked when the post enters review.
   Future<bool> _openPlatformSettings(SocialPlatform platform,
-      {String? clipContextLabel}) async {
+      {String? clipContextLabel, bool beforeClip = false}) async {
     if (_platformSettingsSheetOpen) return false;
     _platformSettingsSheetOpen = true;
     try {
-      return await _showPlatformSettings(platform, clipContextLabel: clipContextLabel);
+      return await _showPlatformSettings(platform,
+          clipContextLabel: clipContextLabel, beforeClip: beforeClip);
     } finally {
       _platformSettingsSheetOpen = false;
     }
   }
 
   Future<bool> _showPlatformSettings(SocialPlatform platform,
-      {String? clipContextLabel}) async {
+      {String? clipContextLabel, bool beforeClip = false}) async {
     if (platform == SocialPlatform.tiktok) setState(_clearTikTokFreshness);
     final session = PostDeeAuthSessionStore.instance.captureSession();
     final owner = PostDeeAuthSessionStore.instance.session.stableUserId;
@@ -8313,6 +8318,10 @@ class _UploaderScreenState extends State<UploaderScreen>
                       _refreshConnectionsAfterTikTokSheet = true,
                   loadOptions: _loadBoundTikTokOptions,
                   recentOptions: recentOptions,
+                  // The agreements cover the clip: with one already chosen
+                  // they are given here, as at review.
+                  agreementsAtReview: beforeClip &&
+                      _localFilePathController.text.trim().isEmpty,
                   isCurrent: isCurrent)));
       if (_refreshConnectionsAfterTikTokSheet && mounted) {
         // Refresh after the sheet closes, so the sheet's own choices are not
@@ -8330,8 +8339,11 @@ class _UploaderScreenState extends State<UploaderScreen>
         }
         _savedPlatformSettingsBindings[platform] = binding;
         _tikTokPublishingOptions = next.options;
+        // Saved on the channels step, the choices carry no agreement yet.
         _tikTokConsentedIntent =
-            _platformSettings.tiktokPublishMode == TikTokPublishMode.directPost
+            _platformSettings.tiktokPublishMode ==
+                        TikTokPublishMode.directPost &&
+                    _platformSettings.canSubmit(SocialPlatform.tiktok)
                 ? _tikTokConsentIntent
                 : null;
       });
@@ -8351,6 +8363,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                 caption: _effectiveCaption(platform),
                 connection: _connectionDetails[platform],
                 coverResult: _coverResult,
+                beforeClip: beforeClip,
               )),
     );
     if (next == null || !isCurrent()) return false;
@@ -8864,7 +8877,9 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 onOpenPlans: _formBusy ? null
                                     : _openPaywallForPlanLockedChannel,
                                 onPlatformChanged: _setPlatformSelected,
-                                onOpenPlatformSettings: _openPlatformSettings,
+                                onOpenPlatformSettings: (platform) =>
+                                    _openPlatformSettings(platform,
+                                        beforeClip: _channelSettingsBeforeClip),
                                 onSelectAll: _selectAllConnectedPlatforms,
                                 onClearAll: _clearSelectedPlatforms,
                                 // Channels are locked in the clip-group editor,
@@ -10316,7 +10331,7 @@ class _PlatformSelectorSection extends StatelessWidget {
                     isSelected: selectedPlatforms.contains(
                       visiblePlatforms[index],
                     ),
-                    settingsSummary: _settingsSummary(
+                    settingsSummary: _channelRowSettingsSummary(
                       visiblePlatforms[index],
                       platformSettings,
                     ),
@@ -10357,40 +10372,6 @@ class _PlatformSelectorSection extends StatelessWidget {
         ],
       ],
     );
-  }
-
-  String _settingsSummary(
-    SocialPlatform platform,
-    PlatformPublishSettings settings,
-  ) {
-    switch (platform) {
-      case SocialPlatform.tiktok:
-        return settings.tiktokPublishMode == TikTokPublishMode.inboxDraft
-            ? 'ร่างใน TikTok'
-            : settings.canSubmit(platform)
-                ? 'โพสต์ตรง · ${tikTokPrivacyLabel(settings.tiktokPrivacyLevel!)}'
-                : 'ต้องตั้งค่าโพสต์ตรง';
-      case SocialPlatform.youtubeShorts:
-        if (!settings.canSubmit(platform)) return 'ต้องตั้งค่า';
-        return switch (settings.youtubeVisibility) {
-          YouTubeVisibility.private => 'ส่วนตัว',
-          YouTubeVisibility.unlisted => 'ไม่เป็นสาธารณะ',
-          YouTubeVisibility.public => 'สาธารณะ',
-        };
-      case SocialPlatform.instagramReels:
-        return settings.instagramShareToFeed ? 'แชร์ในฟีด' : 'ไม่แชร์ในฟีด';
-      case SocialPlatform.facebookReels:
-        return switch (settings.facebookPublishMode) {
-          FacebookPublishMode.publish => 'เผยแพร่บนเพจ',
-          FacebookPublishMode.pageDraft => 'ร่างบนเพจ',
-          null => 'ต้องตั้งค่า',
-        };
-      case SocialPlatform.threads:
-        return _threadsSettingsSummary(settings);
-      case SocialPlatform.shopeeVideo:
-      case SocialPlatform.lazadaVideo:
-        return 'ยังไม่รองรับ';
-    }
   }
 }
 
@@ -10615,11 +10596,18 @@ class _PlatformSettingsSheet extends StatefulWidget {
     this.coverResult,
     this.memoryMessage,
     this.isCurrent,
+    this.beforeClip = false,
   });
 
   final SocialPlatform platform;
   final PlatformPublishSettings initialSettings;
   final String caption;
+
+  /// Opened on the channels step, before the clip (owner decision
+  /// 2026-12-13): Save needs only the answers that step asks
+  /// ([PlatformPublishSettings.channelStepMessage]); YouTube's automatic
+  /// title follows the caption and is checked at review.
+  final bool beforeClip;
   final SocialConnectionResult? connection;
   final CoverEditorResult? coverResult;
   final String? memoryMessage;
@@ -10677,7 +10665,10 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
             ? widget.connection!.displayName!.trim()
             : widget.connection!.externalAccountId?.trim() ?? '');
     final currentIntent = widget.isCurrent?.call() ?? true;
-    final canSave = currentIntent && resolved.canSubmit(widget.platform);
+    final canSave = currentIntent &&
+        (widget.beforeClip
+            ? current.channelStepMessage(widget.platform) == null
+            : resolved.canSubmit(widget.platform));
 
     return PlatformSettingsScaffold(
       platform: widget.platform,
@@ -10685,7 +10676,9 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
       memoryMessage: widget.memoryMessage,
       onSave: canSave ? () => Navigator.of(context).pop(current) : null,
       validationMessage: widget.platform == SocialPlatform.youtubeShorts
-          ? resolved.youtubeValidationMessage
+          ? widget.beforeClip
+              ? current.channelStepMessage(widget.platform)
+              : resolved.youtubeValidationMessage
           : widget.platform == SocialPlatform.facebookReels && !canSave
               ? (_pageDraftAvailable
                   ? 'เลือกเผยแพร่หรือเก็บเป็นร่างบนเพจก่อนบันทึก'
@@ -10723,7 +10716,12 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
                       PostDeeBalancedWrap(child: Text(
                         youtubeTitle.isEmpty
                             ? localizeChannelMessage(
-                                context, 'เพิ่มแคปชั่นหรือชื่อคลิป YouTube')
+                                context,
+                                // No caption yet on the channels step: the
+                                // title will come from it.
+                                widget.beforeClip
+                                    ? 'ใช้ชื่อจากแคปชั่น'
+                                    : 'เพิ่มแคปชั่นหรือชื่อคลิป YouTube')
                             : youtubeTitle,
                         key: const ValueKey('uploader-youtube-title-preview'),
                         style: const TextStyle(fontWeight: FontWeight.w700),

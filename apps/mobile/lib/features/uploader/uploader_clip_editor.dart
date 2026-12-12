@@ -247,7 +247,7 @@ extension _UploaderClipEditor on _UploaderScreenState {
   Future<PickedVideoFile?> _pickClipForEditor() async {
     final clipPicker = widget.pickClip ??
         (widget.pickVideo == null && Platform.isAndroid
-            ? const AndroidClipPicker().pick
+            ? () => const AndroidClipPicker().pickWithGallery(context)
             : null);
     if (clipPicker == null) {
       final picker = widget.pickVideo ?? GalleryVideoPicker().pickVideo;

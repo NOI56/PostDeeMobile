@@ -1,5 +1,45 @@
 # PostDee Mobile
 
+## PostDee's own clip picker on Android, like TikTok's (2026-12-13)
+
+Branch `claude/in-app-clip-gallery`. The phone's own picker mixes in clips
+kept only in Google Photos, which download before PostDee can use them, and
+its "กำลังเตรียมสื่อที่คุณเลือก" dialog cannot be reworded by an app. The
+owner asked for PostDee's own picker, "คล้ายๆแบบ TikTok แต่...ธีมของเรา",
+and to send it for Google's review, after being told Google Play allows the
+video permission only when the system picker is not enough for the app's
+core function, so a rejection is likely.
+
+- **The grid.** "เลือกวิดีโอ" (Create post) and "add clip" (clip editor)
+  open `ClipGalleryScreen` (`features/uploader/clip_gallery/`): the phone's
+  videos, newest first, four per row with the length on each, a tap marks
+  one (green frame and check) and "ถัดไป" takes it; the title is an album
+  menu (`showPostDeeSheet`). It lists only videos stored on the phone
+  (MediaStore), so nothing has to download. The chosen video goes through
+  the existing copy into the app (`AndroidClipPicker.pickWithGallery`).
+- **The phone's picker stays.** "เลือกจากที่อื่น" in the top bar opens it,
+  for a clip kept only online. A member who refuses access gets "อนุญาต"
+  (or "เปิดการตั้งค่า" once Android stops asking) and the same way out.
+  Android 14+ "select photos and videos" access shows a line saying PostDee
+  sees only the allowed clips, with "เลือกคลิปเพิ่ม".
+- **Native side.** `ClipGallery.kt` (through the clip picker channel):
+  `galleryAvailable`, `galleryAccess`, `requestGalleryAccess`,
+  `openAppSettings`, `galleryAlbums`, `galleryVideos`, `galleryThumbnail`
+  (256 px stills cached in `cache/gallery_thumbs` by media id).
+- **Which builds have it.** The permission (`READ_MEDIA_VIDEO`,
+  `READ_MEDIA_VISUAL_USER_SELECTED`, `READ_EXTERNAL_STORAGE` up to Android
+  12) is in the Staging manifests (`src/debug`, `src/profile`). A store
+  build gets it only when built with
+  `ORG_GRADLE_PROJECT_postdeeClipGallery=true` (`src/clipGallery`), so an
+  ordinary Production build keeps the phone's picker until Google approves
+  the declaration (`docs/PLAY_STORE_LISTING.md` §6.2). Without the
+  permission `galleryAvailable` is false and nothing changes. iPhone and
+  the website pick clips as before.
+- Copy in all seven languages (`postdee_copy_clip_gallery.dart`).
+
+Tests: `clip_gallery_screen_test.dart`, `android_clip_picker_gallery_test.dart`
+(including the manifest switch).
+
 ## Calendar account card for members who can buy more accounts (2026-12-13)
 
 Branch `claude/calendar-account-card`. The owner asked that a Pro or Business

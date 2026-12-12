@@ -1,0 +1,12 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- PostDee's own clip picker (ClipGallery.kt): the videos on the phone.
+         Staging builds always ask; a store build asks only when built with
+         ORG_GRADLE_PROJECT_postdeeClipGallery=true (src/clipGallery), after
+         Google Play approves the permission declaration. Keep the three
+         copies (debug, profile, clipGallery) the same. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED"/>
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32"/>
+</manifest>

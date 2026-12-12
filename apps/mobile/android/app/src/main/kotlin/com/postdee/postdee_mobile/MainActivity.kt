@@ -44,6 +44,15 @@ class MainActivity : FlutterActivity() {
         super.onActivityResult(requestCode, resultCode, data)
     }
 
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        clipPicker?.onRequestPermissionsResult(requestCode)
+    }
+
     override fun onDestroy() {
         // Stop hardware clip cuts and renders before the Flutter engine goes
         // away; each pending one is answered as cancelled and its partial
@@ -51,6 +60,7 @@ class MainActivity : FlutterActivity() {
         clipCutter?.cancelAll()
         mediaRenderer?.cancelAll()
         fileDigest?.dispose()
+        clipPicker?.dispose()
         resultSounds?.dispose()
         // The Flutter engine doing a send ends with this activity, so its
         // sending notification must not stay behind.

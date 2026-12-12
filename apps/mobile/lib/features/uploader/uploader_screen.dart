@@ -5638,7 +5638,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       if (!await _confirmDiscardRunningCaption() || !mounted) return;
       final clipPicker = widget.pickClip ??
           (widget.pickVideo == null && Platform.isAndroid
-              ? const AndroidClipPicker().pick
+              ? () => const AndroidClipPicker().pickWithGallery(context)
               : null);
       if (clipPicker == null) {
         final picker = widget.pickVideo ?? GalleryVideoPicker().pickVideo;

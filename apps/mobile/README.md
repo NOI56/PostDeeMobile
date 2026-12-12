@@ -36,6 +36,30 @@ per account (round 2) needs an API and database change and is not here.
   calendar"), `connections_extra_sets_test.dart`, `paywall_business_test.dart`
   and `web_front_page_test.dart`. Not checked on a phone.
 
+## The Google Photos mark stays on the clip card (2026-12-13)
+
+Branch `claude/google-photos-mark-stays`. The owner did not see the
+"Google Photos" mark from 2026-12-10 on the POCO. A device check (Play build
+2023, a 2:22 clip kept only in Google Photos) showed the detection works, but
+the system photo picker downloads such a clip behind its own dialog
+("กำลังเตรียมสื่อที่คุณเลือก", about 8 s for 129 MB) before it answers, so
+PostDee's preparing card with the mark lasted only 1-2 seconds. The owner
+asked for the mark to stay ("แก้เลย"). The picker's own dialog cannot be
+reworded by an app.
+
+- The clip step's card keeps the same white mark (cloud and "Google Photos",
+  or "Online clip") under the clip's name once the clip is ready
+  (`UploaderClipSourceMark`, key `uploader-video-preview-source`). The
+  composer remembers the source with the copied file's path
+  (`_pickedClipSource`), so the mark shows only while that exact file is the
+  post's clip: picking another clip, an edit that makes a new file, or
+  opening a draft shows no mark. Clips on the phone still have no mark.
+- Not changed: the mark is not saved in drafts, and the picker grid itself
+  (Google's screen) cannot carry marks.
+
+Tests: `uploader_cloud_clip_test.dart` (ready card keeps the mark, phone clip
+has none, changing to a phone clip removes it, English and Japanese labels).
+
 ## Create post: each channel's settings before the clip, all five channels (2026-12-13)
 
 Branch `claude/channel-settings-before-clip`. The owner saw Create post move

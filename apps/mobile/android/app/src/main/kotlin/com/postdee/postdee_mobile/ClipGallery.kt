@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -39,7 +40,8 @@ class ClipGallery(private val activity: Activity) {
     companion object {
         const val PERMISSION_REQUEST_CODE = 0x7045
         private const val TAG = "PostDeeClipGallery"
-        private const val THUMBNAIL_EDGE = 256
+        // Sharp in a quarter-width tile on a 1440 px wide screen.
+        private const val THUMBNAIL_EDGE = 512
         private const val PREFS = "postdee_clip_gallery"
         private const val ASKED_KEY = "asked"
         private const val USER_SELECTED = "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"
@@ -289,7 +291,11 @@ class ClipGallery(private val activity: Activity) {
         }
     }
 
-    private fun load(uri: Uri, id: Long): Bitmap? = try {
+    // Android's own still first; when it has none (HDR clips on some phones),
+    // a key frame read from the start of the file.
+    private fun load(uri: Uri, id: Long): Bitmap? = systemThumbnail(uri, id) ?: firstFrame(uri)
+
+    private fun systemThumbnail(uri: Uri, id: Long): Bitmap? = try {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             activity.contentResolver.loadThumbnail(uri, Size(THUMBNAIL_EDGE, THUMBNAIL_EDGE), null)
         } else {
@@ -303,5 +309,29 @@ class ClipGallery(private val activity: Activity) {
         }
     } catch (_: Exception) {
         null
+    }
+
+    private fun firstFrame(uri: Uri): Bitmap? {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(activity, uri)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                retriever.getScaledFrameAtTime(
+                    0,
+                    MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                    THUMBNAIL_EDGE,
+                    THUMBNAIL_EDGE,
+                )
+            } else {
+                retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+            }
+        } catch (_: Exception) {
+            null
+        } finally {
+            try {
+                retriever.release()
+            } catch (_: Exception) {
+            }
+        }
     }
 }

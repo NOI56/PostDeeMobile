@@ -238,6 +238,15 @@ Current Stack:
 - One-time age confirmation after sign-in and before onboarding: a self-declaration (age of majority where the member lives, at least 18; no date of birth), kept per account on the device and recorded through `/account/age-confirmation`
 - App telemetry and error reporting (`lib/core/monitoring`): Firebase Analytics and Crashlytics run only when Firebase is on (`ENABLE_FIREBASE_AUTH=true` and Firebase initialized); Sentry is opt-in through a `SENTRY_DSN` build define and then takes over Dart error reporting while Crashlytics keeps native crashes. This is app telemetry, not the retired social post analytics
 - TikTok ad measurement (2026-12-10, owner): TikTok's App Events SDK (`lib/core/monitoring/postdee_ad_measurement.dart`, `TikTokAdMeasurement.kt`) tells TikTok Ads Manager which of PostDee's TikTok ads led to an install, a sign-up or a purchase. It runs only in Android store builds whose `production.local.json` sets `TIKTOK_APP_ID` and its `TIKTOK_APP_SECRET` (the App Secret Events Manager shows once; the SDK signs event uploads with it, and the build refuses an ID without it; an empty ID keeps it off; Staging, iOS and the website never run it), and starts only after a signed-in member passes the 18+ confirmation. The manifest keeps the `AD_ID` permission for it, so Play's Advertising ID and Data safety answers say so (`docs/PLAY_STORE_LISTING.md`). The app still shows no ads
+- Own clip picker on Android (2026-12-13, owner): "เลือกวิดีโอ" and the
+  editor's add clip open a TikTok-like grid of the videos stored on the
+  phone with an album menu (`features/uploader/clip_gallery/`,
+  `ClipGallery.kt`), so cloud-only clips never download first; "เลือกจาก
+  ที่อื่น" and a refused permission fall back to the phone's own picker. It
+  needs `READ_MEDIA_VIDEO`, which Staging builds always declare and a store
+  build only with `ORG_GRADLE_PROJECT_postdeeClipGallery=true`, after Google
+  Play approves the declaration (`docs/PLAY_STORE_LISTING.md` §6.2); other
+  builds keep the phone's picker
 - Manual clip editor (2026-11-29): add clips, trim the head or tail, split,
   crop and delete pieces, with undo; no AI, text, music or stickers. On
   phones it replaces the "เลือกช่วงคลิป" trimmer of trim to fit (owner

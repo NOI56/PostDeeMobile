@@ -59,6 +59,8 @@ class ClipPicker(
     private val executor = Executors.newSingleThreadExecutor()
     private val cancelledCopies = ConcurrentHashMap<String, AtomicBoolean>()
     private var pendingPick: MethodChannel.Result? = null
+    // PostDee's own grid of the phone's videos (see ClipGallery).
+    private val gallery = ClipGallery(activity)
     // In the files folder, not the cache, which Android empties when the
     // phone runs low on storage (see PickedClipCache).
     private val clipCopies =
@@ -92,9 +94,13 @@ class ClipPicker(
                 result.success(null)
             }
             "thumbnail" -> thumbnail(call.argument<String>("uri"), result)
-            else -> result.notImplemented()
+            else -> if (!gallery.onMethodCall(call, result)) result.notImplemented()
         }
     }
+
+    /** Returns true when the permission answer belonged to the clip gallery. */
+    fun onRequestPermissionsResult(requestCode: Int): Boolean =
+        gallery.onRequestPermissionsResult(requestCode)
 
     private fun pickVideo(result: MethodChannel.Result) {
         if (pendingPick != null) {

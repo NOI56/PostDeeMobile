@@ -63,6 +63,15 @@ android {
             }
         }
     }
+    // PostDee's own clip picker needs the video permission, which Google Play
+    // allows only after it approves a permission declaration. Staging builds
+    // always ask for it (src/debug, src/profile); a store build asks only
+    // when built with ORG_GRADLE_PROJECT_postdeeClipGallery=true. Without it
+    // the app keeps the phone's own picker.
+    if (providers.gradleProperty("postdeeClipGallery").orNull == "true") {
+        sourceSets.getByName("release").manifest.srcFile("src/clipGallery/AndroidManifest.xml")
+    }
+
     buildTypes {
         // Debug and profile are both Staging builds of the same app: one
         // package, debug signing, Firebase Staging and the postdee-staging

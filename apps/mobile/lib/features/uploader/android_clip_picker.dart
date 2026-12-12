@@ -1,8 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 
+import 'clip_gallery/clip_gallery_screen.dart';
+import 'clip_gallery/clip_gallery_source.dart';
 import 'video_picker_service.dart';
 
 /// A clip the member picked, shown at once while it is copied into the app.
@@ -134,8 +137,7 @@ class AndroidClipPicker {
 
   Future<PendingPickedClip?> pick() async {
     _installProgressHandler();
-    final picked =
-        await _channel.invokeMapMethod<String, Object?>('pickVideo');
+    final picked = await _channel.invokeMapMethod<String, Object?>('pickVideo');
     if (picked == null) return null;
     final uri = picked['uri'] as String?;
     final name = (picked['name'] as String?)?.trim() ?? '';
@@ -143,8 +145,51 @@ class AndroidClipPicker {
       throw PlatformException(
           code: 'read_failed', message: 'The picked clip has no name');
     }
-    final sizeBytes = (picked['size'] as num?)?.toInt();
-    final durationMs = (picked['durationMs'] as num?)?.toInt();
+    return _prepare(
+      uri: uri,
+      name: name,
+      sizeBytes: (picked['size'] as num?)?.toInt(),
+      durationMs: (picked['durationMs'] as num?)?.toInt(),
+    );
+  }
+
+  /// Opens PostDee's own grid of the phone's videos when this build can
+  /// list them (owner request 2026-12-13), else the phone's own picker. The
+  /// grid's "pick from elsewhere" also opens the phone's picker.
+  Future<PendingPickedClip?> pickWithGallery(
+    BuildContext context, {
+    ClipGallerySource gallery = const MethodChannelClipGallerySource(),
+  }) async {
+    var available = false;
+    try {
+      available = await gallery.isAvailable();
+    } catch (_) {
+      // An older native side: keep the phone's picker.
+    }
+    if (!available || !context.mounted) return pick();
+    final chosen = await ClipGalleryScreen.open(context, source: gallery);
+    switch (chosen) {
+      case null:
+        return null;
+      case ClipGalleryUseSystemPicker():
+        return pick();
+      case ClipGalleryPicked(:final item):
+        _installProgressHandler();
+        return _prepare(
+          uri: item.uri,
+          name: item.name.isEmpty ? 'video.mp4' : item.name,
+          sizeBytes: item.sizeBytes,
+          durationMs: item.durationMs,
+        );
+    }
+  }
+
+  PendingPickedClip _prepare({
+    required String uri,
+    required String name,
+    required int? sizeBytes,
+    required int? durationMs,
+  }) {
     final id = 'clip-${DateTime.now().microsecondsSinceEpoch}-${_copyCount++}';
     final progress = ValueNotifier<double?>(sizeBytes == null ? null : 0);
     _progressById[id] = progress;
@@ -168,9 +213,8 @@ class AndroidClipPicker {
       thumbnailPath: _thumbnail(uri),
       source: pickedClipSourceFromUri(uri),
       ready: ready,
-      onCancel: () => unawaited(_channel
-          .invokeMethod<void>('cancelCopy', {'id': id})
-          .catchError((Object _) {})),
+      onCancel: () => unawaited(_channel.invokeMethod<void>(
+          'cancelCopy', {'id': id}).catchError((Object _) {})),
     );
   }
 
@@ -191,7 +235,10 @@ class AndroidClipPicker {
     }
     final path = copied?['path'] as String?;
     final copiedBytes = (copied?['size'] as num?)?.toInt();
-    if (path == null || path.isEmpty || copiedBytes == null || copiedBytes < 1) {
+    if (path == null ||
+        path.isEmpty ||
+        copiedBytes == null ||
+        copiedBytes < 1) {
       throw PlatformException(
           code: 'copy_failed', message: 'The copied clip is missing');
     }
@@ -211,9 +258,10 @@ class AndroidClipPicker {
     );
   }
 
-  Future<String?> _thumbnail(String uri) => _channel
-      .invokeMethod<String>('thumbnail', {'uri': uri})
-      .then<String?>((path) => path, onError: (Object _) => null);
+  Future<String?> _thumbnail(String uri) =>
+      _channel.invokeMethod<String>('thumbnail', {'uri': uri}).then<String?>(
+          (path) => path,
+          onError: (Object _) => null);
 
   static void _installProgressHandler() {
     if (_handlerInstalled) return;

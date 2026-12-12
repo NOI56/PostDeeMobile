@@ -1114,10 +1114,12 @@ void main() {
     await _reveal(tester, 'uploader-platform-FACEBOOK_REELS');
     expect(_selected('FACEBOOK_REELS'), isTrue);
     expect(_key('uploader-platform-duration-FACEBOOK_REELS'), findsNothing);
-    // The channels' Next leaves the clip's length to the clip step, whose
-    // Next stays put while Facebook is too long.
+    // The channels' Next asks Facebook's own settings and leaves the clip's
+    // length to the clip step, whose Next stays put while Facebook is too
+    // long.
     await tester.tap(await _reveal(tester, 'uploader-wizard-next'));
     await tester.pumpAndSettle();
+    await answerChannelSettingsSheets(tester);
     expect(_key('uploader-step-body-0'), findsOneWidget);
     expect(
         find.descendant(

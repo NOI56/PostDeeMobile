@@ -57,3 +57,40 @@ PlatformPublishSettings _resetPlatformSettings(
 /// ([settings] already resolved for the caption), or that it has none.
 String _threadsSettingsSummary(PlatformPublishSettings settings) =>
     threadsTopicOutcome(settings.threadsTopicTag ?? '');
+
+/// The channel row's one-line summary of [platform]'s settings. It follows
+/// what the channels step asks (owner decision 2026-12-13), so a channel
+/// whose step answers are given reads as set even before review asks
+/// TikTok's agreements or YouTube's title from the caption.
+String _channelRowSettingsSummary(
+    SocialPlatform platform, PlatformPublishSettings settings) {
+  switch (platform) {
+    case SocialPlatform.tiktok:
+      return settings.tiktokPublishMode == TikTokPublishMode.inboxDraft
+          ? 'ร่างใน TikTok'
+          : settings.channelStepMessage(platform) == null
+              ? 'โพสต์ตรง · ${tikTokPrivacyLabel(settings.tiktokPrivacyLevel!)}'
+              : 'ต้องตั้งค่าโพสต์ตรง';
+    case SocialPlatform.youtubeShorts:
+      // The automatic title follows the caption, checked at review.
+      if (settings.channelStepMessage(platform) != null) return 'ต้องตั้งค่า';
+      return switch (settings.youtubeVisibility) {
+        YouTubeVisibility.private => 'ส่วนตัว',
+        YouTubeVisibility.unlisted => 'ไม่เป็นสาธารณะ',
+        YouTubeVisibility.public => 'สาธารณะ',
+      };
+    case SocialPlatform.instagramReels:
+      return settings.instagramShareToFeed ? 'แชร์ในฟีด' : 'ไม่แชร์ในฟีด';
+    case SocialPlatform.facebookReels:
+      return switch (settings.facebookPublishMode) {
+        FacebookPublishMode.publish => 'เผยแพร่บนเพจ',
+        FacebookPublishMode.pageDraft => 'ร่างบนเพจ',
+        null => 'ต้องตั้งค่า',
+      };
+    case SocialPlatform.threads:
+      return _threadsSettingsSummary(settings);
+    case SocialPlatform.shopeeVideo:
+    case SocialPlatform.lazadaVideo:
+      return 'ยังไม่รองรับ';
+  }
+}

@@ -127,9 +127,9 @@ extension _UploaderStepNavigation on _UploaderScreenState {
 
   /// Leaving the channels step for a later one, by Next or the header: the
   /// channels step's own check, then the remembered channel settings, so
-  /// the clip step's length checks already use TikTok's remembered mode. A
-  /// problem or a failed read keeps the seller on the channels step. True
-  /// when the seller may go on.
+  /// the clip step's length checks already use TikTok's remembered mode,
+  /// then each chosen channel's own answers. A problem or a failed read
+  /// keeps the seller on the channels step. True when the seller may go on.
   Future<bool> _channelsLetSellerLeave() async {
     if (_channelsRefusal() case final refusal?) {
       await _refuse(refusal);
@@ -141,7 +141,56 @@ extension _UploaderStepNavigation on _UploaderScreenState {
       }
       return false;
     }
-    return mounted && _currentStep == UploaderStep.channels;
+    if (!mounted || _currentStep != UploaderStep.channels) return false;
+    return _channelSettingsLetSellerLeave();
+  }
+
+  /// The settings sheets opened on the channels step ask only that step's
+  /// answers, unless Next there returns to the review check, which asks
+  /// everything.
+  bool get _channelSettingsBeforeClip =>
+      _clipCaptionComposer == null &&
+      !widget.clipGroupEditor &&
+      _currentStep == UploaderStep.channels &&
+      !_returnsToReview;
+
+  /// The first chosen channel whose own answers the channels step still
+  /// needs, or null. The saved-set editor's channels are locked, and its
+  /// review asks for them as before.
+  SocialPlatform? get _channelSettingsMissing => widget.clipGroupEditor
+      ? null
+      : _selectedPlatforms
+          .where((p) => _platformSettings.channelStepMessage(p) != null)
+          .firstOrNull;
+
+  /// Every chosen channel's own answers come before the clip, for all five
+  /// channels (owner decision 2026-12-13): the first channel still missing
+  /// one gets its settings sheet where the seller is, and saving checks
+  /// the next. A channel closed unsaved, or still incomplete after its
+  /// sheet, keeps the seller here with its notice. What covers the clip and
+  /// caption (TikTok's agreements, YouTube's automatic title) is asked when
+  /// the post enters review.
+  Future<bool> _channelSettingsLetSellerLeave() async {
+    final asked = <SocialPlatform>{};
+    while (true) {
+      final missing = _channelSettingsMissing;
+      if (missing == null) return true;
+      if (asked.add(missing)) {
+        switch (await _askMissingPlatformSettings(missing, beforeClip: true)) {
+          case null:
+            return false;
+          case true:
+            continue;
+          case false:
+            break;
+        }
+      }
+      if (!mounted || _currentStep != UploaderStep.channels) return false;
+      await _refuse(_StepRefusal(
+          UploaderStep.channels, _platformSettingsError(missing),
+          invalidSettings: missing));
+      return false;
+    }
   }
 
   /// What only the channels decide. With no clip chosen yet nothing is too
@@ -325,14 +374,17 @@ extension _UploaderStepNavigation on _UploaderScreenState {
   }
 
   /// Opens [platform]'s settings sheet over the step the seller is on, for
-  /// the review gate. True when saved; false when closed unsaved or it could
-  /// not open; null when the post changed meanwhile, so the attempt stops.
-  Future<bool?> _askMissingPlatformSettings(SocialPlatform platform) async {
+  /// the review gate or, [beforeClip], the channels step's Next. True when
+  /// saved; false when closed unsaved or it could not open; null when the
+  /// post changed meanwhile, so the attempt stops.
+  Future<bool?> _askMissingPlatformSettings(SocialPlatform platform,
+      {bool beforeClip = false}) async {
     final session = PostDeeAuthSessionStore.instance.captureSession();
     final source = _localFilePathController.text;
     final step = _currentStep;
     FocusManager.instance.primaryFocus?.unfocus();
-    final saved = await _openPlatformSettings(platform);
+    final saved =
+        await _openPlatformSettings(platform, beforeClip: beforeClip);
     if (!mounted ||
         !session.isCurrent ||
         source != _localFilePathController.text ||

@@ -251,6 +251,51 @@ class PlatformPublishSettings {
     }
   }
 
+  /// What the channels step needs before the clip (owner decision
+  /// 2026-12-13): each channel's own answers that do not depend on the clip
+  /// or the caption. Null when nothing is missing. TikTok's agreements and
+  /// fresh account details belong to the clip and caption, and YouTube's
+  /// automatic title follows the caption, so [canSubmit] still checks those
+  /// at review. Every message here is one [canSubmit] would also refuse.
+  String? channelStepMessage(SocialPlatform platform) {
+    switch (platform) {
+      case SocialPlatform.tiktok:
+        if (tiktokPublishMode == TikTokPublishMode.inboxDraft) return null;
+        if (tiktokPrivacyLevel == null) return 'เลือกผู้ที่สามารถดูวิดีโอ TikTok';
+        if (tiktokBrandContentToggle &&
+            tiktokPrivacyLevel == TikTokPrivacyLevel.selfOnly) {
+          return 'ถ้าเลือก “โปรโมตแบรนด์ของบุคคลอื่น” จะตั้งเป็นเฉพาะฉันไม่ได้';
+        }
+        return null;
+      case SocialPlatform.youtubeShorts:
+        // Only a typed title is checked; an empty one follows the caption.
+        final title = youtubeTitle.trim();
+        if (title.isNotEmpty &&
+            (title.runes.length > 100 ||
+                title.contains('<') ||
+                title.contains('>'))) {
+          return 'ชื่อ YouTube ต้องไม่เกิน 100 ตัวอักษร และห้ามมี < หรือ >';
+        }
+        if (youtubeMadeForKids == null) {
+          return 'ระบุว่าวิดีโอ YouTube ทำมาเพื่อเด็กหรือไม่';
+        }
+        if (youtubeContainsSyntheticMedia == null) {
+          return 'ตอบว่าคลิปนี้มีภาพหรือเสียงที่ทำด้วย AI ให้ดูเหมือนจริงไหม';
+        }
+        return null;
+      case SocialPlatform.instagramReels:
+      case SocialPlatform.threads:
+        return null;
+      case SocialPlatform.facebookReels:
+        return facebookPublishMode == null
+            ? 'เลือกว่าจะเผยแพร่หรือเก็บเป็นร่างบนเพจก่อน'
+            : null;
+      case SocialPlatform.shopeeVideo:
+      case SocialPlatform.lazadaVideo:
+        return 'ช่องทางนี้ยังไม่พร้อมให้โพสต์';
+    }
+  }
+
   String? get tiktokValidationMessage {
     if (tiktokPublishMode == TikTokPublishMode.inboxDraft) return null;
     if (tiktokPrivacyLevel == null) return 'เลือกผู้ที่สามารถดูวิดีโอ TikTok';

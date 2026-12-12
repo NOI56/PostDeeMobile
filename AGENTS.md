@@ -244,7 +244,9 @@ Current Stack:
   `ClipGallery.kt`), so cloud-only clips never download first; "เลือกจาก
   ที่อื่น" and a refused permission fall back to the phone's own picker. It
   needs `READ_MEDIA_VIDEO`, which Staging builds always declare and a store
-  build only with `ORG_GRADLE_PROJECT_postdeeClipGallery=true`, after Google
+  build only with the Gradle property `postdeeClipGallery=true` (pass
+  `--android-project-arg=postdeeClipGallery=true`; an `ORG_GRADLE_PROJECT_`
+  variable is missed by a Gradle daemon already running), after Google
   Play approves the declaration (`docs/PLAY_STORE_LISTING.md` §6.2); other
   builds keep the phone's picker
 - Manual clip editor (2026-11-29): add clips, trim the head or tail, split,

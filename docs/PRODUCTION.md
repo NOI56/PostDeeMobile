@@ -4,6 +4,22 @@
 แผนการตั้งค่าสำหรับการทดสอบแบบปิดบน Google Play อยู่ที่
 `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`
 
+## สร้างแอปรุ่น 2025 จาก main `36a6195b` แบบเปิดหน้าเลือกคลิปของ PostDee (สำหรับแทร็ก Alpha) — 13 ธันวาคม 2026
+
+- **ที่มา:** หลัง PR #662 (หน้าเลือกคลิปแบบ TikTok) เข้า main เจ้าของรับทราบว่า Google มักไม่ให้สิทธิ์ `READ_MEDIA_VIDEO` กับแอปที่เลือกคลิปทีละอัน แล้วสั่ง "build ส่ง Alpha"; สร้างอย่างเดียว การอัปโหลด การกรอกแบบฟอร์ม และการส่งตรวจยังไม่ได้ทำ (ส่งตรวจต้องถามเจ้าของอีกครั้ง)
+- **API Production ไม่ต้องเปลี่ยน:** Production ยังเป็น `97a13683`; `apps/api` ที่ต่างใน main มีแค่ PR #647 และ #654 (บันทึก token และ Standard ส่งคลิปแบบ inline) ซึ่งแอปไม่ได้พึ่ง
+- **แอปรุ่น 2025:**
+  - สร้างจาก main `36a6195bac89ffd3785af28a284ce30621954845` (Merge PR #662) ใน worktree แยก `E:/PostDeeBuild/prod-2025` แบบ detached (`.tools` เป็น junction ไปยัง SDK ของ root checkout ถ้าจะลบให้ลบเป็นลิงก์) ด้วย `tool/postdee-production.ps1 -Command build-appbundle --build-number=2025 --android-project-arg=postdeeClipGallery=true` (สคริปต์ `E:/PostDeeBuild/prod-2025-build.ps1`) สร้างเสร็จ 13 ธ.ค. 05:13 น.
+  - สิ่งที่ต่างจากรุ่น 2023 (`4d3cb615`): หน้าเลือกคลิปของ PostDee บน Android (#662), เครื่องหมาย Google Photos ค้างบนการ์ดคลิป (#661), ถามการตั้งค่าแต่ละช่องทางก่อนเลือกคลิป (#659), บัญชีที่ต้องเชื่อมต่อใหม่ในขั้นเลือกช่องทาง (#660), การ์ดบัญชีในหน้าปฏิทิน (#663)
+  - versionCode 2025 / versionName 1.0.0 เซ็นด้วย upload key; สิทธิ์ 17 ตัว = 15 ตัวของรุ่น 2023 (รวม `AD_ID`, `FOREGROUND_SERVICE_DATA_SYNC`) + `READ_MEDIA_VIDEO`, `READ_MEDIA_VISUAL_USER_SELECTED` และ `READ_EXTERNAL_STORAGE` (`maxSdkVersion` 32) จึงต้องกรอกแบบฟอร์ม "สิทธิ์เข้าถึงรูปภาพและวิดีโอ" ใน Play ก่อนส่งตรวจ (`docs/PLAY_STORE_LISTING.md` §6.2, คำตอบพร้อมวางใน `output/play-store/release-2025-notes.md`)
+  - ตรวจแล้ว: `libapp.so` ชี้ `postdee-api.onrender.com` ไม่มีที่อยู่ Staging; `resources.txt` เก็บ `com_crashlytics_RequireBuildId` และ `default_web_client_id`
+  - SHA-256 `a231f0e3ed53230aadda0c694d35a5e98adda19288eb8d3d5c0928d51b15c677` (182,665,303 ไบต์) เก็บพร้อม `mapping.txt`, symbols, `permissions.txt`, `SHA256SUMS.txt` และ `SOURCE.txt` ที่ `E:/PostDeeBuild/aab-prod-2025`; สำเนาสำหรับลากเข้า Play อยู่ที่ `output/play-store/postdee-2025.aab`
+  - ลบสำเนา `production.local.json`, `key.properties` และ upload keystore ใน worktree ที่ใช้ build ทันทีหลังเสร็จ
+- **รุ่น 2024 ห้ามอัปโหลด:** สร้างจาก main เดียวกันก่อนหน้า (`E:/PostDeeBuild/aab-prod-2024`, มีไฟล์ `DO-NOT-UPLOAD.txt`) โดยตั้งตัวแปร `ORG_GRADLE_PROJECT_postdeeClipGallery=true` แต่ Gradle daemon ที่เปิดค้างอยู่ไม่เห็นตัวแปรนี้ ไฟล์จึงไม่มี `READ_MEDIA_VIDEO` (สคริปต์หยุดเองก่อนทำสำเนาให้ลาก); เลข 2024 ใช้ไปแล้ว รุ่นที่เปิดหน้าเลือกคลิปต้องส่งค่าผ่าน `--android-project-arg=postdeeClipGallery=true` เสมอ
+- **ลองบนเครื่อง:** โค้ดหน้าเลือกคลิปเดียวกัน (แอป Staging 12331 จาก `6280c64e`) บน Pixel_8: ขอสิทธิ์, ตารางคลิป, อัลบั้ม, เลือกแล้วเข้าหน้าสร้างโพสต์, "เลือกจากที่อื่น", ปฏิเสธครั้งแรก/ครั้งที่สอง/อนุญาตในตั้งค่า ผ่านทั้งหมด; ยังไม่ได้ลองบนมือถือจริงและยังไม่ได้ลองรุ่น 2025 เอง
+- **ถ้า Google ไม่อนุมัติ:** กระทบเฉพาะรุ่น 2025 ในแทร็ก Alpha; แอปใน Production (2023) ไม่เปลี่ยน; รุ่นถัดไปที่ build แบบไม่ส่ง `postdeeClipGallery` จะไม่มีสิทธิ์นี้และใช้หน้าเลือกของเครื่องตามเดิม
+- **ข้อควรรู้:** เลขรุ่นถัดไปต้องสูงกว่า 2025
+
 ## เปิดรุ่น 2023 ให้ผู้ใช้ 100% — 12 ธันวาคม 2026
 
 - **Google ตรวจผ่าน:** แจ้งเตือน Play Console "เผยแพร่การอัปเดตแอปแล้ว"; แทร็ก Production แสดง 2023 (1.0.0) "พร้อมให้บริการแก่ผู้ใช้ 20% ใน Google Play" เผยแพร่วันที่ 12 ธ.ค. 15:00 น. (ภายในวันเดียวกับที่ส่ง)

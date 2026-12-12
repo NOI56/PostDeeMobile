@@ -1419,6 +1419,9 @@ class _UploaderScreenState extends State<UploaderScreen>
   String? _preparingThumbnailPath;
   // The picker's still of a picked clip, shown until FFmpeg's poster.
   ({String videoPath, String imagePath})? _pickedThumbnail;
+  // Where a picked clip kept only online came from, shown on its card while
+  // that exact file is the post's clip.
+  ({String videoPath, PickedClipSource source})? _pickedClipSource;
   String? _pendingInlineError;
   String? _submissionInlineError;
   // A step identity (UploaderStep); a new post starts on the first in order.
@@ -5683,6 +5686,14 @@ class _UploaderScreenState extends State<UploaderScreen>
     return thumbnail.imagePath;
   }
 
+  // An edit makes a new file on the phone, so its card has no mark.
+  PickedClipSource? get _pickedSourceForSelectedClip {
+    final picked = _pickedClipSource;
+    return picked == null || picked.videoPath != _localFilePathController.text
+        ? null
+        : picked.source;
+  }
+
   void _startPreparingClip(PendingPickedClip pending) {
     _preparingClip?.cancel();
     setState(() {
@@ -5739,6 +5750,10 @@ class _UploaderScreenState extends State<UploaderScreen>
     _pickedThumbnail = thumbnailPath == null
         ? null
         : (videoPath: video.path, imagePath: thumbnailPath);
+    final source = pending?.source ?? PickedClipSource.phone;
+    _pickedClipSource = source == PickedClipSource.phone
+        ? null
+        : (videoPath: video.path, source: source);
     // A new clip starts with its whole picture; an edit of the same clip
     // (see _useEditedClip) keeps the seller's choice.
     _pictureFit = PublishPictureFit.whole;
@@ -8745,6 +8760,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                     onPreview: _openVideoPreview,
                                     preparing: _preparingClip,
                                     preparingImagePath: _preparingThumbnailPath,
+                                    source: _pickedSourceForSelectedClip,
                                   ),
                                   enabled: !_formBusy)),
                               if (_preparingClip != null) ...[
@@ -9716,6 +9732,7 @@ class _VideoPreviewCard extends StatelessWidget {
     required this.onPreview,
     this.preparing,
     this.preparingImagePath,
+    this.source,
   });
 
   final String? videoName;
@@ -9723,6 +9740,9 @@ class _VideoPreviewCard extends StatelessWidget {
   /// A clip still copying into the app: shown at once with its progress.
   final PendingPickedClip? preparing;
   final String? preparingImagePath;
+
+  /// Where the selected clip was kept online, marked under its name.
+  final PickedClipSource? source;
   final String? coverImagePath;
   final Uint8List? coverImageBytes;
 
@@ -9877,25 +9897,41 @@ class _VideoPreviewCard extends StatelessWidget {
           ),
           // A picker media id ("1000001709.mp4") means nothing to the
           // seller, so only a real name is shown, shadowed to stay readable.
-          if (isMeaningfulClipName(videoName))
+          // A clip kept online keeps its source mark under the name.
+          if (isMeaningfulClipName(videoName) || source != null)
             Positioned(
               top: AppTheme.spaceSm,
               left: AppTheme.spaceSm,
               right: AppTheme.spaceSm,
-              child: Text(
-                videoName!.trim(),
-                key: const ValueKey('uploader-video-preview-name'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: AppTheme.fontMicro,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white.withValues(alpha: 0.95),
-                  shadows: const [
-                    Shadow(color: Color(0xB3000000), blurRadius: 4),
-                  ],
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                spacing: AppTheme.spaceXs,
+                children: [
+                  if (isMeaningfulClipName(videoName))
+                    Text(
+                      videoName!.trim(),
+                      key: const ValueKey('uploader-video-preview-name'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: AppTheme.fontMicro,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white.withValues(alpha: 0.95),
+                        shadows: const [
+                          Shadow(color: Color(0xB3000000), blurRadius: 4),
+                        ],
+                      ),
+                    ),
+                  if (source case final source?)
+                    Center(
+                      child: UploaderClipSourceMark(
+                        key: const ValueKey('uploader-video-preview-source'),
+                        source: source,
+                      ),
+                    ),
+                ],
               ),
             ),
           Positioned(

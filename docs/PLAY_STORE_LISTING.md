@@ -532,7 +532,7 @@ Play Console / App Store Connect และแอปอ่านจากร้�
 | `ACCESS_NETWORK_STATE`, `INTERNET` | API, Firebase, provider และ media upload | เก็บ; privacy policy ต้องอธิบาย network processing |
 | `WAKE_LOCK`, `com.google.android.c2dm.permission.RECEIVE` | Firebase Cloud Messaging; ตั้งแต่ 11 ธ.ค. 2026 `WAKE_LOCK` ใช้กับการส่งโพสต์เบื้องหลังด้วย (ประกาศใน manifest ของแอปเอง) | เก็บ |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` | ส่งโพสต์ต่อขณะสมาชิกออกจากแอป (`BackgroundSendService.kt`, เจ้าของตัดสิน 11 ธ.ค. 2026): บริการชนิด `dataSync` พร้อมแจ้งเตือนความคืบหน้า ทำงานเฉพาะตอนสมาชิกกดส่ง หยุดเมื่อเซิร์ฟเวอร์รับโพสต์ ส่งไม่สำเร็จ หรือยกเลิก | เก็บ; **ต้องกรอกแบบฟอร์ม "บริการที่ทำงานอยู่เบื้องหน้า" ใน Play Console ก่อนส่งรุ่นแรกที่มีของนี้เข้าตรวจ** (หัวข้อ 6.1) |
-| `READ_MEDIA_VIDEO`, `READ_MEDIA_VISUAL_USER_SELECTED`, `READ_EXTERNAL_STORAGE` (ถึง Android 12) | หน้าเลือกคลิปของ PostDee เอง (`ClipGallery.kt`, เจ้าของสั่ง 13 ธ.ค. 2026) แสดงวิดีโอที่อยู่ในเครื่องแบบ TikTok | **มีเฉพาะรุ่นที่ build ด้วย `ORG_GRADLE_PROJECT_postdeeClipGallery=true`** (Staging มีเสมอ); ต้องกรอกแบบฟอร์ม "สิทธิ์เข้าถึงรูปภาพและวิดีโอ" ก่อนส่งรุ่นนั้นเข้าตรวจ (หัวข้อ 6.2) ถ้า Google ปฏิเสธ รุ่น Production ปกติ (ไม่เปิด switch) ไม่มีสิทธิ์นี้และใช้หน้าเลือกของเครื่องเหมือนเดิม |
+| `READ_MEDIA_VIDEO`, `READ_MEDIA_VISUAL_USER_SELECTED`, `READ_EXTERNAL_STORAGE` (ถึง Android 12) | หน้าเลือกคลิปของ PostDee เอง (`ClipGallery.kt`, เจ้าของสั่ง 13 ธ.ค. 2026) แสดงวิดีโอที่อยู่ในเครื่องแบบ TikTok | **มีเฉพาะรุ่นที่ build ด้วย `--android-project-arg=postdeeClipGallery=true`** (Staging มีเสมอ); ต้องกรอกแบบฟอร์ม "สิทธิ์เข้าถึงรูปภาพและวิดีโอ" ก่อนส่งรุ่นนั้นเข้าตรวจ (หัวข้อ 6.2) ถ้า Google ปฏิเสธ รุ่น Production ปกติ (ไม่เปิด switch) ไม่มีสิทธิ์นี้และใช้หน้าเลือกของเครื่องเหมือนเดิม |
 | `POST_NOTIFICATIONS` | Push notification บน Android รุ่นใหม่ | ขอครั้งเดียวตอนสมาชิกเข้าแอปครั้งแรกหลังเข้าสู่ระบบ ยืนยันอายุ และดูแนะนำแอปจบ (เจ้าของตัดสิน 10 ธ.ค. 2026: ขอตั้งแต่แรก ไม่ขอระหว่างส่งโพสต์); กระดิ่งหน้าแรกและแชทกับทีมงานขอซ้ำได้; ทดสอบกรณีปฏิเสธ |
 | `USE_BIOMETRIC`, `USE_FINGERPRINT` | มาจาก Google/Firebase credential dependencies | TODO: ตรวจว่า release จำเป็นจริงหรือถอดได้; UI ไม่ควรอ้าง biometric login ถ้ายังไม่มี flow |
 | `com.google.android.gms.permission.AD_ID` | SDK วัดผลโฆษณาของ TikTok (ตั้งแต่ 10 ธ.ค. 2026); เดิมมาจาก Firebase Analytics/Google services | ~~ถอดแล้ว 24 พ.ย. 2026~~ (PR #293) → **คงไว้อีกครั้งตั้งแต่งาน 10 ธ.ค. 2026** เพื่อให้ TikTok วัดผลโฆษณา App Install ของ PostDee (SDK ทำงานเฉพาะรุ่น store ที่มี `TIKTOK_APP_ID` และหลังยืนยันอายุ 18+) Firebase Analytics ยังไม่อ่านรหัสโฆษณา (`google_analytics_adid_collection_enabled=false` คงเดิม); ทุก bundle จากงานนี้มี permission นี้แม้ `TIKTOK_APP_ID` ว่าง จึงต้องเปลี่ยนคำตอบหัวข้อ "รหัสโฆษณา" ใน Play Console เป็น "ใช้" ก่อนส่งรุ่นแรกจากงานนี้ (2021 ขึ้นไป) เข้าตรวจ (หัวข้อ 5, ยังไม่ได้กรอก); ตรวจซ้ำใน App Bundle Explorer หลังอัปโหลด AAB |
@@ -590,8 +590,8 @@ PostDee เอง (ตารางคลิปในเครื่องแบ�
 automatically qualified" ([Google Play Help](https://support.google.com/googleplay/android-developer/answer/14115180)) โอกาสโดนปฏิเสธจึงสูง
 
 - **รุ่นที่มีสิทธิ์นี้:** Staging ทุกรุ่น และรุ่น store ที่ build ด้วย
-  `$env:ORG_GRADLE_PROJECT_postdeeClipGallery='true'` ก่อน
-  `tool/postdee-production.ps1 -Command build-appbundle` เท่านั้น
+  `tool/postdee-production.ps1 -Command build-appbundle --build-number=<n> --android-project-arg=postdeeClipGallery=true`
+  เท่านั้น (ตัวแปร `ORG_GRADLE_PROJECT_postdeeClipGallery` ไม่ได้ผลเมื่อ Gradle daemon เปิดค้างอยู่ ดูรุ่น 2024 ใน `docs/PRODUCTION.md`)
   (`android/app/src/clipGallery/AndroidManifest.xml`); รุ่น Production ปกติไม่มี และแอปใช้หน้าเลือกของเครื่องเหมือนเดิม
 - **ลำดับที่เจ้าของเลือก:** ส่งรุ่นที่มีสิทธิ์นี้ขึ้น Alpha (closed testing) พร้อมแบบฟอร์มก่อน
   Production ไม่ถูกแตะ ถ้าอนุมัติจึงค่อยใช้ switch กับรุ่น Production ถ้าปฏิเสธ

@@ -52,8 +52,6 @@ const _messages = <String, String>{
       'Could not create the cover image. Choose another frame or image.',
   'ตำแหน่งวิดีโอ': 'Video position',
   'พรีวิว': 'Preview',
-  'ในหน้าโปรไฟล์ TikTok และ Instagram ช่องปกจะตัดบนกับล่างออกนิดหน่อย':
-      'TikTok and Instagram profiles trim a little off the top and bottom of the cover.',
   'กำลังโหลดวิดีโอ...': 'Loading video...',
   'ลองใหม่': 'Try again',
 };

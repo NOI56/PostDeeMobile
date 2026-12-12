@@ -20,8 +20,10 @@ import 'postdee_copy_plan_cards.dart';
 import 'postdee_copy_plan_sales.dart';
 import 'postdee_copy_youtube_channel.dart';
 import 'postdee_copy_connect_other_account.dart';
+import 'postdee_copy_profile_photo.dart';
 
 const portugueseUiTranslations = <String, String>{
+  ...profilePhotoPortugueseUiTranslations,
   ...catalogGapPortugueseTranslations,
   ...portugueseCreatePostUiTranslations,
   ...portugueseAccountUiTranslations,

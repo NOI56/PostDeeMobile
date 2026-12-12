@@ -15,6 +15,13 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Standard downloads its clip in url mode (2026-12-12, local candidate)
+
+On Staging (`AI_CAPTION_MEDIA_INPUT=url`) Standard's `gemini-2.5-flash-lite` reported no tokens for the linked clip, and its evidence stage took 8–10 s on a 60-second clip and passed the 31 s stage limit on a 4-minute one, so the pricier `gemini-3.1-flash-lite` backup started at the 8 s hedge almost every time. A live probe (owner approved, one 12.6 s public clip) settled it: 2.5 fetches and reads the link (it described the clip correctly, and a link to a missing file answered `400 Cannot fetch content from the provided URL`) but took 9.8 s against 3.0 s for the same clip inline, and reported no tokens for it even in `totalTokenCount`; 3.1 by link took 5.5 s and counted 1,134 video tokens.
+
+- In url mode the clip goes as a link only for a tier whose primary model is outside the Gemini 1 and 2 families (`apps/api/src/modules/captions/captionClipLinks.ts`, read from `GEMINI_CAPTION_MODEL` and `GEMINI_CAPTION_SMART_MODEL`). With the default models Smart keeps the link and Standard downloads the clip as in inline mode; the hedge backup gets the same media as the primary. The trace's `mediaInput` says what each request did.
+- No request, response, charge, environment variable or database change. Standard requests in url mode hold their clip again, which the memory-based slot count already assumes. Inline mode (Production) is unchanged.
+
 ## Token counts and cost in the caption trace (2026-12-12, local candidate)
 
 The owner could only estimate what one AI caption costs (Standard about 0.15-0.4 THB, Smart about 0.7-2.3 THB for clips up to 3 minutes) because thinking tokens and backup runs were unknown: the token counts every Gemini response carries were read nowhere.

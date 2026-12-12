@@ -8,6 +8,7 @@ import '../../core/theme/app_theme.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../web/web_shell_scope.dart';
+import '../profile/profile_avatar.dart';
 
 /// The wide website's navigation: the wordmark, the create action, the
 /// destinations, and the signed-in account with its plan at the bottom.
@@ -319,24 +320,27 @@ class _WebAccountRow extends StatelessWidget {
                     horizontal: AppTheme.spaceSm, vertical: AppTheme.spaceSm),
                 child: Row(
                   children: [
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        // On a selected (mint) row the avatar takes the card
-                        // colour so it does not melt into the fill.
-                        color: selected ? AppTheme.glass : AppTheme.mint,
-                        shape: BoxShape.circle,
-                      ),
-                      child: SizedBox.square(
-                        dimension: PostDeeWebMetrics.avatarSize,
-                        child: Center(
-                          child: PostDeeBalancedWrap(child: Text(
-                            initial,
-                            style: AppTheme.uiFont(
-                              fontSize: AppTheme.fontButton,
-                              fontWeight: FontWeight.w700,
-                              color: AppTheme.accentCyanInk,
-                            ),
-                          )),
+                    ProfileAvatar(
+                      size: PostDeeWebMetrics.avatarSize,
+                      fallback: DecoratedBox(
+                        decoration: BoxDecoration(
+                          // On a selected (mint) row the avatar takes the
+                          // card colour so it does not melt into the fill.
+                          color: selected ? AppTheme.glass : AppTheme.mint,
+                          shape: BoxShape.circle,
+                        ),
+                        child: SizedBox.square(
+                          dimension: PostDeeWebMetrics.avatarSize,
+                          child: Center(
+                            child: PostDeeBalancedWrap(child: Text(
+                              initial,
+                              style: AppTheme.uiFont(
+                                fontSize: AppTheme.fontButton,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.accentCyanInk,
+                              ),
+                            )),
+                          ),
                         ),
                       ),
                     ),

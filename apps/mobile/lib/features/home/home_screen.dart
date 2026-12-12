@@ -46,6 +46,7 @@ import 'home_draft_thumbnail.dart';
 import 'home_load_health.dart';
 import 'home_service_status_banner.dart';
 import 'home_stats_card.dart' show PostStatsPostsLoader, PostStatsSummaryLoader;
+import '../profile/profile_avatar.dart';
 
 typedef HomeSubscriptionLoader = Future<SubscriptionStatusResult> Function();
 typedef HomeRecentPostsLoader = Future<List<PostSummaryResult>> Function();
@@ -834,28 +835,31 @@ class _HomeHeader extends StatelessWidget {
                 width: 48,
                 height: 48,
                 child: Center(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: AppTheme.mint,
-                      shape: BoxShape.circle,
-                    ),
-                    child: SizedBox(
-                      width: 36,
-                      height: 36,
-                      child: Center(
-                        child: avatarInitial == null
-                            ? Icon(Icons.person_rounded,
-                                key: const ValueKey('home-avatar-person'),
-                                size: 22,
-                                color: AppTheme.accentCyanInk)
-                            : PostDeeBalancedWrap(child: Text(
-                                avatarInitial!,
-                                style: TextStyle(
-                                  fontSize: AppTheme.fontBody,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppTheme.accentCyanInk,
-                                ),
-                              )),
+                  child: ProfileAvatar(
+                    size: 36,
+                    fallback: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: AppTheme.mint,
+                        shape: BoxShape.circle,
+                      ),
+                      child: SizedBox(
+                        width: 36,
+                        height: 36,
+                        child: Center(
+                          child: avatarInitial == null
+                              ? Icon(Icons.person_rounded,
+                                  key: const ValueKey('home-avatar-person'),
+                                  size: 22,
+                                  color: AppTheme.accentCyanInk)
+                              : PostDeeBalancedWrap(child: Text(
+                                  avatarInitial!,
+                                  style: TextStyle(
+                                    fontSize: AppTheme.fontBody,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppTheme.accentCyanInk,
+                                  ),
+                                )),
+                        ),
                       ),
                     ),
                   ),

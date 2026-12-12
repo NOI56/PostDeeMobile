@@ -50,6 +50,7 @@ import '../shared/post_schedule_policy.dart';
 import '../shared/publishing_availability.dart';
 import 'ai_caption_wait_art.dart';
 import 'caption_media/caption_audio_extractor.dart';
+import 'caption_media/caption_media_limits.dart';
 import 'caption_media/caption_visual_proxy_extractor.dart';
 import 'clip_display_name.dart';
 import 'clip_editor_screen.dart';
@@ -4418,8 +4419,10 @@ class _UploaderScreenState extends State<UploaderScreen>
     }
 
     // A clip Gemini can take whole (with room for the frames) is sent whole,
-    // so it also sees the video, in both modes.
-    if (sizeBytes <= aiCaptionWholeClipMaxBytes) {
+    // so it also sees the video, in both modes; a clip longer than AI
+    // captions look at is cut to its start below instead.
+    if (sizeBytes <= aiCaptionWholeClipMaxBytes &&
+        !aiCaptionClipIsLonger(_videoDurationSeconds)) {
       return _PreparedCaptionMediaReady(
         file: localVideoFile,
         isAudio: false,
@@ -4434,7 +4437,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       );
     }
 
-    // Smart watches a preview of the whole clip and never silently drops it.
+    // Smart watches a preview of the clip (its first 5 minutes at most).
     if (tier == captionTierSmart) {
       return _prepareCaptionPreview(localVideoFile,
           smart: true, cancellation: previewCancellation);

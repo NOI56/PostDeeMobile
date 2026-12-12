@@ -6,8 +6,12 @@ import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_kit_config.dart';
 import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_session.dart';
 import 'package:ffmpeg_kit_flutter_new_video/ffprobe_session.dart';
+import 'package:ffmpeg_kit_flutter_new_video/log_redirection_strategy.dart';
 import 'package:flutter/foundation.dart';
 import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
+
+import 'caption_audio_copy.dart';
+import 'caption_media_limits.dart';
 
 typedef CaptionVisualProxyFfmpegRunner = Future<bool> Function(
   List<String> arguments,
@@ -141,6 +145,8 @@ class CaptionVisualProxyExtractor {
         _createWorkingDirectory = createWorkingDirectory ??
             (() => Directory.systemTemp.createTemp('postdee-visual-proxy-')),
         _probeKeyframeGap = null,
+        _inspectAudio = null,
+        _maxSeconds = null,
         _videoFilter = 'fps=1,scale=360:-2',
         _audioBitrate = '32k';
 
@@ -153,10 +159,17 @@ class CaptionVisualProxyExtractor {
   /// that its keyframes alone still give the AI enough pictures (see
   /// [captionPreviewLongClipMinKeyframes]); otherwise every frame. With
   /// sparse keyframes `fps=1` repeats the last picture until the next one.
+  ///
+  /// A clip whose own sound is small AAC keeps it as it is instead (see
+  /// [captionAudioCanCopy] and [captionPreviewAudioCopyMaxBytes]): encoding
+  /// the sound took most of the preview's time on slow phones (2026-12-12).
+  ///
+  /// The preview stops after [aiCaptionMaxSourceSeconds].
   CaptionVisualProxyExtractor.captionPreview({
     CaptionVisualProxyFfmpegRunner? runFfmpeg,
     CaptionVisualProxyFfmpegStarter? startFfmpeg,
     CaptionVisualProxyKeyframeProbe? probeKeyframeGap,
+    CaptionAudioInspector? inspectAudio,
     Future<Directory> Function()? createWorkingDirectory,
   })  : _startFfmpeg = _resolveStarter(startFfmpeg, runFfmpeg),
         _createWorkingDirectory = createWorkingDirectory ??
@@ -166,6 +179,11 @@ class CaptionVisualProxyExtractor {
             (runFfmpeg == null && startFfmpeg == null
                 ? _nativeKeyframeProbe
                 : null),
+        _inspectAudio = inspectAudio ??
+            (runFfmpeg == null && startFfmpeg == null
+                ? inspectCaptionAudio
+                : null),
+        _maxSeconds = aiCaptionMaxSourceSeconds,
         _videoFilter =
             'fps=1,scale=480:480:force_original_aspect_ratio=increase:force_divisible_by=2',
         _audioBitrate = '64k';
@@ -173,6 +191,8 @@ class CaptionVisualProxyExtractor {
   final CaptionVisualProxyFfmpegStarter _startFfmpeg;
   final Future<Directory> Function() _createWorkingDirectory;
   final CaptionVisualProxyKeyframeProbe? _probeKeyframeGap;
+  final CaptionAudioInspector? _inspectAudio;
+  final int? _maxSeconds;
   final String _videoFilter;
   final String _audioBitrate;
 
@@ -206,21 +226,28 @@ class CaptionVisualProxyExtractor {
         '${workingDirectory.path}${Platform.pathSeparator}'
         'postdee-ai-edit-visual-proxy.mp4',
       );
+      final watch = Stopwatch()..start();
+      // One read after the other, as a precaution: FFmpegKit's FFprobe
+      // keeps some settings in shared memory between reads.
       final keyframesOnly = await _canDecodeKeyframesOnly(source);
+      final copyAudio = await _canCopyAudio(source);
+      final probeMs = watch.elapsedMilliseconds;
       _throwIfCancelled(cancellation);
       var failure = await _encode(
-          _arguments(source, output, keyframesOnly: keyframesOnly),
+          _arguments(source, output,
+              keyframesOnly: keyframesOnly, copyAudio: copyAudio),
           output,
           cancellation);
-      if (failure != null && keyframesOnly) {
-        // An unusual clip that fails with keyframes only still gets the
-        // full decode it always had.
+      if (failure != null && (keyframesOnly || copyAudio)) {
+        // An unusual clip that fails with keyframes only or its own sound
+        // still gets the full decode and encoded sound it always had.
         if (await output.exists()) await output.delete();
         failure = await _encode(
-            _arguments(source, output, keyframesOnly: false),
+            _arguments(source, output, keyframesOnly: false, copyAudio: false),
             output,
             cancellation);
       }
+      _logPreview(failure == null, keyframesOnly, copyAudio, probeMs, watch);
       if (failure != null) throw CaptionVisualProxyException(failure);
 
       return CaptionVisualProxyArtifact(
@@ -239,18 +266,52 @@ class CaptionVisualProxyExtractor {
     }
   }
 
+  /// Test builds log how each preview was made, for the device benchmark.
+  void _logPreview(bool ok, bool keyframesOnly, bool copyAudio, int probeMs,
+      Stopwatch watch) {
+    if (kReleaseMode) return;
+    debugPrint('PostDee caption preview: ok=$ok '
+        'keyframesOnly=$keyframesOnly copyAudio=$copyAudio probeMs=$probeMs '
+        'totalMs=${watch.elapsedMilliseconds}');
+  }
+
   Future<bool> _canDecodeKeyframesOnly(File source) async {
     final probe = _probeKeyframeGap;
     if (probe == null) return false;
     try {
-      return captionPreviewDecodesKeyframesOnly(await probe(source));
+      final keyframes = await probe(source);
+      final maxSeconds = _maxSeconds;
+      // A preview that stops early only needs pictures up to there.
+      return captionPreviewDecodesKeyframesOnly(
+          keyframes == null || maxSeconds == null
+              ? keyframes
+              : CaptionPreviewKeyframes(
+                  largestGapSeconds: keyframes.largestGapSeconds,
+                  durationSeconds: keyframes.durationSeconds == null
+                      ? null
+                      : math.min(
+                          keyframes.durationSeconds!, maxSeconds.toDouble())));
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> _canCopyAudio(File source) async {
+    final inspect = _inspectAudio;
+    if (inspect == null) return false;
+    try {
+      final inspection = await inspect(source);
+      return inspection != null &&
+          inspection.hasAudio &&
+          captionAudioCanCopy(inspection.source,
+              maxBytes: captionPreviewAudioCopyMaxBytes);
     } catch (_) {
       return false;
     }
   }
 
   List<String> _arguments(File source, File output,
-          {required bool keyframesOnly}) =>
+          {required bool keyframesOnly, required bool copyAudio}) =>
       [
         '-y',
         // A decoder option, so it must come before the input it applies to.
@@ -258,6 +319,8 @@ class CaptionVisualProxyExtractor {
         if (keyframesOnly) ...['-skip_frame:v', 'nokey'],
         '-i',
         source.path,
+        // The copied track is the one the copy check read.
+        if (copyAudio) ...['-map', '0:v:0', '-map', '0:a:0'],
         '-vf',
         _videoFilter,
         '-c:v',
@@ -266,14 +329,20 @@ class CaptionVisualProxyExtractor {
         '5',
         '-pix_fmt',
         'yuv420p',
-        '-ac',
-        '1',
-        '-ar',
-        '16000',
-        '-c:a',
-        'aac',
-        '-b:a',
-        _audioBitrate,
+        if (copyAudio) ...[
+          '-c:a',
+          'copy',
+        ] else ...[
+          '-ac',
+          '1',
+          '-ar',
+          '16000',
+          '-c:a',
+          'aac',
+          '-b:a',
+          _audioBitrate,
+        ],
+        if (_maxSeconds case final seconds?) ...['-t', '$seconds'],
         '-movflags',
         '+faststart',
         output.path,
@@ -309,28 +378,36 @@ void _throwIfCancelled(CaptionVisualProxyCancellation? cancellation) {
 /// before the first keyframe and after the last one. Null when the listing
 /// has no keyframe. A `format` object has no `pts_time`, so it is skipped.
 @visibleForTesting
+@visibleForTesting
 double? largestKeyframeGapSeconds(String probeOutput) {
   final packetPattern = RegExp(r'\{[^{}]*\}');
   final timePattern = RegExp(r'"pts_time"\s*:\s*"([^"]*)"');
   final flagsPattern = RegExp(r'"flags"\s*:\s*"([^"]*)"');
+  final times = <double>[];
   final keyframes = <double>[];
-  double? first;
-  double? last;
   for (final packet in packetPattern.allMatches(probeOutput)) {
     final text = packet.group(0)!;
     final time = double.tryParse(timePattern.firstMatch(text)?.group(1) ?? '');
     if (time == null || !time.isFinite) continue;
-    first = first == null ? time : math.min(first, time);
-    last = last == null ? time : math.max(last, time);
+    times.add(time);
     if ((flagsPattern.firstMatch(text)?.group(1) ?? '').contains('K')) {
       keyframes.add(time);
     }
   }
-  if (keyframes.isEmpty || first == null || last == null) return null;
-  keyframes.sort();
-  var gap = math.max(keyframes.first - first, last - keyframes.last);
-  for (var index = 1; index < keyframes.length; index++) {
-    gap = math.max(gap, keyframes[index] - keyframes[index - 1]);
+  return _largestGap(times, keyframes);
+}
+
+/// The largest gap between [keyframes], counting the stretch from the first
+/// of [times] to the first keyframe and from the last keyframe to the last
+/// of [times]. Null with no keyframe.
+double? _largestGap(List<double> times, List<double> keyframes) {
+  if (keyframes.isEmpty || times.isEmpty) return null;
+  final first = times.reduce(math.min);
+  final last = times.reduce(math.max);
+  final sorted = [...keyframes]..sort();
+  var gap = math.max(sorted.first - first, last - sorted.last);
+  for (var index = 1; index < sorted.length; index++) {
+    gap = math.max(gap, sorted[index] - sorted[index - 1]);
   }
   return gap;
 }
@@ -338,6 +415,7 @@ double? largestKeyframeGapSeconds(String probeOutput) {
 /// The clip duration in the probe's `format` object
 /// (`-show_entries packet=pts_time,flags:format=duration -of json=c=1`).
 /// Null when it is missing, not a number or not positive.
+@visibleForTesting
 @visibleForTesting
 double? captionProbeDurationSeconds(String probeOutput) {
   final match =
@@ -347,26 +425,49 @@ double? captionProbeDurationSeconds(String probeOutput) {
   return duration;
 }
 
-/// The keyframe probe's own time limit: reading packets takes well under a
-/// second, so a slower probe falls back to the full decode.
-const _keyframeProbeTimeLimit = Duration(seconds: 5);
+/// How long the keyframe probe may take before the preview decodes every
+/// frame instead. Raised from 5 s (2026-12-12): Test Lab saw slow phones
+/// (Galaxy A06, Galaxy A10) reach 5 s and then decode in full for 10 to 17 s
+/// longer than keyframes only would have taken.
+const _keyframeProbeTimeLimit = Duration(seconds: 8);
 const _keyframeProbeMaxOutputLength = 1048576;
 
+/// FFprobe arguments for the keyframe probe: one short CSV line per packet
+/// (`time,flags`, then the clip duration). FFmpegKit passes every piece of
+/// printed output to the app one at a time, which made the earlier JSON
+/// listing take 2 to 5 s on phones (Test Lab, 2026-12-12); CSV prints far
+/// fewer pieces. (Writing the listing to a file with `-o` was faster still,
+/// but FFmpegKit's FFprobe kept that file setting for later reads, and clip
+/// split and post-file checks failed on every phone tested.)
+@visibleForTesting
+List<String> captionKeyframeProbeArguments(String sourcePath) => [
+      '-v',
+      'error',
+      '-select_streams',
+      'v:0',
+      '-show_entries',
+      'packet=pts_time,flags:format=duration',
+      '-read_intervals',
+      '%+$captionPreviewKeyframeProbeSeconds',
+      '-of',
+      'csv=p=0',
+      '-i',
+      sourcePath,
+    ];
+
+/// The keyframe probe the Smart preview runs by default (for the device
+/// benchmark, which times it on its own).
+Future<CaptionPreviewKeyframes?> probeCaptionPreviewKeyframes(File source) =>
+    _nativeKeyframeProbe(source);
+
 Future<CaptionPreviewKeyframes?> _nativeKeyframeProbe(File source) async {
-  final session = await FFprobeSession.create([
-    '-v',
-    'error',
-    '-select_streams',
-    'v:0',
-    '-show_entries',
-    'packet=pts_time,flags:format=duration',
-    '-read_intervals',
-    '%+$captionPreviewKeyframeProbeSeconds',
-    '-of',
-    'json=c=1',
-    '-i',
-    source.path,
-  ]);
+  // The listing is read from the session, so printing it to the device log
+  // as well is only extra work.
+  final session = await FFprobeSession.create(
+      captionKeyframeProbeArguments(source.path),
+      null,
+      null,
+      LogRedirectionStrategy.neverPrintLogs);
   final id = session.getSessionId();
   Future<CaptionPreviewKeyframes?> read() async {
     await FFmpegKitConfig.ffprobeExecute(session);
@@ -375,17 +476,41 @@ Future<CaptionPreviewKeyframes?> _nativeKeyframeProbe(File source) async {
     if (output == null || output.length > _keyframeProbeMaxOutputLength) {
       return null;
     }
-    final gap = largestKeyframeGapSeconds(output);
-    if (gap == null) return null;
-    return CaptionPreviewKeyframes(
-        largestGapSeconds: gap,
-        durationSeconds: captionProbeDurationSeconds(output));
+    return parseCaptionKeyframeListing(output);
   }
 
   return read().timeout(_keyframeProbeTimeLimit, onTimeout: () {
     if (id != null) unawaited(FFmpegKit.cancel(id).catchError((Object _) {}));
     return null;
   });
+}
+
+/// Reads the CSV keyframe listing of [captionKeyframeProbeArguments]: lines
+/// of `time,flags` (a `K` in the flags marks a keyframe) and one line with
+/// the clip duration. Null when it holds no keyframe.
+@visibleForTesting
+CaptionPreviewKeyframes? parseCaptionKeyframeListing(String listing) {
+  final times = <double>[];
+  final keyframes = <double>[];
+  double? duration;
+  for (final raw in listing.split('\n')) {
+    final line = raw.trim();
+    if (line.isEmpty) continue;
+    final fields = line.split(',');
+    if (fields.length == 1) {
+      final value = double.tryParse(fields.single);
+      if (value != null && value.isFinite && value > 0) duration = value;
+      continue;
+    }
+    final time = double.tryParse(fields[0]);
+    if (time == null || !time.isFinite) continue;
+    times.add(time);
+    if (fields[1].contains('K')) keyframes.add(time);
+  }
+  final gap = _largestGap(times, keyframes);
+  if (gap == null) return null;
+  return CaptionPreviewKeyframes(
+      largestGapSeconds: gap, durationSeconds: duration);
 }
 
 Future<CaptionVisualProxyFfmpegJob> _startNativeFfmpeg(

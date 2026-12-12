@@ -559,9 +559,13 @@ void main() {
   });
 
   testWidgets(
-      'restored blocked permissions return to channels and show the known prefix',
-      (tester) async {
-    final fixture = ReviewEnglishFixture()..reviewBlocked = true;
+      'a restored draft whose account must be connected again returns to '
+      'channels and names it', (tester) async {
+    // The account is treated like a channel that is not connected (owner
+    // request 2026-12-13): the review check stops on the draft's notice.
+    final fixture = ReviewEnglishFixture()
+      ..reviewBlocked = true
+      ..reviewBlockedStepKey = 'uploader-draft-unavailable-notice';
     addTearDown(fixture.dispose);
     await fixture.seed(platforms: {'TIKTOK'});
     fixture.readiness = const [
@@ -569,11 +573,15 @@ void main() {
           platform: 'TIKTOK', state: SocialPublishingState.reconnectRequired)
     ];
     await fixture.mount(tester);
-    await revealVideoEnglishControl(
-        tester, find.text('TikTok: Reconnect this account before posting'));
-    expect(find.text('TikTok: Reconnect this account before posting'),
+    expect(
+        find.text('This draft includes channels that are not connected: '
+            'TikTok. Connect them or remove them from this post.'),
         findsOneWidget);
-    expect(channelEnglishIsSelected(tester, 'TIKTOK'), isTrue);
+    await revealVideoEnglishControl(
+        tester, find.text('Tap to connect TikTok again before posting.'));
+    expect(find.text('Tap to connect TikTok again before posting.'),
+        findsOneWidget);
+    expect(channelEnglishRow('TIKTOK'), findsNothing);
     expect(find.byType(PublishReviewSummary), findsNothing);
     expect(fixture.store.savedRequests, isEmpty);
     reviewEnglishNoSend(fixture);

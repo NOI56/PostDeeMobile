@@ -9,6 +9,7 @@
 import 'postdee_copy_background_send.dart';
 import 'postdee_copy_business_credits.dart';
 import 'postdee_copy_catalog_gaps.dart';
+import 'postdee_copy_clip_file_gone.dart';
 import 'postdee_copy_cloud_clip.dart';
 import 'postdee_copy_extra_set_lowering.dart';
 import 'postdee_copy_pt_account.dart';
@@ -19,8 +20,10 @@ import 'postdee_copy_plan_cards.dart';
 import 'postdee_copy_plan_sales.dart';
 import 'postdee_copy_youtube_channel.dart';
 import 'postdee_copy_connect_other_account.dart';
+import 'postdee_copy_profile_photo.dart';
 
 const portugueseUiTranslations = <String, String>{
+  ...profilePhotoPortugueseUiTranslations,
   ...catalogGapPortugueseTranslations,
   ...portugueseCreatePostUiTranslations,
   ...portugueseAccountUiTranslations,
@@ -31,6 +34,7 @@ const portugueseUiTranslations = <String, String>{
   ...extraSetLoweringPortugueseUiTranslations,
   ...paymentPendingPortugueseUiTranslations,
   ...backgroundSendPortugueseUiTranslations,
+  ...clipFileGonePortugueseUiTranslations,
   ...youTubeChannelPortugueseUiTranslations,
   ...connectOtherAccountPortugueseUiTranslations,
   ...cloudClipPortugueseUiTranslations,

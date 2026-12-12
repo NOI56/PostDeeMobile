@@ -421,8 +421,10 @@ extension _UploaderAutosaveFlow on _UploaderScreenState {
   String? _captionInputContext() {
     try {
       final path = _localFilePathController.text;
-      final stat = File(path).statSync();
-      if (stat.type != FileSystemEntityType.file || stat.size < 1) return null;
+      // A clip that vanished keeps its last-read details (see
+      // _captionClipStat), so a paid answer still fits.
+      final stat = _captionClipStat(path);
+      if (stat == null) return null;
       return jsonEncode([
         [_activeDraftId, stat.modified.microsecondsSinceEpoch],
         _draftLoadGeneration, path, stat.size,

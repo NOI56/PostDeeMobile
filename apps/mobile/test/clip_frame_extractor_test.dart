@@ -51,6 +51,8 @@ void main() {
     Future<(List<File>, int, Directory)> extract({
       Set<int> failing = const {},
       Duration delay = const Duration(milliseconds: 20),
+      ({int width, int height})? size,
+      List<List<String>>? runs,
     }) async {
       final source = await Directory.systemTemp.createTemp('frame-lanes-src-');
       addTearDown(() => source.delete(recursive: true));
@@ -59,8 +61,13 @@ void main() {
       var mostRunning = 0;
       final extractor = FfmpegClipFrameExtractor(
         nativeFfmpegAvailable: true,
-        probeDuration: (_) async => 20,
+        probeDuration: size == null ? (_) async => 20 : null,
+        probeSource: size == null
+            ? null
+            : (_) async =>
+                (duration: 20.0, width: size.width, height: size.height),
         runFfmpeg: (arguments) async {
+          runs?.add(arguments);
           running += 1;
           if (running > mostRunning) mostRunning = running;
           await Future<void>.delayed(delay);
@@ -88,6 +95,55 @@ void main() {
           [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     });
 
+    test('a 4K clip takes its frames one at a time on two threads', () async {
+      final runs = <List<String>>[];
+      final (frames, mostRunning, _) = await extract(
+          size: (width: 2160, height: 3840), runs: runs);
+      expect(frames, hasLength(10));
+      expect(mostRunning, 1);
+      expect([for (final frame in frames) frame.readAsBytesSync().single],
+          [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+      for (final arguments in runs) {
+        // A decoder option: it only works in front of the input.
+        expect(arguments, containsAllInOrder(['-threads', '2', '-i']));
+      }
+    });
+
+    test('a clip over 5 minutes takes its frames from the first 5', () async {
+      final runs = <List<String>>[];
+      final source = await Directory.systemTemp.createTemp('frame-cap-src-');
+      addTearDown(() => source.delete(recursive: true));
+      final clip = File('${source.path}/clip.mp4')..writeAsBytesSync([1]);
+      final frames = await FfmpegClipFrameExtractor(
+        nativeFfmpegAvailable: true,
+        probeDuration: (_) async => 600,
+        runFfmpeg: (arguments) async {
+          runs.add(arguments);
+          File(arguments.last).writeAsBytesSync([1]);
+          return true;
+        },
+      )(clip);
+      addTearDown(() => frames.first.parent.delete(recursive: true));
+      expect(frames, hasLength(10));
+      final seconds = [
+        for (final arguments in runs)
+          double.parse(arguments[arguments.indexOf('-ss') + 1]),
+      ];
+      expect(seconds.reduce((a, b) => a > b ? a : b), lessThan(300));
+      expect(seconds.reduce((a, b) => a > b ? a : b), greaterThan(250));
+    });
+
+    test('a 1080p clip keeps the usual lanes and threads', () async {
+      final runs = <List<String>>[];
+      final (frames, mostRunning, _) = await extract(
+          size: (width: 1080, height: 1920), runs: runs);
+      expect(frames, hasLength(10));
+      expect(mostRunning, captionFrameExtractionLanes);
+      for (final arguments in runs) {
+        expect(arguments, isNot(contains('-threads')));
+      }
+    });
+
     test('a frame that fails is skipped without losing the others', () async {
       final (frames, _, _) = await extract(failing: {2, 7});
       expect([for (final frame in frames) frame.readAsBytesSync().single],
@@ -106,6 +162,23 @@ void main() {
           .where((entry) => entry.path.contains('postdee-frames-'))
           .length;
       expect(after, before);
+    });
+  });
+
+  group('captionFramesNeedLargeClipCare', () {
+    test('only clips bigger than 1080p, either way round', () {
+      expect(captionFramesNeedLargeClipCare(2160, 3840), isTrue);
+      expect(captionFramesNeedLargeClipCare(3840, 2160), isTrue);
+      expect(captionFramesNeedLargeClipCare(1440, 2560), isTrue);
+      expect(captionFramesNeedLargeClipCare(1080, 1920), isFalse);
+      expect(captionFramesNeedLargeClipCare(1920, 1080), isFalse);
+      expect(captionFramesNeedLargeClipCare(720, 1280), isFalse);
+    });
+
+    test('an unknown size keeps the usual lanes', () {
+      expect(captionFramesNeedLargeClipCare(null, 3840), isFalse);
+      expect(captionFramesNeedLargeClipCare(2160, null), isFalse);
+      expect(captionFramesNeedLargeClipCare(0, 0), isFalse);
     });
   });
 

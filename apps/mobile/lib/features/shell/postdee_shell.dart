@@ -96,6 +96,7 @@ import 'postdee_web_sidebar.dart';
 import 'sign_in_web_bar.dart';
 import 'sign_in_web_extras.dart';
 import 'sign_in_web_panel.dart';
+import '../profile/profile_photo_store.dart';
 
 // The light "Sign in with Google" button from Google's branding guidelines
 // (developers.google.com/identity/branding-guidelines). Brand values, not
@@ -1424,6 +1425,12 @@ class _PostDeeShellState extends State<PostDeeShell> {
         }
         try {
           await const SharedPreferencesProfileDraftStore()
+              .clearForDeletedAccount(capturedOwnerUserId);
+        } catch (_) {
+          localDraftCleanupFailed = true;
+        }
+        try {
+          await ProfilePhotoStore.instance
               .clearForDeletedAccount(capturedOwnerUserId);
         } catch (_) {
           localDraftCleanupFailed = true;

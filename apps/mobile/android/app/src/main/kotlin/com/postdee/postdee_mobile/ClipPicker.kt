@@ -35,8 +35,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * straight away with the clip's name, size and length, so the composer shows
  * the clip immediately, and the copy runs in the background with progress
  * reports, 1 MB at a time. A clip kept only online downloads during that copy.
- * Copies and stills from earlier runs of the app are deleted when it starts
- * (see [PickedClipCache]).
+ * Copies and stills live in the app's files folder, which Android does not
+ * empty to free storage, and those from earlier runs of the app are deleted
+ * when it starts (see [PickedClipCache]).
  */
 class ClipPicker(
     private val activity: Activity,
@@ -58,14 +59,21 @@ class ClipPicker(
     private val executor = Executors.newSingleThreadExecutor()
     private val cancelledCopies = ConcurrentHashMap<String, AtomicBoolean>()
     private var pendingPick: MethodChannel.Result? = null
-    private val clipCopies = PickedClipCache(File(activity.cacheDir, "picked_clips"))
-    private val clipStills = PickedClipCache(File(activity.cacheDir, "picked_clip_thumbnails"))
+    // In the files folder, not the cache, which Android empties when the
+    // phone runs low on storage (see PickedClipCache).
+    private val clipCopies =
+        PickedClipCache.inAppFiles(activity.filesDir, PickedClipCache.CLIPS_FOLDER)
+    private val clipStills =
+        PickedClipCache.inAppFiles(activity.filesDir, PickedClipCache.STILLS_FOLDER)
 
     init {
         // Off the copy queue, so a clip picked right after start never waits
         // for gigabytes of old copies to be deleted.
+        val cacheDir = activity.cacheDir
         Thread({
-            val removed = clipCopies.removeEarlierRuns() + clipStills.removeEarlierRuns()
+            val removed = clipCopies.removeEarlierRuns() + clipStills.removeEarlierRuns() +
+                PickedClipCache.removeFromCache(cacheDir, PickedClipCache.CLIPS_FOLDER) +
+                PickedClipCache.removeFromCache(cacheDir, PickedClipCache.STILLS_FOLDER)
             if (removed > 0) Log.i(TAG, "Removed $removed picked clip files from earlier runs")
         }, "PostDeePickedClipCleanup").apply { priority = Thread.MIN_PRIORITY }.start()
     }

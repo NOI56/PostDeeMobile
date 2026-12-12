@@ -18,6 +18,10 @@ const benchPortraitClipName = 'postdee-bench-portrait-60s.mp4';
 /// landscape clip, which YouTube and Facebook get on a 9:16 canvas.
 const benchLandscapeClipName = 'postdee-bench-landscape-30s.mp4';
 
+/// 20 s, 2160x3840, 30 fps, H.264 at about 35 Mbps with a keyframe every
+/// second: a 4K phone recording. Optional; pushed only by runs that time 4K.
+const benchFourKClipName = 'postdee-bench-4k-20s.mp4';
+
 /// Every result line in the phone log starts with this, so
 /// `tool/device_benchmark.ps1` can find it in Test Lab's logcat.
 const benchLogTag = 'POSTDEE_BENCH';

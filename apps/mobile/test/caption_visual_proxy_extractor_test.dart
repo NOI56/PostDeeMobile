@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/features/uploader/caption_media/caption_audio_copy.dart';
 import 'package:postdee_mobile/features/uploader/caption_media/caption_visual_proxy_extractor.dart';
 
 void main() {
@@ -68,7 +69,10 @@ void main() {
     expect(receivedArguments, containsAllInOrder(['-ac', '1', '-ar', '16000']));
     expect(receivedArguments, containsAllInOrder(['-b:a', '64k']));
     expect(receivedArguments, isNot(contains('-an')));
-    expect(receivedArguments, isNot(contains('-t')));
+    // The AI looks at the first 5 minutes at most.
+    expect(receivedArguments, containsAllInOrder(['-t', '300']));
+    expect(receivedArguments.indexOf('-t'),
+        greaterThan(receivedArguments.indexOf('-i')));
   });
 
   test('rejects an empty visual proxy', () async {
@@ -142,7 +146,7 @@ void main() {
               'force_divisible_by=2'));
       expect(arguments, containsAllInOrder(['-ac', '1', '-ar', '16000']));
       expect(arguments, containsAllInOrder(['-b:a', '64k']));
-      expect(arguments, isNot(contains('-t')));
+      expect(arguments, containsAllInOrder(['-i', '-t', '300']));
     });
 
     test('a keyframe gap at the limit still decodes keyframes only', () async {
@@ -207,6 +211,134 @@ void main() {
       final artifact = await extractor.extract(sourceClip());
       addTearDown(artifact.cleanup);
       expect(runs.single, isNot(contains('-skip_frame:v')));
+    });
+  });
+
+  group('Smart caption preview sound', () {
+    const smallAac = CaptionAudioInspection(
+      hasAudio: true,
+      source: CaptionAudioSource(
+          codec: 'aac',
+          channels: 2,
+          bitsPerSecond: 128000,
+          durationSeconds: 60),
+    );
+
+    Future<List<List<String>>> runWith(CaptionAudioInspector inspect,
+        {bool Function(List<String> arguments)? succeeds}) async {
+      final runs = <List<String>>[];
+      final extractor = CaptionVisualProxyExtractor.captionPreview(
+        probeKeyframeGap: (_) async =>
+            const CaptionPreviewKeyframes(largestGapSeconds: 1.0),
+        inspectAudio: inspect,
+        runFfmpeg: (arguments) async {
+          runs.add(arguments);
+          final ok = succeeds?.call(arguments) ?? true;
+          if (ok) File(arguments.last).writeAsBytesSync([4, 5, 6]);
+          return ok;
+        },
+      );
+      final artifact = await extractor.extract(sourceClip());
+      addTearDown(artifact.cleanup);
+      return runs;
+    }
+
+    test('small AAC sound is copied as it is, from the track that was read',
+        () async {
+      final arguments = (await runWith((_) async => smallAac)).single;
+      expect(arguments, containsAllInOrder(['-c:a', 'copy']));
+      expect(arguments,
+          containsAllInOrder(['-i', '-map', '0:v:0', '-map', '0:a:0']));
+      expect(arguments, isNot(contains('-ar')));
+      expect(arguments, isNot(contains('-b:a')));
+      // Pictures are made as before.
+      expect(arguments, contains('-skip_frame:v'));
+      expect(
+          arguments,
+          contains('fps=1,scale=480:480:force_original_aspect_ratio=increase:'
+              'force_divisible_by=2'));
+    });
+
+    test('other sound, no sound or an unreadable clip is encoded as before',
+        () async {
+      for (final inspect in <CaptionAudioInspector>[
+        (_) async => const CaptionAudioInspection(
+            hasAudio: true,
+            source: CaptionAudioSource(
+                codec: 'opus', bitsPerSecond: 96000, durationSeconds: 60)),
+        // Over the preview's copy budget: the first 5 minutes at 256 kbps
+        // are 9.6 MB, over 8 MiB.
+        (_) async => const CaptionAudioInspection(
+            hasAudio: true,
+            source: CaptionAudioSource(
+                codec: 'aac', bitsPerSecond: 256000, durationSeconds: 300)),
+        (_) async => const CaptionAudioInspection(hasAudio: false),
+        (_) async => null,
+        (_) async => throw StateError('probe'),
+      ]) {
+        final arguments = (await runWith(inspect)).single;
+        expect(arguments, isNot(contains('copy')));
+        expect(arguments, isNot(contains('-map')));
+        expect(arguments, containsAllInOrder(['-ac', '1', '-ar', '16000']));
+        expect(arguments, containsAllInOrder(['-c:a', 'aac', '-b:a', '64k']));
+      }
+    });
+
+    test('a failed copy retries once with encoded sound and a full decode',
+        () async {
+      final runs = await runWith((_) async => smallAac,
+          succeeds: (arguments) => !arguments.contains('copy'));
+      expect(runs, hasLength(2));
+      expect(runs.first, contains('copy'));
+      expect(runs.last, isNot(contains('copy')));
+      expect(runs.last, isNot(contains('-skip_frame:v')));
+      expect(runs.last, containsAllInOrder(['-c:a', 'aac']));
+    });
+  });
+
+  group('keyframe probe', () {
+    test('prints a short CSV listing and never writes a file', () {
+      final arguments = captionKeyframeProbeArguments('/clip.mp4');
+      expect(arguments, containsAllInOrder(['-of', 'csv=p=0']));
+      expect(arguments, contains('packet=pts_time,flags:format=duration'));
+      expect(arguments, containsAllInOrder(['-read_intervals', '%+20']));
+      // FFmpegKit's FFprobe keeps an output file for later reads.
+      expect(arguments, isNot(contains('-o')));
+      expect(arguments.last, '/clip.mp4');
+    });
+
+    test('reads the largest keyframe gap and the duration', () {
+      final keyframes = parseCaptionKeyframeListing([
+        '0.000000,K__',
+        '0.033333,___',
+        '1.000000,K__',
+        '1.033333,___',
+        '2.500000,K__',
+        '2.966667,___',
+        '60.000000',
+      ].join('\n'));
+      expect(keyframes!.largestGapSeconds, closeTo(1.5, 1e-9));
+      expect(keyframes.durationSeconds, 60);
+    });
+
+    test('counts the stretch after the last keyframe, skips unknown times',
+        () {
+      final keyframes = parseCaptionKeyframeListing([
+        'N/A,K__',
+        '0.000000,K__',
+        '0.500000,__',
+        '3.000000,___',
+        '',
+      ].join('\r\n'));
+      expect(keyframes!.largestGapSeconds, 3);
+      expect(keyframes.durationSeconds, isNull);
+    });
+
+    test('is null without a keyframe or with unreadable output', () {
+      expect(parseCaptionKeyframeListing('0.000000,___\n1.000000,___'),
+          isNull);
+      expect(parseCaptionKeyframeListing(''), isNull);
+      expect(parseCaptionKeyframeListing('nonsense'), isNull);
     });
   });
 

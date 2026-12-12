@@ -5,6 +5,7 @@ import '../../core/localization/postdee_text.dart';
 import '../../core/network/api_error_message.dart';
 import '../shared/postdee_line_breaks.dart';
 import 'caption_credit_shortage.dart';
+import 'clip_file_gone_message.dart';
 
 bool captionUsesThai(BuildContext context) =>
     (Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
@@ -370,6 +371,8 @@ const _englishMessages = <String, String>{
   'เลือกคลิปจากเครื่องก่อนให้ AI เขียนแคปชั่น':
       'Choose a video from your phone before asking AI to write a caption.',
   'ไม่พบไฟล์วิดีโอในเครื่อง': 'The video file was not found on this device.',
+  uploaderClipFileGoneMessage:
+      'The clip file is no longer on this device. Choose the same clip again; your text is kept.',
   'ไฟล์คลิปนี้ใช้ไม่ได้ ลองเลือกคลิปอื่น':
       "This video file can't be used. Choose another video.",
   'คลิปยาวเกินไปสำหรับ AI แคปชั่น ลองตัดให้สั้นลงแล้วลองใหม่':

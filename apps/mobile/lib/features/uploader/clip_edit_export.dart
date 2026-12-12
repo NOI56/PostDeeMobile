@@ -7,6 +7,7 @@ import 'clip_edit_project.dart';
 import 'clip_segmenter.dart';
 import 'device_storage_full.dart';
 import 'fast_clip_segmenter.dart';
+import 'kept_work_directory.dart';
 import 'media3_render_check.dart';
 import 'publish_picture_shape.dart';
 import 'publish_video_plan.dart';
@@ -15,9 +16,31 @@ import 'tiktok_video_preparer.dart';
 /// Every export's working folder starts with this.
 const clipEditExportDirectoryPrefix = 'postdee-clip-edit-';
 
-/// An export folder untouched for this long is a leftover. It is removed
-/// before the next export unless it holds a clip being edited again.
+/// The app support folder's folder that holds every export's working
+/// folder. Create post keeps an export as its clip until a save copies it
+/// into the draft, so it must not be in the OS cache folder, which Android
+/// empties whenever storage runs low (see `kept_work_directory.dart`).
+const clipEditExportFolder = 'clip-edit-work';
+
+/// An export folder an earlier app run left, untouched for this long, is a
+/// leftover. It is removed before the next export unless it holds a clip
+/// being edited again. A folder this run made is never removed this way.
 const clipEditExportStaleAfter = Duration(hours: 24);
+
+/// Removes export folders an earlier app run left, once per run, when
+/// Create post opens. A folder an earlier run made is held by nothing now
+/// (Create post's state ended with that run, and drafts keep their own
+/// copy), so only the age rule applies.
+Future<void> removeStaleClipEditExportsOncePerRun(
+        {Future<Directory> Function()? supportDirectory,
+        DateTime Function()? now}) =>
+    removeStaleKeptWorkOncePerRun(
+      folder: clipEditExportFolder,
+      prefix: clipEditExportDirectoryPrefix,
+      staleAfter: clipEditExportStaleAfter,
+      supportDirectory: supportDirectory,
+      now: now,
+    );
 
 /// The finished edit's long side is at most this many pixels; its short side
 /// at most [publish1080ClassShortSide].
@@ -430,7 +453,8 @@ class FfmpegClipEditExporter {
     bool? isAndroid,
     bool? isIOS,
     Future<Directory> Function(String prefix)? createTemporaryDirectory,
-    Directory? temporaryRoot,
+    Directory? exportRoot,
+    Future<Directory> Function()? supportDirectory,
     DateTime Function()? now,
     this.uploadMaxBytes = publishUploadMaxBytes,
     this.renderTimeout,
@@ -441,7 +465,8 @@ class FfmpegClipEditExporter {
     this.stallTimeout = publishRenderStallTimeout,
   })  : isAndroid = isAndroid ?? Platform.isAndroid,
         isIOS = isIOS ?? Platform.isIOS,
-        temporaryRoot = temporaryRoot ?? Directory.systemTemp,
+        _exportRootOverride = exportRoot,
+        _supportDirectory = supportDirectory,
         _run = run ?? runTikTokVideo,
         _probe = probe ?? probeTikTokVideo,
         _probeOutput = probeOutput ??
@@ -455,8 +480,10 @@ class FfmpegClipEditExporter {
   final bool isAndroid;
   final bool isIOS;
 
-  /// Where working folders are made (by default) and old ones removed.
-  final Directory temporaryRoot;
+  /// Where working folders are made (by default) and old ones removed:
+  /// [clipEditExportFolder] in the app support folder unless given.
+  final Directory? _exportRootOverride;
+  final Future<Directory> Function()? _supportDirectory;
   final int uploadMaxBytes;
 
   /// A fixed time for every render. Null (the default) scales each render
@@ -596,7 +623,10 @@ class FfmpegClipEditExporter {
       ClipEditExportRequest request, _ExportProgress progress) async {
     final project = request.project;
     final directory = await (_createTemporaryDirectory ??
-        temporaryRoot.createTemp)(clipEditExportDirectoryPrefix);
+        _createExportDirectory)(clipEditExportDirectoryPrefix);
+    // Create post may keep this export as its clip for as long as it stays
+    // open; no later export of this run removes it as a leftover.
+    keepWorkForThisRun(directory);
     try {
       final probes = <String, TikTokVideoMetadata>{};
       for (final piece in project.pieces) {
@@ -901,15 +931,27 @@ class FfmpegClipEditExporter {
         (frames == null || frames > 0);
   }
 
-  /// Removes export folders in [temporaryRoot] untouched for
+  /// The folder that holds every export's working folder.
+  Future<Directory> _exportRoot() async =>
+      _exportRootOverride ??
+      await keptWorkRoot(clipEditExportFolder,
+          supportDirectory: _supportDirectory);
+
+  Future<Directory> _createExportDirectory(String prefix) async {
+    final root = await _exportRoot();
+    await root.create(recursive: true);
+    return root.createTemp(prefix);
+  }
+
+  /// Removes export folders an earlier app run left untouched for
   /// [clipEditExportStaleAfter], judged by their newest file (or the folder
-  /// itself while empty). A folder holding one of [project]'s clips is kept:
-  /// the seller may be editing an earlier export again. Never throws.
+  /// itself while empty). A folder this run made is kept (Create post may
+  /// still hold it as its clip), and so is a folder holding one of
+  /// [project]'s clips: the seller may be editing an earlier export again.
+  /// Never throws.
   Future<void> _purgeStaleExports(ClipEditProject project) async {
     try {
-      final root = temporaryRoot;
-      if (!await root.exists()) return;
-      final now = _now();
+      final root = await _exportRoot();
       final sources = <String>{};
       for (final source in project.sources) {
         sources.add(_comparablePath(source.path));
@@ -918,32 +960,20 @@ class FfmpegClipEditExporter {
               _comparablePath(await File(source.path).resolveSymbolicLinks()));
         } catch (_) {/* A missing clip still matches by its path. */}
       }
-      await for (final entry in root.list(followLinks: false)) {
-        if (entry is! Directory) continue;
-        final name = entry.path.split(RegExp(r'[\\/]')).last;
-        if (!name.startsWith(clipEditExportDirectoryPrefix)) continue;
-        try {
-          final folders = {_comparablePath(entry.path)};
+      await removeStaleKeptWork(
+        root,
+        prefix: clipEditExportDirectoryPrefix,
+        staleAfter: clipEditExportStaleAfter,
+        now: _now(),
+        keep: (folder) async {
+          final folders = {_comparablePath(folder.path)};
           try {
-            folders.add(_comparablePath(await entry.resolveSymbolicLinks()));
+            folders.add(_comparablePath(await folder.resolveSymbolicLinks()));
           } catch (_) {/* Compared by its listed path only. */}
-          if (sources.any(
-              (path) => folders.any((folder) => path.startsWith('$folder/')))) {
-            continue;
-          }
-          DateTime? newest;
-          await for (final item in entry.list(followLinks: false)) {
-            final modified = (await item.stat()).modified;
-            if (newest == null || modified.isAfter(newest)) newest = modified;
-          }
-          newest ??= (await entry.stat()).modified;
-          if (now.difference(newest) > clipEditExportStaleAfter) {
-            await entry.delete(recursive: true);
-          }
-        } catch (_) {
-          // A folder that cannot be read or removed is left for next time.
-        }
-      }
+          return sources.any(
+              (path) => folders.any((folder) => path.startsWith('$folder/')));
+        },
+      );
     } catch (_) {
       // Removing leftovers is best effort; it never blocks an export.
     }

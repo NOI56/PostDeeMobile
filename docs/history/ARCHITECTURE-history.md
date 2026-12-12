@@ -14,6 +14,14 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Edited clips and chosen covers survive Android's cache purge (2026-12-12, local candidate)
+
+- After PR #653 moved picked clips out of the cache, its review named clip editor exports as the same gap: `FfmpegClipEditExporter` wrote every export under `Directory.systemTemp` (Android `code_cache`), and Create post kept the file as its clip until a save copied it into the draft. On a nearly full phone Android emptied that folder about once a minute, so the edit was lost.
+- Exports now go to `<app support>/clip-edit-work/postdee-clip-edit-*` (`clipEditExportFolder`; constructor `exportRoot` and `supportDirectory` replace `temporaryRoot`). `_purgeStaleExports` keeps its 24-hour age rule and its rule that a folder holding one of the project's sources is never removed, and now also never removes a folder this app run made.
+- Chosen covers (and the preview poster, same processor) go to `<app support>/cover-work/postdee-cover-*` (`createCoverWorkDirectory`, 24 hours), because the draft save inside Save and Post fails with "Cover image is unavailable." when the cover file is gone.
+- New `kept_work_directory.dart` (`keptWorkRoot`, `createKeptWorkDirectory`, `keepWorkForThisRun`, `removeStaleKeptWork`) holds the rule `createClipSplitWorkDirectory` already used; the split work now goes through it unchanged, except that one unreadable folder no longer stops the sweep of the others. Because Android no longer clears these folders, `UploaderScreen.initState` also sweeps stale export and cover leftovers once per app run (`removeStaleClipEditExportsOncePerRun`, `removeStaleCoverWorkOncePerRun`), found by the branch's `/code-review medium`.
+- Left in the OS cache on purpose: short-lived work files (caption audio and visual previews, frame stills, cover strips, calendar cover frames, server thumbnails) and the send's prepared files, which a send checks (`stillOnDisk`) and makes again when gone. Android clears `code_cache` on an app update, so old exports there need no migration.
+
 ## Faster AI caption media and the 5-minute look (2026-12-12, local candidate)
 
 - Test Lab (`postdee-bench-20261212-020033`, Galaxy A10, realme C11, Galaxy A06, Galaxy A25) timed each part of the caption preparation. FFmpeg's AAC encoder took most of it (14 s for 60 s of sound on the realme C11, 6 s on the Galaxy A10), in both the Standard sound file and the Smart preview; the keyframe probe took 2-5 s and timed out at 5 s on two phones, which then decoded every frame; Media3 made the Smart preview slower on 3 of 4 phones and up to 10x larger, so it was dropped; and four 4K still decodes at once ran the 2 GB Galaxy A10 out of memory.

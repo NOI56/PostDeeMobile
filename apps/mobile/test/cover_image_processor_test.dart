@@ -908,4 +908,99 @@ void main() {
       await result.cleanupTemporaryFiles();
     });
   });
+
+  group('the chosen cover lives in the app support folder', () {
+    // Android empties the OS cache folder (`Directory.systemTemp`, which is
+    // `code_cache`) whenever the phone runs low on storage. Create post keeps
+    // the chosen cover until a save or a send copies it into the draft; a
+    // missing cover file then fails both.
+    late Directory support;
+    final separator = Platform.pathSeparator;
+
+    setUp(() => support =
+        Directory.systemTemp.createTempSync('postdee-cover-support-'));
+    tearDown(() {
+      if (support.existsSync()) support.deleteSync(recursive: true);
+    });
+
+    String coversRoot() => '${support.path}$separator$coverWorkFolder';
+
+    test('a cover is written there and removed with its result', () async {
+      final video = File('${support.path}${separator}clip.mp4')
+        ..writeAsBytesSync(List<int>.filled(16, 1));
+      final processor = FfmpegCoverImageProcessor(
+        supportDirectory: () async => support,
+        probeHdr: (_) async => false,
+        runCommand: (arguments) async {
+          File(arguments.last).writeAsBytesSync(const [255, 216, 255]);
+          return true;
+        },
+      );
+
+      final result = await processor(CoverImageRequest(
+        videoFile: video,
+        fileName: 'clip.mp4',
+        design: const CoverDesign(coverFrameTimeMs: 500),
+      ));
+
+      final folder = result.imageFile.parent;
+      expect(folder.parent.path, coversRoot());
+      expect(folder.path.split(separator).last,
+          startsWith(coverWorkDirectoryPrefix));
+      expect(result.imageFile.existsSync(), isTrue);
+      await result.cleanupTemporaryFiles();
+      expect(folder.existsSync(), isFalse);
+      expect(video.existsSync(), isTrue);
+    });
+
+    test('opening Create post removes an earlier run\'s stale cover once',
+        () async {
+      final stale = Directory(
+          '${coversRoot()}$separator${coverWorkDirectoryPrefix}left-over')
+        ..createSync(recursive: true);
+      File('${stale.path}${separator}postdee_cover.jpg')
+        ..writeAsBytesSync([1])
+        ..setLastModifiedSync(DateTime.now().subtract(const Duration(days: 2)));
+
+      await removeStaleCoverWorkOncePerRun(
+          supportDirectory: () async => support);
+
+      expect(stale.existsSync(), isFalse);
+    });
+
+    test('a cover an earlier run left is removed once stale; recent ones, '
+        'this run\'s and other folders stay', () async {
+      final now = DateTime.now();
+      Directory folder(String name, Duration age) {
+        final directory = Directory('${coversRoot()}$separator$name')
+          ..createSync(recursive: true);
+        File('${directory.path}${separator}postdee_cover.jpg')
+          ..writeAsBytesSync([1])
+          ..setLastModifiedSync(now.subtract(age));
+        return directory;
+      }
+
+      final stale = folder(
+          '${coverWorkDirectoryPrefix}earlier-run', const Duration(hours: 25));
+      final recent =
+          folder('${coverWorkDirectoryPrefix}recent', const Duration(hours: 1));
+      final other = folder('other-folder', const Duration(days: 3));
+      final mine = await createCoverWorkDirectory(
+          supportDirectory: () async => support, now: () => now);
+      File('${mine.path}${separator}postdee_cover.jpg')
+        ..writeAsBytesSync([1])
+        ..setLastModifiedSync(now.subtract(const Duration(days: 3)));
+
+      final next = await createCoverWorkDirectory(
+          supportDirectory: () async => support, now: () => now);
+
+      expect(stale.existsSync(), isFalse);
+      expect(recent.existsSync(), isTrue);
+      expect(other.existsSync(), isTrue);
+      expect(mine.existsSync(), isTrue,
+          reason: 'Create post may still hold this run\'s cover');
+      expect(next.parent.path, coversRoot());
+      expect(next.existsSync(), isTrue);
+    });
+  });
 }

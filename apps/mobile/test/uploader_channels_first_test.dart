@@ -303,6 +303,31 @@ Future<void> _completeFacebook(WidgetTester tester) async {
   await _tapKey(tester, 'uploader-platform-settings-save');
 }
 
+Future<void> _completeYouTube(WidgetTester tester) async {
+  await _tapKey(tester, 'uploader-youtube-made-for-kids-no');
+  await _tapKey(tester, 'uploader-youtube-synthetic-no');
+  await _tapKey(tester, 'uploader-platform-settings-save');
+}
+
+/// Chooses who can view in TikTok's open settings; the test account offers
+/// only "only me".
+Future<void> _chooseOnlyMe(WidgetTester tester) async {
+  await _tapKey(tester, 'uploader-tiktok-privacy');
+  await tester.tap(find.text('เฉพาะฉัน').last);
+  await tester.pumpAndSettle();
+}
+
+/// TikTok's settings opened on the channels step for the remembered Direct
+/// Post: who can view is chosen there, the agreements wait for review.
+Future<void> _answerTikTokBeforeClip(WidgetTester tester) async {
+  expect(_settingsSheet, findsOneWidget);
+  expect(_key('uploader-tiktok-music-consent'), findsNothing);
+  expect(_key('uploader-tiktok-agreements-at-review'), findsOneWidget);
+  await _chooseOnlyMe(tester);
+  await _tapKey(tester, 'uploader-platform-settings-save');
+  expect(_settingsSheet, findsNothing);
+}
+
 /// Taps a step in the header without asserting where the seller lands.
 Future<void> _tapProgress(WidgetTester tester, int step) async {
   await tester.pump();
@@ -403,19 +428,19 @@ void main() {
       expect(wizard.apiWrites, 0);
     });
 
-    testWidgets(
-        'channels stay complete while the clip is too long or a setting is '
-        'missing', (tester) async {
+    testWidgets('channels stay complete while the clip is too long',
+        (tester) async {
       final wizard = await _wizard(tester)
         ..connected = const ['FACEBOOK_REELS']
         ..duration = 252;
       await wizard.mount(tester);
       await _select(tester, 'FACEBOOK_REELS');
       await _next(tester);
+      // Facebook's Page choice is asked on the way out of the channels.
+      await _completeFacebook(tester);
       await _pick(tester);
       _expectOnStep(_clip);
-      // The clip is too long for Facebook, which has no Page choice yet:
-      // neither is the channels step's own check.
+      // The clip is too long for Facebook: not the channels step's check.
       _expectCompleted({_channels});
     });
 
@@ -428,6 +453,7 @@ void main() {
       await wizard.mount(tester);
       await _select(tester, 'FACEBOOK_REELS');
       await _next(tester);
+      await _completeFacebook(tester);
       await _pick(tester);
       // The header moves freely; only the clip step's own Next refuses.
       await _tapProgress(tester, _caption);
@@ -496,11 +522,14 @@ void main() {
 
       wizard.defaults.loadError = null;
       await _tapProgress(tester, _caption);
+      // The remembered Direct Post applied on the way out, and who can view
+      // is asked before the seller leaves.
+      _expectOnStep(_channels);
+      await _answerTikTokBeforeClip(tester);
       _expectOnStep(_caption);
       expect(wizard.defaults.loads, 2);
-      // The remembered Direct Post applied on the way out.
       await goToUploaderStep(tester, _channels);
-      expect(find.text('ต้องตั้งค่าโพสต์ตรง'), findsOneWidget);
+      expect(find.text('โพสต์ตรง · เฉพาะฉัน'), findsOneWidget);
       expect(wizard.apiWrites, 0);
     });
 
@@ -641,18 +670,50 @@ void main() {
       _expectOnStep(_clip);
     });
 
-    testWidgets('channels: the remembered TikTok mode applies on the way out',
-        (tester) async {
+    testWidgets(
+        'channels: the remembered TikTok Direct Post asks who can view before '
+        'the clip', (tester) async {
       final wizard = await _signedInWizard(tester);
       await wizard.mount(tester);
       await _select(tester, 'TIKTOK');
       await _next(tester);
-      _expectOnStep(_clip);
+      // Owner decision 2026-12-13: not on to the clip without who can view.
+      _expectOnStep(_channels);
       expect(wizard.defaults.loads, 1);
-      // The channel row now shows the remembered Direct Post, not a draft.
+      expect(
+          tester
+              .widget<ChoiceChip>(_key('uploader-tiktok-mode-direct'))
+              .selected,
+          isTrue);
+      await _answerTikTokBeforeClip(tester);
+      _expectOnStep(_clip);
+      // The channel row shows the remembered Direct Post and the choice.
       await _back(tester);
-      expect(find.text('ต้องตั้งค่าโพสต์ตรง'), findsOneWidget);
+      expect(find.text('โพสต์ตรง · เฉพาะฉัน'), findsOneWidget);
       expect(find.text('ร่างใน TikTok'), findsNothing);
+      expect(wizard.apiWrites, 0);
+    });
+
+    testWidgets(
+        'channels: TikTok settings closed without who can view stay on the '
+        'channels', (tester) async {
+      final wizard = await _signedInWizard(tester);
+      await wizard.mount(tester);
+      await _select(tester, 'TIKTOK');
+      await _next(tester);
+      expect(_settingsSheet, findsOneWidget);
+      // Save waits for who can view.
+      await _tapKey(tester, 'uploader-platform-settings-save');
+      expect(_settingsSheet, findsOneWidget);
+      await _tapKey(tester, 'uploader-platform-settings-cancel');
+      _expectOnStep(_channels);
+      expect(_key('uploader-platform-validation-TIKTOK'), findsOneWidget);
+      expect(find.text('ต้องตั้งค่าโพสต์ตรง'), findsOneWidget);
+      _expectNextLabel('ถัดไป: เลือกคลิป');
+      // Next asks again.
+      await _next(tester);
+      await _answerTikTokBeforeClip(tester);
+      _expectOnStep(_clip);
       expect(wizard.apiWrites, 0);
     });
 
@@ -682,9 +743,10 @@ void main() {
           findsOneWidget);
     });
 
-    testWidgets('channels: no clip, caption or settings check yet',
-        (tester) async {
-      // Facebook has no Page choice yet, which review would refuse.
+    testWidgets(
+        'channels: a missing channel setting opens there, and closing it '
+        'unsaved stays', (tester) async {
+      // Facebook has no Page choice yet.
       final wizard = await _wizard(tester)..connected = const ['FACEBOOK_REELS'];
       await wizard.mount(tester);
       await _select(tester, 'FACEBOOK_REELS');
@@ -694,8 +756,86 @@ void main() {
       expect(_key('uploader-platform-trim-FACEBOOK_REELS'), findsNothing);
       expect(_key('uploader-platform-trim-hint-FACEBOOK_REELS'), findsNothing);
       await _next(tester);
-      _expectOnStep(_clip);
+      expect(_settingsSheet, findsOneWidget);
+      expect(_key('uploader-facebook-publish'), findsOneWidget);
+      _expectOnStep(_channels);
+      await _tapKey(tester, 'uploader-platform-settings-cancel');
+      expect(_settingsSheet, findsNothing);
+      _expectOnStep(_channels);
+      expect(_key('uploader-platform-validation-FACEBOOK_REELS'),
+          findsOneWidget);
+      _expectNextLabel('ถัดไป: เลือกคลิป');
+
+      // The row's own settings, completed, let Next go on to the clip.
+      await _tapKey(tester, 'uploader-platform-settings-FACEBOOK_REELS');
+      await _completeFacebook(tester);
       expect(_key('uploader-platform-validation-FACEBOOK_REELS'), findsNothing);
+      await _next(tester);
+      _expectOnStep(_clip);
+      expect(wizard.apiWrites, 0);
+    });
+
+    testWidgets(
+        'channels: YouTube asks its two answers before the clip, the title '
+        'comes from the caption', (tester) async {
+      final wizard = await _wizard(tester)..connected = const ['YOUTUBE_SHORTS'];
+      await wizard.mount(tester);
+      await _select(tester, 'YOUTUBE_SHORTS');
+      expect(find.text('ต้องตั้งค่า'), findsOneWidget);
+      await _next(tester);
+      expect(_settingsSheet, findsOneWidget);
+      _expectOnStep(_channels);
+      // No caption yet: the title will follow it.
+      expect(tester.widget<Text>(_key('uploader-youtube-title-preview')).data,
+          'ใช้ชื่อจากแคปชั่น');
+      // Save waits for the two answers, not for a title.
+      await _tapKey(tester, 'uploader-platform-settings-save');
+      expect(_settingsSheet, findsOneWidget);
+      await _completeYouTube(tester);
+      expect(_settingsSheet, findsNothing);
+      _expectOnStep(_clip);
+      await _back(tester);
+      expect(find.text('ต้องตั้งค่า'), findsNothing);
+      expect(find.text('ส่วนตัว'), findsOneWidget);
+      expect(wizard.apiWrites, 0);
+    });
+
+    testWidgets('channels: Instagram has nothing that must be answered',
+        (tester) async {
+      final wizard = await _wizard(tester)
+        ..connected = const ['INSTAGRAM_REELS'];
+      await wizard.mount(tester);
+      await _select(tester, 'INSTAGRAM_REELS');
+      await _next(tester);
+      expect(_settingsSheet, findsNothing);
+      _expectOnStep(_clip);
+      expect(wizard.apiWrites, 0);
+    });
+
+    testWidgets(
+        'channels: each chosen channel missing an answer opens in turn, and '
+        'review asks nothing more', (tester) async {
+      final wizard = await _wizard(tester)
+        ..connected = const ['FACEBOOK_REELS', 'YOUTUBE_SHORTS'];
+      await wizard.mount(tester);
+      await _select(tester, 'FACEBOOK_REELS');
+      await _select(tester, 'YOUTUBE_SHORTS');
+      await _next(tester);
+      expect(_key('uploader-facebook-publish'), findsOneWidget);
+      _expectOnStep(_channels);
+      await _completeFacebook(tester);
+      // Then the next channel still missing an answer, the same way.
+      expect(_settingsSheet, findsOneWidget);
+      expect(_key('uploader-youtube-made-for-kids-no'), findsOneWidget);
+      _expectOnStep(_channels);
+      await _completeYouTube(tester);
+      _expectOnStep(_clip);
+      await _pick(tester);
+      await _next(tester);
+      await _write(tester, 'ตั้งค่าครบตั้งแต่ช่องทาง');
+      await _next(tester);
+      expect(_settingsSheet, findsNothing);
+      _expectOnStep(_review);
       expect(wizard.apiWrites, 0);
     });
 
@@ -717,6 +857,7 @@ void main() {
       await wizard.mount(tester);
       await _select(tester, 'FACEBOOK_REELS');
       await _next(tester);
+      await _completeFacebook(tester);
       await _pick(tester);
       await _next(tester);
       _expectOnStep(_clip);
@@ -740,6 +881,7 @@ void main() {
       await wizard.mount(tester);
       await _select(tester, 'FACEBOOK_REELS');
       await _next(tester);
+      await _completeFacebook(tester);
       await _pick(tester);
       await _next(tester);
       _expectOnStep(_caption);
@@ -846,7 +988,10 @@ void main() {
         ..duration = 252;
       await wizard.mount(tester);
       await _select(tester, 'FACEBOOK_REELS');
-      await goToUploaderStep(tester, _clip);
+      // The header asks Facebook's Page choice on the way out, as Next does.
+      await _tapProgress(tester, _clip);
+      await _completeFacebook(tester);
+      _expectOnStep(_clip);
       await _pick(tester);
       await goToUploaderStep(tester, _caption);
       await _write(tester, 'คลิปยาว');
@@ -860,29 +1005,33 @@ void main() {
     });
 
     testWidgets(
-        'a channel setting still missing opens its settings, and saving goes '
-        'on to review', (tester) async {
-      final wizard = await _wizard(tester)
-        ..connected = const ['FACEBOOK_REELS', 'YOUTUBE_SHORTS'];
+        'TikTok Direct Post: who can view before the clip, its agreements at '
+        'review, and saving goes on', (tester) async {
+      final wizard = await _signedInWizard(tester);
       await wizard.mount(tester);
-      await _select(tester, 'FACEBOOK_REELS');
-      await _select(tester, 'YOUTUBE_SHORTS');
+      await _select(tester, 'TIKTOK');
       await _next(tester);
+      await _answerTikTokBeforeClip(tester);
       await _pick(tester);
       await _next(tester);
-      await _write(tester, 'ตั้งค่ายังไม่ครบ');
+      await _write(tester, 'โพสต์ตรงลง TikTok');
+      _expectNextLabel('ถัดไป: ตรวจทาน');
       await _next(tester);
-      // Facebook's settings open over the caption the seller is on.
+      // The agreements cover this clip and caption: TikTok's settings open
+      // over the caption the seller is on, with who can view kept.
       expect(_settingsSheet, findsOneWidget);
-      expect(_key('uploader-facebook-publish'), findsOneWidget);
       _expectOnStep(_caption);
-      await _completeFacebook(tester);
-      // Then the next channel still missing an answer, the same way.
+      expect(
+          tester
+              .widget<DropdownButtonFormField<TikTokPrivacyLevel>>(
+                  _key('uploader-tiktok-privacy'))
+              .initialValue,
+          TikTokPrivacyLevel.selfOnly);
+      expect(_key('uploader-tiktok-agreements-at-review'), findsNothing);
+      // Save waits for the agreement.
+      await _tapKey(tester, 'uploader-platform-settings-save');
       expect(_settingsSheet, findsOneWidget);
-      expect(_key('uploader-youtube-made-for-kids-no'), findsOneWidget);
-      _expectOnStep(_caption);
-      await _tapKey(tester, 'uploader-youtube-made-for-kids-no');
-      await _tapKey(tester, 'uploader-youtube-synthetic-no');
+      await _tapKey(tester, 'uploader-tiktok-music-consent');
       await _tapKey(tester, 'uploader-platform-settings-save');
       expect(_settingsSheet, findsNothing);
       _expectOnStep(_review);
@@ -892,55 +1041,30 @@ void main() {
     testWidgets(
         'closing those settings unsaved goes back to that channel, and Next '
         'there returns to the review check', (tester) async {
-      final wizard = await _wizard(tester)..connected = const ['FACEBOOK_REELS'];
+      final wizard = await _signedInWizard(tester);
       await wizard.mount(tester);
-      await _select(tester, 'FACEBOOK_REELS');
+      await _select(tester, 'TIKTOK');
       await _next(tester);
+      await _answerTikTokBeforeClip(tester);
       await _pick(tester);
       await _next(tester);
-      await _write(tester, 'ตั้งค่า Facebook ยังไม่ครบ');
+      await _write(tester, 'ยังไม่ได้ยืนยันเงื่อนไข TikTok');
       await _next(tester);
       expect(_settingsSheet, findsOneWidget);
       await _tapKey(tester, 'uploader-platform-settings-cancel');
       expect(_settingsSheet, findsNothing);
       _expectOnStep(_channels);
-      expect(_key('uploader-platform-validation-FACEBOOK_REELS'),
-          findsOneWidget);
+      expect(_key('uploader-platform-validation-TIKTOK'), findsOneWidget);
       expect(_key('publish-review-confirm'), findsNothing);
       _expectNextLabel('ถัดไป: ตรวจทาน');
 
-      await _tapKey(tester, 'uploader-platform-settings-FACEBOOK_REELS');
-      await _completeFacebook(tester);
-      await _next(tester);
-      _expectOnStep(_review);
-      expect(wizard.apiWrites, 0);
-    });
-
-    testWidgets(
-        'TikTok Direct Post: no detour, its settings open at review and '
-        'saving goes on', (tester) async {
-      final wizard = await _signedInWizard(tester);
-      await wizard.mount(tester);
-      await _select(tester, 'TIKTOK');
-      await _next(tester);
-      await _pick(tester);
-      await _next(tester);
-      await _write(tester, 'โพสต์ตรงลง TikTok');
-      _expectNextLabel('ถัดไป: ตรวจทาน');
-      await _next(tester);
-      expect(_settingsSheet, findsOneWidget);
-      _expectOnStep(_caption);
-      expect(
-          tester
-              .widget<ChoiceChip>(_key('uploader-tiktok-mode-direct'))
-              .selected,
-          isTrue);
-      await _tapKey(tester, 'uploader-tiktok-privacy');
-      await tester.tap(find.text('เฉพาะฉัน').last);
-      await tester.pumpAndSettle();
+      // Next here returns to the review check, so the row's settings ask
+      // for the agreements too.
+      await _tapKey(tester, 'uploader-platform-settings-TIKTOK');
+      expect(_key('uploader-tiktok-agreements-at-review'), findsNothing);
       await _tapKey(tester, 'uploader-tiktok-music-consent');
       await _tapKey(tester, 'uploader-platform-settings-save');
-      expect(_settingsSheet, findsNothing);
+      await _next(tester);
       _expectOnStep(_review);
       expect(wizard.apiWrites, 0);
     });

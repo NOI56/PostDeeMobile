@@ -1,5 +1,39 @@
 # PostDee Mobile
 
+## Create post: each channel's settings before the clip, all five channels (2026-12-13)
+
+Branch `claude/channel-settings-before-clip`. The owner saw Create post move
+from the channels step to the clip step while TikTok still had no "who can
+view" (the remembered Direct Post applied on the way out, and its question
+waited for review) and asked: "อยากให้ต้องเลือก...ให้มันเรียบร้อยก่อนถึง
+จะไปคลิปต่อได้ทุกแอปเลยทั้ง5แอป".
+
+- **Channels Next asks each channel.** After the channels check and the
+  remembered settings, the first chosen channel still missing one of its own
+  answers opens in its settings sheet on the channels step; saving checks
+  the next one. Closing a sheet unsaved stays on the channels step with that
+  channel's notice. The header leaves the channels the same way.
+- **What is asked there** (`PlatformPublishSettings.channelStepMessage`):
+  TikTok Direct Post's who can view (and no "only me" with another brand's
+  promotion), YouTube's made-for-kids and AI answers (a typed title must be
+  valid; the automatic one follows the caption), Facebook's publish or Page
+  draft. Instagram and Threads have nothing that must be answered.
+- **Still asked at review:** TikTok's music and Branded Content agreements
+  and fresh account details cover the clip and caption, so the TikTok sheet
+  opened from the channels step hides those boxes and says they come at
+  review, where TikTok's sheet opens again with who can view kept. YouTube's
+  title from the caption is checked there too.
+- **First clip keeps the answers.** Picking the post's first clip no longer
+  resets the per-clip settings (it did, because the clip used to come
+  first); a different clip later still clears TikTok's per-clip choices.
+- The channel rows' summaries follow the channels step's answers ("โพสต์ตรง ·
+  เฉพาะฉัน", YouTube's visibility), and the header's channels check mark
+  needs them. The clip set composer and the saved clip set editor still ask
+  their parts' settings at review.
+- New copy in all seven languages: the TikTok sheet's "คุณจะยืนยันเงื่อนไข
+  ของ TikTok ตอนตรวจทาน หลังเลือกคลิปและเขียนแคปชั่นแล้ว"
+  (`postdee_copy_tiktok_agreement_at_review.dart`).
+
 ## Edited clips and chosen covers survive Android's cache purge (2026-12-12)
 
 Branch `claude/edited-clip-survives-purge`. PR #653 moved picked clips out

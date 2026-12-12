@@ -1617,9 +1617,7 @@ class _CalendarScreenState extends State<CalendarScreen>
   Future<void> _buyMoreAccounts(int generation, String? owner) async {
     if (!PostDeeLayout.canBuyPlans) {
       ScaffoldMessenger.of(context).showSnackBar(postDeeToast(
-          Text(_text(
-              'ซื้อชุดบัญชีเพิ่มได้ในแอปมือถือ ชุดที่ซื้อไว้ใช้บนเว็บนี้ได้เลย',
-              'Buy extra account sets in the mobile app. Sets you buy there work on this website too.')),
+          Text(extraAccountSetsBuyInAppText(context)),
           tone: PostDeeToastTone.info));
       return;
     }

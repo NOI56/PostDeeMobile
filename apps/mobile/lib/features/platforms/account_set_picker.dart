@@ -101,6 +101,12 @@ String accountSetHoldsText(BuildContext context) => postDeeText(
     'แต่ละบัญชีมีช่องทางและปฏิทินโพสต์ของตัวเอง',
     'Each account has its own channels and post calendar');
 
+/// The website cannot sell extra accounts: where to buy them instead.
+String extraAccountSetsBuyInAppText(BuildContext context) => postDeeText(
+    context,
+    'ซื้อชุดบัญชีเพิ่มได้ในแอปมือถือ ชุดที่ซื้อไว้ใช้บนเว็บนี้ได้เลย',
+    'Buy extra account sets in the mobile app. Sets you buy there work on this website too.');
+
 /// "ทุกบัญชี": every account set together (post stats).
 String allAccountSetsText(BuildContext context) =>
     postDeeText(context, 'ทุกบัญชี', 'All accounts');

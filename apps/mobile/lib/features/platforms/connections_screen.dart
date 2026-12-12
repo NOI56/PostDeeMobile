@@ -754,10 +754,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     // count on the website, so say where to buy instead of a sheet that
     // would fail at the store step.
     if (!PostDeeLayout.canBuyPlans) {
-      _showMessage(_connectionsText(
-          context,
-          'ซื้อชุดบัญชีเพิ่มได้ในแอปมือถือ ชุดที่ซื้อไว้ใช้บนเว็บนี้ได้เลย',
-          'Buy extra account sets in the mobile app. Sets you buy there work on this website too.'),
+      _showMessage(extraAccountSetsBuyInAppText(context),
           tone: PostDeeToastTone.info);
       return;
     }

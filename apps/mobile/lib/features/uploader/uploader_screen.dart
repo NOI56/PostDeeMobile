@@ -172,6 +172,7 @@ part 'uploader_clip_part_numbers.dart';
 part 'uploader_clip_part_openings.dart';
 part 'uploader_caption_windows.dart';
 part 'uploader_cover_editor.dart';
+part 'uploader_channel_reconnect.dart';
 
 typedef UploaderSubscriptionLoader = Future<SubscriptionStatusResult>
     Function();
@@ -480,22 +481,6 @@ typedef UploaderConnectionsLoader = Future<List<SocialConnectionResult>>
 typedef UploaderSocialReadinessLoader
     = Future<List<SocialPublishingConnectionReadiness>> Function();
 
-String _channelReadinessLabel(SocialPublishingConnectionReadiness? readiness,
-        {bool legacy = false}) =>
-    switch (readiness?.state) {
-      SocialPublishingState.ready => 'พร้อมโพสต์ · ตรวจแล้ว',
-      SocialPublishingState.connected =>
-        'เชื่อมต่อแล้ว แต่ยังตรวจไม่ได้ว่าโพสต์ได้',
-      SocialPublishingState.reconnectRequired => 'ต้องเชื่อมบัญชีนี้อีกครั้งก่อนโพสต์',
-      SocialPublishingState.permissionMissing =>
-        'บัญชีนี้ยังไม่อนุญาตให้ PostDee โพสต์ กรุณาเชื่อมบัญชีนี้อีกครั้ง',
-      SocialPublishingState.notConnected =>
-        'ช่องทางนี้ไม่ได้เชื่อมต่อ กรุณาเชื่อมอีกครั้ง',
-      SocialPublishingState.unavailable => 'ยังตรวจไม่ได้ว่าโพสต์ได้ไหม กรุณาลองใหม่',
-      null => legacy
-          ? 'เชื่อมต่อแล้ว แต่ยังตรวจไม่ได้ว่าโพสต์ได้'
-          : 'ยังตรวจไม่ได้ว่าโพสต์ได้ไหม กด “ตรวจอีกครั้ง”',
-    };
 typedef UploaderTikTokOptionsLoader = Future<TikTokPublishingOptionsResult>
     Function();
 
@@ -8888,6 +8873,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 validationAnchors: _platformValidationAnchors,
                                 presetBar: _channelPresetBar(context),
                                 planLockedPlatforms: _planLockedPlatformList,
+                                reconnectPlatforms: _channelsToConnectAgain,
                                 onOpenPlans: _formBusy ? null
                                     : _openPaywallForPlanLockedChannel,
                                 onPlatformChanged: _setPlatformSelected,
@@ -10009,6 +9995,7 @@ class _PlatformSelectorSection extends StatelessWidget {
     this.accountSetEmptyMessage,
     this.presetBar,
     this.planLockedPlatforms = const [],
+    this.reconnectPlatforms = const {},
     this.onOpenPlans,
   });
 
@@ -10018,6 +10005,10 @@ class _PlatformSelectorSection extends StatelessWidget {
   /// the plans ([onOpenPlans]); empty unless the server marks them.
   final List<SocialPlatform> planLockedPlatforms;
   final VoidCallback? onOpenPlans;
+
+  /// Saved accounts that must be connected again, named by the status card
+  /// instead of listed (see uploader_channel_reconnect.dart).
+  final Set<SocialPlatform> reconnectPlatforms;
 
   /// The "post to which account" control, shown above the channels while the
   /// member has more than one usable account set.
@@ -10092,6 +10083,9 @@ class _PlatformSelectorSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final hasConnectedPlatforms = connectedPlatforms.isNotEmpty;
     final hasConnectionError = connectionsErrorMessage != null;
+    final statusTitle =
+        _channelStatusTitle(connectedPlatforms, reconnectPlatforms);
+    final connectAgainLine = _connectAgainLine(context, reconnectPlatforms);
     final visiblePlatforms = isLoadingConnections || hasConnectionError
         ? <SocialPlatform>[]
         : SocialPlatform.values
@@ -10138,15 +10132,14 @@ class _PlatformSelectorSection extends StatelessWidget {
           const SizedBox(height: AppTheme.spaceMd),
         ],
         Semantics(
+          key: const ValueKey('uploader-channel-status'),
           button: true,
           liveRegion: connectionsBlocked,
           label: localizeChannelMessage(context, isLoadingConnections
               ? 'กำลังตรวจสอบช่องทาง'
               : hasConnectionError
                   ? 'ตรวจสอบช่องทางไม่ได้ ลองใหม่'
-                  : connectedPlatforms.isEmpty
-                      ? 'ยังไม่ได้เชื่อมต่อช่องทาง'
-                      : 'เชื่อมต่อแล้ว ${connectedPlatforms.length} ช่องทาง'),
+                  : statusTitle),
           child: PostDeePressFeedback(child: GestureDetector(
             onTap: connectionsErrorMessage != null
                 ? onRetryConnections
@@ -10169,10 +10162,7 @@ class _PlatformSelectorSection extends StatelessWidget {
                         ChannelText(
                           isLoadingConnections
                               ? 'กำลังตรวจสอบช่องทาง...'
-                              : connectionsErrorMessage ??
-                                  (connectedPlatforms.isEmpty
-                                      ? 'ยังไม่ได้เชื่อมต่อช่องทาง'
-                                      : 'เชื่อมต่อแล้ว ${connectedPlatforms.length} ช่องทาง'),
+                              : connectionsErrorMessage ?? statusTitle,
                           style: TextStyle(
                             fontSize: AppTheme.fontCaption,
                             fontWeight: FontWeight.w700,
@@ -10188,7 +10178,8 @@ class _PlatformSelectorSection extends StatelessWidget {
                         if (draftChannelsInStatus ||
                             isLoadingConnections ||
                             hasConnectionError ||
-                            connectedPlatforms.isEmpty) ...[
+                            connectedPlatforms.isEmpty ||
+                            connectAgainLine != null) ...[
                           const SizedBox(height: 1),
                           // The draft line is localized already; ChannelText
                           // leaves text it does not know unchanged.
@@ -10199,11 +10190,13 @@ class _PlatformSelectorSection extends StatelessWidget {
                                     ? 'กรุณารอสักครู่'
                                     : hasConnectionError
                                         ? 'ยังตรวจบัญชีที่เชื่อมไว้ไม่ได้ กรุณาลองใหม่ก่อนโพสต์'
-                                        : accountSetEmptyMessage ??
+                                        : connectAgainLine ??
+                                            accountSetEmptyMessage ??
                                             'เชื่อมต่อบัญชีโซเชียลก่อนเริ่มโพสต์',
                             style: TextStyle(
                               fontSize: AppTheme.fontMicro,
-                              color: hasConnectedPlatforms
+                              color: hasConnectedPlatforms &&
+                                      connectAgainLine == null
                                   ? AppTheme.textSecondary
                                   : AppTheme.warning,
                             ),
@@ -10232,7 +10225,8 @@ class _PlatformSelectorSection extends StatelessWidget {
             ),
           ),
         ],
-        if (!hasConnectionError && hasConnectedPlatforms)
+        if (!hasConnectionError &&
+            (hasConnectedPlatforms || reconnectPlatforms.isNotEmpty))
           Align(
               alignment: Alignment.centerRight,
               child: TextButton(

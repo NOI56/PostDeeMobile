@@ -193,11 +193,18 @@ extension _UploaderAccountSets on _UploaderScreenState {
     final postSet = _postAccountSet;
     final List<SocialConnectionResult> results =
         postSet?.connections ?? _loadedConnections;
+    final loadedReadiness = _loadedReadiness;
+    final readiness =
+        loadedReadiness == null ? null : _readinessForPostSet(loadedReadiness);
+    final connectAgain = _platformsToConnectAgainIn(results, readiness);
 
     // A platform the plan does not include is never offered, even when an
-    // account is still connected (see uploader_plan_lock.dart).
+    // account is still connected (see uploader_plan_lock.dart), and neither
+    // is an account that must be connected again (uploader_channel_reconnect).
     bool offered(SocialConnectionResult result) =>
-        result.connected && !result.planLocked;
+        result.connected &&
+        !result.planLocked &&
+        !connectAgain.contains(_platformFromApiValue(result.platform));
     final connected = results
         .where(offered)
         .map((result) => _platformFromApiValue(result.platform))
@@ -209,9 +216,6 @@ extension _UploaderAccountSets on _UploaderScreenState {
       if (platform != null) connectionDetails[platform] = result;
     }
 
-    final loadedReadiness = _loadedReadiness;
-    final readiness =
-        loadedReadiness == null ? null : _readinessForPostSet(loadedReadiness);
     var readinessError = _readinessLoadError;
     for (final value in readiness ?? <SocialPublishingConnectionReadiness>[]) {
       final platform = _platformFromApiValue(value.platform);
@@ -275,10 +279,11 @@ extension _UploaderAccountSets on _UploaderScreenState {
         setNumber == _accountSetForRequest) {
       return;
     }
+    final connectAgain = _platformsToConnectAgainInSet(next);
     final available = {
       for (final connection in next.connections)
         if (connection.connected) _platformFromApiValue(connection.platform),
-    };
+    }.difference(connectAgain);
     _updateAccountSetState(() {
       // The member's own choice replaces a remembered set.
       _requiredAccountSet = null;
@@ -321,10 +326,13 @@ extension _UploaderAccountSets on _UploaderScreenState {
       return const [];
     }
     final name = socialAccountSetLabel(context, set);
+    // The status card already names the accounts to connect again.
+    final connectAgain = _channelsToConnectAgain;
     return [
       // Threads only where the API lists it (accountSetPlatforms).
       for (final platform in accountSetPlatforms(set))
-        if (!_connectedPlatforms.contains(platform))
+        if (!_connectedPlatforms.contains(platform) &&
+            !connectAgain.contains(platform))
           uploaderText(context, '$name ยังไม่ได้เชื่อม ${platform.label}',
               '$name is not connected to ${platform.label}'),
     ];

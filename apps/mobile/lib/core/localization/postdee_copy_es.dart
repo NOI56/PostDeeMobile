@@ -21,9 +21,11 @@ import 'postdee_copy_plan_sales.dart';
 import 'postdee_copy_youtube_channel.dart';
 import 'postdee_copy_connect_other_account.dart';
 import 'postdee_copy_profile_photo.dart';
+import 'postdee_copy_connect_again.dart';
 
 const spanishUiTranslations = <String, String>{
   ...profilePhotoSpanishUiTranslations,
+  ...connectAgainSpanishUiTranslations,
   ...catalogGapSpanishTranslations,
   ...spanishCreatePostUiTranslations,
   ...spanishAccountUiTranslations,

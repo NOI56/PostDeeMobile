@@ -31,6 +31,7 @@ import 'postdee_copy_connect_other_account.dart';
 import 'postdee_localizations.dart';
 import 'postdee_ui_languages.dart';
 import 'postdee_copy_profile_photo.dart';
+import 'postdee_copy_connect_again.dart';
 
 String postDeeLanguageCode(BuildContext context) =>
     Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
@@ -82,6 +83,7 @@ String translatePostDeeEnglish(String languageCode, String message) {
 final postDeeUiTranslations = Map<String, (String, String)>.unmodifiable({
   ...accountUiTranslations,
   ...profilePhotoUiTranslations,
+  ...connectAgainUiTranslations,
   ...uploaderUiTranslations,
   ...trimUiTranslations,
   ...clipEditUiTranslations,

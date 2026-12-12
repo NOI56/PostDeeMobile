@@ -162,6 +162,7 @@ const _readiness = {
       "Couldn't check whether posting is allowed. Tap “Check again”.",
 };
 const _messages = <String, String>{
+  'เชื่อมช่องทางอีกครั้ง': 'Connect your channels again',
   'ไม่มีหัวข้อ': 'No topic',
   'โพสต์วิดีโอพร้อมหัวข้อขึ้น Threads': 'Post videos with a topic to Threads',
   'ตั้งค่า Threads ให้ครบก่อนโพสต์':

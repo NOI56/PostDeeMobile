@@ -208,13 +208,17 @@ enum ChannelPresetSkipReason {
 class ChannelPresetAccountSet {
   const ChannelPresetAccountSet({this.setNumber, required this.accounts});
 
-  /// The connected channels of [set] and their accounts.
-  factory ChannelPresetAccountSet.of(SocialAccountSet set) =>
+  /// The connected channels of [set] and their accounts. An account that
+  /// must be connected again, by its own answer or [connectAgain] (the
+  /// set's posting checks), counts as not connected.
+  factory ChannelPresetAccountSet.of(SocialAccountSet set,
+          {Set<SocialPlatform> connectAgain = const {}}) =>
       ChannelPresetAccountSet(setNumber: set.setNumber, accounts: {
         for (final connection in set.connections)
-          if (connection.connected)
+          if (connection.connected && !connection.needsReconnect)
             if (channelPresetPlatform(connection.platform) case final platform?)
-              platform: connection.connectionId,
+              if (!connectAgain.contains(platform))
+                platform: connection.connectionId,
       });
 
   final int? setNumber;

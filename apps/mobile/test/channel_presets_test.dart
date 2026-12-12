@@ -274,6 +274,31 @@ void main() {
       expect(set.setNumber, 2);
       expect(set.accounts, {SocialPlatform.tiktok: 'c2'});
     });
+
+    test('leaves out accounts that must be connected again (2026-12-13)', () {
+      final set = ChannelPresetAccountSet.of(
+          const SocialAccountSet(
+            setNumber: 2,
+            connections: [
+              SocialConnectionResult(
+                  platform: 'TIKTOK',
+                  connected: true,
+                  connectionId: 'c2',
+                  reconnectRequired: true,
+                  reconnectReason: 'plan_changed'),
+              SocialConnectionResult(
+                  platform: 'YOUTUBE_SHORTS',
+                  connected: true,
+                  connectionId: 'y2'),
+              SocialConnectionResult(
+                  platform: 'INSTAGRAM_REELS',
+                  connected: true,
+                  connectionId: 'i2'),
+            ],
+          ),
+          connectAgain: {SocialPlatform.instagramReels});
+      expect(set.accounts, {SocialPlatform.youtubeShorts: 'y2'});
+    });
   });
 
   test('a preset matches only the exact channels, accounts and values', () {

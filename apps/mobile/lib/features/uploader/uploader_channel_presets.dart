@@ -140,7 +140,9 @@ extension _UploaderChannelPresets on _UploaderScreenState {
         },
       ),
       activeSets: [
-        for (final set in _activeAccountSets) ChannelPresetAccountSet.of(set),
+        for (final set in _activeAccountSets)
+          ChannelPresetAccountSet.of(set,
+              connectAgain: _platformsToConnectAgainInSet(set)),
       ],
       planLocked: _planLockedPlatforms,
     );

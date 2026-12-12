@@ -447,13 +447,25 @@ void main() {
       addTearDown(fixture.dispose);
       await fixture.mount(tester);
       // A ready channel shows no readiness line; only a channel that needs
-      // attention says so (owner decision 2026-12-01).
+      // attention says so (owner decision 2026-12-01). An account that must
+      // be connected again is not offered at all: the status card asks for
+      // it instead (owner request 2026-12-13).
       final ready = status.key == SocialPublishingState.ready;
-      expect(find.text(status.value), ready ? findsNothing : findsOneWidget);
+      final connectAgain = const {
+        SocialPublishingState.reconnectRequired,
+        SocialPublishingState.permissionMissing,
+        SocialPublishingState.notConnected,
+      }.contains(status.key);
+      expect(find.text(status.value),
+          ready || connectAgain ? findsNothing : findsOneWidget);
       expect(
           find.byKey(const ValueKey('uploader-channel-readiness-TIKTOK')),
-          ready ? findsNothing : findsOneWidget);
-      if (status.key != SocialPublishingState.ready &&
+          ready || connectAgain ? findsNothing : findsOneWidget);
+      if (connectAgain) {
+        expect(channelEnglishRow('TIKTOK'), findsNothing);
+        expect(find.text('Tap to connect TikTok again before posting.'),
+            findsOneWidget);
+      } else if (status.key != SocialPublishingState.ready &&
           status.key != SocialPublishingState.connected) {
         await channelEnglishTap(tester, channelEnglishRow('TIKTOK'));
         await tapVideoEnglishControl(tester, 'uploader-wizard-next');

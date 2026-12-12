@@ -591,7 +591,18 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
                             'https://www.tiktok.com/legal/page/global/music-usage-confirmation/en'),
                         child: const ChannelText('อ่านเงื่อนไขการใช้เพลง')),
                     if (_settings.tiktokBrandContentToggle) ...[
-                      if (!widget.agreementsAtReview)
+                      // The public-only line above names only music, so the
+                      // policy box that waits for review is named here.
+                      if (widget.agreementsAtReview && publicOnly)
+                        Padding(
+                            key: const ValueKey(
+                                'uploader-tiktok-brand-agreement-at-review'),
+                            padding: const EdgeInsets.only(top: 8),
+                            child: PostDeeBalancedWrap(child: Text(channelText(
+                                context,
+                                'คุณจะยืนยันเงื่อนไขของ TikTok ตอนตรวจทาน หลังเลือกคลิปและเขียนแคปชั่นแล้ว',
+                                'You confirm TikTok’s terms at review, after you choose the clip and write the caption.'))))
+                      else if (!widget.agreementsAtReview)
                       CheckboxListTile(
                           key: const ValueKey('uploader-tiktok-brand-consent'),
                           title: const ChannelText(

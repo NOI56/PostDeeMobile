@@ -48,7 +48,7 @@ class _Wizard {
   _Wizard(this.root);
 
   final Directory root;
-  late final File video = File('${root.path}/seller.mp4')
+  late File video = File('${root.path}/seller.mp4')
     ..writeAsBytesSync(List<int>.filled(64, 1));
 
   /// Connected channels, as API values.
@@ -1035,6 +1035,33 @@ void main() {
       await _tapKey(tester, 'uploader-platform-settings-save');
       expect(_settingsSheet, findsNothing);
       _expectOnStep(_review);
+      expect(wizard.apiWrites, 0);
+    });
+
+    testWidgets(
+        'a different clip later clears TikTok who can view, and review asks '
+        'it again', (tester) async {
+      final wizard = await _signedInWizard(tester);
+      await wizard.mount(tester);
+      await _select(tester, 'TIKTOK');
+      await _next(tester);
+      await _answerTikTokBeforeClip(tester);
+      await _pick(tester);
+      // TikTok's choices belong to each clip: another clip starts fresh.
+      wizard.video = File('${wizard.root.path}/other.mp4')
+        ..writeAsBytesSync(List<int>.filled(64, 2));
+      await _pick(tester);
+      await _next(tester);
+      await _write(tester, 'อีกคลิปหนึ่ง');
+      await _next(tester);
+      expect(_settingsSheet, findsOneWidget);
+      _expectOnStep(_caption);
+      expect(
+          tester
+              .widget<DropdownButtonFormField<TikTokPrivacyLevel>>(
+                  _key('uploader-tiktok-privacy'))
+              .initialValue,
+          isNull);
       expect(wizard.apiWrites, 0);
     });
 

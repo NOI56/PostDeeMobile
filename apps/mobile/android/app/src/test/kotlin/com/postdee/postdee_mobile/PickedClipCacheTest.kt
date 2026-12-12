@@ -122,4 +122,83 @@ class PickedClipCacheTest {
         assertFalse(root.exists())
         assertEquals(0, run().removeEarlierRuns())
     }
+
+    // Android empties an app's cache folder when the phone runs low on
+    // storage (Pixel_8, 2026-12-12: about once a minute), which took the
+    // picked clip away while the seller was still writing the post.
+
+    @Test
+    fun pickedCopiesAndStillsLiveInTheAppFilesFolderNotTheCache() {
+        val filesDir = File(cacheDir, "files")
+
+        val copies = PickedClipCache.inAppFiles(filesDir, PickedClipCache.CLIPS_FOLDER)
+        val stills = PickedClipCache.inAppFiles(filesDir, PickedClipCache.STILLS_FOLDER)
+
+        assertEquals(File(filesDir, "picked_clips"), copies.root)
+        assertEquals(File(filesDir, "picked_clip_thumbnails"), stills.root)
+    }
+
+    @Test
+    fun aCopyInTheAppFilesFolderOutlivesALowStorageCachePurge() {
+        val appCache = File(cacheDir, "cache").apply { mkdirs() }
+        val filesDir = File(cacheDir, "files")
+        val current = PickedClipCache(
+            File(filesDir, PickedClipCache.CLIPS_FOLDER),
+            ConcurrentHashMap.newKeySet(),
+        )
+        val copy = copyInto(current)
+
+        // What the purge does: everything in the cache folder goes.
+        appCache.listFiles()?.forEach { it.deleteRecursively() }
+        current.removeEarlierRuns()
+
+        assertTrue(File(copy, "My Holiday.mp4").isFile)
+    }
+
+    @Test
+    fun theCacheFoldersEarlierBuildsUsedAreRemovedWhole() {
+        val appCache = File(cacheDir, "cache")
+        val oldCopy = File(appCache, "picked_clips/1f0c/My Holiday.mp4").apply {
+            parentFile!!.mkdirs()
+            writeBytes(byteArrayOf(1, 2, 3))
+        }
+        val oldStill = File(appCache, "picked_clip_thumbnails/old.jpg").apply {
+            parentFile!!.mkdirs()
+            writeBytes(byteArrayOf(1))
+        }
+        val neighbour = File(appCache, "postdee-clip-edit-1/edit.mp4").apply {
+            parentFile!!.mkdirs()
+            writeBytes(byteArrayOf(1))
+        }
+
+        assertEquals(1, PickedClipCache.removeFromCache(appCache, PickedClipCache.CLIPS_FOLDER))
+        assertEquals(1, PickedClipCache.removeFromCache(appCache, PickedClipCache.STILLS_FOLDER))
+
+        assertFalse(oldCopy.exists())
+        assertFalse(File(appCache, "picked_clips").exists())
+        assertFalse(oldStill.exists())
+        assertFalse(File(appCache, "picked_clip_thumbnails").exists())
+        assertTrue(neighbour.isFile)
+        // Nothing left: the next start has nothing to do.
+        assertEquals(0, PickedClipCache.removeFromCache(appCache, PickedClipCache.CLIPS_FOLDER))
+    }
+
+    @Test
+    fun removingTheOldCacheFolderLeavesTheFilesFolderCopiesAlone() {
+        val appCache = File(cacheDir, "cache")
+        val filesDir = File(cacheDir, "files")
+        File(appCache, "picked_clips/old/clip.mp4").apply {
+            parentFile!!.mkdirs()
+            writeBytes(byteArrayOf(1))
+        }
+        val current = PickedClipCache(
+            File(filesDir, PickedClipCache.CLIPS_FOLDER),
+            ConcurrentHashMap.newKeySet(),
+        )
+        val copy = copyInto(current)
+
+        PickedClipCache.removeFromCache(appCache, PickedClipCache.CLIPS_FOLDER)
+
+        assertTrue(File(copy, "My Holiday.mp4").isFile)
+    }
 }

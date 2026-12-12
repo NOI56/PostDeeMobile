@@ -1,5 +1,57 @@
 # PostDee Mobile
 
+## Picked clips and paid AI captions survive Android's cache purge (2026-12-12)
+
+Branch `claude/picked-clip-survives-purge`. Seen while measuring AI caption
+cost on Staging 12326 (record PR #651): on the low-storage Pixel_8 (/data
+about 94% full) Android's `DeviceStorageMonitorService` empties every app's
+cache about once a minute ("Failed to free ... on storage device at /data").
+`ClipPicker.kt` copied each picked clip into `cache/picked_clips`, so the clip
+vanished while the seller was still writing. Budget phones with nearly full
+storage hit the same purge, and so does "Clear cache" in the phone's settings.
+
+- **What sellers lost.** Asking AI after a purge said "ไม่พบไฟล์วิดีโอในเครื่อง".
+  A purge during the AI request: the server answered and charged (Staging
+  trace 21:31:22 UTC, credit 361 → 360), but no choices showed and an earlier
+  "AI วิเคราะห์คลิปไม่สำเร็จ …" note stayed. A purge while the choices were open:
+  "ใช้แคปชั่นนี้" closed the sheet and left the box empty (Smart, 2 credits,
+  21:23:46 and 21:08:01 UTC). Saving a draft said "เลือกวิดีโอจากเครื่องก่อนบันทึกร่าง".
+- **Cause of the lost captions.** An AI answer is matched to its clip by the
+  clip file's time and size (`_captionInputContext`, `_captionInputFit`). With
+  the file gone the match failed, and the answer was dropped without a word.
+- **Fix, native.** Copies and stills now live in `files/picked_clips` and
+  `files/picked_clip_thumbnails` (`PickedClipCache.inAppFiles`), which Android
+  never empties to free storage. The start-up cleanup still deletes copies
+  from earlier runs (#433) and now also deletes the old `cache/` folders
+  earlier builds left (`PickedClipCache.removeFromCache`). Drafts keep their
+  own copy under `files/publish-drafts`, so drafts from earlier builds are
+  untouched.
+- **Fix, app.** A clip file that vanished since it was last read keeps its
+  last-read time and size for that match (`uploader_clip_file_gone.dart`),
+  so an answer already paid for still shows and applies. A new answer clears
+  the earlier "AI could not analyse" note. With the clip file gone, saving a
+  draft, asking AI or sending says "ไฟล์คลิปในเครื่องหายไป เลือกคลิปเดิมอีกครั้ง
+  ข้อความที่เขียนไว้ยังอยู่" (all seven languages); choosing the clip again keeps
+  the text.
+- **Checks.** New `uploader_caption_missing_clip_test.dart` (6, all failed
+  before the fix) and 4 new cases in `PickedClipCacheTest.kt` (11 pass).
+  `/code-review medium`: no Important findings.
+- **Pixel_8.** Profile APK 12327 (`--build-number=8327`, x86_64) from
+  57a9b43c (this branch merged with main acbe606d), SHA-256
+  729220bbd0b9bfbbb1a29ec4af7e9b94e655f380200d6c8a0f7e1267f5014df3, installed
+  with the guarded updater over 12326 (owner OK'd the storage-reserve trick
+  again; restored to null), UID 10197, draft JSON fingerprint unchanged.
+  The picked 1-minute clip landed in `files/picked_clips` and was still there
+  after the purges at 22:32:48, 22:33:49 (during a Standard caption request;
+  the choice sheet showed) and 22:34:49 GMT (with the sheet open; "ใช้แคปชั่นนี้"
+  filled the box). The draft then saved (23 drafts; this test draft is left
+  in the list). Nothing posted.
+- **Not done.** A clip edited with the clip editor or the preview's scissors
+  still lives in `code_cache/postdee-clip-edit-*`, so a purge can still delete
+  it (pre-existing). Copies made during one long app run stay until the next
+  start: Android can no longer reclaim them, so a phone that is already full
+  answers "phone full" on the next pick instead of losing a clip mid-post.
+
 ## Profile picture on the phone, and a TikTok-like cover preview (2026-12-12)
 
 Branch `claude/profile-photo-preview`. Owner request after seeing build

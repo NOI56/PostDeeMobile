@@ -25,8 +25,8 @@ extension _UploaderCaptionDraft on _UploaderScreenState {
   /// again after the app starts.
   String? _captionInputFit() {
     try {
-      final stat = File(_localFilePathController.text).statSync();
-      if (stat.type != FileSystemEntityType.file || stat.size < 1) return null;
+      final stat = _captionClipStat(_localFilePathController.text);
+      if (stat == null) return null;
       return jsonEncode([
         stat.size,
         _aiGuidanceController.text.trim(),

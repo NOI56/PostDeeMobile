@@ -5,6 +5,7 @@
 import 'postdee_copy_background_send.dart';
 import 'postdee_copy_business_credits.dart';
 import 'postdee_copy_catalog_gaps.dart';
+import 'postdee_copy_clip_file_gone.dart';
 import 'postdee_copy_cloud_clip.dart';
 import 'postdee_copy_draft_account_set.dart';
 import 'postdee_copy_extra_set_lowering.dart';
@@ -38,6 +39,7 @@ const japaneseUiTranslations = <String, String>{
   ...extraSetLoweringJapaneseUiTranslations,
   ...paymentPendingJapaneseUiTranslations,
   ...backgroundSendJapaneseUiTranslations,
+  ...clipFileGoneJapaneseUiTranslations,
   'Sign out?':
       'ログアウトしますか？',
   'You\'ll need to sign in again to use PostDee on this phone.':

@@ -37,7 +37,8 @@
   English, Vietnamese, Filipino, Japanese, Spanish, Portuguese).
   `_connectAttemptErrorMessage` moved unchanged to
   `connections_attempt_errors.dart` so `connections_screen.dart` stays under
-  its 3,000-line budget.
+  its 3,000-line budget. The Instagram guide's step 2 broke "ครีเอเตอร์" as
+  "หรือค / รีเอเตอร์" at 393 dp, so the word joins `postDeeThaiCompounds`.
 - Tests: `test/connections_instagram_sign_in_hint_test.dart` (guide notes,
   the notice for both channels, the failed link, Facebook and TikTok
   unchanged, English, Japanese, a 360 dp phone at 1.3x text, the website's

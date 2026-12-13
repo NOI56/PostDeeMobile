@@ -107,6 +107,33 @@ String extraAccountSetsBuyInAppText(BuildContext context) => postDeeText(
     'ซื้อชุดบัญชีเพิ่มได้ในแอปมือถือ ชุดที่ซื้อไว้ใช้บนเว็บนี้ได้เลย',
     'Buy extra account sets in the mobile app. Sets you buy there work on this website too.');
 
+/// Whether the member's plan in use may hold more accounts but was not
+/// paid for (an admin trial of Pro or Business): the member buys a plan
+/// before buying accounts (owner, 2026-12-13). A trial of Starter, whose
+/// plan holds no extra accounts, is not one.
+bool extraAccountsNeedPaidPlan(ExtraAccountSetsStatus? status) =>
+    status != null &&
+    status.ineligibleReason == ExtraAccountSetsIneligibleReason.trialOnly &&
+    status.maxBoughtSets > 0;
+
+/// The account sheet's last row for [extraAccountsNeedPaidPlan].
+String accountSetPlanFirstText(BuildContext context) => postDeeText(
+    context,
+    'ซื้อแพ็กเกจก่อน แล้วซื้อบัญชีเพิ่มได้',
+    'Buy a plan first to buy more accounts');
+
+/// The quieter line under [accountSetPlanFirstText].
+String accountSetUnpaidPlanText(BuildContext context) => postDeeText(
+    context,
+    'แพ็กเกจที่ยังไม่ได้ชำระเงินซื้อบัญชีเพิ่มไม่ได้',
+    'A plan you have not paid for cannot buy more accounts');
+
+/// The website cannot sell plans: where to buy them instead.
+String plansBuyInAppText(BuildContext context) => postDeeText(
+    context,
+    'สมัครหรือเปลี่ยนแพ็กเกจได้ในแอปมือถือ แพ็กเกจที่สมัครไว้ใช้บนเว็บนี้ได้เลย',
+    'Subscribe or change your plan in the mobile app. Your plan works on this website too.');
+
 /// "ทุกบัญชี": every account set together (post stats).
 String allAccountSetsText(BuildContext context) =>
     postDeeText(context, 'ทุกบัญชี', 'All accounts');

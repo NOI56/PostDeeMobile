@@ -130,6 +130,8 @@ CalendarScreen _calendar({
   CalendarAddPostForAccountSet? onAdd,
   Object? connectionsError,
   Future<void> Function()? onBuyMoreAccounts,
+  ExtraAccountSetsStatus Function()? extras,
+  Future<void> Function()? onOpenPlans,
 }) =>
     CalendarScreen(
       now: () => _now,
@@ -142,6 +144,8 @@ CalendarScreen _calendar({
       },
       onAddPostForDateInAccountSet: onAdd ?? (_, __) {},
       onBuyMoreAccounts: onBuyMoreAccounts,
+      loadExtraAccountSets: extras == null ? null : () async => extras(),
+      onOpenPlans: onOpenPlans,
     );
 
 Finder _key(String key) => find.byKey(ValueKey(key));
@@ -758,6 +762,231 @@ void main() {
                 of: _key('calendar-account-set-buy'),
                 matching: findDisplayText(detail)),
             findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
+  // Owner 2026-12-13: a Business member whose plan came from the admin
+  // console (not bought in the store) saw no account card, because only a
+  // member who may buy now saw it. Every Pro and Business member sees it;
+  // one who has not paid is sent to buy a plan first.
+  group('a plan that may hold more accounts but was not paid for', () {
+    tearDown(() {
+      AppTheme.applyThemeMode(ThemeMode.light);
+      PostDeeLayout.debugIsWebOverride = null;
+    });
+
+    SocialConnectionList oneSet() => SocialConnectionList(
+          _set(1, [_shopA], primary: true).connections,
+          multiAccountEnabled: true,
+          accountSetLimit: 1,
+          accountSetMax: 10,
+          accountSets: [_set(1, [_shopA], name: 'Shop A', primary: true)],
+          accountSetIncluded: 1,
+          accountSetBought: 0,
+        );
+
+    // What GET /billing/extra-account-sets says: maxBoughtSets follows the
+    // plan in use (Business 5, Pro 1, Starter and Basic 0).
+    ExtraAccountSetsStatus extras(ExtraAccountSetsIneligibleReason reason,
+            {int maxBought = 5}) =>
+        ExtraAccountSetsStatus(
+            enabled: true,
+            ineligibleReason: reason,
+            maxBoughtSets: maxBought,
+            maxSets: 1 + maxBought);
+
+    List<CalendarPostResult> oneSetPosts() => [
+          _post('post-set-1', DateTime(2026, 11, 12, 10), accountSet: 1),
+          _post('post-no-set', DateTime(2026, 11, 13, 10)),
+          _post('post-other', DateTime(2026, 11, 14, 10)),
+        ];
+
+    for (final (plan, maxBought) in [('Business', 5), ('Pro', 1)]) {
+      testWidgets(
+          '$plan without payment: the card shows and the sheet sends to the '
+          'plans first', (tester) async {
+        _setView(tester, const Size(393, 1400));
+        var reads = 0;
+        var plans = 0;
+        var buys = 0;
+        await tester.pumpWidget(_app(_calendar(
+            connections: () {
+              reads++;
+              return oneSet();
+            },
+            posts: oneSetPosts,
+            extras: () => extras(ExtraAccountSetsIneligibleReason.trialOnly,
+                maxBought: maxBought),
+            onBuyMoreAccounts: () async => buys++,
+            onOpenPlans: () async => plans++)));
+        await tester.pumpAndSettle();
+
+        expect(_key('calendar-account-set-card'), findsOneWidget);
+        expect(_key('calendar-account-set-selector-1'), findsOneWidget);
+        // One account: the calendar still shows every post.
+        expect(_summary(tester), startsWith('สัปดาห์นี้ 3 โพสต์'));
+
+        await _tap(tester, _key('calendar-account-set-selector-1'));
+        expect(_key('calendar-account-set-1'), findsOneWidget);
+        expect(_key('calendar-account-set-buy'), findsNothing);
+        expect(
+            find.descendant(
+                of: _key('calendar-account-set-plan-first'),
+                matching:
+                    findDisplayText('ซื้อแพ็กเกจก่อน แล้วซื้อบัญชีเพิ่มได้')),
+            findsOneWidget);
+        expect(
+            find.descendant(
+                of: _key('calendar-account-set-plan-first'),
+                matching: findDisplayText(
+                    'แพ็กเกจที่ยังไม่ได้ชำระเงินซื้อบัญชีเพิ่มไม่ได้')),
+            findsOneWidget);
+
+        final before = reads;
+        await _tap(tester, _key('calendar-account-set-plan-first'));
+        expect(plans, 1);
+        expect(buys, 0);
+        expect(_key('calendar-account-set-sheet'), findsNothing);
+        // Back from the plans: the accounts are read again.
+        expect(reads, greaterThan(before));
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets(
+        'a trial of a plan that cannot buy, Basic, Starter, a closed sale '
+        'or a failed read shows no card', (tester) async {
+      _setView(tester, const Size(393, 1400));
+      for (final load in <ExtraAccountSetsStatus Function()>[
+        () => extras(ExtraAccountSetsIneligibleReason.trialOnly, maxBought: 0),
+        () => extras(ExtraAccountSetsIneligibleReason.basicPlan, maxBought: 0),
+        () => extras(ExtraAccountSetsIneligibleReason.planLimit, maxBought: 0),
+        () => extras(ExtraAccountSetsIneligibleReason.salesClosed),
+        () => throw StateError('offline'),
+      ]) {
+        await tester.pumpWidget(_app(_calendar(
+            connections: oneSet,
+            posts: oneSetPosts,
+            extras: load,
+            onBuyMoreAccounts: () async {},
+            onOpenPlans: () async {})));
+        await tester.pumpAndSettle();
+        expect(_key('calendar-account-set-card'), findsNothing);
+        expect(_summary(tester), startsWith('สัปดาห์นี้ 3 โพสต์'));
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'the buy status is read only for one account that cannot buy',
+        (tester) async {
+      _setView(tester, const Size(393, 1400));
+      var statusReads = 0;
+      ExtraAccountSetsStatus counted() {
+        statusReads++;
+        return extras(ExtraAccountSetsIneligibleReason.trialOnly);
+      }
+
+      for (final connections in [
+        SocialConnectionList(
+          _set(1, [_shopA], primary: true).connections,
+          multiAccountEnabled: true,
+          accountSetLimit: 1,
+          accountSetMax: 10,
+          accountSets: [_set(1, [_shopA], name: 'Shop A', primary: true)],
+          accountSetIncluded: 1,
+          accountSetBought: 0,
+          extraSetsPurchasable: true,
+        ),
+        SocialConnectionList(
+          _twoSets().first.connections,
+          multiAccountEnabled: true,
+          accountSetLimit: 2,
+          accountSetMax: 10,
+          accountSets: _twoSets(),
+          accountSetIncluded: 1,
+          accountSetBought: 1,
+        ),
+      ]) {
+        await tester.pumpWidget(_app(_calendar(
+            connections: () => connections,
+            extras: counted,
+            onBuyMoreAccounts: () async {},
+            onOpenPlans: () async {})));
+        await tester.pumpAndSettle();
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+      expect(statusReads, 0);
+
+      await tester.pumpWidget(_app(_calendar(
+          connections: oneSet,
+          extras: counted,
+          onOpenPlans: () async {})));
+      await tester.pumpAndSettle();
+      expect(statusReads, 1);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the website says plans are bought in the mobile app',
+        (tester) async {
+      PostDeeLayout.debugIsWebOverride = true;
+      _setView(tester, const Size(393, 1400));
+      await tester.pumpWidget(_app(_calendar(
+          connections: oneSet,
+          posts: oneSetPosts,
+          extras: () => extras(ExtraAccountSetsIneligibleReason.trialOnly))));
+      await tester.pumpAndSettle();
+      expect(_key('calendar-account-set-card'), findsOneWidget);
+      await _tap(tester, _key('calendar-account-set-selector-1'));
+      await _tap(tester, _key('calendar-account-set-plan-first'));
+      expect(
+          findDisplayText(
+              'สมัครหรือเปลี่ยนแพ็กเกจได้ในแอปมือถือ แพ็กเกจที่สมัครไว้ใช้บนเว็บนี้ได้เลย'),
+          findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final (locale, size, label, detail) in [
+      (
+        const Locale('th'),
+        const Size(320, 700),
+        'ซื้อแพ็กเกจก่อน แล้วซื้อบัญชีเพิ่มได้',
+        'แพ็กเกจที่ยังไม่ได้ชำระเงินซื้อบัญชีเพิ่มไม่ได้'
+      ),
+      (
+        const Locale('en'),
+        const Size(360, 780),
+        'Buy a plan first to buy more accounts',
+        'A plan you have not paid for cannot buy more accounts'
+      ),
+    ]) {
+      testWidgets(
+          '${locale.languageCode} plan-first row fits '
+          '${size.width.toInt()}dp at 2x', (tester) async {
+        _setView(tester, size);
+        await tester.pumpWidget(_app(
+            _calendar(
+                connections: oneSet,
+                posts: oneSetPosts,
+                extras: () =>
+                    extras(ExtraAccountSetsIneligibleReason.trialOnly),
+                onOpenPlans: () async {}),
+            locale: locale,
+            scale: 2));
+        await tester.pumpAndSettle();
+        await _tap(tester, _key('calendar-account-set-selector-1'));
+        await tester.ensureVisible(_key('calendar-account-set-plan-first'));
+        await tester.pumpAndSettle();
+        for (final text in [label, detail]) {
+          expect(
+              find.descendant(
+                  of: _key('calendar-account-set-plan-first'),
+                  matching: findDisplayText(text)),
+              findsOneWidget);
+        }
         expect(tester.takeException(), isNull);
       });
     }

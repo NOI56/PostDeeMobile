@@ -1,5 +1,31 @@
 # PostDee Mobile
 
+## Calendar account card for Pro and Business plans not paid for (2026-12-13)
+
+Branch `claude/calendar-card-trial-plans`. On the owner's POCO (build 2025)
+the Calendar showed no account card on a Business plan given from the admin
+console: round 1 showed it only to a member who may buy now, and a plan not
+bought in the store cannot buy accounts (`TRIAL_ONLY`). The owner asked for
+every Pro and Business member to see it ("แก้เลย").
+
+- **Calendar.** With one account that cannot buy, the calendar also reads
+  `GET /billing/extra-account-sets` with the sets (`loadExtraAccountSets`).
+  When the reason is `TRIAL_ONLY` and the plan in use may hold more accounts
+  (`maxBoughtSets > 0`, Pro or Business), the card shows and "เลือกบัญชี"
+  ends with "ซื้อแพ็กเกจก่อน แล้วซื้อบัญชีเพิ่มได้" and the line
+  "แพ็กเกจที่ยังไม่ได้ชำระเงินซื้อบัญชีเพิ่มไม่ได้" (key
+  `calendar-account-set-plan-first`). On the phone it opens the plans
+  (`CalendarScreen.onOpenPlans`, default the plans page) and reads the
+  accounts again on return; the website says plans are bought in the mobile
+  app. A Starter trial, Basic, Starter, closed sales or a failed read show
+  no card, as before. The code moved to `calendar_account_offer.dart`.
+- **Connect channels.** The same member's sheet row read "สมัคร Pro
+  ขึ้นไปเพื่อซื้อบัญชีเพิ่ม" on Business; it now carries the same two lines
+  (`extraAccountsNeedPaidPlan` in `account_set_picker.dart`).
+- Tests: `calendar_account_sets_test.dart` ("a plan that may hold more
+  accounts but was not paid for") and `connections_extra_sets_test.dart`.
+  Not checked on a phone yet.
+
 ## PostDee's own clip picker on Android, like TikTok's (2026-12-13)
 
 Branch `claude/in-app-clip-gallery`. The phone's own picker mixes in clips

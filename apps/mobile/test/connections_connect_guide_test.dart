@@ -11,6 +11,7 @@ import 'package:postdee_mobile/features/platforms/connect_guide_sheet.dart';
 import 'package:postdee_mobile/features/platforms/connections_screen.dart';
 import 'package:postdee_mobile/features/platforms/social_connect_auth_session.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
+import 'package:postdee_mobile/features/shared/postdee_line_breaks.dart';
 // ignore: depend_on_referenced_packages
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
@@ -152,10 +153,13 @@ Future<void> _leaveAndReturn(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// Step [number]'s text as the seller reads it, without the word joiners
+/// that keep a Thai word on one line.
 String _stepText(WidgetTester tester, int number) => tester
     .widget<Text>(find.descendant(
         of: _key('connect-guide-step-$number'), matching: find.byType(Text)).last)
-    .data!;
+    .data!
+    .replaceAll(postDeeWordJoiner, '');
 
 void main() {
   setUp(() => PostDeeAuthSessionStore.instance

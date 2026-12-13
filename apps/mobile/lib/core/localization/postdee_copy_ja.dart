@@ -19,6 +19,7 @@ import 'postdee_copy_plan_sales.dart';
 import 'postdee_copy_post_stats.dart';
 import 'postdee_copy_support_media.dart';
 import 'postdee_copy_threads.dart';
+import 'postdee_copy_instagram_sign_in.dart';
 import 'postdee_copy_youtube_channel.dart';
 import 'postdee_copy_connect_other_account.dart';
 import 'postdee_copy_profile_photo.dart';
@@ -29,6 +30,7 @@ const japaneseUiTranslations = <String, String>{
   ...connectAgainJapaneseUiTranslations,
   ...catalogGapJapaneseTranslations,
   ...youTubeChannelJapaneseUiTranslations,
+  ...instagramSignInJapaneseUiTranslations,
   ...connectOtherAccountJapaneseUiTranslations,
   ...cloudClipJapaneseUiTranslations,
   ...clipGalleryJapaneseUiTranslations,

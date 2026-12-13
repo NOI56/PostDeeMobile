@@ -58,6 +58,8 @@ class _ConnectionsWebLayout extends StatelessWidget {
           color: AppTheme.warning,
         ),
       if (s._youTubeChannelHint && !s._loading) s._buildYouTubeChannelHint(),
+      if (s._instagramSignInHint case final platform? when !s._loading)
+        s._buildInstagramSignInHint(platform),
       // Normally the wait sits in the card being connected; an account with
       // no channel cards still shows it.
       if (waitingPlatform != null && !showsChannels)

@@ -1,5 +1,52 @@
 # PostDee Mobile
 
+## Help for connecting Instagram and Threads (2026-12-13)
+
+- Owner question 2026-12-13: Instagram and Threads feel hardest to connect.
+  The Production `Social connection trace` lines show TikTok and YouTube
+  connecting every time, but every Instagram (3) and Threads (2) attempt
+  from 2026-12-10 to 2026-12-13 ended `connect_url_issued` then
+  `no_new_integration`, with no `return` line: the seller stopped on
+  Instagram's own pages and the connection service never sent them back.
+  Connect channels said nothing in that case. Those pages open in a browser
+  (Android Custom Tab, iPhone sign-in sheet, a new tab on the website),
+  where most sellers are not signed in to Instagram, and Instagram connects
+  only a professional account; Threads signs in with Instagram and needs a
+  Threads profile. Which page each seller stopped on is not known.
+- The Instagram and Threads connect guides now carry a quiet amber note
+  under the three steps (`connect-guide-instagram-sign-in-note`): Instagram
+  says a personal account cannot connect and switching to a professional
+  account is free in the Instagram app's settings; Threads says the
+  Instagram account needs a Threads profile, made in the Threads app; both
+  say to have the Instagram password ready because the page may ask to sign
+  in again.
+- When an Instagram or Threads attempt comes back without an account that
+  can post, Connect channels shows a notice under the summary card
+  (`connections-instagram-sign-in-hint`): not connected yet, the same
+  account need, and "if signing in fails, tap Forgot password on that page,
+  then connect again". It works like the YouTube channel notice: a failed
+  link (`SOCIAL_CONNECTION_FAILED`) shows it too and keeps the channels and
+  the attempt; on the website only "เชื่อมต่อเสร็จแล้ว" shows it, not a
+  glance back at the tab; the next connect, or a refresh that connects the
+  account, clears it. Facebook and TikTok keep their quiet return, and a
+  failed Facebook or TikTok link keeps "ตรวจสอบช่องทางไม่ได้".
+- Code: `instagram_sign_in_help.dart` (shared wording),
+  `connections_instagram_sign_in_hint.dart` (part of
+  `connections_screen.dart`), `connect_guide_sheet.dart`, copy in
+  `lib/core/localization/postdee_copy_instagram_sign_in.dart` (Thai inline,
+  English, Vietnamese, Filipino, Japanese, Spanish, Portuguese).
+  `_connectAttemptErrorMessage` moved unchanged to
+  `connections_attempt_errors.dart` so `connections_screen.dart` stays under
+  its 3,000-line budget. The Instagram guide's step 2 broke "ครีเอเตอร์" as
+  "หรือค / รีเอเตอร์" at 393 dp, so the word joins `postDeeThaiCompounds`.
+- Tests: `test/connections_instagram_sign_in_hint_test.dart` (guide notes,
+  the notice for both channels, the failed link, Facebook and TikTok
+  unchanged, English, Japanese, a 360 dp phone at 1.3x text, the website's
+  two checks and Channels page). `connections_youtube_channel_hint_test.dart`
+  now uses Facebook as its "other channel".
+- Not checked on a device or with a real Instagram or Threads account;
+  customers get it with the next store build and website upload.
+
 ## Calendar account card for Pro and Business plans not paid for (2026-12-13)
 
 Branch `claude/calendar-card-trial-plans`. On the owner's POCO (build 2025)

@@ -251,7 +251,7 @@ void main() {
     await tester.pumpWidget(_app(api));
     await tester.pumpAndSettle();
 
-    await _connectAndReturn(tester, 'INSTAGRAM_REELS');
+    await _connectAndReturn(tester, 'FACEBOOK_REELS');
 
     expect(api.attemptNonces, [_nonce]);
     expect(_hint, findsNothing);
@@ -294,7 +294,9 @@ void main() {
     await tester.pumpWidget(_app(api));
     await tester.pumpAndSettle();
 
-    await _connectAndReturn(tester, 'INSTAGRAM_REELS');
+    // Instagram and Threads have their own hint
+    // (connections_instagram_sign_in_hint_test.dart).
+    await _connectAndReturn(tester, 'FACEBOOK_REELS');
 
     expect(_hint, findsNothing);
     expect(findDisplayText('ตรวจสอบช่องทางไม่ได้'), findsOneWidget);

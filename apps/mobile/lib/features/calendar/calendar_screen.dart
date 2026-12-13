@@ -11,6 +11,7 @@ import '../../core/localization/postdee_text.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/network/api_error_message.dart';
 import '../../core/theme/app_theme.dart';
+import '../billing/paywall_screen.dart' show PaywallScreen;
 import '../notifications/post_result_signal.dart';
 import '../platforms/account_set_picker.dart';
 import '../platforms/connections_screen.dart' show connectablePlatforms;
@@ -40,6 +41,8 @@ import 'calendar_layout_view.dart';
 import 'calendar_send_rows.dart';
 
 export 'calendar_layout_view.dart';
+
+part 'calendar_account_offer.dart';
 
 typedef ScheduledPostsLoader = Future<List<ScheduledPostResult>> Function();
 typedef CalendarPostsLoader = Future<List<CalendarPostResult>> Function();
@@ -94,6 +97,8 @@ class CalendarScreen extends StatefulWidget {
     this.layoutBuilder,
     this.postResultSignal,
     this.onBuyMoreAccounts,
+    this.loadExtraAccountSets,
+    this.onOpenPlans,
   });
 
   final int refreshToken;
@@ -149,6 +154,14 @@ class CalendarScreen extends StatefulWidget {
   /// sells and says to buy in the mobile app instead.
   final Future<void> Function()? onBuyMoreAccounts;
 
+  /// Reads what the member may buy, for one account that cannot buy now;
+  /// defaults to the API when the account sets come from the API.
+  final CalendarExtraAccountsLoader? loadExtraAccountSets;
+
+  /// Opens the plans for a Pro or Business plan not paid for and completes
+  /// when the member is back; defaults to pushing the plans page.
+  final Future<void> Function()? onOpenPlans;
+
   @override
   State<CalendarScreen> createState() => _CalendarScreenState();
 }
@@ -192,6 +205,9 @@ class _CalendarScreenState extends State<CalendarScreen>
   // The member's account sets from the last good connections answer; null
   // while sets are off, before the first answer, or when it never came.
   SocialConnectionList? _accountSets;
+  // What the member may buy, read with the sets for one account that
+  // cannot buy now; null otherwise.
+  ExtraAccountSetsStatus? _extraAccountsStatus;
   // The set the calendar shows; null shows the primary set.
   int? _chosenAccountSet;
   String? _pendingActionPostId;
@@ -356,6 +372,7 @@ class _CalendarScreenState extends State<CalendarScreen>
     setState(() {
       _posts = const [];
       _accountSets = null;
+      _extraAccountsStatus = null;
       _chosenAccountSet = null;
       _selectedDay = null;
       _visibleMonth = DateTime(now.year, now.month);
@@ -457,7 +474,7 @@ class _CalendarScreenState extends State<CalendarScreen>
     // calendar never shows several accounts mixed together.
     final accountSetsLoad = readAccountSets
         ? _loadAccountSets()
-        : Future<({SocialConnectionList? sets})?>.value();
+        : Future<_CalendarAccountsAnswer?>.value();
     var firstPass = true;
     try {
       do {
@@ -513,7 +530,10 @@ class _CalendarScreenState extends State<CalendarScreen>
               _calendarTimeFor(left).compareTo(_calendarTimeFor(right)));
 
           setState(() {
-            if (accountSets != null) _accountSets = accountSets.sets;
+            if (accountSets != null) {
+              _accountSets = accountSets.sets;
+              _extraAccountsStatus = accountSets.extras;
+            }
             _posts = sorted;
             if (!partial) _loadedSince = since;
             _hasLoaded = true;
@@ -538,7 +558,10 @@ class _CalendarScreenState extends State<CalendarScreen>
           final accountSets = await accountSetsLoad;
           if (!_loadStillOwned(generation, sessionOwner)) return;
           setState(() {
-            if (accountSets != null) _accountSets = accountSets.sets;
+            if (accountSets != null) {
+              _accountSets = accountSets.sets;
+              _extraAccountsStatus = accountSets.extras;
+            }
             _loadError = error;
           });
         }
@@ -595,14 +618,16 @@ class _CalendarScreenState extends State<CalendarScreen>
   /// The account sets answer, best effort: null when there is no loader or
   /// the read failed, which keeps the sets already on screen (none at first)
   /// and shows no error of its own.
-  Future<({SocialConnectionList? sets})?> _loadAccountSets() async {
+  Future<_CalendarAccountsAnswer?> _loadAccountSets() async {
     final loader = _connectionsLoader;
     if (loader == null) return null;
+    final SocialConnectionList? sets;
     try {
-      return (sets: socialAccountSetsOf(await loader()));
+      sets = socialAccountSetsOf(await loader());
     } catch (_) {
       return null;
     }
+    return (sets: sets, extras: await _readExtraAccountsFor(sets));
   }
 
   bool get _loadsHistoryWindow =>
@@ -1538,29 +1563,9 @@ class _CalendarScreenState extends State<CalendarScreen>
     );
   }
 
-  /// Whether the account sheet offers more accounts: the member may buy
-  /// another now, and this screen can open the purchase (the phone's
-  /// [CalendarScreen.onBuyMoreAccounts]) or say where to buy (the website).
-  bool get _offersMoreAccounts {
-    final sets = _accountSets;
-    return sets != null &&
-        sets.extraSetsEnabled &&
-        sets.extraSetsPurchasable &&
-        (widget.onBuyMoreAccounts != null || !PostDeeLayout.canBuyPlans);
-  }
-
-  /// Whether the account card shows: two or more accounts, or one account
-  /// while more are on sale, so a member who may buy sees that the calendar
-  /// shows each account on its own, as Connect channels does (owner,
-  /// 2026-12-13). With one account the calendar still shows every post.
-  bool get _showsAccountSetSelector {
-    final entries = _calendarAccountSets;
-    return entries.length >= 2 || (entries.isNotEmpty && _offersMoreAccounts);
-  }
-
   /// The account set on screen, framed like Connect channels' selector. It
-  /// opens "เลือกบัญชี", whose last row buys more accounts while the member
-  /// may; there is no rename action here.
+  /// opens "เลือกบัญชี", whose last row buys more accounts, or a plan
+  /// first (calendar_account_offer.dart); there is no rename action here.
   Widget _buildAccountSetSelector() {
     final entries = _calendarAccountSets;
     final shown = _shownAccountSet;
@@ -1593,39 +1598,16 @@ class _CalendarScreenState extends State<CalendarScreen>
       sets: entries,
       selectedSetNumber: selected,
       keyPrefix: 'calendar-account-set',
-      footer: _offersMoreAccounts
-          ? AccountSetSheetFooter(
-              key: const ValueKey('calendar-account-set-buy'),
-              label: _text('ซื้อบัญชีเพิ่ม', 'Buy more accounts'),
-              detail: accountSetHoldsText(context),
-            )
-          : null,
+      footer: _accountSheetFooter,
     );
     if (choice == null || !_loadStillOwned(generation, owner)) return;
     if (choice.footer) {
-      await _buyMoreAccounts(generation, owner);
+      await _runAccountSheetFooter(generation, owner);
       return;
     }
     final setNumber = choice.setNumber;
     if (setNumber == null || setNumber == selected) return;
     setState(() => _chosenAccountSet = setNumber);
-  }
-
-  /// The account sheet's buy row. The phone opens Connect channels' purchase
-  /// and reads the accounts again once the member is back, so a bought
-  /// account shows here; the website, which cannot sell, says where to buy.
-  Future<void> _buyMoreAccounts(int generation, String? owner) async {
-    if (!PostDeeLayout.canBuyPlans) {
-      ScaffoldMessenger.of(context).showSnackBar(postDeeToast(
-          Text(extraAccountSetsBuyInAppText(context)),
-          tone: PostDeeToastTone.info));
-      return;
-    }
-    final open = widget.onBuyMoreAccounts;
-    if (open == null) return;
-    await open();
-    if (!_loadStillOwned(generation, owner)) return;
-    unawaited(_loadPosts(silent: true));
   }
 
   Widget _buildHeader() {

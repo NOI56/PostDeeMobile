@@ -321,7 +321,8 @@ void main() {
   for (final (name, reason, maxSets) in [
     ('Basic', 'BASIC_PLAN', 10),
     ('Basic with a maximum of 1', 'BASIC_PLAN', 1),
-    ('a trial', 'TRIAL_ONLY', 10),
+    // A trial of Starter: the plan in use cannot hold more accounts.
+    ('a Starter trial', 'TRIAL_ONLY', 1),
     ('Starter', 'PLAN_LIMIT', 1),
   ]) {
     testWidgets('one account on $name shows the selector and the plans row',
@@ -345,6 +346,43 @@ void main() {
       expect(_key('profile-account-set-manage'), findsNothing);
       expect(find.textContaining('ครบ 1 บัญชีแล้ว'), findsNothing);
       expect(findDisplayText('สมัคร Pro ขึ้นไปเพื่อซื้อบัญชีเพิ่ม'), findsOneWidget);
+      await _tap(tester, _key('profile-account-set-subscribe'));
+      expect(plans, 1);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  // Owner 2026-12-13: a Business plan given from the admin console (not
+  // bought in the store) read "สมัคร Pro ขึ้นไป…" although the member was on
+  // Business. A plan in use that may hold more accounts, not paid for,
+  // says to buy a plan first.
+  for (final (name, maxSets) in [('Business', 6), ('Pro', 2)]) {
+    testWidgets('one account on an unpaid $name says to buy a plan first',
+        (tester) async {
+      final api = _Api(
+          _sets(1, limit: 1, max: 10, included: 1, bought: 0),
+          extraSets: _status(
+              included: 1,
+              eligible: false,
+              reason: 'TRIAL_ONLY',
+              maxSets: maxSets));
+      var plans = 0;
+      await _show(tester, api, openPlans: () => plans++);
+      await _openPicker(tester);
+      expect(_key('profile-account-set-add'), findsNothing);
+      expect(findDisplayText('สมัคร Pro ขึ้นไปเพื่อซื้อบัญชีเพิ่ม'), findsNothing);
+      expect(
+          find.descendant(
+              of: _key('profile-account-set-subscribe'),
+              matching:
+                  findDisplayText('ซื้อแพ็กเกจก่อน แล้วซื้อบัญชีเพิ่มได้')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: _key('profile-account-set-subscribe'),
+              matching: findDisplayText(
+                  'แพ็กเกจที่ยังไม่ได้ชำระเงินซื้อบัญชีเพิ่มไม่ได้')),
+          findsOneWidget);
       await _tap(tester, _key('profile-account-set-subscribe'));
       expect(plans, 1);
       expect(tester.takeException(), isNull);

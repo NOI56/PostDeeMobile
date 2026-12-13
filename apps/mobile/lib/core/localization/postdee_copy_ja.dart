@@ -1100,6 +1100,10 @@ const japaneseUiTranslations = <String, String>{
       'アカウントごとにチャンネルと投稿カレンダーが分かれます',
   'Each account has its own channels, post calendar and post stats':
       'アカウントごとにチャンネル、投稿カレンダー、投稿の統計が分かれます',
+  'Buy a plan first to buy more accounts':
+      'アカウントを追加購入するには、先にプランを購入してください',
+  'A plan you have not paid for cannot buy more accounts':
+      'お支払いが済んでいないプランではアカウントを追加購入できません',
   'Cannot buy more accounts':
       'アカウントの追加購入不可',
   'Schedule up to {days} days ahead':

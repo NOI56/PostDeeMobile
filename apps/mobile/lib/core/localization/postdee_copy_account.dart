@@ -1468,6 +1468,14 @@ const accountUiTranslations = <String, (String, String)>{
     'Mỗi tài khoản có kênh, lịch bài đăng và thống kê bài đăng riêng',
     'May sariling mga channel, kalendaryo ng post at stats ng post ang bawat account'
   ),
+  'Buy a plan first to buy more accounts': (
+    'Hãy mua gói trước để mua thêm tài khoản',
+    'Bumili muna ng plan para makabili ng dagdag na account'
+  ),
+  'A plan you have not paid for cannot buy more accounts': (
+    'Gói chưa thanh toán không thể mua thêm tài khoản',
+    'Hindi makakabili ng dagdag na account ang plan na hindi mo binayaran'
+  ),
   'Cannot buy more accounts': (
     'Không mua thêm tài khoản được',
     'Hindi makakabili ng dagdag na account'

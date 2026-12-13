@@ -8,6 +8,7 @@ import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
 import '../shared/postdee_spring_motion.dart';
 import 'connect_guide_art.dart';
+import 'instagram_sign_in_help.dart';
 import 'social_platform.dart';
 import 'social_platform_logo.dart';
 
@@ -197,6 +198,7 @@ class _ConnectGuideSheetState extends State<ConnectGuideSheet>
   Widget build(BuildContext context) {
     final otherAccountNote =
         widget.connectsAnotherAccountSet ? _otherAccountNote(context) : null;
+    final instagramNote = instagramSignInGuideNote(context, platform);
     // A browser tab has no app to come back to, so the website names the
     // tabs instead of PostDee.
     final steps = [
@@ -268,6 +270,20 @@ class _ConnectGuideSheetState extends State<ConnectGuideSheet>
                       context,
                       'ต้องมีช่อง YouTube ก่อน ถ้าบัญชี Google ยังไม่มีช่อง ให้สร้างช่องใน YouTube ก่อนกดไปต่อ',
                       'You need a YouTube channel. If your Google account has no channel yet, create one on YouTube before you continue.')),
+                  color: AppTheme.warning,
+                  subtle: true,
+                ),
+              ),
+            // Instagram's pages refuse a personal account and often ask for
+            // the password again; Threads signs in through them too (owner
+            // question 2026-12-13, see instagram_sign_in_help.dart).
+            if (instagramNote != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(AppTheme.spaceLg,
+                    AppTheme.spaceXs, AppTheme.spaceLg, 0),
+                child: PostDeeNotice(
+                  key: const ValueKey('connect-guide-instagram-sign-in-note'),
+                  message: keepWordsTogether(instagramNote),
                   color: AppTheme.warning,
                   subtle: true,
                 ),

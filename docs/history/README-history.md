@@ -14,6 +14,10 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Help for connecting Instagram and Threads (2026-12-13, local candidate)
+
+- Owner: Instagram and Threads feel hardest to connect. The Production traces from 2026-12-10 to 2026-12-13 show every Instagram and Threads attempt stopping on Instagram's own pages and coming back without an account, with no message in the app. The Instagram and Threads connect guides now say a personal Instagram account cannot connect (switching to a professional account is free), that Threads needs a Threads profile, and to have the Instagram password ready. An Instagram or Threads attempt that comes back without an account, or whose link fails, shows a notice with the same advice and how to get past a failed sign-in. App only; see `apps/mobile/README.md`.
+
 ## EP in split clip set captions instead of part numbers (2026-12-11, local candidate)
 
 - Owner: customers could not see or delete the "(ตอน 1/3)" the app added to every part at send, and some will not want it. The app no longer adds anything at send. When AI writes the set's caption, separate captions turn on and each part's own text starts with "EP 2" and the AI's line for that part, editable and deletable in the part's field; the main caption gets no EP. Deleting EP from every part is remembered for the account on the phone, so the next set leaves it out. The caption style memory alone would not have done this: it learns whole example captions for the AI, while EP is put in by the app. App only; see `README.md`, "Mobile", and `ARCHITECTURE.md`.

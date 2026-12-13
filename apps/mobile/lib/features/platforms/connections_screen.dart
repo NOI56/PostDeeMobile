@@ -2229,11 +2229,17 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     // Without the billing answer (still loading or failed), a member below
     // the most accounts who cannot buy is on a plan that cannot buy.
     if (status == null || planCannotBuy) {
+      // A Pro or Business plan not paid for (an admin trial) already is
+      // "Pro or higher": it buys a plan first (owner, 2026-12-13).
+      final unpaid = extraAccountsNeedPaidPlan(status);
       return (
         footer: AccountSetSheetFooter(
           key: const ValueKey('profile-account-set-subscribe'),
-          label: _text('สมัคร Pro ขึ้นไปเพื่อซื้อบัญชีเพิ่ม',
-              'Subscribe to Pro or higher to buy more accounts'),
+          label: unpaid
+              ? accountSetPlanFirstText(context)
+              : _text('สมัคร Pro ขึ้นไปเพื่อซื้อบัญชีเพิ่ม',
+                  'Subscribe to Pro or higher to buy more accounts'),
+          detail: unpaid ? accountSetUnpaidPlanText(context) : null,
           enabled: _busyPlatform == null,
         ),
         action: _openPlans,

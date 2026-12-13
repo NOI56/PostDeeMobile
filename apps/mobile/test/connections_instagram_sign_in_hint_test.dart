@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
@@ -349,6 +350,34 @@ void main() {
     expect(_hint, findsOneWidget);
     expect(find.textContaining('Threads is not connected yet'), findsNothing);
     expect(find.textContaining('Threads'), findsWidgets);
+  });
+
+  testWidgets('the Instagram guide keeps "ครีเอเตอร์" on one line',
+      (tester) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    // The app's own font, so the line breaks fall where a phone puts them.
+    await tester.runAsync(() async {
+      final fonts = FontLoader('Anuphan');
+      for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+        fonts.addFont(
+            rootBundle.load('assets/fonts/anuphan/Anuphan-$weight.ttf'));
+      }
+      await fonts.load();
+    });
+    await tester.pumpWidget(_app(_Api(_connections())));
+    await tester.pumpAndSettle();
+
+    await _tap(tester, _key('profile-platform-connect-INSTAGRAM_REELS'));
+    expectWordOnOneLine(
+        tester,
+        find.descendant(
+            of: _key('connect-guide-step-2'),
+            matching: find.byWidgetPredicate((widget) =>
+                widget is Text && (widget.data ?? '').contains('Instagram'))),
+        'ครีเอเตอร์');
   });
 
   testWidgets('fits a small phone with large text', (tester) async {

@@ -31,6 +31,9 @@ const List<List<String>> postDeeThaiCompounds = [
   ['ปลด', 'ล็อก'],
   // The trim choice sheet, 2026-11-23: "ส่วน|ท้าย" at 360 dp with 1.3x text.
   ['ส่วน', 'ท้าย'],
+  // The Instagram connect guide, 2026-12-13: "หรือค|รีเอเตอร์" at
+  // 393 dp: the dictionary knows no part of the word, so join every piece.
+  ['ค', 'รี', 'เอ', 'เตอร์'],
 ];
 
 final RegExp _digitThenSpace = RegExp(r'(\d) (?=\S)');

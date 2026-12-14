@@ -38,6 +38,11 @@ class AiCaptionWaitFrame {
   /// Shown when motion is not allowed.
   static const still = AiCaptionWaitFrame(lines: [1, 1, 1, 1]);
 
+  /// The resting picture with [lineCount] written lines.
+  static AiCaptionWaitFrame stillFor(int lineCount) => lineCount == 4
+      ? still
+      : AiCaptionWaitFrame(lines: List.filled(lineCount, 1.0));
+
   final double clipOpacity;
 
   /// How far below its place the clip is drawn, in logical pixels.
@@ -111,24 +116,37 @@ class AiCaptionWaitFrame {
 /// rows, led by a caret, then sweeps one shimmer across them, dims them and
 /// writes again. It is an activity loop, not real progress.
 ///
-/// Reduced motion, a muted ticker or [animate] set to false show the four
-/// lines at rest and schedule no frames. The size depends only on
-/// [lineHeight], so the loop never changes layout around it. It is hidden
+/// Reduced motion, a muted ticker or [animate] set to false show the lines
+/// at rest and schedule no frames. The size depends only on [lineHeight] and
+/// [lineCount], so the loop never changes layout around it. It is hidden
 /// from screen readers: the status line next to the button announces the
 /// wait.
+///
+/// [lineCount] fits the art to a field with fewer text rows, such as a
+/// separate caption's channel box (three rows); the clip then fits those
+/// rows too. [delay] holds the whole loop back, so several boxes waiting
+/// together start one after another.
 class AiCaptionWaitArt extends StatefulWidget {
   const AiCaptionWaitArt({
     super.key,
     required this.stage,
     required this.lineHeight,
     this.animate = true,
-  });
+    this.lineCount = 4,
+    this.delay = Duration.zero,
+  }) : assert(lineCount >= 1 && lineCount <= 4);
 
   final AiCaptionWaitStage stage;
 
   /// Height of one text row of the field the art sits in.
   final double lineHeight;
   final bool animate;
+
+  /// How many text rows the art writes on, from 1 to 4.
+  final int lineCount;
+
+  /// How long the loop waits before it starts.
+  final Duration delay;
 
   /// Key of the clip; present only while the clip shows.
   static const clipKey = ValueKey('ai-caption-wait-clip');
@@ -138,8 +156,27 @@ class AiCaptionWaitArt extends StatefulWidget {
 
   static const clipHeight = 64.0;
 
+  /// How far apart the boxes of a split clip set start their loops.
+  static const partStagger = Duration(milliseconds: 250);
+
   /// Target width of each line as a share of the text area.
   static const lineWidths = [0.92, 1.0, 0.78, 0.46];
+
+  /// [lineWidths] for a field with [lineCount] rows: the last line is the
+  /// short one, as at the end of a paragraph.
+  static List<double> lineWidthsFor(int lineCount) => switch (lineCount) {
+        >= 4 => lineWidths,
+        3 => const [0.92, 1.0, 0.62],
+        2 => const [0.92, 0.58],
+        _ => const [0.7],
+      };
+
+  /// The clip's height: [clipHeight], or less when fewer than four rows are
+  /// not that tall, so the clip stays on the field's text rows.
+  static double clipHeightFor(double lineHeight, {int lineCount = 4}) =>
+      lineCount >= 4
+          ? clipHeight
+          : math.min(clipHeight, lineCount * lineHeight);
 
   /// How long one scrubber fill takes in the preparing stage.
   static const fillDuration = Duration(milliseconds: _Timeline.fillMs);
@@ -168,15 +205,16 @@ class AiCaptionWaitArt extends StatefulWidget {
       Duration(microseconds: (_Timeline.writeCycleMs * 1000).round());
 
   /// The art's height for a field whose text rows are [lineHeight] tall.
-  static double heightFor(double lineHeight) =>
-      math.max(clipHeight, 4 * lineHeight);
+  static double heightFor(double lineHeight, {int lineCount = 4}) => math.max(
+      clipHeightFor(lineHeight, lineCount: lineCount), lineCount * lineHeight);
 
   /// The frame [elapsed] after the stage began. [clipAtWriting] is what the
   /// clip showed when the writing stage took over, if it was showing.
   @visibleForTesting
   static AiCaptionWaitFrame frameAt(AiCaptionWaitStage stage, Duration elapsed,
-          {AiCaptionWaitFrame? clipAtWriting}) =>
-      _Timeline.frame(stage, elapsed.inMicroseconds / 1000, clipAtWriting);
+          {AiCaptionWaitFrame? clipAtWriting, int lineCount = 4}) =>
+      _Timeline.frame(
+          stage, elapsed.inMicroseconds / 1000, clipAtWriting, lineCount);
 
   @override
   State<AiCaptionWaitArt> createState() => _AiCaptionWaitArtState();
@@ -198,7 +236,12 @@ class _AiCaptionWaitArtState extends State<AiCaptionWaitArt>
   bool get _motionAllowed =>
       postDeeMotionAllowed(context, animate: widget.animate);
 
-  double get _elapsedMs => _clock.value * 1000;
+  double get _elapsedMs =>
+      _clock.value * 1000 -
+      widget.delay.inMicroseconds / Duration.microsecondsPerMillisecond;
+
+  AiCaptionWaitFrame _frameNow(AiCaptionWaitStage stage) => _Timeline.frame(
+      stage, _elapsedMs, _clipAtWriting, widget.lineCount);
 
   void _start() {
     _running = true;
@@ -230,9 +273,7 @@ class _AiCaptionWaitArtState extends State<AiCaptionWaitArt>
   void didUpdateWidget(covariant AiCaptionWaitArt oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.stage != oldWidget.stage && _motionAllowed) {
-      final shown = _running
-          ? _Timeline.frame(oldWidget.stage, _elapsedMs, _clipAtWriting)
-          : null;
+      final shown = _running ? _frameNow(oldWidget.stage) : null;
       _clipAtWriting = widget.stage == AiCaptionWaitStage.writing &&
               shown != null &&
               shown.showsClip
@@ -281,7 +322,8 @@ class _AiCaptionWaitArtState extends State<AiCaptionWaitArt>
                   transformHitTests: false,
                   child: PostDeeArtClip(
                     key: AiCaptionWaitArt.clipKey,
-                    height: AiCaptionWaitArt.clipHeight,
+                    height: AiCaptionWaitArt.clipHeightFor(widget.lineHeight,
+                        lineCount: widget.lineCount),
                     played: frame.played,
                     playScale: frame.playScale,
                     playOpacity: frame.playOpacity,
@@ -301,14 +343,14 @@ class _AiCaptionWaitArtState extends State<AiCaptionWaitArt>
       child: RepaintBoundary(
         child: SizedBox(
           width: double.infinity,
-          height: AiCaptionWaitArt.heightFor(widget.lineHeight),
+          height: AiCaptionWaitArt.heightFor(widget.lineHeight,
+              lineCount: widget.lineCount),
           child: animated
               ? AnimatedBuilder(
                   animation: _clock,
-                  builder: (context, _) => _picture(_Timeline.frame(
-                      widget.stage, _elapsedMs, _clipAtWriting)),
+                  builder: (context, _) => _picture(_frameNow(widget.stage)),
                 )
-              : _picture(AiCaptionWaitFrame.still),
+              : _picture(AiCaptionWaitFrame.stillFor(widget.lineCount)),
         ),
       ),
     );
@@ -342,11 +384,14 @@ class AiCaptionWaitPainter extends CustomPainter {
   /// Width of the shimmer band.
   static const bandWidth = 96.0;
 
+  static List<double> _widths(AiCaptionWaitFrame frame) =>
+      AiCaptionWaitArt.lineWidthsFor(frame.lines.length);
+
   /// The painted rectangle of line [index] at [frame] in an art [width]
   /// wide, or null while nothing of it is written.
   static Rect? lineRect(AiCaptionWaitFrame frame, int index, double width,
       double lineHeight) {
-    final w = frame.lines[index] * AiCaptionWaitArt.lineWidths[index] * width;
+    final w = frame.lines[index] * _widths(frame)[index] * width;
     if (w <= 0) return null;
     final top = index * lineHeight + (lineHeight - barHeight) / 2;
     return Rect.fromLTWH(0, top, w, barHeight);
@@ -357,7 +402,7 @@ class AiCaptionWaitPainter extends CustomPainter {
       AiCaptionWaitFrame frame, double width, double lineHeight) {
     final line = frame.caretLine;
     if (line == null || frame.caretOpacity <= 0) return null;
-    final end = frame.lines[line] * AiCaptionWaitArt.lineWidths[line] * width;
+    final end = frame.lines[line] * _widths(frame)[line] * width;
     final left = math.min(end + caretGap, width - caretWidth);
     final top = line * lineHeight + (lineHeight - caretHeight) / 2;
     return Rect.fromLTWH(left, top, caretWidth, caretHeight);
@@ -378,7 +423,7 @@ class AiCaptionWaitPainter extends CustomPainter {
           colors: [barColor, highlightColor, barColor],
         ).createShader(band);
     }
-    for (var i = 0; i < AiCaptionWaitArt.lineWidths.length; i++) {
+    for (var i = 0; i < frame.lines.length; i++) {
       final rect = lineRect(frame, i, size.width, lineHeight);
       if (rect == null) continue;
       final pill =
@@ -443,7 +488,8 @@ abstract final class _Timeline {
   /// Gentle ease-in-out for the scrubber, as in the shared clip art.
   static const fillCurve = Cubic(0.45, 0, 0.55, 1);
 
-  // Writing: the clip leaves, then four lines are written in a loop.
+  // Writing: the clip leaves, then the lines (four, or the field's rows) are
+  // written in a loop.
   static const clipExitMs = 150;
   static const clipExitScale = 0.85;
   static const lineMs = 520.0;
@@ -456,8 +502,14 @@ abstract final class _Timeline {
   static final caretFadeMs = _ms(PostDeeMotion.stateExit);
 
   static double lineStartMs(int index) => index * lineNext * lineMs;
-  static double get writtenMs => lineStartMs(3) + lineMs;
-  static double get writeCycleMs => writtenMs + shimmerMs + dimMs;
+  static double get writtenMs => writtenMsFor(4);
+  static double get writeCycleMs => writeCycleMsFor(4);
+
+  /// When [lineCount] lines are written, from a writing loop's start.
+  static double writtenMsFor(int lineCount) =>
+      lineStartMs(lineCount - 1) + lineMs;
+  static double writeCycleMsFor(int lineCount) =>
+      writtenMsFor(lineCount) + shimmerMs + dimMs;
 
   static double _ms(Duration duration) =>
       duration.inMicroseconds / Duration.microsecondsPerMillisecond;
@@ -465,12 +517,12 @@ abstract final class _Timeline {
   static double _unit(double value) => value.clamp(0.0, 1.0);
 
   static AiCaptionWaitFrame frame(AiCaptionWaitStage stage, double ms,
-          AiCaptionWaitFrame? clipAtWriting) =>
+          AiCaptionWaitFrame? clipAtWriting, [int lineCount = 4]) =>
       stage == AiCaptionWaitStage.preparing
-          ? preparing(ms)
-          : writing(ms, clipAtWriting);
+          ? preparing(ms, lineCount)
+          : writing(ms, clipAtWriting, lineCount);
 
-  static AiCaptionWaitFrame preparing(double ms) {
+  static AiCaptionWaitFrame preparing(double ms, [int lineCount = 4]) {
     final rise = PostDeeMotion.enter.transform(
         _unit((ms - clipDelayMs) / entranceMs));
     final playSeconds = (ms - playDelayMs) / 1000;
@@ -507,11 +559,12 @@ abstract final class _Timeline {
       played: played,
       playScale: playScale,
       playOpacity: playOpacity,
+      lines: lineCount == 4 ? const [0, 0, 0, 0] : List.filled(lineCount, 0.0),
     );
   }
 
   static AiCaptionWaitFrame writing(
-      double ms, AiCaptionWaitFrame? clipAtWriting) {
+      double ms, AiCaptionWaitFrame? clipAtWriting, [int lineCount = 4]) {
     var clipOpacity = 0.0;
     var clipScale = 1.0;
     final clip = clipAtWriting;
@@ -520,14 +573,15 @@ abstract final class _Timeline {
       clipOpacity = clip.clipOpacity * (1 - leave);
       clipScale = clip.clipScale + (clipExitScale - clip.clipScale) * leave;
     }
-    final lines = [0.0, 0.0, 0.0, 0.0];
+    final lines = List.filled(lineCount, 0.0);
     int? caretLine;
     var caretOpacity = 0.0;
     double? shimmer;
     var barOpacity = 1.0;
     if (ms >= clipExitMs) {
-      final loop = (ms - clipExitMs) % writeCycleMs;
-      for (var i = 0; i < 4; i++) {
+      final writtenMs = writtenMsFor(lineCount);
+      final loop = (ms - clipExitMs) % writeCycleMsFor(lineCount);
+      for (var i = 0; i < lineCount; i++) {
         final start = lineStartMs(i);
         if (loop >= start) {
           lines[i] =
@@ -538,7 +592,7 @@ abstract final class _Timeline {
       if (loop < writtenMs) {
         caretOpacity = 1;
       } else if (loop < writtenMs + caretFadeMs) {
-        caretLine = 3;
+        caretLine = lineCount - 1;
         caretOpacity = 1 - _unit((loop - writtenMs) / caretFadeMs);
       }
       if (loop >= writtenMs && loop < writtenMs + shimmerMs) {
@@ -572,15 +626,17 @@ abstract final class _Timeline {
 ///
 /// The art is aligned with the field's first text row: the overlay measures
 /// the field's editable text after layout (only while the art is wanted)
-/// and uses its offset, width and line height. When [stage] becomes null the
-/// art fades out ([PostDeeMotion.stateExit]), at once when motion is not
-/// allowed.
+/// and uses its offset, width, line height and rows: the art writes as many
+/// lines as the text area has rows, up to four, so it never runs past the
+/// field's text. When [stage] becomes null the art fades out
+/// ([PostDeeMotion.stateExit]), at once when motion is not allowed.
 class AiCaptionWaitOverlay extends StatefulWidget {
   const AiCaptionWaitOverlay({
     super.key,
     required this.field,
     this.stage,
     this.animate = true,
+    this.delay = Duration.zero,
   });
 
   final Widget field;
@@ -589,6 +645,9 @@ class AiCaptionWaitOverlay extends StatefulWidget {
   final AiCaptionWaitStage? stage;
   final bool animate;
 
+  /// Passed to [AiCaptionWaitArt.delay].
+  final Duration delay;
+
   /// Key of the art while it shows (or fades out).
   static const artKey = ValueKey('uploader-ai-caption-wait-art');
 
@@ -596,7 +655,13 @@ class AiCaptionWaitOverlay extends StatefulWidget {
   State<AiCaptionWaitOverlay> createState() => _AiCaptionWaitOverlayState();
 }
 
-typedef _ArtSlot = ({double left, double top, double width, double lineHeight});
+typedef _ArtSlot = ({
+  double left,
+  double top,
+  double width,
+  double lineHeight,
+  int rows,
+});
 
 class _AiCaptionWaitOverlayState extends State<AiCaptionWaitOverlay> {
   _ArtSlot? _slot;
@@ -625,11 +690,15 @@ class _AiCaptionWaitOverlayState extends State<AiCaptionWaitOverlay> {
     final editable = _findEditable(box);
     if (editable == null || !editable.hasSize || !editable.attached) return;
     final origin = editable.localToGlobal(Offset.zero, ancestor: box);
+    final lineHeight = editable.preferredLineHeight;
     final slot = (
       left: origin.dx,
       top: origin.dy,
       width: editable.size.width,
-      lineHeight: editable.preferredLineHeight,
+      lineHeight: lineHeight,
+      rows: lineHeight <= 0
+          ? 4
+          : (editable.size.height / lineHeight).round().clamp(1, 4),
     );
     if (slot != _slot) setState(() => _slot = slot);
   }
@@ -666,6 +735,8 @@ class _AiCaptionWaitOverlayState extends State<AiCaptionWaitOverlay> {
                         key: AiCaptionWaitOverlay.artKey,
                         stage: stage,
                         lineHeight: slot.lineHeight,
+                        lineCount: slot.rows,
+                        delay: widget.delay,
                         animate: widget.animate,
                       ),
               ),

@@ -26,6 +26,41 @@
 - Not checked on a device or with a real Instagram account; customers get
   it with the next store build and website upload.
 
+## AI caption wait art in the separate caption boxes (2026-12-14)
+
+- Owner request 2026-12-14: while AI wrote separate captions (one per
+  channel) there was no moving picture, only the small spinner beside
+  "รอสักครู่". The moving art from 2026-11-16 (the clip being scrubbed, then
+  lines written with a caret) showed only in the empty main caption field,
+  which separate captions hide (2026-12-11). The owner looked at a sample of
+  three options (`artifacts/motion-samples-2026-12-14` on the owner's
+  machine) and picked option 1: the same art inside the channel boxes.
+- While AI writes, each channel box it is writing shows that art on its text
+  rows, for a single post and for every part box of a split clip set. The
+  box's own text fades out while the art plays and comes back when the wait
+  ends (before the result sheet opens, so "กลับไปเขียนเอง" leaves the text as
+  it was); the text is only hidden, never changed. The label floats and an
+  empty box drops its hint. The box keeps its size: the art writes three
+  lines in a three-row box (`AiCaptionWaitArt.lineCount`, from the overlay's
+  measured rows; the main field still gets four), and the clip fits those
+  rows. A split set's part boxes start 250 ms apart
+  (`AiCaptionWaitArt.partStagger`).
+- A box AI's answer would not change shows no art: a channel AI is not
+  writing (switching the channel menu to one keeps the spinner moving), and in
+  a split set a part already sent or a part box the seller wrote themself.
+  Beside any art on screen the status row's mark stands still, as before.
+- Reduced motion shows three still lines with no frames scheduled. No new
+  wording; credits, cancelling, the request and the result sheet are
+  unchanged. Files: `ai_caption_wait_art.dart` (line count, delay, rows from
+  the field), `platform_caption_fields.dart` (`aiWaitStage`,
+  `aiWaitPlatforms`, `aiWaitDelay`, `animateAiWait`),
+  `uploader_caption_controls.dart`, `uploader_clip_group_composer.dart`.
+  Tests: `ai_caption_wait_art_test.dart`, new
+  `platform_caption_fields_wait_test.dart`, `uploader_ai_caption_wait_test.dart`
+  (the old "per-channel captions keep the spinner" test now expects the art),
+  `uploader_clip_group_submission_test.dart`. App only; no API or website
+  change. Not seen on a phone yet.
+
 ## Help for connecting Instagram and Threads (2026-12-13)
 
 - Owner question 2026-12-13: Instagram and Threads feel hardest to connect.

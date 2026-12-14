@@ -263,4 +263,68 @@ void main() {
     expect(line.top, _lineHeight + (_lineHeight - 10) / 2);
     expect(line.width, _width);
   });
+
+  group('a field with fewer text rows', () {
+    Widget threeRows(AiCaptionWaitStage stage, {Duration delay = Duration.zero}) =>
+        AiCaptionWaitArt(
+            stage: stage, lineHeight: _lineHeight, lineCount: 3, delay: delay);
+
+    testWidgets('three rows draw three lines and keep to those rows',
+        (tester) async {
+      expect(AiCaptionWaitArt.heightFor(_lineHeight, lineCount: 3),
+          3 * _lineHeight);
+      await tester.pumpWidget(_host(threeRows(AiCaptionWaitStage.preparing)));
+      await tester.pump();
+      final art = find.byType(AiCaptionWaitArt);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.getSize(art), const Size(_width, 3 * _lineHeight));
+      expect(tester.getSize(_clip).height, lessThanOrEqualTo(3 * _lineHeight),
+          reason: 'The clip fits the rows it sits on');
+      expect(_frame(tester).lines, [0, 0, 0]);
+
+      await tester.pumpWidget(_host(threeRows(AiCaptionWaitStage.writing)));
+      await tester.pump(AiCaptionWaitArt.clipExit + const Duration(seconds: 1));
+      expect(_frame(tester).lines, hasLength(3));
+      // The third line is the last one written before the sweep.
+      final written = AiCaptionWaitArt.lineStarts[2] +
+          AiCaptionWaitArt.linesWritten -
+          AiCaptionWaitArt.lineStarts[3];
+      await tester.pump(written - const Duration(seconds: 1) + _ms * 150);
+      expect(_frame(tester).lines, everyElement(1));
+      expect(_frame(tester).shimmer, isNotNull);
+      expect(tester.getSize(art), const Size(_width, 3 * _lineHeight));
+      final third = AiCaptionWaitPainter.lineRect(
+          _frame(tester), 2, _width, _lineHeight)!;
+      expect(third.bottom, lessThanOrEqualTo(3 * _lineHeight));
+    });
+
+    testWidgets('without motion three rows show three still lines',
+        (tester) async {
+      await tester.pumpWidget(
+          _host(threeRows(AiCaptionWaitStage.writing), reduced: true));
+      await tester.pump();
+      expect(_frame(tester).lines, [1, 1, 1]);
+      expect(_clip, findsNothing);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+    });
+
+    testWidgets('a delay holds the art back by that much', (tester) async {
+      const delay = Duration(milliseconds: 250);
+      await tester.pumpWidget(
+          _host(threeRows(AiCaptionWaitStage.preparing, delay: delay)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(_clip, findsNothing, reason: 'Its clip has not risen in yet');
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(_clip, findsOneWidget);
+
+      await tester.pumpWidget(
+          _host(threeRows(AiCaptionWaitStage.writing, delay: delay)));
+      await tester.pump(AiCaptionWaitArt.clipExit + _ms * 100);
+      expect(_frame(tester).lines, everyElement(0),
+          reason: 'A box without the delay would be writing by now');
+      await tester.pump(delay);
+      expect(_frame(tester).lines[0], greaterThan(0));
+    });
+  });
 }

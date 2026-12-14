@@ -59,6 +59,7 @@ import {
 import {
   isPlanLockedPlatform,
   planChangedReconnectReason,
+  providerDisconnectedReconnectReason,
   planPlatformNotIncludedResponse,
   type MemberPostingReader
 } from './memberPostingProvider.js';
@@ -454,12 +455,19 @@ export const registerSocialConnectionRoutes = (
     const reconnectKeys = member?.provider === 'POSTPEER'
       ? new Set(connections.filter((connection) => readConnectionProvider(connection) !== 'POSTPEER').map(connectionKey))
       : postProxy ? await readReconnectRequiredKeys(providerRules, connections) : new Set<string>();
+    // A PostProxy account PostProxy reported disconnected (the platform
+    // rejected its credentials) also needs a reconnect, unless the member
+    // posts through PostPeer; a reason above wins.
     const withReconnect = (setNumber: number) => (status: SocialConnectionStatus) => {
       if (!postProxy || !status.connected) return status;
       const saved = connections.find((connection) =>
         connection.platform === status.platform && readConnectionSetNumber(connection) === setNumber);
-      return saved && reconnectKeys.has(connectionKey(saved))
-        ? { ...status, reconnectRequired: true, ...(member ? { reconnectReason: planChangedReconnectReason } : {}) }
+      if (!saved) return status;
+      if (reconnectKeys.has(connectionKey(saved))) {
+        return { ...status, reconnectRequired: true, ...(member ? { reconnectReason: planChangedReconnectReason } : {}) };
+      }
+      return saved.providerDisconnectedAt && readConnectionProvider(saved) === 'POSTPROXY' && member?.provider !== 'POSTPEER'
+        ? { ...status, reconnectRequired: true, reconnectReason: providerDisconnectedReconnectReason }
         : status;
     };
     // BASIC with the free plan on PostPeer: platforms the plan does not include.

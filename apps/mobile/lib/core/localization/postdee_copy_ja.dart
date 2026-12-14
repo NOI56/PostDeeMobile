@@ -6,6 +6,7 @@ import 'postdee_copy_background_send.dart';
 import 'postdee_copy_business_credits.dart';
 import 'postdee_copy_catalog_gaps.dart';
 import 'postdee_copy_clip_file_gone.dart';
+import 'postdee_copy_facebook_page.dart';
 import 'postdee_copy_tiktok_agreement_at_review.dart';
 import 'postdee_copy_clip_gallery.dart';
 import 'postdee_copy_cloud_clip.dart';
@@ -30,6 +31,7 @@ const japaneseUiTranslations = <String, String>{
   ...profilePhotoJapaneseUiTranslations,
   ...connectAgainJapaneseUiTranslations,
   ...catalogGapJapaneseTranslations,
+  ...facebookPageJapaneseUiTranslations,
   ...youTubeChannelJapaneseUiTranslations,
   ...instagramSignInJapaneseUiTranslations,
   ...instagramProAccountJapaneseUiTranslations,
@@ -1922,6 +1924,8 @@ const japaneseUiTranslations = <String, String>{
       '最新のプレビューを開くには、戻って投稿の状況を確認してください。',
   'Could not play this video. Try again.':
       'この動画を再生できませんでした。もう一度お試しください。',
+  "The video didn't start. If you're on a call, end it and tap play again.":
+      '動画が再生されませんでした。通話中の場合は、通話を終えてからもう一度再生してください。',
   'Could not adjust the preview volume. Try again.':
       'プレビューの音量を調整できませんでした。もう一度お試しください。',
   '{count} percent':

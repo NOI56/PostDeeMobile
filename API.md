@@ -1183,7 +1183,10 @@ Caller is RevenueCat (`POST /billing/revenuecat/webhooks`), Google Pub/Sub
 Caller is PostProxy (`POST /webhooks/postproxy`). Any non-2xx answer makes
 PostProxy retry the delivery (up to 5 attempts over about 2.6 hours). With
 `SOCIAL_PUBLISHER=postproxy` the `platform_post.*` and `media.failed` handlers
-record publishing results (see "PostProxy publishing"); other event types are
+record publishing results (see "PostProxy publishing"). Whenever a PostProxy
+key is configured, `profile.disconnected` and `profile.connected` keep a
+connected account's "disconnected at the platform" state and push the member
+(see "`POST /webhooks/postproxy`", since 2026-12-15). Other event types are
 recorded and acknowledged only.
 
 | Code | HTTP | When it is returned |
@@ -2803,13 +2806,15 @@ Not Disturb settings still decide whether it is heard. `data` always carries
 | `support_new_message` | Each configured owner and viewer administrator with a registered device; no member identity or text |
 | `social_connection_moved` | The previous holder after `POST /social-connections/transfer`; adds `platform`, never names the new owner |
 | `social_account_set_cleanup` | The member, from automatic PostProxy group cleanup (2026-11-23); adds `setNumber` (a string), `stage` (`warning` or `removed`) and `reason` (`set_locked`, `inactive` or `connections_unhealthy`) |
+| `social_connection_disconnected` | The member, once per disconnect, when PostProxy reports that a platform rejected a connected account's sign-in (`profile.disconnected` with `origin: automated`, 2026-12-15); adds `platform` and `setNumber` (a string). The text names the platform, the account name and, for a set other than 1 or a named set, the set; never a publishing service |
 | `team_capacity_alert` | Each configured owner and viewer administrator, from the capacity alert monitor (2026-12-04; see `docs/ADMIN_CONSOLE.md`, "Capacity and sales page"); adds `checkId` (for example `posts:YOUTUBE_SHORTS:PAID`, `credits:FREE`, `failures:THREADS`, `planCap:PRO`) and `level` (`WATCH` or `PROBLEM`). Follows the owner's push mode (`POST /admin/api/capacity/alert-push`): `ALL` sends both levels, `PROBLEM_ONLY` only `PROBLEM`, `OFF` none. Names a channel or plan and a number, never a member, post or publishing service |
 
 When the member taps a push, or its row in the in-app notification list,
 Mobile opens the post for a `postId`, the support chat for
 `support_reply` (since 2026-11-22; a chat already on screen is not opened
 twice) and Connect channels for `social_account_set_cleanup` (since
-2026-11-23). Other types are only listed.
+2026-11-23) and `social_connection_disconnected` (since 2026-12-15; earlier
+builds only list it). Other types are only listed.
 
 ### `GET /social-connections`
 
@@ -2888,6 +2893,20 @@ Page choice, transfer, account-set choice and rename):
   of a member still in the PostProxy grace). With the switch off,
   `reconnectRequired` keeps today's meaning and `reconnectReason` is never
   sent. Clients that do not read it still show the existing reconnect action.
+
+Since 2026-12-15 (local candidate), with `SOCIAL_PUBLISHER=postproxy`, a
+connected PostProxy account that PostProxy reported disconnected because the
+platform rejected its sign-in reads `reconnectRequired: true` with
+`reconnectReason: "disconnected"`, in the legacy list and in every account set,
+until the member connects that slot again (any completed connect into the slot
+clears it). The state is stored as `SocialConnection.providerDisconnectedAt`
+(never sent) and is set by the `profile.disconnected` webhook or by
+`POST /social-connections/refresh` when the group lists the profile as not
+`active`; a refresh that lists it `active`, or a `profile.connected` delivery
+confirmed active, clears it. A reason above wins over `disconnected`. A member
+who posts through PostPeer never gets it. Older builds show their usual
+reconnect action, because they act on `reconnectRequired` and accept any short
+lower-case reason.
 
 With the switch on, a member who posts through PostPeer gets PostPeer's shape:
 their `TIKTOK` entries carry no `directPostPublicOnly` or
@@ -5049,7 +5068,7 @@ charges nothing otherwise or when the grant cannot be read.
 | --- | --- |
 | `videoS3Key` or `audioS3Key` | Exactly one, owned by the caller; `audioS3Key` must end in `.m4a` |
 | `selectedFrameKeys` | Optional, up to 10 owned JPEG, PNG or WebP keys |
-| `platforms` | Optional 1-5 unique platform values (`THREADS` since 2026-12-01; 1-4 before); the response then adds `platformCaptions` for each. A `THREADS` caption keeps at most one hashtag (the app offers it as the topic) and, with that hashtag, must fit 500 characters |
+| `platforms` | Optional 1-5 unique platform values (`THREADS` since 2026-12-01; 1-4 before); the response then adds `platformCaptions` for each. A `THREADS` caption keeps at most one hashtag (the app offers it as the topic) and, with that hashtag, must fit 500 characters. The rules for each channel's caption and hashtags are in "Channel caption guards" below |
 | `captionTier` | Optional `standard` (default) or `smart` |
 | `pricingModel` | Optional; the only accepted value is `"per_generation"` |
 | `expectedCredits` | The price the app showed (rules below) |
@@ -5423,8 +5442,10 @@ response field and no price changes.
   text. `captionOptions` entries past the guard are dropped; if none remain,
   the option list is the main caption. Since 2026-12-04 a main `caption` past
   the guard is replaced by the longest option that fits (see "Caption quality
-  guards"). The main caption never fails for length alone, and the language
-  checks still run afterwards.
+  guards"). Since 2026-12-15 a channel `caption` still past the guard is
+  replaced by a shared text that fits (see "Channel caption guards"). No
+  caption fails for length alone, and the language checks still run
+  afterwards.
 
 #### Caption quality guards (2026-12-04)
 
@@ -5535,6 +5556,45 @@ with `isFallback: true`.
   screen three times out of three ("เดรสลินิน" came back as "เดรสสลิม") while
   Smart read it correctly, so the letter-by-letter instruction alone does not
   fix it.
+
+#### Channel caption guards (2026-12-15)
+
+An audit found four rules for `platformCaptions` that only the prompt asked
+for. Code now enforces them. No request or response field, no price and no
+number of AI calls changes; an installed app needs no update.
+
+- **Hashtag lists:** each channel's `hashtags` are read like the shared list:
+  `#` and one word of letters, marks, digits or `_`, without repeats, at most
+  five. An entry that cannot be used (empty, not text, several words,
+  punctuation) is dropped; one such entry used to fail the whole set. A
+  channel still fails, and with it the set, when its `caption` is missing or
+  blank, its `hashtags` is not a list, or its delivered text breaks a limit
+  of that channel (for example 500 characters on Threads).
+- **Hashtags typed in a caption:** the app posts a channel's `caption` with
+  its `hashtags` after it, so both count towards the five a channel may hold
+  (Threads: one). Hashtags typed in the caption count first, and the list
+  fills what is left without repeating one the caption already has. Past the
+  limit, a hashtag at the end of the caption is removed and one inside a
+  sentence keeps its word without the `#`. The fill-up to three hashtags (see
+  "Caption quality guards") counts the typed ones as well. A `#` inside a
+  link or an entity (`/p#reviews`, `&#39;`) is not a hashtag and is left
+  alone.
+- **Threads topic:** the list is filtered before it is cut to one, so an
+  unusable first entry no longer costs a usable second one. An entry longer
+  than 50 characters, which Threads refuses as a topic, is dropped; typed in
+  the caption, it keeps its word without the `#`.
+- **Length:** a channel `caption` still past the length guard after the audit
+  (180 visible characters, 360 for `medium`, not counting hashtags typed in
+  it; see "Caption length limit") is
+  replaced by a `captionOptions` entry or the main `caption` that fits and
+  that the channel can take (no `<` or `>` on YouTube, 500 characters with
+  its hashtag on Threads), preferring one no other channel of the set uses.
+  The channel keeps its own hashtags, refitted to the new text. With no such
+  text the caption stays as written; a set never fails for length alone.
+- **Not covered:** hashtags typed in the main `caption` or a `captionOptions`
+  entry are not counted or removed, so a shared caption posted with the
+  shared `hashtags` can still hold more than five. Whether a channel caption
+  suits its channel's tone is not checked in code.
 
 #### Seller cancel keeps the charge (2026-11-16)
 
@@ -5652,8 +5712,9 @@ audio-only mode.
   an isolated audio transport. Only a clip too large to send whole is sent as
   extracted audio. Pro
   additionally supplies up to three selected frames under the existing rules.
-- Shared-caption generate/change requests cost one credit. Requests with
-  `platforms` cost one credit for each of their 1–4 selected channels.
+- A generation costs one credit for Standard and two for Smart, with or
+  without `platforms` and however many of the 1–5 channels it covers (since
+  2026-11-11; before that, one credit per selected channel).
 - Local development can keep quota usage in memory with
   `CAPTION_USAGE_STORE=memory`. Production should use
   `CAPTION_USAGE_STORE=prisma` so monthly usage survives API restarts.
@@ -5779,28 +5840,32 @@ audio-only mode.
   remains the simple override path when a seller wants a specific language,
   market, or style.
 
-Optional platform-caption generation (2026-10-23; accounting revised 2026-10-25):
+Optional platform-caption generation (2026-10-23; one price per generation
+since 2026-11-11; Threads since 2026-12-01):
 
 - Omit `platforms` to retain the existing request/result behavior. When supplied,
-  it must contain 1–4 unique values from `TIKTOK`, `YOUTUBE_SHORTS`,
-  `INSTAGRAM_REELS`, `FACEBOOK_REELS`; invalid/empty/duplicate values return
-  `400` before media download or quota reservation.
+  it must contain 1–5 unique values from `TIKTOK`, `YOUTUBE_SHORTS`,
+  `INSTAGRAM_REELS`, `FACEBOOK_REELS`, `THREADS`; invalid/empty/duplicate
+  values return `400` before media download or quota reservation.
 - The response adds `platformCaptions`, a map containing every requested key,
   with `{ "caption": string, "hashtags": string[] }` for each. Existing shared
   `caption`, `hashtags`, context and quota fields remain present. Unrequested
   channels are not returned as generated variants.
 - One requested set invokes the provider's generation operation once and
-  atomically reserves one credit per channel: 1/2/3/4 channels cost 1/2/3/4.
-  Mobile's selection starts empty and the user chooses channels independently
-  of publish destinations. It sends matching `expectedCredits` with the
-  displayed cost. Missing/mismatched confirmation for multiple channels returns
-  `409 AI_CAPTION_COST_CONFIRMATION_REQUIRED` before reservation/provider work.
+  atomically reserves one charge for the whole set, however many channels it
+  covers: 1 credit for Standard, 2 for Smart. Mobile's selection starts empty
+  and the user chooses channels independently of publish destinations. It
+  sends `pricingModel: "per_generation"` and the matching `expectedCredits`.
+  A confirmation that breaks the rules in "Request fields and credit price"
+  returns `409 AI_CAPTION_COST_CONFIRMATION_REQUIRED` before
+  reservation/provider work.
   Existing transient HTTP retries remain possible inside the single operation.
 - Gemini is instructed to adapt wording for each platform from the same clip
   evidence and writing style, without inventing prices, products, claims or
   promotions. YouTube's variant is its description, not its separate title.
 - Missing/malformed variants fail the whole generated set into the transparent
-  local fallback. It returns editable placeholders for every requested channel,
+  local fallback (one unusable hashtag inside a list is dropped instead; see
+  "Channel caption guards"). It returns editable placeholders for every requested channel,
   `isFallback: true`, `quota.charged: false` and `quota.chargedCredits: 0` when
   the complete reservation is released. Failed refunds retain `charged: true`
   and the full `chargedCredits`; no-provider/legacy-template selected sets are
@@ -5814,7 +5879,8 @@ Example additional request fields (alongside the existing clip fields):
 ```json
 {
   "platforms": ["TIKTOK", "YOUTUBE_SHORTS", "INSTAGRAM_REELS", "FACEBOOK_REELS"],
-  "expectedCredits": 4
+  "pricingModel": "per_generation",
+  "expectedCredits": 1
 }
 ```
 
@@ -8304,11 +8370,33 @@ Current notification mapping highlights:
 
 ### `POST /webhooks/postproxy`
 
-Receives PostProxy webhook deliveries for the planned switch from PostPeer to
-PostProxy (2026-11-22, local candidate). It is inactive in this release: no
-event handlers are registered, so every valid delivery is only recorded and
-acknowledged. Connecting and publishing still use `SOCIAL_PUBLISHER`; Mobile
-does not call this route.
+Receives PostProxy webhook deliveries (since 2026-11-22). Mobile does not call
+this route. Handled event types:
+
+- `platform_post.published`, `platform_post.failed`,
+  `platform_post.failed_waiting_for_retry` and `media.failed`: publishing
+  results, while the PostProxy publishing service runs (see "PostProxy
+  publishing").
+- `profile.disconnected` (since 2026-12-15): only with `origin: "automated"`
+  (PostProxy deactivated the profile after the platform rejected its sign-in).
+  `origin: "user"` covers every removal made from PostProxy's dashboard or API,
+  including PostDee's own disconnects, transfers, group cleanup and account
+  deletion, and changes nothing; so does a missing origin. The API finds this
+  environment's PostProxy connection by `data.object.id` (the profile id);
+  Staging and Production share one PostProxy account, so a profile this
+  database does not hold, or whose `platform` disagrees, is acknowledged
+  unchanged. It then reads the profile back (`GET /api/profiles/:id`): gone, it
+  changes nothing; `active`, it clears the state; otherwise it stores
+  `providerDisconnectedAt` with a compare-and-set and only the delivery that
+  set it pushes the member (`social_connection_disconnected`), so a repeated
+  delivery or a second API instance sends nothing. A read or write failure
+  answers `500`, so PostProxy retries; an owner being deleted is acknowledged.
+- `profile.connected` (since 2026-12-15): clears the stored state when the
+  profile reads back `active`; no push.
+
+Both PostProxy webhooks must be subscribed to `profile.disconnected` and
+`profile.connected` for this to run; the subscription is the switch (no
+environment variable). Subscribe only after both environments run this code.
 
 - Auth: no user token. The route is public like the RevenueCat webhook and is
   covered by the global per-address rate limit. It verifies PostProxy's

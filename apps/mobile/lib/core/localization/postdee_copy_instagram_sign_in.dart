@@ -13,10 +13,6 @@ const instagramSignInUiTranslations = <String, (String, String)>{
     'Tài khoản Instagram của bạn cần có hồ sơ Threads. Nếu chưa có, hãy mở ứng dụng Threads để tạo trước.',
     'Kailangan ng Instagram account mo ng Threads profile. Kung wala pa, buksan muna ang Threads app para gumawa nito.'
   ),
-  'Have your Instagram password ready. The page may ask you to sign in again.': (
-    'Hãy chuẩn bị sẵn mật khẩu Instagram. Trang kết nối có thể yêu cầu bạn đăng nhập lại.',
-    'Ihanda ang password mo sa Instagram. Baka hingin ng page na mag-sign in ka ulit.'
-  ),
   'Instagram is not connected yet.': (
     'Instagram chưa được kết nối.',
     'Hindi pa nakakonekta ang Instagram.'
@@ -25,19 +21,20 @@ const instagramSignInUiTranslations = <String, (String, String)>{
     'Threads chưa được kết nối.',
     'Hindi pa nakakonekta ang Threads.'
   ),
-  'If signing in fails, tap Forgot password on that page, then connect again.': (
-    'Nếu không đăng nhập được, hãy nhấn Quên mật khẩu trên trang đó, rồi kết nối lại.',
-    'Kung hindi ka makapag-sign in, i-tap ang Forgot password sa page na iyon, saka ikonekta ulit.'
-  ),
   // Instagram only (2026-12-14): signing in through Facebook left a tester on
-  // Instagram's redirect spinner.
-  'Sign in with your Instagram username and password, not through Facebook, where the page can get stuck.': (
-    'Hãy đăng nhập bằng tên người dùng và mật khẩu Instagram, đừng đăng nhập qua Facebook vì trang có thể bị treo.',
-    'Mag-sign in gamit ang username at password mo sa Instagram, hindi sa pamamagitan ng Facebook, dahil puwedeng ma-stuck ang page.'
+  // Instagram's redirect spinner. Both lines say the Instagram password is
+  // not the Facebook one (owner, 2026-12-14).
+  "Sign in with your Instagram username and password, which is not your Facebook password. Don't use the Facebook button: the page can get stuck there.": (
+    'Hãy đăng nhập bằng tên người dùng và mật khẩu Instagram, khác với mật khẩu Facebook. Đừng nhấn nút Facebook vì trang có thể bị treo.',
+    'Mag-sign in gamit ang username at password mo sa Instagram, na iba sa password mo sa Facebook. Huwag i-tap ang button ng Facebook dahil puwedeng ma-stuck ang page.'
   ),
-  'Connect again with your Instagram username and password, not through Facebook. If you forgot the password, tap Forgot password on that page.': (
-    'Hãy kết nối lại bằng tên người dùng và mật khẩu Instagram, không qua Facebook. Nếu quên mật khẩu, hãy nhấn Quên mật khẩu trên trang đó.',
-    'Ikonekta ulit gamit ang username at password mo sa Instagram, hindi sa pamamagitan ng Facebook. Kung nakalimutan mo ang password, i-tap ang Forgot password sa page na iyon.'
+  'Sign in with your Instagram username and password, which is not your Facebook password.': (
+    'Hãy đăng nhập bằng tên người dùng và mật khẩu Instagram, khác với mật khẩu Facebook.',
+    'Mag-sign in gamit ang username at password mo sa Instagram, na iba sa password mo sa Facebook.'
+  ),
+  'If you signed up for Instagram with Facebook or forgot the password, tap "Forgot password" on that page to set one first.': (
+    'Nếu bạn đã đăng ký Instagram bằng Facebook hoặc quên mật khẩu, hãy nhấn "Quên mật khẩu" trên trang đó để đặt mật khẩu trước.',
+    'Kung nag-sign up ka sa Instagram gamit ang Facebook o nakalimutan mo ang password, i-tap ang "Forgot password" sa page na iyon para gumawa muna ng password.'
   ),
 };
 
@@ -46,16 +43,14 @@ const instagramSignInJapaneseUiTranslations = <String, String>{
       '個人用アカウントは連携できません。Instagramアプリの設定から、無料でプロアカウントに切り替えられます。',
   'Your Instagram account needs a Threads profile. If it has none, open the Threads app to create one first.':
       'InstagramアカウントにThreadsプロフィールが必要です。まだない場合は、先にThreadsアプリを開いて作成してください。',
-  'Have your Instagram password ready. The page may ask you to sign in again.':
-      'Instagramのパスワードを用意しておいてください。連携ページで再度ログインを求められることがあります。',
   'Instagram is not connected yet.': 'Instagramはまだ連携されていません。',
   'Threads is not connected yet.': 'Threadsはまだ連携されていません。',
-  'If signing in fails, tap Forgot password on that page, then connect again.':
-      'ログインできない場合は、そのページで「パスワードを忘れた場合」をタップしてから、もう一度連携してください。',
-  'Sign in with your Instagram username and password, not through Facebook, where the page can get stuck.':
-      'Facebook経由ではなく、Instagramのユーザーネームとパスワードでログインしてください。Facebook経由だとページが止まることがあります。',
-  'Connect again with your Instagram username and password, not through Facebook. If you forgot the password, tap Forgot password on that page.':
-      'Facebook経由ではなく、Instagramのユーザーネームとパスワードでもう一度連携してください。パスワードを忘れた場合は、そのページで「パスワードを忘れた場合」をタップしてください。',
+  "Sign in with your Instagram username and password, which is not your Facebook password. Don't use the Facebook button: the page can get stuck there.":
+      'Instagramのユーザーネームとパスワードでログインしてください。Facebookのパスワードとは別です。Facebookのボタンは使わないでください。ページが止まることがあります。',
+  'Sign in with your Instagram username and password, which is not your Facebook password.':
+      'Instagramのユーザーネームとパスワードでログインしてください。Facebookのパスワードとは別です。',
+  'If you signed up for Instagram with Facebook or forgot the password, tap "Forgot password" on that page to set one first.':
+      'Facebookを使ってInstagramに登録した場合やパスワードを忘れた場合は、そのページで「パスワードを忘れた場合」をタップして、先にパスワードを設定してください。',
 };
 
 /// Latin-American Spanish, spread into `spanishUiTranslations`.
@@ -64,16 +59,14 @@ const instagramSignInSpanishUiTranslations = <String, String>{
       'No se puede conectar una cuenta personal. Puedes cambiar a una cuenta profesional gratis en la configuración de la app de Instagram.',
   'Your Instagram account needs a Threads profile. If it has none, open the Threads app to create one first.':
       'Tu cuenta de Instagram necesita un perfil de Threads. Si todavía no tiene uno, abre la app de Threads para crearlo primero.',
-  'Have your Instagram password ready. The page may ask you to sign in again.':
-      'Ten a mano tu contraseña de Instagram. La página puede pedirte que vuelvas a iniciar sesión.',
   'Instagram is not connected yet.': 'Instagram todavía no está conectado.',
   'Threads is not connected yet.': 'Threads todavía no está conectado.',
-  'If signing in fails, tap Forgot password on that page, then connect again.':
-      'Si no puedes iniciar sesión, toca ¿Olvidaste tu contraseña? en esa página y vuelve a conectar.',
-  'Sign in with your Instagram username and password, not through Facebook, where the page can get stuck.':
-      'Inicia sesión con tu nombre de usuario y contraseña de Instagram, no a través de Facebook, porque la página puede quedarse cargando.',
-  'Connect again with your Instagram username and password, not through Facebook. If you forgot the password, tap Forgot password on that page.':
-      'Vuelve a conectar con tu nombre de usuario y contraseña de Instagram, no a través de Facebook. Si olvidaste la contraseña, toca ¿Olvidaste tu contraseña? en esa página.',
+  "Sign in with your Instagram username and password, which is not your Facebook password. Don't use the Facebook button: the page can get stuck there.":
+      'Inicia sesión con tu nombre de usuario y contraseña de Instagram, que no es tu contraseña de Facebook. No uses el botón de Facebook, porque la página puede quedarse cargando.',
+  'Sign in with your Instagram username and password, which is not your Facebook password.':
+      'Inicia sesión con tu nombre de usuario y contraseña de Instagram, que no es tu contraseña de Facebook.',
+  'If you signed up for Instagram with Facebook or forgot the password, tap "Forgot password" on that page to set one first.':
+      'Si te registraste en Instagram con Facebook u olvidaste la contraseña, toca "¿Olvidaste tu contraseña?" en esa página para crear una primero.',
 };
 
 /// Brazilian Portuguese, spread into `portugueseUiTranslations`.
@@ -82,14 +75,12 @@ const instagramSignInPortugueseUiTranslations = <String, String>{
       'Não é possível conectar uma conta pessoal. Você pode mudar para uma conta profissional de graça nas configurações do app do Instagram.',
   'Your Instagram account needs a Threads profile. If it has none, open the Threads app to create one first.':
       'Sua conta do Instagram precisa de um perfil no Threads. Se ainda não tiver, abra o app do Threads para criar um primeiro.',
-  'Have your Instagram password ready. The page may ask you to sign in again.':
-      'Tenha a senha do Instagram em mãos. A página pode pedir que você entre de novo.',
   'Instagram is not connected yet.': 'O Instagram ainda não está conectado.',
   'Threads is not connected yet.': 'O Threads ainda não está conectado.',
-  'If signing in fails, tap Forgot password on that page, then connect again.':
-      'Se não conseguir entrar, toque em Esqueceu a senha? nessa página e conecte de novo.',
-  'Sign in with your Instagram username and password, not through Facebook, where the page can get stuck.':
-      'Entre com seu nome de usuário e senha do Instagram, não pelo Facebook, porque a página pode travar.',
-  'Connect again with your Instagram username and password, not through Facebook. If you forgot the password, tap Forgot password on that page.':
-      'Conecte de novo com seu nome de usuário e senha do Instagram, não pelo Facebook. Se esqueceu a senha, toque em Esqueceu a senha? nessa página.',
+  "Sign in with your Instagram username and password, which is not your Facebook password. Don't use the Facebook button: the page can get stuck there.":
+      'Entre com seu nome de usuário e senha do Instagram, que não é a sua senha do Facebook. Não use o botão do Facebook, porque a página pode travar.',
+  'Sign in with your Instagram username and password, which is not your Facebook password.':
+      'Entre com seu nome de usuário e senha do Instagram, que não é a sua senha do Facebook.',
+  'If you signed up for Instagram with Facebook or forgot the password, tap "Forgot password" on that page to set one first.':
+      'Se você criou o Instagram com o Facebook ou esqueceu a senha, toque em "Esqueceu a senha?" nessa página para criar uma primeiro.',
 };

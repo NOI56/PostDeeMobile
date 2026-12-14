@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/localization/postdee_localizations.dart';
 import '../../core/localization/postdee_text.dart';
 import '../shared/postdee_line_breaks.dart';
+import 'post_video_stall_watch.dart';
 
 bool videoPreviewUsesThai(BuildContext context) =>
     (Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
@@ -58,6 +59,7 @@ const _messages = <String, String>{
   'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดคลิปอีกครั้ง':
       'You switched PostDee accounts. Please reopen the video.',
   'ยังเล่นคลิปไม่ได้ ลองอีกครั้ง': 'Could not play this video. Try again.',
+  postVideoStalledThai: postVideoStalledEnglish,
   'ยังปรับเสียงไม่ได้ ลองอีกครั้ง':
       'Could not adjust the preview volume. Try again.',
 };

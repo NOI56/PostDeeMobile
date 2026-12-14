@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
+import 'package:postdee_mobile/features/uploader/post_video_immersive_frame.dart';
 import 'package:postdee_mobile/features/uploader/post_video_preview_screen.dart';
 import 'package:postdee_mobile/features/uploader/publish_post_preview.dart';
 import 'package:postdee_mobile/features/uploader/video_hdr_probe.dart';
@@ -165,6 +166,16 @@ Future<void> _moveToClipEnd(WidgetTester tester) async {
   await tester.pump();
 }
 
+final _seekBar = find.byKey(const ValueKey('post-video-preview-seek'));
+
+const _stalledMessage =
+    'คลิปยังไม่เล่น ถ้ากำลังคุยสายอยู่ ให้วางสายแล้วกดเล่นอีกครั้ง';
+
+VideoPlayerController _previewController(WidgetTester tester) => tester
+    .widget<VideoPlayer>(
+        find.byKey(const ValueKey('post-video-preview-player')))
+    .controller;
+
 void _resumePreviewMotion(WidgetTester tester) {
   final binding = tester.binding;
   if (binding.lifecycleState == AppLifecycleState.paused) {
@@ -229,7 +240,9 @@ void main() {
     expect(find.byIcon(Icons.info_outline), findsNothing);
     expect(find.byIcon(Icons.volume_up_outlined), findsNothing);
     expect(find.byIcon(Icons.volume_off_outlined), findsNothing);
-    expect(find.byType(Slider), findsNothing);
+    // The only slider is the seek bar; there is no volume slider.
+    expect(find.byType(Slider), findsOneWidget);
+    expect(_seekBar, findsOneWidget);
     expect(platform.sources.single.sourceType, DataSourceType.file);
     expect(platform.played, isEmpty);
     await tester.tap(find.byKey(const ValueKey('post-video-preview-play')));
@@ -411,7 +424,8 @@ void main() {
     expect(action, isNull);
   });
 
-  testWidgets('post preview fills the screen without a bottom control panel',
+  testWidgets(
+      'post preview fills the screen with only a thin seek bar at the bottom',
       (tester) async {
     await tester.pumpWidget(_testApp(postPreview: previewData()));
     await tester.pumpAndSettle();
@@ -430,7 +444,12 @@ void main() {
         tester.getRect(canvas),
         Offset.zero &
             (tester.view.physicalSize / tester.view.devicePixelRatio));
-    expect(find.byType(Slider), findsNothing);
+    // Owner 2026-12-14: a seek bar is back, but no restart button, volume
+    // or panel under the clip.
+    expect(find.byType(Slider), findsOneWidget);
+    expect(_seekBar, findsOneWidget);
+    expect(tester.getRect(canvas).bottom - tester.getRect(_seekBar).bottom,
+        lessThan(48));
     expect(find.byTooltip('เริ่มคลิปใหม่'), findsNothing);
     expect(find.text('0:00 / 0:30'), findsNothing);
     expect(platform.played, isEmpty);
@@ -847,7 +866,7 @@ void main() {
         findsOneWidget);
     expect(find.byKey(const ValueKey('preview-tiktok-social-rail')),
         findsOneWidget);
-    expect(find.byType(Slider), findsNothing);
+    expect(_seekBar, findsOneWidget);
     expect(find.byTooltip('เริ่มคลิปใหม่'), findsNothing);
     expect(find.text('คลิปสินค้าของฉัน.mp4'), findsNothing);
     expect(find.byKey(const ValueKey('fake-preview-video-1')), findsOneWidget);
@@ -1105,6 +1124,187 @@ void main() {
     await tester.pumpAndSettle();
     await _settleNativeDisposal(tester);
     expect(platform.disposeCounts, {1: 1});
+  });
+
+  testWidgets(
+      'a call window on top keeps the preview playable until the app leaves',
+      (tester) async {
+    // Owner 2026-12-14: during a Messenger video call the preview would not
+    // play. Android reports inactive while another window, such as a call's
+    // floating window, has focus and the preview is still on screen.
+    addTearDown(() => _resumePreviewMotion(tester));
+    await tester.pumpWidget(_testApp(postPreview: previewData()));
+    await tester.pumpAndSettle();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('post-video-preview-play')));
+    await tester.pump();
+    expect(platform.played, [1]);
+    final controller = _previewController(tester);
+    expect(controller.value.isPlaying, isTrue);
+    // The player pauses once by itself while it opens.
+    final pauses = platform.paused.length;
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    expect(controller.value.isPlaying, isTrue);
+    expect(platform.paused, hasLength(pauses));
+
+    // Leaving the app still pauses.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    await tester.pump();
+    expect(controller.value.isPlaying, isFalse);
+    expect(platform.paused, contains(1));
+    _resumePreviewMotion(tester);
+    await tester.pumpWidget(const SizedBox());
+    await _settleNativeDisposal(tester);
+  });
+
+  test('a clip viewer counts as on screen until the app leaves', () {
+    expect(postVideoStillOnScreen(null), isTrue);
+    expect(postVideoStillOnScreen(AppLifecycleState.resumed), isTrue);
+    expect(postVideoStillOnScreen(AppLifecycleState.inactive), isTrue);
+    expect(postVideoStillOnScreen(AppLifecycleState.hidden), isFalse);
+    expect(postVideoStillOnScreen(AppLifecycleState.paused), isFalse);
+    expect(postVideoStillOnScreen(AppLifecycleState.detached), isFalse);
+  });
+
+  testWidgets('the seek bar shows up only once the clip is open',
+      (tester) async {
+    final gate = Completer<void>();
+    platform = _PreviewVideoPlatform(firstCreationGate: gate);
+    VideoPlayerPlatform.instance = platform;
+    await tester.pumpWidget(_testApp(postPreview: previewData()));
+    await tester.pump();
+    expect(find.text('กำลังเปิดคลิป…'), findsOneWidget);
+    expect(_seekBar, findsNothing);
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(_seekBar, findsOneWidget);
+    expect(find.text('0:00'), findsOneWidget);
+    expect(find.text('0:30'), findsOneWidget);
+    expect(
+        tester.getSemantics(_seekBar),
+        isSemantics(
+          label: 'เลื่อนเวลาคลิป',
+          value: '0:00 / 0:30',
+          isSlider: true,
+          hasIncreaseAction: true,
+          hasDecreaseAction: true,
+        ));
+    await tester.pumpWidget(const SizedBox());
+    await _settleNativeDisposal(tester);
+  });
+
+  testWidgets(
+      'a tap on the seek bar moves a paused clip there without playing it',
+      (tester) async {
+    await tester.pumpWidget(_testApp(postPreview: previewData()));
+    await tester.pumpAndSettle();
+    // The caption and the side icons sit above the bar.
+    final barTop = tester.getRect(_seekBar).top;
+    expect(tester.getRect(find.text('ข้อความเฉพาะ TikTok')).bottom,
+        lessThanOrEqualTo(barTop));
+    expect(
+        tester
+            .getRect(find.byKey(const ValueKey('preview-tiktok-social-rail')))
+            .bottom,
+        lessThanOrEqualTo(barTop));
+
+    await tester.tap(_seekBar);
+    await tester.pumpAndSettle();
+    expect(platform.seeks.last, const Duration(seconds: 15));
+    expect(find.text('0:15'), findsOneWidget);
+    expect(_previewController(tester).value.position,
+        const Duration(seconds: 15));
+    expect(platform.played, isEmpty);
+    expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+
+    // Play starts from the chosen moment, not from the beginning.
+    await tester.tap(find.byTooltip('เล่นคลิป'));
+    await tester.pump();
+    expect(platform.played, [1]);
+    expect(platform.seeks.last, const Duration(seconds: 15));
+    await tester.pumpWidget(const SizedBox());
+    await _settleNativeDisposal(tester);
+  });
+
+  testWidgets('dragging the seek bar holds a playing clip, then plays on',
+      (tester) async {
+    await tester.pumpWidget(_testApp(postPreview: previewData()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('เล่นคลิป'));
+    await tester.pump();
+    final controller = _previewController(tester);
+    expect(controller.value.isPlaying, isTrue);
+
+    final gesture = await tester.startGesture(tester.getCenter(_seekBar));
+    await gesture.moveBy(const Offset(24, 0));
+    await tester.pump();
+    expect(controller.value.isPlaying, isFalse);
+    expect(platform.paused, contains(1));
+    // The play mark stays hidden while the finger is down.
+    expect(find.byIcon(Icons.play_arrow_rounded), findsNothing);
+    await gesture.moveBy(const Offset(24, 0));
+    await tester.pump();
+    final dragged = platform.seeks.last;
+    expect(dragged, greaterThan(const Duration(seconds: 15)));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(platform.seeks.last, dragged);
+    expect(controller.value.position, dragged);
+    expect(controller.value.isPlaying, isTrue);
+    expect(platform.played, [1, 1]);
+    await tester.pumpWidget(const SizedBox());
+    await _settleNativeDisposal(tester);
+  });
+
+  testWidgets('a clip that never moves after play explains the call',
+      (tester) async {
+    // Android keeps a video still while a call holds the sound, yet the
+    // player reports playing. The fake player's position never moves.
+    await tester.pumpWidget(_testApp(postPreview: previewData()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('เล่นคลิป'));
+    await tester.pump();
+    expect(find.byTooltip('หยุดคลิป'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text(_stalledMessage), findsNothing);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(find.text(_stalledMessage), findsOneWidget);
+    expect(find.byTooltip('เล่นคลิป'), findsOneWidget);
+    expect(_previewController(tester).value.isPlaying, isFalse);
+    expect(platform.paused, contains(1));
+
+    // Trying again clears the message.
+    await tester.tap(find.byTooltip('เล่นคลิป'));
+    await tester.pump();
+    expect(find.text(_stalledMessage), findsNothing);
+    expect(platform.played, [1, 1]);
+    await tester.pumpWidget(const SizedBox());
+    await _settleNativeDisposal(tester);
+  });
+
+  testWidgets('a clip that keeps moving never shows the call message',
+      (tester) async {
+    await tester.pumpWidget(_testApp(postPreview: previewData()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('เล่นคลิป'));
+    await tester.pump();
+    final pauses = platform.paused.length;
+    for (var second = 1; second <= 8; second++) {
+      platform.positions[1] = Duration(seconds: second);
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.text(_stalledMessage), findsNothing);
+    expect(_previewController(tester).value.isPlaying, isTrue);
+    expect(find.text('0:08'), findsOneWidget);
+    expect(platform.paused, hasLength(pauses));
+    await tester.pumpWidget(const SizedBox());
+    await _settleNativeDisposal(tester);
   });
 
   testWidgets('stays usable on a narrow phone with large text', (tester) async {

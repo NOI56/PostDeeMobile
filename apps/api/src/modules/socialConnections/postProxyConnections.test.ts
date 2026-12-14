@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createFakePostProxyClient, type FakePostProxyClient } from '../postProxy/fakePostProxyClient.js';
 import { PostProxyApiError, PostProxyRequestError, type PostProxyClient } from '../postProxy/postProxyClient.js';
 import { createUserStore } from '../users/userStore.js';
+import type { MemberPostingReader } from './memberPostingProvider.js';
 import type { PostPeerConnectClient } from './postPeerConnectClient.js';
 import {
   buildPostProxyGroupIdempotencyKey,
@@ -22,12 +23,14 @@ const createFixture = ({
   limit = 3,
   client: overrideClient,
   wrapStore,
-  groupCleanupWarningsEnabled
+  groupCleanupWarningsEnabled,
+  memberPosting
 }: {
   limit?: number;
   client?: (fake: FakePostProxyClient) => PostProxyClient;
   wrapStore?: (store: SocialConnectionStore) => SocialConnectionStore;
   groupCleanupWarningsEnabled?: boolean;
+  memberPosting?: MemberPostingReader;
 } = {}) => {
   let clock = Date.parse('2026-11-22T01:00:00.000Z');
   const baseStore = createInMemorySocialConnectionStore({ now: () => new Date(clock).toISOString() });
@@ -63,6 +66,7 @@ const createFixture = ({
     multiAccountEnabled: true,
     readAccountLimit: async () => limit,
     ...(groupCleanupWarningsEnabled !== undefined ? { groupCleanupWarningsEnabled } : {}),
+    ...(memberPosting ? { memberPosting } : {}),
     postProxy: {
       client: overrideClient ? overrideClient(fake) : fake,
       publicApiBaseUrl: 'https://api.postdee.test',
@@ -1209,6 +1213,115 @@ describe('PostProxy cleanup warnings on Connect channels', () => {
     expect(response.body).not.toHaveProperty('cleanupWarnings');
   });
 });
+describe('PostProxy accounts disconnected at the provider on Connect channels', () => {
+  type Status = { platform: string; connected: boolean; reconnectRequired?: boolean; reconnectReason?: string };
+  const statusOf = (statuses: Status[], platform: string) => statuses.find((status) => status.platform === platform)!;
+  const listFor = async (app: express.Express, userId = 'seller') =>
+    (await request(app).get('/social-connections').set('x-postdee-user-id', userId).expect(200)).body as {
+      connections: Status[]; accountSets: Array<{ setNumber: number; connections: Status[] }>;
+    };
+  const markDisconnected = async (store: SocialConnectionStore, profileId: string, disconnectedAt: string | null = '2026-11-22T01:00:00.000Z') => {
+    const connection = await store.findPostProxyConnectionByProfileId!(profileId);
+    return store.setProviderDisconnected!({
+      userId: connection!.userId, connectionId: connection!.id!, postPeerAccountId: profileId, disconnectedAt
+    });
+  };
+
+  it('reads a marked account as reconnect needed, in the legacy list and in its set', async () => {
+    const { app, store, connectAccount } = createFixture();
+    const { profile: tiktok } = await connectAccount('TIKTOK', 'tt-1');
+    const { profile: instagram } = await connectAccount('INSTAGRAM_REELS', 'ig-2', { setNumber: 2 });
+    await markDisconnected(store, instagram.id);
+
+    let listed = await listFor(app);
+    expect(statusOf(listed.connections, 'TIKTOK')).not.toHaveProperty('reconnectRequired');
+    expect(statusOf(listed.connections, 'INSTAGRAM_REELS')).toMatchObject({ connected: false });
+    const setTwo = listed.accountSets.find((set) => set.setNumber === 2)!;
+    expect(statusOf(setTwo.connections, 'INSTAGRAM_REELS')).toMatchObject({
+      connected: true, reconnectRequired: true, reconnectReason: 'disconnected'
+    });
+    expect(JSON.stringify(listed)).not.toContain('providerDisconnectedAt');
+
+    await markDisconnected(store, tiktok.id);
+    listed = await listFor(app);
+    for (const statuses of [listed.connections, listed.accountSets.find((set) => set.setNumber === 1)!.connections]) {
+      expect(statusOf(statuses, 'TIKTOK')).toMatchObject({ reconnectRequired: true, reconnectReason: 'disconnected' });
+      expect(statusOf(statuses, 'YOUTUBE_SHORTS')).not.toHaveProperty('reconnectRequired');
+    }
+    // Another member sees nothing of it.
+    expect(JSON.stringify(await listFor(app, 'other'))).not.toContain('reconnectRequired');
+  });
+
+  it('keeps the plan-change reason, and adds none for a member who posts through PostPeer', async () => {
+    let provider: 'POSTPEER' | 'POSTPROXY' = 'POSTPROXY';
+    const { app, store, connectAccount } = createFixture({
+      memberPosting: { read: async () => ({ plan: provider === 'POSTPEER' ? 'BASIC' : 'PRO', provider }) }
+    });
+    const { profile } = await connectAccount('TIKTOK', 'tt-1');
+    await markDisconnected(store, profile.id);
+    expect(statusOf((await listFor(app)).connections, 'TIKTOK'))
+      .toMatchObject({ reconnectRequired: true, reconnectReason: 'disconnected' });
+
+    provider = 'POSTPEER';
+    const listed = await listFor(app);
+    for (const statuses of [listed.connections, listed.accountSets[0]!.connections]) {
+      expect(statusOf(statuses, 'TIKTOK')).toMatchObject({ reconnectRequired: true, reconnectReason: 'plan_changed' });
+    }
+  });
+
+  it('a reconnect of the same profile clears the mark', async () => {
+    const { app, store, connectAccount } = createFixture();
+    const { profile } = await connectAccount('TIKTOK', 'tt-1');
+    await markDisconnected(store, profile.id);
+
+    // PostProxy reconnects in place: the same profile id comes back active.
+    const again = await connectAccount('TIKTOK', 'tt-1');
+    expect(again.profile.id).toBe(profile.id);
+    expect(again.refreshed.body.connectAttemptConsumed).toBe(true);
+    expect(statusOf((await listFor(app)).connections, 'TIKTOK')).not.toHaveProperty('reconnectRequired');
+    expect(await store.findPostProxyConnectionByProfileId!(profile.id)).not.toHaveProperty('providerDisconnectedAt');
+  });
+
+  it('a refresh marks a profile that is not active and clears the mark once it is, without a push', async () => {
+    const { app, store, fake, connectAccount, refresh, notifyConnectionMoved, cancelPendingPlatformPosts } = createFixture();
+    const { profile } = await connectAccount('INSTAGRAM_REELS', 'ig-1', { name: 'Shop' });
+    fake.setProfileStatus(profile.id, 'expired');
+    const callsBefore = fake.calls.length;
+
+    const marked = await refresh();
+    expect(marked.status).toBe(200);
+    expect(statusOf(marked.body.connections, 'INSTAGRAM_REELS'))
+      .toMatchObject({ connected: true, reconnectRequired: true, reconnectReason: 'disconnected' });
+    expect(await store.findPostProxyConnectionByProfileId!(profile.id))
+      .toMatchObject({ providerDisconnectedAt: '2026-11-22T01:00:00.000Z', displayName: 'Shop' });
+    // No extra PostProxy reads: the group's profile list is enough.
+    expect(fake.calls.slice(callsBefore)).not.toContain('getProfile');
+
+    // A rename while marked keeps the mark.
+    fake.simulateConnection({ groupId: 'grp_1', platform: 'instagram', platformId: 'ig-1', name: 'Shop 2', status: 'inactive' });
+    await refresh();
+    expect(await store.findPostProxyConnectionByProfileId!(profile.id))
+      .toMatchObject({ providerDisconnectedAt: '2026-11-22T01:00:00.000Z', displayName: 'Shop 2' });
+
+    fake.setProfileStatus(profile.id, 'active');
+    const cleared = await refresh();
+    expect(statusOf(cleared.body.connections, 'INSTAGRAM_REELS')).not.toHaveProperty('reconnectRequired');
+    expect(await store.findPostProxyConnectionByProfileId!(profile.id)).not.toHaveProperty('providerDisconnectedAt');
+    expect(notifyConnectionMoved).not.toHaveBeenCalled();
+    expect(cancelPendingPlatformPosts).not.toHaveBeenCalled();
+  });
+
+  it('a refresh still answers when the mark cannot be written', async () => {
+    const { refresh, fake, connectAccount } = createFixture({
+      wrapStore: (store) => ({ ...store, setProviderDisconnected: async () => { throw new Error('database unavailable'); } })
+    });
+    const { profile } = await connectAccount('TIKTOK', 'tt-1');
+    fake.setProfileStatus(profile.id, 'inactive');
+
+    expect((await refresh()).status).toBe(200);
+  });
+});
+
 // Owner report 2026-12-06: a Google account without a YouTube channel ends a
 // YouTube connect with nothing saved, and PostProxy documents no code for it.
 // The trace keeps what PostProxy actually said, so the next such attempt shows

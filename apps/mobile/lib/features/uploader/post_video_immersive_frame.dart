@@ -2,7 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../shared/postdee_line_breaks.dart';
+import 'post_video_seek_bar.dart';
 import 'publish_post_preview.dart';
+
+/// Whether a clip viewer is still on screen in [state].
+///
+/// Android reports `inactive` whenever another window has focus while the
+/// app is still in front: a call's floating window, another app's chat
+/// bubble or the notification shade. A preview that paused or refused taps
+/// then could not be played during a video call (owner, 2026-12-14). Only
+/// leaving the app (`hidden`, `paused`, `detached`) stops a clip.
+bool postVideoStillOnScreen(AppLifecycleState? state) =>
+    state == null ||
+    state == AppLifecycleState.resumed ||
+    state == AppLifecycleState.inactive;
 
 /// The full-screen look every clip viewer shares with the review preview:
 /// the clip edge to edge under the post mock-up, a tap anywhere plays or
@@ -26,6 +39,8 @@ class PostVideoImmersiveFrame extends StatelessWidget {
     this.onShowCover,
     this.message,
     this.trailing,
+    this.seekBar,
+    this.seeking = false,
   });
 
   /// A clip with no caption or channel yet still gets the same mock-up.
@@ -49,6 +64,14 @@ class PostVideoImmersiveFrame extends StatelessWidget {
   /// centred.
   final Widget? trailing;
 
+  /// The bar along the bottom edge that moves the clip to any moment. The
+  /// caption and the side icons sit above it.
+  final PostVideoSeekBar? seekBar;
+
+  /// The seller is dragging [seekBar]: the play mark hides and a shown
+  /// cover gives way to the clip.
+  final bool seeking;
+
   @override
   Widget build(BuildContext context) {
     final outer = Theme.of(context);
@@ -61,6 +84,9 @@ class PostVideoImmersiveFrame extends StatelessWidget {
         : SystemUiOverlayStyle.light;
     final message = this.message;
     final subtitle = this.subtitle;
+    final seekBar = this.seekBar;
+    final media = MediaQuery.of(context);
+    final barHeight = seekBar == null ? 0.0 : PostVideoSeekBar.height;
     return Theme(
       data: outer.copyWith(
         colorScheme: const ColorScheme.dark(
@@ -93,24 +119,30 @@ class PostVideoImmersiveFrame extends StatelessWidget {
                     key: const ValueKey('post-video-preview-play'),
                     behavior: HitTestBehavior.opaque,
                     onTap: enabled ? onTogglePlayback : null,
-                    child: PublishPostPreviewPane(
-                      immersive: true,
-                      data: preview,
-                      video: Stack(fit: StackFit.expand, children: [
-                        video,
-                        if (ready && !playing)
-                          const Center(
-                            child: IgnorePointer(
-                              child: ExcludeSemantics(
-                                child: Icon(Icons.play_arrow_rounded,
-                                    size: 76, color: Colors.white70),
+                    // The caption and side icons rise above the seek bar.
+                    child: MediaQuery(
+                      data: media.copyWith(
+                          padding: media.padding.copyWith(
+                              bottom: media.padding.bottom + barHeight)),
+                      child: PublishPostPreviewPane(
+                        immersive: true,
+                        data: preview,
+                        video: Stack(fit: StackFit.expand, children: [
+                          video,
+                          if (ready && !playing && !seeking)
+                            const Center(
+                              child: IgnorePointer(
+                                child: ExcludeSemantics(
+                                  child: Icon(Icons.play_arrow_rounded,
+                                      size: 76, color: Colors.white70),
+                                ),
                               ),
                             ),
-                          ),
-                      ]),
-                      hasStartedPlayback: hasStartedPlayback,
-                      isPlaying: playing,
-                      onShowCover: onShowCover,
+                        ]),
+                        hasStartedPlayback: hasStartedPlayback,
+                        isPlaying: playing || seeking,
+                        onShowCover: onShowCover,
+                      ),
                     ),
                   ),
                 ),
@@ -161,11 +193,18 @@ class PostVideoImmersiveFrame extends StatelessWidget {
                   ),
                 ),
               ),
+              if (seekBar != null)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: SafeArea(top: false, child: seekBar),
+                ),
               if (message != null)
                 Positioned(
                   left: 16,
                   right: 16,
-                  bottom: MediaQuery.paddingOf(context).bottom + 16,
+                  bottom: media.padding.bottom + barHeight + 16,
                   child: Material(
                     color: Colors.black87,
                     borderRadius: BorderRadius.circular(12),

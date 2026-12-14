@@ -7,6 +7,7 @@ import type { AppLanguage } from '../shared/appLanguage.js';
 import { createPublishNotifier } from './publishNotifier.js';
 import type { PushMessage, PushSender } from './pushSender.js';
 import { socialAccountSetCleanupMessage } from './postProxyGroupCleanupNotifier.js';
+import { socialConnectionDisconnectedMessage } from './socialConnectionDisconnectedNotifier.js';
 import { socialConnectionMovedMessage } from './socialConnectionMovedNotifier.js';
 import { createSupportReplyNotifier } from './supportReplyNotifier.js';
 import { createPublishingPausedTeamNotifier, createSupportTeamNotifier } from './supportTeamNotifier.js';
@@ -121,6 +122,14 @@ describe.each(['es', 'pt'] as const)('%s pushes', (language) => {
     expect(`${message.title}${message.body}`).not.toMatch(thaiLetters);
     expect(message.title).not.toBe(english.title);
     if (reason !== 'INACTIVE_FREE_ACCOUNT') expect(message.title).toContain(language === 'es' ? 'Cuenta 2' : 'Conta 2');
+  });
+
+  it('words the disconnected-account notice in its own language', () => {
+    const message = socialConnectionDisconnectedMessage(language, { platform: 'TIKTOK', displayName: 'ร้าน A & B', setNumber: 2 });
+    expect(message.title).toBe(language === 'es' ? 'TikTok se desconectó' : 'TikTok desconectado');
+    expect(message.body).toContain('"ร้าน A & B"');
+    expect(message.body).toContain(language === 'es' ? 'Cuenta 2' : 'Conta 2');
+    expect(message.body).not.toContain('หลุดการเชื่อมต่อ');
   });
 
   it('keeps the account name in the moved-account notice', () => {

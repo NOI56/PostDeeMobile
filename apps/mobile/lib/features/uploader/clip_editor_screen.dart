@@ -24,6 +24,7 @@ import 'clip_edit_stage.dart';
 import 'clip_edit_style.dart';
 import 'clip_editor_part.dart';
 import 'device_storage_full.dart';
+import 'post_video_immersive_frame.dart' show postVideoStillOnScreen;
 import 'video_picker_service.dart';
 import 'video_trim_localizations.dart';
 import 'video_trim_screen.dart' show VideoTrimFrameSource;
@@ -313,7 +314,8 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) _pause();
+    // A call's floating window taking focus is not leaving the editor.
+    if (!postVideoStillOnScreen(state)) _pause();
   }
 
   void _sessionChanged() {

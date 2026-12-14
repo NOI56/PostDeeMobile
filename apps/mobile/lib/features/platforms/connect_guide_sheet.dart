@@ -7,11 +7,14 @@ import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
 import '../shared/postdee_spring_motion.dart';
+import '../shared/postdee_toast.dart';
 import 'connect_guide_art.dart';
+import 'facebook_page_help.dart';
 import 'instagram_pro_account_guide.dart';
 import 'instagram_sign_in_help.dart';
 import 'social_platform.dart';
 import 'social_platform_logo.dart';
+import 'youtube_channel_help.dart';
 
 /// Tells the seller what happens before PostDee opens [platform]'s connection
 /// page: the page opens, they approve PostDee there, and they come back.
@@ -152,6 +155,31 @@ class _ConnectGuideSheetState extends State<ConnectGuideSheet>
     if (connect && mounted) Navigator.of(context).pop(true);
   }
 
+  /// A link under a note that opens the platform's own page for making what
+  /// the note asks for (owner request 2026-12-15); the guide stays open.
+  Widget _createLink(BuildContext context,
+          {required Key key,
+          required String label,
+          required Future<bool> Function() open,
+          required String failure}) =>
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppTheme.spaceSm),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            key: key,
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.maybeOf(context);
+              if (await open()) return;
+              messenger?.showSnackBar(postDeeToast(Text(failure),
+                  tone: PostDeeToastTone.error));
+            },
+            icon: const Icon(Icons.open_in_new, size: 18),
+            label: PostDeeBalancedWrap(child: Text(keepWordsTogether(label))),
+          ),
+        ),
+      );
+
   /// What the seller does on the platform's own page.
   String _approveStep(BuildContext context) => switch (platform) {
         SocialPlatform.youtubeShorts => _text(
@@ -282,6 +310,41 @@ class _ConnectGuideSheetState extends State<ConnectGuideSheet>
                   subtle: true,
                 ),
               ),
+            if (platform == SocialPlatform.youtubeShorts)
+              _createLink(context,
+                  key: const ValueKey('connect-guide-youtube-create-channel'),
+                  label: _text(
+                      context, 'สร้างช่อง YouTube', 'Create a YouTube channel'),
+                  open: launchYouTubeChannelCreation,
+                  failure: _text(
+                      context,
+                      'เปิดหน้าสร้างช่อง YouTube ไม่ได้ กรุณาลองใหม่อีกครั้ง',
+                      'Could not open the YouTube channel page. Please try again.')),
+            // PostDee posts only to a Facebook Page, never to a personal
+            // profile (owner request 2026-12-15).
+            if (platform == SocialPlatform.facebookReels) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(AppTheme.spaceLg,
+                    AppTheme.spaceXs, AppTheme.spaceLg, 0),
+                child: PostDeeNotice(
+                  key: const ValueKey('connect-guide-facebook-page-note'),
+                  message: keepWordsTogether(_text(
+                      context,
+                      'ต้องมีเพจ Facebook ที่คุณดูแลอยู่ โปรไฟล์ส่วนตัวโพสต์ไม่ได้ ถ้ายังไม่มีเพจ ให้สร้างเพจก่อนกดไปต่อ',
+                      'You need a Facebook Page that you manage. A personal profile cannot post. If you have no Page yet, create one before you continue.')),
+                  color: AppTheme.warning,
+                  subtle: true,
+                ),
+              ),
+              _createLink(context,
+                  key: const ValueKey('connect-guide-facebook-create-page'),
+                  label: _text(context, 'สร้างเพจ Facebook', 'Create a Facebook Page'),
+                  open: launchFacebookPageCreation,
+                  failure: _text(
+                      context,
+                      'เปิดหน้าสร้างเพจ Facebook ไม่ได้ กรุณาลองใหม่อีกครั้ง',
+                      'Could not open Facebook to create a Page. Please try again.')),
+            ],
             // Instagram's pages refuse a personal account and often ask for
             // the password again; Threads signs in through them too (owner
             // question 2026-12-13, see instagram_sign_in_help.dart).

@@ -83,6 +83,7 @@ NotificationTone notificationToneFor(PostDeeNotification notification) {
     case supportReplyPushType:
       return NotificationTone.info;
     case socialAccountSetCleanupPushType:
+    case socialConnectionDisconnectedPushType:
     case teamCapacityAlertPushType:
       return NotificationTone.attention;
   }

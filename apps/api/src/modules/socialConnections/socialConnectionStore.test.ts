@@ -584,3 +584,96 @@ describe('in-memory PostProxy connection state', () => {
     expect(connection).not.toHaveProperty('providerPlacementId');
   });
 });
+
+describe('in-memory provider-side disconnects (PostProxy profile webhooks)', () => {
+  const saveProxy = (store: ReturnType<typeof createInMemorySocialConnectionStore>, overrides: Record<string, unknown> = {}) =>
+    store.upsert({
+      userId: 'owner-a', platform: 'INSTAGRAM_REELS', setNumber: 2, provider: 'POSTPROXY',
+      postPeerAccountId: 'prof_1', externalAccountId: 'ig-1', displayName: 'Shop', ...overrides
+    });
+  const mark = (connectionId: string, disconnectedAt: string | null, overrides: Record<string, unknown> = {}) => ({
+    userId: 'owner-a', connectionId, postPeerAccountId: 'prof_1', disconnectedAt, ...overrides
+  });
+
+  it('finds a PostProxy row by its profile id only, as a copy', async () => {
+    const store = createInMemorySocialConnectionStore();
+    const saved = await saveProxy(store);
+    await store.upsert({ userId: 'owner-b', platform: 'TIKTOK', postPeerAccountId: 'integration-1' });
+
+    const found = await store.findPostProxyConnectionByProfileId!('prof_1');
+    expect(found).toMatchObject({ id: saved.id, userId: 'owner-a', provider: 'POSTPROXY', setNumber: 2 });
+    await expect(store.findPostProxyConnectionByProfileId!('integration-1')).resolves.toBeUndefined();
+    await expect(store.findPostProxyConnectionByProfileId!('prof_unknown')).resolves.toBeUndefined();
+    found!.userId = 'mutated';
+    expect((await store.findPostProxyConnectionByProfileId!('prof_1'))?.userId).toBe('owner-a');
+  });
+
+  it('sets the date once (compare-and-set) and clears it once', async () => {
+    const store = createInMemorySocialConnectionStore();
+    const { id } = await saveProxy(store);
+
+    await expect(store.setProviderDisconnected!(mark(id!, '2026-12-15T09:00:00.000Z'))).resolves.toBe(true);
+    await expect(store.setProviderDisconnected!(mark(id!, '2026-12-15T09:05:00.000Z'))).resolves.toBe(false);
+    expect((await store.listConnections({ userId: 'owner-a' }))[0]).toMatchObject({
+      providerDisconnectedAt: '2026-12-15T09:00:00.000Z'
+    });
+
+    await expect(store.setProviderDisconnected!(mark(id!, null))).resolves.toBe(true);
+    await expect(store.setProviderDisconnected!(mark(id!, null))).resolves.toBe(false);
+    expect((await store.listConnections({ userId: 'owner-a' }))[0]).not.toHaveProperty('providerDisconnectedAt');
+  });
+
+  it('touches nothing for another owner, profile, row or a PostPeer row', async () => {
+    const store = createInMemorySocialConnectionStore();
+    const { id } = await saveProxy(store);
+    const postPeer = await store.upsert({ userId: 'owner-a', platform: 'TIKTOK', postPeerAccountId: 'integration-1' });
+
+    for (const input of [
+      mark(id!, '2026-12-15T09:00:00.000Z', { userId: 'owner-b' }),
+      mark(id!, '2026-12-15T09:00:00.000Z', { postPeerAccountId: 'prof_2' }),
+      mark('missing', '2026-12-15T09:00:00.000Z'),
+      mark(postPeer.id!, '2026-12-15T09:00:00.000Z', { postPeerAccountId: 'integration-1' })
+    ]) {
+      await expect(store.setProviderDisconnected!(input)).resolves.toBe(false);
+    }
+    for (const connection of await store.listConnections({ userId: 'owner-a' })) {
+      expect(connection).not.toHaveProperty('providerDisconnectedAt');
+    }
+  });
+
+  it('clears the date on a reconnect of the same profile, but a refresh rename keeps it', async () => {
+    const store = createInMemorySocialConnectionStore();
+    const { id } = await saveProxy(store);
+    await store.setProviderDisconnected!(mark(id!, '2026-12-15T09:00:00.000Z'));
+
+    const renamed = await store.reconcileExistingConnection({
+      userId: 'owner-a', platform: 'INSTAGRAM_REELS', expectedPostPeerAccountId: 'prof_1', expectedExternalAccountId: 'ig-1',
+      integration: { provider: 'POSTPROXY', postPeerAccountId: 'prof_1', externalAccountId: 'ig-1', displayName: 'Shop 2' }
+    });
+    expect(renamed).toMatchObject({ displayName: 'Shop 2', providerDisconnectedAt: '2026-12-15T09:00:00.000Z' });
+
+    // A reconnect keeps the same PostProxy profile id and saves into the slot.
+    const reconnected = await saveProxy(store);
+    expect(reconnected.id).toBe(id);
+    expect(reconnected).not.toHaveProperty('providerDisconnectedAt');
+    expect((await store.findPostProxyConnectionByProfileId!('prof_1'))).not.toHaveProperty('providerDisconnectedAt');
+  });
+
+  it('clears the date when a connect attempt completes into the slot', async () => {
+    const store = createInMemorySocialConnectionStore();
+    const { id } = await saveProxy(store);
+    await store.setProviderDisconnected!(mark(id!, '2026-12-15T09:00:00.000Z'));
+    await store.beginConnectAttempt({
+      userId: 'owner-a', platform: 'INSTAGRAM_REELS', setNumber: 2, profileId: 'grp_2', nonceHash: 'hash-re',
+      expiresAt: '2026-12-15T09:10:00.000Z', baselineIntegrationIds: [], provider: 'POSTPROXY'
+    });
+
+    const completed = await store.completeConnectAttempt({
+      userId: 'owner-a', platform: 'INSTAGRAM_REELS', setNumber: 2, profileId: 'grp_2', nonceHash: 'hash-re',
+      now: '2026-12-15T09:01:00.000Z',
+      integration: { provider: 'POSTPROXY', postPeerAccountId: 'prof_1', externalAccountId: 'ig-1', displayName: 'Shop' }
+    });
+    expect(completed).toMatchObject({ id, postPeerAccountId: 'prof_1' });
+    expect(completed).not.toHaveProperty('providerDisconnectedAt');
+  });
+});

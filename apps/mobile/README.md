@@ -1,5 +1,23 @@
 # PostDee Mobile
 
+## A tap on a "channel disconnected" push opens Connect channels (2026-12-15)
+
+- Owner request 2026-12-15: when a platform drops a connected channel's
+  sign-in, the API now pushes the member (type
+  `social_connection_disconnected`, for example "Instagram หลุดการเชื่อมต่อ")
+  and lists that channel as `reconnectRequired` with
+  `reconnectReason: disconnected`.
+- The app opens Connect channels when the push, or its row in the
+  notification list, is tapped (`push_notification.dart`,
+  `opensConnectChannels`), and lists it with the attention tone
+  (`notifications_screen.dart`). The channel row already shows "ต้องเชื่อมต่อใหม่
+  ก่อนโพสต์" with Reconnect, and Home's channel warning names it; nothing else
+  changed. The push text comes from the API in the device's language.
+- Tests: `test/push_messaging_test.dart`, `test/notifications_screen_test.dart`
+  and `test/connections_plan_lock_test.dart` (a `disconnected` reason reads as
+  reconnect, not a plan change). Not checked on a device; Staging sends no real
+  pushes (`PUSH_SENDER=mock`).
+
 ## Facebook: a Page is needed, with a link to create one (2026-12-15)
 
 - Owner request 2026-12-15: PostDee posts only to a Facebook Page, never to

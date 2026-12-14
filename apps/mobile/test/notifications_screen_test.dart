@@ -119,6 +119,32 @@ void main() {
     expect(center.isUnread(notice), isFalse);
   });
 
+  testWidgets('a channel-disconnected notice opens Connect channels',
+      (tester) async {
+    final notice = PostDeeNotification(
+        title: 'Instagram หลุดการเชื่อมต่อ',
+        body: 'บัญชี Instagram หลุดการเชื่อมต่อ '
+            'กดเพื่อเชื่อมต่อใหม่ให้โพสต์ที่ตั้งเวลาไว้ส่งออกตามเวลา',
+        receivedAt: DateTime.now(),
+        type: socialConnectionDisconnectedPushType);
+    final center = PostDeeNotificationCenter()..add(notice);
+    var connectionOpens = 0;
+    var chatOpens = 0;
+    await tester.pumpWidget(MaterialApp(
+        home: NotificationsScreen(
+      center: center,
+      onOpenPost: (_) {},
+      onOpenSupportChat: () => chatOpens += 1,
+      onOpenConnectChannels: () => connectionOpens += 1,
+    )));
+
+    await tester.tap(find.text('Instagram หลุดการเชื่อมต่อ'));
+    await tester.pump();
+    expect(connectionOpens, 1);
+    expect(chatOpens, 0);
+    expect(center.isUnread(notice), isFalse);
+  });
+
   testWidgets('a capacity alert opens the admin console', (tester) async {
     final alert = PostDeeNotification(
         title: 'Starter sales near the limit',
@@ -278,6 +304,10 @@ void main() {
       expect(
           notificationToneFor(push('Accounts will be removed',
               type: socialAccountSetCleanupPushType)),
+          NotificationTone.attention);
+      expect(
+          notificationToneFor(push('Instagram disconnected',
+              type: socialConnectionDisconnectedPushType)),
           NotificationTone.attention);
     });
 

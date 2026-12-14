@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 
 import { createApp } from '../../app.js';
 import { readServerConfig } from '../../config/env.js';
+import { createInMemorySocialConnectionStore } from '../socialConnections/socialConnectionStore.js';
+import { createFakePostProxyClient } from './fakePostProxyClient.js';
 import { type PostProxyWebhookHandlers, verifyPostProxySignature } from './postProxyWebhookRoutes.js';
 import { createInMemoryProviderWebhookEventStore, type ProviderWebhookEventStore } from './providerWebhookEventStore.js';
 
@@ -207,5 +209,129 @@ describe('POST /webhooks/postproxy', () => {
 
     expect(response.status).toBe(503);
     expect(response.body.code).toBe('POSTPROXY_WEBHOOK_STORE_UNAVAILABLE');
+  });
+});
+
+describe('POST /webhooks/postproxy profile events in the app', () => {
+  let info: MockInstance<typeof console.info>;
+  beforeEach(() => {
+    info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+  });
+  afterEach(() => {
+    info.mockRestore();
+  });
+
+  const createProfileApp = async () => {
+    const fake = createFakePostProxyClient();
+    const group = await fake.createProfileGroup({ name: 'group', idempotencyKey: 'group-key' });
+    const profile = fake.simulateConnection({ groupId: group.id, platform: 'instagram', platformId: 'ig-1', status: 'inactive' });
+    const socialConnectionStore = createInMemorySocialConnectionStore();
+    await socialConnectionStore.upsert({
+      userId: 'seller-alert', platform: 'INSTAGRAM_REELS', provider: 'POSTPROXY', postPeerAccountId: profile.id,
+      externalAccountId: 'ig-1', displayName: 'Shop'
+    });
+    const send = vi.fn(async () => ({ invalidTokens: [] }));
+    const app = createApp({
+      config: readServerConfig({
+        POSTPROXY_WEBHOOK_SECRET: secret, SOCIAL_PUBLISHER: 'postproxy', POSTPROXY_API_KEY: 'postproxy-test-key',
+        PUBLIC_API_BASE_URL: 'https://api.postdee.test'
+      }),
+      postProxyClient: fake,
+      socialConnectionStore,
+      providerWebhookEventStore: createInMemoryProviderWebhookEventStore(),
+      supportPushSender: { send },
+      now: () => new Date(nowMs)
+    });
+    await request(app).post('/devices').set('x-postdee-user-id', 'seller-alert')
+      .send({ token: 'fcm-Token_123:APA91b-abc', platform: 'ANDROID', language: 'en' }).expect(200);
+    return { app, fake, profile, socialConnectionStore, send };
+  };
+
+  const profileBody = (id: string, type: string, object: Record<string, unknown>) => JSON.stringify({
+    id, object: 'event', type, created_at: '2026-11-22T08:00:00.000Z', data: { object }
+  });
+
+  it('marks the account, pushes once and logs no profile or member', async () => {
+    const { app, profile, socialConnectionStore, send } = await createProfileApp();
+    const disconnected = (id: string, origin: string) => profileBody(id, 'profile.disconnected', {
+      id: profile.id, name: 'Shop', platform: 'instagram', profile_group_id: 'grp_1', status: 'disconnected',
+      uid: 'ig-1', platform_id: 'ig-1', username: 'shop', origin, error: 'Token revoked', error_details: {}
+    });
+
+    const userRemoved = disconnected('whevt_prof00', 'user');
+    expect((await post(app, userRemoved, header(userRemoved))).body).toEqual({ status: 'ok' });
+    expect(send).not.toHaveBeenCalled();
+
+    const first = disconnected('whevt_prof01', 'automated');
+    expect((await post(app, first, header(first))).body).toEqual({ status: 'ok' });
+    // PostProxy may send the same disconnect again under a new event id.
+    const second = disconnected('whevt_prof02', 'automated');
+    expect((await post(app, second, header(second))).body).toEqual({ status: 'ok' });
+
+    expect(send).toHaveBeenCalledOnce();
+    expect(send).toHaveBeenCalledWith({
+      tokens: ['fcm-Token_123:APA91b-abc'],
+      title: 'Instagram disconnected',
+      body: 'Your Instagram account "Shop" lost its connection. Tap to reconnect it so your scheduled posts go out on time.',
+      data: { userId: 'seller-alert', type: 'social_connection_disconnected', platform: 'INSTAGRAM_REELS', setNumber: '1' }
+    });
+    expect(await socialConnectionStore.findPostProxyConnectionByProfileId!(profile.id))
+      .toMatchObject({ providerDisconnectedAt: '2026-11-22T08:00:00.000Z' });
+    const listed = await request(app).get('/social-connections').set('x-postdee-user-id', 'seller-alert').expect(200);
+    expect(listed.body.connections.find((status: { platform: string }) => status.platform === 'INSTAGRAM_REELS'))
+      .toMatchObject({ connected: true, reconnectRequired: true, reconnectReason: 'disconnected' });
+    const logged = info.mock.calls.map((call) => call.join(' ')).join('\n');
+    expect(logged).toContain('profile.disconnected');
+    expect(logged).not.toContain(profile.id);
+    expect(logged).not.toContain('seller-alert');
+  });
+
+  it('keeps the publishing result handlers next to the profile ones', async () => {
+    const { app } = await createProfileApp();
+    const body = deliveryBody({ id: 'whevt_post01' });
+
+    expect((await post(app, body, header(body))).body).toEqual({ status: 'ok' });
+
+    const logged = info.mock.calls.map((call) => call.join(' ')).join('\n');
+    expect(logged).toContain('"type":"platform_post.published","deliveryId":"whevt_post01","outcome":"processed"');
+  });
+
+  it('acknowledges a profile of the other environment without a push', async () => {
+    const { app, send } = await createProfileApp();
+    const body = profileBody('whevt_prof03', 'profile.disconnected', {
+      id: 'prof_other_environment', platform: 'tiktok', origin: 'automated'
+    });
+
+    const response = await post(app, body, header(body));
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ status: 'ok' });
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('clears the mark on profile.connected once the profile is active again', async () => {
+    const { app, fake, profile, socialConnectionStore, send } = await createProfileApp();
+    const disconnected = profileBody('whevt_prof04', 'profile.disconnected', {
+      id: profile.id, platform: 'instagram', origin: 'automated'
+    });
+    await post(app, disconnected, header(disconnected)).expect(200);
+    fake.setProfileStatus(profile.id, 'active');
+    const connected = profileBody('whevt_prof05', 'profile.connected', { id: profile.id, platform: 'instagram', status: 'active' });
+
+    expect((await post(app, connected, header(connected))).body).toEqual({ status: 'ok' });
+
+    expect(await socialConnectionStore.findPostProxyConnectionByProfileId!(profile.id)).not.toHaveProperty('providerDisconnectedAt');
+    expect(send).toHaveBeenCalledOnce();
+  });
+
+  it('answers 500 while the profile cannot be read, so PostProxy delivers again', async () => {
+    const { app, fake, profile, send } = await createProfileApp();
+    const body = profileBody('whevt_prof06', 'profile.disconnected', { id: profile.id, origin: 'automated' });
+    fake.failNext(new Error('PostProxy unavailable'));
+
+    expect((await post(app, body, header(body))).status).toBe(500);
+    expect(send).not.toHaveBeenCalled();
+    expect((await post(app, body, header(body))).body).toEqual({ status: 'ok' });
+    expect(send).toHaveBeenCalledOnce();
   });
 });

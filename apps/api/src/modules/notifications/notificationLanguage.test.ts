@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createInMemoryDeviceTokenStore, type DeviceTokenStore } from '../devices/deviceTokenStore.js';
 import { createPublishNotifier } from './publishNotifier.js';
+import { createSocialConnectionDisconnectedNotifier } from './socialConnectionDisconnectedNotifier.js';
 import { createSupportReplyNotifier } from './supportReplyNotifier.js';
 import { createSupportTeamNotifier } from './supportTeamNotifier.js';
 import type { PushSender } from './pushSender.js';
@@ -29,6 +30,22 @@ const cases = [
     thai: { title: 'มีข้อความใหม่ถึงทีมงาน PostDee', body: 'เปิดเว็บแอดมินเพื่ออ่านและตอบกลับ' },
     english: { title: 'New message for the PostDee team', body: 'Open the admin console to read and reply.' },
     data: { userId: 'member', type: 'support_new_message' }
+  },
+  {
+    name: 'social connection disconnected',
+    notify: (deviceTokenStore: DeviceTokenStore, pushSender: PushSender) =>
+      createSocialConnectionDisconnectedNotifier({ deviceTokenStore, pushSender })({
+        userId: 'member', platform: 'TIKTOK', setNumber: 1
+      }),
+    thai: {
+      title: 'TikTok หลุดการเชื่อมต่อ',
+      body: 'บัญชี TikTok หลุดการเชื่อมต่อ กดเพื่อเชื่อมต่อใหม่ให้โพสต์ที่ตั้งเวลาไว้ส่งออกตามเวลา'
+    },
+    english: {
+      title: 'TikTok disconnected',
+      body: 'Your TikTok account lost its connection. Tap to reconnect it so your scheduled posts go out on time.'
+    },
+    data: { userId: 'member', type: 'social_connection_disconnected', platform: 'TIKTOK', setNumber: '1' }
   }
 ];
 

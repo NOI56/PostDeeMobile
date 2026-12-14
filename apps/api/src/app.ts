@@ -88,6 +88,7 @@ import {
   type SettlePostProxyPost
 } from './modules/postProxy/postProxyPublishing.js';
 import { createPostProxyPostSync, type PostProxyPostSync } from './modules/postProxy/postProxyPostSync.js';
+import { createPostProxyProfileWebhookHandlers } from './modules/postProxy/postProxyProfileWebhooks.js';
 import {
   createInMemoryPostProxyPendingDeleteStore,
   createPrismaPostProxyPendingDeleteStore,
@@ -259,6 +260,7 @@ import type { PrismaDeviceTokenClient } from './modules/devices/prismaDeviceToke
 import { createPublishNotifier } from './modules/notifications/publishNotifier.js';
 import { createPushSenderFromConfig } from './modules/notifications/pushSenderFactory.js';
 import { createSocialConnectionMovedNotifier } from './modules/notifications/socialConnectionMovedNotifier.js';
+import { createSocialConnectionDisconnectedNotifier } from './modules/notifications/socialConnectionDisconnectedNotifier.js';
 import { createSocialAccountSetCleanupNotifier } from './modules/notifications/postProxyGroupCleanupNotifier.js';
 import { createPostProxyGroupCleanupSweeper } from './modules/postProxy/postProxyGroupCleanup.js';
 import { createOptionalPreviewUrlReader } from './modules/posts/optionalPreviewUrl.js';
@@ -1607,13 +1609,32 @@ export const createApp = (options: AppOptions = {}) => {
       })
     : undefined;
   app.locals.postProxyScheduleGuard = postProxyScheduleGuard;
+  // profile.disconnected / profile.connected: a push when a platform rejected
+  // a connected account's credentials (postProxyProfileWebhooks.ts). The
+  // PostProxy webhook subscription is the switch. The sender is built on
+  // first use, so a misconfigured sender cannot stop boot.
+  let memberAlertPushSender: PushSender | undefined;
+  const postProxyProfileWebhookHandlers = postProxyClient &&
+    socialConnectionStore.findPostProxyConnectionByProfileId && socialConnectionStore.setProviderDisconnected
+    ? createPostProxyProfileWebhookHandlers({
+        client: postProxyClient,
+        socialConnectionStore,
+        notify: createSocialConnectionDisconnectedNotifier({ deviceTokenStore, pushSender: {
+          send: (message) => (memberAlertPushSender ??= options.supportPushSender ?? createPushSenderFromConfig({ config })).send(message)
+        } }),
+        assertOwnerActive,
+        runWithOwnerLifetime,
+        now: options.now
+      })
+    : {};
   // Public like the RevenueCat webhook (no user auth; the global per-address
   // limit applies). It verifies PostProxy's signature over the raw body.
   registerPostProxyWebhookRoutes({
     router,
     config,
     store: providerWebhookEventStore,
-    handlers: options.postProxyWebhookHandlers ?? postProxyPublishing?.webhookHandlers ?? {},
+    handlers: options.postProxyWebhookHandlers ??
+      { ...(postProxyPublishing?.webhookHandlers ?? {}), ...postProxyProfileWebhookHandlers },
     now: options.now
   });
   registerAddonRoutes({ router, authMiddleware: accountAwareAuthMiddleware, config, userStore,

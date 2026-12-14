@@ -5,9 +5,11 @@
 - Owner decision 2026-12-15: AI captions look at the first 10 minutes of a
   clip at most, up from 5 (`aiCaptionMaxSourceSeconds` = 600 in
   `caption_media/caption_media_limits.dart`). The sound file, the Smart
-  preview, the stills and a split set's part windows all follow it: a small
-  clip is sent whole up to 10 minutes, and a split set's windows share 10
-  minutes (still at most 30 s a part, so up to twenty parts get 30 s each).
+  preview and the stills follow it, and a small clip is sent whole up to 10
+  minutes. A split set is windowed only when its clip is over 10 minutes, and
+  its windows still share 5 minutes (`aiCaptionWindowsMaxSeconds`, at most
+  30 s a part) exactly as before, because the joined preview has no size
+  stop.
 - Every file sent to the AI stays inside the API's 15,000,000-byte media
   budget: the whole-clip Smart preview stops writing at 13,200,000 bytes
   (FFmpeg `-fs`), copies the clip's own sound only while it fits beside the

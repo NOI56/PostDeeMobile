@@ -2639,8 +2639,9 @@ minutes of a clip at most (`aiCaptionMaxSourceSeconds`,
 (`-t 600`), the stills are spread over them, and a small clip over 10 minutes
 is not sent whole. A split set made from a longer clip shows the AI the start
 of every part instead (`caption_source_windows.dart`,
-`uploader_caption_windows.dart`): the 10 minutes are shared out evenly, at
-most 30 s a part (up to twenty parts 30 s each, thirty parts 20 s each), a
+`uploader_caption_windows.dart`): 5 minutes (`aiCaptionWindowsMaxSeconds`,
+kept at 5 when the whole-clip look grew to 10) are shared out evenly, at
+most 30 s a part (ten parts 30 s each, thirty parts 10 s each), a
 part shorter than its share shown whole. The sound is copied up to the last
 window and cut with FFmpeg's concat list (`inpoint`/`outpoint`), or, when it
 cannot be copied, read window by window (`-ss`/`-t` per input) and encoded;
@@ -2664,7 +2665,7 @@ before. The whole-clip Smart preview also stops writing at
 by about 1.5%), under the 13,500,000 bytes the uploader allows a whole clip
 beside its stills, so a very busy clip shows the AI a little less than 10
 minutes instead of failing; the split-set preview has no such stop, as its
-parts are placed on the joined media. The keyframe probe prints a CSV listing (FFmpegKit hands
+parts are placed on the joined media, which is why a set keeps its 5 minutes. The keyframe probe prints a CSV listing (FFmpegKit hands
 each printed piece of output to Dart, so the JSON listing took 2-5 s) and may
 take 8 s; it never writes its listing with `-o`, which FFmpegKit's FFprobe
 kept for later reads. Clips above 1080p take their stills one at a time on two

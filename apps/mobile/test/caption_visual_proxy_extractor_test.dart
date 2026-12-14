@@ -286,22 +286,24 @@ void main() {
       expect(arguments, isNot(contains('-fs')));
     });
 
-    group('a set that shows the AI 10 minutes', () {
+    group('a set of twenty parts (5 minutes together)', () {
       final twenty = captionPartWindows([
         for (var index = 0; index < 20; index++)
           (start: index * 60.0, end: (index + 1) * 60.0),
       ])!;
 
       test('copies a sound file that fits beside the pictures', () async {
-        expect(twenty.totalSeconds, 600);
-        final sound = soundFile(captionPreviewAudioCopyBudget(600));
+        expect(twenty.totalSeconds, 300);
+        expect(captionPreviewAudioCopyBudget(300),
+            captionPreviewAudioCopyMaxBytes);
+        final sound = soundFile(captionPreviewAudioCopyBudget(300));
         final (runs, _) = await runWith(sound: sound, parts: twenty);
         final arguments = runs.single;
         expect(
             arguments,
             containsAllInOrder([
               '-i', sound.path, '-map', '1:a:0', '-c:a', 'copy', //
-              '-t', '600.000',
+              '-t', '300.000',
             ]));
         expect(arguments, isNot(contains('-b:a')));
         expect(arguments, isNot(contains('-fs')));
@@ -309,9 +311,9 @@ void main() {
 
       test('encodes a sound file over the budget inside the preview',
           () async {
-        // A 128 kbps track of the windows (9.6 MB) with the pictures would
-        // pass the AI media limit.
-        final sound = soundFile(captionPreviewAudioCopyBudget(600) + 1);
+        // The parts' sound was made under the Standard budget (up to 12
+        // MiB); with the pictures it would pass the AI media limit.
+        final sound = soundFile(captionPreviewAudioCopyBudget(300) + 1);
         final (runs, _) = await runWith(sound: sound, parts: twenty);
         final arguments = runs.single;
         expect(arguments, containsAllInOrder(['-i', sound.path]));
@@ -321,14 +323,14 @@ void main() {
             arguments,
             containsAllInOrder([
               '-ac', '1', '-ar', '16000', '-c:a', 'aac', '-b:a', '64k', //
-              '-t', '600.000',
+              '-t', '300.000',
             ]));
         expect(arguments, isNot(contains('-fs')));
       });
 
       test('a retry after a failed keyframes-only run still encodes it',
           () async {
-        final sound = soundFile(captionPreviewAudioCopyBudget(600) + 1);
+        final sound = soundFile(captionPreviewAudioCopyBudget(300) + 1);
         final (runs, _) = await runWith(
             sound: sound,
             parts: twenty,

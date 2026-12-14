@@ -51,6 +51,41 @@ play, and asked for a way to move to any part of the clip.
 - Not checked on a phone during a real call; customers get it with the next
   store build and website upload.
 
+## AI caption wait art in the separate caption boxes (2026-12-14)
+
+- Owner request 2026-12-14: while AI wrote separate captions (one per
+  channel) there was no moving picture, only the small spinner beside
+  "รอสักครู่". The moving art from 2026-11-16 (the clip being scrubbed, then
+  lines written with a caret) showed only in the empty main caption field,
+  which separate captions hide (2026-12-11). The owner looked at a sample of
+  three options (`artifacts/motion-samples-2026-12-14` on the owner's
+  machine) and picked option 1: the same art inside the channel boxes.
+- While AI writes, each channel box it is writing shows that art on its text
+  rows, for a single post and for every part box of a split clip set. The
+  box's own text fades out while the art plays and comes back when the wait
+  ends (before the result sheet opens, so "กลับไปเขียนเอง" leaves the text as
+  it was); the text is only hidden, never changed. The label floats and an
+  empty box drops its hint. The box keeps its size: the art writes three
+  lines in a three-row box (`AiCaptionWaitArt.lineCount`, from the overlay's
+  measured rows; the main field still gets four), and the clip fits those
+  rows. A split set's part boxes start 250 ms apart
+  (`AiCaptionWaitArt.partStagger`).
+- A box AI's answer would not change shows no art: a channel AI is not
+  writing (switching the channel menu to one keeps the spinner moving), and in
+  a split set a part already sent or a part box the seller wrote themself.
+  Beside any art on screen the status row's mark stands still, as before.
+- Reduced motion shows three still lines with no frames scheduled. No new
+  wording; credits, cancelling, the request and the result sheet are
+  unchanged. Files: `ai_caption_wait_art.dart` (line count, delay, rows from
+  the field), `platform_caption_fields.dart` (`aiWaitStage`,
+  `aiWaitPlatforms`, `aiWaitDelay`, `animateAiWait`),
+  `uploader_caption_controls.dart`, `uploader_clip_group_composer.dart`.
+  Tests: `ai_caption_wait_art_test.dart`, new
+  `platform_caption_fields_wait_test.dart`, `uploader_ai_caption_wait_test.dart`
+  (the old "per-channel captions keep the spinner" test now expects the art),
+  `uploader_clip_group_submission_test.dart`. App only; no API or website
+  change. Not seen on a phone yet.
+
 ## Help for connecting Instagram and Threads (2026-12-13)
 
 - Owner question 2026-12-13: Instagram and Threads feel hardest to connect.
@@ -2235,7 +2270,6 @@ tests and offline renders, not yet on a device.
 - Not checked on a device yet. Play prices for the seven countries and Laos
   are a separate console step.
 
-
 ## Sign-in page: help line, Threads, tab title and loading line (2026-12-04)
 
 The third group from the owner's review of `postdee.app/app/` (items
@@ -2583,7 +2617,6 @@ summary (Thai and English) states the 8-day rule. Tests:
 `publish_draft_flow_test.dart` (a deleted upload drops the saved receipt and
 the next send uploads again), `api_error_message_test.dart` and
 `privacy_english_test.dart`.
-
 
 ## Audit run-4 leftovers: the deleted-clip message in every language (2026-12-03)
 
@@ -3525,7 +3558,6 @@ all of its UI is private.
   selectable language must have complete copy, dates, legal summaries and
   country names.
 
-
 ## UAE, Qatar, Kuwait and Sri Lanka join the launch countries (2026-11-29)
 
 - Owner decision 2026-11-29, after a second country check. In all four:
@@ -3549,7 +3581,6 @@ all of its UI is private.
   - the three monthly Play subscriptions are offered in the four countries;
   - the Firebase Production SMS policy allows them;
   - the Production track country list waits for production access.
-
 
 ## Monthly billing only at launch (2026-11-29)
 
@@ -3809,7 +3840,6 @@ API or data change.
   when sets are on). On the AI settings sheet the summary line and the
   "สไตล์การเขียน" button are one row: title, "น้ำเสียง: … · …", chevron.
 - New copy has English, Vietnamese and Filipino. Mobile only; no deploy.
-
 
 ## Caption writing style: Emoji choice removed (2026-11-27)
 
@@ -4175,7 +4205,6 @@ product may move. The rule and the three places are in the
   stays when a cover is chosen.
 - Mobile only; no API, data or draft change.
 
-
 ## Phone verification: launch-country picker (2026-11-15)
 
 - Owner request: phone verification should match the countries PostDee opens
@@ -4199,7 +4228,6 @@ product may move. The rule and the three places are in the
   same 11 countries (`FIREBASE_SETUP.md`), and phone verification has not been
   tested end to end on a device. No API change.
 
-
 ## AI captions default to no emoji (2026-11-15)
 
 - Owner decision: most sellers post without emoji, so the caption writing
@@ -4214,7 +4242,6 @@ product may move. The rule and the three places are in the
   "อีโมจิอัตโนมัติ" (new copy in Thai, English, Vietnamese and Filipino) or
   "อีโมจิเล็กน้อย".
 - Mobile only; no API change or deploy needed.
-
 
 ## Saved channel sets: 3 per account, Meta AI labels, TikTok reminder (2026-11-15)
 

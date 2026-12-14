@@ -781,16 +781,48 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
     return null;
   }
 
-  Widget _buildComposerPlatformCaptions(BuildContext context) {
-    final c = _clipCaptionComposer!;
+  /// The channel whose part boxes the separate captions show: the one
+  /// picked, else the first the set posts to, or null when it posts to none.
+  SocialPlatform? _composerShownCaptionPlatform(_ClipCaptionComposer c) {
     final targets = captionPlatforms.where(c.targets().contains).toList();
-    if (targets.isEmpty) return const SizedBox.shrink();
-    final platform = targets.contains(c.selectedPlatform)
+    if (targets.isEmpty) return null;
+    return targets.contains(c.selectedPlatform)
         ? c.selectedPlatform!
         : targets.first;
+  }
+
+  /// Whether AI's answer replaces [item]'s [platform] box: AI writes that
+  /// channel, the part can still change, and the seller did not write the
+  /// box themself (their own text wins over AI's).
+  bool _composerBoxAwaitsAi(
+          _ClipCaptionComposer c, ClipGroupItem item, SocialPlatform platform) =>
+      _platformSettings.aiCaptionPlatforms.contains(platform) &&
+      c.editable(item) &&
+      !c.platformOverrides.contains((item.draftId, platform));
+
+  /// Whether a part box on screen shows the AI wait art now.
+  bool _composerWaitArtShown(_ClipCaptionComposer c) {
+    final platform = _composerShownCaptionPlatform(c);
+    return platform != null &&
+        c.group.items.any((item) =>
+            item.platformApiValues.contains(platform.apiValue) &&
+            _composerBoxAwaitsAi(c, item, platform));
+  }
+
+  Widget _buildComposerPlatformCaptions(BuildContext context) {
+    final c = _clipCaptionComposer!;
+    final platform = _composerShownCaptionPlatform(c);
+    if (platform == null) return const SizedBox.shrink();
+    final targets = captionPlatforms.where(c.targets().contains).toList();
     final members = c.group.items
         .where((item) => item.platformApiValues.contains(platform.apiValue))
         .toList();
+    // The boxes AI writes start their wait art one after another.
+    final waitOrder = [
+      for (final item in members)
+        if (_composerBoxAwaitsAi(c, item, platform)) item.draftId,
+    ];
+    final waitStage = _aiCaptionChannelWaitStage;
     final busy = _captionControlsBusy;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       CaptionPlatformCategoryDropdown(
@@ -830,6 +862,12 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
                 _isGeneratingCaption ||
                 c.sharedLocked ||
                 !c.editable(item),
+            aiWaitStage: waitOrder.contains(item.draftId) ? waitStage : null,
+            aiWaitPlatforms: {platform},
+            aiWaitDelay: waitOrder.contains(item.draftId)
+                ? AiCaptionWaitArt.partStagger * waitOrder.indexOf(item.draftId)
+                : Duration.zero,
+            animateAiWait: _appIsResumed,
             onChanged: (target, value) {
               if (!c.owned ||
                   !identical(c, _clipCaptionComposer) ||

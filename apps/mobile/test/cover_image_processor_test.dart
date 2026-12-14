@@ -470,6 +470,49 @@ void main() {
     expect(video.existsSync(), isTrue);
   });
 
+  test('a full-frame still says the size FFmpeg wrote; a cover crop does not',
+      () async {
+    final root = Directory.systemTemp.createTempSync('postdee-cover-still-');
+    addTearDown(() {
+      if (root.existsSync()) root.deleteSync(recursive: true);
+    });
+    final video = File('${root.path}${Platform.pathSeparator}game.mp4')
+      ..writeAsBytesSync(const [1, 2, 3]);
+    // A landscape game recording's still: 1080 x 486 (a JPEG frame header).
+    const still = [
+      0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x11, 0x08, 0x01, 0xE6, 0x04, 0x38, //
+      0x03, 0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01, 0xFF, 0xD9,
+    ];
+    var directories = 0;
+    final processor = FfmpegCoverImageProcessor(
+      createWorkingDirectory: () async => Directory(
+          '${root.path}${Platform.pathSeparator}result-${directories++}'),
+      probeHdr: (_) async => false,
+      runCommand: (arguments) async {
+        File(arguments.last).writeAsBytesSync(still);
+        return true;
+      },
+    );
+
+    final poster = await processor(CoverImageRequest(
+      videoFile: video,
+      fileName: 'game.mp4',
+      design: const CoverDesign(),
+      fullFrame: true,
+    ));
+    expect((poster.pictureWidth, poster.pictureHeight), (1080, 486));
+
+    final cover = await processor(CoverImageRequest(
+      videoFile: video,
+      fileName: 'game.mp4',
+      design: const CoverDesign(),
+    ));
+    expect(cover.pictureWidth, isNull);
+    expect(cover.pictureHeight, isNull);
+    await poster.cleanupTemporaryFiles();
+    await cover.cleanupTemporaryFiles();
+  });
+
   test(
       'copies a gallery source into owned temp files and keeps regeneration metadata',
       () async {

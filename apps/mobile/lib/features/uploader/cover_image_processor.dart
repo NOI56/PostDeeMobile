@@ -8,6 +8,7 @@ import 'package:ffmpeg_kit_flutter_new_video/ffprobe_session.dart';
 import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
 import 'package:flutter/services.dart';
 
+import 'jpeg_image_size.dart';
 import 'kept_work_directory.dart';
 import 'publish_picture_shape.dart';
 import 'publish_video_plan.dart';
@@ -113,6 +114,8 @@ class CoverEditorResult {
     this.sourceKind = CoverSourceKind.videoFrame,
     this.sourceImagePath,
     this.sourceImageName,
+    this.pictureWidth,
+    this.pictureHeight,
   }) : _temporaryFiles = null;
 
   CoverEditorResult._temporary({
@@ -126,6 +129,8 @@ class CoverEditorResult {
     this.sourceKind = CoverSourceKind.videoFrame,
     this.sourceImagePath,
     this.sourceImageName,
+    this.pictureWidth,
+    this.pictureHeight,
   }) : _temporaryFiles = _CoverTemporaryFiles(
           temporaryDirectory,
           deleteWorkingDirectory,
@@ -139,6 +144,13 @@ class CoverEditorResult {
   final CoverSourceKind sourceKind;
   final String? sourceImagePath;
   final String? sourceImageName;
+
+  /// The size of a full-frame still ([CoverImageRequest.fullFrame]) as
+  /// FFmpeg wrote it: the clip's picture turned and in square pixels, fitted
+  /// within 1080x1920. Null for a cover crop or when the processor did not
+  /// say.
+  final int? pictureWidth;
+  final int? pictureHeight;
   final _CoverTemporaryFiles? _temporaryFiles;
 
   int get coverFrameTimeMs => design.coverFrameTimeMs;
@@ -551,7 +563,15 @@ class FfmpegCoverImageProcessor {
       }
 
       final imageBytes = await outputFile.readAsBytes();
+      // A full-frame still keeps the clip's real shape, which the composer
+      // checks its read size against.
+      final pictureSize = request.fullFrame &&
+              request.sourceKind == CoverSourceKind.videoFrame
+          ? readJpegImageSize(imageBytes)
+          : null;
       return CoverEditorResult._temporary(
+        pictureWidth: pictureSize?.width,
+        pictureHeight: pictureSize?.height,
         localImagePath: outputFile.path,
         sizeBytes: imageBytes.length,
         design: renderedDesign,

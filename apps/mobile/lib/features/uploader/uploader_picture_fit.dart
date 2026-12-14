@@ -37,6 +37,36 @@ extension _UploaderPictureFit on _UploaderScreenState {
     return width / height;
   }
 
+  /// Shows [poster], the clip's full-frame still, on the clip card, and makes
+  /// the clip's read size agree with the still's shape when they differ
+  /// ([videoSizeMatchingPicture]). The still is the picture as FFmpeg decodes
+  /// it, which is what the seller sees on the card and what the posted files
+  /// are made from: a landscape game recording stored as a portrait frame
+  /// (720 x 1600) was read as portrait, so it had no switch and the cover
+  /// picker squeezed it (owner, 2026-12-14). Called inside setState.
+  void _useVideoPoster(CoverEditorResult poster) {
+    _videoPoster = poster;
+    final pictureWidth = poster.pictureWidth;
+    final pictureHeight = poster.pictureHeight;
+    final width = _readPositiveInt(_widthController);
+    final height = _readPositiveInt(_heightController);
+    if (pictureWidth == null ||
+        pictureHeight == null ||
+        width == null ||
+        height == null) {
+      return;
+    }
+    final matched = videoSizeMatchingPicture(
+      width: width,
+      height: height,
+      pictureWidth: pictureWidth,
+      pictureHeight: pictureHeight,
+    );
+    if (matched == null) return;
+    _widthController.text = '${matched.width}';
+    _heightController.text = '${matched.height}';
+  }
+
   /// The clip's first frame, whole, for the switch's two small screens: the
   /// still made for the clip card, else the picker's thumbnail. A chosen
   /// cover is never used here, so the seller always sees their own clip.

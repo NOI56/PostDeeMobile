@@ -70,7 +70,8 @@ services:
       - key: MULTIPART_UPLOAD_SESSION_EXPIRES_SECONDS
         value: "3600"
       # --- AI caption: Gemini (listens to the clip and sees frames; Smart also
-      # watches a preview video). Smart stays off in Production until approved.
+      # watches a preview video). Smart is on in Production since 2026-12-01;
+      # AI_CAPTION_SMART_ENABLED below switches it.
       - key: CAPTION_PROVIDER
         value: gemini
       - key: GEMINI_CAPTION_MODEL

@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../core/theme/app_theme.dart';
+
 /// `m:ss`, or `h:mm:ss` from one hour, for a clip's played time.
 String formatPostVideoTime(Duration duration) {
   final total = duration.isNegative ? 0 : duration.inSeconds;
@@ -84,7 +86,7 @@ class _PostVideoSeekBarState extends State<PostVideoSeekBar> {
     final dragging = _dragMs != null;
     const timeStyle = TextStyle(
       color: Colors.white70,
-      fontSize: 12,
+      fontSize: AppTheme.fontCaption,
       fontFeatures: [FontFeature.tabularFigures()],
       shadows: [Shadow(color: Colors.black54, blurRadius: 3)],
     );

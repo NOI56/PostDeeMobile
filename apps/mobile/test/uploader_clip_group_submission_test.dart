@@ -11,6 +11,7 @@ import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/features/captions/caption_episode_memory_store.dart';
 import 'package:postdee_mobile/features/shared/postdee_notice.dart';
+import 'package:postdee_mobile/features/uploader/ai_caption_wait_art.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft_edit.dart';
 import 'package:postdee_mobile/features/uploader/clip_part_openings.dart';
@@ -1891,6 +1892,63 @@ void main() {
       await _tap(tester, 'uploader-platform-ai-apply');
       await revealVideoEnglishControl(tester, field(0));
       expect(tester.widget<TextField>(field(0)).readOnly, isFalse);
+      expect(fieldText(tester, 0), 'EP 1 The boss fight starts\n$aiInstagram');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'while AI writes, each part\'s box shows the wait art in turn, then '
+        'the text comes back (owner pick 2026-12-14)', (tester) async {
+      final fixture = _Fixture();
+      addTearDown(fixture.dispose);
+      await fixture.seed();
+      final gate = Completer<RealClipCaptionResult>();
+      fixture.aiGate = gate;
+      await fixture.mount(tester);
+      await _tap(tester, 'uploader-platform-captions-toggle');
+      await _tap(tester, 'uploader-ai-generate-button');
+      final chip = _key('ai-caption-target-$_platform');
+      if (!tester.widget<FilterChip>(chip).selected) {
+        await tester.tap(chip);
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(_key('uploader-ai-target-confirm'));
+      for (var i = 0; i < 20; i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(fixture.aiRequests, hasLength(1));
+
+      Finder artOf(int part) => find.descendant(
+          of: find.ancestor(
+              of: field(part), matching: find.byType(AiCaptionWaitOverlay)),
+          matching: find.byType(AiCaptionWaitArt));
+      double textAlpha(int part) => tester
+          .widget<EditableText>(find.descendant(
+              of: field(part), matching: find.byType(EditableText)))
+          .style
+          .color!
+          .a;
+      for (var part = 0; part < _partIds.length; part++) {
+        await revealVideoEnglishControl(tester, field(part));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(artOf(part), findsOneWidget, reason: 'part ${part + 1}');
+        expect(tester.widget<AiCaptionWaitArt>(artOf(part)).delay,
+            Duration(milliseconds: 250 * part),
+            reason: 'The parts start one after another');
+        expect(textAlpha(part), 0);
+        expect(fieldText(tester, part), isNotEmpty,
+            reason: 'The text is only hidden while AI writes');
+      }
+
+      gate.complete(answer(openings));
+      await _settle(tester);
+      expect(find.byType(AiCaptionWaitArt), findsNothing,
+          reason: 'The art is gone before the result sheet');
+      await _tap(tester, 'uploader-platform-ai-apply');
+      await revealVideoEnglishControl(tester, field(0));
+      expect(textAlpha(0), greaterThan(0.5));
       expect(fieldText(tester, 0), 'EP 1 The boss fight starts\n$aiInstagram');
       expect(tester.takeException(), isNull);
     });

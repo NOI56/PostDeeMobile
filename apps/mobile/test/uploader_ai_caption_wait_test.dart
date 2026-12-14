@@ -9,6 +9,7 @@ import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
+import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/shared/postdee_card.dart';
 import 'package:postdee_mobile/features/shared/postdee_motion.dart';
 import 'package:postdee_mobile/features/uploader/ai_caption_wait_art.dart';
@@ -389,28 +390,65 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('per-channel captions with the main field hidden keep the spinner',
-      (tester) async {
-    final fixture = _Fixture();
-    await _openCaptionStep(tester, fixture);
-    final toggle = find.byKey(const ValueKey('uploader-platform-captions-toggle'));
-    await revealCaptionControl(tester, toggle);
-    await tester.tap(toggle);
-    await tester.pumpAndSettle();
-    expect(_field, findsNothing);
+  group('per-channel captions (main field hidden)', () {
+    const tiktokBox = ValueKey('uploader-caption-TIKTOK');
 
-    final target = find.byKey(const ValueKey('ai-caption-target-TIKTOK'));
-    await revealCaptionControl(tester, target);
-    await tester.tap(target);
-    await tester.pumpAndSettle();
-    await generateCaption(tester, settle: false);
-    for (var i = 0; i < 20 && find.byKey(_indicator).evaluate().isEmpty; i++) {
-      await tester.pump(const Duration(milliseconds: 50));
+    /// Turns separate captions on, has AI write TikTok, and waits for the
+    /// wait to show.
+    Future<void> startForTikTok(WidgetTester tester, _Fixture fixture) async {
+      await _openCaptionStep(tester, fixture);
+      final toggle =
+          find.byKey(const ValueKey('uploader-platform-captions-toggle'));
+      await revealCaptionControl(tester, toggle);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(_field, findsNothing);
+
+      final target = find.byKey(const ValueKey('ai-caption-target-TIKTOK'));
+      await revealCaptionControl(tester, target);
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+      await generateCaption(tester, settle: false);
+      for (var i = 0; i < 20 && find.byKey(_indicator).evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await _pumpExit(tester);
+      expect(find.byKey(_cancel), findsOneWidget);
     }
-    await tester.pump();
-    expect(find.byKey(_cancel), findsOneWidget);
-    expect(find.byType(AiCaptionWaitArt), findsNothing);
-    expect(_indicatorWidget(tester), isA<CircularProgressIndicator>());
-    expect(tester.takeException(), isNull);
+
+    testWidgets(
+        'the box of the channel AI writes shows the art (owner pick '
+        '2026-12-14), beside a still status mark', (tester) async {
+      final fixture = _Fixture();
+      await startForTikTok(tester, fixture);
+      await tester.ensureVisible(find.byKey(tiktokBox));
+      await _pumpExit(tester);
+      expect(_art, findsOneWidget);
+      final editable = find.descendant(
+          of: find.byKey(tiktokBox), matching: find.byType(EditableText));
+      expect(tester.getTopLeft(_art), tester.getTopLeft(editable));
+      expect(tester.widget<EditableText>(editable).style.color!.a, 0,
+          reason: 'The box\'s own text steps aside while the art plays');
+      // One moving indicator at a time.
+      final icon = _indicatorWidget(tester) as Icon;
+      expect(icon.icon, Icons.edit_note_rounded);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'a box AI is not writing has no art, so the spinner moves instead',
+        (tester) async {
+      final fixture = _Fixture();
+      await startForTikTok(tester, fixture);
+      expect(_art, findsOneWidget);
+      await selectCaptionPlatform(tester, SocialPlatform.instagramReels);
+      await _pumpExit(tester);
+      expect(find.byType(AiCaptionWaitArt), findsNothing);
+      expect(_indicatorWidget(tester), isA<CircularProgressIndicator>());
+      expect(find.byKey(_cancel), findsOneWidget,
+          reason: 'The caption keeps running');
+      expect(tester.takeException(), isNull);
+    });
   });
 }

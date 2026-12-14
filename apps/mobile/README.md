@@ -1,5 +1,30 @@
 # PostDee Mobile
 
+## Instagram and Threads: the Instagram password is not the Facebook one (2026-12-15)
+
+- Owner question 2026-12-14: sellers who open Instagram through Facebook
+  think their Instagram password is their Facebook password, and a seller
+  who signed up for Instagram with Facebook may have no Instagram password
+  at all. Instagram and Threads (which signs in with Instagram) have no other
+  way to connect, so the app explains it plainly.
+- The connect guide notes for Instagram and Threads, and the notice after an
+  Instagram or Threads attempt that brought back no account, now say: sign
+  in with the Instagram username and password, which is not the Facebook
+  password (Instagram adds: don't use the Facebook button); and if you
+  signed up for Instagram with Facebook or forgot the password, tap "ลืม
+  รหัสผ่าน" on that page to set one first. The notice repeats the guide
+  note under "ยังเชื่อม … ไม่สำเร็จ". The professional-account check's other
+  causes page says the same ("ไม่มีรหัส Instagram หรือจำไม่ได้").
+- Files: `lib/features/platforms/instagram_sign_in_help.dart`,
+  `instagram_pro_account_guide.dart`, copy in
+  `lib/core/localization/postdee_copy_instagram_sign_in.dart` and
+  `postdee_copy_instagram_pro_account.dart` (seven languages), and
+  "จำ|รหัส" kept on one line in `lib/features/shared/postdee_line_breaks.dart`.
+- Tests: `test/connections_instagram_sign_in_hint_test.dart` and
+  `test/instagram_pro_account_guide_test.dart` (the new lines, English, and
+  the words staying whole). No API change. Not checked on a device;
+  customers get it with the next Play build.
+
 ## Instagram: check for a professional account, with drawn steps (2026-12-14)
 
 - Owner request 2026-12-14, after the Instagram password change below: tell

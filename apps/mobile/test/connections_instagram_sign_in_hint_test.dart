@@ -22,20 +22,19 @@ const _nonce = 'abcdefghijklmnopqrstuvwxyz0123456789_-ABCDE';
 
 // 2026-12-14: a tester signed in on Instagram's page through Facebook and
 // the page stayed on Instagram's "redirecting you" spinner, so the Instagram
-// lines say to use the Instagram username and password instead. Threads
-// keeps its lines.
+// lines say to use the Instagram username and password instead. Both
+// channels then say the Instagram password is not the Facebook one and what
+// to do without one (owner, 2026-12-14).
 const _instagramGuideThai =
     'บัญชีส่วนตัวเชื่อมไม่ได้ เปลี่ยนเป็นบัญชีมืออาชีพได้ฟรีในการตั้งค่าของแอป Instagram\n'
-    'เข้าสู่ระบบด้วยชื่อผู้ใช้และรหัสผ่าน Instagram อย่าเข้าผ่าน Facebook เพราะหน้าอาจค้าง';
+    'เข้าสู่ระบบด้วยชื่อผู้ใช้และรหัสผ่าน Instagram ซึ่งเป็นคนละรหัสกับ Facebook อย่ากดปุ่ม Facebook เพราะหน้าอาจค้าง\n'
+    'ถ้าเคยสมัคร Instagram ด้วย Facebook หรือจำรหัสไม่ได้ ให้กด "ลืมรหัสผ่าน" ในหน้านั้นเพื่อตั้งรหัสก่อน';
 const _threadsGuideThai =
     'บัญชี Instagram ต้องมีโปรไฟล์ Threads ถ้ายังไม่มี ให้เปิดแอป Threads เพื่อสร้างก่อน\n'
-    'เตรียมรหัสผ่าน Instagram ไว้ หน้าเชื่อมอาจให้เข้าสู่ระบบอีกครั้ง';
-const _instagramHintThai = 'ยังเชื่อม Instagram ไม่สำเร็จ\n'
-    'บัญชีส่วนตัวเชื่อมไม่ได้ เปลี่ยนเป็นบัญชีมืออาชีพได้ฟรีในการตั้งค่าของแอป Instagram\n'
-    'เชื่อมอีกครั้งด้วยชื่อผู้ใช้และรหัสผ่าน Instagram ไม่ใช่ผ่าน Facebook ถ้าจำรหัสไม่ได้ ให้กดลืมรหัสผ่านในหน้านั้น';
-const _threadsHintThai = 'ยังเชื่อม Threads ไม่สำเร็จ\n'
-    'บัญชี Instagram ต้องมีโปรไฟล์ Threads ถ้ายังไม่มี ให้เปิดแอป Threads เพื่อสร้างก่อน\n'
-    'ถ้าเข้าสู่ระบบไม่ผ่าน ให้กดลืมรหัสผ่านในหน้านั้น แล้วกดเชื่อมต่ออีกครั้ง';
+    'เข้าสู่ระบบด้วยชื่อผู้ใช้และรหัสผ่าน Instagram ซึ่งเป็นคนละรหัสกับ Facebook\n'
+    'ถ้าเคยสมัคร Instagram ด้วย Facebook หรือจำรหัสไม่ได้ ให้กด "ลืมรหัสผ่าน" ในหน้านั้นเพื่อตั้งรหัสก่อน';
+const _instagramHintThai = 'ยังเชื่อม Instagram ไม่สำเร็จ\n$_instagramGuideThai';
+const _threadsHintThai = 'ยังเชื่อม Threads ไม่สำเร็จ\n$_threadsGuideThai';
 
 List<SocialConnectionResult> _connections(
         {bool instagram = false, bool threads = false}) =>
@@ -341,7 +340,8 @@ void main() {
     expect(
         findDisplayText(
             "A personal account cannot connect. You can switch to a professional account for free in the Instagram app's settings.\n"
-            'Sign in with your Instagram username and password, not through Facebook, where the page can get stuck.'),
+            "Sign in with your Instagram username and password, which is not your Facebook password. Don't use the Facebook button: the page can get stuck there.\n"
+            'If you signed up for Instagram with Facebook or forgot the password, tap "Forgot password" on that page to set one first.'),
         findsOneWidget);
     await _tap(tester, _key('connect-guide-continue'));
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
@@ -352,7 +352,8 @@ void main() {
     expect(
         findDisplayText('Instagram is not connected yet.\n'
             "A personal account cannot connect. You can switch to a professional account for free in the Instagram app's settings.\n"
-            'Connect again with your Instagram username and password, not through Facebook. If you forgot the password, tap Forgot password on that page.'),
+            "Sign in with your Instagram username and password, which is not your Facebook password. Don't use the Facebook button: the page can get stuck there.\n"
+            'If you signed up for Instagram with Facebook or forgot the password, tap "Forgot password" on that page to set one first.'),
         findsOneWidget);
   });
 

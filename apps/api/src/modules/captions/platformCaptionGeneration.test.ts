@@ -106,7 +106,8 @@ describe('platform-specific real-clip captions', () => {
     undefined, null, [], {},
     { ...platformCaptions, TIKTOK: { caption: ' ', hashtags: [] } },
     { ...platformCaptions, TIKTOK: { caption: 'ข้อความ', hashtags: 'tag' } },
-    { ...platformCaptions, TIKTOK: { caption: 'ข้อความ', hashtags: [null] } },
+    // One unusable hashtag inside a list is dropped, not a reason to fail
+    // the set: see captionChannelGuards.test.ts.
     { ...platformCaptions, YOUTUBE_SHORTS: { caption: 5, hashtags: [] } }
   ].map((variants) => ({ variants })))('rejects incomplete or malformed provider variants $variants so the route can label the fallback', async ({ variants }) => {
     const { provider } = makeProvider({ ...providerPayload, platformCaptions: variants });

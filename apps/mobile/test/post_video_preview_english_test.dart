@@ -247,7 +247,13 @@ void main() {
     expect(find.byTooltip('Restart video'), findsNothing);
     expect(find.byTooltip('Mute preview'), findsNothing);
     expect(find.byTooltip('Adjust preview volume'), findsNothing);
-    expect(find.byType(Slider), findsNothing);
+    // Owner 2026-12-14: the only slider is the seek bar along the bottom.
+    expect(find.byType(Slider), findsOneWidget);
+    expect(
+        tester.getSemantics(
+            find.byKey(const ValueKey('post-video-preview-seek'))),
+        isSemantics(
+            label: 'Seek video', value: '0:00 / 0:30', isSlider: true));
     expect(fixture.platform.sources.single.sourceType, DataSourceType.file);
     expect(fixture.platform.played, isEmpty);
   });

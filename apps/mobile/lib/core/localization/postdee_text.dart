@@ -28,6 +28,7 @@ import 'postdee_copy_posts.dart';
 import 'postdee_copy_pt.dart';
 import 'postdee_copy_post_stats.dart';
 import 'postdee_copy_trim.dart';
+import 'postdee_copy_instagram_pro_account.dart';
 import 'postdee_copy_instagram_sign_in.dart';
 import 'postdee_copy_youtube_channel.dart';
 import 'postdee_copy_connect_other_account.dart';
@@ -109,6 +110,7 @@ final postDeeUiTranslations = Map<String, (String, String)>.unmodifiable({
   ...tikTokAgreementAtReviewUiTranslations,
   ...youTubeChannelUiTranslations,
   ...instagramSignInUiTranslations,
+  ...instagramProAccountUiTranslations,
   ...connectOtherAccountUiTranslations,
   ...cloudClipUiTranslations,
   ...clipGalleryUiTranslations,

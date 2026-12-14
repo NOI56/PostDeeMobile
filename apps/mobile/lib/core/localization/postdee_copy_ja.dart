@@ -1920,6 +1920,8 @@ const japaneseUiTranslations = <String, String>{
       '最新のプレビューを開くには、戻って投稿の状況を確認してください。',
   'Could not play this video. Try again.':
       'この動画を再生できませんでした。もう一度お試しください。',
+  "The video didn't start. If you're on a call, end it and tap play again.":
+      '動画が再生されませんでした。通話中の場合は、通話を終えてからもう一度再生してください。',
   'Could not adjust the preview volume. Try again.':
       'プレビューの音量を調整できませんでした。もう一度お試しください。',
   '{count} percent':

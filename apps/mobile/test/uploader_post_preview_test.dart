@@ -357,7 +357,9 @@ void main() {
     expect(_key('post-video-preview-immersive'), findsOneWidget);
     expect(_key('preview-tiktok-social-rail'), findsOneWidget);
     expect(find.text('พรีวิว'), findsOneWidget);
-    expect(find.byType(Slider), findsNothing);
+    // The seek bar is the only slider (owner request 2026-12-14).
+    expect(find.byType(Slider), findsOneWidget);
+    expect(_key('post-video-preview-seek'), findsOneWidget);
     // Without the clip editor (the website, clip sets) there are no scissors.
     expect(_key('post-video-preview-edit-clip'), findsNothing);
     expect(player.played, isEmpty);

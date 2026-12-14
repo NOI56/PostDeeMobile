@@ -8,6 +8,7 @@ import 'package:video_player/video_player.dart';
 import '../../core/auth/auth_session.dart';
 import '../shared/postdee_press_feedback.dart';
 import 'post_video_immersive_frame.dart';
+import 'post_video_seek_bar.dart';
 import 'publish_post_preview.dart';
 import 'video_hdr_probe.dart';
 import 'video_preview_localizations.dart';
@@ -95,6 +96,14 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
   static const _initializationTimeout = Duration(seconds: 15);
   static const _commandTimeout = Duration(seconds: 5);
   static const _hdrProbeTimeout = Duration(seconds: 3);
+
+  /// How long a playing clip may stand still before the preview says so.
+  static const _stallCheckInterval = Duration(seconds: 3);
+
+  /// Shown when the player accepted play but the clip never moved: Android
+  /// refuses a video its sound while a phone or video call holds the audio.
+  static const _stalledMessage =
+      'คลิปยังไม่เล่น ถ้ากำลังคุยสายอยู่ ให้วางสายแล้วกดเล่นอีกครั้ง';
   final _releasedControllers = Set<VideoPlayerController>.identity();
   VideoPlayerController? _controller;
   Completer<void>? _initializationGate;
@@ -106,6 +115,9 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
   bool _commandPending = false;
   String? _errorMessage;
   String? _playbackMessage;
+  Timer? _stallTimer;
+  bool _seeking = false;
+  bool _resumeAfterSeek = false;
   AuthSessionBinding? _ownerBinding;
   bool _accessRevoked = false;
   final _sessions = PostDeeAuthSessionStore.instance;
@@ -119,8 +131,8 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    final lifecycle = WidgetsBinding.instance.lifecycleState;
-    _foreground = lifecycle == null || lifecycle == AppLifecycleState.resumed;
+    _foreground =
+        postVideoStillOnScreen(WidgetsBinding.instance.lifecycleState);
     if (_requiresOwnerBinding) {
       _ownerBinding = widget.ownerSession ?? _sessions.captureSession();
       _sessions.addListener(_onSessionChanged);
@@ -177,13 +189,14 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
     if (controller != null) _releaseController(controller);
     setState(() {
       _loading = false;
+      _seeking = false;
       _errorMessage = 'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดคลิปอีกครั้ง';
     });
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    _foreground = state == AppLifecycleState.resumed;
+    _foreground = postVideoStillOnScreen(state);
     if (!_foreground) _pauseCurrent();
     if (mounted) setState(() {});
   }
@@ -322,6 +335,7 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
       _releaseController(controller);
       setState(() {
         _commandPending = false;
+        _seeking = false;
         _errorMessage = 'ยังเปิดคลิปไม่ได้';
       });
       return;
@@ -341,6 +355,7 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
       _errorMessage = null;
       _playbackMessage = null;
       _commandPending = false;
+      _seeking = false;
     });
     unawaited(_initialize());
   }
@@ -367,6 +382,8 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
     // A pending play continuation stays cancelled even if the app resumes
     // before its native seek request completes.
     _playbackVersion++;
+    _stopStallWatch();
+    _resumeAfterSeek = false;
     final controller = _controller;
     if (controller != null) unawaited(_pauseSafely(controller));
   }
@@ -433,22 +450,117 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
   void _togglePlayback() {
     unawaited(_runCommand((controller, isActive) async {
       if (controller.value.isPlaying) {
+        _stopStallWatch();
         await controller.pause();
       } else {
         if (controller.value.position >= controller.value.duration) {
           await controller.seekTo(Duration.zero);
         }
         if (isActive()) {
-          await controller.play();
+          await _playWatched(controller, isActive);
         }
       }
     }));
+  }
+
+  Future<void> _playWatched(
+      VideoPlayerController controller, bool Function() isActive) async {
+    await controller.play();
+    if (isActive()) _watchForStall(controller);
+  }
+
+  /// The plugin reports playing as soon as play is asked, even when Android
+  /// keeps the clip still (a call holds the audio). A clip that has not
+  /// moved for [_stallCheckInterval] is paused with an explanation instead
+  /// of looking frozen.
+  void _watchForStall(VideoPlayerController controller) {
+    _stopStallWatch();
+    final version = _initializationVersion;
+    var last = controller.value.position;
+    _stallTimer = Timer.periodic(_stallCheckInterval, (timer) {
+      final value = controller.value;
+      if (!_isCurrent(controller, version) || !value.isPlaying) {
+        timer.cancel();
+        if (identical(_stallTimer, timer)) _stallTimer = null;
+        return;
+      }
+      if (_seeking || value.isBuffering || value.position != last) {
+        last = value.position;
+        return;
+      }
+      _pauseCurrent();
+      setState(() => _playbackMessage = _stalledMessage);
+    });
+  }
+
+  void _stopStallWatch() {
+    _stallTimer?.cancel();
+    _stallTimer = null;
+  }
+
+  bool get _canSeek =>
+      !_loading &&
+      _controller != null &&
+      _errorMessage == null &&
+      _foreground &&
+      !_accessRevoked;
+
+  /// A drag or tap on the seek bar holds the clip still while it moves.
+  void _startSeek() {
+    final controller = _controller;
+    if (controller == null || !_canSeek) return;
+    final resume = controller.value.isPlaying;
+    _pauseCurrent();
+    _resumeAfterSeek = resume;
+    setState(() {
+      _seeking = true;
+      _playbackMessage = null;
+    });
+  }
+
+  void _seekTo(Duration position) {
+    final controller = _controller;
+    if (controller == null || !_seeking || !_canSeek) return;
+    unawaited(_seekSafely(controller, position));
+  }
+
+  void _endSeek(Duration position) {
+    final controller = _controller;
+    final resume = _resumeAfterSeek;
+    final wasSeeking = _seeking;
+    _resumeAfterSeek = false;
+    setState(() => _seeking = false);
+    if (!wasSeeking || controller == null || !_canSeek) return;
+    final version = _initializationVersion;
+    final playbackVersion = _playbackVersion;
+    unawaited(() async {
+      await _seekSafely(controller, position);
+      // Plays on from the new moment only if it was playing before the
+      // drag, nothing paused it since and the clip has not ended there.
+      if (!resume ||
+          playbackVersion != _playbackVersion ||
+          !_isCurrent(controller, version) ||
+          controller.value.position >= controller.value.duration) {
+        return;
+      }
+      await _runCommand(_playWatched);
+    }());
+  }
+
+  Future<void> _seekSafely(
+      VideoPlayerController controller, Duration position) async {
+    try {
+      await controller.seekTo(position).timeout(_commandTimeout);
+    } catch (_) {
+      // The bar keeps working; the next move or a tap on play retries.
+    }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _sessions.removeListener(_onSessionChanged);
+    _stopStallWatch();
     _initializationVersion++;
     _cancelInitialization();
     final controller = _controller;
@@ -493,6 +605,19 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
         message: playbackMessage == null
             ? null
             : localizeVideoPreviewMessage(context, playbackMessage),
+        seeking: _seeking,
+        // Its callbacks stay set while it shows, so a drag that ends after
+        // the app left the screen still clears the seeking state.
+        seekBar: controller != null && ready
+            ? PostVideoSeekBar(
+                position: controller.value.position,
+                duration: controller.value.duration,
+                label: localizeVideoPreviewMessage(context, 'เลื่อนเวลาคลิป'),
+                onSeekStart: _startSeek,
+                onSeek: _seekTo,
+                onSeekEnd: _endSeek,
+              )
+            : null,
         trailing: widget.offerClipEdit
             ? IconButton(
                 key: const ValueKey('post-video-preview-edit-clip'),

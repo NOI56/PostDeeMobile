@@ -58,6 +58,8 @@ const _messages = <String, String>{
   'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดคลิปอีกครั้ง':
       'You switched PostDee accounts. Please reopen the video.',
   'ยังเล่นคลิปไม่ได้ ลองอีกครั้ง': 'Could not play this video. Try again.',
+  'คลิปยังไม่เล่น ถ้ากำลังคุยสายอยู่ ให้วางสายแล้วกดเล่นอีกครั้ง':
+      "The video didn't start. If you're on a call, end it and tap play again.",
   'ยังปรับเสียงไม่ได้ ลองอีกครั้ง':
       'Could not adjust the preview volume. Try again.',
 };

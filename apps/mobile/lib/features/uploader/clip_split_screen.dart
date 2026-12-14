@@ -1343,8 +1343,8 @@ class _ClipRangePreviewScreenState extends State<_ClipRangePreviewScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     PostDeeAuthSessionStore.instance.addListener(_sessionChanged);
-    _foreground = WidgetsBinding.instance.lifecycleState == null ||
-        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    _foreground =
+        postVideoStillOnScreen(WidgetsBinding.instance.lifecycleState);
     if (widget.owner.isCurrent) {
       unawaited(_initialize());
     } else {
@@ -1401,7 +1401,7 @@ class _ClipRangePreviewScreenState extends State<_ClipRangePreviewScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    _foreground = state == AppLifecycleState.resumed;
+    _foreground = postVideoStillOnScreen(state);
     final controller = _controller;
     if (!_foreground && controller != null) {
       unawaited(controller.pause().catchError((_) {}));

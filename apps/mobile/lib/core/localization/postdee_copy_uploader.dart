@@ -3485,6 +3485,10 @@ const _reviewAndPreviewCopy = <String, (String, String)>{
     'Không phát được video. Hãy thử lại.',
     'Hindi ma-play ang video. Subukan muli.'
   ),
+  "The video didn't start. If you're on a call, end it and tap play again.": (
+    'Video chưa phát. Nếu bạn đang trong cuộc gọi, hãy kết thúc cuộc gọi rồi nhấn phát lại.',
+    'Hindi nag-play ang video. Kung may tawag ka, tapusin muna ito at i-tap ulit ang play.'
+  ),
   'Could not adjust the preview volume. Try again.': (
     'Không chỉnh được âm lượng. Hãy thử lại.',
     'Hindi mabago ang lakas ng tunog ng preview. Subukan muli.'

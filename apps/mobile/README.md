@@ -1,5 +1,34 @@
 # PostDee Mobile
 
+## AI captions look at the first 10 minutes (2026-12-15)
+
+- Owner decision 2026-12-15: AI captions look at the first 10 minutes of a
+  clip at most, up from 5 (`aiCaptionMaxSourceSeconds` = 600 in
+  `caption_media/caption_media_limits.dart`). The sound file, the Smart
+  preview and the stills follow it, and a small clip is sent whole up to 10
+  minutes. A split set is windowed only when its clip is over 10 minutes, and
+  its windows still share 5 minutes (`aiCaptionWindowsMaxSeconds`, at most
+  30 s a part) exactly as before, because the joined preview has no size
+  stop.
+- Every file sent to the AI stays inside the API's 15,000,000-byte media
+  budget: the whole-clip Smart preview stops writing at 13,200,000 bytes
+  (FFmpeg `-fs`), copies the clip's own sound only while it fits beside the
+  pictures of its look (`captionPreviewAudioCopyBudget`: 8 MiB up to about
+  5:43, 4,800,000 bytes at 10 minutes), and a split set's preview encodes a
+  sound file that is over that budget instead of copying it. Clips of 5
+  minutes or less are prepared exactly as before.
+- Tests: `test/caption_audio_copy_test.dart`,
+  `test/caption_source_windows_test.dart`,
+  `test/caption_audio_extractor_test.dart`,
+  `test/caption_visual_proxy_extractor_test.dart`,
+  `test/clip_frame_extractor_test.dart`,
+  `test/uploader_ai_caption_audio_test.dart` and
+  `test/uploader_clip_group_submission_test.dart` moved from the 5-minute to
+  the 10-minute line, with new cases on both sides of it.
+- Known cost: a clip over 5 minutes takes about twice as long to prepare and
+  costs about twice as much AI input, and louder sound on such a clip is
+  encoded instead of copied. Not checked on a phone or Test Lab.
+
 ## The website never fills the caption with the failed-AI template (2026-12-15)
 
 - From the AI caption audit of 2026-12-15. When the AI cannot write a

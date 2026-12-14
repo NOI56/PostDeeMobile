@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/features/uploader/caption_media/caption_source_windows.dart';
+import 'package:postdee_mobile/features/uploader/caption_media/caption_media_limits.dart';
 
 void main() {
   group('how long each part is shown', () {
@@ -24,6 +25,13 @@ void main() {
       final shares = captionPartWindowSeconds([5, 5, ...List.filled(10, 60)]);
       expect(shares.take(2), [5, 5]);
       expect(shares.skip(2), List.filled(10, 29));
+      expect(shares.reduce((a, b) => a + b), 300);
+    });
+
+    test('a set keeps 5 minutes while a whole clip is looked at for 10', () {
+      expect(aiCaptionWindowsMaxSeconds, 300);
+      expect(aiCaptionMaxSourceSeconds, 600);
+      final shares = captionPartWindowSeconds(List.filled(20, 60));
       expect(shares.reduce((a, b) => a + b), 300);
     });
 

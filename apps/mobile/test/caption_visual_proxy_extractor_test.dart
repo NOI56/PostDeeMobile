@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/features/uploader/caption_media/caption_source_windows.dart';
 import 'package:postdee_mobile/features/uploader/caption_media/caption_audio_copy.dart';
+import 'package:postdee_mobile/features/uploader/caption_media/caption_media_limits.dart';
 import 'package:postdee_mobile/features/uploader/caption_media/caption_visual_proxy_extractor.dart';
 
 void main() {
@@ -36,6 +38,8 @@ void main() {
     expect(receivedArguments, contains('fps=1,scale=360:-2'));
     expect(receivedArguments, containsAllInOrder(['-ac', '1', '-ar', '16000']));
     expect(receivedArguments, isNot(contains('-t')));
+    // Only the caption preview has a size stop.
+    expect(receivedArguments, isNot(contains('-fs')));
     expect(artifact.file.path.toLowerCase().endsWith('.mp4'), isTrue);
     expect(artifact.file.lengthSync(), greaterThan(0));
     final workingDirectory = artifact.workingDirectory;
@@ -70,10 +74,17 @@ void main() {
     expect(receivedArguments, containsAllInOrder(['-ac', '1', '-ar', '16000']));
     expect(receivedArguments, containsAllInOrder(['-b:a', '64k']));
     expect(receivedArguments, isNot(contains('-an')));
-    // The AI looks at the first 5 minutes at most.
-    expect(receivedArguments, containsAllInOrder(['-t', '300']));
+    // The AI looks at the first 10 minutes at most.
+    expect(receivedArguments, containsAllInOrder(['-t', '600']));
     expect(receivedArguments.indexOf('-t'),
         greaterThan(receivedArguments.indexOf('-i')));
+    // An output option that keeps the file inside the AI media budget.
+    expect(receivedArguments,
+        containsAllInOrder(['-fs', '$aiCaptionPreviewMaxBytes']));
+    expect(aiCaptionPreviewMaxBytes, 13200000);
+    expect(receivedArguments.indexOf('-fs'),
+        greaterThan(receivedArguments.indexOf('-i')));
+    expect(receivedArguments.last, artifact.file.path);
   });
 
   test('rejects an empty visual proxy', () async {
@@ -147,7 +158,7 @@ void main() {
               'force_divisible_by=2'));
       expect(arguments, containsAllInOrder(['-ac', '1', '-ar', '16000']));
       expect(arguments, containsAllInOrder(['-b:a', '64k']));
-      expect(arguments, containsAllInOrder(['-i', '-t', '300']));
+      expect(arguments, containsAllInOrder(['-i', '-t', '600']));
     });
 
     test('a keyframe gap at the limit still decodes keyframes only', () async {
@@ -221,9 +232,21 @@ void main() {
       (start: 120, end: 240),
     ])!;
 
+    // A real file, as the preview reads the sound's size.
+    File soundFile(int sizeBytes) {
+      final directory =
+          Directory.systemTemp.createTempSync('postdee-windows-sound-');
+      addTearDown(() {
+        if (directory.existsSync()) directory.deleteSync(recursive: true);
+      });
+      return File('${directory.path}${Platform.pathSeparator}sound.m4a')
+        ..writeAsBytesSync(Uint8List(sizeBytes));
+    }
+
     Future<(List<List<String>>, String?)> runWith(
         {double gap = 1.0,
         File? sound,
+        CaptionSourceWindows? parts,
         bool Function(List<String> arguments)? succeeds}) async {
       final runs = <List<String>>[];
       String? list;
@@ -241,14 +264,14 @@ void main() {
         },
       );
       final artifact = await extractor.extract(sourceClip(),
-          windows: windows, windowsSound: sound);
+          windows: parts ?? windows, windowsSound: sound);
       addTearDown(artifact.cleanup);
       return (runs, list);
     }
 
     test('joins the windows and copies the sound cut to the same windows',
         () async {
-      final sound = File('${Directory.systemTemp.path}/windows-sound.m4a');
+      final sound = soundFile(3);
       final (runs, list) = await runWith(sound: sound);
       final arguments = runs.single;
       expect(
@@ -259,6 +282,65 @@ void main() {
             '-c:a', 'copy', '-t', '60.000',
           ]));
       expect(list, contains('inpoint 120.000\noutpoint 150.000'));
+      // Parts are placed on the joined media, so it is never cut short.
+      expect(arguments, isNot(contains('-fs')));
+    });
+
+    group('a set of twenty parts (5 minutes together)', () {
+      final twenty = captionPartWindows([
+        for (var index = 0; index < 20; index++)
+          (start: index * 60.0, end: (index + 1) * 60.0),
+      ])!;
+
+      test('copies a sound file that fits beside the pictures', () async {
+        expect(twenty.totalSeconds, 300);
+        expect(captionPreviewAudioCopyBudget(300),
+            captionPreviewAudioCopyMaxBytes);
+        final sound = soundFile(captionPreviewAudioCopyBudget(300));
+        final (runs, _) = await runWith(sound: sound, parts: twenty);
+        final arguments = runs.single;
+        expect(
+            arguments,
+            containsAllInOrder([
+              '-i', sound.path, '-map', '1:a:0', '-c:a', 'copy', //
+              '-t', '300.000',
+            ]));
+        expect(arguments, isNot(contains('-b:a')));
+        expect(arguments, isNot(contains('-fs')));
+      });
+
+      test('encodes a sound file over the budget inside the preview',
+          () async {
+        // The parts' sound was made under the Standard budget (up to 12
+        // MiB); with the pictures it would pass the AI media limit.
+        final sound = soundFile(captionPreviewAudioCopyBudget(300) + 1);
+        final (runs, _) = await runWith(sound: sound, parts: twenty);
+        final arguments = runs.single;
+        expect(arguments, containsAllInOrder(['-i', sound.path]));
+        expect(arguments, containsAllInOrder(['-map', '1:a:0']));
+        expect(arguments, isNot(contains('copy')));
+        expect(
+            arguments,
+            containsAllInOrder([
+              '-ac', '1', '-ar', '16000', '-c:a', 'aac', '-b:a', '64k', //
+              '-t', '300.000',
+            ]));
+        expect(arguments, isNot(contains('-fs')));
+      });
+
+      test('a retry after a failed keyframes-only run still encodes it',
+          () async {
+        final sound = soundFile(captionPreviewAudioCopyBudget(300) + 1);
+        final (runs, _) = await runWith(
+            sound: sound,
+            parts: twenty,
+            succeeds: (arguments) => !arguments.contains('-skip_frame:v'));
+        expect(runs, hasLength(2));
+        for (final arguments in runs) {
+          expect(arguments, isNot(contains('copy')));
+          expect(arguments, containsAllInOrder(['-c:a', 'aac', '-b:a', '64k']));
+        }
+      });
     });
 
     test('without sound the preview has none', () async {
@@ -352,6 +434,37 @@ void main() {
       }
     });
 
+    Future<List<String>> previewOf(int bitsPerSecond, double seconds) async =>
+        (await runWith((_) async => CaptionAudioInspection(
+            hasAudio: true,
+            source: CaptionAudioSource(
+                codec: 'aac',
+                channels: 2,
+                bitsPerSecond: bitsPerSecond,
+                durationSeconds: seconds)))).single;
+
+    test('a clip of 5 minutes or less keeps the 8 MiB copy budget', () async {
+      // 5 minutes at 223 kbps are 8.36 MB, just inside 8 MiB.
+      expect(await previewOf(223000, 300), containsAllInOrder(['-c:a', 'copy']));
+      expect(await previewOf(224000, 300), isNot(contains('copy')));
+    });
+
+    test('a longer look leaves less room for copied sound', () async {
+      // 7 minutes at 128 kbps (6.72 MB) fit beside their pictures.
+      expect(await previewOf(128000, 420), containsAllInOrder(['-c:a', 'copy']));
+      // 10 minutes at 128 kbps (9.6 MB) do not; at 64 kbps (4.8 MB) they do.
+      final loud = await previewOf(128000, 660);
+      expect(loud, isNot(contains('copy')));
+      expect(loud, containsAllInOrder(['-c:a', 'aac', '-b:a', '64k']));
+      expect(await previewOf(64000, 660), containsAllInOrder(['-c:a', 'copy']));
+      // Either way the preview stops at 10 minutes and at its size limit.
+      for (final arguments in [loud, await previewOf(64000, 660)]) {
+        expect(arguments, containsAllInOrder(['-t', '600']));
+        expect(arguments,
+            containsAllInOrder(['-fs', '$aiCaptionPreviewMaxBytes']));
+      }
+    });
+
     test('a failed copy retries once with encoded sound and a full decode',
         () async {
       final runs = await runWith((_) async => smallAac,
@@ -361,6 +474,9 @@ void main() {
       expect(runs.last, isNot(contains('copy')));
       expect(runs.last, isNot(contains('-skip_frame:v')));
       expect(runs.last, containsAllInOrder(['-c:a', 'aac']));
+      // The retry keeps the size stop.
+      expect(runs.last,
+          containsAllInOrder(['-fs', '$aiCaptionPreviewMaxBytes']));
     });
   });
 

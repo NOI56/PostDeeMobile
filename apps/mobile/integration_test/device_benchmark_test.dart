@@ -187,7 +187,7 @@ void main() {
             probeKeyframeGap: (_) async => null));
   }, timeout: _stepTimeout);
 
-  // A split set from a clip over 5 minutes shows the AI the start of every
+  // A split set from a clip over 10 minutes shows the AI the start of every
   // part (2026-12-12). Ten 3 s windows, 6 s apart, stand in for ten parts:
   // each window is a separate cut, which is what costs time.
   final tenParts = CaptionSourceWindows([

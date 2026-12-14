@@ -20,6 +20,7 @@ import 'postdee_copy_free_welcome.dart';
 import 'postdee_copy_payment_pending.dart';
 import 'postdee_copy_plan_cards.dart';
 import 'postdee_copy_plan_sales.dart';
+import 'postdee_copy_instagram_pro_account.dart';
 import 'postdee_copy_instagram_sign_in.dart';
 import 'postdee_copy_youtube_channel.dart';
 import 'postdee_copy_connect_other_account.dart';
@@ -43,6 +44,7 @@ const spanishUiTranslations = <String, String>{
   ...tikTokAgreementAtReviewSpanishUiTranslations,
   ...youTubeChannelSpanishUiTranslations,
   ...instagramSignInSpanishUiTranslations,
+  ...instagramProAccountSpanishUiTranslations,
   ...connectOtherAccountSpanishUiTranslations,
   ...cloudClipSpanishUiTranslations,
   ...clipGallerySpanishUiTranslations,

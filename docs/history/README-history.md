@@ -14,6 +14,10 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Instagram: professional-account check with drawn steps (2026-12-14, local candidate)
+
+- Owner: tell sellers what each channel needs and teach switching to an Instagram professional account with pictures. From three samples the owner picked option 3: "ดูวิธีเปลี่ยนเป็นบัญชีมืออาชีพ" under the Instagram connect guide note and under the no-account notice opens a sheet that asks whether the profile shows the professional dashboard; no shows five drawn steps as sideways cards, yes lists the other common causes, and connect continues or restarts the Instagram connect. Seven languages; Instagram's button names not yet checked in the Instagram app. App only; see `apps/mobile/README.md`.
+
 ## Instagram: sign in with the Instagram password, not Facebook (2026-12-14, local candidate)
 
 - Owner: a tester signed in to Instagram's connect page through Facebook and the page hung on Instagram's "redirecting you" spinner, so the connection never came back (Production trace 07:01:51-07:02:46 UTC). The Instagram connect guide and the notice after an Instagram attempt without an account now say to sign in with the Instagram username and password, not through Facebook, and to use Forgot password on that page if needed. Threads is unchanged. App only; see `apps/mobile/README.md`.

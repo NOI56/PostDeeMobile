@@ -26,6 +26,56 @@
   `test/web_composer_ai_caption_test.dart`.
 - Not on the Production website until the owner approves that upload.
 
+## Preview plays during a call and gets a seek bar (2026-12-14)
+
+Branch `claude/preview-play-seek`. The owner sent a screenshot of the
+full-screen "พรีวิว" of a clip set part with a Messenger video call running
+(its floating window tucked at the screen edge) and said the clip would not
+play, and asked for a way to move to any part of the clip.
+
+- **Playing during a call.** Android reports `inactive` while another window
+  has focus and the app is still on screen: a call's floating window, a chat
+  bubble, the notification shade. The preview counted only `resumed` as on
+  screen, so it paused and refused taps then. `postVideoStillOnScreen`
+  (`post_video_immersive_frame.dart`) now counts `inactive` as on screen;
+  only `hidden`, `paused` and `detached` stop the clip. The split part
+  preview and the clip editor use the same rule.
+- **A clip that stands still.** Android also refuses a video its sound while
+  a call holds the audio, yet the player still reports playing, so the clip
+  looked frozen. `PostVideoStallWatch` (`post_video_stall_watch.dart`): when
+  a playing clip has not moved for 3 seconds (and is not loading), the
+  preview and the split part preview pause it and say "คลิปยังไม่เล่น ถ้ากำลังคุยสายอยู่
+  ให้วางสายแล้วกดเล่นอีกครั้ง" (all seven interface languages).
+- **Seek bar.** A thin bar along the bottom (`post_video_seek_bar.dart`,
+  `post-video-preview-seek`) shows the played time on the left and the
+  clip's length on the right. A tap or a drag moves the clip there; a
+  playing clip holds still during the drag and plays on from the new moment,
+  a paused one stays paused. The caption and the side icons sit above it,
+  the play mark hides while dragging and a shown cover gives way to the
+  clip. Screen readers hear "เลื่อนเวลาคลิป" with "m:ss / m:ss". This brings
+  back seeking that left with the plain player on 2026-11-15, without its
+  restart button, time label panel or volume.
+- **Every preview the same** (owner follow-up the same day: "ทุกพรีวิว ...
+  อยากให้มันเหมือนกัน"). The bar and the call handling are on every clip
+  viewer: `PostVideoPreviewScreen` (watch clip, the review's "พรีวิว", a
+  clip set part, a sent post), the split screen's "ดูตัวอย่างตอนที่เลือก"
+  (moved out of `clip_split_screen.dart` into
+  `clip_split_range_preview.dart` as `ClipSplitRangePreviewScreen`; its bar
+  counts from the part's own start and stays inside the part), and the
+  website's post page preview (`WebComposerPreview`, through
+  `PostVideoControllerSeekBar`, with its play button above the bar). The
+  clip and cover editors keep their own timelines; thumbnails do not play.
+- Tests: `test/clip_split_screen_test.dart` (part bar counts from the
+  part, a tap seeks inside it, a call window still plays, a still part shows
+  the call message), `test/web_composer_preview_seek_test.dart` (the
+  website bar, tap and drag), `test/post_video_preview_screen_test.dart` (a call window keeps
+  playback, the on-screen rule, the bar appears once the clip opens and is
+  read out, a tap moves a paused clip without playing, a drag holds then
+  plays on, a still clip shows the message, a moving clip never does);
+  the earlier "no slider" checks in `post_video_preview_english_test.dart`
+  and `uploader_post_preview_test.dart` now expect the seek bar.
+- Not checked on a phone during a real call; customers get it with the next
+
 ## A clip with another video stored before it is copied down to the clip (2026-12-15)
 
 - Owner request 2026-12-15 ("แก้ข้อ 1 เลย"), from the clip-shape check of
@@ -2378,7 +2428,6 @@ tests and offline renders, not yet on a device.
 - Not checked on a device yet. Play prices for the seven countries and Laos
   are a separate console step.
 
-
 ## Sign-in page: help line, Threads, tab title and loading line (2026-12-04)
 
 The third group from the owner's review of `postdee.app/app/` (items
@@ -2726,7 +2775,6 @@ summary (Thai and English) states the 8-day rule. Tests:
 `publish_draft_flow_test.dart` (a deleted upload drops the saved receipt and
 the next send uploads again), `api_error_message_test.dart` and
 `privacy_english_test.dart`.
-
 
 ## Audit run-4 leftovers: the deleted-clip message in every language (2026-12-03)
 
@@ -3668,7 +3716,6 @@ all of its UI is private.
   selectable language must have complete copy, dates, legal summaries and
   country names.
 
-
 ## UAE, Qatar, Kuwait and Sri Lanka join the launch countries (2026-11-29)
 
 - Owner decision 2026-11-29, after a second country check. In all four:
@@ -3692,7 +3739,6 @@ all of its UI is private.
   - the three monthly Play subscriptions are offered in the four countries;
   - the Firebase Production SMS policy allows them;
   - the Production track country list waits for production access.
-
 
 ## Monthly billing only at launch (2026-11-29)
 
@@ -3952,7 +3998,6 @@ API or data change.
   when sets are on). On the AI settings sheet the summary line and the
   "สไตล์การเขียน" button are one row: title, "น้ำเสียง: … · …", chevron.
 - New copy has English, Vietnamese and Filipino. Mobile only; no deploy.
-
 
 ## Caption writing style: Emoji choice removed (2026-11-27)
 
@@ -4318,7 +4363,6 @@ product may move. The rule and the three places are in the
   stays when a cover is chosen.
 - Mobile only; no API, data or draft change.
 
-
 ## Phone verification: launch-country picker (2026-11-15)
 
 - Owner request: phone verification should match the countries PostDee opens
@@ -4342,7 +4386,6 @@ product may move. The rule and the three places are in the
   same 11 countries (`FIREBASE_SETUP.md`), and phone verification has not been
   tested end to end on a device. No API change.
 
-
 ## AI captions default to no emoji (2026-11-15)
 
 - Owner decision: most sellers post without emoji, so the caption writing
@@ -4357,7 +4400,6 @@ product may move. The rule and the three places are in the
   "อีโมจิอัตโนมัติ" (new copy in Thai, English, Vietnamese and Filipino) or
   "อีโมจิเล็กน้อย".
 - Mobile only; no API change or deploy needed.
-
 
 ## Saved channel sets: 3 per account, Meta AI labels, TikTok reminder (2026-11-15)
 

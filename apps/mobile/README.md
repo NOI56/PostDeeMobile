@@ -1,5 +1,36 @@
 # PostDee Mobile
 
+## A clip with another video stored before it is copied down to the clip (2026-12-15)
+
+- Owner request 2026-12-15 ("แก้ข้อ 1 เลย"), from the clip-shape check of
+  2026-12-14: 25 test clips (`E:/PostDeeWork/clip-shape-matrix` on the
+  owner's machine: rotations, non-square pixels, cover art, 1:1 to 21:9,
+  HDR, MOV, HEVC, a mirrored front camera, black bars, clips that turn part
+  way) run through the app's own readers, plan and FFmpeg filters on a
+  desktop FFmpeg 8. One gap was real: a file holding a short picture or a
+  one-frame portrait track before the clip. The composer showed the clip
+  (since 2026-12-14 it takes the decoded still's shape), but every step that
+  makes files used the first video (`0:v:0`) and the posting check read it
+  too, so YouTube got the original file untouched and "เต็มจอ" did nothing.
+- Right after a clip is picked (both pickers), when its file holds more than
+  one video (cover art not counted), the app copies the video it plays and
+  its sound into a new MP4 without re-encoding (`played_video_stream.dart`:
+  `playedVideoStream` = the longest, then the file's default, then the
+  largest; `copyPlayedVideoOnly` writes beside the clip editor's exports, so
+  the same cleanup removes it). Every later step then sees one video. A
+  failed copy keeps the clip as picked. The picker's size read now reads the
+  played video too (`pickedVideoStreams`), not the first.
+- Rerun of the 25 clips: the two multi-video files now read 1600 × 720
+  everywhere, YouTube gets the 9:16 copy and "เต็มจอ" crops; the other 23
+  are unchanged.
+- Tests: `test/played_video_stream_test.dart` (stream choice from the two
+  real FFprobe readings, ties, Matroska duration tags, the copy's arguments
+  and name, one video kept as picked, a failed copy).
+- Still open from the check: a file whose pixel shape is only in the H.264
+  header (players may differ), black bars baked into a portrait frame (no
+  "fill" offered), and a clip that turns part way (shape from its first
+  frame). Not checked on a device.
+
 ## Landscape game screen recordings keep their shape (2026-12-14)
 
 - Owner report 2026-12-14 with two screenshots: a landscape game screen

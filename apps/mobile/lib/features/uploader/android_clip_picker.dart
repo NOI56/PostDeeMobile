@@ -266,6 +266,8 @@ class AndroidClipPicker {
       ),
       dimensions,
       runCopy: _copyPlayedVideo,
+      // [path] is this picker's own copy of the clip.
+      deletePicked: true,
     );
   }
 

@@ -360,11 +360,15 @@ class GalleryVideoPicker {
 
 /// [picked] as a copy holding only the video it plays when [dimensions] say
 /// its file holds more than one ([copyPlayedVideoOnly]), else [picked].
+/// With [deletePicked] (the picked file is the app's own copy, as the
+/// Android picker makes), that file is deleted once the copy replaces it, so
+/// the clip is not kept twice.
 Future<PickedVideoFile> keepPlayedVideoOnly(
   PickedVideoFile picked,
   VideoDimensions? dimensions, {
   PlayedVideoCopyRunner? runCopy,
   PlayedVideoCopyDirectory? createDirectory,
+  bool deletePicked = false,
 }) async {
   final copy = await copyPlayedVideoOnly(
     path: picked.path,
@@ -375,6 +379,11 @@ Future<PickedVideoFile> keepPlayedVideoOnly(
     createDirectory: createDirectory,
   );
   if (copy == null) return picked;
+  if (deletePicked) {
+    try {
+      await File(picked.path).delete();
+    } catch (_) {/* Removed with the picker's other copies later. */}
+  }
   return PickedVideoFile(
     name: copy.name,
     path: copy.path,

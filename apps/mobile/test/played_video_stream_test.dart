@@ -247,5 +247,35 @@ void main() {
       // The picked file itself is left alone.
       expect(picked.existsSync(), isTrue);
     });
+
+    test('the app\'s own picked copy is deleted once the copy replaces it',
+        () async {
+      final picked = File('${root.path}/picked.mp4')
+        ..writeAsBytesSync(List.filled(32, 2));
+      final folder = Directory('${root.path}/android')..createSync();
+      PickedVideoFile pickedFile() => PickedVideoFile(
+          name: 'picked.mp4', path: picked.path, sizeBytes: 32);
+      const twoVideos = VideoDimensions(
+          width: 1600, height: 720, videoStreamCount: 2, playedStreamIndex: 1);
+      final video = await keepPlayedVideoOnly(pickedFile(), twoVideos,
+          runCopy: (arguments) async {
+            File(arguments.last).writeAsBytesSync(List.filled(16, 3));
+            return true;
+          },
+          createDirectory: () async => folder,
+          deletePicked: true);
+      expect(video.path, startsWith(folder.path));
+      expect(picked.existsSync(), isFalse);
+
+      // A failed copy keeps the picked file.
+      picked.writeAsBytesSync(List.filled(32, 2));
+      final kept = await keepPlayedVideoOnly(pickedFile(), twoVideos,
+          runCopy: (_) async => false,
+          createDirectory: () async =>
+              Directory('${root.path}/android-failed')..createSync(),
+          deletePicked: true);
+      expect(kept.path, picked.path);
+      expect(picked.existsSync(), isTrue);
+    });
   });
 }

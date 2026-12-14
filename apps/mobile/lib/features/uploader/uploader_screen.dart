@@ -79,6 +79,7 @@ import 'clip_split_plan.dart';
 import 'clip_split_progress.dart';
 import 'clip_split_screen.dart';
 import 'caption_credit_shortage.dart';
+import 'caption_fallback_notice.dart';
 import 'device_storage_full.dart';
 import 'plan_prompt_copy.dart';
 import 'caption_quota_strip.dart';
@@ -4877,13 +4878,6 @@ class _UploaderScreenState extends State<UploaderScreen>
     });
   }
 
-  String _captionFallbackNotice(RealClipCaptionResult caption) {
-    final message = caption.fallbackReason == 'INSUFFICIENT_EVIDENCE'
-        ? 'AI ยังจับเนื้อหาคลิปได้ไม่พอ ลองใช้คลิปที่มีเสียงพูดหรือภาพชัดเจนขึ้น ข้อความเดิมยังอยู่'
-        : 'AI วิเคราะห์คลิปไม่สำเร็จ ข้อความเดิมยังอยู่ ลองใหม่ได้ภายหลัง';
-    return '$message${caption.quota.charged ? '' : ' ไม่ใช้เครดิต AI'}';
-  }
-
   String _formatRealClipCaption(RealClipCaptionResult result) {
     return _formatCaptionParts(result.caption, result.hashtags);
   }
@@ -5395,7 +5389,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       }
       if (!stillCurrent()) return;
       if (caption.isFallback) {
-        setState(() => _aiCaptionFallbackMessage = _captionFallbackNotice(caption));
+        setState(() => _aiCaptionFallbackMessage = captionFallbackNotice(caption));
         return;
       }
       final captions = <SocialPlatform, String>{};

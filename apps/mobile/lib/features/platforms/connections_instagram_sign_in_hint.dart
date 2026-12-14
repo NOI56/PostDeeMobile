@@ -70,6 +70,8 @@ extension _ConnectionsInstagramSignInHint on _ConnectedPlatformsCardState {
   Future<void> _openInstagramProAccountGuide() async {
     final connect = await showInstagramProAccountGuide(context);
     if (!connect || !mounted) return;
+    // A check that finished while the sheet was open may have connected it.
+    if (_statusFor(SocialPlatform.instagramReels)?.usable ?? false) return;
     await _connect(SocialPlatform.instagramReels);
   }
 }

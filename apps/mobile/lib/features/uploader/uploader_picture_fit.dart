@@ -70,16 +70,26 @@ extension _UploaderPictureFit on _UploaderScreenState {
     setState(() => _pictureContentRead = (path: path, box: box));
   }
 
-  /// The picture "fill" cuts from [file] read as [video] when [fit] fills a
-  /// frame that is not landscape, read again for the file being sent (a cut
-  /// part is a new file); null otherwise.
+  /// The picture "fill" cuts when [fit] fills a frame that is not
+  /// landscape (the file sent, read as [video]), from [file]: the clip, or
+  /// the whole clip a cut part comes from, so every part of one clip is cut
+  /// alike. The clip step's own reading of this clip is used when it found
+  /// a picture, so a failed read at send time never quietly drops the fill
+  /// the seller saw; otherwise the file is read. Null otherwise.
   Future<PictureContentBox?> _pictureContentToFill(
       File file, PublishVideoSource video, PublishPictureFit fit) async {
     final reader = _pictureContentReader;
     if (fit != PublishPictureFit.fill || video.isLandscape || reader == null) {
       return null;
     }
-    return reader(file.path, durationSeconds: video.durationSeconds);
+    final read = _pictureContentRead;
+    final isClip = file.path == _localFilePathController.text.trim();
+    if (isClip && read != null && read.path == file.path && read.box != null) {
+      return read.box;
+    }
+    return reader(file.path,
+        durationSeconds:
+            isClip ? _videoDurationSeconds ?? video.durationSeconds : null);
   }
 
   void _choosePictureFit(PublishPictureFit fit) {

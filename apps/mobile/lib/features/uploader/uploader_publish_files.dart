@@ -527,6 +527,7 @@ extension _UploaderPublishFiles on _UploaderScreenState {
     required File source,
     required String sourceName,
     required bool sourceIsOriginal,
+    File? pictureFrom,
     required Set<SocialPlatform> planned,
     required Set<SocialPlatform> sent,
     required bool prepareTikTok,
@@ -600,7 +601,7 @@ extension _UploaderPublishFiles on _UploaderScreenState {
     // screen from that picture ([readPictureContent]).
     final fillContent = videoSource == null
         ? null
-        : await _pictureContentToFill(source, videoSource, fit);
+        : await _pictureContentToFill(pictureFrom ?? source, videoSource, fit);
     ensureOwned();
     final plan = videoSource == null
         ? null

@@ -111,6 +111,7 @@ import 'publish_draft_store.dart';
 import 'publish_draft_store_factory.dart';
 import 'publish_media_identity.dart';
 import 'publish_media_probe.dart';
+import 'publish_picture_shape.dart' show videoSizeMatchingPicture;
 import 'publish_background_send.dart';
 import 'publish_flow_localizations.dart';
 import 'publish_flow_screen.dart';
@@ -2753,7 +2754,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         await poster.cleanupTemporaryFiles();
         return;
       }
-      setState(() => _videoPoster = poster);
+      setState(() => _useVideoPoster(poster!));
     } catch (_) {
       await poster?.cleanupTemporaryFiles();
       // Playback remains available when the poster cannot be decoded.

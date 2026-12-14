@@ -29,6 +29,16 @@ const instagramSignInUiTranslations = <String, (String, String)>{
     'Nếu không đăng nhập được, hãy nhấn Quên mật khẩu trên trang đó, rồi kết nối lại.',
     'Kung hindi ka makapag-sign in, i-tap ang Forgot password sa page na iyon, saka ikonekta ulit.'
   ),
+  // Instagram only (2026-12-14): signing in through Facebook left a tester on
+  // Instagram's redirect spinner.
+  'Sign in with your Instagram username and password, not through Facebook, where the page can get stuck.': (
+    'Hãy đăng nhập bằng tên người dùng và mật khẩu Instagram, đừng đăng nhập qua Facebook vì trang có thể bị treo.',
+    'Mag-sign in gamit ang username at password mo sa Instagram, hindi sa pamamagitan ng Facebook, dahil puwedeng ma-stuck ang page.'
+  ),
+  'Connect again with your Instagram username and password, not through Facebook. If you forgot the password, tap Forgot password on that page.': (
+    'Hãy kết nối lại bằng tên người dùng và mật khẩu Instagram, không qua Facebook. Nếu quên mật khẩu, hãy nhấn Quên mật khẩu trên trang đó.',
+    'Ikonekta ulit gamit ang username at password mo sa Instagram, hindi sa pamamagitan ng Facebook. Kung nakalimutan mo ang password, i-tap ang Forgot password sa page na iyon.'
+  ),
 };
 
 const instagramSignInJapaneseUiTranslations = <String, String>{
@@ -42,6 +52,10 @@ const instagramSignInJapaneseUiTranslations = <String, String>{
   'Threads is not connected yet.': 'Threadsはまだ連携されていません。',
   'If signing in fails, tap Forgot password on that page, then connect again.':
       'ログインできない場合は、そのページで「パスワードを忘れた場合」をタップしてから、もう一度連携してください。',
+  'Sign in with your Instagram username and password, not through Facebook, where the page can get stuck.':
+      'Facebook経由ではなく、Instagramのユーザーネームとパスワードでログインしてください。Facebook経由だとページが止まることがあります。',
+  'Connect again with your Instagram username and password, not through Facebook. If you forgot the password, tap Forgot password on that page.':
+      'Facebook経由ではなく、Instagramのユーザーネームとパスワードでもう一度連携してください。パスワードを忘れた場合は、そのページで「パスワードを忘れた場合」をタップしてください。',
 };
 
 /// Latin-American Spanish, spread into `spanishUiTranslations`.
@@ -56,6 +70,10 @@ const instagramSignInSpanishUiTranslations = <String, String>{
   'Threads is not connected yet.': 'Threads todavía no está conectado.',
   'If signing in fails, tap Forgot password on that page, then connect again.':
       'Si no puedes iniciar sesión, toca ¿Olvidaste tu contraseña? en esa página y vuelve a conectar.',
+  'Sign in with your Instagram username and password, not through Facebook, where the page can get stuck.':
+      'Inicia sesión con tu nombre de usuario y contraseña de Instagram, no a través de Facebook, porque la página puede quedarse cargando.',
+  'Connect again with your Instagram username and password, not through Facebook. If you forgot the password, tap Forgot password on that page.':
+      'Vuelve a conectar con tu nombre de usuario y contraseña de Instagram, no a través de Facebook. Si olvidaste la contraseña, toca ¿Olvidaste tu contraseña? en esa página.',
 };
 
 /// Brazilian Portuguese, spread into `portugueseUiTranslations`.
@@ -70,4 +88,8 @@ const instagramSignInPortugueseUiTranslations = <String, String>{
   'Threads is not connected yet.': 'O Threads ainda não está conectado.',
   'If signing in fails, tap Forgot password on that page, then connect again.':
       'Se não conseguir entrar, toque em Esqueceu a senha? nessa página e conecte de novo.',
+  'Sign in with your Instagram username and password, not through Facebook, where the page can get stuck.':
+      'Entre com seu nome de usuário e senha do Instagram, não pelo Facebook, porque a página pode travar.',
+  'Connect again with your Instagram username and password, not through Facebook. If you forgot the password, tap Forgot password on that page.':
+      'Conecte de novo com seu nome de usuário e senha do Instagram, não pelo Facebook. Se esqueceu a senha, toque em Esqueceu a senha? nessa página.',
 };

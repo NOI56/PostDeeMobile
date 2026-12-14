@@ -18,6 +18,10 @@ so the README describes only the current state.
 
 - Owner: a clip set part's preview would not play during a Messenger video call, and every preview should let the seller move to any part of the clip, the same way everywhere. A call's floating window no longer pauses a preview or blocks its play tap; a clip the phone keeps still while a call holds the sound is paused after 3 seconds with a message to end the call and play again (seven languages). A thin seek bar with the played time and the clip length is on every clip viewer: watch clip, the review's preview, a clip set part, a sent post, the split screen's part preview (counted from the part's own start) and the website's post page preview. The clip editor no longer pauses when a call window takes focus. App and website; see `apps/mobile/README.md`.
 
+## Instagram: sign in with the Instagram password, not Facebook (2026-12-14, local candidate)
+
+- Owner: a tester signed in to Instagram's connect page through Facebook and the page hung on Instagram's "redirecting you" spinner, so the connection never came back (Production trace 07:01:51-07:02:46 UTC). The Instagram connect guide and the notice after an Instagram attempt without an account now say to sign in with the Instagram username and password, not through Facebook, and to use Forgot password on that page if needed. Threads is unchanged. App only; see `apps/mobile/README.md`.
+
 ## AI caption wait art in the separate caption boxes (2026-12-14, local candidate)
 
 - Owner: while AI wrote separate captions there was no moving picture, only a small spinner. From a sample of three options the owner picked the first: the moving art of the main caption field (the clip, then lines being written) now plays inside each channel box AI is writing, for a single post and for every part of a split clip set, with the box's own text hidden until the wait ends. App only; see `apps/mobile/README.md`.

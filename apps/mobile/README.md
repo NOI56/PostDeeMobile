@@ -51,6 +51,32 @@ play, and asked for a way to move to any part of the clip.
 - Not checked on a phone during a real call; customers get it with the next
   store build and website upload.
 
+## Instagram: sign in with the Instagram password, not Facebook (2026-12-14)
+
+- Owner request 2026-12-14, after a tester's screenshot from the Production
+  app: on Instagram's sign-in page they signed in through Facebook with
+  their Facebook password, and the page stayed on Instagram's "redirecting
+  you" spinner. The Production `Social connection trace` lines match it:
+  `connect_url_issued` at 07:01:51 UTC, then `no_new_integration` at
+  07:02:46 with no `return` line, so the connection service never sent them
+  back. PostDee does not pass the connection service's `onboarding` option,
+  so the page is its default Instagram Login on instagram.com.
+- The Instagram connect guide's second line now says to sign in with the
+  Instagram username and password, not through Facebook, because that page
+  can get stuck. The notice after an Instagram attempt without an account
+  now says to connect again that way and, for a forgotten password, to tap
+  Forgot password on that page. Threads keeps the 2026-12-13 lines (its
+  sign-in page was not seen to offer Facebook).
+- Copy in `lib/core/localization/postdee_copy_instagram_sign_in.dart` (all
+  seven languages); wording in `instagram_sign_in_help.dart`.
+  `postDeeThaiCompounds` gains "ลืมรหัสผ่าน", "รหัสผ่าน" and "มืออาชีพ",
+  which the notice split at 393 dp or at 360 dp with 1.3x text.
+- Tests: `test/connections_instagram_sign_in_hint_test.dart` (new Thai and
+  English wording; the words stay whole at 393 dp and at 360 dp with 1.3x
+  text in the Anuphan font).
+- Not checked on a device or with a real Instagram account; customers get
+  it with the next store build and website upload.
+
 ## AI caption wait art in the separate caption boxes (2026-12-14)
 
 - Owner request 2026-12-14: while AI wrote separate captions (one per

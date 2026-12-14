@@ -8,6 +8,7 @@ import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
 import '../shared/postdee_spring_motion.dart';
 import 'connect_guide_art.dart';
+import 'instagram_pro_account_guide.dart';
 import 'instagram_sign_in_help.dart';
 import 'social_platform.dart';
 import 'social_platform_logo.dart';
@@ -143,6 +144,13 @@ class _ConnectGuideSheetState extends State<ConnectGuideSheet>
 
   String _text(BuildContext context, String thai, String english) =>
       postDeeText(context, thai, english);
+
+  /// Opens the professional-account check over the guide; connecting from
+  /// there continues like Continue does.
+  Future<void> _openProAccountGuide() async {
+    final connect = await showInstagramProAccountGuide(context);
+    if (connect && mounted) Navigator.of(context).pop(true);
+  }
 
   /// What the seller does on the platform's own page.
   String _approveStep(BuildContext context) => switch (platform) {
@@ -286,6 +294,26 @@ class _ConnectGuideSheetState extends State<ConnectGuideSheet>
                   message: keepWordsTogether(instagramNote),
                   color: AppTheme.warning,
                   subtle: true,
+                ),
+              ),
+            // The professional-account check (owner pick 2026-12-14): how to
+            // tell a personal account and how to switch.
+            if (platform == SocialPlatform.instagramReels)
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: AppTheme.spaceSm),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                    key: const ValueKey('connect-guide-instagram-pro-check'),
+                    onPressed: _openProAccountGuide,
+                    child: PostDeeBalancedWrap(
+                      child: Text(keepWordsTogether(_text(
+                          context,
+                          'ดูวิธีเปลี่ยนเป็นบัญชีมืออาชีพ',
+                          'How to switch to a professional account'))),
+                    ),
+                  ),
                 ),
               ),
             // TikTok's permission page may name the partner company that

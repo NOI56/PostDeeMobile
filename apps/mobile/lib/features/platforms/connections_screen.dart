@@ -28,6 +28,7 @@ import '../web/web_shell_scope.dart';
 import 'connect_guide_sheet.dart';
 import 'extra_account_sets_sheet.dart';
 import 'facebook_page_choice_sheet.dart';
+import 'instagram_pro_account_guide.dart';
 import 'instagram_sign_in_help.dart';
 import 'social_account_choice_sheet.dart';
 import 'social_connect_auth_session.dart';

@@ -5,6 +5,7 @@ import { createInMemoryDeviceTokenStore } from '../devices/deviceTokenStore.js';
 import { createPublishNotifier } from './publishNotifier.js';
 import type { PushMessage, PushSender } from './pushSender.js';
 import { socialAccountSetCleanupMessage } from './postProxyGroupCleanupNotifier.js';
+import { socialConnectionDisconnectedMessage } from './socialConnectionDisconnectedNotifier.js';
 import { socialConnectionMovedMessage } from './socialConnectionMovedNotifier.js';
 import { createSupportReplyNotifier } from './supportReplyNotifier.js';
 import { createPublishingPausedTeamNotifier, createSupportTeamNotifier } from './supportTeamNotifier.js';
@@ -111,6 +112,15 @@ describe('Japanese pushes', () => {
     expect(message.title).toMatch(japaneseLetters);
     expect(`${message.title}${message.body}`).not.toMatch(thaiLetters);
     if (reason !== 'INACTIVE_FREE_ACCOUNT') expect(message.title).toContain('アカウント2');
+  });
+
+  it('words the disconnected-account notice in Japanese with Japanese brackets', () => {
+    const message = socialConnectionDisconnectedMessage('ja', {
+      platform: 'YOUTUBE_SHORTS', displayName: 'ร้าน A & B', setNumber: 2, setName: 'ร้านหลัก'
+    });
+    expect(message.title).toBe('YouTubeの連携が切れました');
+    expect(message.body).toContain('「ร้าน A & B」（「ร้านหลัก」）');
+    expect(message.body).not.toContain('หลุดการเชื่อมต่อ');
   });
 
   it('quotes a set name with Japanese brackets', () => {

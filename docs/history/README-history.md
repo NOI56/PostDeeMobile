@@ -14,6 +14,13 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## A push when a platform drops a connected channel (2026-12-15, local candidate)
+
+- Owner: tell the member as soon as a connected channel is disconnected, not
+  when a post fails. The API pushes "{channel} หลุดการเชื่อมต่อ" once and lists
+  the channel as needing a reconnect; a tap opens Connect channels. See
+  `API.md` and `apps/mobile/README.md`.
+
 ## Instagram: professional-account check with drawn steps (2026-12-14, local candidate)
 
 - Owner: tell sellers what each channel needs and teach switching to an Instagram professional account with pictures. From three samples the owner picked option 3: "ดูวิธีเปลี่ยนเป็นบัญชีมืออาชีพ" under the Instagram connect guide note and under the no-account notice opens a sheet that asks whether the profile shows the professional dashboard; no shows five drawn steps as sideways cards, yes lists the other common causes, and connect continues or restarts the Instagram connect. Seven languages; Instagram's button names not yet checked in the Instagram app. App only; see `apps/mobile/README.md`.

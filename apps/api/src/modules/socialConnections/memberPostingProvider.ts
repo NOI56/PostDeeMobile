@@ -50,6 +50,11 @@ export const planPlatformNotIncludedResponse = {
 // Why a row of the other provider needs a reconnect (additive field).
 export const planChangedReconnectReason = 'plan_changed';
 
+// Why a PostProxy row needs a reconnect: PostProxy reported the profile
+// disconnected after the platform rejected its credentials
+// (postProxyProfileWebhooks.ts).
+export const providerDisconnectedReconnectReason = 'disconnected';
+
 export const readMemberPostingProvider = (
   plan: SubscriptionPlan,
   connections: readonly Pick<SocialConnection, 'provider'>[]

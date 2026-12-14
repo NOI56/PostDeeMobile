@@ -15,6 +15,26 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## A push when a platform drops a connected channel (2026-12-15, local candidate)
+
+- Owner request 2026-12-15: a member whose connected channel lost its sign-in
+  at the platform found out only when a post failed. `POST /webhooks/postproxy`
+  now handles `profile.disconnected` (only `origin: "automated"`) and
+  `profile.connected`; details in `API.md`.
+- New push type `social_connection_disconnected` (`platform`, `setNumber`),
+  seven languages, sent once per disconnect.
+- `GET /social-connections` (and every response with the connection list):
+  such an account reads `reconnectRequired: true` with
+  `reconnectReason: "disconnected"` until it is connected again. Additive;
+  installed builds already show their reconnect action for it.
+- `POST /social-connections/refresh` keeps the state in step with the
+  profile status the group already lists (no extra provider calls).
+- Migration `20261215120000_social_connection_provider_disconnected`: nullable
+  `SocialConnection.providerDisconnectedAt`, no backfill.
+- Deploy order: API (migration first) on both environments, then subscribe both
+  PostProxy webhooks to `profile.disconnected` and `profile.connected`. Mobile
+  builds with the Connect channels tap can follow at any time.
+
 ## Standard downloads its clip in url mode (2026-12-12, local candidate)
 
 On Staging (`AI_CAPTION_MEDIA_INPUT=url`) Standard's `gemini-2.5-flash-lite` reported no tokens for the linked clip, and its evidence stage took 8–10 s on a 60-second clip and passed the 31 s stage limit on a 4-minute one, so the pricier `gemini-3.1-flash-lite` backup started at the 8 s hedge almost every time. A live probe (owner approved, one 12.6 s public clip) settled it: 2.5 fetches and reads the link (it described the clip correctly, and a link to a missing file answered `400 Cannot fetch content from the provided URL`) but took 9.8 s against 3.0 s for the same clip inline, and reported no tokens for it even in `totalTokenCount`; 3.1 by link took 5.5 s and counted 1,134 video tokens.

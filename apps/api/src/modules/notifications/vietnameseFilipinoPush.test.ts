@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createInMemoryDeviceTokenStore } from '../devices/deviceTokenStore.js';
 import { normalizeAppLanguage } from '../shared/appLanguage.js';
 import { createPublishNotifier } from './publishNotifier.js';
+import { socialConnectionDisconnectedMessage } from './socialConnectionDisconnectedNotifier.js';
 import { socialConnectionMovedMessage } from './socialConnectionMovedNotifier.js';
 import { createSupportReplyNotifier } from './supportReplyNotifier.js';
 
@@ -48,6 +49,17 @@ describe('Vietnamese and Filipino push delivery', () => {
     await createSupportReplyNotifier({ deviceTokenStore: store, pushSender: { send } })('owner');
     expect(send).toHaveBeenCalledWith({ tokens: ['device'], title, body,
       data: { userId: 'owner', type: 'support_reply' } });
+  });
+
+  it.each(['vi', 'tl'] as const)('words the %s disconnected-account notice with the account and set names', code => {
+    const message = socialConnectionDisconnectedMessage(code, {
+      platform: 'INSTAGRAM_REELS', displayName: 'ร้าน A & B', setNumber: 2
+    });
+    expect(message.title).toContain('Instagram');
+    expect(message.body).toContain('"ร้าน A & B"');
+    expect(message.body).toContain(code === 'vi' ? 'Tài khoản 2' : 'Account 2');
+    expect(message.body).not.toContain('หลุดการเชื่อมต่อ');
+    expect(message.body).not.toContain('lost its connection');
   });
 
   it.each(['vi', 'tl'] as const)('preserves account names in the %s moved-account notice', code => {

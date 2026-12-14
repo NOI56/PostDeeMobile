@@ -14,6 +14,12 @@ const supportReplyPushType = 'support_reply';
 /// longer used (see `postProxyGroupCleanupNotifier.ts`).
 const socialAccountSetCleanupPushType = 'social_account_set_cleanup';
 
+/// The `type` the API puts in a push's data when one of the member's
+/// connected channels lost its connection because the platform refused its
+/// sign-in, so it must be connected again before it can post
+/// (2026-12-15, see `socialConnectionDisconnectedNotifier.ts`).
+const socialConnectionDisconnectedPushType = 'social_connection_disconnected';
+
 /// The `type` the API puts in a push's data when a capacity check reaches its
 /// watch or problem level. Sent to administrators only (see
 /// `supportTeamNotifier.ts`).
@@ -49,7 +55,9 @@ class PostDeeNotification {
   bool get opensSupportChat => type == supportReplyPushType;
 
   /// A tap on this notification opens the Connect channels screen.
-  bool get opensConnectChannels => type == socialAccountSetCleanupPushType;
+  bool get opensConnectChannels =>
+      type == socialAccountSetCleanupPushType ||
+      type == socialConnectionDisconnectedPushType;
 
   /// A tap on this notification opens the admin console in the browser.
   bool get opensAdminConsole => type == teamCapacityAlertPushType;

@@ -15,6 +15,16 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Channel caption guards (2026-12-15, local candidate)
+
+A read-only audit of the per-channel AI captions (`platformCaptions`) found the prompts sound and the hard limits enforced, but four rules rested on the prompt alone. Code now enforces them in `apps/api/src/modules/captions/` (`realClipCaptionHashtags.ts`, `captionService.ts`, `realClipCaptionProvider.ts`).
+
+- One unusable hashtag in a channel's list (empty, not text, several words) used to fail the whole set, so the seller got the uncharged template. It is now dropped. A missing caption, a `hashtags` field that is not a list, or a delivered text past a channel limit still fails the set.
+- The Threads list was cut to one entry before unusable entries were filtered, so a bad first entry lost a good second one. It is now filtered first, and an entry longer than the 50 characters Threads takes as a topic is dropped.
+- Hashtags typed inside a channel caption were not counted, so the caption and its list could together hold more than five (more than one on Threads). They now count first: the list fills what is left, the fill-up to three counts them, and typed hashtags past the limit are removed at the end of the caption or keep their word without `#` inside a sentence.
+- A first-draft channel caption far past the length guard (180 / 360 visible characters) passed when the audit did not shorten it. It is now replaced by a shared option or the main caption that fits and that the channel can take, preferring one no other channel uses; with no such text it stays as written.
+- No request or response field, price, number of AI calls, environment variable or database change. `API.md` also corrects two earlier notes that still described 1–4 channels and one credit per channel.
+
 ## Standard downloads its clip in url mode (2026-12-12, local candidate)
 
 On Staging (`AI_CAPTION_MEDIA_INPUT=url`) Standard's `gemini-2.5-flash-lite` reported no tokens for the linked clip, and its evidence stage took 8–10 s on a 60-second clip and passed the 31 s stage limit on a 4-minute one, so the pricier `gemini-3.1-flash-lite` backup started at the 8 s hedge almost every time. A live probe (owner approved, one 12.6 s public clip) settled it: 2.5 fetches and reads the link (it described the clip correctly, and a link to a missing file answered `400 Cannot fetch content from the provided URL`) but took 9.8 s against 3.0 s for the same clip inline, and reported no tokens for it even in `totalTokenCount`; 3.1 by link took 5.5 s and counted 1,134 video tokens.

@@ -4,6 +4,7 @@ import 'package:ffmpeg_kit_flutter_new_video/ffprobe_kit.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 
+import 'played_video_stream.dart';
 import 'publish_picture_shape.dart';
 
 typedef UploaderVideoPicker = Future<PickedVideoFile?> Function();
@@ -18,11 +19,20 @@ class VideoDimensions {
     required this.width,
     required this.height,
     this.durationSeconds,
+    this.videoStreamCount,
+    this.playedStreamIndex,
   });
 
   final int width;
   final int height;
   final double? durationSeconds;
+
+  /// How many video streams the file holds, cover art left out, when read.
+  final int? videoStreamCount;
+
+  /// FFprobe's `index` of the stream the clip plays ([playedVideoStream]),
+  /// when read.
+  final int? playedStreamIndex;
 }
 
 bool isVerticalNineBySixteen({required int width, required int height}) {
@@ -181,6 +191,21 @@ double? _readRotationNumber(dynamic value) {
   return value is String ? double.tryParse(value.trim()) : null;
 }
 
+/// The video streams of FFprobe [streams] a clip may play: a video with a
+/// picture size, cover art left out ([isAttachedPictureStream]).
+List<Map<dynamic, dynamic>> pickedVideoStreams(
+        Iterable<Map<dynamic, dynamic>> streams) =>
+    [
+      for (final stream in streams)
+        if (stream['codec_type'] == 'video' &&
+            stream['width'] is int &&
+            stream['height'] is int &&
+            (stream['width'] as int) > 0 &&
+            (stream['height'] as int) > 0 &&
+            !isAttachedPictureStream(stream))
+          stream,
+    ];
+
 /// Whether FFprobe stream properties describe a picture stored in the file
 /// (cover art, `disposition.attached_pic`) rather than its video. FFprobe
 /// lists such a picture as a video stream, and it can come before the video;
@@ -234,37 +259,32 @@ class FfmpegVideoMetadataReader {
       }
 
       final rawDuration = mediaInformation.getDuration();
-
-      for (final stream in mediaInformation.getStreams()) {
-        if (stream.getType() != 'video') {
-          continue;
-        }
-
-        final width = stream.getWidth();
-        final height = stream.getHeight();
-
-        if (width == null || height == null || width < 1 || height < 1) {
-          continue;
-        }
-
-        final streamProperties = stream.getAllProperties();
-        if (isAttachedPictureStream(streamProperties)) continue;
-        return await resolveVideoDimensionsForDisplay(
-          videoPath: videoPath,
-          width: width,
-          height: height,
-          streamProperties: streamProperties,
-          durationSeconds: preferredVideoDurationSeconds(
-            formatDuration: rawDuration,
-            videoStreamProperties: streamProperties,
-          ),
-          readDisplayDimensions:
-              readDisplayDimensions ??
-              const VideoPlayerDisplayDimensionsReader().call,
-        );
-      }
-
-      return null;
+      final videos = pickedVideoStreams([
+        for (final stream in mediaInformation.getStreams())
+          stream.getAllProperties() ?? const {},
+      ]);
+      final streamProperties = playedVideoStream(videos);
+      if (streamProperties == null) return null;
+      final dimensions = await resolveVideoDimensionsForDisplay(
+        videoPath: videoPath,
+        width: streamProperties['width'] as int,
+        height: streamProperties['height'] as int,
+        streamProperties: streamProperties,
+        durationSeconds: preferredVideoDurationSeconds(
+          formatDuration: rawDuration,
+          videoStreamProperties: streamProperties,
+        ),
+        readDisplayDimensions:
+            readDisplayDimensions ??
+            const VideoPlayerDisplayDimensionsReader().call,
+      );
+      return VideoDimensions(
+        width: dimensions.width,
+        height: dimensions.height,
+        durationSeconds: dimensions.durationSeconds,
+        videoStreamCount: videos.length,
+        playedStreamIndex: int.tryParse('${streamProperties['index']}'),
+      );
     } catch (_) {
       throw const VideoMetadataException();
     }
@@ -294,14 +314,20 @@ class GalleryVideoPicker {
     ImagePicker? imagePicker,
     VideoMetadataReader? readVideoDimensions,
     Duration metadataRetryDelay = _defaultVideoMetadataRetryDelay,
+    PlayedVideoCopyRunner? copyPlayedVideo,
+    PlayedVideoCopyDirectory? playedVideoDirectory,
   }) : _imagePicker = imagePicker ?? ImagePicker(),
        _readVideoDimensions =
            readVideoDimensions ?? const FfmpegVideoMetadataReader().call,
-       _metadataRetryDelay = metadataRetryDelay;
+       _metadataRetryDelay = metadataRetryDelay,
+       _copyPlayedVideo = copyPlayedVideo,
+       _playedVideoDirectory = playedVideoDirectory;
 
   final ImagePicker _imagePicker;
   final VideoMetadataReader _readVideoDimensions;
   final Duration _metadataRetryDelay;
+  final PlayedVideoCopyRunner? _copyPlayedVideo;
+  final PlayedVideoCopyDirectory? _playedVideoDirectory;
 
   Future<PickedVideoFile?> pickVideo() async {
     final video = await _imagePicker.pickVideo(source: ImageSource.gallery);
@@ -316,15 +342,47 @@ class GalleryVideoPicker {
       retryDelay: _metadataRetryDelay,
     );
 
-    return PickedVideoFile(
-      name: video.name,
-      path: video.path,
-      sizeBytes: await video.length(),
-      width: dimensions?.width,
-      height: dimensions?.height,
-      durationSeconds: dimensions?.durationSeconds,
+    return keepPlayedVideoOnly(
+      PickedVideoFile(
+        name: video.name,
+        path: video.path,
+        sizeBytes: await video.length(),
+        width: dimensions?.width,
+        height: dimensions?.height,
+        durationSeconds: dimensions?.durationSeconds,
+      ),
+      dimensions,
+      runCopy: _copyPlayedVideo,
+      createDirectory: _playedVideoDirectory,
     );
   }
+}
+
+/// [picked] as a copy holding only the video it plays when [dimensions] say
+/// its file holds more than one ([copyPlayedVideoOnly]), else [picked].
+Future<PickedVideoFile> keepPlayedVideoOnly(
+  PickedVideoFile picked,
+  VideoDimensions? dimensions, {
+  PlayedVideoCopyRunner? runCopy,
+  PlayedVideoCopyDirectory? createDirectory,
+}) async {
+  final copy = await copyPlayedVideoOnly(
+    path: picked.path,
+    name: picked.name,
+    videoStreamCount: dimensions?.videoStreamCount,
+    streamIndex: dimensions?.playedStreamIndex,
+    runCopy: runCopy,
+    createDirectory: createDirectory,
+  );
+  if (copy == null) return picked;
+  return PickedVideoFile(
+    name: copy.name,
+    path: copy.path,
+    sizeBytes: copy.sizeBytes,
+    width: picked.width,
+    height: picked.height,
+    durationSeconds: picked.durationSeconds,
+  );
 }
 
 /// Reads a picked clip's size and length, trying once more when the length is

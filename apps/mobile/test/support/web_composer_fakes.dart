@@ -121,6 +121,9 @@ class FakeWebComposerGateway implements WebComposerGateway {
   final postErrors = <Object>[];
   Object? captionError;
 
+  /// Answered instead of the usual AI caption while set.
+  RealClipCaptionResult? captionResult;
+
   /// Holds the video upload after it reported half its bytes.
   Completer<void>? uploadGate;
 
@@ -207,6 +210,8 @@ class FakeWebComposerGateway implements WebComposerGateway {
     if (gate != null) await gate.future;
     final error = captionError;
     if (error != null) throw error;
+    final answer = captionResult;
+    if (answer != null) return answer;
     return const RealClipCaptionResult(
       caption: 'Fresh mango sticky rice, ready today',
       captionOptions: [],
@@ -224,6 +229,36 @@ class FakeWebComposerGateway implements WebComposerGateway {
     );
   }
 }
+
+/// The text of the server's template when the AI could not write a caption.
+const webCaptionTemplateText = '[เขียนเรื่องที่เห็นจริงในคลิปของคุณที่นี่]';
+
+/// What the server answers when the AI could not write a caption: its
+/// template, marked `isFallback`, normally without a charge.
+RealClipCaptionResult webCaptionTemplate({
+  String reason = 'PROVIDER_UNAVAILABLE',
+  bool charged = false,
+}) =>
+    RealClipCaptionResult(
+      caption: webCaptionTemplateText,
+      captionOptions: const [webCaptionTemplateText],
+      hooks: const [],
+      hashtags: const [],
+      seoKeywords: const [],
+      searchTitle: '',
+      model: 'local-real-clip-template',
+      isFallback: true,
+      fallbackReason: reason,
+      source: const RealClipCaptionSource(
+          videoS3Key: 'ai-captions/clip.mp4',
+          mode: 'video',
+          selectedFrameCount: 0),
+      quota: RealClipCaptionQuota(
+          limit: 30,
+          usedThisMonth: 2,
+          remainingThisMonth: 28,
+          charged: charged),
+    );
 
 /// The page's picker answers with the queued files, one per tap.
 class FakeWebVideoPicker {

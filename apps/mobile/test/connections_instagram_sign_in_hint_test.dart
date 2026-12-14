@@ -85,13 +85,18 @@ class _Api extends PostDeeApiClient {
         connections: connections, connectAttemptConsumed: consumesAttempt);
   }
 
+  /// The platforms a connection link was asked for, in order.
+  final linkRequests = <String>[];
+
   @override
   Future<SocialConnectLinkResult> createSocialConnectionLink(String platform,
-          {String? returnTarget, int? setNumber}) async =>
-      SocialConnectLinkResult(
-          connectUrl: 'https://app.postproxy.dev/connect/$platform',
-          nonce: _nonce,
-          expiresAt: DateTime.now().add(const Duration(minutes: 10)));
+      {String? returnTarget, int? setNumber}) async {
+    linkRequests.add(platform);
+    return SocialConnectLinkResult(
+        connectUrl: 'https://app.postproxy.dev/connect/$platform',
+        nonce: _nonce,
+        expiresAt: DateTime.now().add(const Duration(minutes: 10)));
+  }
 
   @override
   Future<ExtraAccountSetsStatus> loadExtraAccountSets() async =>
@@ -137,6 +142,7 @@ Finder _key(String value) => find.byKey(ValueKey(value));
 
 final _hint = _key('connections-instagram-sign-in-hint');
 final _instagramGuideNote = _key('connect-guide-instagram-sign-in-note');
+final _proCheckInHint = _key('connections-instagram-pro-check');
 
 /// The message text of the notice found by [notice], not its icon.
 Finder _messageOf(Finder notice) => find.descendant(
@@ -517,6 +523,94 @@ void main() {
 
       expect(_hint, findsOneWidget);
       expect(findDisplayText(_instagramHintThai), findsOneWidget);
+      expect(_proCheckInHint, findsOneWidget);
+    });
+  });
+
+  // Owner pick 2026-12-14 (option 3): both places that talk about Instagram's
+  // professional account open the check that asks whether the profile shows
+  // the professional dashboard, then shows how to switch or what else to try.
+  group('professional-account check', () {
+    final proCheckInGuide = _key('connect-guide-instagram-pro-check');
+    final proGuide = _key('instagram-pro-guide');
+    final connectGuide = _key('connect-guide-sheet');
+
+    testWidgets('the Instagram guide opens it, and connecting there continues',
+        (tester) async {
+      final api = _Api(_connections());
+      await tester.pumpWidget(_app(api));
+      await tester.pumpAndSettle();
+
+      await _tap(tester, _key('profile-platform-connect-INSTAGRAM_REELS'));
+      expect(proCheckInGuide, findsOneWidget);
+      expect(findDisplayText('ดูวิธีเปลี่ยนเป็นบัญชีมืออาชีพ'), findsOneWidget);
+      await _tap(tester, proCheckInGuide);
+      expect(proGuide, findsOneWidget);
+
+      await _tap(tester, _key('instagram-pro-guide-professional'));
+      await _tap(tester, _key('instagram-pro-guide-connect'));
+      expect(proGuide, findsNothing);
+      expect(connectGuide, findsNothing);
+      expect(api.linkRequests, ['INSTAGRAM_REELS']);
+    });
+
+    testWidgets('closing it leaves the guide open and asks for nothing',
+        (tester) async {
+      final api = _Api(_connections());
+      await tester.pumpWidget(_app(api));
+      await tester.pumpAndSettle();
+
+      await _tap(tester, _key('profile-platform-connect-INSTAGRAM_REELS'));
+      await _tap(tester, proCheckInGuide);
+      await _tap(tester, _key('instagram-pro-guide-close'));
+      expect(proGuide, findsNothing);
+      expect(connectGuide, findsOneWidget);
+      expect(api.linkRequests, isEmpty);
+    });
+
+    testWidgets('only the Instagram guide has it', (tester) async {
+      await tester.pumpWidget(_app(_Api(_connections())));
+      await tester.pumpAndSettle();
+
+      for (final platform in [
+        'THREADS',
+        'TIKTOK',
+        'YOUTUBE_SHORTS',
+        'FACEBOOK_REELS'
+      ]) {
+        final connect = _key('profile-platform-connect-$platform');
+        if (connect.evaluate().isEmpty) continue;
+        await _tap(tester, connect);
+        expect(proCheckInGuide, findsNothing, reason: platform);
+        await _tap(tester, _key('connect-guide-close'));
+      }
+    });
+
+    testWidgets(
+        'the hint after an Instagram attempt opens it, and connecting there starts again',
+        (tester) async {
+      final api = _Api(_connections());
+      await tester.pumpWidget(_app(api));
+      await tester.pumpAndSettle();
+      await _connectAndReturn(tester, 'INSTAGRAM_REELS');
+      expect(_proCheckInHint, findsOneWidget);
+
+      await _tap(tester, _proCheckInHint);
+      await _tap(tester, _key('instagram-pro-guide-personal'));
+      await _tap(tester, _key('instagram-pro-guide-connect'));
+      expect(proGuide, findsNothing);
+      // A new connect starts with its guide, like the channel's button.
+      expect(connectGuide, findsOneWidget);
+      await _tap(tester, _key('connect-guide-continue'));
+      expect(api.linkRequests, ['INSTAGRAM_REELS', 'INSTAGRAM_REELS']);
+    });
+
+    testWidgets('the Threads hint has no check', (tester) async {
+      await tester.pumpWidget(_app(_Api(_connections())));
+      await tester.pumpAndSettle();
+      await _connectAndReturn(tester, 'THREADS');
+      expect(_hint, findsOneWidget);
+      expect(_proCheckInHint, findsNothing);
     });
   });
 }

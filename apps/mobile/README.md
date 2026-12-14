@@ -1,5 +1,45 @@
 # PostDee Mobile
 
+## Instagram: check for a professional account, with drawn steps (2026-12-14)
+
+- Owner request 2026-12-14, after the Instagram password change below: tell
+  sellers which channel needs what, teach switching to a professional
+  account with tap-by-tap pictures, and say why a connect failed. Instagram
+  sends no reason for a failed connect, so the app cannot say for sure that
+  an account is personal. The owner looked at three samples
+  (`artifacts/ig-pro-guide-samples-2026-12-14` on the owner's machine) and
+  picked option 3: ask first, then teach.
+- "ดูวิธีเปลี่ยนเป็นบัญชีมืออาชีพ" now sits under the Instagram note of the
+  connect guide and under the notice after an Instagram attempt that brought
+  back no account (Threads has neither). It opens a sheet that asks whether
+  the seller's Instagram profile shows the professional dashboard, on a drawn
+  profile with that button ringed in green. "ไม่มีปุ่มนี้" shows five drawn
+  steps as sideways cards: profile picture, the three-line menu, Account type and
+  tools, Switch to professional account, then a category and Business or
+  Creator. "มีปุ่มนี้" lists the other common causes: sign in with the
+  Instagram username and password, not the Facebook button; Forgot password;
+  choose the professional account. Connect in the sheet continues the guide
+  when opened from it, and starts a new Instagram connect (guide first) when
+  opened from the notice; closing it changes nothing.
+- The pictures are drawn by the app (`instagram_pro_account_art.dart`), not
+  screenshots: solid grey shapes, one green ring and tap dot, no arrows or
+  lines. Only the button to find is written out, in Instagram's words for
+  the app's language. Those words (Thai included) have not been checked
+  against the Instagram app in each language yet. The cards drag with a
+  mouse on the website.
+- Files: `lib/features/platforms/instagram_pro_account_guide.dart` (sheet),
+  `instagram_pro_account_art.dart` (drawings), the two buttons in
+  `connect_guide_sheet.dart` and `connections_instagram_sign_in_hint.dart`,
+  copy in `lib/core/localization/postdee_copy_instagram_pro_account.dart`
+  (seven languages).
+- Tests: new `test/instagram_pro_account_guide_test.dart` (both answers,
+  back and close, English, Japanese, dark mode, and the words staying whole
+  and nothing overflowing at 393 dp, 360 dp with 1.3x text and 320 dp with
+  2x text); `test/connections_instagram_sign_in_hint_test.dart` (the two
+  buttons, Instagram only, and what connecting from each does).
+- No API change. Not checked on a device; customers get it with the next
+  store build and website upload.
+
 ## Instagram: sign in with the Instagram password, not Facebook (2026-12-14)
 
 - Owner request 2026-12-14, after a tester's screenshot from the Production

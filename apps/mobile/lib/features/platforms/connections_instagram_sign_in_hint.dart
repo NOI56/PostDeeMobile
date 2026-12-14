@@ -34,10 +34,42 @@ extension _ConnectionsInstagramSignInHint on _ConnectedPlatformsCardState {
       platform == SocialPlatform.youtubeShorts ||
       (platform != null && signsInWithInstagram(platform));
 
-  Widget _buildInstagramSignInHint(SocialPlatform platform) => PostDeeNotice(
-        key: const ValueKey('connections-instagram-sign-in-hint'),
-        message: keepWordsTogether(instagramSignInHint(context, platform)),
-        icon: Icons.info_outline,
-        color: AppTheme.warning,
-      );
+  Widget _buildInstagramSignInHint(SocialPlatform platform) {
+    final notice = PostDeeNotice(
+      key: const ValueKey('connections-instagram-sign-in-hint'),
+      message: keepWordsTogether(instagramSignInHint(context, platform)),
+      icon: Icons.info_outline,
+      color: AppTheme.warning,
+    );
+    // Threads has no professional-account step, so only Instagram gets the
+    // check (owner pick 2026-12-14).
+    if (platform != SocialPlatform.instagramReels) return notice;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        notice,
+        const SizedBox(height: AppTheme.spaceXs),
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: TextButton(
+            key: const ValueKey('connections-instagram-pro-check'),
+            onPressed: _openInstagramProAccountGuide,
+            child: PostDeeBalancedWrap(
+              child: Text(keepWordsTogether(_text(
+                  'ดูวิธีเปลี่ยนเป็นบัญชีมืออาชีพ',
+                  'How to switch to a professional account'))),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// The professional-account check; connecting from there starts a new
+  /// Instagram connect, guide first, like the channel's Connect button.
+  Future<void> _openInstagramProAccountGuide() async {
+    final connect = await showInstagramProAccountGuide(context);
+    if (!connect || !mounted) return;
+    await _connect(SocialPlatform.instagramReels);
+  }
 }

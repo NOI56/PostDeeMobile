@@ -14,6 +14,10 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Facebook: a Page is needed, with a link to create one (2026-12-15, local candidate)
+
+- Owner: a seller without a Facebook Page could only go round "connect again and choose a Page". The Facebook connect guide now says a Page is needed (a personal profile cannot post) with a "สร้างเพจ Facebook" link, and after an attempt that shares no Page, Connect channels shows the same with the link. The YouTube guide's channel note gets a "สร้างช่อง YouTube" link. Seven languages. App only; see `apps/mobile/README.md`.
+
 ## Instagram and Threads: the Instagram password is not the Facebook one (2026-12-15, local candidate)
 
 - Owner: sellers who open Instagram through Facebook think the Facebook password works, and some have no Instagram password. The Instagram and Threads connect guide notes and the no-account notice now say the Instagram password is not the Facebook one and, for a seller who signed up with Facebook or forgot it, to tap Forgot password on that page to set one first; the professional-account check's tips say the same. Seven languages. App only; see `apps/mobile/README.md`.

@@ -1,5 +1,32 @@
 # PostDee Mobile
 
+## Facebook: a Page is needed, with a link to create one (2026-12-15)
+
+- Owner request 2026-12-15: PostDee posts only to a Facebook Page, never to
+  a personal profile, but the Facebook connect guide only said "choose the
+  Page", and a seller with no Page who connected got "No Facebook Page was
+  shared. Connect again and choose a Page" with no way forward.
+- The Facebook connect guide now says a Page that the seller manages is
+  needed and a personal profile cannot post, with "สร้างเพจ Facebook" under
+  it. After an attempt that shares no Page (or a chosen Page that turns out
+  missing), Connect channels keeps the toast and also shows a notice that a
+  Page is needed, with the same link; the next connect or refresh clears it.
+  The link opens `https://www.facebook.com/pages/create` through the system,
+  so the Facebook app takes it when it handles the link (not yet checked on a
+  phone), and a new tab on the website.
+- The YouTube connect guide's channel note now has "สร้างช่อง YouTube" under
+  it too, the same link the no-channel notice already had.
+- Files: `lib/features/platforms/facebook_page_help.dart` (link),
+  `connections_facebook_page_hint.dart` (notice, a part of
+  `connections_screen.dart`), `connect_guide_sheet.dart` (note and links),
+  copy in `lib/core/localization/postdee_copy_facebook_page.dart` (seven
+  languages).
+- Tests: new `test/connections_facebook_page_hint_test.dart` (guide note and
+  links, the notice after no Page and after a chosen Page that is missing,
+  what clears it, links that cannot open, English, Japanese, words staying
+  whole at 393 dp, 360 dp with 1.3x text and 320 dp with 2x text). No API
+  change. Not checked on a device.
+
 ## Instagram and Threads: the Instagram password is not the Facebook one (2026-12-15)
 
 - Owner question 2026-12-14: sellers who open Instagram through Facebook

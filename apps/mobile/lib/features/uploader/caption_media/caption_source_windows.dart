@@ -1,7 +1,5 @@
 import 'dart:math' as math;
 
-import 'caption_media_limits.dart';
-
 // The start of every part, for the AI caption of a split set (owner decision
 // 2026-12-12).
 //

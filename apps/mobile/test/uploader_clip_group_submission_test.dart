@@ -1753,11 +1753,11 @@ void main() {
     });
 
     testWidgets(
-        'a set from a clip over 3 minutes shows the AI the start of every '
+        'a set from a clip over 10 minutes shows the AI the start of every '
         'part, each part described on that media', (tester) async {
       final fixture = _Fixture()
-        ..sourceSeconds = 400
-        ..partSeconds = 200;
+        ..sourceSeconds = 800
+        ..partSeconds = 400;
       addTearDown(fixture.dispose);
       await fixture.seed();
       await fixture.mount(tester);
@@ -1768,7 +1768,7 @@ void main() {
       // Standard sends the parts' sound.
       expect(request.audioS3Key, isNotNull);
       final windows = fixture.windowMedia.soundWindows.single;
-      expect([for (final window in windows.windows) window.start], [0, 200]);
+      expect([for (final window in windows.windows) window.start], [0, 400]);
       expect([for (final window in windows.windows) window.seconds], [30, 30]);
       expect(fixture.windowMedia.frameWindows.single.key, windows.key);
       expect(await shownText(tester, 1),

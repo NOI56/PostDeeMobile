@@ -3,34 +3,36 @@ import 'package:postdee_mobile/features/uploader/caption_media/caption_source_wi
 
 void main() {
   group('how long each part is shown', () {
-    test('up to 30 s a part while 5 minutes go round', () {
+    test('up to 30 s a part while 10 minutes go round', () {
       expect(captionPartWindowSeconds([90, 90]), [30, 30]);
       expect(
           captionPartWindowSeconds(List.filled(10, 60)), List.filled(10, 30));
     });
 
-    test('twenty parts share 5 minutes, 15 s each', () {
-      expect(
-          captionPartWindowSeconds(List.filled(20, 60)), List.filled(20, 15));
+    test('twenty parts share 10 minutes, 30 s each', () {
+      final shares = captionPartWindowSeconds(List.filled(20, 60));
+      expect(shares, List.filled(20, 30));
+      expect(shares.reduce((a, b) => a + b), 600);
     });
 
-    test('thirty parts get 10 s each', () {
-      expect(
-          captionPartWindowSeconds(List.filled(30, 60)), List.filled(30, 10));
+    test('thirty parts get 20 s each', () {
+      final shares = captionPartWindowSeconds(List.filled(30, 60));
+      expect(shares, List.filled(30, 20));
+      expect(shares.reduce((a, b) => a + b), 600);
     });
 
     test('a short part is shown whole and its time goes to the others', () {
-      // 12 parts: 25 s each, but two 5 s parts leave 29 s for the rest.
-      final shares = captionPartWindowSeconds([5, 5, ...List.filled(10, 60)]);
+      // 22 parts: 27.3 s each, but two 5 s parts leave 29.5 s for the rest.
+      final shares = captionPartWindowSeconds([5, 5, ...List.filled(20, 60)]);
       expect(shares.take(2), [5, 5]);
-      expect(shares.skip(2), List.filled(10, 29));
-      expect(shares.reduce((a, b) => a + b), 300);
+      expect(shares.skip(2), List.filled(20, 29.5));
+      expect(shares.reduce((a, b) => a + b), 600);
     });
 
-    test('never more than 5 minutes together', () {
-      final shares = captionPartWindowSeconds(List.filled(13, 100));
-      expect(shares.reduce((a, b) => a + b), lessThanOrEqualTo(300));
-      expect(shares.first, closeTo(300 / 13, 0.001));
+    test('never more than 10 minutes together', () {
+      final shares = captionPartWindowSeconds(List.filled(26, 100));
+      expect(shares.reduce((a, b) => a + b), lessThanOrEqualTo(600));
+      expect(shares.first, closeTo(600 / 26, 0.001));
     });
   });
 
@@ -46,6 +48,24 @@ void main() {
       expect(windows.totalSeconds, 90);
       expect(windows.offsetOf(2), 60);
       expect(windows.lastSourceSecond, 270);
+    });
+
+    test('twenty or thirty parts of a long clip show 10 minutes together',
+        () {
+      final twenty = captionPartWindows([
+        for (var index = 0; index < 20; index++)
+          (start: index * 60.0, end: (index + 1) * 60.0),
+      ])!;
+      expect([for (final w in twenty.windows) w.seconds], List.filled(20, 30));
+      expect(twenty.totalSeconds, 600);
+      expect(twenty.offsetOf(19), 570);
+      final thirty = captionPartWindows([
+        for (var index = 0; index < 30; index++)
+          (start: index * 60.0, end: (index + 1) * 60.0),
+      ])!;
+      expect([for (final w in thirty.windows) w.seconds], List.filled(30, 20));
+      expect(thirty.totalSeconds, 600);
+      expect(thirty.lastSourceSecond, 29 * 60.0 + 20);
     });
 
     test('maps a second of the joined media back to the clip', () {

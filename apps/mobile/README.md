@@ -1,5 +1,32 @@
 # PostDee Mobile
 
+## AI captions look at the first 10 minutes (2026-12-15)
+
+- Owner decision 2026-12-15: AI captions look at the first 10 minutes of a
+  clip at most, up from 5 (`aiCaptionMaxSourceSeconds` = 600 in
+  `caption_media/caption_media_limits.dart`). The sound file, the Smart
+  preview, the stills and a split set's part windows all follow it: a small
+  clip is sent whole up to 10 minutes, and a split set's windows share 10
+  minutes (still at most 30 s a part, so up to twenty parts get 30 s each).
+- Every file sent to the AI stays inside the API's 15,000,000-byte media
+  budget: the whole-clip Smart preview stops writing at 13,200,000 bytes
+  (FFmpeg `-fs`), copies the clip's own sound only while it fits beside the
+  pictures of its look (`captionPreviewAudioCopyBudget`: 8 MiB up to about
+  5:43, 4,800,000 bytes at 10 minutes), and a split set's preview encodes a
+  sound file that is over that budget instead of copying it. Clips of 5
+  minutes or less are prepared exactly as before.
+- Tests: `test/caption_audio_copy_test.dart`,
+  `test/caption_source_windows_test.dart`,
+  `test/caption_audio_extractor_test.dart`,
+  `test/caption_visual_proxy_extractor_test.dart`,
+  `test/clip_frame_extractor_test.dart`,
+  `test/uploader_ai_caption_audio_test.dart` and
+  `test/uploader_clip_group_submission_test.dart` moved from the 5-minute to
+  the 10-minute line, with new cases on both sides of it.
+- Known cost: a clip over 5 minutes takes about twice as long to prepare and
+  costs about twice as much AI input, and louder sound on such a clip is
+  encoded instead of copied. Not checked on a phone or Test Lab.
+
 ## Landscape game screen recordings keep their shape (2026-12-14)
 
 - Owner report 2026-12-14 with two screenshots: a landscape game screen

@@ -148,6 +148,7 @@ class CaptionVisualProxyExtractor {
         _probeKeyframeGap = null,
         _inspectAudio = null,
         _maxSeconds = null,
+        _maxBytes = null,
         _videoFilter = 'fps=1,scale=360:-2',
         _audioBitrate = '32k';
 
@@ -162,10 +163,13 @@ class CaptionVisualProxyExtractor {
   /// sparse keyframes `fps=1` repeats the last picture until the next one.
   ///
   /// A clip whose own sound is small AAC keeps it as it is instead (see
-  /// [captionAudioCanCopy] and [captionPreviewAudioCopyMaxBytes]): encoding
+  /// [captionAudioCanCopy] and [captionPreviewAudioCopyBudget]): encoding
   /// the sound took most of the preview's time on slow phones (2026-12-12).
   ///
-  /// The preview stops after [aiCaptionMaxSourceSeconds].
+  /// The preview stops after [aiCaptionMaxSourceSeconds], or sooner once the
+  /// file reaches [aiCaptionPreviewMaxBytes] (FFmpeg's `-fs`), so a very busy
+  /// clip shows the AI a little less than 10 minutes instead of failing
+  /// (2026-12-15).
   CaptionVisualProxyExtractor.captionPreview({
     CaptionVisualProxyFfmpegRunner? runFfmpeg,
     CaptionVisualProxyFfmpegStarter? startFfmpeg,
@@ -185,6 +189,7 @@ class CaptionVisualProxyExtractor {
                 ? inspectCaptionAudio
                 : null),
         _maxSeconds = aiCaptionMaxSourceSeconds,
+        _maxBytes = aiCaptionPreviewMaxBytes,
         _videoFilter =
             'fps=1,scale=480:480:force_original_aspect_ratio=increase:force_divisible_by=2',
         _audioBitrate = '64k';
@@ -194,6 +199,10 @@ class CaptionVisualProxyExtractor {
   final CaptionVisualProxyKeyframeProbe? _probeKeyframeGap;
   final CaptionAudioInspector? _inspectAudio;
   final int? _maxSeconds;
+
+  /// Where FFmpeg stops writing the preview (`-fs`), on the whole-clip
+  /// caption preview only.
+  final int? _maxBytes;
   final String _videoFilter;
   final String _audioBitrate;
 
@@ -291,6 +300,15 @@ class CaptionVisualProxyExtractor {
     // A window starts decoding at the keyframe before it, so only keyframes
     // close together keep each window's pictures inside it.
     final keyframesOnly = await _canDecodeKeyframesOnly(source, windows: true);
+    // The sound was made under the Standard budget (up to 12 MiB); beside the
+    // pictures of a long set it would pass the AI media limit, so a sound
+    // file over the preview's copy budget is encoded here instead
+    // (2026-12-15). Unlike the whole-clip preview this one has no `-fs`
+    // stop: each part is described by its place on the joined media, so a
+    // cut-off file would leave the later parts unseen.
+    final copySound = sound != null &&
+        await sound.length() <=
+            captionPreviewAudioCopyBudget(windows.totalSeconds);
     final probeMs = watch.elapsedMilliseconds;
     final list = File('${workingDirectory.path}${Platform.pathSeparator}'
         'postdee-ai-edit-visual-proxy.ffconcat');
@@ -318,7 +336,13 @@ class CaptionVisualProxyExtractor {
           '5',
           '-pix_fmt',
           'yuv420p',
-          if (sound != null) ...['-c:a', 'copy'] else '-an',
+          if (sound == null)
+            '-an'
+          else if (copySound) ...[
+            '-c:a',
+            'copy',
+          ] else
+            ..._encodedSoundArguments,
           '-t',
           captionWindowTime(windows.totalSeconds),
           '-movflags',
@@ -330,7 +354,7 @@ class CaptionVisualProxyExtractor {
       if (await output.exists()) await output.delete();
       failure = await _encode(arguments(false), output, cancellation);
     }
-    _logPreview(failure == null, keyframesOnly, sound != null, probeMs, watch,
+    _logPreview(failure == null, keyframesOnly, copySound, probeMs, watch,
         windows: windows.windows.length);
     if (failure != null) throw CaptionVisualProxyException(failure);
   }
@@ -374,19 +398,34 @@ class CaptionVisualProxyExtractor {
     }
   }
 
+  /// Whether the clip's own sound fits beside the pictures of its look (see
+  /// [captionPreviewAudioCopyBudget]); an unknown length is never copied.
   Future<bool> _canCopyAudio(File source) async {
     final inspect = _inspectAudio;
     if (inspect == null) return false;
     try {
       final inspection = await inspect(source);
-      return inspection != null &&
-          inspection.hasAudio &&
+      if (inspection == null || !inspection.hasAudio) return false;
+      final look = aiCaptionSourceSeconds(inspection.source?.durationSeconds);
+      return look != null &&
           captionAudioCanCopy(inspection.source,
-              maxBytes: captionPreviewAudioCopyMaxBytes);
+              maxBytes: captionPreviewAudioCopyBudget(look));
     } catch (_) {
       return false;
     }
   }
+
+  /// The sound encoded inside the preview: mono, 16 kHz AAC.
+  List<String> get _encodedSoundArguments => [
+        '-ac',
+        '1',
+        '-ar',
+        '16000',
+        '-c:a',
+        'aac',
+        '-b:a',
+        _audioBitrate,
+      ];
 
   List<String> _arguments(File source, File output,
           {required bool keyframesOnly, required bool copyAudio}) =>
@@ -410,17 +449,12 @@ class CaptionVisualProxyExtractor {
         if (copyAudio) ...[
           '-c:a',
           'copy',
-        ] else ...[
-          '-ac',
-          '1',
-          '-ar',
-          '16000',
-          '-c:a',
-          'aac',
-          '-b:a',
-          _audioBitrate,
-        ],
+        ] else
+          ..._encodedSoundArguments,
         if (_maxSeconds case final seconds?) ...['-t', '$seconds'],
+        // An output option: FFmpeg stops writing at this size and still
+        // finishes a playable file (with `+faststart`), a little over it.
+        if (_maxBytes case final bytes?) ...['-fs', '$bytes'],
         '-movflags',
         '+faststart',
         output.path,

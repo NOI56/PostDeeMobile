@@ -176,22 +176,40 @@ void main() {
     expect(result.requests.single.videoS3Key, 'uploads/owner-a/video/clip.mp4');
   });
 
-  testWidgets('a small clip over 5 minutes sends its first 5 minutes instead',
+  testWidgets('a small clip over 10 minutes sends its first 10 minutes instead',
       (tester) async {
     var extractions = 0;
     final result = await generateWith(
       tester,
       videoSizeBytes: aiCaptionWholeClipMaxBytes,
-      videoDurationSeconds: 301,
+      videoDurationSeconds: 601,
       extractCaptionAudio: (_) async {
         extractions += 1;
         return _audioFixture();
       },
     );
 
-    // The sound file stops at 5 minutes; the whole clip would not.
+    // The sound file stops at 10 minutes; the whole clip would not.
     expect(extractions, 1);
     expect(result.uploads.single.purpose, 'ai-edit-audio');
+  });
+
+  testWidgets('a small 7-minute clip is sent whole', (tester) async {
+    var extractions = 0;
+    final result = await generateWith(
+      tester,
+      videoSizeBytes: aiCaptionWholeClipMaxBytes,
+      videoDurationSeconds: 420,
+      extractCaptionAudio: (_) async {
+        extractions += 1;
+        return _audioFixture();
+      },
+    );
+
+    // Since 2026-12-15 the AI looks at 10 minutes, so nothing is cut.
+    expect(extractions, 0);
+    expect(result.uploads.single.purpose, 'ai-caption-video');
+    expect(result.requests.single.videoS3Key, 'uploads/owner-a/video/clip.mp4');
   });
 
   testWidgets('a clip that leaves no room for frames sends its audio instead',

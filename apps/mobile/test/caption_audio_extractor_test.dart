@@ -63,7 +63,7 @@ void main() {
       '-b:a',
       '64k',
       '-t',
-      '300',
+      '600',
       artifact.file.path,
     ]);
     expect(probeCalls, 2, reason: 'source and output must both contain audio');
@@ -401,11 +401,42 @@ void main() {
         '-c:a',
         'copy',
         '-t',
-        '300',
+        '600',
         artifact.file.path,
       ]);
       expect(artifact.file.path, endsWith('.m4a'));
       expect(await artifact.file.readAsBytes(), [4, 5, 6]);
+    });
+
+    test('an 11-minute clip sends its first 10 minutes', () async {
+      // 600 s at 128 kbps are 9.6 MB, inside the 12 MiB copy budget.
+      final (artifact, runs) = await extractWith((_) =>
+          const CaptionAudioInspection(
+              hasAudio: true,
+              source: CaptionAudioSource(
+                  codec: 'aac',
+                  channels: 2,
+                  bitsPerSecond: 128000,
+                  durationSeconds: 660)));
+      expect(runs.single, [
+        '-y', '-i', source.path, '-map', '0:a:0', '-c:a', 'copy', //
+        '-t', '600', artifact.file.path,
+      ]);
+    });
+
+    test('louder sound on a clip over 5 minutes is encoded', () async {
+      // 7 minutes at 256 kbps are 13.4 MB, over the 12 MiB copy budget; the
+      // first 5 minutes alone (9.6 MB) would have been copied.
+      final (_, runs) = await extractWith((_) => const CaptionAudioInspection(
+          hasAudio: true,
+          source: CaptionAudioSource(
+              codec: 'aac',
+              channels: 2,
+              bitsPerSecond: 256000,
+              durationSeconds: 420)));
+      expect(runs.single, isNot(contains('copy')));
+      expect(runs.single,
+          containsAllInOrder(['-c:a', 'aac', '-b:a', '64k', '-t', '600']));
     });
 
     test('a copy that fails or holds no sound is encoded instead', () async {
@@ -431,7 +462,7 @@ void main() {
       for (final audio in const [
         CaptionAudioSource(
             codec: 'mp3', bitsPerSecond: 128000, durationSeconds: 60),
-        // Its first 5 minutes are 19.2 MB, over the 12 MiB copy budget.
+        // Its first 10 minutes are 38.4 MB, over the 12 MiB copy budget.
         CaptionAudioSource(
             codec: 'aac', bitsPerSecond: 512000, durationSeconds: 600),
         CaptionAudioSource(codec: 'aac', durationSeconds: 60),

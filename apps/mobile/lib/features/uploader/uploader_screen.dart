@@ -4452,7 +4452,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           localVideoFile, windows, tier, previewCancellation);
     }
 
-    // Smart watches a preview of the clip (its first 5 minutes at most).
+    // Smart watches a preview of the clip (its first 10 minutes at most).
     if (tier == captionTierSmart) {
       return _prepareCaptionPreview(localVideoFile,
           smart: true, cancellation: previewCancellation);

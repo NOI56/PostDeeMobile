@@ -57,6 +57,46 @@ double? readVideoPixelAspectRatio(Map<dynamic, dynamic>? streamProperties) {
       : (width: width, height: (height / pixelAspectRatio).round());
 }
 
+/// How far a clip's read size may differ in shape from a still decoded from
+/// it before the still wins: 3%. The still is fitted at even sides, which
+/// moves the shape of a narrow still by up to about 2%; a misread clip, such
+/// as a landscape game recording read as its stored portrait, is off by far
+/// more.
+const videoPictureShapeMismatchTolerance = 0.03;
+
+/// The clip's read [width] x [height] made to agree with the shape of a
+/// still decoded from it ([pictureWidth] x [pictureHeight]: the picture as
+/// FFmpeg shows it, turned and in square pixels), or null when they already
+/// agree.
+///
+/// Some phone screen recordings of landscape games are stored as a portrait
+/// frame and turned or widened only when they are played, in a way the
+/// clip's header read did not show: the app then took a landscape clip for a
+/// portrait one (owner, 2026-12-14: no landscape switch beside the clip and
+/// a squeezed picture in the cover picker, while the clip card's still was
+/// landscape). The turned size is used when it has the still's shape;
+/// otherwise the side that is too short is lengthened to it.
+({int width, int height})? videoSizeMatchingPicture({
+  required int width,
+  required int height,
+  required int pictureWidth,
+  required int pictureHeight,
+}) {
+  if (width <= 0 || height <= 0 || pictureWidth <= 0 || pictureHeight <= 0) {
+    return null;
+  }
+  bool sameShape(double a, double b) =>
+      (a / b - 1).abs() <= videoPictureShapeMismatchTolerance;
+  final picture = pictureWidth / pictureHeight;
+  if (sameShape(picture, width / height)) return null;
+  if (sameShape(picture, height / width)) {
+    return (width: height, height: width);
+  }
+  return picture > width / height
+      ? (width: (height * picture).round(), height: height)
+      : (width: width, height: (width / picture).round());
+}
+
 /// FFmpeg `scale` that makes the picture [width] x [height] when its shape
 /// as seen (`dar`, which counts non-square pixels) is within
 /// [publishPictureShapeTolerance] of that box, exactly as `scale=W:H` did.

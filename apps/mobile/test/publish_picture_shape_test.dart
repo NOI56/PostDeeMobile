@@ -229,6 +229,70 @@ void main() {
       expect(request.toArguments()['fit'], 'fitWhenShapeDiffers');
     });
   });
+
+  // The 2026-12-14 report: a landscape game recording read as its stored
+  // 720 x 1600 portrait frame, while the clip card's full-frame still (what
+  // FFmpeg decodes) was landscape, 1080 x 486.
+  group('a read size that disagrees with the decoded still', () {
+    test('turns to the still when the turned size has its shape', () {
+      expect(
+          videoSizeMatchingPicture(
+              width: 720, height: 1600, pictureWidth: 1080, pictureHeight: 486),
+          (width: 1600, height: 720));
+      expect(
+          videoSizeMatchingPicture(
+              width: 1920, height: 1080, pictureWidth: 1080, pictureHeight: 1920),
+          (width: 1080, height: 1920));
+    });
+
+    test('lengthens the short side to the shape of the still otherwise', () {
+      // Stored 1080 x 2400 in pixels four times as wide: a 1.8:1 picture.
+      expect(
+          videoSizeMatchingPicture(
+              width: 1080, height: 2400, pictureWidth: 1080, pictureHeight: 600),
+          (width: 4320, height: 2400));
+      // A picture taller than read.
+      expect(
+          videoSizeMatchingPicture(
+              width: 1920, height: 1080, pictureWidth: 1080, pictureHeight: 1080),
+          (width: 1920, height: 1920));
+    });
+
+    test("keeps a size that already has the still's shape", () {
+      // The still is fitted in 1080 x 1920 at even sides.
+      for (final (width, height, stillWidth, stillHeight) in const [
+        (1080, 1920, 1080, 1920),
+        (720, 1600, 864, 1920),
+        (1920, 1080, 1080, 608),
+        (3840, 2160, 1080, 608),
+        (1080, 1080, 1080, 1080),
+        // A narrow panorama: 4000 x 400 fits as 1080 x 108.
+        (4000, 400, 1080, 108),
+        // The square-pixel size of a 400:81 clip and its still.
+        (5333, 2400, 1080, 486),
+      ]) {
+        expect(
+            videoSizeMatchingPicture(
+                width: width,
+                height: height,
+                pictureWidth: stillWidth,
+                pictureHeight: stillHeight),
+            isNull,
+            reason: '${width}x$height with a ${stillWidth}x$stillHeight still');
+      }
+    });
+
+    test('ignores an unknown or empty size', () {
+      expect(
+          videoSizeMatchingPicture(
+              width: 0, height: 1600, pictureWidth: 1080, pictureHeight: 486),
+          isNull);
+      expect(
+          videoSizeMatchingPicture(
+              width: 720, height: 1600, pictureWidth: 1080, pictureHeight: 0),
+          isNull);
+    });
+  });
 }
 
 double _shape(int width, int height) => width / height;

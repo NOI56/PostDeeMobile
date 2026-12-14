@@ -79,6 +79,27 @@ void main() {
     expect(dimensions.height, 1920);
   });
 
+  test('a picture stored in the file is not the clip', () {
+    // FFprobe lists cover art as a video stream, which may come first.
+    expect(
+        isAttachedPictureStream(const {
+          'codec_type': 'video',
+          'codec_name': 'mjpeg',
+          'width': 720,
+          'height': 1600,
+          'disposition': {'default': 0, 'attached_pic': 1},
+        }),
+        isTrue);
+    expect(
+        isAttachedPictureStream(const {
+          'codec_type': 'video',
+          'disposition': {'default': 1, 'attached_pic': 0},
+        }),
+        isFalse);
+    expect(isAttachedPictureStream(const {'codec_type': 'video'}), isFalse);
+    expect(isAttachedPictureStream(null), isFalse);
+  });
+
   group('resolveVideoDimensionsForDisplay', () {
     test(
       'uses player display size when Android FFprobe drops rotation',

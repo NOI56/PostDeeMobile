@@ -6,7 +6,7 @@ import { CaptionProviderError } from './captionGeneratorFactory.js';
 import { captionLanguageAliases, captionLanguageCatalog, type CaptionLanguageCode } from './captionLanguages.generated.js';
 import { maxRealClipPartOpeningCharacters, readRealClipPlatformCaption, readRealClipPlatformCaptions } from './captionService.js';
 import { readGeminiTokenUsage, type CaptionRequestTokens } from './captionTokenUsage.js';
-import { normalizeCaptionHashtag, topUpChannelHashtags } from './realClipCaptionHashtags.js';
+import { normalizeCaptionHashtag, topUpChannelHashtags, withoutTypedHashtags } from './realClipCaptionHashtags.js';
 import {
   captionLanguageScripts, countCaptionLetters, findJoinedSourceSpelling, onScreenTextCarriesLanguage
 } from './realClipCaptionScripts.js';
@@ -1193,8 +1193,17 @@ const guardCaptionLength = (
   const notLengthened = (text: string, before: string | undefined) =>
     !fits(text) && before !== undefined && visibleLength(before) < visibleLength(text) ? before : text;
   audited.caption = notLengthened(audited.caption, draft.caption);
-  for (const [platform, entry] of Object.entries(audited.platformCaptions ?? {})) {
-    entry.caption = notLengthened(entry.caption, draft.platformCaptions?.[platform as keyof typeof draft.platformCaptions]?.caption);
+  const channels = Object.entries(audited.platformCaptions ?? {}) as [Platform, { caption: string; hashtags: string[] }][];
+  // A channel keeps its own hashtags, fitted again to a text that replaces
+  // the audited one; the channel's own limits apply to the new text too.
+  const replaceChannelText = (platform: Platform, entry: { caption: string; hashtags: string[] }, text: string) => {
+    const replaced = readRealClipPlatformCaption(platform, { caption: text, hashtags: entry.hashtags });
+    if (replaced) Object.assign(entry, replaced);
+    return replaced !== undefined;
+  };
+  for (const [platform, entry] of channels) {
+    const kept = notLengthened(entry.caption, draft.platformCaptions?.[platform]?.caption);
+    if (kept !== entry.caption) replaceChannelText(platform, entry, kept);
   }
   const options = audited.captionOptions.filter(fits);
   if (!fits(audited.caption) && options.length > 0) {
@@ -1202,19 +1211,13 @@ const guardCaptionLength = (
   }
   audited.searchTitle = audited.caption;
   audited.captionOptions = options.length > 0 ? options : [audited.caption];
-  const channels = Object.entries(audited.platformCaptions ?? {}) as [Platform, { caption: string; hashtags: string[] }][];
   const sharedTexts = [...new Set([...options, audited.caption])].filter(fits);
   for (const [platform, entry] of channels) {
-    if (fits(entry.caption)) continue;
+    // The limit is for the caption's own text, not hashtags typed in it.
+    if (fits(withoutTypedHashtags(entry.caption))) continue;
     const inUse = new Set(channels.map(([, other]) => other.caption));
-    for (const text of [...sharedTexts.filter((shared) => !inUse.has(shared)), ...sharedTexts]) {
-      // The channel's own limits and hashtag count apply to the new text too.
-      const replaced = readRealClipPlatformCaption(platform, { caption: text, hashtags: entry.hashtags });
-      if (!replaced) continue;
-      entry.caption = replaced.caption;
-      entry.hashtags = replaced.hashtags;
-      break;
-    }
+    [...sharedTexts.filter((shared) => !inUse.has(shared)), ...sharedTexts]
+      .some((text) => replaceChannelText(platform, entry, text));
   }
   return audited;
 };

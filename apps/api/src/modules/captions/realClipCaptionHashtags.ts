@@ -11,8 +11,10 @@ const maxChannelHashtags = 5;
 const maxThreadsCaptionHashtags = 1;
 
 const hashtagBody = /^[\p{L}\p{M}\p{N}_]+$/u;
-const typedHashtag = /#[\p{L}\p{M}\p{N}_]+/gu;
-const lastTypedHashtag = /\s*#[\p{L}\p{M}\p{N}_]+$/u;
+// A `#` right after a Latin letter, a digit or URL punctuation belongs to a
+// link (`/p#reviews`) or an entity (`&#39;`), not to a hashtag. One attached to
+// text of a language written without spaces (`ลอง#ลิปสติก`) still counts.
+const typedHashtag = /(?<![A-Za-z0-9_/&=?.:%-])#[\p{L}\p{M}\p{N}_]+/gu;
 
 /**
  * One AI hashtag in the stored form: `#` and one word of letters, marks,
@@ -29,6 +31,9 @@ export const normalizeCaptionHashtag = (value: unknown) => {
 export const readTypedHashtags = (caption: string): string[] =>
   (caption.match(typedHashtag) ?? []).map((tag) => tag.normalize('NFC'));
 
+/** A caption without the hashtags typed in it, for measuring its own text. */
+export const withoutTypedHashtags = (caption: string) => caption.replace(typedHashtag, '').replace(/\s+/gu, ' ').trim();
+
 /**
  * A channel's caption and hashtag list as they may reach the seller. The app
  * posts the caption with the list after it, so both count towards the most
@@ -37,17 +42,22 @@ export const readTypedHashtags = (caption: string): string[] =>
  *
  * - Hashtags typed in the caption count first. Past the limit, a hashtag at
  *   the end of the caption is removed and one inside a sentence keeps its word
- *   without the `#`.
+ *   without the `#`. On Threads a typed hashtag Threads refuses as a topic
+ *   (over 50 characters) also keeps only its word.
  * - The list is filtered before it is cut: unusable entries, repeats, a
  *   hashtag the caption already has and, on Threads, a topic Threads refuses
  *   (over 50 characters) are dropped, then the list fills what is left.
  */
 export const fitChannelHashtags = (platform: Platform, caption: string, hashtags: readonly unknown[]) => {
   const limit = platform === 'THREADS' ? maxThreadsCaptionHashtags : maxChannelHashtags;
-  let fitted = caption;
+  let fitted = platform === 'THREADS'
+    ? caption.replace(typedHashtag, (tag) => (isValidThreadsTopicTag(tag.slice(1)) ? tag : tag.slice(1)))
+    : caption;
   let typedCount = readTypedHashtags(fitted).length;
-  while (typedCount > limit && lastTypedHashtag.test(fitted)) {
-    fitted = fitted.replace(lastTypedHashtag, '');
+  while (typedCount > limit) {
+    const last = [...fitted.matchAll(typedHashtag)].at(-1);
+    if (!last || last.index + last[0].length !== fitted.length) break;
+    fitted = fitted.slice(0, last.index).trimEnd();
     typedCount -= 1;
   }
   if (typedCount > limit) {

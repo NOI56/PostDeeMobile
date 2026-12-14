@@ -5557,12 +5557,16 @@ number of AI calls changes; an installed app needs no update.
   fills what is left without repeating one the caption already has. Past the
   limit, a hashtag at the end of the caption is removed and one inside a
   sentence keeps its word without the `#`. The fill-up to three hashtags (see
-  "Caption quality guards") counts the typed ones as well.
+  "Caption quality guards") counts the typed ones as well. A `#` inside a
+  link or an entity (`/p#reviews`, `&#39;`) is not a hashtag and is left
+  alone.
 - **Threads topic:** the list is filtered before it is cut to one, so an
   unusable first entry no longer costs a usable second one. An entry longer
-  than 50 characters, which Threads refuses as a topic, is dropped.
+  than 50 characters, which Threads refuses as a topic, is dropped; typed in
+  the caption, it keeps its word without the `#`.
 - **Length:** a channel `caption` still past the length guard after the audit
-  (180 visible characters, 360 for `medium`; see "Caption length limit") is
+  (180 visible characters, 360 for `medium`, not counting hashtags typed in
+  it; see "Caption length limit") is
   replaced by a `captionOptions` entry or the main `caption` that fits and
   that the channel can take (no `<` or `>` on YouTube, 500 characters with
   its hashtag on Threads), preferring one no other channel of the set uses.

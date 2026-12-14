@@ -75,6 +75,28 @@ describe('hashtags typed inside a channel caption', () => {
     expect(typedTags(entry!.caption)).toHaveLength(5);
   });
 
+  it('does not take the # of a link or an entity for a hashtag', () => {
+    const withLink = 'ดูเมนูที่ #เมนูร้าน https://shop.example/p#reviews';
+    expect(read('THREADS', withLink, ['#อาหาร'])).toEqual({ caption: withLink, hashtags: [] });
+    const entity = 'ร้านนี้ไม่แพง &#39;จริง&#39; page#top';
+    expect(read('THREADS', entity, ['#อาหาร'])).toEqual({ caption: entity, hashtags: ['#อาหาร'] });
+    // A hashtag attached to Thai text still counts.
+    expect(read('THREADS', 'ลอง#เมนูร้าน แล้วชอบ', ['#อาหาร'])?.hashtags).toEqual([]);
+  });
+
+  it('removes trailing hashtags past the limit across a long run of spaces quickly', () => {
+    const started = Date.now();
+    const entry = read('THREADS', `ร้านนี้ #เมนูร้าน${' '.repeat(60000)}#อาหาร`, []);
+    expect(entry?.caption).toBe('ร้านนี้ #เมนูร้าน');
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
+  it('keeps the word of a typed Threads hashtag that Threads would refuse as a topic', () => {
+    const long = thai(60);
+    expect(read('THREADS', `ร้านนี้ #${long} น่าลอง`, ['#เมนูร้าน']))
+      .toEqual({ caption: `ร้านนี้ ${long} น่าลอง`, hashtags: ['#เมนูร้าน'] });
+  });
+
   it('leaves Threads one hashtag in all', () => {
     expect(read('THREADS', 'ร้านนี้มี #เมนูร้าน อะไรน่าลอง?', ['#อาหาร']))
       .toEqual({ caption: 'ร้านนี้มี #เมนูร้าน อะไรน่าลอง?', hashtags: [] });
@@ -161,6 +183,20 @@ describe('channel caption length guard', () => {
       corrections: { platformCaptions: { TIKTOK: { caption: thai(120), hashtags: ['#ตลาด'] } } }
     });
     expect(result.platformCaptions?.TIKTOK?.caption).toBe(thai(120));
+  });
+
+  it('does not count hashtags typed in a channel caption as its length', async () => {
+    const typed = `${thai(150)} #ตลาดน้ำ #เรือหางยาว #ของกินอร่อย #เที่ยวไทย`;
+    const result = await generate(draft({ INSTAGRAM_REELS: { caption: typed, hashtags: [] } }));
+    expect(result.platformCaptions?.INSTAGRAM_REELS?.caption).toBe(typed);
+  });
+
+  it('refits the hashtag list when the audit lengthened a caption and the draft text returns', async () => {
+    const draftText = `${thai(40)} #เรือ #แม่น้ำ`;
+    const result = await generate(draft({ TIKTOK: { caption: draftText, hashtags: ['#ตลาด'] } }), {
+      corrections: { platformCaptions: { TIKTOK: { caption: thai(300), hashtags: ['#ตลาด', '#เรือ', '#ของกิน', '#เที่ยว', '#ริมน้ำ'] } } }
+    });
+    expect(result.platformCaptions?.TIKTOK).toEqual({ caption: draftText, hashtags: ['#ตลาด', '#ของกิน', '#เที่ยว'] });
   });
 
   it('refits the hashtag list when the replacement text has typed hashtags', async () => {

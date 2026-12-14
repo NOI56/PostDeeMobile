@@ -9,6 +9,7 @@ import '../../core/auth/auth_session.dart';
 import '../shared/postdee_press_feedback.dart';
 import 'post_video_immersive_frame.dart';
 import 'post_video_seek_bar.dart';
+import 'post_video_stall_watch.dart';
 import 'publish_post_preview.dart';
 import 'video_hdr_probe.dart';
 import 'video_preview_localizations.dart';
@@ -96,14 +97,6 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
   static const _initializationTimeout = Duration(seconds: 15);
   static const _commandTimeout = Duration(seconds: 5);
   static const _hdrProbeTimeout = Duration(seconds: 3);
-
-  /// How long a playing clip may stand still before the preview says so.
-  static const _stallCheckInterval = Duration(seconds: 3);
-
-  /// Shown when the player accepted play but the clip never moved: Android
-  /// refuses a video its sound while a phone or video call holds the audio.
-  static const _stalledMessage =
-      'คลิปยังไม่เล่น ถ้ากำลังคุยสายอยู่ ให้วางสายแล้วกดเล่นอีกครั้ง';
   final _releasedControllers = Set<VideoPlayerController>.identity();
   VideoPlayerController? _controller;
   Completer<void>? _initializationGate;
@@ -115,7 +108,7 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
   bool _commandPending = false;
   String? _errorMessage;
   String? _playbackMessage;
-  Timer? _stallTimer;
+  late final _stallWatch = PostVideoStallWatch(onStalled: _onStalled);
   bool _seeking = false;
   bool _resumeAfterSeek = false;
   bool _dragSeekInFlight = false;
@@ -471,34 +464,22 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
     if (isActive()) _watchForStall(controller);
   }
 
-  /// The plugin reports playing as soon as play is asked, even when Android
-  /// keeps the clip still (a call holds the audio). A clip that has not
-  /// moved for [_stallCheckInterval] is paused with an explanation instead
-  /// of looking frozen.
+  /// A clip the player says is playing but that never moves is paused with
+  /// an explanation instead of looking frozen ([PostVideoStallWatch]).
   void _watchForStall(VideoPlayerController controller) {
-    _stopStallWatch();
     final version = _initializationVersion;
-    var last = controller.value.position;
-    _stallTimer = Timer.periodic(_stallCheckInterval, (timer) {
-      final value = controller.value;
-      if (!_isCurrent(controller, version) || !value.isPlaying) {
-        timer.cancel();
-        if (identical(_stallTimer, timer)) _stallTimer = null;
-        return;
-      }
-      if (_seeking || value.isBuffering || value.position != last) {
-        last = value.position;
-        return;
-      }
-      _pauseCurrent();
-      setState(() => _playbackMessage = _stalledMessage);
-    });
+    _stallWatch.watch(controller,
+        active: () => _isCurrent(controller, version),
+        holding: () => _seeking);
   }
 
-  void _stopStallWatch() {
-    _stallTimer?.cancel();
-    _stallTimer = null;
+  void _onStalled() {
+    if (!mounted) return;
+    _pauseCurrent();
+    setState(() => _playbackMessage = postVideoStalledThai);
   }
+
+  void _stopStallWatch() => _stallWatch.stop();
 
   bool get _canSeek =>
       !_loading &&

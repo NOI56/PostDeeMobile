@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
 
 /// `m:ss`, or `h:mm:ss` from one hour, for a clip's played time.
 String formatPostVideoTime(Duration duration) {
@@ -161,4 +163,99 @@ class _PostVideoSeekBarState extends State<PostVideoSeekBar> {
       ]),
     );
   }
+}
+
+/// A [PostVideoSeekBar] that drives [controller] itself, for a viewer
+/// without its own playback commands such as the website's post page
+/// preview. A drag holds a playing clip still and plays on from the new
+/// moment; one seek runs at a time while dragging. Nothing shows until the
+/// clip is open.
+class PostVideoControllerSeekBar extends StatefulWidget {
+  const PostVideoControllerSeekBar({
+    super.key,
+    required this.controller,
+    required this.label,
+  });
+
+  final VideoPlayerController controller;
+
+  /// Already localized; read by screen readers with the time.
+  final String label;
+
+  @override
+  State<PostVideoControllerSeekBar> createState() =>
+      _PostVideoControllerSeekBarState();
+}
+
+class _PostVideoControllerSeekBarState
+    extends State<PostVideoControllerSeekBar> {
+  bool _seeking = false;
+  bool _resume = false;
+  bool _seekInFlight = false;
+  Duration? _queued;
+
+  Future<void> _seekSafely(VideoPlayerController controller, Duration to) =>
+      controller
+          .seekTo(to)
+          .timeout(const Duration(seconds: 5))
+          .catchError((Object _) {});
+
+  void _start() {
+    final controller = widget.controller;
+    _seeking = true;
+    _resume = controller.value.isPlaying;
+    if (_resume) unawaited(controller.pause().catchError((Object _) {}));
+  }
+
+  void _seek(Duration to) {
+    final controller = widget.controller;
+    if (!_seeking) return;
+    _queued = to;
+    if (_seekInFlight) return;
+    _seekInFlight = true;
+    unawaited(() async {
+      try {
+        while (_queued != null && _seeking) {
+          final next = _queued!;
+          _queued = null;
+          await _seekSafely(controller, next);
+        }
+      } finally {
+        _seekInFlight = false;
+        _queued = null;
+      }
+    }());
+  }
+
+  void _end(Duration to) {
+    final controller = widget.controller;
+    final resume = _resume;
+    _seeking = false;
+    _resume = false;
+    unawaited(() async {
+      await _seekSafely(controller, to);
+      if (resume &&
+          mounted &&
+          identical(controller, widget.controller) &&
+          to < controller.value.duration) {
+        await controller.play().catchError((Object _) {});
+      }
+    }());
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      ValueListenableBuilder<VideoPlayerValue>(
+        valueListenable: widget.controller,
+        builder: (context, value, _) => value.isInitialized
+            ? PostVideoSeekBar(
+                position: value.position,
+                duration: value.duration,
+                label: widget.label,
+                onSeekStart: _start,
+                onSeek: _seek,
+                onSeekEnd: _end,
+              )
+            : const SizedBox.shrink(),
+      );
 }

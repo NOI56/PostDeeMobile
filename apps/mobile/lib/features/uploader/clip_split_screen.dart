@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:video_player/video_player.dart';
 
 import '../../core/auth/auth_session.dart';
 import '../../core/theme/app_theme.dart';
@@ -22,9 +21,9 @@ import 'clip_split_localizations.dart';
 import 'clip_split_part_editor.dart';
 import 'clip_split_part_screen.dart';
 import 'clip_split_plan.dart';
+import 'clip_split_range_preview.dart';
 import 'clip_split_timeline.dart';
 import 'platform_publish_preflight.dart';
-import 'post_video_immersive_frame.dart';
 import 'video_picker_service.dart' show VideoMetadataReader;
 import 'video_trim_screen.dart' show VideoTrimFrameSource;
 
@@ -466,7 +465,7 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
         await widget.previewSegment!(segment);
       } else if (widget.videoFile != null) {
         await Navigator.of(context).push<void>(MaterialPageRoute(
-          builder: (_) => _ClipRangePreviewScreen(
+          builder: (_) => ClipSplitRangePreviewScreen(
               file: widget.videoFile!,
               segment: segment,
               owner: _owner,
@@ -1301,208 +1300,6 @@ class _ClipStill extends StatelessWidget {
         message: tooltip!,
         child: PostDeePressFeedback(child: tile),
       ),
-    );
-  }
-}
-
-class _ClipRangePreviewScreen extends StatefulWidget {
-  const _ClipRangePreviewScreen(
-      {required this.file,
-      required this.segment,
-      required this.owner,
-      this.pictureAspectRatio});
-  final File file;
-  final ClipSplitSegment segment;
-  final AuthSessionBinding owner;
-
-  /// The clip's upright shape in square pixels when known. The player
-  /// reports a clip stored in non-square pixels in its stored shape, which
-  /// squeezed it here (owner, 2026-12-12).
-  final double? pictureAspectRatio;
-  @override
-  State<_ClipRangePreviewScreen> createState() =>
-      _ClipRangePreviewScreenState();
-}
-
-class _ClipRangePreviewScreenState extends State<_ClipRangePreviewScreen>
-    with WidgetsBindingObserver {
-  VideoPlayerController? _controller;
-  bool _loading = true;
-  bool _failed = false;
-  bool _ended = false;
-  bool _commandPending = false;
-  bool _foreground = true;
-
-  Duration get _start =>
-      Duration(milliseconds: (widget.segment.startSeconds * 1000).round());
-  Duration get _end =>
-      Duration(milliseconds: (widget.segment.endSeconds * 1000).round());
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    PostDeeAuthSessionStore.instance.addListener(_sessionChanged);
-    _foreground =
-        postVideoStillOnScreen(WidgetsBinding.instance.lifecycleState);
-    if (widget.owner.isCurrent) {
-      unawaited(_initialize());
-    } else {
-      _loading = false;
-      _failed = true;
-    }
-  }
-
-  Future<void> _initialize() async {
-    final controller = VideoPlayerController.file(widget.file);
-    _controller = controller;
-    try {
-      await controller.initialize().timeout(const Duration(seconds: 15));
-      if (!mounted ||
-          !widget.owner.isCurrent ||
-          !identical(_controller, controller)) {
-        return;
-      }
-      await controller.seekTo(_start).timeout(const Duration(seconds: 5));
-      if (!mounted || !widget.owner.isCurrent) return;
-      controller.addListener(_checkEnd);
-      setState(() => _loading = false);
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _loading = false;
-          _failed = true;
-        });
-      }
-    }
-  }
-
-  void _sessionChanged() {
-    if (widget.owner.isCurrent) return;
-    final controller = _controller;
-    if (controller != null) unawaited(controller.pause().catchError((_) {}));
-    if (mounted) {
-      setState(() {
-        _loading = false;
-        _failed = true;
-      });
-    }
-  }
-
-  void _checkEnd() {
-    final controller = _controller;
-    if (controller == null || !mounted || _ended) return;
-    if (controller.value.position >= _end) {
-      _ended = true;
-      unawaited(controller.pause().catchError((_) {}));
-      setState(() {});
-    }
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    _foreground = postVideoStillOnScreen(state);
-    final controller = _controller;
-    if (!_foreground && controller != null) {
-      unawaited(controller.pause().catchError((_) {}));
-    }
-    if (mounted) setState(() {});
-  }
-
-  Future<void> _togglePlayback() async {
-    final controller = _controller;
-    if (controller == null ||
-        _commandPending ||
-        !_foreground ||
-        !widget.owner.isCurrent) {
-      return;
-    }
-    setState(() => _commandPending = true);
-    try {
-      if (controller.value.isPlaying) {
-        await controller.pause().timeout(const Duration(seconds: 5));
-      } else {
-        if (_ended || controller.value.position >= _end) {
-          await controller.seekTo(_start).timeout(const Duration(seconds: 5));
-        }
-        if (!mounted || !_foreground || !widget.owner.isCurrent) return;
-        _ended = false;
-        await controller.play().timeout(const Duration(seconds: 5));
-        if (!mounted ||
-            !_foreground ||
-            !widget.owner.isCurrent ||
-            _ended ||
-            controller.value.position >= _end) {
-          await controller.pause().timeout(const Duration(seconds: 5));
-        }
-      }
-    } catch (_) {
-      if (mounted) setState(() => _failed = true);
-    } finally {
-      if (mounted) setState(() => _commandPending = false);
-    }
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    PostDeeAuthSessionStore.instance.removeListener(_sessionChanged);
-    final controller = _controller;
-    _controller = null;
-    controller?.removeListener(_checkEnd);
-    if (controller != null) unawaited(controller.dispose().catchError((_) {}));
-    super.dispose();
-  }
-
-  // Same full-screen look as the review preview; the part's time range sits
-  // under the title.
-  @override
-  Widget build(BuildContext context) {
-    final controller = _controller;
-    final ready = !_loading && !_failed && controller != null;
-    Widget frame(bool playing) => PostVideoImmersiveFrame(
-          title:
-              clipSplitText(context, 'ดูตัวอย่างตอนที่เลือก', 'Preview this part'),
-          subtitle:
-              '${formatClipSplitTime(widget.segment.startSeconds)}–${formatClipSplitTime(widget.segment.endSeconds)}',
-          preview: PostVideoImmersiveFrame.clipOnly,
-          video: _loading
-              ? const Center(child: CircularProgressIndicator())
-              : _failed || controller == null
-                  ? Center(
-                      child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: PostDeeBalancedWrap(child: Text(
-                          clipSplitText(
-                              context,
-                              'ยังเปิดตัวอย่างคลิปไม่ได้ กรุณากลับไปลองใหม่',
-                              'Could not open this preview. Go back and try again.'),
-                          textAlign: TextAlign.center)),
-                    ))
-                  : ColoredBox(
-                      color: Colors.black,
-                      child: Center(
-                          child: AspectRatio(
-                              aspectRatio: widget.pictureAspectRatio ??
-                                  controller.value.aspectRatio,
-                              child: VideoPlayer(controller)))),
-          ready: ready,
-          playing: playing,
-          enabled: ready &&
-              !_commandPending &&
-              _foreground &&
-              widget.owner.isCurrent,
-          playbackLabel: clipSplitText(
-              context,
-              playing ? 'หยุดตัวอย่าง' : 'เล่นตอนนี้',
-              playing ? 'Pause preview' : 'Play this part'),
-          onTogglePlayback: () => unawaited(_togglePlayback()),
-          hasStartedPlayback: playing,
-        );
-    if (!ready) return frame(false);
-    return ValueListenableBuilder<VideoPlayerValue>(
-      valueListenable: controller,
-      builder: (context, value, _) => frame(value.isPlaying),
     );
   }
 }

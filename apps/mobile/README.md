@@ -13,11 +13,12 @@ play, and asked for a way to move to any part of the clip.
   screen, so it paused and refused taps then. `postVideoStillOnScreen`
   (`post_video_immersive_frame.dart`) now counts `inactive` as on screen;
   only `hidden`, `paused` and `detached` stop the clip. The split part
-  preview (`clip_split_screen.dart`) uses the same rule.
+  preview and the clip editor use the same rule.
 - **A clip that stands still.** Android also refuses a video its sound while
   a call holds the audio, yet the player still reports playing, so the clip
-  looked frozen. When a playing clip has not moved for 3 seconds (and is not
-  loading), the preview pauses it and says "คลิปยังไม่เล่น ถ้ากำลังคุยสายอยู่
+  looked frozen. `PostVideoStallWatch` (`post_video_stall_watch.dart`): when
+  a playing clip has not moved for 3 seconds (and is not loading), the
+  preview and the split part preview pause it and say "คลิปยังไม่เล่น ถ้ากำลังคุยสายอยู่
   ให้วางสายแล้วกดเล่นอีกครั้ง" (all seven interface languages).
 - **Seek bar.** A thin bar along the bottom (`post_video_seek_bar.dart`,
   `post-video-preview-seek`) shows the played time on the left and the
@@ -25,12 +26,23 @@ play, and asked for a way to move to any part of the clip.
   playing clip holds still during the drag and plays on from the new moment,
   a paused one stays paused. The caption and the side icons sit above it,
   the play mark hides while dragging and a shown cover gives way to the
-  clip. Screen readers hear "เลื่อนเวลาคลิป" with "m:ss / m:ss". It is on
-  every `PostVideoPreviewScreen` (watch clip, the review's "พรีวิว", a clip
-  set part, a sent post); the split part preview has no bar. This brings
+  clip. Screen readers hear "เลื่อนเวลาคลิป" with "m:ss / m:ss". This brings
   back seeking that left with the plain player on 2026-11-15, without its
   restart button, time label panel or volume.
-- Tests: `test/post_video_preview_screen_test.dart` (a call window keeps
+- **Every preview the same** (owner follow-up the same day: "ทุกพรีวิว ...
+  อยากให้มันเหมือนกัน"). The bar and the call handling are on every clip
+  viewer: `PostVideoPreviewScreen` (watch clip, the review's "พรีวิว", a
+  clip set part, a sent post), the split screen's "ดูตัวอย่างตอนที่เลือก"
+  (moved out of `clip_split_screen.dart` into
+  `clip_split_range_preview.dart` as `ClipSplitRangePreviewScreen`; its bar
+  counts from the part's own start and stays inside the part), and the
+  website's post page preview (`WebComposerPreview`, through
+  `PostVideoControllerSeekBar`, with its play button above the bar). The
+  clip and cover editors keep their own timelines; thumbnails do not play.
+- Tests: `test/clip_split_screen_test.dart` (part bar counts from the
+  part, a tap seeks inside it, a call window still plays, a still part shows
+  the call message), `test/web_composer_preview_seek_test.dart` (the
+  website bar, tap and drag), `test/post_video_preview_screen_test.dart` (a call window keeps
   playback, the on-screen rule, the bar appears once the clip opens and is
   read out, a tap moves a paused clip without playing, a drag holds then
   plays on, a still clip shows the message, a moving clip never does);

@@ -2,6 +2,7 @@ import type { Platform } from '../posts/postStore.js';
 import { readCaptionStorageIssue, readPlatformCaptionIssue } from '../posts/platformCaptionValidation.js';
 import { normalizeAppLanguage, type AppLanguage } from '../shared/appLanguage.js';
 import { captionLanguageCatalog, type CaptionLanguageCode } from './captionLanguages.generated.js';
+import { fitChannelHashtags } from './realClipCaptionHashtags.js';
 
 const affiliateLinkPlaceholder = '[ใส่ลิงก์ Affiliate ที่นี่]';
 const trendingHashtags = ['#ของดีบอกต่อ', '#ช้อปออนไลน์', '#โปรดีบอกต่อ', '#รีวิวจริง', '#สายช้อป'];
@@ -200,9 +201,22 @@ export type RealClipPlatformCaptions = Partial<Record<Platform, { caption: strin
 
 const captionPlatforms: readonly Platform[] = ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS', 'THREADS'];
 
-// Threads takes one topic tag instead of inline hashtags: an AI Threads
-// caption keeps at most one hashtag, which the app offers as the topic.
-const maxThreadsCaptionHashtags = 1;
+// One channel's caption and hashtag list, or undefined when the entry has no
+// caption text, no hashtag list, or its delivered text breaks a limit of that
+// channel. A hashtag that cannot be used is dropped and never fails the entry;
+// `fitChannelHashtags` holds the hashtag rules (Threads keeps one topic tag,
+// which the app offers as the topic).
+export const readRealClipPlatformCaption = (platform: Platform, entry: unknown) => {
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return undefined;
+  const { caption, hashtags } = entry as Record<string, unknown>;
+  if (typeof caption !== 'string' || !caption.trim() || !Array.isArray(hashtags)) return undefined;
+  const fitted = fitChannelHashtags(platform, caption.trim(), hashtags);
+  // Mobile appends the tags after a blank line. Validate that delivered text,
+  // including multibyte Thai characters, before accepting a paid AI result.
+  const deliveredCaption = [fitted.caption, fitted.hashtags.join(' ')].filter(Boolean).join('\n\n');
+  if (readCaptionStorageIssue(deliveredCaption, [platform]) || readPlatformCaptionIssue(deliveredCaption, [platform])) return undefined;
+  return fitted;
+};
 
 // Require every requested channel. Never silently substitute a shared caption
 // for a missing AI variant or return a partial set as a successful generation.
@@ -211,19 +225,9 @@ export const readRealClipPlatformCaptions = (value: unknown, platforms: readonly
   const input = value as Record<string, unknown>;
   const captions: RealClipPlatformCaptions = {};
   for (const platform of platforms) {
-    const entry = input[platform];
-    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return undefined;
-    const { caption, hashtags } = entry as Record<string, unknown>;
-    if (typeof caption !== 'string' || !caption.trim() || !Array.isArray(hashtags) ||
-      !hashtags.every((tag) => typeof tag === 'string' && tag.trim().length > 0)) return undefined;
-    const normalizedCaption = caption.trim();
-    const normalizedHashtags = hashtags.map((tag: string) => tag.trim())
-      .slice(0, platform === 'THREADS' ? maxThreadsCaptionHashtags : undefined);
-    // Mobile appends the tags after a blank line. Validate that delivered text,
-    // including multibyte Thai characters, before accepting a paid AI result.
-    const deliveredCaption = [normalizedCaption, normalizedHashtags.join(' ')].filter(Boolean).join('\n\n');
-    if (readCaptionStorageIssue(deliveredCaption, [platform]) || readPlatformCaptionIssue(deliveredCaption, [platform])) return undefined;
-    captions[platform] = { caption: normalizedCaption, hashtags: normalizedHashtags };
+    const entry = readRealClipPlatformCaption(platform, input[platform]);
+    if (!entry) return undefined;
+    captions[platform] = entry;
   }
   return captions;
 };

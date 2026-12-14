@@ -28,6 +28,7 @@ import '../web/web_shell_scope.dart';
 import 'connect_guide_sheet.dart';
 import 'extra_account_sets_sheet.dart';
 import 'facebook_page_choice_sheet.dart';
+import 'facebook_page_help.dart';
 import 'instagram_pro_account_guide.dart';
 import 'instagram_sign_in_help.dart';
 import 'social_account_choice_sheet.dart';
@@ -40,6 +41,7 @@ import 'youtube_channel_help.dart';
 export 'threads_availability.dart' show threadsListedOut;
 
 part 'connections_attempt_errors.dart';
+part 'connections_facebook_page_hint.dart';
 part 'connections_instagram_sign_in_hint.dart';
 part 'connections_plan_lock.dart';
 part 'connections_web_layout.dart';
@@ -476,6 +478,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   // The seller's last YouTube attempt ended without an account; see
   // [_ConnectionsYouTubeChannelHint]. Cleared with [_attemptNotice].
   bool _youTubeChannelHint = false;
+  bool _facebookPageHint = false;
   // See [_ConnectionsInstagramSignInHint]. Cleared with [_attemptNotice].
   SocialPlatform? _instagramSignInHint;
   // The website's "Done connecting" asked for the next check.
@@ -634,6 +637,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       _statusFailure = _ConnectionStatusFailure.ownerChanged;
       _attemptNotice = null;
       _youTubeChannelHint = false;
+      _facebookPageHint = false;
       _instagramSignInHint = null;
     });
     if (owner != null) unawaited(_loadConnections());
@@ -1063,6 +1067,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       _busyPlatform = platform.apiValue;
       _attemptNotice = null;
       _youTubeChannelHint = false;
+      _facebookPageHint = false;
       _instagramSignInHint = null;
     });
     try {
@@ -1251,6 +1256,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       _statusFailure = null;
       _attemptNotice = null;
       _youTubeChannelHint = false;
+      _facebookPageHint = false;
       _instagramSignInHint = null;
       // An automatic check keeps saying the connection is being finished.
       _finishingConnection = automatic;
@@ -1391,10 +1397,14 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     }
   }
 
-  /// Ends the attempt without a Page and says why; the statuses stay.
+  /// Ends the attempt without a Page and says why, with a way to create a
+  /// Page; the statuses stay.
   void _finishWithoutPage(String message) {
     _clearConnectAttempt();
-    setState(() => _loading = false);
+    setState(() {
+      _loading = false;
+      _facebookPageHint = true;
+    });
     _showMessage(message);
   }
 
@@ -1484,6 +1494,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         _schedulePendingRetry(error.retryAfterSeconds);
       } else if (error.code == socialFacebookPageMissingCode) {
         _clearConnectAttempt();
+        setState(() => _facebookPageHint = true);
         _showMessage(_facebookPageMissingMessage);
       } else {
         final attemptMessage = _connectAttemptErrorMessage(error);
@@ -2707,6 +2718,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         if (_youTubeChannelHint && !_loading) ...[
           const SizedBox(height: AppTheme.spaceMd),
           _buildYouTubeChannelHint(),
+        ],
+        if (_facebookPageHint && !_loading) ...[
+          const SizedBox(height: AppTheme.spaceMd),
+          _buildFacebookPageHint(),
         ],
         if (_instagramSignInHint != null && !_loading) ...[
           const SizedBox(height: AppTheme.spaceMd),

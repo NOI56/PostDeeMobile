@@ -268,13 +268,14 @@ class _InstagramProAccountGuideState extends State<InstagramProAccountGuide> {
       (
         _text('เข้าสู่ระบบด้วยชื่อผู้ใช้และรหัสผ่าน Instagram',
             'Sign in with your Instagram username and password'),
-        _text('อย่ากดปุ่ม Facebook เพราะหน้าอาจค้าง',
-            "Don't use the Facebook button. The page can get stuck there."),
+        _text('เป็นคนละรหัสกับ Facebook และอย่ากดปุ่ม Facebook เพราะหน้าอาจค้าง',
+            "It is not your Facebook password. Don't use the Facebook button: the page can get stuck there."),
       ),
       (
-        _text('จำรหัสผ่านไม่ได้', 'Forgot your password?'),
-        _text('กด "ลืมรหัสผ่าน" ในหน้านั้น ตั้งรหัสใหม่ แล้วเชื่อมต่ออีกครั้ง',
-            'Tap "Forgot password" on that page, set a new one, then connect again.'),
+        _text('ไม่มีรหัส Instagram หรือจำไม่ได้', 'No Instagram password, or forgot it?'),
+        _text(
+            'ถ้าเคยสมัครด้วย Facebook อาจยังไม่มีรหัส ให้กด "ลืมรหัสผ่าน" ในหน้านั้น ตั้งรหัสใหม่ แล้วเชื่อมต่ออีกครั้ง',
+            'If you signed up with Facebook, you may not have one. Tap "Forgot password" on that page, set one, then connect again.'),
       ),
       (
         _text('มีหลายบัญชี', 'More than one account?'),

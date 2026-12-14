@@ -110,14 +110,14 @@ void main() {
       }
     });
 
-    test('a clip over 5 minutes takes its frames from the first 5', () async {
+    Future<List<double>> frameSecondsOf(double duration) async {
       final runs = <List<String>>[];
       final source = await Directory.systemTemp.createTemp('frame-cap-src-');
       addTearDown(() => source.delete(recursive: true));
       final clip = File('${source.path}/clip.mp4')..writeAsBytesSync([1]);
       final frames = await FfmpegClipFrameExtractor(
         nativeFfmpegAvailable: true,
-        probeDuration: (_) async => 600,
+        probeDuration: (_) async => duration,
         runFfmpeg: (arguments) async {
           runs.add(arguments);
           File(arguments.last).writeAsBytesSync([1]);
@@ -126,12 +126,23 @@ void main() {
       )(clip);
       addTearDown(() => frames.first.parent.delete(recursive: true));
       expect(frames, hasLength(10));
-      final seconds = [
+      return [
         for (final arguments in runs)
           double.parse(arguments[arguments.indexOf('-ss') + 1]),
       ];
-      expect(seconds.reduce((a, b) => a > b ? a : b), lessThan(300));
-      expect(seconds.reduce((a, b) => a > b ? a : b), greaterThan(250));
+    }
+
+    test('a clip over 10 minutes takes its frames from the first 10',
+        () async {
+      final seconds = await frameSecondsOf(660);
+      expect(seconds.reduce((a, b) => a > b ? a : b), lessThan(600));
+      expect(seconds.reduce((a, b) => a > b ? a : b), greaterThan(500));
+    });
+
+    test('a 7-minute clip takes its frames from the whole clip', () async {
+      final seconds = await frameSecondsOf(420);
+      expect(seconds.reduce((a, b) => a > b ? a : b), lessThan(420));
+      expect(seconds.reduce((a, b) => a > b ? a : b), greaterThan(350));
     });
 
     test('a 1080p clip keeps the usual lanes and threads', () async {

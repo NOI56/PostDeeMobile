@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:ffmpeg_kit_flutter_new_video/ffprobe_kit.dart';
 
@@ -14,15 +15,34 @@ import 'caption_media_limits.dart';
 // copied. Anything else is encoded as before.
 
 /// The largest sound track the Standard sound file copies; above it the sound
-/// is encoded (16 kHz mono, 64 kbps). The first 5 minutes at up to 335 kbps,
-/// so a phone's usual 128-320 kbps sound is copied.
+/// is encoded (16 kHz mono, 64 kbps). The first 10 minutes at up to about
+/// 167 kbps, or 5 minutes at up to 335 kbps. Since the look grew to 10
+/// minutes (2026-12-15), louder-bitrate sound on a clip over 5 minutes (for
+/// example 256 or 320 kbps) is encoded instead of copied, so it takes longer
+/// to prepare on a slow phone.
 const captionAudioCopyMaxBytes = 12 * 1024 * 1024;
 
-/// The largest sound track the Smart preview copies, smaller than
+/// The most sound the Smart preview ever copies, smaller than
 /// [captionAudioCopyMaxBytes] so the preview with its pictures stays well
-/// inside the AI clip limit.
-/// The first 5 minutes at up to 223 kbps.
+/// inside the AI clip limit: 5 minutes at up to 223 kbps. A longer look
+/// leaves less room for sound; see [captionPreviewAudioCopyBudget].
 const captionPreviewAudioCopyMaxBytes = 8 * 1024 * 1024;
+
+/// The largest sound track the Smart preview may copy for a look of
+/// [lookSeconds]: what is left of [aiCaptionPreviewMaxBytes] after
+/// [captionPreviewPictureBytesPerSecond] of pictures for every second, at
+/// most [captionPreviewAudioCopyMaxBytes] and never below 0 (2026-12-15).
+/// Up to about 343 s it is exactly [captionPreviewAudioCopyMaxBytes], so a
+/// clip of 5 minutes or less is treated as before; at 600 s it is 4,800,000
+/// bytes (64 kbps), so most sound on a 10-minute look is encoded. An unknown
+/// look gets 0.
+int captionPreviewAudioCopyBudget(double lookSeconds) {
+  if (!lookSeconds.isFinite) return 0;
+  final left = (aiCaptionPreviewMaxBytes -
+          math.max(0.0, lookSeconds) * captionPreviewPictureBytesPerSecond)
+      .floor();
+  return math.max(0, math.min(captionPreviewAudioCopyMaxBytes, left));
+}
 
 /// The clip's first sound track, as the copy decision needs it.
 class CaptionAudioSource {

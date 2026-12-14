@@ -163,7 +163,7 @@ class _Fixture extends VideoEnglishFixture {
         },
         captionWritingStyleStore: styleStore,
         // No FFmpeg in widget tests: the AI caption gets no stills, and a
-        // clip over 3 minutes (not sent whole) gets a stand-in sound file or
+        // clip over 10 minutes (not sent whole) gets a stand-in sound file or
         // preview.
         extractFrames: (_, {int maxFrames = 10}) async {
           frameExtractions++;

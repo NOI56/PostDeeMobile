@@ -863,6 +863,83 @@ void main() {
     expect(platform.disposeCounts[1], 1);
   });
 
+  group('part preview plays and seeks like every preview', () {
+    // Owner, 2026-12-14: every preview must play and seek the same way.
+    late VideoPlayerPlatform previousPlatform;
+    late PreviewEnglishPlatform platform;
+    setUp(() {
+      previousPlatform = VideoPlayerPlatform.instance;
+      platform = PreviewEnglishPlatform()
+        ..duration = const Duration(seconds: 270);
+      VideoPlayerPlatform.instance = platform;
+    });
+    tearDown(() => VideoPlayerPlatform.instance = previousPlatform);
+
+    Future<void> openSecondPart(WidgetTester tester) async {
+      await mount(tester,
+          videoFile: File('selected-source.mp4'),
+          frameSource: (_, __) async => null);
+      await openParts(tester, SocialPlatform.youtubeShorts);
+      await tap(tester, 'clip-split-preview-1');
+    }
+
+    Future<void> close(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(() async {});
+      await tester.pump();
+    }
+
+    testWidgets('the seek bar counts from the part and moves within it',
+        (tester) async {
+      await openSecondPart(tester);
+      final bar = _key('post-video-preview-seek');
+      expect(bar, findsOneWidget);
+      expect(find.text('0:00'), findsOneWidget);
+      expect(find.text('2:15'), findsOneWidget);
+      await tester.tap(bar);
+      await tester.pumpAndSettle();
+      // The middle of the second part: 2:15 + 1:07.5.
+      expect(platform.seeks.last, const Duration(milliseconds: 202500));
+      expect(find.text('1:07'), findsOneWidget);
+      expect(platform.played, isEmpty);
+      await tester.tap(find.byTooltip('เล่นตอนนี้'));
+      await tester.pump();
+      expect(platform.played, [1]);
+      expect(platform.seeks.last, const Duration(milliseconds: 202500));
+      await close(tester);
+    });
+
+    testWidgets('a call window on top still lets the part play',
+        (tester) async {
+      await openSecondPart(tester);
+      tester.binding
+          .handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      addTearDown(() => tester.binding
+          .handleAppLifecycleStateChanged(AppLifecycleState.resumed));
+      await tester.pump();
+      await tester.tap(find.byTooltip('เล่นตอนนี้'));
+      await tester.pump();
+      expect(platform.played, [1]);
+      expect(find.byTooltip('หยุดตัวอย่าง'), findsOneWidget);
+      await close(tester);
+    });
+
+    testWidgets('a part that never moves after play explains the call',
+        (tester) async {
+      await openSecondPart(tester);
+      await tester.tap(find.byTooltip('เล่นตอนนี้'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pump();
+      expect(
+          find.text(
+              'คลิปยังไม่เล่น ถ้ากำลังคุยสายอยู่ ให้วางสายแล้วกดเล่นอีกครั้ง'),
+          findsOneWidget);
+      expect(find.byTooltip('เล่นตอนนี้'), findsOneWidget);
+      await close(tester);
+    });
+  });
+
   for (final known in const [true, false]) {
     testWidgets(
         known

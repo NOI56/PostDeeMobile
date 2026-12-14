@@ -730,6 +730,8 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Volte e confira o status do post para abrir a prévia mais recente.',
   'Could not play this video. Try again.':
       'Não foi possível reproduzir este vídeo. Tente de novo.',
+  "The video didn't start. If you're on a call, end it and tap play again.":
+      'O vídeo não começou. Se você estiver em uma ligação, encerre e toque em reproduzir de novo.',
   'Could not adjust the preview volume. Try again.':
       'Não foi possível ajustar o volume da prévia. Tente de novo.',
   '{count} percent':

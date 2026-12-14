@@ -14,6 +14,10 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Every preview plays during a call and has a seek bar (2026-12-14, local candidate)
+
+- Owner: a clip set part's preview would not play during a Messenger video call, and every preview should let the seller move to any part of the clip, the same way everywhere. A call's floating window no longer pauses a preview or blocks its play tap; a clip the phone keeps still while a call holds the sound is paused after 3 seconds with a message to end the call and play again (seven languages). A thin seek bar with the played time and the clip length is on every clip viewer: watch clip, the review's preview, a clip set part, a sent post, the split screen's part preview (counted from the part's own start) and the website's post page preview. The clip editor no longer pauses when a call window takes focus. App and website; see `apps/mobile/README.md`.
+
 ## Instagram: professional-account check with drawn steps (2026-12-14, local candidate)
 
 - Owner: tell sellers what each channel needs and teach switching to an Instagram professional account with pictures. From three samples the owner picked option 3: "ดูวิธีเปลี่ยนเป็นบัญชีมืออาชีพ" under the Instagram connect guide note and under the no-account notice opens a sheet that asks whether the profile shows the professional dashboard; no shows five drawn steps as sideways cards, yes lists the other common causes, and connect continues or restarts the Instagram connect. Seven languages; Instagram's button names not yet checked in the Instagram app. App only; see `apps/mobile/README.md`.

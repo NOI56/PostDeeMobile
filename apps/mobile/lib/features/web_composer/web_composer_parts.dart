@@ -5,6 +5,7 @@ import '../../core/theme/app_theme.dart';
 import '../shared/postdee_card.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
+import '../uploader/post_video_seek_bar.dart';
 import 'web_composer_text.dart';
 
 /// A titled block of the page: the heading, then its content.
@@ -177,8 +178,8 @@ class WebPickedVideoCard extends StatelessWidget {
       );
 }
 
-/// The 9:16 preview: the chosen video with play and pause, or a quiet
-/// placeholder. The video is letterboxed, never cropped, so the seller sees
+/// The 9:16 preview: the chosen video with play and pause and the seek bar
+/// every preview has (owner, 2026-12-14), or a quiet placeholder. The video is letterboxed, never cropped, so the seller sees
 /// the whole frame they are about to post.
 class WebComposerPreview extends StatelessWidget {
   const WebComposerPreview({
@@ -268,10 +269,40 @@ class WebComposerPreview extends StatelessWidget {
                 child: VideoPlayer(controller),
               ),
             ),
-            Align(
-              alignment: Alignment.bottomLeft,
+            // Keeps the white play button and seek bar readable on a bright
+            // clip.
+            const Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 120,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Colors.transparent, Colors.black54],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: PostVideoControllerSeekBar(
+                controller: controller,
+                label: webComposerText(context, 'เลื่อนเวลาคลิป', 'Seek video'),
+              ),
+            ),
+            Positioned(
+              left: 0,
+              bottom: PostVideoSeekBar.height,
               child: Padding(
-                padding: const EdgeInsets.all(AppTheme.spaceSm),
+                padding: const EdgeInsets.symmetric(
+                    horizontal: AppTheme.spaceSm),
                 child: ValueListenableBuilder<VideoPlayerValue>(
                   valueListenable: controller,
                   builder: (context, value, _) => IconButton(

@@ -18,6 +18,108 @@
   reconnect, not a plan change). Not checked on a device; Staging sends no real
   pushes (`PUSH_SENDER=mock`).
 
+## Facebook: a Page is needed, with a link to create one (2026-12-15)
+
+- Owner request 2026-12-15: PostDee posts only to a Facebook Page, never to
+  a personal profile, but the Facebook connect guide only said "choose the
+  Page", and a seller with no Page who connected got "No Facebook Page was
+  shared. Connect again and choose a Page" with no way forward.
+- The Facebook connect guide now says a Page that the seller manages is
+  needed and a personal profile cannot post, with "สร้างเพจ Facebook" under
+  it. After an attempt that shares no Page (or a chosen Page that turns out
+  missing), Connect channels keeps the toast and also shows a notice that a
+  Page is needed, with the same link; the next connect or refresh clears it.
+  The link opens `https://www.facebook.com/pages/create` through the system,
+  so the Facebook app takes it when it handles the link (not yet checked on a
+  phone), and a new tab on the website.
+- The YouTube connect guide's channel note now has "สร้างช่อง YouTube" under
+  it too, the same link the no-channel notice already had.
+- Files: `lib/features/platforms/facebook_page_help.dart` (link),
+  `connections_facebook_page_hint.dart` (notice, a part of
+  `connections_screen.dart`), `connect_guide_sheet.dart` (note and links),
+  copy in `lib/core/localization/postdee_copy_facebook_page.dart` (seven
+  languages).
+- Tests: new `test/connections_facebook_page_hint_test.dart` (guide note and
+  links, the notice after no Page and after a chosen Page that is missing,
+  what clears it, links that cannot open, English, Japanese, words staying
+  whole at 393 dp, 360 dp with 1.3x text and 320 dp with 2x text). No API
+  change. Not checked on a device.
+
+## Instagram and Threads: the Instagram password is not the Facebook one (2026-12-15)
+
+- Owner question 2026-12-14: sellers who open Instagram through Facebook
+  think their Instagram password is their Facebook password, and a seller
+  who signed up for Instagram with Facebook may have no Instagram password
+  at all. Instagram and Threads (which signs in with Instagram) have no other
+  way to connect, so the app explains it plainly.
+- The connect guide notes for Instagram and Threads, and the notice after an
+  Instagram or Threads attempt that brought back no account, now say: sign
+  in with the Instagram username and password, which is not the Facebook
+  password (Instagram adds: don't use the Facebook button); and if you
+  signed up for Instagram with Facebook or forgot the password, tap "ลืม
+  รหัสผ่าน" on that page to set one first. The notice repeats the guide
+  note under "ยังเชื่อม … ไม่สำเร็จ". The professional-account check's other
+  causes page says the same ("ไม่มีรหัส Instagram หรือจำไม่ได้").
+- Files: `lib/features/platforms/instagram_sign_in_help.dart`,
+  `instagram_pro_account_guide.dart`, copy in
+  `lib/core/localization/postdee_copy_instagram_sign_in.dart` and
+  `postdee_copy_instagram_pro_account.dart` (seven languages), and
+  "จำ|รหัส" kept on one line in `lib/features/shared/postdee_line_breaks.dart`.
+- Tests: `test/connections_instagram_sign_in_hint_test.dart` and
+  `test/instagram_pro_account_guide_test.dart` (the new lines, English, and
+  the words staying whole). No API change. Not checked on a device;
+  customers get it with the next Play build.
+
+## Preview plays during a call and gets a seek bar (2026-12-14)
+
+Branch `claude/preview-play-seek`. The owner sent a screenshot of the
+full-screen "พรีวิว" of a clip set part with a Messenger video call running
+(its floating window tucked at the screen edge) and said the clip would not
+play, and asked for a way to move to any part of the clip.
+
+- **Playing during a call.** Android reports `inactive` while another window
+  has focus and the app is still on screen: a call's floating window, a chat
+  bubble, the notification shade. The preview counted only `resumed` as on
+  screen, so it paused and refused taps then. `postVideoStillOnScreen`
+  (`post_video_immersive_frame.dart`) now counts `inactive` as on screen;
+  only `hidden`, `paused` and `detached` stop the clip. The split part
+  preview and the clip editor use the same rule.
+- **A clip that stands still.** Android also refuses a video its sound while
+  a call holds the audio, yet the player still reports playing, so the clip
+  looked frozen. `PostVideoStallWatch` (`post_video_stall_watch.dart`): when
+  a playing clip has not moved for 3 seconds (and is not loading), the
+  preview and the split part preview pause it and say "คลิปยังไม่เล่น ถ้ากำลังคุยสายอยู่
+  ให้วางสายแล้วกดเล่นอีกครั้ง" (all seven interface languages).
+- **Seek bar.** A thin bar along the bottom (`post_video_seek_bar.dart`,
+  `post-video-preview-seek`) shows the played time on the left and the
+  clip's length on the right. A tap or a drag moves the clip there; a
+  playing clip holds still during the drag and plays on from the new moment,
+  a paused one stays paused. The caption and the side icons sit above it,
+  the play mark hides while dragging and a shown cover gives way to the
+  clip. Screen readers hear "เลื่อนเวลาคลิป" with "m:ss / m:ss". This brings
+  back seeking that left with the plain player on 2026-11-15, without its
+  restart button, time label panel or volume.
+- **Every preview the same** (owner follow-up the same day: "ทุกพรีวิว ...
+  อยากให้มันเหมือนกัน"). The bar and the call handling are on every clip
+  viewer: `PostVideoPreviewScreen` (watch clip, the review's "พรีวิว", a
+  clip set part, a sent post), the split screen's "ดูตัวอย่างตอนที่เลือก"
+  (moved out of `clip_split_screen.dart` into
+  `clip_split_range_preview.dart` as `ClipSplitRangePreviewScreen`; its bar
+  counts from the part's own start and stays inside the part), and the
+  website's post page preview (`WebComposerPreview`, through
+  `PostVideoControllerSeekBar`, with its play button above the bar). The
+  clip and cover editors keep their own timelines; thumbnails do not play.
+- Tests: `test/clip_split_screen_test.dart` (part bar counts from the
+  part, a tap seeks inside it, a call window still plays, a still part shows
+  the call message), `test/web_composer_preview_seek_test.dart` (the
+  website bar, tap and drag), `test/post_video_preview_screen_test.dart` (a call window keeps
+  playback, the on-screen rule, the bar appears once the clip opens and is
+  read out, a tap moves a paused clip without playing, a drag holds then
+  plays on, a still clip shows the message, a moving clip never does);
+  the earlier "no slider" checks in `post_video_preview_english_test.dart`
+  and `uploader_post_preview_test.dart` now expect the seek bar.
+- Not checked on a phone during a real call; customers get it with the next
+
 ## A clip with another video stored before it is copied down to the clip (2026-12-15)
 
 - Owner request 2026-12-15 ("แก้ข้อ 1 เลย"), from the clip-shape check of
@@ -2370,7 +2472,6 @@ tests and offline renders, not yet on a device.
 - Not checked on a device yet. Play prices for the seven countries and Laos
   are a separate console step.
 
-
 ## Sign-in page: help line, Threads, tab title and loading line (2026-12-04)
 
 The third group from the owner's review of `postdee.app/app/` (items
@@ -2718,7 +2819,6 @@ summary (Thai and English) states the 8-day rule. Tests:
 `publish_draft_flow_test.dart` (a deleted upload drops the saved receipt and
 the next send uploads again), `api_error_message_test.dart` and
 `privacy_english_test.dart`.
-
 
 ## Audit run-4 leftovers: the deleted-clip message in every language (2026-12-03)
 
@@ -3660,7 +3760,6 @@ all of its UI is private.
   selectable language must have complete copy, dates, legal summaries and
   country names.
 
-
 ## UAE, Qatar, Kuwait and Sri Lanka join the launch countries (2026-11-29)
 
 - Owner decision 2026-11-29, after a second country check. In all four:
@@ -3684,7 +3783,6 @@ all of its UI is private.
   - the three monthly Play subscriptions are offered in the four countries;
   - the Firebase Production SMS policy allows them;
   - the Production track country list waits for production access.
-
 
 ## Monthly billing only at launch (2026-11-29)
 
@@ -3944,7 +4042,6 @@ API or data change.
   when sets are on). On the AI settings sheet the summary line and the
   "สไตล์การเขียน" button are one row: title, "น้ำเสียง: … · …", chevron.
 - New copy has English, Vietnamese and Filipino. Mobile only; no deploy.
-
 
 ## Caption writing style: Emoji choice removed (2026-11-27)
 
@@ -4310,7 +4407,6 @@ product may move. The rule and the three places are in the
   stays when a cover is chosen.
 - Mobile only; no API, data or draft change.
 
-
 ## Phone verification: launch-country picker (2026-11-15)
 
 - Owner request: phone verification should match the countries PostDee opens
@@ -4334,7 +4430,6 @@ product may move. The rule and the three places are in the
   same 11 countries (`FIREBASE_SETUP.md`), and phone verification has not been
   tested end to end on a device. No API change.
 
-
 ## AI captions default to no emoji (2026-11-15)
 
 - Owner decision: most sellers post without emoji, so the caption writing
@@ -4349,7 +4444,6 @@ product may move. The rule and the three places are in the
   "อีโมจิอัตโนมัติ" (new copy in Thai, English, Vietnamese and Filipino) or
   "อีโมจิเล็กน้อย".
 - Mobile only; no API change or deploy needed.
-
 
 ## Saved channel sets: 3 per account, Meta AI labels, TikTok reminder (2026-11-15)
 

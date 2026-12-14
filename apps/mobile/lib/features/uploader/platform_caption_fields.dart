@@ -7,8 +7,11 @@ import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/postdee_card.dart';
 import '../shared/postdee_line_breaks.dart';
+import '../shared/postdee_motion.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
+import '../shared/postdee_spring_motion.dart';
+import 'ai_caption_wait_art.dart';
 import 'caption_localizations.dart';
 import 'instagram_hashtag_limit.dart';
 import 'threads_topic.dart';
@@ -200,6 +203,10 @@ class PlatformCaptionFields extends StatefulWidget {
     this.readOnly = false,
     this.visiblePlatforms = captionPlatforms,
     this.fieldKeyPrefix = 'uploader-caption',
+    this.aiWaitStage,
+    this.aiWaitPlatforms = const {},
+    this.aiWaitDelay = Duration.zero,
+    this.animateAiWait = true,
   });
 
   final Map<SocialPlatform, String> captions;
@@ -208,6 +215,19 @@ class PlatformCaptionFields extends StatefulWidget {
   final bool readOnly;
   final Iterable<SocialPlatform> visiblePlatforms;
   final String fieldKeyPrefix;
+
+  /// While AI writes captions: the wait stage, else null. The boxes of
+  /// [aiWaitPlatforms] then show the same moving art as the main caption
+  /// field on their text rows, and their own text steps aside until the
+  /// wait ends (owner pick 2026-12-14). The text is kept, only not drawn.
+  final AiCaptionWaitStage? aiWaitStage;
+
+  /// The channels AI is writing.
+  final Set<SocialPlatform> aiWaitPlatforms;
+
+  /// Holds the art back, so the boxes of a split set start in turn.
+  final Duration aiWaitDelay;
+  final bool animateAiWait;
 
   @override
   State<PlatformCaptionFields> createState() => _PlatformCaptionFieldsState();
@@ -245,7 +265,8 @@ class _PlatformCaptionFieldsState extends State<PlatformCaptionFields> {
     return message == null ? null : localizeCaptionMessage(context, message);
   }
 
-  InputDecoration _decoration(BuildContext context, SocialPlatform platform) {
+  InputDecoration _decoration(BuildContext context, SocialPlatform platform,
+      {bool waiting = false}) {
     final error = _validationMessage(context, platform);
     final largeText = MediaQuery.textScalerOf(context).scale(14) > 21;
     final wrapError = !captionUsesThai(context) || largeText;
@@ -260,8 +281,12 @@ class _PlatformCaptionFieldsState extends State<PlatformCaptionFields> {
     return InputDecoration(
       labelText: largeText ? null : label,
       label: largeText ? PostDeeBalancedWrap(child: Text(label, softWrap: true)) : null,
-      hintText:
-          localizeCaptionMessage(context, 'เขียนแคปชั่นสำหรับช่องทางนี้...'),
+      // While the wait art sits on the text rows, the label floats above it
+      // and the hint stays away, as in the main caption field.
+      floatingLabelBehavior: waiting ? FloatingLabelBehavior.always : null,
+      hintText: waiting
+          ? null
+          : localizeCaptionMessage(context, 'เขียนแคปชั่นสำหรับช่องทางนี้...'),
       errorText: wrapError ? null : error,
       error: wrapError && error != null
           ? PostDeeBalancedWrap(child: Text(error,
@@ -271,6 +296,48 @@ class _PlatformCaptionFieldsState extends State<PlatformCaptionFields> {
                   .bodySmall
                   ?.copyWith(color: Theme.of(context).colorScheme.error)))
           : null,
+    );
+  }
+
+  /// [platform]'s field, under the AI wait art while AI writes it. The text
+  /// fades out with the exit timing as the art comes in and back in with the
+  /// state-change timing when the wait ends; at once without motion.
+  Widget _waitingField(BuildContext context, SocialPlatform platform) {
+    final stage = widget.aiWaitPlatforms.contains(platform)
+        ? widget.aiWaitStage
+        : null;
+    final waiting = stage != null;
+    final motion = postDeeMotionAllowed(context, animate: widget.animateAiWait);
+    final theme = Theme.of(context);
+    final textColor =
+        theme.textTheme.bodyLarge?.color ?? theme.colorScheme.onSurface;
+    return AiCaptionWaitOverlay(
+      stage: stage,
+      animate: widget.animateAiWait,
+      delay: widget.aiWaitDelay,
+      field: TweenAnimationBuilder<double>(
+        tween: Tween(end: waiting ? 0 : 1),
+        duration: !motion
+            ? Duration.zero
+            : waiting
+                ? PostDeeMotion.stateExit
+                : PostDeeMotion.stateChange,
+        curve: waiting ? PostDeeMotion.exit : PostDeeMotion.enter,
+        builder: (context, shown, _) => TextField(
+          key: ValueKey('${widget.fieldKeyPrefix}-${platform.apiValue}'),
+          controller: _controllers[platform],
+          readOnly: widget.readOnly,
+          minLines: 3,
+          maxLines: 7,
+          // At rest the field keeps its own text style.
+          style: shown >= 1
+              ? null
+              : TextStyle(
+                  color: textColor.withValues(alpha: textColor.a * shown)),
+          onChanged: (text) => widget.onChanged(platform, text),
+          decoration: _decoration(context, platform, waiting: waiting),
+        ),
+      ),
     );
   }
 
@@ -298,16 +365,7 @@ class _PlatformCaptionFieldsState extends State<PlatformCaptionFields> {
                       ),
                     ]),
                     const SizedBox(height: 12),
-                    TextField(
-                      key: ValueKey(
-                          '${widget.fieldKeyPrefix}-${platform.apiValue}'),
-                      controller: _controllers[platform],
-                      readOnly: widget.readOnly,
-                      minLines: 3,
-                      maxLines: 7,
-                      onChanged: (text) => widget.onChanged(platform, text),
-                      decoration: _decoration(context, platform),
-                    ),
+                    _waitingField(context, platform),
                     const SizedBox(height: 7),
                     CaptionText(
                       platform == SocialPlatform.youtubeShorts

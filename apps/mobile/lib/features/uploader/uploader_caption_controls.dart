@@ -652,6 +652,24 @@ extension _UploaderCaptionControls on _UploaderScreenState {
           ? _aiCaptionWaitStage ?? AiCaptionWaitStage.preparing
           : null;
 
+  /// The stage the separate captions' channel boxes show while AI writes
+  /// them, or null. Only the boxes of the channels AI writes show it (owner
+  /// pick 2026-12-14, sample option 1); they are read-only meanwhile, so the
+  /// art stays for the whole wait.
+  AiCaptionWaitStage? get _aiCaptionChannelWaitStage =>
+      _isGeneratingCaption && _platformSettings.usePlatformCaptions
+          ? _aiCaptionWaitStage ?? AiCaptionWaitStage.preparing
+          : null;
+
+  /// Whether a channel box on screen shows the wait art now.
+  bool get _aiCaptionChannelWaitArtShown {
+    if (_aiCaptionChannelWaitStage == null) return false;
+    final composer = _clipCaptionComposer;
+    return composer == null
+        ? _platformSettings.aiCaptionPlatforms.contains(_visibleCaptionPlatform)
+        : _composerWaitArtShown(composer);
+  }
+
   Widget _buildCaptionActions(BuildContext context) {
     final cost = captionCreditsPerGeneration(_effectiveCaptionTier);
     final insufficient = _captionQuota?.canUseCaptions == true &&
@@ -663,9 +681,10 @@ extension _UploaderCaptionControls on _UploaderScreenState {
             (_captionQuota!.usesFreeWelcome &&
                 _captionQuota!.availableCount == 0));
     final motion = _uploaderMotionAllowed(context, _appIsResumed);
-    // One moving indicator at a time: the field's wait art moves, so the
+    // One moving indicator at a time: a field's wait art moves, so the
     // status line shows a still mark beside it.
-    final waitArtMoves = motion && _aiCaptionWaitArtStage != null;
+    final waitArtMoves = motion &&
+        (_aiCaptionWaitArtStage != null || _aiCaptionChannelWaitArtShown);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(
@@ -890,6 +909,9 @@ extension _UploaderCaptionControls on _UploaderScreenState {
             readOnly: _formBusy || _isGeneratingCaption,
             onChanged: _editPlatformCaption,
             validationMessage: _platformCaptionError,
+            aiWaitStage: _aiCaptionChannelWaitStage,
+            aiWaitPlatforms: _platformSettings.aiCaptionPlatforms,
+            animateAiWait: _appIsResumed,
           ),
         ],
       );

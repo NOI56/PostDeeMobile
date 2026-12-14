@@ -118,6 +118,8 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
   Timer? _stallTimer;
   bool _seeking = false;
   bool _resumeAfterSeek = false;
+  bool _dragSeekInFlight = false;
+  Duration? _queuedDragSeek;
   AuthSessionBinding? _ownerBinding;
   bool _accessRevoked = false;
   final _sessions = PostDeeAuthSessionStore.instance;
@@ -518,10 +520,28 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
     });
   }
 
+  /// One seek at a time while dragging; later moves wait and only the
+  /// newest one runs, so a slow phone is not flooded with seeks.
   void _seekTo(Duration position) {
     final controller = _controller;
     if (controller == null || !_seeking || !_canSeek) return;
-    unawaited(_seekSafely(controller, position));
+    _queuedDragSeek = position;
+    if (_dragSeekInFlight) return;
+    _dragSeekInFlight = true;
+    unawaited(() async {
+      try {
+        while (_queuedDragSeek != null &&
+            _seeking &&
+            identical(_controller, controller)) {
+          final next = _queuedDragSeek!;
+          _queuedDragSeek = null;
+          await _seekSafely(controller, next);
+        }
+      } finally {
+        _dragSeekInFlight = false;
+        _queuedDragSeek = null;
+      }
+    }());
   }
 
   void _endSeek(Duration position) {

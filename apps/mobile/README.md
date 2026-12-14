@@ -50,6 +50,42 @@ play, and asked for a way to move to any part of the clip.
   and `uploader_post_preview_test.dart` now expect the seek bar.
 - Not checked on a phone during a real call; customers get it with the next
 
+## Landscape game screen recordings keep their shape (2026-12-14)
+
+- Owner report 2026-12-14 with two screenshots: a landscape game screen
+  recording ("Screenrecording_2026071…", read as 720 x 1600) had no
+  "เห็นภาพครบ / เต็มจอ" switch beside the clip card, and the cover picker
+  showed it squeezed upright. The owner added that landscape clips from the
+  phone camera work as designed; only game screen recordings do this. The
+  clip card's full-frame still (made by FFmpeg) was landscape, so FFmpeg
+  decodes the picture as landscape while the clip's header read said
+  portrait. The original file was not available, so the exact way the file
+  hides its shape was not confirmed.
+- The composer now trusts the picture: the full-frame still reports the size
+  FFmpeg wrote (`CoverEditorResult.pictureWidth/pictureHeight`, read from the
+  JPEG header by `jpeg_image_size.dart`), and when the clip's read size has
+  another shape (more than 3% off) it takes the still's shape
+  (`videoSizeMatchingPicture` in `publish_picture_shape.dart`: the turned
+  size when it fits, else the short side lengthened). The clip then counts
+  as landscape: the switch shows, the info line reads 1600 × 720, and the
+  cover picker and the full-screen preview draw it landscape. A still of the
+  same shape changes nothing.
+- The picker's size read (`FfmpegVideoMetadataReader`) now skips a picture
+  stored in the file (cover art, `disposition.attached_pic`), as the posting
+  check already did; such a picture can come before the video and has the
+  phone screen's portrait size.
+- Tests: `test/jpeg_image_size_test.dart` (a real FFmpeg still, frame
+  headers after other segments, non-JPEG input),
+  `test/publish_picture_shape_test.dart`,
+  `test/video_picker_service_test.dart`, `test/cover_image_processor_test.dart`
+  and `test/uploader_cover_flow_test.dart` (a 720 x 1600 read with a
+  1080 x 486 still shows the switch and opens the cover picker at
+  1600 / 720).
+- Not checked on a device or with the owner's clip. Still open: the posting
+  check reads the clip header again when files are made; if it also misreads
+  such a clip, "เต็มจอ" would be ignored there (the whole picture is sent, on
+  black, never squeezed). Needs the original clip to confirm.
+
 ## Instagram: check for a professional account, with drawn steps (2026-12-14)
 
 - Owner request 2026-12-14, after the Instagram password change below: tell

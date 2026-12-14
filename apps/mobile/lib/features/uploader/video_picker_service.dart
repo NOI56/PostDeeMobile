@@ -181,6 +181,16 @@ double? _readRotationNumber(dynamic value) {
   return value is String ? double.tryParse(value.trim()) : null;
 }
 
+/// Whether FFprobe stream properties describe a picture stored in the file
+/// (cover art, `disposition.attached_pic`) rather than its video. FFprobe
+/// lists such a picture as a video stream, and it can come before the video;
+/// its size is not the clip's. The posting check skips it the same way
+/// (`readPublishMediaMetadata`).
+bool isAttachedPictureStream(Map<dynamic, dynamic>? streamProperties) {
+  final disposition = streamProperties?['disposition'];
+  return disposition is Map && '${disposition['attached_pic']}' == '1';
+}
+
 class VideoMetadataException implements Exception {
   const VideoMetadataException([this.message = 'อ่านขนาดวิดีโอไม่ได้']);
 
@@ -238,6 +248,7 @@ class FfmpegVideoMetadataReader {
         }
 
         final streamProperties = stream.getAllProperties();
+        if (isAttachedPictureStream(streamProperties)) continue;
         return await resolveVideoDimensionsForDisplay(
           videoPath: videoPath,
           width: width,

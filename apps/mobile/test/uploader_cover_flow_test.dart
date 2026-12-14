@@ -115,6 +115,96 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
+  testWidgets(
+      'a game recording read as its stored portrait frame takes the shape of '
+      'its decoded still: the landscape switch shows and the cover picker '
+      'draws it landscape', (tester) async {
+    // Owner, 2026-12-14: a landscape game screen recording read as
+    // 720 x 1600 had no switch beside the card, and the cover picker
+    // squeezed it, while the card's still (what FFmpeg decodes) was landscape.
+    final pickedVideo = _pickedVideo(width: 720, height: 1600);
+    final still = File('assets/images/brand/postdee_mark.png').absolute;
+    CoverEditorRequest? editorRequest;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: UploaderScreen(
+            probePublishMedia: probeValidPublishMedia,
+            loadSocialPublishingReadiness: connectedPublishingReadinessForTests,
+            loadSocialConnections: () => SynchronousFuture(
+              const [
+                SocialConnectionResult(
+                  platform: 'FACEBOOK_REELS',
+                  connected: true,
+                  externalAccountId: 'facebook-seller',
+                ),
+              ],
+            ),
+            pickVideo: () async => pickedVideo,
+            coverImageProcessor: (request) async => CoverEditorResult(
+              localImagePath: still.path,
+              sizeBytes: still.lengthSync(),
+              design: request.design,
+              pictureWidth: request.fullFrame ? 1080 : null,
+              pictureHeight: request.fullFrame ? 486 : null,
+            ),
+            openCoverEditor: (context, request) async {
+              editorRequest = request;
+              return null;
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _pickVideo(tester);
+    await _selectAllPlatforms(tester);
+
+    expect(find.textContaining('1600 × 720 px'), findsOneWidget);
+    expect(find.textContaining('720 × 1600'), findsNothing);
+    final fitChoice =
+        find.byKey(const ValueKey('uploader-picture-fit-choice'));
+    await tester.scrollUntilVisible(fitChoice, -200,
+        scrollable: uploaderMainScroll);
+    expect(fitChoice, findsOneWidget);
+
+    await _openCoverEditor(tester);
+    expect(editorRequest?.pictureAspectRatio, closeTo(1600 / 720, 1e-9));
+  });
+
+  testWidgets('a still of the same shape leaves the read size alone',
+      (tester) async {
+    final pickedVideo = _pickedVideo(width: 720, height: 1600);
+    final still = File('assets/images/brand/postdee_mark.png').absolute;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: UploaderScreen(
+            probePublishMedia: probeValidPublishMedia,
+            loadSocialPublishingReadiness: connectedPublishingReadinessForTests,
+            loadSocialConnections: () => SynchronousFuture(const []),
+            pickVideo: () async => pickedVideo,
+            coverImageProcessor: (request) async => CoverEditorResult(
+              localImagePath: still.path,
+              sizeBytes: still.lengthSync(),
+              design: request.design,
+              pictureWidth: 864,
+              pictureHeight: 1920,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _pickVideo(tester);
+
+    expect(find.textContaining('720 × 1600 px'), findsOneWidget);
+    expect(find.byKey(const ValueKey('uploader-picture-fit-choice')),
+        findsNothing);
+  });
+
   testWidgets('opens the cover editor and previews the saved cover',
       (tester) async {
     final pickedVideo = _pickedVideo();

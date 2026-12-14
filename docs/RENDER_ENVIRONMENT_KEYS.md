@@ -154,8 +154,8 @@ timeout minus 3000 ms.
 | `GEMINI_CAPTION_FALLBACK_MODEL` | `gemini-3.1-flash-lite` | Explicit Production and Staging pin for the backup model of both tiers. `none` disables the backup. |
 | `GEMINI_CAPTION_HEDGE_DELAY_MS` | `8000` | Standard tier: when the backup model starts. Not set in either blueprint. |
 | `GEMINI_CAPTION_SMART_HEDGE_DELAY_MS` | `16000` | Smart tier: when the backup model starts. Not set in either blueprint. |
-| `CAPTION_GENERATION_TIMEOUT_MS` | `25000` | Standard tier route deadline. Not set in either blueprint. |
-| `CAPTION_SMART_GENERATION_TIMEOUT_MS` | `50000` | Smart tier route deadline. Not set in either blueprint. |
+| `CAPTION_GENERATION_TIMEOUT_MS` | `55000` | Standard tier route deadline (the default was `25000` until 2026-11-28). Not set in either blueprint. |
+| `CAPTION_SMART_GENERATION_TIMEOUT_MS` | `85000` | Smart tier route deadline (the default was `50000` until 2026-11-28). Not set in either blueprint. |
 | `ELEVENLABS_TRANSCRIPTION_MODEL` | `scribe_v2` | ElevenLabs model for the AI-caption transcription fallback. |
 | `ELEVENLABS_TRANSCRIPTION_KEYTERMS` | empty | Optional brand terms. Keep blank until measured because keyterm prompting adds provider cost. |
 | `POSTPEER_API_BASE_URL` | `https://api.postpeer.dev` | PostPeer API host. |

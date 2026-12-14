@@ -1,5 +1,31 @@
 # PostDee Mobile
 
+## The website never fills the caption with the failed-AI template (2026-12-15)
+
+- From the AI caption audit of 2026-12-15. When the AI cannot write a
+  caption the API answers `200` with an uncharged template
+  ("[เขียนเรื่องที่เห็นจริงในคลิปของคุณที่นี่]") marked `isFallback`. The
+  phone composer shows a notice and keeps the caption as it was; the
+  website's create-post page did not look at `isFallback`, so the template
+  text filled an empty caption box (or was offered as "the AI answer") and
+  could be posted.
+- The website now does what the phone does: the caption stays as it was,
+  the template is never kept as a saved AI answer, and the notice under the
+  AI button says the AI could not write this time and that no AI credit was
+  used. Both composers build the notice with `captionFallbackNotice`
+  (`lib/features/uploader/caption_fallback_notice.dart`, moved out of
+  `uploader_screen.dart`), so no new text was needed: the existing copy is
+  already in every interface language.
+- The website also stopped sending `platforms` with its caption request. It
+  has one shared caption and never showed the per-channel captions that
+  `platforms` asks the AI to write, so the request now matches the phone's
+  shared-caption request (the YouTube title still comes back).
+- Tests: `test/web_composer_ai_fallback_test.dart` (empty box stays empty,
+  the seller's words stay, both reasons, a charged template, an earlier paid
+  answer kept, the notice in all seven languages) and the request check in
+  `test/web_composer_ai_caption_test.dart`.
+- Not on the Production website until the owner approves that upload.
+
 ## A clip with another video stored before it is copied down to the clip (2026-12-15)
 
 - Owner request 2026-12-15 ("แก้ข้อ 1 เลย"), from the clip-shape check of

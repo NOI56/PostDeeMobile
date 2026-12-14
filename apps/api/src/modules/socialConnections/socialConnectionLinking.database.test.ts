@@ -433,6 +433,54 @@ describe.skipIf(!databaseUrl).sequential('social linking real PostgreSQL transac
     expect(await prisma.tikTokCredential.count({ where: { userId: first } })).toBe(1);
   });
 
+  // PostProxy profile webhooks (2026-12-15): of two concurrent deliveries
+  // only one marks the account (and so pushes); a reconnect clears it; a
+  // refresh rename keeps it; an owner being deleted is never written.
+  it('marks a provider-side disconnect once under concurrency and clears it on a reconnect', async () => {
+    const [userId, other] = await Promise.all([member(), member()]);
+    const profileId = `prof-${randomUUID()}`;
+    const externalAccountId = `ig-${randomUUID()}`;
+    const saved = await store.upsert({
+      userId, platform: 'INSTAGRAM_REELS', setNumber: 2, provider: 'POSTPROXY', postPeerAccountId: profileId,
+      externalAccountId, displayName: 'Shop'
+    });
+    await store.upsert({ userId: other, platform: 'TIKTOK', postPeerAccountId: `integration-${randomUUID()}` });
+    await expect(store.findPostProxyConnectionByProfileId!(profileId)).resolves.toMatchObject({ id: saved.id, userId, setNumber: 2 });
+    const mark = (disconnectedAt: string | null, overrides: Record<string, string> = {}) => ({
+      userId, connectionId: saved.id!, postPeerAccountId: profileId, disconnectedAt, ...overrides
+    });
+
+    const claims = await Promise.all([1, 2, 3].map((minute) =>
+      store.setProviderDisconnected!(mark(`2026-12-15T09:0${minute}:00.000Z`))));
+    expect(claims.filter(Boolean)).toHaveLength(1);
+    const marked = await store.findPostProxyConnectionByProfileId!(profileId);
+    expect(marked?.providerDisconnectedAt).toMatch(/^2026-12-15T09:0[123]:00\.000Z$/);
+    await expect(store.setProviderDisconnected!(mark('2026-12-15T09:09:00.000Z', { userId: other }))).resolves.toBe(false);
+
+    // A refresh that only renames the same profile keeps the mark.
+    await store.reconcileExistingConnection({
+      userId, platform: 'INSTAGRAM_REELS', expectedPostPeerAccountId: profileId, expectedExternalAccountId: externalAccountId,
+      integration: { provider: 'POSTPROXY', postPeerAccountId: profileId, externalAccountId, displayName: 'Shop 2' }
+    });
+    await expect(store.findPostProxyConnectionByProfileId!(profileId))
+      .resolves.toMatchObject({ displayName: 'Shop 2', providerDisconnectedAt: marked?.providerDisconnectedAt });
+
+    // A reconnect keeps the profile id and saves into the slot: cleared.
+    await store.upsert({
+      userId, platform: 'INSTAGRAM_REELS', setNumber: 2, provider: 'POSTPROXY', postPeerAccountId: profileId, externalAccountId
+    });
+    await expect(store.findPostProxyConnectionByProfileId!(profileId)).resolves.not.toHaveProperty('providerDisconnectedAt');
+    await expect(store.setProviderDisconnected!(mark(null))).resolves.toBe(false);
+    await expect(store.setProviderDisconnected!(mark('2026-12-15T10:00:00.000Z'))).resolves.toBe(true);
+    await expect(store.setProviderDisconnected!(mark(null))).resolves.toBe(true);
+    expect((await prisma.socialConnection.findUnique({ where: { id: saved.id! } }))?.providerDisconnectedAt).toBeNull();
+
+    await prisma.managedUploadOwner.update({ where: { ownerId: userId }, data: { status: 'DELETING' } });
+    await expect(store.setProviderDisconnected!(mark('2026-12-15T11:00:00.000Z')))
+      .rejects.toMatchObject({ code: 'ACCOUNT_DELETION_IN_PROGRESS' });
+    expect((await prisma.socialConnection.findUnique({ where: { id: saved.id! } }))?.providerDisconnectedAt).toBeNull();
+  });
+
   // A refresh without the nonce (2026-12-10) reads these and completes by
   // the stored hash.
   it('lists only the member\'s unexpired attempts, and their stored hash completes one once', async () => {

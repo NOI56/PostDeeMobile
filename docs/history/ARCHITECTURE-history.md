@@ -22,6 +22,16 @@ Dated delivery records that used to sit at the top of the root
 - Not changed: the caption time limits (60 s Standard, 90 s Smart), the 30 s per-part cap, the Standard sound copy budget (12 MiB, all or nothing), FFmpeg quality settings, any customer text, and the server.
 - Known cost: a clip over 5 minutes takes about twice as long to prepare on the phone and costs about twice as much AI input. The 12 MiB Standard copy budget now covers 10 minutes at up to about 167 kbps, so louder sound on a clip over 5 minutes is encoded instead of copied (256 kbps beyond about 6:30 of look, 320 kbps beyond about 5:15); inside the Smart preview, a 128 kbps track is copied up to about 7:20 of look and encoded beyond it. Not checked on a phone or Test Lab yet.
 
+## A push when a platform drops a connected channel (2026-12-15, local candidate)
+
+- New `modules/postProxy/postProxyProfileWebhooks.ts` (handlers for
+  `profile.disconnected` and `profile.connected`, merged into the PostProxy
+  webhook map in `app.ts` whenever a PostProxy client exists) and
+  `modules/notifications/socialConnectionDisconnectedNotifier.ts`. The state
+  lives in `SocialConnection.providerDisconnectedAt`; the store gained the
+  optional `findPostProxyConnectionByProfileId` and `setProviderDisconnected`.
+  Mobile routes the new push type to Connect channels.
+
 ## Split sets show the AI the start of every part (2026-12-12, local candidate)
 
 - Owner decision, the same day as the 5-minute look: a split set made from a clip over 5 minutes would otherwise give opening lines only to parts starting in the first 5 minutes, and none at all when one such part is left. The AI now sees the start of every part, joined: the 5 minutes shared evenly, at most 30 s a part (`captionPartWindowSeconds`, `captionPartWindows`), so 10 parts get 30 s and 30 parts 10 s. Overlapping parts (channels split differently) keep their own windows.

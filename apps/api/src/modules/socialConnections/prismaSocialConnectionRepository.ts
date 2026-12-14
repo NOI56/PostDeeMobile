@@ -24,6 +24,7 @@ import {
   type PostProxyGroupCleanupPatch,
   type PostProxyGroupCleanupRecord,
   type PostProxyProfileGroupRecord,
+  type SetProviderDisconnectedInput,
   type SocialAccountSet,
   type SocialConnectProviderResult,
   type SocialConnectionMovedNotice,
@@ -51,6 +52,8 @@ type PrismaSocialConnection = {
   displayName: string | null;
   externalAccountId: string | null;
   providerPlacementId?: string | null;
+  // Optional so rows from older test doubles read as not disconnected.
+  providerDisconnectedAt?: Date | null;
   connectedAt: Date;
   updatedAt: Date;
 };
@@ -65,6 +68,7 @@ type SocialConnectionSelect = {
   displayName: true;
   externalAccountId: true;
   providerPlacementId: true;
+  providerDisconnectedAt: true;
   connectedAt: true;
   updatedAt: true;
 };
@@ -75,6 +79,9 @@ type SocialConnectionWriteData = {
   displayName: string | null;
   externalAccountId: string | null;
   providerPlacementId: string | null;
+  // Left out only by a refresh that renames the same profile, so a
+  // provider-side disconnect still stands; every other save clears it.
+  providerDisconnectedAt?: null;
 };
 
 type SocialConnectionSlot = {
@@ -123,6 +130,17 @@ type SocialConnectionDelegate = {
       setNumber?: number;
       provider?: 'POSTPROXY';
     };
+  }) => Promise<{ count: number }>;
+  // Optional so older test doubles fit; PostProxy profile webhooks need it.
+  updateMany?: (args: {
+    where: {
+      id: string;
+      userId: string;
+      postPeerAccountId: string;
+      provider: 'POSTPROXY';
+      providerDisconnectedAt: null | { not: null };
+    };
+    data: { providerDisconnectedAt: Date | null };
   }) => Promise<{ count: number }>;
 };
 
@@ -286,6 +304,7 @@ const socialConnectionSelect = {
   displayName: true,
   externalAccountId: true,
   providerPlacementId: true,
+  providerDisconnectedAt: true,
   connectedAt: true,
   updatedAt: true
 } satisfies SocialConnectionSelect;
@@ -330,6 +349,7 @@ const mapConnection = (
     ...(displayName ? { displayName } : {}),
     ...(externalAccountId ? { externalAccountId } : {}),
     ...(providerPlacementId ? { providerPlacementId } : {}),
+    ...(record.providerDisconnectedAt ? { providerDisconnectedAt: record.providerDisconnectedAt.toISOString() } : {}),
     connectedAt: record.connectedAt.toISOString(),
     updatedAt: record.updatedAt.toISOString()
   };
@@ -348,19 +368,24 @@ const mapAccountSet = (record: PrismaSocialAccountSet): SocialAccountSet => ({
 });
 
 // Every write names the provider and placement, so replacing a slot never
-// keeps the previous provider's values.
+// keeps the previous provider's values. It also clears a provider-side
+// disconnect (a reconnect keeps the same PostProxy profile id), unless
+// `keepProviderDisconnected` (a refresh renaming the same profile).
 const writeData = ({
   provider,
   postPeerAccountId,
   displayName,
   externalAccountId,
   providerPlacementId
-}: UpsertSocialConnectionInput): SocialConnectionWriteData => ({
+}: UpsertSocialConnectionInput, {
+  keepProviderDisconnected = false
+}: { keepProviderDisconnected?: boolean } = {}): SocialConnectionWriteData => ({
   provider: provider ?? 'POSTPEER',
   postPeerAccountId,
   displayName: normalizeOptionalMetadata(displayName) ?? null,
   externalAccountId: normalizeOptionalMetadata(externalAccountId) ?? null,
-  providerPlacementId: normalizeOptionalMetadata(providerPlacementId) ?? null
+  providerPlacementId: normalizeOptionalMetadata(providerPlacementId) ?? null,
+  ...(keepProviderDisconnected ? {} : { providerDisconnectedAt: null })
 });
 
 const isUniqueConstraintError = (error: unknown): boolean => {
@@ -493,9 +518,10 @@ const readPrimaryConnection = async (
 const upsertConnection = async (
   transaction: PrismaSocialConnectionTransaction,
   input: UpsertSocialConnectionInput,
-  tikTokCredential?: SealedTikTokCredential
+  tikTokCredential?: SealedTikTokCredential,
+  options?: { keepProviderDisconnected?: boolean }
 ) => {
-  const data = writeData(input);
+  const data = writeData(input, options);
   const setNumber = input.setNumber ?? defaultSocialAccountSet;
   const record = await transaction.socialConnection.upsert({
     where: { userId_platform_setNumber: { userId: input.userId, platform: input.platform, setNumber } },
@@ -565,9 +591,11 @@ export const createPrismaSocialConnectionRepository = ({
           } });
           return undefined;
         }
+        // The same profile (isExpectedSocialConnection), so a provider-side
+        // disconnect still stands.
         return upsertConnection(transaction, {
           userId: input.userId, platform: input.platform, setNumber: readConnectionSetNumber(current!), ...input.integration
-        });
+        }, undefined, { keepProviderDisconnected: true });
       });
     } catch (error) { return mapAccountConflict(error); }
   },
@@ -844,6 +872,32 @@ export const createPrismaSocialConnectionRepository = ({
         await transaction.socialConnection.deleteMany({ where: { userId, setNumber, provider: 'POSTPROXY' } });
         await transaction.socialConnectAttempt.deleteMany({ where: { userId, profileId: groupId } });
         return true;
+      })
+  } : {}),
+  // Older test doubles may lack the connection delegate entirely.
+  ...(prisma.socialConnection?.updateMany ? {
+    // The unique profile id finds at most one row; PostPeer rows are not
+    // PostProxy profiles.
+    findPostProxyConnectionByProfileId: async (profileId: string) => {
+      const record = await prisma.socialConnection.findUnique({
+        where: { postPeerAccountId: profileId }, select: socialConnectionSelect
+      });
+      const connection = record ? mapConnection(record) : undefined;
+      return connection?.provider === 'POSTPROXY' ? connection : undefined;
+    },
+    // A conditional update (compare-and-set on the stored date), fenced by
+    // the owner marker like every connection write.
+    setProviderDisconnected: async ({ userId, connectionId, postPeerAccountId, disconnectedAt }: SetProviderDisconnectedInput) =>
+      runActiveOwnerTransaction(prisma, userId, async (transaction) => {
+        if (!transaction.socialConnection.updateMany) throw new Error('Provider disconnects require updateMany');
+        const updated = await transaction.socialConnection.updateMany({
+          where: {
+            id: connectionId, userId, postPeerAccountId, provider: 'POSTPROXY',
+            providerDisconnectedAt: disconnectedAt === null ? { not: null } : null
+          },
+          data: { providerDisconnectedAt: disconnectedAt === null ? null : new Date(disconnectedAt) }
+        });
+        return updated.count > 0;
       })
   } : {}),
   // Older test doubles may lack the attempt delegate entirely.

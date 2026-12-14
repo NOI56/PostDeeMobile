@@ -300,6 +300,7 @@ describe('createPrismaSocialConnectionRepository', () => {
         displayName: true,
         externalAccountId: true,
         providerPlacementId: true,
+        providerDisconnectedAt: true,
         connectedAt: true,
         updatedAt: true
       }
@@ -383,7 +384,8 @@ describe('createPrismaSocialConnectionRepository', () => {
         postPeerAccountId: 'postpeer-tiktok-1',
         displayName: 'Seller TikTok',
         externalAccountId: '@seller-1',
-        providerPlacementId: null
+        providerPlacementId: null,
+        providerDisconnectedAt: null
       },
       create: {
         userId: 'seller-1',
@@ -393,7 +395,8 @@ describe('createPrismaSocialConnectionRepository', () => {
         postPeerAccountId: 'postpeer-tiktok-1',
         displayName: 'Seller TikTok',
         externalAccountId: '@seller-1',
-        providerPlacementId: null
+        providerPlacementId: null,
+        providerDisconnectedAt: null
       },
       select: {
         id: true,
@@ -405,6 +408,7 @@ describe('createPrismaSocialConnectionRepository', () => {
         displayName: true,
         externalAccountId: true,
         providerPlacementId: true,
+        providerDisconnectedAt: true,
         connectedAt: true,
         updatedAt: true
       }
@@ -458,7 +462,8 @@ describe('createPrismaSocialConnectionRepository', () => {
         postPeerAccountId: 'postpeer-tiktok-1',
         displayName: null,
         externalAccountId: null,
-        providerPlacementId: null
+        providerPlacementId: null,
+        providerDisconnectedAt: null
       },
       create: {
         userId: 'seller-1',
@@ -468,7 +473,8 @@ describe('createPrismaSocialConnectionRepository', () => {
         postPeerAccountId: 'postpeer-tiktok-1',
         displayName: null,
         externalAccountId: null,
-        providerPlacementId: null
+        providerPlacementId: null,
+        providerDisconnectedAt: null
       },
       select: {
         id: true,
@@ -480,6 +486,7 @@ describe('createPrismaSocialConnectionRepository', () => {
         displayName: true,
         externalAccountId: true,
         providerPlacementId: true,
+        providerDisconnectedAt: true,
         connectedAt: true,
         updatedAt: true
       }
@@ -991,7 +998,10 @@ describe('Prisma PostProxy connection state', () => {
       externalAccountId: 'page-1', providerPlacementId: 'page-1', displayName: 'Shop'
     });
     expect(upsert).toHaveBeenCalledWith(expect.objectContaining({
-      update: { provider: 'POSTPROXY', postPeerAccountId: 'prof_1', displayName: 'Shop', externalAccountId: 'page-1', providerPlacementId: 'page-1' }
+      update: {
+        provider: 'POSTPROXY', postPeerAccountId: 'prof_1', displayName: 'Shop', externalAccountId: 'page-1',
+        providerPlacementId: 'page-1', providerDisconnectedAt: null
+      }
     }));
   });
 });
@@ -1074,5 +1084,119 @@ describe('Prisma direct TikTok connections', () => {
     const empty = withCredentials(tikTokRow, { providerResult: { status: 'authorized' } });
     await expect(empty.repository.getConnectAttempt({ userId: 'owner-a', nonceHash: 'hash-a' }))
       .resolves.not.toHaveProperty('providerResult');
+  });
+});
+
+describe('Prisma provider-side disconnects (PostProxy profile webhooks)', () => {
+  const at = new Date('2026-12-15T09:00:00.000Z');
+  const proxyRow = (overrides: Record<string, unknown> = {}) => ({
+    id: 'c1', userId: 'owner-a', platform: 'INSTAGRAM_REELS', setNumber: 2, provider: 'POSTPROXY',
+    postPeerAccountId: 'prof_1', displayName: 'Shop', externalAccountId: 'ig-1', providerPlacementId: null,
+    providerDisconnectedAt: null, connectedAt: at, updatedAt: at, ...overrides
+  });
+  const mark = (disconnectedAt: string | null) => ({
+    userId: 'owner-a', connectionId: 'c1', postPeerAccountId: 'prof_1', disconnectedAt
+  });
+
+  it('maps the stored date only when set', async () => {
+    const prisma = createPrisma({ findMany: vi.fn().mockResolvedValue([
+      proxyRow({ providerDisconnectedAt: new Date('2026-12-15T08:00:00.000Z') }),
+      proxyRow({ id: 'c2', platform: 'TIKTOK', postPeerAccountId: 'prof_2' })
+    ]) });
+    const [marked, plain] = await createPrismaSocialConnectionRepository({ prisma }).listConnections({ userId: 'owner-a' });
+    expect(marked).toMatchObject({ id: 'c1', providerDisconnectedAt: '2026-12-15T08:00:00.000Z' });
+    expect(plain).not.toHaveProperty('providerDisconnectedAt');
+  });
+
+  it('finds a PostProxy row by its unique profile id and never a PostPeer row', async () => {
+    const findUnique = vi.fn().mockResolvedValueOnce(proxyRow()).mockResolvedValueOnce(proxyRow({ provider: 'POSTPEER' }))
+      .mockResolvedValueOnce(null);
+    const prisma = createPrisma({ findUnique, updateMany: vi.fn() });
+    const repository = createPrismaSocialConnectionRepository({ prisma });
+
+    await expect(repository.findPostProxyConnectionByProfileId!('prof_1')).resolves.toMatchObject({
+      id: 'c1', userId: 'owner-a', provider: 'POSTPROXY', setNumber: 2
+    });
+    await expect(repository.findPostProxyConnectionByProfileId!('prof_1')).resolves.toBeUndefined();
+    await expect(repository.findPostProxyConnectionByProfileId!('prof_x')).resolves.toBeUndefined();
+    expect(findUnique).toHaveBeenCalledWith({
+      where: { postPeerAccountId: 'prof_1' }, select: expect.objectContaining({ providerDisconnectedAt: true })
+    });
+  });
+
+  it('sets the date only while none is stored and clears it only while one is, under the owner lock', async () => {
+    const order: string[] = [];
+    const updateMany = vi.fn(async () => { order.push('update'); return { count: 1 }; });
+    const prisma = createPrisma({ updateMany });
+    prisma.managedUploadOwner.updateMany = vi.fn(async () => { order.push('owner-lock'); return { count: 1 }; });
+    const repository = createPrismaSocialConnectionRepository({ prisma });
+
+    await expect(repository.setProviderDisconnected!(mark('2026-12-15T09:00:00.000Z'))).resolves.toBe(true);
+    expect(updateMany).toHaveBeenLastCalledWith({
+      where: { id: 'c1', userId: 'owner-a', postPeerAccountId: 'prof_1', provider: 'POSTPROXY', providerDisconnectedAt: null },
+      data: { providerDisconnectedAt: at }
+    });
+    await expect(repository.setProviderDisconnected!(mark(null))).resolves.toBe(true);
+    expect(updateMany).toHaveBeenLastCalledWith({
+      where: { id: 'c1', userId: 'owner-a', postPeerAccountId: 'prof_1', provider: 'POSTPROXY', providerDisconnectedAt: { not: null } },
+      data: { providerDisconnectedAt: null }
+    });
+    expect(order).toEqual(['owner-lock', 'update', 'owner-lock', 'update']);
+
+    // A row already marked (or already cleared, or replaced) changes nothing.
+    updateMany.mockResolvedValueOnce({ count: 0 });
+    await expect(repository.setProviderDisconnected!(mark('2026-12-15T09:05:00.000Z'))).resolves.toBe(false);
+  });
+
+  it.each(['DELETING', 'DELETED'] as const)('never writes the date after the owner becomes %s', async (status) => {
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+    const prisma = createPrisma({ updateMany });
+    prisma.managedUploadOwner.upsert = vi.fn().mockResolvedValue({ status });
+    const repository = createPrismaSocialConnectionRepository({ prisma });
+
+    await expect(repository.setProviderDisconnected!(mark('2026-12-15T09:00:00.000Z')))
+      .rejects.toMatchObject({ code: 'ACCOUNT_DELETION_IN_PROGRESS' });
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it('offers neither method to an older client without updateMany', () => {
+    const repository = createPrismaSocialConnectionRepository({ prisma: createPrisma({}) });
+    expect(repository.findPostProxyConnectionByProfileId).toBeUndefined();
+    expect(repository.setProviderDisconnected).toBeUndefined();
+  });
+
+  it('keeps the stored date when a refresh only renames the same profile', async () => {
+    const upsert = vi.fn().mockResolvedValue(proxyRow({ displayName: 'Shop 2', providerDisconnectedAt: at }));
+    const prisma = createPrisma({ findUnique: vi.fn().mockResolvedValue(proxyRow({ providerDisconnectedAt: at })), upsert });
+    const repository = createPrismaSocialConnectionRepository({ prisma });
+
+    await expect(repository.reconcileExistingConnection({
+      userId: 'owner-a', platform: 'INSTAGRAM_REELS', expectedPostPeerAccountId: 'prof_1', expectedExternalAccountId: 'ig-1',
+      integration: { provider: 'POSTPROXY', postPeerAccountId: 'prof_1', externalAccountId: 'ig-1', displayName: 'Shop 2' }
+    })).resolves.toMatchObject({ displayName: 'Shop 2', providerDisconnectedAt: at.toISOString() });
+    const [[args]] = upsert.mock.calls as unknown as Array<[{ update: Record<string, unknown>; create: Record<string, unknown> }]>;
+    expect(args.update).not.toHaveProperty('providerDisconnectedAt');
+    expect(args.create).not.toHaveProperty('providerDisconnectedAt');
+  });
+
+  it('clears the stored date when a connect completes into the slot with the same profile', async () => {
+    const upsert = vi.fn().mockResolvedValue(proxyRow());
+    const attempt = {
+      ...attemptRow, platform: 'INSTAGRAM_REELS', setNumber: 2, profileId: 'grp_2', baselineIntegrationIds: [], provider: 'POSTPROXY',
+      expiresAt: new Date('2026-12-15T09:10:00.000Z')
+    };
+    const prisma = createPrisma({ upsert }, {}, {
+      findUnique: vi.fn().mockResolvedValue(attempt), deleteMany: vi.fn().mockResolvedValue({ count: 1 })
+    });
+    const repository = createPrismaSocialConnectionRepository({ prisma });
+
+    await repository.completeConnectAttempt({
+      userId: 'owner-a', platform: 'INSTAGRAM_REELS', setNumber: 2, profileId: 'grp_2', nonceHash: 'hash-a',
+      now: '2026-12-15T09:01:00.000Z',
+      integration: { provider: 'POSTPROXY', postPeerAccountId: 'prof_1', externalAccountId: 'ig-1', displayName: 'Shop' }
+    });
+    expect(upsert).toHaveBeenCalledWith(expect.objectContaining({
+      update: expect.objectContaining({ postPeerAccountId: 'prof_1', providerDisconnectedAt: null })
+    }));
   });
 });

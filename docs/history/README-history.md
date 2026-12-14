@@ -14,6 +14,13 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## A push when a platform drops a connected channel (2026-12-15, local candidate)
+
+- Owner: tell the member as soon as a connected channel is disconnected, not
+  when a post fails. The API pushes "{channel} หลุดการเชื่อมต่อ" once and lists
+  the channel as needing a reconnect; a tap opens Connect channels. See
+  `API.md` and `apps/mobile/README.md`.
+
 ## Facebook: a Page is needed, with a link to create one (2026-12-15, local candidate)
 
 - Owner: a seller without a Facebook Page could only go round "connect again and choose a Page". The Facebook connect guide now says a Page is needed (a personal profile cannot post) with a "สร้างเพจ Facebook" link, and after an attempt that shares no Page, Connect channels shows the same with the link. The YouTube guide's channel note gets a "สร้างช่อง YouTube" link. Seven languages. App only; see `apps/mobile/README.md`.

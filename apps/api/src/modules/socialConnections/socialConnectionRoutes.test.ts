@@ -115,6 +115,21 @@ describe('social connection routes', () => {
       .toMatchObject({ directPostEnabled: false });
   });
 
+  it('keeps the PostPeer publisher answer for an account marked disconnected at PostProxy', async () => {
+    const { app, store } = createTestApp();
+    const saved = await store.upsert({
+      userId: 'seller-social', platform: 'INSTAGRAM_REELS', provider: 'POSTPROXY', postPeerAccountId: 'prof_1',
+      externalAccountId: 'ig-1'
+    });
+    await store.setProviderDisconnected!({
+      userId: 'seller-social', connectionId: saved.id!, postPeerAccountId: 'prof_1', disconnectedAt: '2026-06-26T09:00:00.000Z'
+    });
+
+    const response = await request(app).get('/social-connections').expect(200);
+
+    expect(JSON.stringify(response.body)).not.toMatch(/reconnectRequired|reconnectReason|providerDisconnectedAt/);
+  });
+
   it('lists safe connection statuses for the authenticated user', async () => {
     const { app, store } = createTestApp();
 

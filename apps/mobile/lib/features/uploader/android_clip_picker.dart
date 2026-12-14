@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import 'clip_gallery/clip_gallery_screen.dart';
 import 'clip_gallery/clip_gallery_source.dart';
+import 'played_video_stream.dart' show PlayedVideoCopyRunner;
 import 'video_picker_service.dart';
 
 /// A clip the member picked, shown at once while it is copied into the app.
@@ -123,8 +124,10 @@ class AndroidClipPicker {
   const AndroidClipPicker({
     VideoMetadataReader? readVideoDimensions,
     Duration metadataRetryDelay = const Duration(milliseconds: 200),
+    PlayedVideoCopyRunner? copyPlayedVideo,
   })  : _readVideoDimensions = readVideoDimensions,
-        _metadataRetryDelay = metadataRetryDelay;
+        _metadataRetryDelay = metadataRetryDelay,
+        _copyPlayedVideo = copyPlayedVideo;
 
   static const channelName = 'com.postdee.postdee_mobile/clip_picker';
   static const _channel = MethodChannel(channelName);
@@ -134,6 +137,10 @@ class AndroidClipPicker {
 
   final VideoMetadataReader? _readVideoDimensions;
   final Duration _metadataRetryDelay;
+
+  /// Copies a clip holding more than one video down to the one it plays
+  /// ([keepPlayedVideoOnly]); FFmpeg when null.
+  final PlayedVideoCopyRunner? _copyPlayedVideo;
 
   Future<PendingPickedClip?> pick() async {
     _installProgressHandler();
@@ -248,13 +255,19 @@ class AndroidClipPicker {
           _readVideoDimensions ?? const FfmpegVideoMetadataReader().call,
       retryDelay: _metadataRetryDelay,
     );
-    return PickedVideoFile(
-      name: name,
-      path: path,
-      sizeBytes: copiedBytes,
-      width: dimensions?.width,
-      height: dimensions?.height,
-      durationSeconds: dimensions?.durationSeconds ?? durationSeconds,
+    return keepPlayedVideoOnly(
+      PickedVideoFile(
+        name: name,
+        path: path,
+        sizeBytes: copiedBytes,
+        width: dimensions?.width,
+        height: dimensions?.height,
+        durationSeconds: dimensions?.durationSeconds ?? durationSeconds,
+      ),
+      dimensions,
+      runCopy: _copyPlayedVideo,
+      // [path] is this picker's own copy of the clip.
+      deletePicked: true,
     );
   }
 

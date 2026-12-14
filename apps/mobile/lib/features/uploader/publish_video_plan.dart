@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 
 import '../platforms/social_platform.dart';
+import 'picture_content_box.dart';
 import 'platform_publish_preflight.dart';
+import 'publish_picture_shape.dart' show squarePixelVideoSize;
 
 /// The server's default `UPLOAD_MAX_SIZE_BYTES` (500 MiB).
 const publishUploadMaxBytes = 524288000;
@@ -214,6 +216,12 @@ class PublishVideoSource {
   bool get isHdr => isHdrColorTransfer(colorTransfer);
 
   bool get isLandscape => width > height;
+
+  /// Width / height as viewers see it, non-square pixels made square.
+  double get squarePixelShape {
+    final square = squarePixelVideoSize(width, height, pixelAspectRatio);
+    return square.width / square.height;
+  }
 
   /// The short side is above 1080 pixels (1440p, 4K). Every destination
   /// shows short videos at about 1080p, so such a clip is always sent as a
@@ -641,6 +649,7 @@ class PublishVideoEncodeSpec {
     required this.maxFileBytes,
     this.maxVideoBitsPerSecond,
     this.cropToFill = false,
+    this.fillContent,
   });
 
   final PublishVideoVariant variant;
@@ -655,6 +664,11 @@ class PublishVideoEncodeSpec {
   /// it is scaled, so it fills [width] x [height] ([PublishPictureFit.fill]).
   /// False keeps the whole picture, never cropped.
   final bool cropToFill;
+
+  /// With [cropToFill], the picture between black bars baked into the
+  /// source's frame: its middle is cut instead of the whole frame's. Null
+  /// cuts the middle of the whole frame.
+  final PictureContentBox? fillContent;
   final int frameRate;
   final int videoBitsPerSecond;
   final int audioBitsPerSecond;
@@ -703,6 +717,7 @@ class PublishVideoEncodeSpec {
         maxFileBytes: maxFileBytes,
         maxVideoBitsPerSecond: maxVideoBitsPerSecond,
         cropToFill: cropToFill,
+        fillContent: fillContent,
       );
 }
 
@@ -769,6 +784,7 @@ PublishVideoEncodeSpec? publishVideoSpecAtLowerFrameRate(
     maxFileBytes: spec.maxFileBytes,
     maxVideoBitsPerSecond: spec.maxVideoBitsPerSecond,
     cropToFill: spec.cropToFill,
+    fillContent: spec.fillContent,
   );
 }
 
@@ -826,6 +842,8 @@ PublishVideoEncodeSpec _encodeSpec({
   final audio = source.hasAudio ? publishAudioBitsPerSecond : 0;
   return PublishVideoEncodeSpec(
     cropToFill: source is _FilledPublishVideoSource,
+    fillContent:
+        source is _FilledPublishVideoSource ? source.content : null,
     variant: variant,
     width: size.width,
     height: size.height,
@@ -1062,11 +1080,12 @@ bool facebookReelsAcceptsVideo(PublishMediaMetadata media) {
 }
 
 /// [source] as [PublishPictureFit.fill] renders it: the middle of its
-/// picture cut to 9:16 and scaled to the 1080x1920 portrait canvas, in
-/// square pixels. Every spec planned from it crops to fill
-/// ([PublishVideoEncodeSpec.cropToFill]), and it never passes through.
+/// picture ([content] when it sits between black bars) cut to 9:16 and
+/// scaled to the 1080x1920 portrait canvas, in square pixels. Every spec
+/// planned from it crops to fill ([PublishVideoEncodeSpec.cropToFill]), and
+/// it never passes through.
 class _FilledPublishVideoSource extends PublishVideoSource {
-  _FilledPublishVideoSource(PublishVideoSource source)
+  _FilledPublishVideoSource(PublishVideoSource source, {this.content})
       : super(
           width: publishPortraitCanvasWidth,
           height: publishPortraitCanvasHeight,
@@ -1085,6 +1104,8 @@ class _FilledPublishVideoSource extends PublishVideoSource {
           container: source.container,
           colorTransfer: source.colorTransfer,
         );
+
+  final PictureContentBox? content;
 }
 
 /// Which files to make for one post and which file each destination gets.
@@ -1150,16 +1171,24 @@ class PublishVideoPlan {
 /// With [PublishPictureFit.fill] a landscape [source] is planned as the
 /// 1080x1920 picture its cut middle makes ([_FilledPublishVideoSource]):
 /// main is always prepared, never passed through, and every destination
-/// takes that one 9:16 file unless Instagram's limits need compact.
+/// takes that one 9:16 file unless Instagram's limits need compact. So is a
+/// source whose frame is not landscape when [fillContent] (its picture, read
+/// by `readPictureContent`) is a wide picture between black bars
+/// ([widePictureInBars]): the middle of that picture is cut.
 PublishVideoPlan planPublishVideos({
   required PublishVideoSource source,
   required Set<SocialPlatform> platforms,
   required bool mainMustBePrepared,
   PublishPictureFit fit = PublishPictureFit.whole,
+  PictureContentBox? fillContent,
   int uploadMaxBytes = publishUploadMaxBytes,
 }) {
-  final fills = fit == PublishPictureFit.fill && source.isLandscape;
-  if (fills) source = _FilledPublishVideoSource(source);
+  final content = source.isLandscape
+      ? null
+      : widePictureInBars(fillContent, frameShape: source.squarePixelShape);
+  final fills = fit == PublishPictureFit.fill &&
+      (source.isLandscape || content != null);
+  if (fills) source = _FilledPublishVideoSource(source, content: content);
   final frameRate = targetFrameRate(
       averageFrameRate: source.averageFrameRate,
       realFrameRate: source.realFrameRate);

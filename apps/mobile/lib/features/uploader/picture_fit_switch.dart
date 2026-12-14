@@ -4,6 +4,8 @@ import '../../core/motion/postdee_motion_tokens.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
+import 'picture_content_box.dart';
+import 'picture_content_cover.dart';
 import 'publish_video_plan.dart';
 import 'uploader_localizations.dart';
 
@@ -22,6 +24,7 @@ class PictureFitSwitch extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.frame,
+    this.content,
   });
 
   /// Room the switch and its name take beside the clip card: wide enough
@@ -39,6 +42,11 @@ class PictureFitSwitch extends StatelessWidget {
 
   /// A still of the whole first frame; null draws a plain stand-in picture.
   final ImageProvider? frame;
+
+  /// The picture between black bars baked into a portrait frame
+  /// ([widePictureInBars]) and the frame's width / height: the fill end
+  /// then shows that picture's middle. Null for a landscape frame.
+  final PictureFitContent? content;
 
   @override
   Widget build(BuildContext context) {
@@ -147,6 +155,7 @@ class PictureFitSwitch extends StatelessWidget {
                                   detail: uploaderText(context, 'มีขอบดำบนล่าง',
                                       'Black bars above and below'),
                                   frame: frame,
+                                  content: content,
                                   onChanged: onChanged,
                                 ),
                               ),
@@ -163,6 +172,7 @@ class PictureFitSwitch extends StatelessWidget {
                                       'ตัดขอบซ้ายขวาออก',
                                       'Left and right edges cut off'),
                                   frame: frame,
+                                  content: content,
                                   onChanged: onChanged,
                                 ),
                               ),
@@ -209,6 +219,7 @@ class _PictureFitEnd extends StatelessWidget {
     required this.title,
     required this.detail,
     required this.frame,
+    this.content,
     required this.onChanged,
   });
 
@@ -217,6 +228,7 @@ class _PictureFitEnd extends StatelessWidget {
   final String title;
   final String detail;
   final ImageProvider? frame;
+  final PictureFitContent? content;
   final ValueChanged<PublishPictureFit>? onChanged;
 
   @override
@@ -238,7 +250,8 @@ class _PictureFitEnd extends StatelessWidget {
           duration: MediaQuery.disableAnimationsOf(context)
               ? Duration.zero
               : PostDeeMotion.stateChange,
-          child: _TinyScreen(fit: fit, frame: frame, selected: selected),
+          child: _TinyScreen(
+              fit: fit, frame: frame, content: content, selected: selected),
         ),
       ),
     );
@@ -251,6 +264,7 @@ class _TinyScreen extends StatelessWidget {
   const _TinyScreen({
     required this.fit,
     required this.frame,
+    this.content,
     required this.selected,
   });
 
@@ -259,22 +273,40 @@ class _TinyScreen extends StatelessWidget {
 
   final PublishPictureFit fit;
   final ImageProvider? frame;
+  final PictureFitContent? content;
   final bool selected;
 
   @override
   Widget build(BuildContext context) {
     final fills = fit == PublishPictureFit.fill;
     final frame = this.frame;
+    final content = fills ? this.content : null;
     final Widget picture = frame != null
-        ? Image(
-            image: frame,
-            fit: fills ? BoxFit.cover : BoxFit.contain,
-            width: width,
-            height: height,
-            gaplessPlayback: true,
-            errorBuilder: (context, error, stackTrace) =>
-                _StandInPicture(fills: fills),
-          )
+        ? content != null
+            ? SizedBox(
+                width: width,
+                height: height,
+                child: PictureContentCover(
+                  content: content.box,
+                  frameAspectRatio: content.frameAspectRatio,
+                  child: Image(
+                    image: frame,
+                    fit: BoxFit.fill,
+                    gaplessPlayback: true,
+                    errorBuilder: (context, error, stackTrace) =>
+                        _StandInPicture(fills: fills),
+                  ),
+                ),
+              )
+            : Image(
+                image: frame,
+                fit: fills ? BoxFit.cover : BoxFit.contain,
+                width: width,
+                height: height,
+                gaplessPlayback: true,
+                errorBuilder: (context, error, stackTrace) =>
+                    _StandInPicture(fills: fills),
+              )
         : _StandInPicture(fills: fills);
     return Container(
       key: ValueKey('uploader-picture-fit-screen-${fit.name}'),
@@ -308,3 +340,8 @@ class _StandInPicture extends StatelessWidget {
     return Center(child: AspectRatio(aspectRatio: 16 / 9, child: block));
   }
 }
+
+/// The picture between black bars in a clip's frame ([box]) and that
+/// frame's width / height in square pixels, for drawing the picture's
+/// middle filling a 9:16 screen ([PictureContentCover]).
+typedef PictureFitContent = ({PictureContentBox box, double frameAspectRatio});

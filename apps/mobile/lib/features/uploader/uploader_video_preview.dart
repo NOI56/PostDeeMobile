@@ -21,6 +21,7 @@ extension _UploaderVideoPreview on _UploaderScreenState {
                 ownerSession: ownerSession,
                 offerClipEdit: _clipEditorAvailable,
                 fillsScreen: _previewFillsScreen,
+                fillContent: _previewFillContent,
                 pictureAspectRatio: _clipPictureAspectRatio)));
     await _afterVideoPreview(action, path);
   }
@@ -42,6 +43,7 @@ extension _UploaderVideoPreview on _UploaderScreenState {
           ownerSession: ownerSession,
           offerClipEdit: _clipEditorAvailable,
           fillsScreen: _previewFillsScreen,
+          fillContent: _previewFillContent,
           pictureAspectRatio: _clipPictureAspectRatio,
         ),
       ),

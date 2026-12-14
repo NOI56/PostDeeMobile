@@ -706,6 +706,8 @@ extension _UploaderTrimSend on _UploaderScreenState {
         // remuxed, or sent in its own container when that fails. A cut is an
         // MP4 this app wrote.
         sourceIsOriginal: need.range == null,
+        // Every part fills from the whole clip's picture, so the parts agree.
+        pictureFrom: sourceFile,
         planned: need.platforms,
         sent: need.platforms,
         fit: fit,

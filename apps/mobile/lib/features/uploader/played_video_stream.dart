@@ -81,11 +81,14 @@ double? videoStreamDurationSeconds(Map<dynamic, dynamic> stream) {
 /// FFmpeg arguments that copy the video stream at [streamIndex] (FFprobe's
 /// `index`) and every sound track of [inputPath] into an MP4 at
 /// [outputPath], without re-encoding. The turn and pixel shape the stream
-/// carries are kept.
+/// carries are kept. With [encodeSound] the sound is made AAC instead of
+/// copied, for a file whose sound an MP4 cannot hold (a Matroska file with
+/// WMA or A-law sound, 2026-12-15); the video is still copied.
 List<String> playedVideoCopyArguments({
   required String inputPath,
   required String outputPath,
   required int streamIndex,
+  bool encodeSound = false,
 }) =>
     [
       '-y',
@@ -97,6 +100,7 @@ List<String> playedVideoCopyArguments({
       '0:a?',
       '-c',
       'copy',
+      if (encodeSound) ...['-c:a', 'aac', '-b:a', '192k'],
       '-map_metadata',
       '0',
       '-movflags',
@@ -120,8 +124,9 @@ String playedVideoCopyName(String name) {
 /// When [videoStreamCount] says the file at [path] holds more than one
 /// video, copies the played one ([streamIndex]) and its sound into a new MP4
 /// in Create post's kept work folder and returns that copy's path and size.
-/// Returns null when there is nothing to do or the copy fails: the clip is
-/// then used as it was picked.
+/// A copy whose sound an MP4 cannot hold is tried once more with the sound
+/// made AAC. Returns null when there is nothing to do or the copy fails: the
+/// clip is then used as it was picked.
 Future<({String path, String name, int sizeBytes})?> copyPlayedVideoOnly({
   required String path,
   required String name,
@@ -138,13 +143,17 @@ Future<({String path, String name, int sizeBytes})?> copyPlayedVideoOnly({
     directory = await (createDirectory ?? _createCopyDirectory)();
     final copyName = playedVideoCopyName(name);
     final output = File('${directory.path}${Platform.pathSeparator}$copyName');
-    final succeeded = await (runCopy ?? _runFfmpeg)(playedVideoCopyArguments(
-      inputPath: path,
-      outputPath: output.path,
-      streamIndex: streamIndex,
-    ));
-    final size = succeeded && await output.exists() ? await output.length() : 0;
-    if (size > 0) return (path: output.path, name: copyName, sizeBytes: size);
+    for (final encodeSound in const [false, true]) {
+      final succeeded = await (runCopy ?? _runFfmpeg)(playedVideoCopyArguments(
+        inputPath: path,
+        outputPath: output.path,
+        streamIndex: streamIndex,
+        encodeSound: encodeSound,
+      ));
+      final size =
+          succeeded && await output.exists() ? await output.length() : 0;
+      if (size > 0) return (path: output.path, name: copyName, sizeBytes: size);
+    }
   } catch (_) {
     // The clip stays as picked.
   }

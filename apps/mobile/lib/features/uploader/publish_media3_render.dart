@@ -1,5 +1,6 @@
 import 'media3_render_check.dart';
 import 'native_media_render.dart';
+import 'picture_content_box.dart' show contentFillCrop;
 import 'publish_picture_shape.dart';
 import 'publish_video_plan.dart';
 
@@ -51,7 +52,8 @@ int _endMicroseconds(double durationSeconds) =>
 /// FFmpeg does; a silent source stays silent. A spec that fills
 /// ([PublishVideoEncodeSpec.cropToFill]) first cuts the middle of the
 /// [sourceWidth] x [sourceHeight] upright picture to its shape, as
-/// [publishFillCropFilter] does.
+/// [publishFillCropFilter] does, or the middle of the picture between black
+/// bars when the spec has one ([contentFillCrop]).
 MediaRenderRequest publishMedia3Request({
   required String id,
   required String inputPath,
@@ -100,11 +102,18 @@ MediaRenderCrop _fillCrop(
       sourceHeight < 2) {
     throw ArgumentError('A filled render needs the upright source size');
   }
-  final cut = publishFillCropFractions(
-      sourceWidth: sourceWidth,
-      sourceHeight: sourceHeight,
-      width: spec.width,
-      height: spec.height);
+  final content = spec.fillContent;
+  final cut = content != null
+      ? contentFillCrop(content,
+          frameWidth: sourceWidth,
+          frameHeight: sourceHeight,
+          width: spec.width,
+          height: spec.height)
+      : publishFillCropFractions(
+          sourceWidth: sourceWidth,
+          sourceHeight: sourceHeight,
+          width: spec.width,
+          height: spec.height);
   return MediaRenderCrop(
       left: cut.left, top: cut.top, width: cut.width, height: cut.height);
 }

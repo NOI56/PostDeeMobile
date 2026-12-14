@@ -14,6 +14,14 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Facebook: a Page is needed, with a link to create one (2026-12-15, local candidate)
+
+- Owner: a seller without a Facebook Page could only go round "connect again and choose a Page". The Facebook connect guide now says a Page is needed (a personal profile cannot post) with a "สร้างเพจ Facebook" link, and after an attempt that shares no Page, Connect channels shows the same with the link. The YouTube guide's channel note gets a "สร้างช่อง YouTube" link. Seven languages. App only; see `apps/mobile/README.md`.
+
+## Instagram and Threads: the Instagram password is not the Facebook one (2026-12-15, local candidate)
+
+- Owner: sellers who open Instagram through Facebook think the Facebook password works, and some have no Instagram password. The Instagram and Threads connect guide notes and the no-account notice now say the Instagram password is not the Facebook one and, for a seller who signed up with Facebook or forgot it, to tap Forgot password on that page to set one first; the professional-account check's tips say the same. Seven languages. App only; see `apps/mobile/README.md`.
+
 ## Every preview plays during a call and has a seek bar (2026-12-14, local candidate)
 
 - Owner: a clip set part's preview would not play during a Messenger video call, and every preview should let the seller move to any part of the clip, the same way everywhere. A call's floating window no longer pauses a preview or blocks its play tap; a clip the phone keeps still while a call holds the sound is paused after 3 seconds with a message to end the call and play again (seven languages). A thin seek bar with the played time and the clip length is on every clip viewer: watch clip, the review's preview, a clip set part, a sent post, the split screen's part preview (counted from the part's own start) and the website's post page preview. The clip editor no longer pauses when a call window takes focus. App and website; see `apps/mobile/README.md`.

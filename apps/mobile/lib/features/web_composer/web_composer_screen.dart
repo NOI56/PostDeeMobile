@@ -35,6 +35,8 @@ import '../uploader/caption_credit_shortage.dart'
     show
         captionBusinessMonthlyCreditsUsedUpEnglishMessage,
         captionBusinessMonthlyCreditsUsedUpMessage;
+import '../uploader/caption_fallback_notice.dart';
+import '../uploader/caption_localizations.dart' show localizeCaptionMessage;
 import '../uploader/caption_quota_strip.dart';
 import '../uploader/channel_localizations.dart';
 import '../uploader/instagram_hashtag_limit.dart';
@@ -711,10 +713,6 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     final startedAt = DateTime.now();
     final textAtStart = _caption.text;
     final appLanguage = postDeeLanguageCode(context);
-    final platforms = [
-      for (final platform in connectablePlatforms)
-        if (_selected.contains(platform)) platform.apiValue,
-    ];
     bool stillCurrent() =>
         mounted && generation == _captionGeneration && identical(file, _file);
     setState(() {
@@ -750,12 +748,13 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       if (remaining <= Duration.zero) {
         throw const ApiException('', code: apiRequestTimeoutCode);
       }
+      // No `platforms`: the page has one shared caption, and naming channels
+      // asks the AI for a separate caption per channel that it never showed.
       final result = await widget.gateway.generateCaption(
         GenerateRealClipCaptionRequest(
           videoS3Key: upload.videoS3Key,
           deleteAfterUse: true,
           appLanguage: appLanguage,
-          platforms: platforms,
           expectedCredits: captionCreditsPerGeneration(captionTierStandard),
           pricingModel: captionPricingPerGeneration,
           captionTier: captionTierStandard,
@@ -764,6 +763,20 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
         ),
       );
       if (!mounted || !stillCurrent()) return;
+      // The AI could not write: the server's template is a placeholder, not
+      // a caption, so it never reaches the caption box or the saved answer.
+      // The caption stays as it was and a notice says so, as on the phone.
+      if (result.isFallback) {
+        final notice =
+            localizeCaptionMessage(context, captionFallbackNotice(result));
+        setState(() {
+          _generatingCaption = false;
+          _aiNote = null;
+          _aiError = notice;
+        });
+        unawaited(_loadCaptionQuota());
+        return;
+      }
       // The answer is paid for, so it stays reachable for this video
       // whatever the seller did meanwhile (review 2026-12-10).
       final answer = (

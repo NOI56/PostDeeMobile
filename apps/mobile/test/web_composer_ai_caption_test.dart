@@ -55,7 +55,10 @@ void main() {
     expect(request.toJson()['deleteAfterUse'], isTrue);
     expect(request.toJson().containsKey('captionLanguage'), isFalse,
         reason: 'automatic output language');
-    expect(request.platforms, ['INSTAGRAM_REELS']);
+    // The page has one shared caption, so it asks for no per-channel ones
+    // (it sent the chosen channels and then ignored their captions).
+    expect(request.platforms, isEmpty);
+    expect(request.toJson().containsKey('platforms'), isFalse);
     expect(captionText(tester),
         'Fresh mango sticky rice, ready today\n\n#mango #dessert');
     expect(gateway.posts, isEmpty);

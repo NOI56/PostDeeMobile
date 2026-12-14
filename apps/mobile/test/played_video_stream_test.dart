@@ -199,6 +199,30 @@ void main() {
       expect(copy?.sizeBytes, 64);
     });
 
+    test('a copy MP4 cannot hold is tried again with the sound made AAC',
+        () async {
+      final folder = Directory('${root.path}/sound')..createSync();
+      final runs = <List<String>>[];
+      final copy = await copyPlayedVideoOnly(
+        path: 'game.mkv',
+        name: 'game.mkv',
+        videoStreamCount: 2,
+        streamIndex: 1,
+        runCopy: (arguments) async {
+          runs.add(arguments);
+          if (runs.length == 1) return false;
+          File(arguments.last).writeAsBytesSync(List.filled(8, 1));
+          return true;
+        },
+        createDirectory: () async => folder,
+      );
+      expect(runs, hasLength(2));
+      expect(runs.first, isNot(contains('aac')));
+      expect(runs.last,
+          containsAllInOrder(['-c', 'copy', '-c:a', 'aac', '-b:a', '192k']));
+      expect(copy?.sizeBytes, 8);
+    });
+
     test('a failed copy leaves the clip as picked and removes its folder',
         () async {
       final folder = Directory('${root.path}/failed')..createSync();

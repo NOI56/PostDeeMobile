@@ -11,6 +11,7 @@ import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
 
 import 'media3_render_check.dart';
 import 'native_media_render.dart' show nativeMediaRenderEnabled;
+import 'picture_content_box.dart' show pictureContentCropFilter;
 import 'platform_publish_preflight.dart';
 import 'publish_media3_render.dart';
 import 'publish_picture_shape.dart';
@@ -643,6 +644,8 @@ String publishVideoEncodeFilter(PublishVideoEncodeSpec spec,
     'fps=${spec.frameRate}',
     if (spec.cropToFill) ...[
       publishSquarePixelsFilter,
+      if (spec.fillContent case final content?)
+        pictureContentCropFilter(content),
       publishFillCropFilter(spec.width, spec.height),
     ],
     publishFitScaleFilter(spec.width, spec.height),

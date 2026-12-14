@@ -10,6 +10,7 @@ import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/uploader/caption_media/caption_audio_extractor.dart';
 import 'package:postdee_mobile/features/uploader/channel_trim.dart';
 import 'package:postdee_mobile/features/uploader/clip_segmenter.dart';
+import 'package:postdee_mobile/features/uploader/picture_content_box.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_preflight.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_settings.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
@@ -201,6 +202,10 @@ class _Harness {
   /// TikTok's preparation returns a clip that already meets TikTok's rules
   /// as it is, as the engine does.
   bool tikTokPassesThrough = false;
+
+  /// What the clip's picture between black bars reads as; null has none.
+  PictureContentBox? pictureContent;
+  final pictureContentReads = <String>[];
 
   /// Every preparation request, in order.
   final requests = <TikTokVideoPreparationRequest>[];
@@ -405,6 +410,10 @@ class _Harness {
             enableRevenueCatBilling: false,
             now: () => _now,
             probePublishMedia: _probe,
+            readPictureContent: (path, {durationSeconds}) async {
+              pictureContentReads.add(path);
+              return pictureContent;
+            },
             prepareTikTokVideo: _prepare,
             segmentClip: _segment,
             readVideoMetadata: (path) async {
@@ -769,6 +778,56 @@ void main() {
     expect(harness.sent, hasLength(1));
     expect(harness.posts.single.platforms, ['YOUTUBE_SHORTS']);
     expect(harness.madeLeft, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'a portrait clip with a landscape picture between black bars, saved '
+      'to fill the screen, is made from the middle of that picture',
+      (tester) async {
+    // Owner request 2026-12-15: a landscape clip saved from another app as
+    // a portrait video with black bars above and below.
+    const bars = PictureContentBox(left: 0, top: .4, width: 1, height: .2);
+    final harness = await _harness(tester)
+      ..sourceWidth = 720
+      ..sourceHeight = 1600
+      ..pictureContent = bars;
+    await harness.seed(
+        platforms: {'YOUTUBE_SHORTS'}, fit: PublishPictureFit.fill);
+    await harness.mount(tester);
+    await goToUploaderStep(tester, 1);
+    await tester.pumpAndSettle();
+
+    expect(harness.renders, hasLength(1));
+    final spec = harness.requests.last.spec!;
+    expect(spec.cropToFill, isTrue);
+    expect(spec.fillContent, bars);
+    expect((spec.outputWidth, spec.outputHeight), (1080, 1920));
+
+    await _post(tester, harness);
+
+    expect(harness.renders, hasLength(1));
+    expect(harness.sent, hasLength(1));
+    expect(harness.posts.single.platforms, ['YOUTUBE_SHORTS']);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'a portrait clip without bars saved to fill is sent as it is, '
+      'its frame never cut', (tester) async {
+    final harness = await _harness(tester)
+      ..sourceWidth = 720
+      ..sourceHeight = 1600
+      ..pictureContent =
+          const PictureContentBox(left: 0, top: 0, width: 1, height: 1);
+    await harness.seed(
+        platforms: {'YOUTUBE_SHORTS'}, fit: PublishPictureFit.fill);
+    await harness.mount(tester);
+    await goToUploaderStep(tester, 1);
+    await tester.pumpAndSettle();
+
+    expect(harness.renders, isEmpty);
+    expect(harness.pictureContentReads, isNotEmpty);
     expect(tester.takeException(), isNull);
   });
 

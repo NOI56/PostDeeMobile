@@ -7,6 +7,8 @@ import 'package:video_player/video_player.dart';
 
 import '../../core/auth/auth_session.dart';
 import '../shared/postdee_press_feedback.dart';
+import 'picture_content_box.dart';
+import 'picture_content_cover.dart';
 import 'post_video_immersive_frame.dart';
 import 'publish_post_preview.dart';
 import 'video_hdr_probe.dart';
@@ -36,6 +38,7 @@ class PostVideoPreviewScreen extends StatefulWidget {
     this.offerClipEdit = false,
     this.fillsScreen = false,
     this.pictureAspectRatio,
+    this.fillContent,
   })  : assert(videoFile != null),
         videoUrl = null,
         networkControllerFactory = null;
@@ -55,7 +58,8 @@ class PostVideoPreviewScreen extends StatefulWidget {
         probeHdr = null,
         offerClipEdit = false,
         fillsScreen = false,
-        pictureAspectRatio = null;
+        pictureAspectRatio = null,
+        fillContent = null;
 
   final File? videoFile;
   final Uri? videoUrl;
@@ -78,6 +82,11 @@ class PostVideoPreviewScreen extends StatefulWidget {
   /// The seller chose to fill the screen with this landscape clip: it plays
   /// in a 9:16 frame filled by its middle, as it will be posted.
   final bool fillsScreen;
+
+  /// With [fillsScreen], the picture between black bars baked into the
+  /// clip's frame ([widePictureInBars]): the middle of that picture fills
+  /// the frame instead of the whole frame's.
+  final PictureContentBox? fillContent;
 
   /// The clip's upright width / height in square pixels, when the caller
   /// already knows it. The player reports a clip with non-square pixels in
@@ -582,16 +591,21 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
           child: AspectRatio(
             key: const ValueKey('post-video-preview-filled'),
             aspectRatio: 9 / 16,
-            child: ClipRect(
-              child: FittedBox(
-                fit: BoxFit.cover,
-                child: SizedBox(
-                  width: 1000 * aspectRatio,
-                  height: 1000,
-                  child: player,
-                ),
-              ),
-            ),
+            child: widget.fillContent != null
+                ? PictureContentCover(
+                    content: widget.fillContent!,
+                    frameAspectRatio: aspectRatio,
+                    child: player)
+                : ClipRect(
+                    child: FittedBox(
+                      fit: BoxFit.cover,
+                      child: SizedBox(
+                        width: 1000 * aspectRatio,
+                        height: 1000,
+                        child: player,
+                      ),
+                    ),
+                  ),
           ),
         ),
       );

@@ -596,13 +596,20 @@ extension _UploaderPublishFiles on _UploaderScreenState {
       throw const ApiException(_publishMediaUnverifiedMessage,
           statusCode: 400, code: 'PUBLISH_MEDIA_UNVERIFIED');
     }
+    // A portrait frame with a wide picture between black bars fills the
+    // screen from that picture ([readPictureContent]).
+    final fillContent = videoSource == null
+        ? null
+        : await _pictureContentToFill(source, videoSource, fit);
+    ensureOwned();
     final plan = videoSource == null
         ? null
         : planPublishVideos(
             source: videoSource,
             platforms: planned,
             mainMustBePrepared: prepareTikTok,
-            fit: fit);
+            fit: fit,
+            fillContent: fillContent);
     final files = _PublishFiles(
       mainFile: source,
       mainFileName: sourceName,

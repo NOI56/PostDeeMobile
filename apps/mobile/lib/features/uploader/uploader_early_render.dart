@@ -525,13 +525,15 @@ extension _UploaderEarlyRender on _UploaderScreenState {
     }
     final video = PublishVideoSource.fromMediaMetadata(media);
     if (video == null) return false;
+    final fillContent = await _pictureContentToFill(source, video, plan.fit);
     bool renders(Set<SocialPlatform> planned, Set<SocialPlatform> sent,
         bool prepareTikTok) {
       final files = planPublishVideos(
           source: video,
           platforms: planned,
           mainMustBePrepared: prepareTikTok,
-          fit: plan.fit);
+          fit: plan.fit,
+          fillContent: fillContent);
       if (files.mainUnsupported) return false;
       return (files.main != null && !files.mainMayPassThrough) ||
           sent.any((platform) =>

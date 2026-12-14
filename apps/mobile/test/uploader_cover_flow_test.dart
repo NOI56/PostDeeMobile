@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/features/uploader/cover_editor_screen.dart';
 import 'package:postdee_mobile/features/uploader/cover_image_processor.dart';
+import 'package:postdee_mobile/features/uploader/picture_content_box.dart';
+import 'package:postdee_mobile/features/uploader/picture_content_cover.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -203,6 +205,84 @@ void main() {
     expect(find.textContaining('720 × 1600 px'), findsOneWidget);
     expect(find.byKey(const ValueKey('uploader-picture-fit-choice')),
         findsNothing);
+  });
+
+  group('a portrait clip with a landscape picture between black bars', () {
+    // Owner request 2026-12-15: such a clip gets the same switch, and fill
+    // shows the middle of the picture, not of the frame.
+    const bars = PictureContentBox(left: 0, top: .4, width: 1, height: .2);
+
+    Future<List<String>> mountWith(
+        WidgetTester tester, PictureContentBox? content) async {
+      final pickedVideo = _pickedVideo(width: 720, height: 1600);
+      final still = File('assets/images/brand/postdee_mark.png').absolute;
+      final reads = <String>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: UploaderScreen(
+              probePublishMedia: probeValidPublishMedia,
+              loadSocialPublishingReadiness:
+                  connectedPublishingReadinessForTests,
+              loadSocialConnections: () => SynchronousFuture(const []),
+              pickVideo: () async => pickedVideo,
+              readPictureContent: (path, {durationSeconds}) async {
+                reads.add(path);
+                return content;
+              },
+              coverImageProcessor: (request) async => CoverEditorResult(
+                localImagePath: still.path,
+                sizeBytes: still.lengthSync(),
+                design: request.design,
+                pictureWidth: 864,
+                pictureHeight: 1920,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _pickVideo(tester);
+      return reads;
+    }
+
+    testWidgets('gets the switch, and fill shows the picture\'s middle',
+        (tester) async {
+      final reads = await mountWith(tester, bars);
+
+      expect(reads, isNotEmpty);
+      expect(find.textContaining('720 × 1600 px'), findsOneWidget);
+      final fitChoice =
+          find.byKey(const ValueKey('uploader-picture-fit-choice'));
+      expect(fitChoice, findsOneWidget);
+      // Only the switch's small "fill" screen draws the picture's middle;
+      // the card still shows the whole frame.
+      expect(find.byType(PictureContentCover), findsOneWidget);
+
+      final fill = find.byKey(const ValueKey('uploader-picture-fit-fill'));
+      await tester.ensureVisible(fill);
+      await tester.pumpAndSettle();
+      await tester.tap(fill);
+      await tester.pumpAndSettle();
+
+      // Now the card too.
+      final covers = tester
+          .widgetList<PictureContentCover>(find.byType(PictureContentCover))
+          .toList();
+      expect(covers, hasLength(2));
+      for (final cover in covers) {
+        expect(cover.content, bars);
+        expect(cover.frameAspectRatio, closeTo(720 / 1600, 1e-9));
+      }
+    });
+
+    testWidgets('a portrait clip without bars still has no switch',
+        (tester) async {
+      await mountWith(
+          tester, const PictureContentBox(left: 0, top: 0, width: 1, height: 1));
+      expect(find.byKey(const ValueKey('uploader-picture-fit-choice')),
+          findsNothing);
+    });
   });
 
   testWidgets('opens the cover editor and previews the saved cover',

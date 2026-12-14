@@ -1,5 +1,49 @@
 # PostDee Mobile
 
+## Fill the screen from a picture between black bars (2026-12-15)
+
+- Owner request 2026-12-15 ("ทำเลย"), item 3 of the 2026-12-14 clip-shape
+  check: a portrait clip whose frame holds a landscape picture with black
+  bars baked in above and below (a landscape clip saved from another app as
+  a portrait video) had no "เห็นภาพครบ / เต็มจอ" switch, and its posts kept
+  the bars.
+- When such a clip is picked or opened, FFmpeg's `cropdetect` checks two
+  frames at five times spread over the clip (each scaled to 400 x 400, the
+  result written to a file with `metadata=mode=print`, so no log level can
+  hide it) and keeps the smallest box holding every picture it saw
+  (`picture_content_box.dart`: `readPictureContent`, kept per file for the
+  app run). A box at least 1.1 times wider than tall that leaves at least
+  15% of the frame's height to the bars (`widePictureInBars`) gives the clip
+  the switch. A bright scene reaching the edges at any of the five times
+  means there are no bars.
+- "เต็มจอ" then cuts the middle of that picture to 9:16: FFmpeg crops the
+  box first (`pictureContentCropFilter`), and Media3 is asked for the same
+  cut (`contentFillCrop`). The send reads the picture again for the file it
+  sends (a cut part is a new file), so a draft keeps only `pictureFit:
+  fill`, as before. The clip card, the switch's small screen and the
+  full-screen preview draw the picture's middle (`PictureContentCover`).
+  "เห็นภาพครบ" sends the clip as it is. A landscape frame keeps the choice
+  it always had.
+- The clip card moved out of `uploader_screen.dart` into the part file
+  `uploader_video_preview_card.dart`; the file's size ceiling went from
+  12000 to 11800 lines.
+- Also: when copying a clip down to the video it plays (2026-12-15 entry
+  below) fails because an MP4 cannot hold its sound (WMA or A-law in a
+  Matroska file, checked on desktop FFmpeg 8), the copy is tried once more
+  with the sound made AAC.
+- Checked on desktop FFmpeg 8 with the 25-clip set: only the clip with baked
+  bars reads as having them (every other clip reads its full frame, the clip
+  that turns part way included); the app's filter made that clip 1080 x 1920
+  with the picture's middle and no bars.
+- Tests: `test/picture_content_box_test.dart`, two composer tests in
+  `test/uploader_cover_flow_test.dart`, two send tests in
+  `test/uploader_early_render_test.dart`, one in
+  `test/played_video_stream_test.dart`.
+- Not done: the cover image sent to Instagram (and Facebook, best effort)
+  is still cut from the whole frame, so it keeps the bars while the video
+  does not (TikTok takes a frame time, so it matches). Not checked on a
+  device.
+
 ## A clip with another video stored before it is copied down to the clip (2026-12-15)
 
 - Owner request 2026-12-15 ("แก้ข้อ 1 เลย"), from the clip-shape check of

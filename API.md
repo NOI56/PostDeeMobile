@@ -5068,7 +5068,7 @@ charges nothing otherwise or when the grant cannot be read.
 | --- | --- |
 | `videoS3Key` or `audioS3Key` | Exactly one, owned by the caller; `audioS3Key` must end in `.m4a` |
 | `selectedFrameKeys` | Optional, up to 10 owned JPEG, PNG or WebP keys |
-| `platforms` | Optional 1-5 unique platform values (`THREADS` since 2026-12-01; 1-4 before); the response then adds `platformCaptions` for each. A `THREADS` caption keeps at most one hashtag (the app offers it as the topic) and, with that hashtag, must fit 500 characters |
+| `platforms` | Optional 1-5 unique platform values (`THREADS` since 2026-12-01; 1-4 before); the response then adds `platformCaptions` for each. A `THREADS` caption keeps at most one hashtag (the app offers it as the topic) and, with that hashtag, must fit 500 characters. The rules for each channel's caption and hashtags are in "Channel caption guards" below |
 | `captionTier` | Optional `standard` (default) or `smart` |
 | `pricingModel` | Optional; the only accepted value is `"per_generation"` |
 | `expectedCredits` | The price the app showed (rules below) |
@@ -5442,8 +5442,10 @@ response field and no price changes.
   text. `captionOptions` entries past the guard are dropped; if none remain,
   the option list is the main caption. Since 2026-12-04 a main `caption` past
   the guard is replaced by the longest option that fits (see "Caption quality
-  guards"). The main caption never fails for length alone, and the language
-  checks still run afterwards.
+  guards"). Since 2026-12-15 a channel `caption` still past the guard is
+  replaced by a shared text that fits (see "Channel caption guards"). No
+  caption fails for length alone, and the language checks still run
+  afterwards.
 
 #### Caption quality guards (2026-12-04)
 
@@ -5554,6 +5556,45 @@ with `isFallback: true`.
   screen three times out of three ("เดรสลินิน" came back as "เดรสสลิม") while
   Smart read it correctly, so the letter-by-letter instruction alone does not
   fix it.
+
+#### Channel caption guards (2026-12-15)
+
+An audit found four rules for `platformCaptions` that only the prompt asked
+for. Code now enforces them. No request or response field, no price and no
+number of AI calls changes; an installed app needs no update.
+
+- **Hashtag lists:** each channel's `hashtags` are read like the shared list:
+  `#` and one word of letters, marks, digits or `_`, without repeats, at most
+  five. An entry that cannot be used (empty, not text, several words,
+  punctuation) is dropped; one such entry used to fail the whole set. A
+  channel still fails, and with it the set, when its `caption` is missing or
+  blank, its `hashtags` is not a list, or its delivered text breaks a limit
+  of that channel (for example 500 characters on Threads).
+- **Hashtags typed in a caption:** the app posts a channel's `caption` with
+  its `hashtags` after it, so both count towards the five a channel may hold
+  (Threads: one). Hashtags typed in the caption count first, and the list
+  fills what is left without repeating one the caption already has. Past the
+  limit, a hashtag at the end of the caption is removed and one inside a
+  sentence keeps its word without the `#`. The fill-up to three hashtags (see
+  "Caption quality guards") counts the typed ones as well. A `#` inside a
+  link or an entity (`/p#reviews`, `&#39;`) is not a hashtag and is left
+  alone.
+- **Threads topic:** the list is filtered before it is cut to one, so an
+  unusable first entry no longer costs a usable second one. An entry longer
+  than 50 characters, which Threads refuses as a topic, is dropped; typed in
+  the caption, it keeps its word without the `#`.
+- **Length:** a channel `caption` still past the length guard after the audit
+  (180 visible characters, 360 for `medium`, not counting hashtags typed in
+  it; see "Caption length limit") is
+  replaced by a `captionOptions` entry or the main `caption` that fits and
+  that the channel can take (no `<` or `>` on YouTube, 500 characters with
+  its hashtag on Threads), preferring one no other channel of the set uses.
+  The channel keeps its own hashtags, refitted to the new text. With no such
+  text the caption stays as written; a set never fails for length alone.
+- **Not covered:** hashtags typed in the main `caption` or a `captionOptions`
+  entry are not counted or removed, so a shared caption posted with the
+  shared `hashtags` can still hold more than five. Whether a channel caption
+  suits its channel's tone is not checked in code.
 
 #### Seller cancel keeps the charge (2026-11-16)
 
@@ -5671,8 +5712,9 @@ audio-only mode.
   an isolated audio transport. Only a clip too large to send whole is sent as
   extracted audio. Pro
   additionally supplies up to three selected frames under the existing rules.
-- Shared-caption generate/change requests cost one credit. Requests with
-  `platforms` cost one credit for each of their 1–4 selected channels.
+- A generation costs one credit for Standard and two for Smart, with or
+  without `platforms` and however many of the 1–5 channels it covers (since
+  2026-11-11; before that, one credit per selected channel).
 - Local development can keep quota usage in memory with
   `CAPTION_USAGE_STORE=memory`. Production should use
   `CAPTION_USAGE_STORE=prisma` so monthly usage survives API restarts.
@@ -5798,28 +5840,32 @@ audio-only mode.
   remains the simple override path when a seller wants a specific language,
   market, or style.
 
-Optional platform-caption generation (2026-10-23; accounting revised 2026-10-25):
+Optional platform-caption generation (2026-10-23; one price per generation
+since 2026-11-11; Threads since 2026-12-01):
 
 - Omit `platforms` to retain the existing request/result behavior. When supplied,
-  it must contain 1–4 unique values from `TIKTOK`, `YOUTUBE_SHORTS`,
-  `INSTAGRAM_REELS`, `FACEBOOK_REELS`; invalid/empty/duplicate values return
-  `400` before media download or quota reservation.
+  it must contain 1–5 unique values from `TIKTOK`, `YOUTUBE_SHORTS`,
+  `INSTAGRAM_REELS`, `FACEBOOK_REELS`, `THREADS`; invalid/empty/duplicate
+  values return `400` before media download or quota reservation.
 - The response adds `platformCaptions`, a map containing every requested key,
   with `{ "caption": string, "hashtags": string[] }` for each. Existing shared
   `caption`, `hashtags`, context and quota fields remain present. Unrequested
   channels are not returned as generated variants.
 - One requested set invokes the provider's generation operation once and
-  atomically reserves one credit per channel: 1/2/3/4 channels cost 1/2/3/4.
-  Mobile's selection starts empty and the user chooses channels independently
-  of publish destinations. It sends matching `expectedCredits` with the
-  displayed cost. Missing/mismatched confirmation for multiple channels returns
-  `409 AI_CAPTION_COST_CONFIRMATION_REQUIRED` before reservation/provider work.
+  atomically reserves one charge for the whole set, however many channels it
+  covers: 1 credit for Standard, 2 for Smart. Mobile's selection starts empty
+  and the user chooses channels independently of publish destinations. It
+  sends `pricingModel: "per_generation"` and the matching `expectedCredits`.
+  A confirmation that breaks the rules in "Request fields and credit price"
+  returns `409 AI_CAPTION_COST_CONFIRMATION_REQUIRED` before
+  reservation/provider work.
   Existing transient HTTP retries remain possible inside the single operation.
 - Gemini is instructed to adapt wording for each platform from the same clip
   evidence and writing style, without inventing prices, products, claims or
   promotions. YouTube's variant is its description, not its separate title.
 - Missing/malformed variants fail the whole generated set into the transparent
-  local fallback. It returns editable placeholders for every requested channel,
+  local fallback (one unusable hashtag inside a list is dropped instead; see
+  "Channel caption guards"). It returns editable placeholders for every requested channel,
   `isFallback: true`, `quota.charged: false` and `quota.chargedCredits: 0` when
   the complete reservation is released. Failed refunds retain `charged: true`
   and the full `chargedCredits`; no-provider/legacy-template selected sets are
@@ -5833,7 +5879,8 @@ Example additional request fields (alongside the existing clip fields):
 ```json
 {
   "platforms": ["TIKTOK", "YOUTUBE_SHORTS", "INSTAGRAM_REELS", "FACEBOOK_REELS"],
-  "expectedCredits": 4
+  "pricingModel": "per_generation",
+  "expectedCredits": 1
 }
 ```
 

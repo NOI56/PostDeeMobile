@@ -1,11 +1,12 @@
 import { Buffer } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
 
+import type { Platform } from '../posts/postStore.js';
 import { CaptionProviderError } from './captionGeneratorFactory.js';
 import { captionLanguageAliases, captionLanguageCatalog, type CaptionLanguageCode } from './captionLanguages.generated.js';
-import { maxRealClipPartOpeningCharacters, readRealClipPlatformCaptions } from './captionService.js';
+import { maxRealClipPartOpeningCharacters, readRealClipPlatformCaption, readRealClipPlatformCaptions } from './captionService.js';
 import { readGeminiTokenUsage, type CaptionRequestTokens } from './captionTokenUsage.js';
-import { topUpChannelHashtags } from './realClipCaptionHashtags.js';
+import { normalizeCaptionHashtag, topUpChannelHashtags, withoutTypedHashtags } from './realClipCaptionHashtags.js';
 import {
   captionLanguageScripts, countCaptionLetters, findJoinedSourceSpelling, onScreenTextCarriesLanguage
 } from './realClipCaptionScripts.js';
@@ -418,15 +419,8 @@ const readMetadataList = (value: unknown, hashtags = false) => {
       continue;
     }
 
-    let normalized = item.normalize('NFC').trim().replace(/\s+/gu, ' ');
-
-    if (hashtags) {
-      normalized = normalized.replace(/^#+/u, '');
-      if (!/^[\p{L}\p{M}\p{N}_]+$/u.test(normalized)) {
-        continue;
-      }
-      normalized = `#${normalized}`;
-    }
+    // Channel hashtag lists use the same form (fitChannelHashtags).
+    const normalized = (hashtags ? normalizeCaptionHashtag(item) : item.normalize('NFC').trim().replace(/\s+/gu, ' ')) ?? '';
 
     const key = normalized.toLowerCase();
     if (!normalized || seen.has(key)) {
@@ -718,9 +712,6 @@ const mapResult = (
     : undefined;
   if (input.request.platforms && !platformCaptions) {
     throw new CaptionProviderError('Gemini real-clip caption returned incomplete or invalid platform captions');
-  }
-  for (const entry of Object.values(platformCaptions ?? {})) {
-    entry.hashtags = readMetadataList(entry.hashtags, true);
   }
   const youtubeTitle = readYoutubeTitle(parsed.youtubeTitle);
   const partOpenings = input.request.parts ? readPartOpeningDraft(parsed.partOpenings, input.request.parts) : undefined;
@@ -1187,6 +1178,11 @@ const readAuditedCaption = (
 // The app shows the main caption as the first choice, so one past the guard
 // gives way to the longest option that fits (live check 2026-12-04: Standard
 // wrote 226-character main captions beside options that fit).
+// A channel caption still past the guard (a first draft the audit did not
+// shorten, audit 2026-12-15) gives way the same way: to a shared option or the
+// main caption that fits and that channel can take, one no other channel uses
+// while such a text remains. Those went through the same writing rules and
+// audit. With no such text it stays as written; a set never fails for length.
 const guardCaptionLength = (
   audited: GeneratedRealClipCaption,
   draft: GeneratedRealClipCaption,
@@ -1197,8 +1193,17 @@ const guardCaptionLength = (
   const notLengthened = (text: string, before: string | undefined) =>
     !fits(text) && before !== undefined && visibleLength(before) < visibleLength(text) ? before : text;
   audited.caption = notLengthened(audited.caption, draft.caption);
-  for (const [platform, entry] of Object.entries(audited.platformCaptions ?? {})) {
-    entry.caption = notLengthened(entry.caption, draft.platformCaptions?.[platform as keyof typeof draft.platformCaptions]?.caption);
+  const channels = Object.entries(audited.platformCaptions ?? {}) as [Platform, { caption: string; hashtags: string[] }][];
+  // A channel keeps its own hashtags, fitted again to a text that replaces
+  // the audited one; the channel's own limits apply to the new text too.
+  const replaceChannelText = (platform: Platform, entry: { caption: string; hashtags: string[] }, text: string) => {
+    const replaced = readRealClipPlatformCaption(platform, { caption: text, hashtags: entry.hashtags });
+    if (replaced) Object.assign(entry, replaced);
+    return replaced !== undefined;
+  };
+  for (const [platform, entry] of channels) {
+    const kept = notLengthened(entry.caption, draft.platformCaptions?.[platform]?.caption);
+    if (kept !== entry.caption) replaceChannelText(platform, entry, kept);
   }
   const options = audited.captionOptions.filter(fits);
   if (!fits(audited.caption) && options.length > 0) {
@@ -1206,6 +1211,14 @@ const guardCaptionLength = (
   }
   audited.searchTitle = audited.caption;
   audited.captionOptions = options.length > 0 ? options : [audited.caption];
+  const sharedTexts = [...new Set([...options, audited.caption])].filter(fits);
+  for (const [platform, entry] of channels) {
+    // The limit is for the caption's own text, not hashtags typed in it.
+    if (fits(withoutTypedHashtags(entry.caption))) continue;
+    const inUse = new Set(channels.map(([, other]) => other.caption));
+    [...sharedTexts.filter((shared) => !inUse.has(shared)), ...sharedTexts]
+      .some((text) => replaceChannelText(platform, entry, text));
+  }
   return audited;
 };
 

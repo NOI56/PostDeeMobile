@@ -739,10 +739,31 @@ export const createPostProxyConnectionFlow = ({
     return completed;
   };
 
+  // Keeps a row's provider-side disconnect in step with the profile the
+  // group lists, without a push (postProxyProfileWebhooks.ts sends that): an
+  // active profile clears it, one that is not active sets it, so a missed
+  // webhook still shows "reconnect needed". Best effort: the refresh answer
+  // never depends on it.
+  const syncProviderDisconnected = async (userId: string, existing: SocialConnection, profile: PostProxyProfile) => {
+    const flagged = Boolean(existing.providerDisconnectedAt);
+    if (!existing.id || !store.setProviderDisconnected || flagged === (profile.status !== 'active')) return;
+    try {
+      await store.setProviderDisconnected({
+        userId,
+        connectionId: existing.id,
+        postPeerAccountId: existing.postPeerAccountId,
+        disconnectedAt: flagged ? null : now().toISOString()
+      });
+    } catch (error) {
+      reportMonitoringError(error, { operation: 'postproxy.refresh.providerDisconnected' });
+    }
+  };
+
   // Ordinary refresh upkeep: a PostProxy row whose profile left its group is
-  // removed; a renamed account updates its display name. PostPeer rows stay
-  // untouched (they read as "reconnect needed"). `skip` holds the slots this
-  // refresh just completed.
+  // removed; a renamed account updates its display name; a profile that is
+  // not active marks the row disconnected (and an active one clears that).
+  // PostPeer rows stay untouched (they read as "reconnect needed"). `skip`
+  // holds the slots this refresh just completed.
   const reconcile = async (
     userId: string,
     connections: SocialConnection[],
@@ -771,6 +792,7 @@ export const createPostProxyConnectionFlow = ({
         await notifyAccountLeft(existing);
         continue;
       }
+      await syncProviderDisconnected(userId, existing, profile);
       // Facebook keeps the Page name; profiles carry the account name.
       const displayName = existing.platform === 'FACEBOOK_REELS'
         ? existing.displayName

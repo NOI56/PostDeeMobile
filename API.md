@@ -1183,7 +1183,10 @@ Caller is RevenueCat (`POST /billing/revenuecat/webhooks`), Google Pub/Sub
 Caller is PostProxy (`POST /webhooks/postproxy`). Any non-2xx answer makes
 PostProxy retry the delivery (up to 5 attempts over about 2.6 hours). With
 `SOCIAL_PUBLISHER=postproxy` the `platform_post.*` and `media.failed` handlers
-record publishing results (see "PostProxy publishing"); other event types are
+record publishing results (see "PostProxy publishing"). Whenever a PostProxy
+key is configured, `profile.disconnected` and `profile.connected` keep a
+connected account's "disconnected at the platform" state and push the member
+(see "`POST /webhooks/postproxy`", since 2026-12-15). Other event types are
 recorded and acknowledged only.
 
 | Code | HTTP | When it is returned |
@@ -2803,13 +2806,15 @@ Not Disturb settings still decide whether it is heard. `data` always carries
 | `support_new_message` | Each configured owner and viewer administrator with a registered device; no member identity or text |
 | `social_connection_moved` | The previous holder after `POST /social-connections/transfer`; adds `platform`, never names the new owner |
 | `social_account_set_cleanup` | The member, from automatic PostProxy group cleanup (2026-11-23); adds `setNumber` (a string), `stage` (`warning` or `removed`) and `reason` (`set_locked`, `inactive` or `connections_unhealthy`) |
+| `social_connection_disconnected` | The member, once per disconnect, when PostProxy reports that a platform rejected a connected account's sign-in (`profile.disconnected` with `origin: automated`, 2026-12-15); adds `platform` and `setNumber` (a string). The text names the platform, the account name and, for a set other than 1 or a named set, the set; never a publishing service |
 | `team_capacity_alert` | Each configured owner and viewer administrator, from the capacity alert monitor (2026-12-04; see `docs/ADMIN_CONSOLE.md`, "Capacity and sales page"); adds `checkId` (for example `posts:YOUTUBE_SHORTS:PAID`, `credits:FREE`, `failures:THREADS`, `planCap:PRO`) and `level` (`WATCH` or `PROBLEM`). Follows the owner's push mode (`POST /admin/api/capacity/alert-push`): `ALL` sends both levels, `PROBLEM_ONLY` only `PROBLEM`, `OFF` none. Names a channel or plan and a number, never a member, post or publishing service |
 
 When the member taps a push, or its row in the in-app notification list,
 Mobile opens the post for a `postId`, the support chat for
 `support_reply` (since 2026-11-22; a chat already on screen is not opened
 twice) and Connect channels for `social_account_set_cleanup` (since
-2026-11-23). Other types are only listed.
+2026-11-23) and `social_connection_disconnected` (since 2026-12-15; earlier
+builds only list it). Other types are only listed.
 
 ### `GET /social-connections`
 
@@ -2888,6 +2893,20 @@ Page choice, transfer, account-set choice and rename):
   of a member still in the PostProxy grace). With the switch off,
   `reconnectRequired` keeps today's meaning and `reconnectReason` is never
   sent. Clients that do not read it still show the existing reconnect action.
+
+Since 2026-12-15 (local candidate), with `SOCIAL_PUBLISHER=postproxy`, a
+connected PostProxy account that PostProxy reported disconnected because the
+platform rejected its sign-in reads `reconnectRequired: true` with
+`reconnectReason: "disconnected"`, in the legacy list and in every account set,
+until the member connects that slot again (any completed connect into the slot
+clears it). The state is stored as `SocialConnection.providerDisconnectedAt`
+(never sent) and is set by the `profile.disconnected` webhook or by
+`POST /social-connections/refresh` when the group lists the profile as not
+`active`; a refresh that lists it `active`, or a `profile.connected` delivery
+confirmed active, clears it. A reason above wins over `disconnected`. A member
+who posts through PostPeer never gets it. Older builds show their usual
+reconnect action, because they act on `reconnectRequired` and accept any short
+lower-case reason.
 
 With the switch on, a member who posts through PostPeer gets PostPeer's shape:
 their `TIKTOK` entries carry no `directPostPublicOnly` or
@@ -8351,11 +8370,33 @@ Current notification mapping highlights:
 
 ### `POST /webhooks/postproxy`
 
-Receives PostProxy webhook deliveries for the planned switch from PostPeer to
-PostProxy (2026-11-22, local candidate). It is inactive in this release: no
-event handlers are registered, so every valid delivery is only recorded and
-acknowledged. Connecting and publishing still use `SOCIAL_PUBLISHER`; Mobile
-does not call this route.
+Receives PostProxy webhook deliveries (since 2026-11-22). Mobile does not call
+this route. Handled event types:
+
+- `platform_post.published`, `platform_post.failed`,
+  `platform_post.failed_waiting_for_retry` and `media.failed`: publishing
+  results, while the PostProxy publishing service runs (see "PostProxy
+  publishing").
+- `profile.disconnected` (since 2026-12-15): only with `origin: "automated"`
+  (PostProxy deactivated the profile after the platform rejected its sign-in).
+  `origin: "user"` covers every removal made from PostProxy's dashboard or API,
+  including PostDee's own disconnects, transfers, group cleanup and account
+  deletion, and changes nothing; so does a missing origin. The API finds this
+  environment's PostProxy connection by `data.object.id` (the profile id);
+  Staging and Production share one PostProxy account, so a profile this
+  database does not hold, or whose `platform` disagrees, is acknowledged
+  unchanged. It then reads the profile back (`GET /api/profiles/:id`): gone, it
+  changes nothing; `active`, it clears the state; otherwise it stores
+  `providerDisconnectedAt` with a compare-and-set and only the delivery that
+  set it pushes the member (`social_connection_disconnected`), so a repeated
+  delivery or a second API instance sends nothing. A read or write failure
+  answers `500`, so PostProxy retries; an owner being deleted is acknowledged.
+- `profile.connected` (since 2026-12-15): clears the stored state when the
+  profile reads back `active`; no push.
+
+Both PostProxy webhooks must be subscribed to `profile.disconnected` and
+`profile.connected` for this to run; the subscription is the switch (no
+environment variable). Subscribe only after both environments run this code.
 
 - Auth: no user token. The route is public like the RevenueCat webhook and is
   covered by the global per-address rate limit. It verifies PostProxy's

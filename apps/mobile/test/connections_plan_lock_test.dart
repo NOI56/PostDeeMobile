@@ -262,6 +262,28 @@ void main() {
     expect(api.connects, ['TIKTOK']);
   });
 
+  testWidgets(
+      'a channel that lost its connection reads as reconnect, not a plan '
+      'change (2026-12-15)', (tester) async {
+    _tallView(tester);
+    final api = _Api(_afterUpgrade(reason: 'disconnected'));
+    await tester.pumpWidget(_app(ConnectionsScreen(
+        apiClient: api, launchConnectUrl: (_) async => true)));
+    await tester.pumpAndSettle();
+
+    expect(_text('ต้องเชื่อมต่อใหม่ก่อนโพสต์'), findsOneWidget);
+    expect(_text('แพ็กเกจของคุณเปลี่ยนแล้ว เชื่อมต่ออีกครั้งเพื่อโพสต์ต่อ'),
+        findsNothing);
+    expect(_key('profile-platform-reconnect-required-TIKTOK'), findsOneWidget);
+    final reconnect = _key('profile-platform-reconnect-TIKTOK');
+    await tester.ensureVisible(reconnect);
+    await tester.pumpAndSettle();
+    await tester.tap(reconnect);
+    await continueConnectGuide(tester);
+    await tester.pumpAndSettle();
+    expect(api.connects, ['TIKTOK']);
+  });
+
   testWidgets('opened after a purchase it explains at the top, in English too',
       (tester) async {
     _tallView(tester);

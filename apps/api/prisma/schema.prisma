@@ -825,6 +825,11 @@ model SocialConnection {
   provider          String   @default("POSTPEER")
   // PostProxy Facebook: the chosen Page (placement) id used as page_id.
   providerPlacementId String?
+  // Set when PostProxy reported the profile disconnected after the platform
+  // rejected its credentials (the account reads "reconnect needed"); cleared
+  // by any reconnect or replacement of the slot and by profile.connected. A
+  // refresh sets or clears it from the profile's status in its group.
+  providerDisconnectedAt DateTime?
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
   user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)

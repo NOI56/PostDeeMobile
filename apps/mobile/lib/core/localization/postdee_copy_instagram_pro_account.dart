@@ -86,17 +86,17 @@ const instagramProAccountUiTranslations = <String, (String, String)>{
     'Đăng nhập bằng tên người dùng và mật khẩu Instagram',
     'Mag-sign in gamit ang username at password mo sa Instagram'
   ),
-  "Don't use the Facebook button. The page can get stuck there.": (
-    'Đừng dùng nút Facebook vì trang có thể bị treo.',
-    'Huwag gamitin ang button ng Facebook dahil puwedeng ma-stuck ang page.'
+  "It is not your Facebook password. Don't use the Facebook button: the page can get stuck there.": (
+    'Mật khẩu này khác với mật khẩu Facebook. Đừng dùng nút Facebook vì trang có thể bị treo.',
+    'Iba ito sa password mo sa Facebook. Huwag gamitin ang button ng Facebook dahil puwedeng ma-stuck ang page.'
   ),
-  'Forgot your password?': (
-    'Quên mật khẩu?',
-    'Nakalimutan ang password?'
+  'No Instagram password, or forgot it?': (
+    'Chưa có mật khẩu Instagram hoặc quên mật khẩu?',
+    'Walang password sa Instagram o nakalimutan ito?'
   ),
-  'Tap "Forgot password" on that page, set a new one, then connect again.': (
-    'Nhấn "Quên mật khẩu" trên trang đó, đặt mật khẩu mới rồi kết nối lại.',
-    'I-tap ang "Forgot password" sa page na iyon, gumawa ng bago, saka ikonekta ulit.'
+  'If you signed up with Facebook, you may not have one. Tap "Forgot password" on that page, set one, then connect again.': (
+    'Nếu bạn đăng ký bằng Facebook, có thể bạn chưa có mật khẩu. Nhấn "Quên mật khẩu" trên trang đó, đặt mật khẩu rồi kết nối lại.',
+    'Kung nag-sign up ka gamit ang Facebook, baka wala ka pang password. I-tap ang "Forgot password" sa page na iyon, gumawa ng password, saka ikonekta ulit.'
   ),
   'More than one account?': (
     'Có nhiều tài khoản?',
@@ -150,11 +150,11 @@ const instagramProAccountJapaneseUiTranslations = <String, String>{
   'Your account is ready. When you connect:': 'アカウントの準備はできています。連携するときは：',
   'Sign in with your Instagram username and password':
       'Instagramのユーザーネームとパスワードでログイン',
-  "Don't use the Facebook button. The page can get stuck there.":
-      'Facebookのボタンは使わないでください。ページが止まることがあります。',
-  'Forgot your password?': 'パスワードを忘れた場合',
-  'Tap "Forgot password" on that page, set a new one, then connect again.':
-      'そのページで「パスワードを忘れた場合」をタップし、新しいパスワードを設定してから、もう一度連携してください。',
+  "It is not your Facebook password. Don't use the Facebook button: the page can get stuck there.":
+      'Facebookのパスワードとは別です。Facebookのボタンは使わないでください。ページが止まることがあります。',
+  'No Instagram password, or forgot it?': 'Instagramのパスワードがない・忘れた場合',
+  'If you signed up with Facebook, you may not have one. Tap "Forgot password" on that page, set one, then connect again.':
+      'Facebookで登録した場合は、パスワードがないことがあります。そのページで「パスワードを忘れた場合」をタップし、パスワードを設定してから、もう一度連携してください。',
   'More than one account?': '複数のアカウントがある場合',
   'Choose the professional one. If the page shows another account, switch accounts on that page.':
       'プロアカウントを選んでください。別のアカウントが表示されたら、そのページでアカウントを切り替えてください。',
@@ -194,11 +194,11 @@ const instagramProAccountSpanishUiTranslations = <String, String>{
   'Your account is ready. When you connect:': 'Tu cuenta está lista. Al conectarla:',
   'Sign in with your Instagram username and password':
       'Inicia sesión con tu usuario y contraseña de Instagram',
-  "Don't use the Facebook button. The page can get stuck there.":
-      'No uses el botón de Facebook. La página puede quedarse cargando.',
-  'Forgot your password?': '¿Olvidaste tu contraseña?',
-  'Tap "Forgot password" on that page, set a new one, then connect again.':
-      'Toca "¿Olvidaste tu contraseña?" en esa página, crea una nueva y vuelve a conectar.',
+  "It is not your Facebook password. Don't use the Facebook button: the page can get stuck there.":
+      'No es tu contraseña de Facebook. No uses el botón de Facebook, porque la página puede quedarse cargando.',
+  'No Instagram password, or forgot it?': '¿No tienes contraseña de Instagram o la olvidaste?',
+  'If you signed up with Facebook, you may not have one. Tap "Forgot password" on that page, set one, then connect again.':
+      'Si te registraste con Facebook, puede que no tengas una. Toca "¿Olvidaste tu contraseña?" en esa página, crea una y vuelve a conectar.',
   'More than one account?': '¿Tienes más de una cuenta?',
   'Choose the professional one. If the page shows another account, switch accounts on that page.':
       'Elige la profesional. Si la página muestra otra cuenta, cambia de cuenta en esa página.',
@@ -238,11 +238,11 @@ const instagramProAccountPortugueseUiTranslations = <String, String>{
   'Your account is ready. When you connect:': 'Sua conta está pronta. Ao conectar:',
   'Sign in with your Instagram username and password':
       'Entre com seu nome de usuário e senha do Instagram',
-  "Don't use the Facebook button. The page can get stuck there.":
-      'Não use o botão do Facebook. A página pode travar.',
-  'Forgot your password?': 'Esqueceu a senha?',
-  'Tap "Forgot password" on that page, set a new one, then connect again.':
-      'Toque em "Esqueceu a senha?" nessa página, crie uma nova e conecte de novo.',
+  "It is not your Facebook password. Don't use the Facebook button: the page can get stuck there.":
+      'Não é a sua senha do Facebook. Não use o botão do Facebook, porque a página pode travar.',
+  'No Instagram password, or forgot it?': 'Não tem senha do Instagram ou esqueceu?',
+  'If you signed up with Facebook, you may not have one. Tap "Forgot password" on that page, set one, then connect again.':
+      'Se você se cadastrou com o Facebook, talvez não tenha uma. Toque em "Esqueceu a senha?" nessa página, crie uma e conecte de novo.',
   'More than one account?': 'Tem mais de uma conta?',
   'Choose the professional one. If the page shows another account, switch accounts on that page.':
       'Escolha a profissional. Se a página mostrar outra conta, troque de conta nessa página.',

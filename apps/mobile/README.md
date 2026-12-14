@@ -26,6 +26,76 @@
   `test/web_composer_ai_caption_test.dart`.
 - Not on the Production website until the owner approves that upload.
 
+## A tap on a "channel disconnected" push opens Connect channels (2026-12-15)
+
+- Owner request 2026-12-15: when a platform drops a connected channel's
+  sign-in, the API now pushes the member (type
+  `social_connection_disconnected`, for example "Instagram หลุดการเชื่อมต่อ")
+  and lists that channel as `reconnectRequired` with
+  `reconnectReason: disconnected`.
+- The app opens Connect channels when the push, or its row in the
+  notification list, is tapped (`push_notification.dart`,
+  `opensConnectChannels`), and lists it with the attention tone
+  (`notifications_screen.dart`). The channel row already shows "ต้องเชื่อมต่อใหม่
+  ก่อนโพสต์" with Reconnect, and Home's channel warning names it; nothing else
+  changed. The push text comes from the API in the device's language.
+- Tests: `test/push_messaging_test.dart`, `test/notifications_screen_test.dart`
+  and `test/connections_plan_lock_test.dart` (a `disconnected` reason reads as
+  reconnect, not a plan change). Not checked on a device; Staging sends no real
+  pushes (`PUSH_SENDER=mock`).
+
+## Facebook: a Page is needed, with a link to create one (2026-12-15)
+
+- Owner request 2026-12-15: PostDee posts only to a Facebook Page, never to
+  a personal profile, but the Facebook connect guide only said "choose the
+  Page", and a seller with no Page who connected got "No Facebook Page was
+  shared. Connect again and choose a Page" with no way forward.
+- The Facebook connect guide now says a Page that the seller manages is
+  needed and a personal profile cannot post, with "สร้างเพจ Facebook" under
+  it. After an attempt that shares no Page (or a chosen Page that turns out
+  missing), Connect channels keeps the toast and also shows a notice that a
+  Page is needed, with the same link; the next connect or refresh clears it.
+  The link opens `https://www.facebook.com/pages/create` through the system,
+  so the Facebook app takes it when it handles the link (not yet checked on a
+  phone), and a new tab on the website.
+- The YouTube connect guide's channel note now has "สร้างช่อง YouTube" under
+  it too, the same link the no-channel notice already had.
+- Files: `lib/features/platforms/facebook_page_help.dart` (link),
+  `connections_facebook_page_hint.dart` (notice, a part of
+  `connections_screen.dart`), `connect_guide_sheet.dart` (note and links),
+  copy in `lib/core/localization/postdee_copy_facebook_page.dart` (seven
+  languages).
+- Tests: new `test/connections_facebook_page_hint_test.dart` (guide note and
+  links, the notice after no Page and after a chosen Page that is missing,
+  what clears it, links that cannot open, English, Japanese, words staying
+  whole at 393 dp, 360 dp with 1.3x text and 320 dp with 2x text). No API
+  change. Not checked on a device.
+
+## Instagram and Threads: the Instagram password is not the Facebook one (2026-12-15)
+
+- Owner question 2026-12-14: sellers who open Instagram through Facebook
+  think their Instagram password is their Facebook password, and a seller
+  who signed up for Instagram with Facebook may have no Instagram password
+  at all. Instagram and Threads (which signs in with Instagram) have no other
+  way to connect, so the app explains it plainly.
+- The connect guide notes for Instagram and Threads, and the notice after an
+  Instagram or Threads attempt that brought back no account, now say: sign
+  in with the Instagram username and password, which is not the Facebook
+  password (Instagram adds: don't use the Facebook button); and if you
+  signed up for Instagram with Facebook or forgot the password, tap "ลืม
+  รหัสผ่าน" on that page to set one first. The notice repeats the guide
+  note under "ยังเชื่อม … ไม่สำเร็จ". The professional-account check's other
+  causes page says the same ("ไม่มีรหัส Instagram หรือจำไม่ได้").
+- Files: `lib/features/platforms/instagram_sign_in_help.dart`,
+  `instagram_pro_account_guide.dart`, copy in
+  `lib/core/localization/postdee_copy_instagram_sign_in.dart` and
+  `postdee_copy_instagram_pro_account.dart` (seven languages), and
+  "จำ|รหัส" kept on one line in `lib/features/shared/postdee_line_breaks.dart`.
+- Tests: `test/connections_instagram_sign_in_hint_test.dart` and
+  `test/instagram_pro_account_guide_test.dart` (the new lines, English, and
+  the words staying whole). No API change. Not checked on a device;
+  customers get it with the next Play build.
+
 ## Preview plays during a call and gets a seek bar (2026-12-14)
 
 Branch `claude/preview-play-seek`. The owner sent a screenshot of the

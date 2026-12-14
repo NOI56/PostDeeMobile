@@ -40,6 +40,8 @@ const List<List<String>> postDeeThaiCompounds = [
   ['ลืม', 'รหัส', 'ผ่าน'],
   ['รหัส', 'ผ่าน'],
   ['มือ', 'อาชีพ'],
+  // The Instagram password line, 2026-12-15: "จำ|รหัสไม่ได้" at 393 dp.
+  ['จำ', 'รหัส'],
 ];
 
 final RegExp _digitThenSpace = RegExp(r'(\d) (?=\S)');

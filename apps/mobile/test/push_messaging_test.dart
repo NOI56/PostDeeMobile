@@ -753,6 +753,52 @@ void main() {
     await gateway.dispose();
   });
 
+  test('tapping a channel-disconnected push opens Connect channels for its owner',
+      () async {
+    final store = PostDeeAuthSessionStore(initialSession: owner);
+    final center = PostDeeNotificationCenter();
+    final client = FakeFirebaseMessagingClient();
+    final openedPosts = <String>[];
+    var chatOpens = 0;
+    var connectionOpens = 0;
+    final gateway = FirebasePushMessagingGateway(
+      client: client,
+      center: center,
+      sessionStore: store,
+      onOpenPost: openedPosts.add,
+      onOpenSupportChat: () => chatOpens += 1,
+      onOpenConnectChannels: () => connectionOpens += 1,
+    );
+    await gateway.start();
+    expect(socialConnectionDisconnectedPushType, 'social_connection_disconnected');
+    const disconnected = PushNotificationMessage(
+        title: 'Instagram disconnected',
+        body: 'Your Instagram account lost its connection. Tap to reconnect it '
+            'so your scheduled posts go out on time.',
+        userId: 'owner',
+        type: socialConnectionDisconnectedPushType);
+
+    client.opened.add(disconnected);
+    await Future<void>.delayed(Duration.zero);
+    expect(connectionOpens, 1);
+    expect(chatOpens, 0);
+    expect(openedPosts, isEmpty);
+    expect(center.items.single.opensConnectChannels, isTrue);
+    expect(center.items.single.opensSupportChat, isFalse);
+    expect(center.items.single.opensAdminConsole, isFalse);
+
+    // Another account's notice never opens this account's connections.
+    client.opened.add(const PushNotificationMessage(
+        title: 'TikTok disconnected',
+        body: 'Tap to reconnect it.',
+        userId: 'someone-else',
+        type: socialConnectionDisconnectedPushType));
+    await Future<void>.delayed(Duration.zero);
+    expect(connectionOpens, 1);
+    expect(center.items, hasLength(1));
+    await gateway.dispose();
+  });
+
   test('tapping a capacity alert push opens the admin console for its owner',
       () async {
     final store = PostDeeAuthSessionStore(initialSession: owner);
@@ -881,7 +927,8 @@ void main() {
         title: 't', body: 'b', receivedAt: DateTime(2026, 12, 7), type: type);
     expect(teamCapacityAlertPushType, 'team_capacity_alert');
     expect(notice(teamCapacityAlertPushType).opensAdminConsole, isTrue);
-    for (final type in [null, 'publish_result', supportReplyPushType, socialAccountSetCleanupPushType]) {
+    for (final type in [null, 'publish_result', supportReplyPushType, socialAccountSetCleanupPushType,
+        socialConnectionDisconnectedPushType]) {
       expect(notice(type).opensAdminConsole, isFalse, reason: '$type');
     }
   });

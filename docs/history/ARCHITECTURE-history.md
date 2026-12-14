@@ -14,6 +14,16 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## A push when a platform drops a connected channel (2026-12-15, local candidate)
+
+- New `modules/postProxy/postProxyProfileWebhooks.ts` (handlers for
+  `profile.disconnected` and `profile.connected`, merged into the PostProxy
+  webhook map in `app.ts` whenever a PostProxy client exists) and
+  `modules/notifications/socialConnectionDisconnectedNotifier.ts`. The state
+  lives in `SocialConnection.providerDisconnectedAt`; the store gained the
+  optional `findPostProxyConnectionByProfileId` and `setProviderDisconnected`.
+  Mobile routes the new push type to Connect channels.
+
 ## Split sets show the AI the start of every part (2026-12-12, local candidate)
 
 - Owner decision, the same day as the 5-minute look: a split set made from a clip over 5 minutes would otherwise give opening lines only to parts starting in the first 5 minutes, and none at all when one such part is left. The AI now sees the start of every part, joined: the 5 minutes shared evenly, at most 30 s a part (`captionPartWindowSeconds`, `captionPartWindows`), so 10 parts get 30 s and 30 parts 10 s. Overlapping parts (channels split differently) keep their own windows.

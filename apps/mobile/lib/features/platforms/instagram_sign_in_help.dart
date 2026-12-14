@@ -35,44 +35,47 @@ String _accountNeed(BuildContext context, SocialPlatform platform) =>
 // 2026-12-14 a tester did that on Production and the page stayed on
 // Instagram's "redirecting you" spinner, so the attempt never came back.
 // Instagram's lines therefore say to use the Instagram username and
-// password. Threads keeps its own lines: its page was not seen to offer
-// Facebook.
+// password. Threads has its own first line: its page was not seen to offer
+// Facebook. Both say that the Instagram password is not the Facebook one and
+// that a seller who signed up for Instagram with Facebook may have none yet
+// (owner, 2026-12-14).
+
+/// How to sign in on Instagram's page for [platform], one sentence per line:
+/// which username and password, and what to do without a password.
+String _signIn(BuildContext context, SocialPlatform platform) {
+  final credentials = platform == SocialPlatform.threads
+      ? postDeeText(
+          context,
+          'เข้าสู่ระบบด้วยชื่อผู้ใช้และรหัสผ่าน Instagram ซึ่งเป็นคนละรหัสกับ Facebook',
+          'Sign in with your Instagram username and password, which is not your Facebook password.')
+      : postDeeText(
+          context,
+          'เข้าสู่ระบบด้วยชื่อผู้ใช้และรหัสผ่าน Instagram ซึ่งเป็นคนละรหัสกับ Facebook อย่ากดปุ่ม Facebook เพราะหน้าอาจค้าง',
+          "Sign in with your Instagram username and password, which is not your Facebook password. Don't use the Facebook button: the page can get stuck there.");
+  final noPassword = postDeeText(
+      context,
+      'ถ้าเคยสมัคร Instagram ด้วย Facebook หรือจำรหัสไม่ได้ ให้กด "ลืมรหัสผ่าน" ในหน้านั้นเพื่อตั้งรหัสก่อน',
+      'If you signed up for Instagram with Facebook or forgot the password, tap "Forgot password" on that page to set one first.');
+  return '$credentials\n$noPassword';
+}
 
 /// The connect guide's note for [platform]: what the account needs and how
 /// to sign in, one sentence per line. Null for channels that do not sign in
 /// with Instagram.
 String? instagramSignInGuideNote(BuildContext context, SocialPlatform platform) {
   if (!signsInWithInstagram(platform)) return null;
-  final signIn = platform == SocialPlatform.threads
-      ? postDeeText(
-          context,
-          'เตรียมรหัสผ่าน Instagram ไว้ หน้าเชื่อมอาจให้เข้าสู่ระบบอีกครั้ง',
-          'Have your Instagram password ready. The page may ask you to sign in again.')
-      : postDeeText(
-          context,
-          'เข้าสู่ระบบด้วยชื่อผู้ใช้และรหัสผ่าน Instagram อย่าเข้าผ่าน Facebook เพราะหน้าอาจค้าง',
-          'Sign in with your Instagram username and password, not through Facebook, where the page can get stuck.');
-  return '${_accountNeed(context, platform)}\n$signIn';
+  return '${_accountNeed(context, platform)}\n${_signIn(context, platform)}';
 }
 
 /// What Connect channels says after an attempt on [platform] ended without
 /// an account: it is not connected, what the account needs, and how to sign
 /// in on the next try. Only for [signsInWithInstagram] channels.
 String instagramSignInHint(BuildContext context, SocialPlatform platform) {
-  final threads = platform == SocialPlatform.threads;
-  final notConnected = threads
+  final notConnected = platform == SocialPlatform.threads
       ? postDeeText(context, 'ยังเชื่อม Threads ไม่สำเร็จ',
           'Threads is not connected yet.')
       : postDeeText(context, 'ยังเชื่อม Instagram ไม่สำเร็จ',
           'Instagram is not connected yet.');
-  final nextTry = threads
-      ? postDeeText(
-          context,
-          'ถ้าเข้าสู่ระบบไม่ผ่าน ให้กดลืมรหัสผ่านในหน้านั้น แล้วกดเชื่อมต่ออีกครั้ง',
-          'If signing in fails, tap Forgot password on that page, then connect again.')
-      : postDeeText(
-          context,
-          'เชื่อมอีกครั้งด้วยชื่อผู้ใช้และรหัสผ่าน Instagram ไม่ใช่ผ่าน Facebook ถ้าจำรหัสไม่ได้ ให้กดลืมรหัสผ่านในหน้านั้น',
-          'Connect again with your Instagram username and password, not through Facebook. If you forgot the password, tap Forgot password on that page.');
-  return '$notConnected\n${_accountNeed(context, platform)}\n$nextTry';
+  return '$notConnected\n${_accountNeed(context, platform)}\n'
+      '${_signIn(context, platform)}';
 }

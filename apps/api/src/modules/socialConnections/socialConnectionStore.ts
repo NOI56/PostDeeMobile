@@ -69,6 +69,10 @@ export type SocialConnection = {
   externalAccountId?: string;
   // PostProxy Facebook: the chosen Page (placement) id used for posting.
   providerPlacementId?: string;
+  // PostProxy only: when PostProxy reported the profile disconnected after
+  // the platform rejected its credentials. The account reads "reconnect
+  // needed" until a reconnect (or any other save into the slot) clears it.
+  providerDisconnectedAt?: string;
   connectedAt: string;
   updatedAt: string;
 };
@@ -143,6 +147,16 @@ export type UpsertSocialConnectionInput = {
 };
 
 type SocialConnectionIntegrationInput = Omit<UpsertSocialConnectionInput, 'userId' | 'platform' | 'setNumber'>;
+
+// Marks (or with `disconnectedAt: null` clears) a PostProxy connection as
+// disconnected at the provider. Matched by id, owner, profile id and provider,
+// so a slot that was reconnected or replaced meanwhile is never touched.
+export type SetProviderDisconnectedInput = {
+  userId: string;
+  connectionId: string;
+  postPeerAccountId: string;
+  disconnectedAt: string | null;
+};
 
 export type GetSocialConnectionAccountIdInput = {
   userId: string;
@@ -515,6 +529,16 @@ export type SocialConnectionStore = {
     result?: SocialConnectProviderResult;
     now: string;
   }) => Promise<SocialConnectAttempt | undefined>;
+  // PostProxy profile webhooks (postProxyProfileWebhooks.ts). Optional so
+  // older test doubles still fit; the webhooks need both.
+  // Any member's POSTPROXY connection by its PostProxy profile id. Internal
+  // only: never return the result to another member.
+  findPostProxyConnectionByProfileId?: (profileId: string) => Promise<SocialConnection | undefined>;
+  // With a date: a compare-and-set that writes only while no date is stored,
+  // true only for the call that set it (so of two deliveries or API
+  // instances only one tells the member). With null: clears it, true when a
+  // row changed. Owner-fenced like every connection write.
+  setProviderDisconnected?: (input: SetProviderDisconnectedInput) => Promise<boolean>;
   deleteAllForUser?: (userId: string) => Promise<void>;
 };
 
@@ -672,8 +696,13 @@ export const createInMemorySocialConnectionStore = ({
   };
 
   // No await occurs between uniqueness checks and the write, so competing
-  // in-memory claims cannot both observe an unclaimed account.
-  const upsertConnection = (input: UpsertSocialConnectionInput): SocialConnection => {
+  // in-memory claims cannot both observe an unclaimed account. Every save
+  // into a slot clears `providerDisconnectedAt` unless `keepProviderDisconnectedAt`
+  // carries it over (a refresh that only renames the same profile).
+  const upsertConnection = (
+    input: UpsertSocialConnectionInput,
+    keepProviderDisconnectedAt?: string
+  ): SocialConnection => {
     const setNumber = input.setNumber ?? defaultSocialAccountSet;
     const externalAccountId = normalizeOptionalMetadata(input.externalAccountId);
     const slot = connectionsOf(input.userId).find((connection) =>
@@ -701,6 +730,7 @@ export const createInMemorySocialConnectionStore = ({
       connectedAt: slot?.connectedAt ?? timestamp,
       updatedAt: timestamp
     });
+    if (keepProviderDisconnectedAt) record.providerDisconnectedAt = keepProviderDisconnectedAt;
     removeConnection(slot?.id);
     connections.set(record.id!, record);
     providerAccountKeys.set(record.postPeerAccountId, record.id!);
@@ -737,9 +767,11 @@ export const createInMemorySocialConnectionStore = ({
         removeConnection(current?.id);
         return undefined;
       }
+      // The same profile (isExpectedSocialConnection), so a provider-side
+      // disconnect still stands.
       return upsertConnection({
         userId: input.userId, platform: input.platform, setNumber: readConnectionSetNumber(current!), ...input.integration
-      });
+      }, current?.providerDisconnectedAt);
     },
     disconnect: async (input) => {
       if (input.connectionId !== undefined) {
@@ -929,6 +961,27 @@ export const createInMemorySocialConnectionStore = ({
         const attemptKeyValue = attemptKey({ userId, platform });
         if (attempts.get(attemptKeyValue)?.profileId === groupId) attempts.delete(attemptKeyValue);
       }
+      return true;
+    },
+    findPostProxyConnectionByProfileId: async (profileId) => {
+      const id = providerAccountKeys.get(profileId);
+      const connection = id ? connections.get(id) : undefined;
+      return connection && readConnectionProvider(connection) === 'POSTPROXY' ? { ...connection } : undefined;
+    },
+    setProviderDisconnected: async ({ userId, connectionId, postPeerAccountId, disconnectedAt }) => {
+      const current = connections.get(connectionId);
+      if (!current || current.userId !== userId || current.postPeerAccountId !== postPeerAccountId ||
+          readConnectionProvider(current) !== 'POSTPROXY') {
+        return false;
+      }
+      if (disconnectedAt !== null) {
+        if (current.providerDisconnectedAt) return false;
+        connections.set(connectionId, { ...current, providerDisconnectedAt: disconnectedAt });
+        return true;
+      }
+      if (!current.providerDisconnectedAt) return false;
+      const { providerDisconnectedAt: _cleared, ...rest } = current;
+      connections.set(connectionId, rest);
       return true;
     },
     recordConnectAttemptReturn: async ({ returnTokenHash, result, now: recordedAt }) => {

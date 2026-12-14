@@ -20,15 +20,19 @@ import 'support/line_break_expectations.dart';
 // or Threads attempt ends without an account.
 const _nonce = 'abcdefghijklmnopqrstuvwxyz0123456789_-ABCDE';
 
+// 2026-12-14: a tester signed in on Instagram's page through Facebook and
+// the page stayed on Instagram's "redirecting you" spinner, so the Instagram
+// lines say to use the Instagram username and password instead. Threads
+// keeps its lines.
 const _instagramGuideThai =
     'บัญชีส่วนตัวเชื่อมไม่ได้ เปลี่ยนเป็นบัญชีมืออาชีพได้ฟรีในการตั้งค่าของแอป Instagram\n'
-    'เตรียมรหัสผ่าน Instagram ไว้ หน้าเชื่อมอาจให้เข้าสู่ระบบอีกครั้ง';
+    'เข้าสู่ระบบด้วยชื่อผู้ใช้และรหัสผ่าน Instagram อย่าเข้าผ่าน Facebook เพราะหน้าอาจค้าง';
 const _threadsGuideThai =
     'บัญชี Instagram ต้องมีโปรไฟล์ Threads ถ้ายังไม่มี ให้เปิดแอป Threads เพื่อสร้างก่อน\n'
     'เตรียมรหัสผ่าน Instagram ไว้ หน้าเชื่อมอาจให้เข้าสู่ระบบอีกครั้ง';
 const _instagramHintThai = 'ยังเชื่อม Instagram ไม่สำเร็จ\n'
     'บัญชีส่วนตัวเชื่อมไม่ได้ เปลี่ยนเป็นบัญชีมืออาชีพได้ฟรีในการตั้งค่าของแอป Instagram\n'
-    'ถ้าเข้าสู่ระบบไม่ผ่าน ให้กดลืมรหัสผ่านในหน้านั้น แล้วกดเชื่อมต่ออีกครั้ง';
+    'เชื่อมอีกครั้งด้วยชื่อผู้ใช้และรหัสผ่าน Instagram ไม่ใช่ผ่าน Facebook ถ้าจำรหัสไม่ได้ ให้กดลืมรหัสผ่านในหน้านั้น';
 const _threadsHintThai = 'ยังเชื่อม Threads ไม่สำเร็จ\n'
     'บัญชี Instagram ต้องมีโปรไฟล์ Threads ถ้ายังไม่มี ให้เปิดแอป Threads เพื่อสร้างก่อน\n'
     'ถ้าเข้าสู่ระบบไม่ผ่าน ให้กดลืมรหัสผ่านในหน้านั้น แล้วกดเชื่อมต่ออีกครั้ง';
@@ -133,6 +137,12 @@ Finder _key(String value) => find.byKey(ValueKey(value));
 
 final _hint = _key('connections-instagram-sign-in-hint');
 final _instagramGuideNote = _key('connect-guide-instagram-sign-in-note');
+
+/// The message text of the notice found by [notice], not its icon.
+Finder _messageOf(Finder notice) => find.descendant(
+    of: notice,
+    matching: find.byWidgetPredicate(
+        (widget) => widget is Text && (widget.data ?? '').contains('Instagram')));
 
 Future<void> _tap(WidgetTester tester, Finder target) async {
   await tester.ensureVisible(target);
@@ -325,7 +335,7 @@ void main() {
     expect(
         findDisplayText(
             "A personal account cannot connect. You can switch to a professional account for free in the Instagram app's settings.\n"
-            'Have your Instagram password ready. The page may ask you to sign in again.'),
+            'Sign in with your Instagram username and password, not through Facebook, where the page can get stuck.'),
         findsOneWidget);
     await _tap(tester, _key('connect-guide-continue'));
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
@@ -336,7 +346,7 @@ void main() {
     expect(
         findDisplayText('Instagram is not connected yet.\n'
             "A personal account cannot connect. You can switch to a professional account for free in the Instagram app's settings.\n"
-            'If signing in fails, tap Forgot password on that page, then connect again.'),
+            'Connect again with your Instagram username and password, not through Facebook. If you forgot the password, tap Forgot password on that page.'),
         findsOneWidget);
   });
 
@@ -379,6 +389,52 @@ void main() {
                 widget is Text && (widget.data ?? '').contains('Instagram'))),
         'ครีเอเตอร์');
   });
+
+  for (final (width, scale) in [(393.0, 1.0), (360.0, 1.3)]) {
+    testWidgets(
+        'the Instagram sign-in lines keep their words whole at $width dp, ${scale}x text',
+        (tester) async {
+      tester.view.physicalSize = Size(width, 852);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.runAsync(() async {
+        final fonts = FontLoader('Anuphan');
+        for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+          fonts.addFont(
+              rootBundle.load('assets/fonts/anuphan/Anuphan-$weight.ttf'));
+        }
+        await fonts.load();
+      });
+      await tester.pumpWidget(_app(_Api(_connections())));
+      await tester.pumpAndSettle();
+
+      await _tap(tester, _key('profile-platform-connect-INSTAGRAM_REELS'));
+      for (final word in ['มืออาชีพ', 'ชื่อผู้ใช้', 'รหัสผ่าน', 'Facebook']) {
+        expectWordOnOneLine(tester, _messageOf(_instagramGuideNote), word);
+      }
+      await _tap(tester, _key('connect-guide-continue'));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      expect(_hint, findsOneWidget);
+      for (final word in [
+        'มืออาชีพ',
+        'ชื่อผู้ใช้',
+        'รหัสผ่าน',
+        'Facebook',
+        'จำรหัส',
+        'ลืมรหัสผ่าน'
+      ]) {
+        expectWordOnOneLine(tester, _messageOf(_hint), word);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('fits a small phone with large text', (tester) async {
     tester.view.physicalSize = const Size(360, 780);

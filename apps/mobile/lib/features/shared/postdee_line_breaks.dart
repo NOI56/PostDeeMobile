@@ -34,6 +34,12 @@ const List<List<String>> postDeeThaiCompounds = [
   // The Instagram connect guide, 2026-12-13: "หรือค|รีเอเตอร์" at
   // 393 dp: the dictionary knows no part of the word, so join every piece.
   ['ค', 'รี', 'เอ', 'เตอร์'],
+  // The Instagram connect hint, 2026-12-14: "รหัส|ผ่าน" and "มือ|อาชีพ" at
+  // 360 dp with 1.3x text, and the Forgot password button's name split as
+  // "ลืม|รหัสผ่าน" at 393 dp.
+  ['ลืม', 'รหัส', 'ผ่าน'],
+  ['รหัส', 'ผ่าน'],
+  ['มือ', 'อาชีพ'],
 ];
 
 final RegExp _digitThenSpace = RegExp(r'(\d) (?=\S)');

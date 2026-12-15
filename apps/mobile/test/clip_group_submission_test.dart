@@ -452,6 +452,72 @@ void main() {
     expect(drafts.drafts.containsKey('part-0'), isTrue);
   });
 
+  // 2026-12-15: a part whose time passed was reported as "details do not
+  // match the set, reopen it", which reopening never fixed.
+  Matcher problem(ClipGroupSubmissionProblem value) =>
+      isA<ClipGroupSubmissionException>()
+          .having((error) => error.problem, 'problem', value);
+
+  test('a part without an upload whose time passed says so', () async {
+    final past = _now.subtract(const Duration(hours: 1));
+    confirmed = _group(count: 1, mode: ClipGroupDeliveryMode.scheduled);
+    confirmed = confirmed
+        .copyWith(items: [confirmed.items.single.copyWith(scheduledAt: past)]);
+    groups.current = confirmed;
+    drafts.drafts['part-0'] = _draft('part-0', scheduledAt: past);
+    final result = await coordinator()(confirmed);
+    expect(submissions, isEmpty);
+    expect(result.error, problem(ClipGroupSubmissionProblem.scheduleTimePassed));
+    expect(groups.writes, 0);
+  });
+
+  test('a later part whose time passes while an earlier part is sent says so',
+      () async {
+    confirmed = _group(count: 2, mode: ClipGroupDeliveryMode.scheduled);
+    groups.current = confirmed;
+    for (final item in confirmed.items) {
+      drafts.drafts[item.draftId] =
+          _draft(item.draftId, scheduledAt: item.scheduledAt);
+    }
+    var clock = _now;
+    final result = await ClipGroupSubmission(
+      groupStore: groups,
+      draftStore: drafts,
+      now: () => clock,
+      submitOne: (draft, item, checkpoint) async {
+        submissions.add(draft.id);
+        // Part 1 takes so long that part 2's time passes meanwhile.
+        clock = confirmed.items.last.scheduledAt!.add(const Duration(minutes: 1));
+        final post = _post(draft.id);
+        await checkpoint(post);
+        return post;
+      },
+    )(confirmed);
+    expect(submissions, ['part-0']);
+    expect(result.completed, 1);
+    expect(result.error, problem(ClipGroupSubmissionProblem.scheduleTimePassed));
+  });
+
+  test('a passed time with other mismatches is still a mismatch', () async {
+    final past = _now.subtract(const Duration(hours: 1));
+    confirmed = _group(count: 1, mode: ClipGroupDeliveryMode.scheduled);
+    confirmed = confirmed
+        .copyWith(items: [confirmed.items.single.copyWith(scheduledAt: past)]);
+    groups.current = confirmed;
+    for (final invalid in [
+      _draft('part-0',
+          scheduledAt: past.subtract(const Duration(minutes: 5))),
+      _draft('part-0', scheduledAt: past, owner: 'another-owner'),
+      _draft('part-0', scheduledAt: past, caption: 'Edited elsewhere'),
+      _draft('part-0', scheduledAt: past, platforms: const {'TIKTOK'}),
+    ]) {
+      drafts.drafts['part-0'] = invalid;
+      final result = await coordinator()(confirmed);
+      expect(result.error, problem(ClipGroupSubmissionProblem.invalidMember));
+      expect(submissions, isEmpty);
+    }
+  });
+
   test(
       'later member edits while an earlier request is pending stop at that member',
       () async {

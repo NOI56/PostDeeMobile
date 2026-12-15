@@ -128,6 +128,10 @@ String clipGroupErrorText(BuildContext context, Object? error) {
           'ข้อมูลคลิปบางรายการไม่ตรงกับชุด กรุณาเปิดชุดคลิปใหม่',
           'Some clip details do not match the set. Reopen it.'
         ),
+      ClipGroupSubmissionProblem.scheduleTimePassed => (
+          'เวลาโพสต์ของบางคลิปผ่านไปแล้ว เลือกเวลาใหม่แล้วส่งอีกครั้ง',
+          'The posting time of some clips has passed. Choose a new time, then send again.'
+        ),
       ClipGroupSubmissionProblem.unconfirmed => (
           'กรุณาตรวจแคปชั่น การตั้งค่า และเวลาส่งแต่ละคลิปก่อนยืนยันอีกครั้ง',
           'Review each clip’s caption, settings, and posting time before confirming again.'
@@ -219,6 +223,11 @@ const _clipGroupErrors = <String, String>{
       'Verify your phone number before sending this set.',
   'ยังยืนยันผลการส่งครั้งก่อนไม่ได้ ดูในรายการโพสต์ก่อนลองใหม่ จะได้ไม่โพสต์ซ้ำ':
       'We could not confirm what happened to the earlier send. Check your post list before trying again, so nothing is posted twice.',
+  'เวลาโพสต์ของบางคลิปผ่านไปแล้ว เลือกเวลาใหม่แล้วส่งอีกครั้ง':
+      'The posting time of some clips has passed. Choose a new time, then send again.',
+  'เวลาโพสต์ของคลิปนี้ผ่านไปแล้ว เลือกเวลาใหม่แล้วส่งต่อได้เลย ไม่ต้องอัปโหลดซ้ำ':
+      'This clip’s posting time has passed. Choose a new time and send again. It will not be uploaded again.',
+  'เลือกวันและเวลาของทุกคลิปให้ครบ': 'Choose a date and time for every clip.',
   'การส่งครั้งก่อนยังไม่เสร็จ ดูรายละเอียดในรายการโพสต์':
       'The earlier send has not finished. Check it in your post list.',
   'ข้อมูลการตรวจคลิปเปลี่ยนแล้ว กรุณาตรวจชุดคลิปอีกครั้ง':

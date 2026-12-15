@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/cupertino.dart' show CupertinoPicker;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/features/uploader/caption_media/caption_window_media.dart';
@@ -16,6 +17,7 @@ import 'package:postdee_mobile/features/uploader/clip_group_draft.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft_edit.dart';
 import 'package:postdee_mobile/features/uploader/clip_part_openings.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
+import 'package:postdee_mobile/features/uploader/publish_schedule_panel.dart';
 import 'package:postdee_mobile/features/uploader/tiktok_video_preparer.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
@@ -102,6 +104,9 @@ class _Fixture extends VideoEnglishFixture {
   final acceptedOnServer = <String, QueuedPostResult>{};
   final acceptedNotifications = <String>[];
   bool loseSecondResponse = false;
+
+  /// Like [loseSecondResponse], for the first part.
+  bool loseFirstResponse = false;
   bool recoverFound = true;
   bool corruptCreateResponse = false;
   bool corruptRecoveryResponse = false;
@@ -111,6 +116,9 @@ class _Fixture extends VideoEnglishFixture {
 
   /// Answers a lookup instead of [recoverFound] when set.
   Future<QueuedPostResult?> Function(CreatePostRequest request)? onRecover;
+
+  /// Runs on every plan read, before the plan is returned.
+  void Function()? onLoadSubscription;
   DateTime currentTime = _now;
   // Destinations saved in the drafts and the set. Only Instagram is connected.
   Set<String> platforms = const {_platform};
@@ -237,7 +245,10 @@ class _Fixture extends VideoEnglishFixture {
         prepareTikTokVideo: prepare,
         captionWindowMedia: windowMedia,
         onPublishFinished: () => publishFinished++,
-        loadSubscription: () async => quota,
+        loadSubscription: () async {
+          onLoadSubscription?.call();
+          return quota;
+        },
         loadPostQuota: () async => quota,
         loadCaptionQuota: () async => const CaptionQuotaResult(
             plan: 'PRO',
@@ -319,7 +330,8 @@ class _Fixture extends VideoEnglishFixture {
               platforms: request.platforms,
               status: 'QUEUED');
           acceptedOnServer[request.clientRequestId] = post;
-          if (loseSecondResponse && draft.id == _partIds[1]) {
+          if ((loseSecondResponse && draft.id == _partIds[1]) ||
+              (loseFirstResponse && draft.id == _partIds[0])) {
             throw const ApiException('Response lost',
                 statusCode: 503, code: 'POST_RESPONSE_LOST');
           }
@@ -1454,6 +1466,267 @@ void main() {
         originalUnknown.clientRequestId);
     expect(fixture.store.deletionCheckpoints.keys, [_partIds.first]);
     expect(tester.takeException(), isNull);
+  });
+
+  // 2026-12-15: a scheduled part whose upload was kept but whose time passed
+  // (its time passed while it uploaded, or the seller came back late) could
+  // never be sent or given a new time, and every later part waited with it.
+  group('a part whose upload was kept and whose time passed', () {
+    const passedText = 'This clip’s posting time has passed. Choose a new '
+        'time and send again. It will not be uploaded again.';
+    const notSentText = 'This clip was not sent. Choose a new date and time.';
+    const receivedText =
+        'PostDee already has this clip. Tap “Send the rest” to continue.';
+    const unconfirmedText =
+        'We could not confirm what happened to the earlier send.';
+    final stuckId = _partIds.first;
+    final laterId = _partIds.last;
+
+    /// Part 1 was uploaded and sent but its answer was lost, so it kept its
+    /// upload; its time (a day after [_now]) passed half an hour ago and the
+    /// server no longer finds it. Part 2 was never sent and posts the day
+    /// after. Returns the kept upload's key; the request lists start empty.
+    Future<(_Fixture, String)> stuckSet(WidgetTester tester) async {
+      final fixture = _Fixture()..loseFirstResponse = true;
+      addTearDown(fixture.dispose);
+      await fixture.seed();
+      await fixture.mount(tester);
+      await _reviewToFinalConfirmation(tester);
+      await _tap(tester, 'clip-group-confirm');
+      expect(fixture.postRequests, hasLength(1));
+      final key = fixture.postRequests.single.videoS3Key;
+      expect(fixture.store.drafts[stuckId]!.uploadedMedia?.videoS3Key, key);
+      expect(fixture.store.drafts[laterId]!.uploadedMedia, isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      fixture
+        ..loseFirstResponse = false
+        ..recoverFound = false
+        ..currentTime = _now.add(const Duration(days: 1, minutes: 30));
+      fixture.postRequests.clear();
+      fixture.uploadRequests.clear();
+      fixture.uploadedPaths.clear();
+      fixture.recoveryRequests.clear();
+      await fixture.mount(tester);
+      await _reviewToFinalConfirmation(tester);
+      return (fixture, key);
+    }
+
+    PublishSchedulePanel panel(WidgetTester tester) =>
+        tester.widget<PublishSchedulePanel>(
+            _key('clip-group-schedule-panel-$stuckId'));
+
+    String? note(WidgetTester tester) =>
+        tester.widget<Text>(_key('clip-group-retime-note-$stuckId')).data;
+
+    testWidgets(
+        'sending stops with the passed time, sends no later part, and a new '
+        'time sends the same request with the kept upload', (tester) async {
+      final (fixture, key) = await stuckSet(tester);
+      final requestId = fixture.store.drafts[stuckId]!.submissionRequestId;
+      await _tap(tester, 'clip-group-confirm');
+      expect(fixture.recoveryRequests, hasLength(1));
+      expect(fixture.recoveryRequests.single.clientRequestId, requestId);
+      expect(fixture.postRequests, isEmpty);
+      expect(fixture.uploadRequests, isEmpty);
+      expect(_key('publish-flow-error'), findsOneWidget);
+      expect(find.textContaining(passedText), findsOneWidget);
+      expect(find.textContaining(unconfirmedText), findsNothing);
+      expect(fixture.store.groups[_groupId]!.items.any((item) => item.isAccepted),
+          isFalse);
+      expect(fixture.store.drafts.keys.toSet(), {'reviewed-source', ..._partIds});
+
+      await tester.tap(_key('publish-flow-back-after-error'));
+      await _settle(tester);
+      await _tap(tester, 'clip-group-part-row-$stuckId');
+      expect(note(tester), passedText);
+      expect(panel(tester).enabled, isFalse);
+      await _tap(tester, 'clip-group-retime-$stuckId');
+      // The check asked about exactly what was sent before.
+      expect(fixture.recoveryRequests, hasLength(2));
+      expect(fixture.recoveryRequests.last.toJson(),
+          fixture.recoveryRequests.first.toJson());
+      expect(note(tester), notSentText);
+      expect(panel(tester).enabled, isTrue);
+
+      await _tap(tester, 'clip-group-date-$stuckId');
+      await tester.tap(find.text('9'));
+      await tester.tap(find.text('OK'));
+      await _settle(tester);
+      await _tap(tester, 'clip-group-part-sheet-done');
+      final newTime = DateTime(2026, 11, 9, 10).toUtc();
+      await _tap(tester, 'clip-group-confirm');
+
+      expect(fixture.recoveryRequests, hasLength(3));
+      expect(fixture.recoveryRequests.last.scheduledAt, newTime);
+      expect(fixture.postRequests, hasLength(2),
+          reason: fixture.store.events.join(' | '));
+      final retimed = fixture.postRequests.first;
+      expect(retimed.clientRequestId, requestId);
+      expect(retimed.videoS3Key, key);
+      expect(retimed.scheduledAt, newTime);
+      expect(
+          fixture.postRequests
+              .where((request) => request.clientRequestId == requestId),
+          hasLength(1));
+      // Only part 2 was uploaded; part 1 went with its kept upload.
+      expect(fixture.uploadRequests, hasLength(1));
+      expect(fixture.uploadedPaths, [isNot(contains(stuckId))]);
+      expect(fixture.postRequests.last.clientRequestId,
+          isNot(requestId));
+      final group = fixture.store.groups[_groupId]!;
+      expect(group.isComplete, isTrue);
+      expect(group.items.first.acceptedScheduledAt, newTime);
+      expect(fixture.store.drafts.keys, ['reviewed-source']);
+      expect(tester.takeException(), isNull);
+    });
+
+    // Review round 2026-12-15: a save never carries a new time the send
+    // would refuse, so it cannot fail or lock the part in a new stuck state.
+    testWidgets(
+        'saving an unlocked part whose new time already passed keeps its old '
+        'time and the part stays open', (tester) async {
+      final (fixture, key) = await stuckSet(tester);
+      final before = fixture.store.drafts[stuckId]!;
+      await _tap(tester, 'clip-group-part-row-$stuckId');
+      await _tap(tester, 'clip-group-retime-$stuckId');
+      expect(panel(tester).enabled, isTrue);
+      await _tap(tester, 'clip-group-time-$stuckId');
+      // 09:00 today, while the clock reads 10:30.
+      tester
+          .widget<CupertinoPicker>(_key('postdee-time-hour-picker'))
+          .scrollController!
+          .jumpToItem(9);
+      tester
+          .widget<CupertinoPicker>(_key('postdee-time-minute-picker'))
+          .scrollController!
+          .jumpToItem(0);
+      await _settle(tester);
+      await tester.tap(_key('postdee-time-confirm'));
+      await _settle(tester);
+      expect(panel(tester).selectedTime, const TimeOfDay(hour: 9, minute: 0));
+      await _tap(tester, 'clip-group-part-sheet-done');
+      await _tap(tester, 'uploader-save-draft-button');
+      expect(find.textContaining('Could not save', skipOffstage: false),
+          findsNothing);
+      expect(find.textContaining('already being sent', skipOffstage: false),
+          findsNothing);
+      final group = fixture.store.groups[_groupId]!;
+      expect(group.items.first.scheduledAt, before.scheduledAt);
+      final draft = fixture.store.drafts[stuckId]!;
+      expect(draft.scheduledAt, before.scheduledAt);
+      expect(draft.uploadedMedia?.videoS3Key, key);
+      expect(draft.submissionRequestId, before.submissionRequestId);
+      // Still open for a new time, without asking PostDee again.
+      await _tap(tester, 'clip-group-part-row-$stuckId');
+      expect(note(tester), notSentText);
+      expect(panel(tester).enabled, isTrue);
+      expect(panel(tester).selectedTime, const TimeOfDay(hour: 10, minute: 0));
+      expect(fixture.recoveryRequests, hasLength(1));
+      expect(fixture.postRequests, isEmpty);
+      expect(fixture.uploadRequests, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a check that cannot reach PostDee opens nothing',
+        (tester) async {
+      final (fixture, _) = await stuckSet(tester);
+      fixture.onRecover = (_) async =>
+          throw const ApiException('offline', statusCode: 503);
+      final before = fixture.store.drafts[stuckId]!;
+      await _tap(tester, 'clip-group-part-row-$stuckId');
+      await _tap(tester, 'clip-group-retime-$stuckId');
+      expect(fixture.recoveryRequests, hasLength(1));
+      expect(note(tester), passedText);
+      expect(_key('clip-group-retime-$stuckId'), findsOneWidget);
+      expect(panel(tester).enabled, isFalse);
+      await _tap(tester, 'clip-group-part-sheet-done');
+      expect(fixture.store.drafts[stuckId]!.scheduledAt, before.scheduledAt);
+      expect(fixture.postRequests, isEmpty);
+      expect(fixture.uploadRequests, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'an earlier post PostDee has opens nothing and Send the rest keeps it',
+        (tester) async {
+      final (fixture, _) = await stuckSet(tester);
+      final laterRequestId = fixture.store.drafts[laterId]!.submissionRequestId;
+      fixture.onRecover = (request) async => QueuedPostResult(
+          id: 'accepted-earlier',
+          videoS3Key: request.videoS3Key,
+          platforms: request.platforms,
+          status: 'QUEUED');
+      await _tap(tester, 'clip-group-part-row-$stuckId');
+      await _tap(tester, 'clip-group-retime-$stuckId');
+      expect(note(tester), receivedText);
+      expect(_key('clip-group-retime-$stuckId'), findsNothing);
+      expect(panel(tester).enabled, isFalse);
+      await _tap(tester, 'clip-group-part-sheet-done');
+      await _tap(tester, 'clip-group-confirm');
+      // The earlier post is kept; only part 2 is created.
+      expect(fixture.postRequests, hasLength(1));
+      expect(fixture.postRequests.single.clientRequestId, laterRequestId);
+      expect(fixture.uploadRequests, hasLength(1));
+      final group = fixture.store.groups[_groupId]!;
+      expect(group.isComplete, isTrue);
+      expect(group.items.first.acceptedPostId, 'accepted-earlier');
+      expect(group.items.last.acceptedPostId, 'accepted-$laterId');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'a time that passes between the review and the send is named, not '
+        'the plan limit', (tester) async {
+      final fixture = _Fixture();
+      addTearDown(fixture.dispose);
+      await fixture.seed();
+      await fixture.mount(tester);
+      await _reviewToFinalConfirmation(tester);
+      // The send reads the plan again; part 1's time passes meanwhile.
+      fixture.onLoadSubscription = () => fixture.currentTime =
+          _now.add(const Duration(days: 1, minutes: 1));
+      await _tap(tester, 'clip-group-confirm');
+      expect(_key('publish-flow-error'), findsOneWidget);
+      expect(
+          find.textContaining('The posting time of some clips has passed. '
+              'Choose a new time, then send again.'),
+          findsOneWidget);
+      expect(find.textContaining('days ahead'), findsNothing);
+      expect(fixture.uploadRequests, isEmpty);
+      expect(fixture.postRequests, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a saved set never moves a kept upload\'s time unchecked',
+        (tester) async {
+      final fixture = _Fixture()
+        ..currentTime = _now.add(const Duration(days: 1, minutes: 30));
+      addTearDown(fixture.dispose);
+      await fixture.seed();
+      await fixture.seedUnknownReceipt(stuckId);
+      final before = fixture.store.drafts[stuckId]!;
+      // A set record whose part carries another time than its draft, which
+      // no screen writes without the check.
+      final group = fixture.store.groups[_groupId]!;
+      fixture.store.groups[_groupId] = group.copyWith(items: [
+        group.items.first
+            .copyWith(scheduledAt: DateTime(2026, 11, 9, 10).toUtc()),
+        group.items.last,
+      ]);
+      await fixture.mount(tester);
+      await _tap(tester, 'uploader-save-draft-button');
+      expect(
+          find.textContaining('This draft was already being sent. Check your '
+              'post list before editing.'),
+          findsOneWidget);
+      expect(fixture.store.drafts[stuckId]!.scheduledAt, before.scheduledAt);
+      expect(fixture.store.drafts[stuckId]!.uploadedMedia?.videoS3Key,
+          before.uploadedMedia?.videoS3Key);
+      expect(fixture.recoveryRequests, isEmpty);
+      expect(fixture.postRequests, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   testWidgets(

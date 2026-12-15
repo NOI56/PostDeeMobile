@@ -7,6 +7,11 @@ import 'platform_publish_settings.dart';
 
 /// Retains managed media, covers and the submission identity when editing one
 /// member. An unresolved upload always keeps the exact original request intent.
+///
+/// [allowRetimeAfterUpload]: the server said it has no post for this draft's
+/// request and the draft's time has passed, so no late copy of the old
+/// request can post either. Only then may a kept upload take a new future
+/// time; everything else about it stays as sent.
 PublishDraftSaveRequest clipGroupMemberSaveRequest(
   PublishDraft draft, {
   required DateTime now,
@@ -14,6 +19,7 @@ PublishDraftSaveRequest clipGroupMemberSaveRequest(
   bool? captionNeedsReview,
   DateTime? scheduledAt,
   bool replaceSchedule = false,
+  bool allowRetimeAfterUpload = false,
   PlatformPublishSettings? platformSettings,
   Set<String>? platformApiValues,
   CoverEditorResult? coverResult,
@@ -28,11 +34,16 @@ PublishDraftSaveRequest clipGroupMemberSaveRequest(
       ? nextSchedule == null
       : nextSchedule != null &&
           draft.scheduledAt!.isAtSameMomentAs(nextSchedule);
+  final retime = allowRetimeAfterUpload &&
+      draft.scheduledAt != null &&
+      !draft.scheduledAt!.isAfter(now) &&
+      nextSchedule != null &&
+      nextSchedule.isAfter(now);
   if (draft.uploadedMedia != null &&
       (nextCaption != draft.caption ||
           coverResult != null ||
           !samePlatforms ||
-          !sameSchedule ||
+          (!sameSchedule && !retime) ||
           (platformSettings != null &&
               jsonEncode(platformSettings.toDraftJson()) !=
                   jsonEncode(draft.platformSettings.toDraftJson())))) {

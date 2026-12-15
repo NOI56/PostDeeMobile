@@ -151,6 +151,8 @@ extension _UploaderClipGroups on _UploaderScreenState {
             .whereType<SocialPlatform>())
           p: _connectionBinding(p),
       };
+      // Parts PostDee said it never posted; this route's session only.
+      final retimeVerified = <String>{};
       Future<ClipGroupDraft> saveGroup(ClipGroupDraft proposed) async {
         try {
           final saved = await _persistClipGroupEdits(
@@ -161,7 +163,8 @@ extension _UploaderClipGroups on _UploaderScreenState {
                       !hasUnresolvedCaptionIntent(working!)
                   ? proposed.copyWith(captionContext: sharedCaptionContext)
                   : proposed,
-              session);
+              session,
+              retimeVerified: retimeVerified);
           working = saved;
           await reload();
           return working!;
@@ -253,6 +256,13 @@ extension _UploaderClipGroups on _UploaderScreenState {
           onSaveGroup: saveGroup,
           onSaveCaption: saveCaption,
           onReloadGroup: reload,
+          onCheckPartNotSent: (item) => _checkClipGroupPartNotSent(
+              store: store,
+              groupStore: groupStore,
+              groupId: groupId,
+              session: session,
+              item: item,
+              verified: retimeVerified),
           sharedCaptionEditorBuilder:
               (context, controller, onBusyChanged, enabled, onContextChanged) {
             if (source == null ||
@@ -346,7 +356,8 @@ extension _UploaderClipGroups on _UploaderScreenState {
                   if (!saved) {
                     target = await _persistClipGroupEdits(
                         store, groupStore, group, session,
-                        captionsReviewed: true);
+                        captionsReviewed: true,
+                        retimeVerified: retimeVerified);
                     saved = true;
                     working = target;
                   }
@@ -420,12 +431,16 @@ extension _UploaderClipGroups on _UploaderScreenState {
     }
   }
 
+  /// [retimeVerified]: parts of this clip-set session whose kept upload the
+  /// server said it never posted ([_checkClipGroupPartNotSent]); only they
+  /// may take a new time, and each answer is used once.
   Future<ClipGroupDraft> _persistClipGroupEdits(
     PublishDraftStore store,
     ClipGroupDraftStore groupStore,
     ClipGroupDraft proposed,
     AuthSessionBinding session, {
     bool captionsReviewed = false,
+    Set<String>? retimeVerified,
   }) async {
     _guardClipGroup(session, proposed.ownerUserId);
     final current = await groupStore.loadClipGroup(proposed.id);
@@ -436,6 +451,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
       throw const ClipGroupDraftConflictException();
     }
     final requests = <PublishDraftSaveRequest>[];
+    final retimed = <String>[];
     final contextChanged = current.captionContext != proposed.captionContext;
     for (final item in proposed.activeItems.where((item) => !item.isAccepted)) {
       _guardClipGroup(session, proposed.ownerUserId);
@@ -461,6 +477,11 @@ extension _UploaderClipGroups on _UploaderScreenState {
       final targets = proposed.effectivePlatformApiValues(item);
       final sameTargets = targets.length == draft.platformApiValues.length &&
           targets.every(draft.platformApiValues.contains);
+      // clipGroupMemberSaveRequest still refuses anything but a new future
+      // time over a passed one.
+      final retime = draft.uploadedMedia != null &&
+          schedule != draft.scheduledAt &&
+          (retimeVerified?.contains(draft.id) ?? false);
       if (caption != draft.caption ||
           schedule != draft.scheduledAt ||
           reviewed != draft.captionNeedsReview || !sameTargets) {
@@ -469,8 +490,10 @@ extension _UploaderClipGroups on _UploaderScreenState {
             captionNeedsReview: reviewed,
             scheduledAt: schedule,
             replaceSchedule: true,
+            allowRetimeAfterUpload: retime,
             platformApiValues: targets,
             now: widget.now()));
+        if (retime) retimed.add(draft.id);
       }
     }
     // Desired form values are durable before applying the per-member edits.
@@ -484,6 +507,8 @@ extension _UploaderClipGroups on _UploaderScreenState {
       await store.saveDraft(request);
       _guardClipGroup(session, proposed.ownerUserId);
     }
+    // Saved with its new time; a time that passes again is checked again.
+    retimeVerified?.removeAll(retimed);
     return saved;
   }
 
@@ -581,11 +606,20 @@ extension _UploaderClipGroups on _UploaderScreenState {
           throw const ClipGroupDraftException('ยืนยันเบอร์โทรก่อนส่งชุดคลิป');
         }
         if (group.deliveryMode == ClipGroupDeliveryMode.scheduled) {
-          if (!subscription.canSchedule ||
-              item.scheduledAt == null ||
-              !item.scheduledAt!.isAfter(widget.now()) ||
-              !subscription.allowsScheduleAt(item.scheduledAt!,
-                  now: widget.now())) {
+          // Each cause by its name: a passed time is not a plan limit.
+          final at = item.scheduledAt;
+          if (!subscription.canSchedule) {
+            throw ClipGroupDraftException(subscription.scheduleLimitMessage());
+          }
+          if (at == null) {
+            throw const ClipGroupDraftException(
+                'เลือกวันและเวลาของทุกคลิปให้ครบ');
+          }
+          if (!at.isAfter(widget.now())) {
+            throw const ClipGroupDraftException(
+                'เวลาโพสต์ของบางคลิปผ่านไปแล้ว เลือกเวลาใหม่แล้วส่งอีกครั้ง');
+          }
+          if (!subscription.allowsScheduleAt(at, now: widget.now())) {
             throw ClipGroupDraftException(subscription.scheduleLimitMessage());
           }
         }
@@ -656,10 +690,12 @@ extension _UploaderClipGroups on _UploaderScreenState {
               await _deleteDraftAndConfirmAbsent(store, draft.id);
               return recovered;
             }
+            // The server refuses a passed time, so the part waits for a new
+            // one (uploader_clip_group_retime.dart) and keeps its upload.
             if (draft.scheduledAt != null &&
                 !draft.scheduledAt!.isAfter(widget.now())) {
               throw const ClipGroupDraftException(
-                  'ยังยืนยันผลการส่งครั้งก่อนไม่ได้ ดูในรายการโพสต์ก่อนลองใหม่ จะได้ไม่โพสต์ซ้ำ');
+                  'เวลาโพสต์ของคลิปนี้ผ่านไปแล้ว เลือกเวลาใหม่แล้วส่งต่อได้เลย ไม่ต้องอัปโหลดซ้ำ');
             }
             // An explicit Not Found may retry the exact stable request ID and
             // existing upload. Network/recovery errors never enter this path.

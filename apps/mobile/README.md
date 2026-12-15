@@ -1,5 +1,41 @@
 # PostDee Mobile
 
+## A split-set part whose time passed can take a new time (2026-12-15)
+
+- From the posting and scheduling review of 2026-12-15. A scheduled part of
+  a split set whose upload was kept (its answer was lost, or the seller
+  stopped the send) but whose time then passed could never go out: the
+  server refuses a past time, the send stopped with "we could not confirm
+  the earlier send" every time, its time could not be changed because the
+  part had started sending, and every later part waited behind it.
+- The part's row now says its time has passed, and its sheet (or its card
+  in the saved set's review) says so with "เลือกเวลาใหม่". That button asks
+  PostDee about the part's earlier request (the same lookup the send
+  makes). Only an explicit "no post for this request" opens that part's
+  date and time; its caption, cover, channels and the set's send mode stay
+  locked. A part PostDee already has opens nothing and says "Send the rest"
+  keeps it; a failed lookup opens nothing and says why. Saved with a new
+  future time, the part goes with the same request and its kept upload, so
+  it is not uploaded again (`uploader_clip_group_retime.dart`,
+  `clip_group_retime.dart`, `allowRetimeAfterUpload` in
+  `clip_group_draft_edit.dart`). Each answer is used once and lasts only
+  while the set is open. A save (save as draft, or leaving the set) never
+  carries a new time that is already past or beyond the plan window: the
+  part keeps its old time, shows it again and stays open for a new time
+  (`_withUsableRetimes` in `clip_group_review_retime.dart`).
+- The send now says "this clip's time has passed, choose a new time" for
+  such a part instead of "could not confirm". A part with no upload whose
+  time passed says the time passed instead of "details do not match the
+  set" (`ClipGroupSubmissionProblem.scheduleTimePassed`), and the review and
+  the send no longer call a passed time a plan limit.
+- Tests: `test/clip_group_review_retime_test.dart`, new cases in
+  `test/clip_group_draft_edit_test.dart`,
+  `test/clip_group_submission_test.dart` and
+  `test/uploader_clip_group_submission_test.dart` (a lost first answer, the
+  time passes, the lookup finds nothing, a new time sends the same request
+  and upload once, and the second part follows). Not checked on a phone or
+  against the real server.
+
 ## A sent post's video and the part trimmer under another window (2026-12-15)
 
 - Owner report 2026-12-15, after the seek bar work: in the Play Store app

@@ -25,6 +25,7 @@ import 'clip_group_draft.dart';
 import 'clip_group_caption_chrome.dart';
 import 'clip_group_display_order.dart';
 import 'clip_group_localizations.dart';
+import 'clip_group_retime.dart';
 import 'clip_group_review_parts.dart';
 import 'clip_group_send_art.dart';
 import 'clip_group_submission.dart';
@@ -39,6 +40,10 @@ import 'publish_review_screen.dart';
 import 'publish_schedule_panel.dart';
 import 'review_localizations.dart';
 import 'video_picker_service.dart';
+
+export 'clip_group_retime.dart' show ClipGroupPartSendCheck;
+
+part 'clip_group_review_retime.dart';
 
 enum ClipGroupEditSection { caption, cover, channels }
 
@@ -119,6 +124,7 @@ class ClipGroupReviewScreen extends StatefulWidget {
     this.controller,
     this.showsSendProgress = true,
     this.onOpenPlans,
+    this.onCheckPartNotSent,
   });
   final ClipGroupDraft initialGroup;
   final Map<String, PublishDraft> draftsById;
@@ -157,6 +163,12 @@ class ClipGroupReviewScreen extends StatefulWidget {
   /// enough post credits for the remaining clips" get a "ดูแพ็กเกจ" button
   /// (launch audit B9, B10); without it they stay plain text.
   final Future<void> Function()? onOpenPlans;
+
+  /// Asks PostDee whether a part whose upload was kept but whose time passed
+  /// was ever sent (2026-12-15). Only [ClipGroupPartSendCheck.notSent] opens
+  /// that part's date and time; a throw opens nothing. Null: no offer.
+  final Future<ClipGroupPartSendCheck> Function(ClipGroupItem)?
+      onCheckPartNotSent;
   @override
   State<ClipGroupReviewScreen> createState() => _ClipGroupReviewScreenState();
 }
@@ -292,6 +304,15 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
       !item.isAccepted &&
       _drafts[item.draftId] != null &&
       !_hasReceipt(item);
+
+  /// Parts whose kept upload PostDee said it never posted (2026-12-15,
+  /// clip_group_review_retime.dart). Only their date and time open, and only
+  /// while their saved time has passed, so saving a new time closes them.
+  final _retimeUnlocked = <String>{};
+
+  /// Parts PostDee said it already has; "Send the rest" keeps them.
+  final _retimeReceived = <String>{};
+
   int get _freshUnits => _pending.where((item) => !_hasReceipt(item)).fold(
       0, (sum, item) => sum + _group.effectivePlatformApiValues(item).length);
   int get _captionCount => _group.items
@@ -477,12 +498,12 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
     return left + (value.isPaid ? value.addonPostUnits : 0);
   }
 
-  ClipGroupDraft _proposal() => _group.copyWith(
+  ClipGroupDraft _proposal() => _withUsableRetimes(_group.copyWith(
         sharedCaption: _sharedCaption.text,
         updatedAt: widget.now().toUtc().isBefore(_group.createdAt)
             ? _group.createdAt
             : widget.now().toUtc(),
-      );
+      ));
   void _checkReturnedGroup(ClipGroupDraft group) {
     if (!_owned ||
         group.id != _group.id ||
@@ -507,6 +528,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
       setState(() {
         _group = current;
         _syncDrafts();
+        _pruneRetime();
       });
     } catch (_) {
       // Keep the local input if the saved state cannot be read yet.
@@ -527,6 +549,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
       setState(() {
         _group = saved;
         _syncDrafts();
+        _pruneRetime();
+        _showSavedRetimes();
         if (_sharedCaption.text != saved.sharedCaption) {
           _sharedCaption.text = saved.sharedCaption;
         }
@@ -747,12 +771,12 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
   }
 
   Future<void> _quickDate(ClipGroupItem item, int daysFromToday) async {
-    if (!_editable(item) ||
+    if (!_scheduleEditable(item) ||
         _group.deliveryMode != ClipGroupDeliveryMode.scheduled ||
         !await _loadSchedulePolicy() ||
         !mounted ||
         !_owned ||
-        !_editable(item)) {
+        !_scheduleEditable(item)) {
       return;
     }
     final now = widget.now().toLocal();
@@ -787,18 +811,24 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
   }
 
   Future<void> _quickTime(ClipGroupItem item, TimeOfDay time) async {
-    if (!_editable(item) ||
+    if (!_scheduleEditable(item) ||
         _dates[item.draftId] == null ||
         _group.deliveryMode != ClipGroupDeliveryMode.scheduled ||
         !await _loadSchedulePolicy() ||
         !mounted ||
         !_owned ||
-        !_editable(item)) {
+        !_scheduleEditable(item)) {
       return;
     }
     final date = _dates[item.draftId]!;
     final at = DateTime(date.year, date.month, date.day, time.hour, time.minute)
         .toUtc();
+    // A time already gone today is not a plan limit.
+    if (!at.isAfter(widget.now())) {
+      setState(() => _error =
+          localizeReviewMessage(context, 'เวลาตั้งโพสต์ต้องเป็นเวลาในอนาคต'));
+      return;
+    }
     if (!_subscription!.allowsScheduleAt(at, now: widget.now())) {
       setState(() => _error = _subscription!.scheduleLimitMessage(
           languageCode: postDeeLanguageCode(context)));
@@ -812,7 +842,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
   }
 
   Future<void> _pickDate(ClipGroupItem item) async {
-    if (!_editable(item) ||
+    if (!_scheduleEditable(item) ||
         !await _loadSchedulePolicy() ||
         !mounted ||
         !_owned) {
@@ -858,7 +888,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
           limit: _subscription?.scheduleAheadLimit);
 
   Future<void> _pickTime(ClipGroupItem item) async {
-    if (!_editable(item) ||
+    if (!_scheduleEditable(item) ||
         _dates[item.draftId] == null ||
         !await _loadSchedulePolicy() ||
         !mounted ||
@@ -883,16 +913,21 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
 
   String? _scheduleError() {
     if (_group.deliveryMode != ClipGroupDeliveryMode.scheduled) return null;
-    if (!_pending.any((item) => !_hasReceipt(item))) return null;
+    if (!_pending.any(_timeChecked)) return null;
     if (_subscription == null) {
       return _text('ยังโหลดข้อมูลแพ็กเกจไม่ได้ กรุณาลองอีกครั้งก่อนยืนยันตั้งเวลา',
           'Your plan has not loaded yet. Try again before confirming the schedule.');
     }
-    for (final item in _pending.where((item) => !_hasReceipt(item))) {
+    for (final item in _pending.where(_timeChecked)) {
       final at = item.scheduledAt;
       if (at == null) {
         return _text('เลือกวันและเวลาของทุกคลิปให้ครบ',
             'Choose a date and time for every clip.');
+      }
+      // A passed time is not a plan limit (2026-12-15).
+      if (!at.isAfter(widget.now())) {
+        return _text('เวลาโพสต์ของบางคลิปผ่านไปแล้ว เลือกเวลาใหม่แล้วส่งอีกครั้ง',
+            'The posting time of some clips has passed. Choose a new time, then send again.');
       }
       if (!_subscription!.allowsScheduleAt(at, now: widget.now())) {
         return _subscription!.scheduleLimitMessage(
@@ -909,7 +944,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
     try {
       if (_stage == 1 &&
           _group.deliveryMode == ClipGroupDeliveryMode.scheduled &&
-          _pending.any((item) => !_hasReceipt(item))) {
+          _pending.any(_timeChecked)) {
         if (!await _loadSchedulePolicy()) return;
         final problem = _scheduleError();
         if (problem != null) {
@@ -1080,6 +1115,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
       setState(() {
         _group = result.group;
         _syncDrafts();
+        _pruneRetime();
         _result = widget.showsSendProgress;
         _justCompleted = result.remaining == 0 && result.group.isComplete;
         // The member's own Cancel on the send page is not a failure: the
@@ -1722,8 +1758,9 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
       time = localizeReviewMessage(context, 'โพสต์เลย');
     } else if (item.scheduledAt case final at?) {
       time = postDeeDateTime(at, languageCode: languageCode, now: current);
-      // A part that already started sending keeps its time as it is.
-      if (draft != null && !_hasReceipt(item)) {
+      // A part that already started sending keeps its time as it is, unless
+      // PostDee said it was not sent and its time passed (2026-12-15).
+      if (draft != null && _timeChecked(item)) {
         if (!at.isAfter(current)) {
           problem = reviewText(context, 'เวลาผ่านไปแล้ว', 'Time has passed');
         } else if (_subscription != null &&
@@ -1731,6 +1768,10 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
           problem =
               _text('เกินช่วงที่ตั้งเวลาได้', 'Beyond the scheduling limit');
         }
+      } else if (widget.onCheckPartNotSent != null &&
+          _timePassedWithUpload(item) &&
+          !_retimeReceived.contains(item.draftId)) {
+        problem = reviewText(context, 'เวลาผ่านไปแล้ว', 'Time has passed');
       }
     } else {
       time = _text('ยังไม่ได้เลือกเวลา', 'No time chosen yet');
@@ -1924,6 +1965,10 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (!item.isAccepted) ...[
+            if (_retimeNote(item) case final note?) ...[
+              note,
+              const SizedBox(height: AppTheme.spaceMd),
+            ],
             if (scheduled)
               PublishSchedulePanel(
                   key: ValueKey('clip-group-schedule-panel-${item.draftId}'),
@@ -1934,7 +1979,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                   schedulePlan: _subscription?.plan,
                   scheduleMaxAheadDays: _subscription?.maxScheduleAheadDays,
                   scheduleAvailable: _quota?.canSchedule,
-                  enabled: _editable(item),
+                  enabled: _scheduleEditable(item),
                   modeEnabled: false,
                   showModeControls: false,
                   keyPrefix: 'clip-group-${item.draftId}',
@@ -2113,11 +2158,15 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
       if (item.isAccepted)
         PostDeeBalancedWrap(child: Text(_acceptedTime(item)))
       else if (_group.deliveryMode == ClipGroupDeliveryMode.immediate)
-        PostDeeBalancedWrap(child: Text(_text('ส่งทันทีหลังยืนยัน', 'Sends as soon as you confirm'))),
+        PostDeeBalancedWrap(child: Text(_text('ส่งทันทีหลังยืนยัน', 'Sends as soon as you confirm')))
+      else if (_retimeNote(item) case final note?) ...[
+        note,
+        const SizedBox(height: AppTheme.spaceSm),
+      ],
       Wrap(spacing: AppTheme.spaceSm, runSpacing: AppTheme.spaceSm, children: [
         PostDeePressFeedback(child: OutlinedButton(
             key: ValueKey('clip-group-date-${item.draftId}'),
-            onPressed: _editable(item) &&
+            onPressed: _scheduleEditable(item) &&
                     _group.deliveryMode == ClipGroupDeliveryMode.scheduled
                 ? () => _pickDate(item)
                 : null,
@@ -2126,7 +2175,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                 : clipGroupDate(context, date))))),
         PostDeePressFeedback(child: OutlinedButton(
             key: ValueKey('clip-group-time-${item.draftId}'),
-            onPressed: _editable(item) &&
+            onPressed: _scheduleEditable(item) &&
                     date != null &&
                     _group.deliveryMode == ClipGroupDeliveryMode.scheduled
                 ? () => _pickTime(item)

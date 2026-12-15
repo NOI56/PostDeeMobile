@@ -146,6 +146,7 @@ export '../shared/post_schedule_policy.dart';
 part 'uploader_clip_group.dart';
 part 'uploader_clip_group_composer.dart';
 part 'uploader_clip_group_parts.dart';
+part 'uploader_clip_group_retime.dart';
 part 'uploader_clip_group_send.dart';
 part 'uploader_caption_controls.dart';
 part 'uploader_separate_schedule.dart';

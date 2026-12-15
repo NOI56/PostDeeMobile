@@ -420,7 +420,8 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     if (_stills.containsKey(source.id)) return;
     final count = _stillCount(source);
     _stills[source.id] = List<Uint8List?>.filled(count, null);
-    for (var i = 0; i < count; i++) {
+    // Spread across the strip first; tiles show the nearest loaded still.
+    for (final i in spreadStillOrder(count)) {
       _stillQueue.add((source.id, i));
     }
     while (_stillLanes < _frameLoadLanes) {

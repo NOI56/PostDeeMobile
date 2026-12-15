@@ -189,20 +189,29 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
         (File video, int frameTimeMs) => readStripStill(video, frameTimeMs,
             toleranceMs: stripStillToleranceMs(durationMs, _stillCount),
             isCurrent: () => !_disposed && _owner.isCurrent);
-    for (var index = 0; index < _stillCount; index++) {
-      if (_disposed || _ownerChanged || !_owner.isCurrent) return;
-      final timeMs = ((index + 0.5) / _stillCount * durationMs).round();
-      Uint8List? bytes;
-      try {
-        bytes = await source(file, timeMs);
-      } catch (_) {
-        bytes = null;
-      }
-      if (_disposed || _ownerChanged || !_owner.isCurrent) return;
-      if (bytes != null && bytes.isNotEmpty) {
-        _frames.value = List<Uint8List?>.of(_frames.value)..[index] = bytes;
+    // Spread across the strip first, a few at a time, so the phone's reader
+    // and FFmpeg work side by side.
+    final order = spreadStillOrder(_stillCount);
+    var next = 0;
+    Future<void> lane() async {
+      while (next < order.length) {
+        if (_disposed || _ownerChanged || !_owner.isCurrent) return;
+        final index = order[next++];
+        final timeMs = ((index + 0.5) / _stillCount * durationMs).round();
+        Uint8List? bytes;
+        try {
+          bytes = await source(file, timeMs);
+        } catch (_) {
+          bytes = null;
+        }
+        if (_disposed || _ownerChanged || !_owner.isCurrent) return;
+        if (bytes != null && bytes.isNotEmpty) {
+          _frames.value = List<Uint8List?>.of(_frames.value)..[index] = bytes;
+        }
       }
     }
+
+    await Future.wait([for (var count = 0; count < 3; count++) lane()]);
   }
 
   ClipSplitPlan _createPlan({

@@ -291,6 +291,8 @@ class _VideoTrimScreenState extends State<VideoTrimScreen>
         (File video, int frameTimeMs) => readStripStill(video, frameTimeMs,
             toleranceMs: stripStillToleranceMs(durationMs, _frameCount),
             isCurrent: () => !_disposed && _owner.isCurrent);
+    // Spread across the strip first, so every part soon has a near still.
+    final order = spreadStillOrder(_frameCount);
     var next = 0;
 
     // Each lane takes the next still in turn; every still lands in its own
@@ -298,7 +300,7 @@ class _VideoTrimScreenState extends State<VideoTrimScreen>
     Future<void> lane() async {
       while (next < _frameCount) {
         if (_disposed || !_owner.isCurrent || _ownerChanged) return;
-        final i = next++;
+        final i = order[next++];
         final timeMs = ((i + 0.5) / _frameCount * durationMs).round();
         Uint8List? bytes;
         try {

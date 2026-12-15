@@ -255,15 +255,19 @@ void main() {
     final harness = _Harness(tester);
     await harness.open(ownStills: false);
 
-    expect(asked, hasLength(20));
-    expect(asked.first.frameTimeMs, 1500);
-    expect(asked.last.frameTimeMs, 58500);
+    // From the middle of the strip outwards; stills asked while the phone's
+    // reader is busy go to FFmpeg (none in tests).
+    expect(asked, isNotEmpty);
+    expect(asked.first.frameTimeMs, 31500);
+    expect({for (var i = 0; i < 20; i++) 1500 + i * 3000},
+        containsAll(asked.map((request) => request.frameTimeMs)));
     for (final request in asked) {
       expect(request.path, File(_video.path).absolute.path);
       expect(request.width, stripStillWidth);
       expect(request.height, stripStillHeight);
       expect(request.toleranceMs, 1500);
-    }
+    }    // FFmpeg (absent here) gives up on its own after its 8 s limit.
+    await tester.pump(const Duration(seconds: 9));
   });
 
   testWidgets('the add button sits on its own dock at the end of the strip',

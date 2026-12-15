@@ -108,31 +108,64 @@ void main() {
         ['slow.mp4', 'other.mp4']);
   });
 
-  test('stills are sent one at a time, so waiting does not count', () async {
-    nativeVideoStillTimeout = const Duration(milliseconds: 150);
-    var running = 0;
-    var most = 0;
+  test('a still asked for while the phone is busy goes to FFmpeg', () async {
+    final gate = Completer<void>();
     nativeVideoStillReader = (request) async {
-      running++;
-      most = running > most ? running : most;
-      await Future<void>.delayed(const Duration(milliseconds: 60));
-      running--;
+      asked.add(request);
+      await gate.future;
       return native;
     };
+    var fallbacks = 0;
+    Future<Uint8List?> read(int timeMs) => readVideoStill(clip('both.mp4'),
+            frameTimeMs: timeMs, width: 72, height: 128, fallback: () async {
+          fallbacks++;
+          return ffmpeg;
+        });
 
-    final stills = await Future.wait([
-      for (var index = 0; index < 5; index++)
-        readVideoStill(clip('lanes.mp4'),
-            frameTimeMs: index * 1000,
-            width: 72,
-            height: 128,
-            fallback: () async => ffmpeg),
-    ]);
+    final first = read(0);
+    expect(await read(1000), ffmpeg);
+    gate.complete();
+    expect(await first, native);
+    expect(await read(2000), native);
+    expect(fallbacks, 1);
+    expect(asked.map((request) => request.frameTimeMs), [0, 2000]);
+  });
 
-    // Five stills take 300 ms in all, longer than the timeout, yet none
-    // timed out: each waited its turn before its clock started.
-    expect(stills, everyElement(native));
-    expect(most, 1);
+  test('a still read once is remembered for the same clip and size',
+      () async {
+    final file = File('${Directory.systemTemp.createTempSync('stills').path}'
+        '${Platform.pathSeparator}kept.mp4')
+      ..writeAsBytesSync([1, 2, 3]);
+    addTearDown(() => file.parent.deleteSync(recursive: true));
+    nativeVideoStillReader = (request) async {
+      asked.add(request);
+      return native;
+    };
+    Future<Uint8List?> read({int width = 72}) => readVideoStill(file,
+        frameTimeMs: 500,
+        width: width,
+        height: 128,
+        fallback: () async => ffmpeg);
+
+    expect(await read(), native);
+    expect(await read(), native);
+    expect(asked, hasLength(1));
+    expect(await read(width: 108), native);
+    expect(asked, hasLength(2));
+    // A changed file is read again.
+    file.writeAsBytesSync([4, 5, 6, 7]);
+    expect(await read(), native);
+    expect(asked, hasLength(3));
+  });
+
+  test('the strip fills from the middle outwards', () {
+    expect(spreadStillOrder(1), [0]);
+    expect(spreadStillOrder(4), [2, 1, 3, 0]);
+    final ten = spreadStillOrder(10);
+    expect(ten.first, 5);
+    expect(ten.toSet(), {for (var i = 0; i < 10; i++) i});
+    expect(ten, hasLength(10));
+    expect(spreadStillOrder(0), isEmpty);
   });
 
   test('strip stills are 72 x 128 with FFmpeg as the fallback', () async {

@@ -115,7 +115,8 @@ void main() {
       };
     });
     await tester.pumpAndSettle();
-    expect(reads.map((read) => read.$2), coverFrameStillTimesMs(20000));
+    expect(reads.map((read) => read.$2).toList()..sort(),
+        coverFrameStillTimesMs(20000));
     expect(reads.map((read) => read.$1).toSet(), {fixture.video.path});
 
     final strip = find.byKey(const ValueKey('cover-frame-strip'));
@@ -170,8 +171,11 @@ void main() {
     });
     await tester.pumpAndSettle();
 
-    expect(asked.map((request) => request.frameTimeMs),
-        coverFrameStillTimesMs(20000));
+    // Stills asked while the phone's reader is busy go to FFmpeg (none in
+    // tests), so only some reach the phone.
+    expect(asked, isNotEmpty);
+    expect(coverFrameStillTimesMs(20000),
+        containsAll(asked.map((request) => request.frameTimeMs)));
     for (final request in asked) {
       expect(request.path, fixture.video.absolute.path);
       expect(request.width, coverFrameStillWidth);

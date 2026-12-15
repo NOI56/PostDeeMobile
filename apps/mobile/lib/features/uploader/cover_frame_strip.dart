@@ -70,7 +70,13 @@ class CoverFrameStripTrack extends StatelessWidget {
                     child: Row(
                       key: const ValueKey('cover-frame-strip-stills'),
                       children: [
-                        for (final still in stills)
+                        // A tile still loading shows the nearest loaded
+                        // still, so the strip fills at once and sharpens.
+                        for (final still in [
+                          for (var index = 0; index < stills.length; index++)
+                            nearestCoverFrameStill(
+                                stills, (index + 0.5) / stills.length),
+                        ])
                           Expanded(
                             child: still == null
                                 ? const SizedBox.expand()

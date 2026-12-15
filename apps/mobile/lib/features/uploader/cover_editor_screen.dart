@@ -178,19 +178,28 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
     final read = widget.readFrameStill ??
         coverFrameStillReader(
             toleranceMs: stripStillToleranceMs(_durationMs, timesMs.length));
-    for (var index = 0; index < timesMs.length; index++) {
-      if (!mounted) return;
-      Uint8List? bytes;
-      try {
-        bytes = await read(widget.videoFile, timesMs[index]);
-      } catch (_) {
-        bytes = null;
-      }
-      if (!mounted) return;
-      if (bytes != null && bytes.isNotEmpty) {
-        setState(() => _stills[index] = bytes);
+    // Spread across the strip first, a few at a time, so the phone's reader
+    // and FFmpeg work side by side and every tile soon shows a near still.
+    final order = spreadStillOrder(timesMs.length);
+    var next = 0;
+    Future<void> lane() async {
+      while (next < order.length) {
+        if (!mounted) return;
+        final index = order[next++];
+        Uint8List? bytes;
+        try {
+          bytes = await read(widget.videoFile, timesMs[index]);
+        } catch (_) {
+          bytes = null;
+        }
+        if (!mounted) return;
+        if (bytes != null && bytes.isNotEmpty) {
+          setState(() => _stills[index] = bytes);
+        }
       }
     }
+
+    await Future.wait([for (var count = 0; count < 3; count++) lane()]);
   }
 
   static const _previewUnavailableMessage =

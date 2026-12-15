@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/auth/auth_session.dart';
 import '../calendar/calendar_legacy_cover_frame.dart';
 import 'media3_crash_guard.dart';
 
@@ -80,12 +81,9 @@ Future<Uint8List?> _platformVideoStill(NativeVideoStillRequest request) async {
 NativeVideoStillReader? nativeVideoStillReader =
     !kIsWeb && Platform.isAndroid ? _platformVideoStill : null;
 
-/// How long one native still may take, opening the clip included. The
-/// native reader works one still at a time, so stills are sent one at a time
-/// and the clock starts when a still is sent, not while it waits its turn.
-/// A clip whose still takes longer goes to FFmpeg; after
-/// [_maxNativeTimeouts] such stills the native reader is left unused until
-/// the app restarts.
+/// How long one native still may take, opening the clip included. A clip
+/// whose still takes longer goes to FFmpeg; after [_maxNativeTimeouts] such
+/// stills the native reader is left unused until the app restarts.
 @visibleForTesting
 Duration nativeVideoStillTimeout = const Duration(seconds: 6);
 
@@ -94,13 +92,24 @@ final _refusedPaths = <String>{};
 const _maxRefusedPaths = 64;
 const _maxNativeTimeouts = 2;
 var _nativeTimeouts = 0;
-Future<void> _nativeTurn = Future.value();
+
+// The native reader works on one still at a time (Media3 runs one frame
+// extraction at a time), and on real phones it and FFmpeg each took about
+// 0.2-0.3 s a still (Test Lab, 2026-12-16). So a still asked for while the
+// native reader is busy goes to FFmpeg at once: the two work side by side.
+var _nativeBusy = false;
+
+/// Stills already read, newest last, so a screen opened again, or another
+/// screen showing the same clip, shows them at once.
+final _memory = <String, Uint8List>{};
+const _maxRememberedStills = 400;
 
 @visibleForTesting
 void resetNativeVideoStillMemory() {
   _refusedPaths.clear();
   _nativeTimeouts = 0;
-  _nativeTurn = Future.value();
+  _nativeBusy = false;
+  _memory.clear();
 }
 
 /// Half the gap between neighbouring stills when [count] of them cover a
@@ -110,9 +119,51 @@ void resetNativeVideoStillMemory() {
 int stripStillToleranceMs(int durationMs, int count) =>
     count < 1 || durationMs <= 0 ? 0 : durationMs ~/ (count * 2);
 
-/// One still of [video]: the phone's own reader first, else [fallback]
-/// (FFmpeg), which also reads every later still of a clip the phone's reader
-/// failed on.
+/// The order to read [count] strip stills in: the middle first, then the
+/// middles of the halves, and so on, so the whole strip has pictures near
+/// every tile early and fills in from there.
+List<int> spreadStillOrder(int count) {
+  final order = <int>[];
+  final seen = <int>{};
+  var spans = <(int, int)>[(0, count)];
+  while (spans.isNotEmpty) {
+    final next = <(int, int)>[];
+    for (final (start, end) in spans) {
+      if (start >= end) continue;
+      final middle = (start + end) ~/ 2;
+      if (seen.add(middle)) order.add(middle);
+      next
+        ..add((start, middle))
+        ..add((middle + 1, end));
+    }
+    spans = next;
+  }
+  return order;
+}
+
+String _memoryKey(String path, int width, int height, int frameTimeMs) =>
+    '$path|$width|$height|$frameTimeMs';
+
+String? _fileVersion(File video) {
+  try {
+    final stat = video.statSync();
+    return '${stat.size}|${stat.modified.microsecondsSinceEpoch}';
+  } catch (_) {
+    return null;
+  }
+}
+
+void _remember(String key, Uint8List bytes) {
+  _memory.remove(key);
+  _memory[key] = bytes;
+  while (_memory.length > _maxRememberedStills) {
+    _memory.remove(_memory.keys.first);
+  }
+}
+
+/// One still of [video]: a remembered one, else the phone's own reader when
+/// it is free, else [fallback] (FFmpeg), which also reads every later still
+/// of a clip the phone's reader failed on.
 Future<Uint8List?> readVideoStill(
   File video, {
   required int frameTimeMs,
@@ -121,37 +172,67 @@ Future<Uint8List?> readVideoStill(
   int toleranceMs = 0,
   required Future<Uint8List?> Function() fallback,
 }) async {
-  final native = nativeVideoStillReader;
   final path = video.absolute.path;
-  bool usable() =>
-      native != null &&
+  final version = _fileVersion(video);
+  // Remembered stills belong to the account that read them.
+  final owner = PostDeeAuthSessionStore.instance.session.userId;
+  final key = version == null
+      ? null
+      : _memoryKey('$owner|$path|$version', width, height, frameTimeMs);
+  if (key != null) {
+    final remembered = _memory[key];
+    if (remembered != null) {
+      _remember(key, remembered);
+      return remembered;
+    }
+  }
+  final bytes = await _read(path,
+      frameTimeMs: frameTimeMs,
+      width: width,
+      height: height,
+      toleranceMs: toleranceMs,
+      fallback: fallback);
+  if (key != null && bytes != null && bytes.isNotEmpty) _remember(key, bytes);
+  return bytes;
+}
+
+Future<Uint8List?> _read(
+  String path, {
+  required int frameTimeMs,
+  required int width,
+  required int height,
+  required int toleranceMs,
+  required Future<Uint8List?> Function() fallback,
+}) async {
+  final native = nativeVideoStillReader;
+  if (native != null &&
+      !_nativeBusy &&
       _nativeTimeouts < _maxNativeTimeouts &&
-      !_refusedPaths.contains(path);
-  if (usable()) {
-    final previous = _nativeTurn;
-    final done = Completer<void>();
-    _nativeTurn = done.future;
+      !_refusedPaths.contains(path)) {
+    _nativeBusy = true;
+    var timedOut = false;
     try {
-      await previous;
-      // An earlier still of this clip may have failed while this one waited.
-      if (usable()) {
-        final bytes = await native!(NativeVideoStillRequest(
-          path: path,
-          frameTimeMs: frameTimeMs,
-          width: width,
-          height: height,
-          toleranceMs: toleranceMs,
-        )).timeout(nativeVideoStillTimeout);
-        if (bytes != null && bytes.isNotEmpty) return bytes;
-        _refuse(path);
-      }
+      final bytes = await native(NativeVideoStillRequest(
+        path: path,
+        frameTimeMs: frameTimeMs,
+        width: width,
+        height: height,
+        toleranceMs: toleranceMs,
+      )).timeout(nativeVideoStillTimeout);
+      if (bytes != null && bytes.isNotEmpty) return bytes;
+      _refuse(path);
     } on TimeoutException {
+      timedOut = true;
       _nativeTimeouts++;
       _refuse(path);
     } catch (_) {
       _refuse(path);
     } finally {
-      done.complete();
+      // A still that timed out may still be running natively; the reader is
+      // only offered again once two such stills have not stopped it.
+      if (!timedOut || _nativeTimeouts < _maxNativeTimeouts) {
+        _nativeBusy = false;
+      }
     }
   }
   return fallback();

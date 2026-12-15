@@ -34,6 +34,7 @@ Future<Map<String, Object?>> _readStrip({
   required int height,
   required int lanes,
   required Future<Uint8List?> Function(int timeMs) read,
+  List<int>? order,
 }) async {
   final watch = Stopwatch()..start();
   int? firstMs;
@@ -42,7 +43,7 @@ Future<Map<String, Object?>> _readStrip({
   var rightSize = 0;
   Future<void> lane() async {
     while (next < count) {
-      final index = next++;
+      final index = order == null ? next++ : order[next++];
       final bytes = await read(((index + 0.5) / count * durationMs).round());
       firstMs ??= watch.elapsedMilliseconds;
       if (bytes == null || bytes.isEmpty) continue;
@@ -215,6 +216,57 @@ void main() {
         ),
         details: (result) => result,
       );
+      // What the app does now: the phone's reader and FFmpeg side by side,
+      // three stills at a time, from the middle of the strip outwards.
+      resetNativeVideoStillMemory();
+      final order = spreadStillOrder(count);
+      final app = await recorder.time(
+        '$name editor strip $count (app: phone + FFmpeg)',
+        () => _readStrip(
+          durationMs: durationMs,
+          count: count,
+          width: stripStillWidth,
+          height: stripStillHeight,
+          lanes: 3,
+          order: order,
+          read: (timeMs) => readStripStill(clip, timeMs,
+              toleranceMs: stripStillToleranceMs(durationMs, count)),
+        ),
+        details: (result) => result,
+      );
+      resetNativeVideoStillMemory();
+      final appCover = await recorder.time(
+        '$name cover strip 10 (app: phone + FFmpeg)',
+        () => _readStrip(
+          durationMs: durationMs,
+          count: coverFrameStillCount,
+          width: coverFrameStillWidth,
+          height: coverFrameStillHeight,
+          lanes: 3,
+          order: spreadStillOrder(coverFrameStillCount),
+          read: (timeMs) => coverFrameStillReader(
+              toleranceMs: stripStillToleranceMs(
+                  durationMs, coverFrameStillCount))(clip, timeMs),
+        ),
+        details: (result) => result,
+      );
+      // Opening the same screen again: every still is remembered.
+      await recorder.time(
+        '$name editor strip $count (app, opened again)',
+        () => _readStrip(
+          durationMs: durationMs,
+          count: count,
+          width: stripStillWidth,
+          height: stripStillHeight,
+          lanes: 3,
+          order: order,
+          read: (timeMs) => readStripStill(clip, timeMs,
+              toleranceMs: stripStillToleranceMs(durationMs, count)),
+        ),
+        details: (result) => result,
+      );
+      expect(app['rightSize'], count, reason: name);
+      expect(appCover['rightSize'], coverFrameStillCount, reason: name);
       expect(hardware['stills'], count);
       expect(before['stills'], count);
       expect(now['rightSize'], count, reason: name);

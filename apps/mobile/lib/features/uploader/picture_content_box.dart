@@ -193,6 +193,34 @@ PictureContentBox? widePictureInBars(PictureContentBox? box,
   );
 }
 
+/// The shape of a cover image (width / height): the 9:16 cut from the
+/// middle of the frame that the cover processor makes.
+const pictureCoverShape = 9 / 16;
+
+/// [box] (fractions of a frame of [frameShape], width / height in square
+/// pixels) as fractions of the 9:16 cover cut from that frame's middle, so a
+/// chosen cover can show the picture between the bars the way the uploaded
+/// cover is cut from it. A part of the box outside the cover falls outside
+/// 0..1.
+PictureContentBox pictureContentInCover(PictureContentBox box,
+    {required double frameShape}) {
+  if (!frameShape.isFinite || frameShape <= 0) return box;
+  var cutLeft = 0.0, cutTop = 0.0, cutWidth = 1.0, cutHeight = 1.0;
+  if (frameShape > pictureCoverShape) {
+    cutWidth = pictureCoverShape / frameShape;
+    cutLeft = (1 - cutWidth) / 2;
+  } else {
+    cutHeight = frameShape / pictureCoverShape;
+    cutTop = (1 - cutHeight) / 2;
+  }
+  return PictureContentBox(
+    left: (box.left - cutLeft) / cutWidth,
+    top: (box.top - cutTop) / cutHeight,
+    width: box.width / cutWidth,
+    height: box.height / cutHeight,
+  );
+}
+
 String _fraction(double value) => value.toStringAsFixed(5);
 
 /// FFmpeg's cut of the picture in [box] out of a square-pixel frame, at

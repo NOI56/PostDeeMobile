@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/features/uploader/cover_image_processor.dart';
+import 'package:postdee_mobile/features/uploader/picture_content_box.dart';
 import 'package:postdee_mobile/features/uploader/publish_picture_shape.dart';
 import 'package:postdee_mobile/features/uploader/publish_video_plan.dart';
 
@@ -167,6 +168,83 @@ void main() {
     expect(filter,
         '$publishSquarePixelsFilter,scale=1080:1920:force_original_aspect_ratio=decrease:force_divisible_by=2');
     expect(filter, isNot(contains('crop=')));
+  });
+
+  group('a post that fills the screen from a picture between black bars', () {
+    // Owner request 2026-12-15: its cover is cut from that picture, as the
+    // video is, so Instagram's and Facebook's cover has no bars either.
+    const bars = PictureContentBox(left: 0, top: .4, width: 1, height: .2);
+
+    test('cuts the frame to the picture before the 9:16 cover crop', () {
+      final arguments = buildCoverImageArguments(
+        inputPath: 'clip.mp4',
+        outputPath: 'cover.jpg',
+        design: const CoverDesign(coverFrameTimeMs: 2500),
+        pictureContent: bars,
+      );
+
+      expect(
+          arguments[arguments.indexOf('-vf') + 1],
+          '$publishSquarePixelsFilter,'
+          '${pictureContentCropFilter(bars)},'
+          'scale=1080:1920:force_original_aspect_ratio=increase,'
+          'crop=1080:1920');
+    });
+
+    test('never cuts the full-frame still or an imported image', () {
+      for (final arguments in [
+        buildCoverImageArguments(
+          inputPath: 'clip.mp4',
+          outputPath: 'poster.jpg',
+          design: const CoverDesign(),
+          fullFrame: true,
+          pictureContent: bars,
+        ),
+        buildCoverImageArguments(
+          inputPath: 'imported-cover.png',
+          outputPath: 'cover.jpg',
+          design: const CoverDesign(),
+          sourceKind: CoverSourceKind.galleryImage,
+          pictureContent: bars,
+        ),
+      ]) {
+        expect(arguments[arguments.indexOf('-vf') + 1],
+            isNot(contains(pictureContentCropFilter(bars))));
+      }
+    });
+
+    test('the processor renders the cut it is asked for', () async {
+      final root = Directory.systemTemp.createTempSync('postdee-cover-cut-');
+      addTearDown(() {
+        if (root.existsSync()) root.deleteSync(recursive: true);
+      });
+      final video = File('${root.path}${Platform.pathSeparator}clip.mp4')
+        ..writeAsBytesSync(List<int>.filled(16, 1));
+      List<String>? executed;
+      final processor = FfmpegCoverImageProcessor(
+        probeHdr: (_) async => false,
+        createWorkingDirectory: () async =>
+            Directory('${root.path}${Platform.pathSeparator}work')
+              ..createSync(recursive: true),
+        runCommand: (arguments) async {
+          executed = arguments;
+          File(arguments.last).writeAsBytesSync(const [1, 2, 3]);
+          return true;
+        },
+      );
+
+      final result = await processor(CoverImageRequest(
+        videoFile: video,
+        fileName: 'clip.mp4',
+        design: const CoverDesign(coverFrameTimeMs: 1500),
+        pictureContent: bars,
+      ));
+      addTearDown(result.cleanupTemporaryFiles);
+
+      expect(executed![executed!.indexOf('-vf') + 1],
+          contains(pictureContentCropFilter(bars)));
+      expect(executed, containsAllInOrder(['-ss', '1.500', '-i', video.path]));
+    });
   });
 
   test('gallery cover arguments use the imported image without seeking', () {

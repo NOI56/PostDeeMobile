@@ -46,7 +46,10 @@ class _VideoPreviewCard extends StatelessWidget {
   final bool fillsScreen;
 
   /// With [fillsScreen], the picture between black bars baked into a
-  /// portrait clip's frame: its middle fills the card.
+  /// portrait clip's frame, as fractions of the image shown: the frame's
+  /// still, or with [showsChosenCover] the 9:16 cover
+  /// ([pictureContentInCover]). Its middle fills the card, as the post and
+  /// its uploaded cover will.
   final PictureContentBox? fillContent;
   final bool isSubmitting;
   final VoidCallback onPickVideo;
@@ -147,14 +150,17 @@ class _VideoPreviewCard extends StatelessWidget {
         !isVerticalNineBySixteen(width: width, height: height);
     final imageFit = letterbox ? BoxFit.contain : BoxFit.cover;
     // A portrait frame with a wide picture between black bars fills the
-    // card from that picture's middle, as the post will.
-    final content = hasCoverImage &&
-            fillsScreen &&
-            !showsChosenCover &&
-            width != null &&
-            height != null
-        ? fillContent
-        : null;
+    // card from that picture's middle, as the post will; a chosen cover is
+    // cut the same way, as the send uploads it.
+    final contentFrameShape = showsChosenCover
+        ? pictureCoverShape
+        : width != null && height != null
+            ? width / height
+            : null;
+    final content =
+        hasCoverImage && fillsScreen && contentFrameShape != null
+            ? fillContent
+            : null;
     final Widget? picture = !hasCoverImage
         ? null
         : hasCoverBytes
@@ -193,7 +199,7 @@ class _VideoPreviewCard extends StatelessWidget {
                   ? picture
                   : PictureContentCover(
                       content: content,
-                      frameAspectRatio: width! / height!,
+                      frameAspectRatio: contentFrameShape!,
                       child: picture),
             ),
           Center(

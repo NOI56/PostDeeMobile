@@ -213,7 +213,8 @@ void main() {
     const bars = PictureContentBox(left: 0, top: .4, width: 1, height: .2);
 
     Future<List<String>> mountWith(
-        WidgetTester tester, PictureContentBox? content) async {
+        WidgetTester tester, PictureContentBox? content,
+        {UploaderCoverEditorLauncher? openCoverEditor}) async {
       final pickedVideo = _pickedVideo(width: 720, height: 1600);
       final still = File('assets/images/brand/postdee_mark.png').absolute;
       final reads = <String>[];
@@ -226,6 +227,7 @@ void main() {
                   connectedPublishingReadinessForTests,
               loadSocialConnections: () => SynchronousFuture(const []),
               pickVideo: () async => pickedVideo,
+              openCoverEditor: openCoverEditor,
               readPictureContent: (path, {durationSeconds}) async {
                 reads.add(path);
                 return content;
@@ -274,6 +276,50 @@ void main() {
         expect(cover.content, bars);
         expect(cover.frameAspectRatio, closeTo(720 / 1600, 1e-9));
       }
+    });
+
+    testWidgets(
+        'with fill, the cover picker and a chosen cover show the picture '
+        'cut as the send uploads it', (tester) async {
+      final coverFile = File('assets/images/brand/postdee_mark.png').absolute;
+      final requests = <CoverEditorRequest>[];
+      await mountWith(tester, bars, openCoverEditor: (context, request) async {
+        requests.add(request);
+        return CoverEditorResult(
+          localImagePath: coverFile.path,
+          sizeBytes: coverFile.lengthSync(),
+          design: const CoverDesign(coverFrameTimeMs: 1200),
+        );
+      });
+      final fill = find.byKey(const ValueKey('uploader-picture-fit-fill'));
+      await tester.ensureVisible(fill);
+      await tester.pumpAndSettle();
+      await tester.tap(fill);
+      await tester.pumpAndSettle();
+      await _openCoverEditor(tester);
+
+      expect(requests.single.pictureContent, bars);
+      await tester.scrollUntilVisible(
+          find.byKey(const ValueKey('uploader-video-preview-open')), -300,
+          scrollable: uploaderMainScroll);
+      await tester.pumpAndSettle();
+      final inCover = pictureContentInCover(bars, frameShape: 720 / 1600);
+      final card = find.ancestor(
+          of: find.byKey(const ValueKey('uploader-cover-preview-image')),
+          matching: find.byType(PictureContentCover));
+      expect(tester.widget<PictureContentCover>(card).content, inCover);
+      expect(tester.widget<PictureContentCover>(card).frameAspectRatio,
+          pictureCoverShape);
+
+      // The whole picture shows the chosen cover as it is.
+      final whole = find.byKey(const ValueKey('uploader-picture-fit-whole'));
+      await tester.ensureVisible(whole);
+      await tester.pumpAndSettle();
+      await tester.tap(whole);
+      await tester.pumpAndSettle();
+      expect(card, findsNothing);
+      expect(find.byKey(const ValueKey('uploader-cover-preview-image')),
+          findsOneWidget);
     });
 
     testWidgets('a portrait clip without bars still has no switch',

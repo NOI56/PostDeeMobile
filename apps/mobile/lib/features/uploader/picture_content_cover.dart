@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter/widgets.dart';
 
 import 'picture_content_box.dart';
@@ -49,5 +52,46 @@ class PictureContentCover extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// A chosen 9:16 cover image ([bytes], else [file]) the way the post sends
+/// it. With [content] (the picture between black bars, as fractions of the
+/// cover: [pictureContentInCover]) the middle of that picture covers this
+/// widget, as the uploaded cover is cut from it; otherwise the image is
+/// drawn as it is, with [fit].
+class ChosenCoverPicture extends StatelessWidget {
+  const ChosenCoverPicture({
+    super.key,
+    this.bytes,
+    this.file,
+    this.content,
+    this.fit = BoxFit.cover,
+    this.imageKey,
+    this.errorBuilder,
+  }) : assert(bytes != null || file != null);
+
+  final Uint8List? bytes;
+  final File? file;
+  final PictureContentBox? content;
+  final BoxFit fit;
+
+  /// The key of the [Image] itself.
+  final Key? imageKey;
+  final ImageErrorWidgetBuilder? errorBuilder;
+
+  @override
+  Widget build(BuildContext context) {
+    final content = this.content;
+    final imageFit = content == null ? fit : BoxFit.fill;
+    final bytes = this.bytes;
+    final image = bytes != null && bytes.isNotEmpty
+        ? Image.memory(bytes,
+            key: imageKey, fit: imageFit, errorBuilder: errorBuilder)
+        : Image.file(file!,
+            key: imageKey, fit: imageFit, errorBuilder: errorBuilder);
+    if (content == null) return image;
+    return PictureContentCover(
+        content: content, frameAspectRatio: pictureCoverShape, child: image);
   }
 }

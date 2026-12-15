@@ -9,6 +9,8 @@ import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
+import 'picture_content_box.dart';
+import 'picture_content_cover.dart';
 import 'review_localizations.dart';
 
 @immutable
@@ -35,6 +37,7 @@ class PublishPostPreviewData {
     required this.caption,
     this.coverImagePath,
     Uint8List? coverImageBytes,
+    this.coverContent,
   })  : channels = List.unmodifiable(channels),
         coverImageBytes = coverImageBytes == null
             ? null
@@ -44,6 +47,11 @@ class PublishPostPreviewData {
   final String caption;
   final String? coverImagePath;
   final Uint8List? coverImageBytes;
+
+  /// The picture between black bars in the 9:16 cover when the post fills
+  /// the screen from it ([pictureContentInCover]): the cover is shown cut
+  /// from it, as the send uploads it.
+  final PictureContentBox? coverContent;
 }
 
 const _supportedPlatforms = {
@@ -335,6 +343,26 @@ class _PublishPostPreviewPaneState extends State<PublishPostPreviewPane> {
             child: ReviewText('ยังแสดงปกไม่ได้',
                 style: TextStyle(color: AppTheme.onDarkPrimary)));
     final bytes = widget.data.coverImageBytes;
+    final content = widget.data.coverContent;
+    if (content != null) {
+      return ColoredBox(
+        color: Colors.black,
+        child: Center(
+          child: AspectRatio(
+            aspectRatio: pictureCoverShape,
+            child: ChosenCoverPicture(
+              bytes: bytes,
+              file: bytes != null && bytes.isNotEmpty
+                  ? null
+                  : File(widget.data.coverImagePath!),
+              content: content,
+              imageKey: const ValueKey('preview-cover-image'),
+              errorBuilder: unavailable,
+            ),
+          ),
+        ),
+      );
+    }
     return ColoredBox(
       color: Colors.black,
       child: bytes != null && bytes.isNotEmpty

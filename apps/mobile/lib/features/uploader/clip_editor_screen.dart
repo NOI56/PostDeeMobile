@@ -240,11 +240,12 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
   final _scroll = ScrollController();
 
   // While playing, the play line runs on between the player's reports every
-  // frame (see [ClipEditPlayheadGlide]); [_timeShown] redraws the clock alone.
+  // frame (see [ClipEditPlayheadGlide]); [_clockTick] redraws the clock alone
+  // (a counter: the time itself may come back to a value it had before).
   final _playhead = ClipEditPlayheadGlide();
   Duration _glideElapsed = Duration.zero;
   Ticker? _glideTicker; // made on the first play
-  final _timeShown = ValueNotifier<double>(0);
+  final _clockTick = ValueNotifier<int>(0);
   double? _pixelsPerSecond;
   bool _userScrolling = false;
 
@@ -313,7 +314,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     PostDeeAuthSessionStore.instance.removeListener(_sessionChanged);
     _toastTimer?.cancel();
     _glideTicker?.dispose();
-    _timeShown.dispose();
+    _clockTick.dispose();
     _scroll.dispose();
     _seeks.dispose();
     for (final controller in _players.values) {
@@ -616,7 +617,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     if (shown == null || shown == _time) return;
     _time = shown;
     _followTime();
-    _timeShown.value = shown;
+    _clockTick.value++;
   }
 
   Future<void> _togglePlay() async {
@@ -628,6 +629,8 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     if (_time >= project.durationSeconds - 0.05) _time = 0;
     setState(() => _playing = true);
     _playhead.reset();
+    // The ticker's clock starts again from zero with it.
+    _glideElapsed = Duration.zero;
     final glide = _glideTicker ??= createTicker((elapsed) {
       _glideElapsed = elapsed;
       _glideFrame();
@@ -757,7 +760,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     final look = _timeLook();
     _time = time;
     if (_timeLook() == look) {
-      _timeShown.value = time;
+      _clockTick.value++;
     } else {
       setState(() {});
     }
@@ -1718,8 +1721,8 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
               child: Padding(
                 padding:
                     const EdgeInsets.symmetric(horizontal: AppTheme.spaceSm),
-                child: ValueListenableBuilder<double>(
-                  valueListenable: _timeShown,
+                child: ValueListenableBuilder<int>(
+                  valueListenable: _clockTick,
                   builder: (context, _, __) => PostDeeBalancedWrap(
                       child: Text(
                     '${formatTrimClock(_time)} / ${formatTrimClock(project.durationSeconds)}',

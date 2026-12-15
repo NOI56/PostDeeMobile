@@ -672,6 +672,92 @@ void main() {
     expect(resumed, same(source));
   });
 
+  // Real Staging test of PR #689 (2026-12-15): after every part of a set was
+  // taken, Home still offered "ทำชุดคลิปต่อ / ถัดไป: ตรวจทั้งชุด" for its kept
+  // source clip, which only opens the set's results.
+  ClipGroupDraft finishedGroup({bool allAccepted = true}) => ClipGroupDraft(
+        id: 'clip-group',
+        ownerUserId: 'seller',
+        sourceDraftId: 'original',
+        title: 'Original clip',
+        sharedCaption: 'Finished set caption',
+        deliveryMode: ClipGroupDeliveryMode.scheduled,
+        createdAt: _now.subtract(const Duration(days: 1)),
+        updatedAt: _now,
+        revision: 3,
+        items: [
+          ClipGroupItem(
+              draftId: 'part-1',
+              index: 0,
+              sourceStartSeconds: 0,
+              sourceEndSeconds: 90,
+              platformApiValues: const {'YOUTUBE_SHORTS'},
+              acceptedPostId: 'post-1'),
+          ClipGroupItem(
+              draftId: 'part-2',
+              index: 1,
+              sourceStartSeconds: 90,
+              sourceEndSeconds: 180,
+              platformApiValues: const {'YOUTUBE_SHORTS'},
+              acceptedPostId: allAccepted ? 'post-2' : null),
+        ],
+      );
+
+  testWidgets('a set whose every part was taken gives Home to the next draft',
+      (tester) async {
+    PublishDraft? resumed;
+    final older = _draft('older', age: 30);
+    await tester.pumpWidget(_app(_section(
+      loadDrafts: () async => [
+        _draft('original',
+            age: 0, clipGroupId: 'clip-group', isClipGroupSource: true),
+        older,
+      ],
+      loadClipGroups: () async => [finishedGroup()],
+      onResumeDraft: (draft) async => resumed = draft,
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text('ทำชุดคลิปต่อ'), findsNothing);
+    expect(find.text('Finished set caption'), findsNothing);
+    expect(find.text('แคปชั่น older'), findsOneWidget);
+    await _tap(tester, 'home-resume-draft');
+    expect(resumed, same(older));
+  });
+
+  testWidgets('a finished set alone leaves Home without a draft to continue',
+      (tester) async {
+    await tester.pumpWidget(_app(_section(
+      loadDrafts: () async => [
+        _draft('original', clipGroupId: 'clip-group', isClipGroupSource: true),
+      ],
+      loadClipGroups: () async => [finishedGroup()],
+    )));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('home-resume-draft')), findsNothing);
+    expect(find.text('ทำชุดคลิปต่อ'), findsNothing);
+  });
+
+  testWidgets('a set with a part still to send stays the draft to continue',
+      (tester) async {
+    PublishDraft? resumed;
+    final source =
+        _draft('original', clipGroupId: 'clip-group', isClipGroupSource: true);
+    await tester.pumpWidget(_app(_section(
+      loadDrafts: () async => [
+        source,
+        _draft('part-2', age: 1, clipGroupId: 'clip-group'),
+        _draft('older', age: 30),
+      ],
+      loadClipGroups: () async => [finishedGroup(allAccepted: false)],
+      onResumeDraft: (draft) async => resumed = draft,
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text('ทำชุดคลิปต่อ'), findsOneWidget);
+    expect(find.text('Finished set caption'), findsOneWidget);
+    await _tap(tester, 'home-resume-draft');
+    expect(resumed, same(source));
+  });
+
   testWidgets('a group without its source resumes a stable local member',
       (tester) async {
     PublishDraft? resumed;

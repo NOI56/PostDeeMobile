@@ -115,6 +115,10 @@ class ClipGroupDraftListEntry {
       (_group?.sharedCaption ?? primaryDraft.caption).trim().isNotEmpty;
 
   String? get groupId => primaryDraft.clipGroupId;
+
+  /// Every part of the set was taken, so only its results are left to see.
+  /// Home does not offer such a set as work to continue.
+  bool get isFinishedGroup => _group?.isComplete == true;
   bool get isGroup => groupId != null;
   int get clipCount =>
       members.where((draft) => !draft.isClipGroupSource).length;

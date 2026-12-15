@@ -15,6 +15,8 @@ import '../shared/postdee_toast.dart';
 import 'clip_display_name.dart';
 import 'cover_editor_screen.dart';
 import 'cover_image_processor.dart';
+import 'picture_content_box.dart';
+import 'picture_content_cover.dart';
 import 'platform_publish_settings.dart';
 import 'review_localizations.dart';
 import 'tiktok_publishing_settings_sheet.dart';
@@ -116,6 +118,7 @@ class PublishReviewSummary extends StatelessWidget {
     this.platformSettings = const PlatformPublishSettings(),
     this.connectionDisplayNames = const {},
     this.coverResult,
+    this.coverContent,
     this.onPreview,
     this.previewButtonKey,
     this.onEditPlatforms,
@@ -135,6 +138,9 @@ class PublishReviewSummary extends StatelessWidget {
   final PlatformPublishSettings platformSettings;
   final Map<SocialPlatform, String> connectionDisplayNames;
   final CoverEditorResult? coverResult;
+
+  /// See [PublishReviewThumbnail.coverContent].
+  final PictureContentBox? coverContent;
 
   /// The TikTok connection's `inboxDraftCaptionIncluded`. False adds a line
   /// to a TikTok draft row saying the caption must be written in TikTok.
@@ -184,6 +190,7 @@ class PublishReviewSummary extends StatelessWidget {
                 children: [
                   PublishReviewThumbnail(
                     coverResult: coverResult,
+                    coverContent: coverContent,
                     previewImagePath: previewImagePath,
                     previewImageBytes: previewImageBytes,
                     videoAspectLabel: videoAspectLabel,
@@ -496,6 +503,7 @@ class PublishReviewThumbnail extends StatelessWidget {
   const PublishReviewThumbnail({
     super.key,
     required this.coverResult,
+    this.coverContent,
     this.previewImagePath,
     this.previewImageBytes,
     this.videoAspectLabel,
@@ -505,6 +513,11 @@ class PublishReviewThumbnail extends StatelessWidget {
   });
 
   final CoverEditorResult? coverResult;
+
+  /// The picture between black bars in [coverResult] when the post fills
+  /// the screen from it ([pictureContentInCover]): the cover is shown cut
+  /// from it, as the send uploads it.
+  final PictureContentBox? coverContent;
   final String? previewImagePath;
   final Uint8List? previewImageBytes;
   final String? videoAspectLabel;
@@ -543,9 +556,12 @@ class PublishReviewThumbnail extends StatelessWidget {
         children: [
           if (hasImage)
             Positioned.fill(
-              child: hasBytes
-                  ? Image.memory(bytes!, key: imageKey, fit: BoxFit.cover)
-                  : Image.file(file!, key: imageKey, fit: BoxFit.cover),
+              child: ChosenCoverPicture(
+                bytes: hasBytes ? bytes : null,
+                file: hasBytes ? null : file,
+                content: coverResult == null ? null : coverContent,
+                imageKey: imageKey,
+              ),
             )
           else if (fallback case final fallback?)
             Positioned.fill(child: fallback)

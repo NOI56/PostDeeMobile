@@ -53,6 +53,25 @@ extension _UploaderPictureFit on _UploaderScreenState {
   PictureContentBox? get _previewFillContent =>
       _previewFillsScreen ? _clipPictureContent : null;
 
+  /// What the clip card fills from: the picture in the chosen cover when
+  /// there is one ([_chosenCoverFillContent]), else in the clip's frame.
+  PictureContentBox? get _clipCardFillContent =>
+      _coverResult == null ? _previewFillContent : _chosenCoverFillContent;
+
+  /// With [_previewFillContent] and a cover chosen from the clip, where that
+  /// picture sits in the cover ([pictureContentInCover]): the cover is shown
+  /// cut from it, as the send uploads it ([_UploaderCoverUpload]).
+  PictureContentBox? get _chosenCoverFillContent {
+    final content = _previewFillContent;
+    final shape = _clipPictureAspectRatio;
+    if (content == null ||
+        shape == null ||
+        _coverResult?.sourceKind != CoverSourceKind.videoFrame) {
+      return null;
+    }
+    return pictureContentInCover(content, frameShape: shape);
+  }
+
   /// The reader of a clip's picture between black bars: the injected one,
   /// else FFmpeg on the phone, else none.
   PictureContentReader? get _pictureContentReader =>

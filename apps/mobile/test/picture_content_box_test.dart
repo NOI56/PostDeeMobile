@@ -284,4 +284,45 @@ void main() {
       expect((request.width, request.height), (1080, 1920));
     });
   });
+
+  group('the chosen cover', () {
+    // Owner request 2026-12-15: the cover a post that fills from the
+    // picture sends is cut from that picture too, and the app shows the
+    // chosen cover cut the same way.
+    const bars = PictureContentBox(left: 0, top: .4, width: 1, height: .2);
+
+    void expectBox(PictureContentBox actual, PictureContentBox expected) {
+      expect(actual.left, closeTo(expected.left, 1e-9));
+      expect(actual.top, closeTo(expected.top, 1e-9));
+      expect(actual.width, closeTo(expected.width, 1e-9));
+      expect(actual.height, closeTo(expected.height, 1e-9));
+    }
+
+    test('a 9:16 frame is its own cover, so the picture sits where it was',
+        () {
+      expectBox(pictureContentInCover(bars, frameShape: 9 / 16), bars);
+    });
+
+    test('a frame wider than 9:16 loses its sides in the cover', () {
+      // 3:4: the cover keeps the middle three quarters of the width.
+      expectBox(
+          pictureContentInCover(bars, frameShape: .75),
+          const PictureContentBox(
+              left: -.125 / .75, top: .4, width: 1 / .75, height: .2));
+    });
+
+    test('a frame taller than 9:16 loses its top and bottom in the cover',
+        () {
+      // 9:20: the cover keeps the middle 80% of the height.
+      expectBox(
+          pictureContentInCover(bars, frameShape: .45),
+          const PictureContentBox(
+              left: 0, top: .3 / .8, width: 1, height: .2 / .8));
+    });
+
+    test('an unknown frame shape leaves the box alone', () {
+      expect(pictureContentInCover(bars, frameShape: 0), bars);
+      expect(pictureContentInCover(bars, frameShape: double.nan), bars);
+    });
+  });
 }

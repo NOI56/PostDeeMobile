@@ -1,5 +1,23 @@
 # PostDee Mobile
 
+## A sent post's video and the part trimmer under another window (2026-12-15)
+
+- Owner report 2026-12-15, after the seek bar work: in the Play Store app
+  (build 2023) a preview would not play even without a call; tapping changed
+  nothing and the play mark stayed. That build refuses taps whenever Android
+  reports `inactive` (another window has focus: a call's floating window, a
+  chat bubble, a floating app window), which the 2026-12-14 change already
+  fixed for the full-screen previews.
+- Two more clip viewers still treated that state as leaving the app: a sent
+  post's "watch" read refused to run (the member got "the video preview is
+  not ready"), and the part trimmer ("เลือกช่วงคลิป", still used where the
+  clip editor is not) paused its clip. Both now use
+  `postVideoStillOnScreen`; the sent post reads the server again only when
+  the app comes back from leaving, not each time a window comes and goes.
+- Tests: `preview_focus_window_test.dart` (fails on the old code); the
+  post detail and trim suites still pass.
+- Not checked on a phone; customers get it with the next store build.
+
 ## The cover of a post filled from a picture between black bars (2026-12-15)
 
 - Owner request 2026-12-15 ("แก้เลย"), the leftover of the section below: a

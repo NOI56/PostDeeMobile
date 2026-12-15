@@ -1114,7 +1114,8 @@ These come from `GET /social-connections/TIKTOK/publishing-options` and from
 | `INVALID_POST_STATS_RANGE` | 400 | `GET /post-stats/summary` and `GET /post-stats/posts`: `range` is present but not `7d` or `30d` (checked only when stats are available to the member) |
 | `INVALID_POST_STATS_ACCOUNT_SET` | 400 | `GET /post-stats/summary` and `GET /post-stats/posts`: `accountSet` is present but not one whole number from 1 to 10 (checked after `range`, only when stats are available to the member) |
 | `POST_STATS_SYNC_PROVIDER_UNAVAILABLE` | log | Internal: the stats sync stopped because PostProxy was down, refused the key or rate limited; the next hourly run tries again |
-| `POST_STATS_SYNC_BATCH_SKIPPED` | log | Internal: one batch of up to 50 posts failed with another PostProxy error; it is read again at its next turn |
+| `POST_STATS_SYNC_BATCH_SKIPPED` | log | Internal: a post PostProxy still has could not be read, or the run's call bound ended the search for the post behind a failed batch; those posts are read again at their next turn |
+| `POST_STATS_SYNC_POST_GONE` | log | Internal: a post whose stats call failed on its own is no longer at PostProxy (`404`); its rows are never asked again |
 
 ### Store purchase verification (`POST /billing/store/verify`)
 
@@ -7070,8 +7071,15 @@ snapshot PostProxy returns is stored as the last one of its UTC day
 `statsUpdatedAt`. A row asked without new numbers (none yet, a Basic member,
 a skipped batch) records only the check time (`statsCheckedAt`), so it waits
 its turn. PostProxy being down, refusing the key or rate limiting (or a
-network failure) stops the run; any other PostProxy error skips that batch and
-is reported. Logs carry counts only.
+network failure) stops the run. Any other PostProxy error fails the whole
+call, so the batch is halved until the post behind it stands alone, and the
+other posts still get their numbers; every call counts against the 20 per
+run, and what the bound leaves is skipped until its next turn. A post that
+fails on its own is checked with PostProxy `GET /api/posts/:id`: when
+PostProxy no longer has it (`404`, for example deleted in its dashboard) the
+row is checked as of the end of its 30-day window and never asked again,
+without a report; a post PostProxy still has is skipped and reported. Logs
+carry counts only.
 
 Gains: a day's gain of a platform post is its total at the last snapshot of
 that UTC day minus its total on the latest earlier day with a row (so missing

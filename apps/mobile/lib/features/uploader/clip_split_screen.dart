@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 
 import '../../core/auth/auth_session.dart';
 import '../../core/theme/app_theme.dart';
-import '../calendar/calendar_legacy_cover_frame.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/postdee_card.dart';
@@ -25,6 +24,7 @@ import 'clip_split_range_preview.dart';
 import 'clip_split_timeline.dart';
 import 'platform_publish_preflight.dart';
 import 'video_picker_service.dart' show VideoMetadataReader;
+import 'video_strip_stills.dart';
 import 'video_trim_screen.dart' show VideoTrimFrameSource;
 
 /// Stills read across the whole clip, like the trimmer's strip.
@@ -182,15 +182,13 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
   Future<void> _loadStills() async {
     final file = widget.videoFile;
     if (file == null) return;
-    final source = widget.frameSource ??
-        (File video, int frameTimeMs) => const FfmpegCalendarLegacyCoverFrame(
-                outputWidth: 72, outputHeight: 128)
-            .fromFile(video,
-                frameTimeMs: frameTimeMs,
-                isCurrent: () => !_disposed && _owner.isCurrent);
     final duration = widget.sourceDurationSeconds;
     if (!duration.isFinite || duration <= 0) return;
     final durationMs = (duration * 1000).floor();
+    final source = widget.frameSource ??
+        (File video, int frameTimeMs) => readStripStill(video, frameTimeMs,
+            toleranceMs: stripStillToleranceMs(durationMs, _stillCount),
+            isCurrent: () => !_disposed && _owner.isCurrent);
     for (var index = 0; index < _stillCount; index++) {
       if (_disposed || _ownerChanged || !_owner.isCurrent) return;
       final timeMs = ((index + 0.5) / _stillCount * durationMs).round();

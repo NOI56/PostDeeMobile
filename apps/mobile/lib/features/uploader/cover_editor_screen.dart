@@ -20,6 +20,7 @@ import 'cover_video_timeline.dart';
 import 'picture_content_box.dart';
 import 'picture_content_cover.dart';
 import 'review_localizations.dart';
+import 'video_strip_stills.dart';
 
 class CoverEditorRequest {
   const CoverEditorRequest({
@@ -82,7 +83,8 @@ class CoverEditorScreen extends StatefulWidget {
   /// 2400 showed upright and narrow).
   final double? pictureAspectRatio;
 
-  /// Reads the frame strip's stills; FFmpeg when null.
+  /// Reads the frame strip's stills; when null, [coverFrameStillReader]
+  /// (the phone's own video pipeline, else FFmpeg).
   final CoverFrameStillReader? readFrameStill;
 
   /// See [CoverEditorRequest.pictureContent].
@@ -173,7 +175,9 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
   }
 
   Future<void> _loadStills(List<int> timesMs) async {
-    final read = widget.readFrameStill ?? const FfmpegCoverFrameStills().call;
+    final read = widget.readFrameStill ??
+        coverFrameStillReader(
+            toleranceMs: stripStillToleranceMs(_durationMs, timesMs.length));
     for (var index = 0; index < timesMs.length; index++) {
       if (!mounted) return;
       Uint8List? bytes;

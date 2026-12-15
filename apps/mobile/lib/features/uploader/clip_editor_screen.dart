@@ -10,7 +10,6 @@ import 'package:video_player/video_player.dart';
 import '../../core/auth/auth_session.dart';
 import '../../core/platform/postdee_screen_awake.dart';
 import '../../core/theme/app_theme.dart';
-import '../calendar/calendar_legacy_cover_frame.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_status_sheet.dart';
@@ -27,6 +26,7 @@ import 'device_storage_full.dart';
 import 'post_video_immersive_frame.dart' show postVideoStillOnScreen;
 import 'video_picker_service.dart';
 import 'video_trim_localizations.dart';
+import 'video_strip_stills.dart';
 import 'video_trim_screen.dart' show VideoTrimFrameSource;
 
 export 'clip_editor_part.dart' show ClipEditorPart;
@@ -429,12 +429,16 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     }
   }
 
+  Future<Uint8List?> _readStill(ClipEditSource source, int frameTimeMs) {
+    final injected = _request.frameSource;
+    if (injected != null) return injected(File(source.path), frameTimeMs);
+    return readStripStill(File(source.path), frameTimeMs,
+        toleranceMs: stripStillToleranceMs(
+            (source.durationSeconds * 1000).round(), _stillCount(source)),
+        isCurrent: () => _current);
+  }
+
   Future<void> _stillLane() async {
-    final read = _request.frameSource ??
-        (File video, int frameTimeMs) => const FfmpegCalendarLegacyCoverFrame(
-                outputWidth: 72, outputHeight: 128)
-            .fromFile(video,
-                frameTimeMs: frameTimeMs, isCurrent: () => _current);
     try {
       while (_stillQueue.isNotEmpty && _current) {
         final (sourceId, index) = _stillQueue.removeAt(0);
@@ -445,8 +449,8 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
         if (source == null) continue;
         Uint8List? bytes;
         try {
-          bytes = await read(
-              File(source.path), (_stillTime(source, index) * 1000).round());
+          bytes = await _readStill(
+              source, (_stillTime(source, index) * 1000).round());
         } catch (_) {
           bytes = null;
         }

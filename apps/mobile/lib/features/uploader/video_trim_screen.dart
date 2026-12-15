@@ -8,7 +8,6 @@ import 'package:video_player/video_player.dart';
 
 import '../../core/auth/auth_session.dart';
 import '../../core/theme/app_theme.dart';
-import '../calendar/calendar_legacy_cover_frame.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/postdee_line_breaks.dart';
@@ -17,6 +16,7 @@ import '../shared/postdee_press_feedback.dart';
 import 'channel_trim.dart';
 import 'platform_publish_preflight.dart';
 import 'post_video_immersive_frame.dart' show postVideoStillOnScreen;
+import 'video_strip_stills.dart';
 import 'video_trim_localizations.dart';
 import 'video_trim_strip.dart';
 
@@ -285,14 +285,12 @@ class _VideoTrimScreenState extends State<VideoTrimScreen>
   // ---- Frame strip --------------------------------------------------------
 
   Future<void> _loadFrames() async {
-    final source = widget.frameSource ??
-        (File video, int frameTimeMs) => const FfmpegCalendarLegacyCoverFrame(
-                outputWidth: 72, outputHeight: 128)
-            .fromFile(video,
-                frameTimeMs: frameTimeMs,
-                isCurrent: () => !_disposed && _owner.isCurrent);
     final durationMs =
         math.max(0, (widget.sourceDurationSeconds * 1000).floor());
+    final source = widget.frameSource ??
+        (File video, int frameTimeMs) => readStripStill(video, frameTimeMs,
+            toleranceMs: stripStillToleranceMs(durationMs, _frameCount),
+            isCurrent: () => !_disposed && _owner.isCurrent);
     var next = 0;
 
     // Each lane takes the next still in turn; every still lands in its own

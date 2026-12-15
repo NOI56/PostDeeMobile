@@ -18,6 +18,7 @@ class MainActivity : FlutterActivity() {
     private var mediaRenderer: MediaRenderer? = null
     private var fileDigest: FileDigest? = null
     private var resultSounds: ResultSounds? = null
+    private var videoStills: VideoStills? = null
 
     companion object {
         private const val SECURE_CUSTOM_TABS_CHANNEL =
@@ -62,6 +63,7 @@ class MainActivity : FlutterActivity() {
         fileDigest?.dispose()
         clipPicker?.dispose()
         resultSounds?.dispose()
+        videoStills?.dispose()
         // The Flutter engine doing a send ends with this activity, so its
         // sending notification must not stay behind.
         BackgroundSendService.stop(this)
@@ -96,6 +98,12 @@ class MainActivity : FlutterActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             FileDigest.CHANNEL,
         ).setMethodCallHandler(digest::onMethodCall)
+        val stills = VideoStills(this)
+        videoStills = stills
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            VideoStills.CHANNEL,
+        ).setMethodCallHandler(stills::onMethodCall)
         val sounds = ResultSounds(this)
         resultSounds = sounds
         MethodChannel(

@@ -14,6 +14,7 @@ import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_system_bars.dart';
 import 'clip_edit_project.dart';
 import 'clip_edit_style.dart';
+import 'video_strip_stills.dart';
 
 /// Reads one upright still of [video] at [frameTimeMs], scaled to fill
 /// [width] x [height]; null when it cannot.
@@ -295,12 +296,17 @@ class _ClipCropScreenState extends State<ClipCropScreen> {
     final height = even(_sourceH * scale);
     final timeMs = math.max(0, (widget.request.frameSeconds * 1000).round());
     final source = widget.request.frameSource ??
-        (File video, int frameTimeMs, int width, int height) =>
-            FfmpegCalendarLegacyCoverFrame(
-                    outputWidth: width, outputHeight: height)
-                .fromFile(video,
-                    frameTimeMs: frameTimeMs,
-                    isCurrent: () => !_disposed && _owner.isCurrent);
+        (File video, int frameTimeMs, int width, int height) => readVideoStill(
+              video,
+              frameTimeMs: frameTimeMs,
+              width: width,
+              height: height,
+              fallback: () => FfmpegCalendarLegacyCoverFrame(
+                      outputWidth: width, outputHeight: height)
+                  .fromFile(video,
+                      frameTimeMs: frameTimeMs,
+                      isCurrent: () => !_disposed && _owner.isCurrent),
+            );
     Uint8List? bytes;
     try {
       bytes = await source(widget.request.videoFile, timeMs, width, height);

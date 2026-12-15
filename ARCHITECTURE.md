@@ -211,11 +211,19 @@ Current mobile pieces:
   own step decides (leaving the channels step also applies the device's
   remembered channel settings), and entering review runs every check in step
   order and stops on the step that owns the first problem. A channel whose
-  settings still need an answer (TikTok Direct Post's per-post choices, a
-  first YouTube answer) gets its settings sheet over the step the
-  seller is on; saving runs the check again, closing it unsaved goes to the
-  channels step, and Next on a step the check sent the seller back to returns
-  straight to the review check (`uploader_step_navigation.dart`). Every post
+  settings still need an answer (TikTok Direct Post's per-post choices and
+  agreements, a first YouTube answer) gets its settings sheet over the step
+  the seller is on; saving runs the check again, closing it unsaved goes to
+  the channels step, and Next on a step the check sent the seller back to
+  returns straight to the review check (`uploader_step_navigation.dart`).
+  Since 2026-12-16 (owner decision) the channels step asks every answer,
+  TikTok's music and Branded Content agreements included, and a later clip,
+  caption, cover, time or channel change keeps them: TikTok's consent covers
+  only TikTok's own choices (`_tikTokConsentIntent`), the account details are
+  read again when the post is sent, and only a different TikTok account, a
+  restored draft, a channel set, a sign-in change or changed account details
+  ask again. Picking another clip keeps every channel's answers; only a typed
+  YouTube title goes back to following the caption. Every post
   goes out public (owner decision 2026-12-15): after every state change the
   composer passes its settings, and each editable clip-set part's, through
   `PlatformPublishSettings.withPublicPosting` (`uploader_public_posting.dart`),

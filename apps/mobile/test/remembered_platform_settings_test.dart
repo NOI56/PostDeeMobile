@@ -1108,7 +1108,7 @@ void main() {
   });
 
   testWidgets(
-      'replacing the clip keeps reusable YouTube answers but not the title',
+      'replacing the clip keeps the YouTube answers but not the title',
       (tester) async {
     phoneSize(tester);
     await tester.pumpWidget(uploader());

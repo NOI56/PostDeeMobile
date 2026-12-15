@@ -469,7 +469,7 @@ void main() {
   }
 
   testWidgets(
-    'saved same clip keeps viewers but reopening requests fresh consent',
+    'reopening the saved settings keeps viewers and the agreement',
     (tester) async {
       await tester.pumpWidget(app());
       await openSettings(tester);
@@ -493,7 +493,9 @@ void main() {
         TikTokPrivacyLevel.publicToEveryone,
       );
       expect(settingChecked(tester, 'allow-comment'), isTrue);
-      expect(settingChecked(tester, 'music-consent'), isFalse);
+      // The account's details are the same, so the agreement given on the
+      // channels step stays (owner decision 2026-12-16).
+      expect(settingChecked(tester, 'music-consent'), isTrue);
       expect(events, isEmpty);
       expect(requests, isEmpty);
     },
@@ -809,7 +811,7 @@ void main() {
         isNull);
   });
 
-  testWidgets('caption edit clears fresh consent and requires settings again',
+  testWidgets('a caption edit keeps the settings, so review asks nothing again',
       (tester) async {
     await tester.pumpWidget(app());
     await openSettings(tester);
@@ -818,8 +820,14 @@ void main() {
     await goToUploaderStep(tester, 1);
     final caption = find.byKey(const ValueKey('uploader-caption-field'));
     await tester.ensureVisible(caption);
-    await tester.enterText(caption, 'A changed publishing intent');
-    await expectFreshConsentRequired(tester);
+    await tester.enterText(caption, 'A changed caption');
+    await requestReview(tester);
+    // Owner decision 2026-12-16: TikTok's settings are finished on the
+    // channels step and stay; the account is read again when it is sent.
+    expect(find.byKey(const ValueKey('uploader-platform-settings-sheet')),
+        findsNothing);
+    expect(find.byKey(const ValueKey('publish-review-confirm')),
+        findsOneWidget);
     expect(events, isEmpty);
     expect(requests, isEmpty);
   });
@@ -995,9 +1003,9 @@ void main() {
       await openChannels(tester);
       expect(find.byKey(const ValueKey('uploader-platform-note-TIKTOK')),
           findsNothing);
-      // Who can view is the channels step's answer; the agreements wait for
-      // review.
-      expect(find.text('โพสต์ตรง · เฉพาะฉัน'), findsOneWidget);
+      // "Post again" carries who can view, not TikTok's agreements, so the
+      // channels step still asks for them before the clip.
+      expect(find.text('ต้องตั้งค่าโพสต์ตรง'), findsOneWidget);
     });
 
     for (final (code, switched, draftLabel) in const [

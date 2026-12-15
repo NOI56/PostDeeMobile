@@ -79,7 +79,6 @@ Widget _tikTokSheet({
                           initialSettings: const PlatformPublishSettings(
                               tiktokPublishMode: TikTokPublishMode.inboxDraft),
                           connectionDisplayName: 'ร้านของฉัน',
-                          agreementsAtReview: true,
                           loadOptions: () async => _options(privacy),
                           isCurrent: () => true));
               onResult?.call(result);
@@ -211,6 +210,12 @@ void main() {
       await _tap(tester, find.byKey(_privacy));
       await tester.tap(find.text('ทุกคน').last);
       await tester.pumpAndSettle();
+      // TikTok's music agreement is part of the same settings (owner
+      // decision 2026-12-16), so Save waits for it.
+      expect(
+          tester.widget<FilledButton>(find.byKey(_save)).onPressed, isNull);
+      await _tap(tester,
+          find.byKey(const ValueKey('uploader-tiktok-music-consent')));
       await _tap(tester, find.byKey(_save));
 
       final settings = results.single!.settings;

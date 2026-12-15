@@ -14,6 +14,16 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Every channel is finished on the channels step (2026-12-16, local candidate)
+
+- Owner request 2026-12-16: TikTok's settings saved on the channels step were
+  asked again at review (music agreement) and after another clip, caption or
+  channel change. The channels step now asks TikTok's agreements too, TikTok's
+  consent covers only TikTok's own choices, later steps never clear a
+  channel's answers, and picking another clip keeps them (a typed YouTube
+  title follows the caption again). The account details are still read again
+  when the post is sent. Mobile only; no API change.
+
 ## Every post goes out public (2026-12-15, local candidate)
 
 - Owner: sellers do not post drafts or private videos. YouTube is always

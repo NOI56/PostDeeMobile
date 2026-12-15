@@ -89,14 +89,6 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
 
   Object? get _separateScheduleSnapshot => _schedulePlanForDraft?.toJson();
 
-  /// TikTok consent covers TikTok's own time once channels go separately.
-  String get _tikTokIntentScheduleText => _separateScheduleActive
-      ? _effectiveSchedulePlan
-              .timeFor(SocialPlatform.tiktok)
-              ?.toIso8601String() ??
-          ''
-      : _scheduledAtController.text;
-
   void _resetSeparateSchedule() {
     _separateSchedule = false;
     _schedulePlan = const PlatformSchedulePlan();
@@ -112,11 +104,7 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
 
   void _updateSchedulePlan(VoidCallback update) =>
       _updateSeparateScheduleState(() {
-        final tikTokIntent = _tikTokConsentIntent;
         update();
-        // Like a new shared time, a new TikTok time is a new intent that
-        // needs fresh TikTok consent; another channel's time is not.
-        if (_tikTokConsentIntent != tikTokIntent) _clearTikTokFreshness();
       });
 
   Future<void> _setSeparateSchedule(bool value) async {

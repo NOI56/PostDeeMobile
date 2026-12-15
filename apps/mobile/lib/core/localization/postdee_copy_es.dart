@@ -11,7 +11,6 @@ import 'postdee_copy_business_credits.dart';
 import 'postdee_copy_catalog_gaps.dart';
 import 'postdee_copy_clip_file_gone.dart';
 import 'postdee_copy_facebook_page.dart';
-import 'postdee_copy_tiktok_agreement_at_review.dart';
 import 'postdee_copy_clip_gallery.dart';
 import 'postdee_copy_cloud_clip.dart';
 import 'postdee_copy_es_account.dart';
@@ -44,7 +43,6 @@ const spanishUiTranslations = <String, String>{
   ...paymentPendingSpanishUiTranslations,
   ...backgroundSendSpanishUiTranslations,
   ...clipFileGoneSpanishUiTranslations,
-  ...tikTokAgreementAtReviewSpanishUiTranslations,
   ...facebookPageSpanishUiTranslations,
   ...youTubeChannelSpanishUiTranslations,
   ...instagramSignInSpanishUiTranslations,

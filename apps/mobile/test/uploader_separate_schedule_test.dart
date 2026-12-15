@@ -1201,7 +1201,8 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('TikTok consent follows TikTok time only', (tester) async {
+  testWidgets('TikTok consent stays when any channel\'s time changes',
+      (tester) async {
     final harness = await _harness(tester)..tikTokDirect = true;
     await harness.seed(platforms: {'TIKTOK', 'INSTAGRAM_REELS'});
     await harness.mount(tester);
@@ -1213,8 +1214,10 @@ void main() {
     expect(_confirmButton(tester).onPressed, isNotNull);
     await _editRow(tester, _instagram, ['schedule-later']);
     expect(_confirmButton(tester).onPressed, isNotNull);
+    // TikTok's settings were finished on the channels step: a new TikTok
+    // time does not ask for them again (owner decision 2026-12-16).
     await _editRow(tester, _tiktok, ['schedule-later']);
-    expect(_confirmButton(tester).onPressed, isNull);
+    expect(_confirmButton(tester).onPressed, isNotNull);
     expect(harness.posts, isEmpty);
     expect(tester.takeException(), isNull);
   });

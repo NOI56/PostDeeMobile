@@ -203,10 +203,7 @@ extension _UploaderChannelTrim on _UploaderScreenState {
 
   void _replaceChannelTrimPlan(ChannelTrimPlan plan) =>
       _updateChannelTrimState(() {
-        final tikTokIntent = _tikTokConsentIntent;
         _channelTrimPlan = plan;
-        // A new TikTok part is a new TikTok intent, as a new time is.
-        if (_tikTokConsentIntent != tikTokIntent) _clearTikTokFreshness();
       });
 
   /// Saved with the draft as it is, so a channel the seller unselects keeps

@@ -27,6 +27,44 @@
   `calendar_legacy_cover_frame_test.dart`, and `StillRequestTest.kt`.
 - Device check on the Pixel_8 or the POCO: not yet.
 
+## Every channel is finished on the channels step (2026-12-16)
+
+- Owner request 2026-12-16 with three Staging screenshots: TikTok's settings
+  were saved on the channels step, yet review showed "ตั้งค่า TikTok ยังไม่ครบ"
+  (music agreement not confirmed) and sent the seller back to the channels
+  ("ตรวจสอบบัญชี TikTok และตัวเลือกการโพสต์อีกครั้ง"). The owner wants every
+  channel set completely before the clip, and never to come back.
+- Cause: the channels-step TikTok sheet left TikTok's agreements for review
+  (`agreementsAtReview`), and every clip, caption, cover, time or channel
+  change cleared TikTok's answers (`_clearTikTokFreshness`), because the
+  consent covered the clip and caption. Picking another clip also reset
+  every channel to its reusable answers.
+- Now: `PlatformPublishSettings.channelStepMessage` asks TikTok's whole
+  validation (who can view, agreements, account details), so the TikTok
+  sheet on the channels step asks the music and Branded Content agreements
+  too and opens once. TikTok's consent covers only TikTok's own choices
+  (`_tikTokConsentIntent`); clip, caption, cover, time and channel changes no
+  longer clear it, and reopening the sheet keeps the ticks while the
+  account's details are the same. The account is still read again when the
+  post is sent (`_revalidateTikTokDirect`), and a different TikTok account,
+  a restored draft, a channel set, a sign-in change or changed details ask
+  again. Picking another clip keeps every channel's answers; a typed YouTube
+  title goes back to following the caption. The unused "agreements at
+  review" copy is gone from every language catalog.
+- Tests: channels-first, TikTok Direct Post, separate schedule, caption
+  submission, public posting and remembered-settings suites updated to the
+  new rule. No API change.
+- Emulator check 2026-12-16 (Pixel_8, profile x86_64 APK 12334 from
+  09f3c127, sha256 ce19d09e…, Staging, Pro member): TikTok's sheet on the
+  channels step showed the music line and saved once ("โพสต์ตรง · ทุกคน");
+  clip, caption, review went through with no TikTok sheet and review read
+  "ข้อกำหนดการใช้เพลง TikTok: ยืนยันแล้ว"; replacing the clip, editing the
+  caption, switching to a schedule and changing its time, and reopening
+  TikTok's settings then closing them unsaved all kept TikTok ready (YouTube's
+  title followed the new caption). Nothing was posted. A replaced clip keeps
+  TikTok's AI-content and brand answers, which review lists before Confirm.
+
+
 ## Home stops offering a clip set that was fully sent (2026-12-16)
 
 - Found in the real Staging test of PR #689 (`docs/STAGING.md`, 15-16 Dec):

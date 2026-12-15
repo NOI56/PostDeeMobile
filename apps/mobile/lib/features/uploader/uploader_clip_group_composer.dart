@@ -890,7 +890,6 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
                 _clearCaptionLearningBaseline();
                 _clearCaptionValidation();
                 _clearDraftSavedFeedback();
-                if (target == SocialPlatform.tiktok) _clearTikTokFreshness();
                 _errorMessage = null;
               });
             },
@@ -932,7 +931,6 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
       _clearCaptionLearningBaseline();
       _clearDraftSavedFeedback();
       _clearCaptionValidation();
-      if (platform == SocialPlatform.tiktok) _clearTikTokFreshness();
     });
   }
 
@@ -1144,7 +1142,6 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
       _selectedPlatforms
         ..clear()
         ..addAll(_composerSelectedPlatforms(c));
-      _clearTikTokFreshness();
     });
   }
 
@@ -1162,7 +1159,6 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
       _selectedPlatforms
         ..clear()
         ..addAll(_composerSelectedPlatforms(c));
-      _clearTikTokFreshness();
       _errorMessage = null;
     });
   }

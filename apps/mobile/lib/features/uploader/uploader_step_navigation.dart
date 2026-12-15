@@ -167,9 +167,9 @@ extension _UploaderStepNavigation on _UploaderScreenState {
   /// channels (owner decision 2026-12-13): the first channel still missing
   /// one gets its settings sheet where the seller is, and saving checks
   /// the next. A channel closed unsaved, or still incomplete after its
-  /// sheet, keeps the seller here with its notice. What covers the clip and
-  /// caption (TikTok's agreements, YouTube's automatic title) is asked when
-  /// the post enters review.
+  /// sheet, keeps the seller here with its notice. TikTok's agreements are
+  /// asked here too (owner decision 2026-12-16), so a later step never sends
+  /// the seller back; YouTube's automatic title follows the caption.
   Future<bool> _channelSettingsLetSellerLeave() async {
     final asked = <SocialPlatform>{};
     while (true) {

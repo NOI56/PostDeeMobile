@@ -10,49 +10,55 @@ import 'package:postdee_mobile/features/uploader/tiktok_video_preparer.dart';
 // frame (owner request 2026-12-15, item 3 of the 2026-12-14 clip-shape
 // check): "fill the screen" cuts the middle of that picture.
 
-/// What FFmpeg 8's `cropdetect` wrote (`metadata=mode=print`) for two frames
-/// of the check's clip 09: a 720 x 324 landscape picture at y = 638 in a
-/// 720 x 1600 frame, scaled to 400 x 400.
-const _barsReport = '''
+/// What FFmpeg 8's `bbox` wrote (`metadata=mode=print`) for the frame's 400
+/// rows averaged to two pixels each, in two frames of the check's clip 09: a
+/// 720 x 324 landscape picture at y = 638 in a 720 x 1600 frame. Rows 159 and
+/// 240 hold half picture and half bar.
+const _barsRows = '''
 frame:0    pts:0       pts_time:0
-lavfi.cropdetect.x1=0
-lavfi.cropdetect.x2=399
-lavfi.cropdetect.y1=159
-lavfi.cropdetect.y2=240
-lavfi.cropdetect.w=400
-lavfi.cropdetect.h=80
-lavfi.cropdetect.x=0
-lavfi.cropdetect.y=160
-lavfi.cropdetect.limit=0.094118
+lavfi.bbox.x1=0
+lavfi.bbox.x2=1
+lavfi.bbox.y1=159
+lavfi.bbox.y2=240
+lavfi.bbox.w=2
+lavfi.bbox.h=82
 frame:1    pts:512     pts_time:0.0333333
-lavfi.cropdetect.x1=0
-lavfi.cropdetect.x2=399
-lavfi.cropdetect.y1=159
-lavfi.cropdetect.y2=240
-lavfi.cropdetect.w=400
-lavfi.cropdetect.h=80
-lavfi.cropdetect.x=0
-lavfi.cropdetect.y=160
-lavfi.cropdetect.limit=0.094118
+lavfi.bbox.x1=0
+lavfi.bbox.x2=1
+lavfi.bbox.y1=159
+lavfi.bbox.y2=240
+lavfi.bbox.w=2
+lavfi.bbox.h=82
 ''';
 
-/// A frame that is black all over, as `cropdetect` reports it.
-const _blackReport = '''
+/// The same frames' 400 columns, each averaged over the whole height.
+const _barsColumns = '''
 frame:0    pts:0       pts_time:0
-lavfi.cropdetect.x1=399
-lavfi.cropdetect.x2=0
-lavfi.cropdetect.y1=399
-lavfi.cropdetect.y2=0
-lavfi.cropdetect.w=-398
-lavfi.cropdetect.h=-398
-lavfi.cropdetect.x=400
-lavfi.cropdetect.y=400
+lavfi.bbox.x1=0
+lavfi.bbox.x2=399
+lavfi.bbox.y1=0
+lavfi.bbox.y2=1
+lavfi.bbox.w=400
+lavfi.bbox.h=2
+frame:1    pts:512     pts_time:0.0333333
+lavfi.bbox.x1=0
+lavfi.bbox.x2=399
+lavfi.bbox.y1=0
+lavfi.bbox.y2=1
+lavfi.bbox.w=400
+lavfi.bbox.h=2
 ''';
 
-String _report({required int x, required int y, required int w, required int h}) =>
-    'frame:0    pts:0       pts_time:0\n'
-    'lavfi.cropdetect.w=$w\nlavfi.cropdetect.h=$h\n'
-    'lavfi.cropdetect.x=$x\nlavfi.cropdetect.y=$y\n';
+/// `bbox` writes nothing for a frame that is black all over.
+const _blackReport = '';
+
+String _rows(int first, int last) => 'frame:0    pts:0       pts_time:0\n'
+    'lavfi.bbox.x1=0\nlavfi.bbox.x2=1\n'
+    'lavfi.bbox.y1=$first\nlavfi.bbox.y2=$last\n';
+
+String _columns(int first, int last) => 'frame:0    pts:0       pts_time:0\n'
+    'lavfi.bbox.x1=$first\nlavfi.bbox.x2=$last\n'
+    'lavfi.bbox.y1=0\nlavfi.bbox.y2=1\n';
 
 const _bars = PictureContentBox(left: 0, top: .4, width: 1, height: .2);
 
@@ -83,30 +89,60 @@ PublishVideoSource _source({int width = 720, int height = 1600}) =>
 
 void main() {
   group('finding the picture between the bars', () {
-    test('reads the box cropdetect reports, as fractions of the frame', () {
-      expect(pictureContentFromReports([_barsReport]), _bars);
+    test('reads the picture from the rows and columns bbox reports', () {
+      // The half-picture edge rows are left out, so the cut stays on the
+      // picture and never shows a sliver of bar.
+      expect(
+          pictureContentFromReports(rows: [_barsRows], columns: [_barsColumns]),
+          _bars);
     });
 
     test('takes the smallest box holding every sampled picture', () {
-      final box = pictureContentFromReports([
-        _report(x: 0, y: 160, w: 400, h: 80),
-        _report(x: 0, y: 150, w: 400, h: 70),
-        _report(x: 0, y: 170, w: 400, h: 80),
+      final box = pictureContentFromReports(rows: [
+        _rows(159, 240),
+        _rows(149, 220),
+        _rows(169, 250),
+      ], columns: [
+        _barsColumns
       ])!;
       expect((box.top, box.height), (150 / 400, 100 / 400));
       // A bright scene reaching the edges shows there are no bars.
       expect(
-          pictureContentFromReports([
-            _barsReport,
-            _report(x: 0, y: 0, w: 400, h: 400),
-          ]),
+          pictureContentFromReports(
+              rows: [_barsRows, _rows(0, 399)],
+              columns: [_barsColumns, _columns(0, 399)]),
           const PictureContentBox(left: 0, top: 0, width: 1, height: 1));
+      // Side bars are found the same way.
+      expect(
+          pictureContentFromReports(
+              rows: [_rows(0, 399)], columns: [_columns(99, 300)]),
+          const PictureContentBox(
+              left: 100 / 400, top: 0, width: 200 / 400, height: 1));
     });
 
     test('a black frame shows nothing; no picture at all gives null', () {
-      expect(pictureContentFromReports([_blackReport, _barsReport]), _bars);
-      expect(pictureContentFromReports([_blackReport]), isNull);
-      expect(pictureContentFromReports(const ['', 'garbage']), isNull);
+      expect(
+          pictureContentFromReports(
+              rows: [_blackReport, _barsRows],
+              columns: [_blackReport, _barsColumns]),
+          _bars);
+      expect(
+          pictureContentFromReports(
+              rows: [_blackReport], columns: [_blackReport]),
+          isNull);
+      // Rows without columns (or the reverse) are not a picture.
+      expect(
+          pictureContentFromReports(rows: [_barsRows], columns: [_blackReport]),
+          isNull);
+      expect(
+          pictureContentFromReports(
+              rows: const ['', 'garbage'], columns: [_barsColumns]),
+          isNull);
+      // A picture no taller than its two half-bar edge rows is none.
+      expect(
+          pictureContentFromReports(
+              rows: [_rows(200, 201)], columns: [_barsColumns]),
+          isNull);
     });
 
     test('five frames spread over the clip are checked', () {
@@ -115,23 +151,60 @@ void main() {
       expect(pictureContentSampleTimes(double.nan), [0, 1, 3, 6, 10]);
     });
 
-    test('one FFmpeg run checks two frames at each time into its own file',
+    test(
+        'one FFmpeg run averages two frames at each time into rows and columns',
         () {
-      final arguments = pictureContentDetectArguments(
-          inputPath: '/clip.mp4',
-          times: const [1, 2.5],
-          reportPaths: const ['/r/0.txt', '/r/1.txt']);
+      final arguments =
+          pictureContentDetectArguments(inputPath: '/clip.mp4', times: const [
+        1,
+        2.5
+      ], reportPaths: const [
+        (rows: '/r/rows-0.txt', columns: '/r/columns-0.txt'),
+        (rows: '/r/rows-1.txt', columns: '/r/columns-1.txt'),
+      ]);
       expect(arguments.sublist(0, 10), [
         '-v', 'error', //
         '-ss', '1.000', '-i', '/clip.mp4',
         '-ss', '2.500', '-i', '/clip.mp4',
       ]);
       expect(arguments.sublist(10, 20), [
-        '-map', '0:v:0', '-an', '-frames:v', '2', '-vf',
-        "scale=400:400,cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file='/r/0.txt'",
-        '-f', 'null', '-',
+        '-map',
+        '0:v:0',
+        '-an',
+        '-frames:v',
+        '2',
+        '-vf',
+        "scale=2:400:flags=area,format=yuv420p,bbox=min_val=24,metadata=mode=print:file='/r/rows-0.txt'",
+        '-f',
+        'null',
+        '-',
       ]);
-      expect(arguments.sublist(20, 22), ['-map', '1:v:0']);
+      expect(arguments.sublist(20, 30), [
+        '-map',
+        '0:v:0',
+        '-an',
+        '-frames:v',
+        '2',
+        '-vf',
+        "scale=400:2:flags=area,format=yuv420p,bbox=min_val=24,metadata=mode=print:file='/r/columns-0.txt'",
+        '-f',
+        'null',
+        '-',
+      ]);
+      expect(arguments.sublist(30, 32), ['-map', '1:v:0']);
+      expect(arguments, hasLength(50));
+    });
+
+    test('uses only filters the app\'s own FFmpeg has', () {
+      // The app's FFmpeg build has no `cropdetect`: the first version of this
+      // reader used it, passed on desktop FFmpeg and silently found nothing
+      // on phones (Pixel_8, 2026-12-15).
+      final filters = pictureContentDetectArguments(
+          inputPath: '/clip.mp4',
+          times: const [1],
+          reportPaths: const [(rows: '/r', columns: '/c')]).join(' ');
+      expect(filters, isNot(contains('cropdetect')));
+      expect(filters, contains('bbox='));
     });
   });
 
@@ -139,11 +212,11 @@ void main() {
     test('a wide picture between bars in a portrait frame', () {
       expect(widePictureInBars(_bars, frameShape: 720 / 1600), _bars);
       // 4:3 in a 9:16 frame: wide enough. A square picture is not.
-      const fourByThree = PictureContentBox(
-          left: 0, top: .2890625, width: 1, height: .421875);
+      const fourByThree =
+          PictureContentBox(left: 0, top: .2890625, width: 1, height: .421875);
       expect(widePictureInBars(fourByThree, frameShape: 9 / 16), fourByThree);
-      const square = PictureContentBox(
-          left: 0, top: .21875, width: 1, height: .5625);
+      const square =
+          PictureContentBox(left: 0, top: .21875, width: 1, height: .5625);
       expect(widePictureInBars(square, frameShape: 9 / 16), isNull);
     });
 
@@ -298,8 +371,7 @@ void main() {
       expect(actual.height, closeTo(expected.height, 1e-9));
     }
 
-    test('a 9:16 frame is its own cover, so the picture sits where it was',
-        () {
+    test('a 9:16 frame is its own cover, so the picture sits where it was', () {
       expectBox(pictureContentInCover(bars, frameShape: 9 / 16), bars);
     });
 
@@ -311,8 +383,7 @@ void main() {
               left: -.125 / .75, top: .4, width: 1 / .75, height: .2));
     });
 
-    test('a frame taller than 9:16 loses its top and bottom in the cover',
-        () {
+    test('a frame taller than 9:16 loses its top and bottom in the cover', () {
       // 9:20: the cover keeps the middle 80% of the height.
       expectBox(
           pictureContentInCover(bars, frameShape: .45),

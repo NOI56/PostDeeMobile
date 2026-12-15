@@ -11,8 +11,11 @@ import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
 // 2026-12-15, item 3 of the 2026-12-14 clip-shape check). The frame is
 // portrait, so the clip step offered no "fill the screen" choice, and fill
 // cut the middle of the whole frame, bars included. The picture inside the
-// bars is found here with FFmpeg's `cropdetect`; fill then cuts the middle
-// of that picture instead.
+// bars is found here with FFmpeg's `bbox` on the frame's rows and columns,
+// each averaged to a line; fill then cuts the middle of that picture
+// instead. The app's FFmpeg build has no `cropdetect`: the first version
+// used it, passed on desktop FFmpeg and found nothing on phones (Pixel_8,
+// 2026-12-15).
 
 /// Where a clip's picture sits inside its upright frame, as fractions of the
 /// frame's width and height (so it is the same for a picture stored in
@@ -49,9 +52,18 @@ class PictureContentBox {
       'PictureContentBox(left: $left, top: $top, width: $width, height: $height)';
 }
 
-/// The side, in pixels, of the square each sampled frame is scaled to
-/// before `cropdetect` looks at it: fractions to a quarter of a percent.
+/// How many rows (and columns) each sampled frame is averaged into before
+/// `bbox` looks at them: fractions to a quarter of a percent.
 const pictureContentProbeSide = 400;
+
+/// The 8-bit brightness an averaged row or column must pass to hold
+/// picture; one at or under it is bar. It is the limit `cropdetect` uses by
+/// default, which that filter also compares with each line's average.
+const pictureContentBlackLimit = 24;
+
+/// Where FFmpeg writes what `bbox` found for one sampled time: in the
+/// frame's rows ([rows]) and in its columns ([columns]).
+typedef PictureContentReportPaths = ({String rows, String columns});
 
 /// A picture this much wider than tall (in square pixels) counts as wide
 /// enough to fill the screen from; a nearly square one does not.
@@ -75,13 +87,15 @@ List<double> pictureContentSampleTimes(double? durationSeconds) {
 }
 
 /// FFmpeg arguments that check two frames at each of [times] in the clip at
-/// [inputPath], each scaled to [pictureContentProbeSide] square, and write
-/// what `cropdetect` finds (frame metadata, whatever the log level) to the
-/// file at `reportPaths[i]` for `times[i]`.
+/// [inputPath]. Each frame is averaged into [pictureContentProbeSide] rows
+/// (two pixels wide, so its colour samples stay whole) and, apart, into as
+/// many columns; `bbox` then finds the first and the last brighter than
+/// [pictureContentBlackLimit]. What it finds (frame metadata, whatever the
+/// log level) goes to the files at `reportPaths[i]` for `times[i]`.
 List<String> pictureContentDetectArguments({
   required String inputPath,
   required List<double> times,
-  required List<String> reportPaths,
+  required List<PictureContentReportPaths> reportPaths,
 }) {
   assert(times.length == reportPaths.length);
   return [
@@ -93,62 +107,83 @@ List<String> pictureContentDetectArguments({
       '-i',
       inputPath,
     ],
-    for (var index = 0; index < times.length; index++) ...[
-      '-map',
-      '$index:v:0',
-      '-an',
-      '-frames:v',
-      '2',
-      '-vf',
-      _detectFilter(reportPaths[index]),
-      '-f',
-      'null',
-      '-',
-    ],
+    for (var index = 0; index < times.length; index++)
+      for (final (size, reportPath) in [
+        ('2:$pictureContentProbeSide', reportPaths[index].rows),
+        ('$pictureContentProbeSide:2', reportPaths[index].columns),
+      ]) ...[
+        '-map',
+        '$index:v:0',
+        '-an',
+        '-frames:v',
+        '2',
+        '-vf',
+        _detectFilter(size, reportPath),
+        '-f',
+        'null',
+        '-',
+      ],
   ];
 }
 
-String _detectFilter(String reportPath) =>
-    'scale=$pictureContentProbeSide:$pictureContentProbeSide,'
-    'cropdetect=round=2:reset=0:skip=0,'
+/// Averages a frame to [size] (`width:height`), finds its picture with
+/// `bbox` and writes that to [reportPath]. `format` makes a 10-bit (HDR)
+/// frame 8-bit, so the limit means the same brightness for every clip.
+String _detectFilter(String size, String reportPath) =>
+    'scale=$size:flags=area,format=yuv420p,'
+    'bbox=min_val=$pictureContentBlackLimit,'
     "metadata=mode=print:file='$reportPath'";
 
-final _reportValue = RegExp(r'lavfi\.cropdetect\.(x|y|w|h)=(-?\d+)');
+final _reportValue = RegExp(r'lavfi\.bbox\.(x1|x2|y1|y2)=(-?\d+)');
 
-/// The smallest box holding every picture `cropdetect` reported in
-/// [reports] (its metadata files), as fractions of the frame. A frame
-/// that is black all over reports no picture and is left out. Null when no
-/// frame showed a picture.
-PictureContentBox? pictureContentFromReports(Iterable<String> reports) {
+/// The smallest box holding every picture `bbox` reported in [rows] and
+/// [columns] (its metadata files), as fractions of the frame. A frame that
+/// is black all over reports nothing and is left out. Null when no frame
+/// showed a picture.
+PictureContentBox? pictureContentFromReports({
+  required Iterable<String> rows,
+  required Iterable<String> columns,
+}) {
   const side = pictureContentProbeSide;
-  int? left, top, right, bottom;
+  final vertical = _pictureLines(rows, first: 'y1', last: 'y2');
+  final horizontal = _pictureLines(columns, first: 'x1', last: 'x2');
+  if (vertical == null || horizontal == null) return null;
+  return PictureContentBox(
+    left: horizontal.start / side,
+    top: vertical.start / side,
+    width: (horizontal.end - horizontal.start) / side,
+    height: (vertical.end - vertical.start) / side,
+  );
+}
+
+/// The averaged lines from the first to the last that held picture in any
+/// frame of [reports] (`bbox`'s [first] and [last] values), from `start` up
+/// to, not including, `end`. A line inside the frame at either end of
+/// that span holds part bar and part picture, so it is left out and the cut
+/// stays on the picture: kept, it would show a dark sliver once the picture
+/// fills the screen. Null when no frame showed a picture or nothing is left.
+({int start, int end})? _pictureLines(Iterable<String> reports,
+    {required String first, required String last}) {
+  const side = pictureContentProbeSide;
+  int? start, end;
   for (final report in reports) {
     for (final frame in report.split(RegExp(r'^frame:', multiLine: true))) {
       final values = <String, int>{
         for (final match in _reportValue.allMatches(frame))
           match.group(1)!: int.parse(match.group(2)!),
       };
-      final x = values['x'], y = values['y'], w = values['w'], h = values['h'];
-      if (x == null || y == null || w == null || h == null) continue;
-      if (w <= 0 || h <= 0 || x < 0 || y < 0) continue;
-      left = math.min(left ?? x, x);
-      top = math.min(top ?? y, y);
-      right = math.max(right ?? x + w, x + w);
-      bottom = math.max(bottom ?? y + h, y + h);
+      final from = values[first], to = values[last];
+      if (from == null || to == null || from < 0 || to < from) continue;
+      start = math.min(start ?? from, from);
+      end = math.max(end ?? to, to);
     }
   }
-  if (left == null || top == null || right == null || bottom == null) {
-    return null;
-  }
-  right = math.min(right, side);
-  bottom = math.min(bottom, side);
-  if (right <= left || bottom <= top) return null;
-  return PictureContentBox(
-    left: left / side,
-    top: top / side,
-    width: (right - left) / side,
-    height: (bottom - top) / side,
+  if (start == null || end == null) return null;
+  final inner = (
+    start: start == 0 ? 0 : start + 1,
+    end: end >= side - 1 ? side : end,
   );
+  return inner.end > inner.start ? inner : null;
 }
 
 /// [box] when it is a wide picture between black bars in a frame that is
@@ -269,20 +304,24 @@ Future<PictureContentBox?> _detect(String path, double? durationSeconds) async {
   try {
     directory = await Directory.systemTemp.createTemp('postdee-bars-');
     final times = pictureContentSampleTimes(durationSeconds);
+    final folder = '${directory.path}${Platform.pathSeparator}';
     final reports = [
       for (var index = 0; index < times.length; index++)
-        '${directory.path}${Platform.pathSeparator}frames-$index.txt',
+        (
+          rows: '${folder}rows-$index.txt',
+          columns: '${folder}columns-$index.txt'
+        ),
     ];
     final session = await FFmpegKit.executeWithArguments(
         pictureContentDetectArguments(
             inputPath: path, times: times, reportPaths: reports));
     if (!ReturnCode.isSuccess(await session.getReturnCode())) return null;
-    final texts = <String>[];
-    for (final report in reports) {
-      final file = File(report);
-      if (await file.exists()) texts.add(await file.readAsString());
-    }
-    return pictureContentFromReports(texts);
+    return pictureContentFromReports(
+      rows: [for (final report in reports) await _readReport(report.rows)],
+      columns: [
+        for (final report in reports) await _readReport(report.columns),
+      ],
+    );
   } catch (_) {
     return null;
   } finally {
@@ -290,4 +329,11 @@ Future<PictureContentBox?> _detect(String path, double? durationSeconds) async {
       await directory?.delete(recursive: true);
     } catch (_) {/* The OS empties its temporary folder. */}
   }
+}
+
+/// The metadata FFmpeg wrote to [path]; empty when it wrote none (a time
+/// past the clip's end gives no frame).
+Future<String> _readReport(String path) async {
+  final file = File(path);
+  return await file.exists() ? file.readAsString() : '';
 }

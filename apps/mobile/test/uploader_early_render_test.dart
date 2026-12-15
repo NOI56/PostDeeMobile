@@ -10,6 +10,7 @@ import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/uploader/caption_media/caption_audio_extractor.dart';
 import 'package:postdee_mobile/features/uploader/channel_trim.dart';
 import 'package:postdee_mobile/features/uploader/clip_segmenter.dart';
+import 'package:postdee_mobile/features/uploader/cover_image_processor.dart';
 import 'package:postdee_mobile/features/uploader/picture_content_box.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_preflight.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_settings.dart';
@@ -43,6 +44,9 @@ const _settings = PlatformPublishSettings(
 );
 final _now = DateTime(2026, 12, 12, 10);
 final _part = ChannelTrimRange.snapped(startSeconds: 0, endSeconds: 89.5);
+
+/// A real image, so a cover drawn in review decodes.
+final _png = File('assets/images/brand/postdee_mark.png').readAsBytesSync();
 
 SubscriptionStatusResult _subscription({bool aiCaptions = false}) =>
     SubscriptionStatusResult(
@@ -207,6 +211,13 @@ class _Harness {
   PictureContentBox? pictureContent;
   final pictureContentReads = <String>[];
 
+  /// Makes covers when set: every request, and the file of each.
+  CoverImageProcessor? coverProcessor;
+  final coverRequests = <CoverImageRequest>[];
+
+  /// Every cover image uploaded.
+  final coversSent = <String>[];
+
   /// Every preparation request, in order.
   final requests = <TikTokVideoPreparationRequest>[];
 
@@ -245,6 +256,7 @@ class _Harness {
     ChannelTrimPlan? trims,
     PublishPictureFit fit = PublishPictureFit.whole,
     bool clipNotInDraftFolder = false,
+    File? cover,
   }) async {
     store.keepPathOnce = clipNotInDraftFolder;
     await store.saveDraft(PublishDraftSaveRequest(
@@ -263,6 +275,9 @@ class _Harness {
       platformSettings: _settings,
       channelTrimPlan: trims,
       pictureFit: fit,
+      coverImageFile: cover,
+      coverDesign:
+          cover == null ? null : const CoverDesign(coverFrameTimeMs: 2000),
     ));
     store.savedRequests.clear();
   }
@@ -410,6 +425,7 @@ class _Harness {
             enableRevenueCatBilling: false,
             now: () => _now,
             probePublishMedia: _probe,
+            coverImageProcessor: coverProcessor,
             readPictureContent: (path, {durationSeconds}) async {
               pictureContentReads.add(path);
               return pictureContent;
@@ -478,6 +494,12 @@ class _Harness {
                 throw const ApiException('unavailable'),
             checkPublishingReadiness: () async {},
             createUpload: (request) async {
+              if (request.contentType == 'image/jpeg') {
+                return const UploadResult(
+                    id: 'upload-cover',
+                    videoS3Key: 'uploads/cover.jpg',
+                    storageProvider: 'mock');
+              }
               if (request.contentType.startsWith('video/')) {
                 videoUploads.add(request);
               }
@@ -488,6 +510,9 @@ class _Harness {
             },
             uploadVideoFile: (upload, file) async {
               expect(file.existsSync(), isTrue);
+              if (upload.videoS3Key == 'uploads/cover.jpg') {
+                coversSent.add(file.path);
+              }
               if (upload.videoS3Key.startsWith('uploads/early-')) {
                 sent.add(file.path);
               }
@@ -810,6 +835,106 @@ void main() {
     expect(harness.sent, hasLength(1));
     expect(harness.posts.single.platforms, ['YOUTUBE_SHORTS']);
     expect(tester.takeException(), isNull);
+  });
+
+  group('the chosen cover of a clip with a picture between black bars', () {
+    // Owner request 2026-12-15: when the post fills the screen from the
+    // picture, the cover Instagram and Facebook get is cut from it too.
+    const bars = PictureContentBox(left: 0, top: .4, width: 1, height: .2);
+
+    Future<_Harness> cutHarness(WidgetTester tester) async {
+      final harness = await _harness(tester)
+        ..sourceWidth = 720
+        ..sourceHeight = 1600
+        ..pictureContent = bars;
+      return harness
+        ..coverProcessor = (request) async {
+          harness.coverRequests.add(request);
+          // The clip card's still is not needed here.
+          if (request.fullFrame) throw const CoverImageException('no still');
+          final file = File('${harness.root.path}/covers/cut.jpg')
+            ..createSync(recursive: true)
+            ..writeAsBytesSync(_png);
+          return CoverEditorResult(
+              localImagePath: file.path,
+              sizeBytes: 3,
+              design: request.design,
+              durationMs: request.durationMs);
+        };
+    }
+
+    File chosenCover(_Harness harness) =>
+        File('${harness.root.path}/chosen-cover.jpg')
+          ..writeAsBytesSync(_png);
+
+    for (final trimmed in [false, true]) {
+      testWidgets(
+          '${trimmed ? 'a trimmed' : 'a whole'} clip saved to fill uploads '
+          'the chosen frame cut from the picture', (tester) async {
+        final harness = await cutHarness(tester);
+        if (trimmed) harness.sourceDuration = 252;
+        // Facebook's 90-second limit trims the 252-second clip.
+        await harness.seed(
+            platforms: {trimmed ? 'FACEBOOK_REELS' : 'INSTAGRAM_REELS'},
+            fit: PublishPictureFit.fill,
+            trims: trimmed ? _trims({SocialPlatform.facebookReels}) : null,
+            cover: chosenCover(harness));
+        await harness.mount(tester);
+
+        await _post(tester, harness);
+
+        expect(harness.cuts, trimmed ? isNotEmpty : isEmpty);
+        final cuts = harness.coverRequests
+            .where((request) => !request.fullFrame)
+            .toList();
+        expect(cuts, hasLength(1));
+        expect(cuts.single.pictureContent, bars);
+        expect(cuts.single.design.coverFrameTimeMs, 2000);
+        expect(harness.coversSent, ['${harness.root.path}/covers/cut.jpg']);
+        expect(harness.posts.single.coverImageS3Key, 'uploads/cover.jpg');
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('the whole picture keeps the chosen cover as it is',
+        (tester) async {
+      final harness = await cutHarness(tester);
+      await harness.seed(
+          platforms: {'INSTAGRAM_REELS'},
+          fit: PublishPictureFit.whole,
+          cover: chosenCover(harness));
+      await harness.mount(tester);
+
+      await _post(tester, harness);
+
+      expect(harness.coverRequests.where((request) => !request.fullFrame),
+          isEmpty);
+      expect(harness.coversSent, hasLength(1));
+      expect(harness.coversSent.single, isNot(contains('/covers/cut')));
+      expect(harness.posts.single.coverImageS3Key, 'uploads/cover.jpg');
+    });
+
+    testWidgets('a cut that cannot be made still sends the chosen cover',
+        (tester) async {
+      final harness = await cutHarness(tester);
+      harness.coverProcessor = (request) async {
+        harness.coverRequests.add(request);
+        throw const CoverImageException('no frame');
+      };
+      await harness.seed(
+          platforms: {'INSTAGRAM_REELS'},
+          fit: PublishPictureFit.fill,
+          cover: chosenCover(harness));
+      await harness.mount(tester);
+
+      await _post(tester, harness);
+
+      expect(harness.coverRequests.where((request) => !request.fullFrame),
+          hasLength(1));
+      expect(harness.coversSent, hasLength(1));
+      expect(harness.coversSent.single, isNot(contains('/covers/cut')));
+      expect(harness.posts.single.coverImageS3Key, 'uploads/cover.jpg');
+    });
   });
 
   testWidgets(

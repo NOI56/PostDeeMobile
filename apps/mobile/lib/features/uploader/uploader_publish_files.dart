@@ -51,6 +51,11 @@ class _PublishFiles {
   /// No uniform size fits TikTok, so nothing was prepared.
   bool mainUnsupported = false;
   final List<_PublishCopy> copies = [];
+
+  /// The picture between black bars these files fill the screen from, when
+  /// they do ([PublishVideoEncodeSpec.fillContent]): the cover is cut from
+  /// it too ([_UploaderCoverUpload]).
+  PictureContentBox? pictureContent;
 }
 
 /// Who a kept set of prepared files belongs to: the signed-in account, the
@@ -619,7 +624,7 @@ extension _UploaderPublishFiles on _UploaderScreenState {
           container: sourceMedia?.container ?? publishRenderedContainer,
           majorBrand: null,
           fileName: sourceName),
-    );
+    )..pictureContent = plan?.main?.fillContent;
     if (plan != null && plan.mainUnsupported) {
       // Nothing is rendered for this source.
       budget.adjust(-1);

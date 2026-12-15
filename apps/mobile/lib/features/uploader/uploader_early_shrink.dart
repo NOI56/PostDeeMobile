@@ -94,7 +94,8 @@ extension _UploaderEarlyShrink on _UploaderScreenState {
             ..tikTok = whole.tikTok == null ? null : video
             ..mainMedia = shrunk.media
             ..mainReencoded = true
-            ..mainMeasured = video.measuredMedia;
+            ..mainMeasured = video.measuredMedia
+            ..pictureContent = whole.pictureContent;
           wholeClip.copies.addAll(whole.copies);
         }
       }
@@ -138,7 +139,8 @@ extension _UploaderEarlyShrink on _UploaderScreenState {
             ..contentType = video.contentType
             ..reencoded = true
             ..metadata = shrunk.media
-            ..copies = part.copies);
+            ..copies = part.copies
+            ..pictureContent = part.pictureContent);
           if (tikTokRules) tikTok = (seconds: video.durationSeconds);
         }
         if (smaller) trimFiles = files;

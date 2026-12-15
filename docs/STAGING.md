@@ -1,5 +1,14 @@
 # PostDee Staging
 
+## API Staging: งานดึงยอดวิวเลิกถามโพสต์ที่ถูกลบที่ PostProxy แทนการข้ามทั้งชุด (PR #701) — 16 ธ.ค. 2026
+
+- **ที่มา:** เจ้าของส่งอีเมล Sentry `POSTDEE-API-H` ("PostDee server error", `postStats.sync.getPostStats`) มาถามว่ามีปัญหาไหม; log Staging เวลา 01:25 น. (15 ธ.ค. 18:25 UTC) มี `POST_STATS_SYNC_BATCH_SKIPPED kind: 'bad_response' rows: 2` คือคลิป YouTube ทดสอบ 2 ตัวของการทดสอบจริง PR #689 ที่ลบใน PostProxy dashboard ไปราว 00:02 น.; PostDee ยังเก็บเป็นประวัติที่เผยแพร่แล้ว คำตอบของ PostProxy สำหรับโพสต์ที่ลบจึงทำให้ทั้งชุดพลาด จะแจ้งเตือนซ้ำ 30 วันและโพสต์อื่นในชุดเดียวกันไม่ได้อัปเดตยอด; Production ไม่มีชุดที่ข้ามเลย 12–15 ธ.ค.; เจ้าของสั่ง "แก้เลย"
+- **ตัวที่ deploy:** main `ef20590f` (merge PR #701 หลัง `ci.yml` run [`49633443693`](https://github.com/NOI56/PostDeeMobile/actions/runs/49633443693) ของ PR เขียว: Backend API ผ่าน, Flutter Mobile ข้ามตามที่ออกแบบเพราะแก้แต่ `apps/api/` กับเอกสาร; `git diff --name-only 00a038bf ef20590f` ว่าง); deploy [`dep-dcgpp0om7kps739i2vo0`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dcgpp0om7kps739i2vo0) Live 03:02 น. (15 ธ.ค. 20:02 UTC) แทน `dep-dcgnf60m7kps739bnlg0` (`4dd8235f`, ใช้ย้อนกลับได้); ไม่มี migration ค้าง ("No pending migrations to apply")
+- **ตรวจหลัง deploy:** `/health` 200; `/ready` 200 database และ queue `ok` พร้อม `Cache-Control: no-store`; `GET /posts` ไม่ล็อกอิน 401; ไม่มี log ระดับ warn หรือ error ตั้งแต่ deploy ถึง 04:12 น.
+- **ผลกับข้อมูลจริง: PASS** รอบดึงยอด 04:02 น. (21:02:40 UTC) log `Post stats sync gave up a post PostProxy no longer has { code: 'POST_STATS_SYNC_POST_GONE', rows: 1 }` สองครั้ง แล้ว `Post stats sync { calls: 5, updated: 0, checked: 0, skippedBatches: 0, gone: 2 }` (ชุด 2 โพสต์พลาด แบ่งเหลือทีละโพสต์ แต่ละโพสต์ถาม PostProxy ว่ายังมีอยู่ไหมแล้วได้ 404); ไม่มีอีเมล Sentry ใหม่หลัง 01:25 น.; ทั้งสองแถวจะไม่ถูกถามอีก
+- **ไม่ได้ทำ:** Production ไม่เปลี่ยน (API Production ยังเป็นโค้ดเดิม); ไม่มี APK หรือเว็บใหม่; การตรวจ `ci.yml` บน main ที่สั่งไว้ ([`49634177219`](https://github.com/NOI56/PostDeeMobile/actions/runs/49634177219)) Backend API ผ่าน แต่ถูกยกเลิกจากบัญชี NOI56 ระหว่างรันเทสต์ Flutter
+- **ข้อสังเกต:** ป้ายรุ่นใน Sentry ของ Staging (`SENTRY_RELEASE`) ยังเป็น `postdee-api@a0540a35…` ของ 23 ต.ค. จึงไม่ตรงกับโค้ดที่รันจริง การแก้ต้องเปลี่ยนค่าตั้งค่า Render ซึ่งต้องให้เจ้าของอนุมัติก่อน
+
 ## เว็บ Staging: ลบโค้ด ข้อความแปล ไฟล์ และเอกสารที่ไม่ได้ใช้แล้ว (PR #702) — 16 ธ.ค. 2026
 
 - **ที่มา:** เจ้าของถามว่ามีอะไรที่ออกแบบหรือทำไว้แล้วไม่ได้ใช้และควรลบไหม ผมสำรวจแบบอ่านอย่างเดียว แล้วแบ่งเป็นกลุ่ม A (ลบได้อย่างปลอดภัย ลูกค้าไม่เห็นความต่าง), B (เจ้าของตัดสิน) และ C (ไม่แตะ) เจ้าของสั่ง "ลบกลุ่ม A เลย"

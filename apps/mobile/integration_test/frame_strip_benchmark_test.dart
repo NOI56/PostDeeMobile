@@ -73,8 +73,12 @@ Future<Uint8List?> _phoneStill(File clip, int timeMs, int width, int height,
       hardware: hardware,
     ));
 
-Future<Uint8List?> _ffmpegStill(File clip, int timeMs, int width, int height) =>
-    FfmpegCalendarLegacyCoverFrame(outputWidth: width, outputHeight: height)
+Future<Uint8List?> _ffmpegStill(File clip, int timeMs, int width, int height,
+        {bool keyframeSeek = false}) =>
+    FfmpegCalendarLegacyCoverFrame(
+            outputWidth: width,
+            outputHeight: height,
+            keyframeSeek: keyframeSeek)
         .fromFile(clip, frameTimeMs: timeMs);
 
 /// Reads the whole file once, so neither reader pays for a cold disk.
@@ -141,6 +145,20 @@ void main() {
           lanes: 3,
           read: (timeMs) =>
               _ffmpegStill(clip, timeMs, stripStillWidth, stripStillHeight),
+        ),
+        details: (result) => result,
+      );
+      await recorder.time(
+        '$name editor strip $count (FFmpeg, keyframe)',
+        () => _readStrip(
+          durationMs: durationMs,
+          count: count,
+          width: stripStillWidth,
+          height: stripStillHeight,
+          lanes: 3,
+          read: (timeMs) => _ffmpegStill(
+              clip, timeMs, stripStillWidth, stripStillHeight,
+              keyframeSeek: true),
         ),
         details: (result) => result,
       );
@@ -234,6 +252,21 @@ void main() {
         ),
         details: (result) => result,
       );
+      // Opening the same screen again: every still is remembered.
+      await recorder.time(
+        '$name editor strip $count (app, opened again)',
+        () => _readStrip(
+          durationMs: durationMs,
+          count: count,
+          width: stripStillWidth,
+          height: stripStillHeight,
+          lanes: 3,
+          order: order,
+          read: (timeMs) => readStripStill(clip, timeMs,
+              toleranceMs: stripStillToleranceMs(durationMs, count)),
+        ),
+        details: (result) => result,
+      );
       resetNativeVideoStillMemory();
       final appCover = await recorder.time(
         '$name cover strip 10 (app: phone + FFmpeg)',
@@ -247,21 +280,6 @@ void main() {
           read: (timeMs) => coverFrameStillReader(
               toleranceMs: stripStillToleranceMs(
                   durationMs, coverFrameStillCount))(clip, timeMs),
-        ),
-        details: (result) => result,
-      );
-      // Opening the same screen again: every still is remembered.
-      await recorder.time(
-        '$name editor strip $count (app, opened again)',
-        () => _readStrip(
-          durationMs: durationMs,
-          count: count,
-          width: stripStillWidth,
-          height: stripStillHeight,
-          lanes: 3,
-          order: order,
-          read: (timeMs) => readStripStill(clip, timeMs,
-              toleranceMs: stripStillToleranceMs(durationMs, count)),
         ),
         details: (result) => result,
       );

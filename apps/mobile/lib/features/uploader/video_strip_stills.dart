@@ -262,7 +262,9 @@ Future<Uint8List?> readStripStill(
       width: stripStillWidth,
       height: stripStillHeight,
       toleranceMs: toleranceMs,
-      fallback: () => const FfmpegCalendarLegacyCoverFrame(
-              outputWidth: stripStillWidth, outputHeight: stripStillHeight)
+      fallback: () => FfmpegCalendarLegacyCoverFrame(
+              outputWidth: stripStillWidth,
+              outputHeight: stripStillHeight,
+              keyframeSeek: toleranceMs > 0)
           .fromFile(video, frameTimeMs: frameTimeMs, isCurrent: isCurrent),
     );

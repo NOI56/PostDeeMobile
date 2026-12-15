@@ -26,7 +26,16 @@
   review" copy is gone from every language catalog.
 - Tests: channels-first, TikTok Direct Post, separate schedule, caption
   submission, public posting and remembered-settings suites updated to the
-  new rule. No API change. Checked on the emulator: see the Staging record.
+  new rule. No API change.
+- Emulator check 2026-12-16 (Pixel_8, profile x86_64 APK 12334 from
+  09f3c127, sha256 ce19d09e…, Staging, Pro member): TikTok's sheet on the
+  channels step showed the music line and saved once ("โพสต์ตรง · ทุกคน");
+  clip, caption, review went through with no TikTok sheet and review read
+  "ข้อกำหนดการใช้เพลง TikTok: ยืนยันแล้ว"; replacing the clip, editing the
+  caption, switching to a schedule and changing its time, and reopening
+  TikTok's settings then closing them unsaved all kept TikTok ready (YouTube's
+  title followed the new caption). Nothing was posted. A replaced clip keeps
+  TikTok's AI-content and brand answers, which review lists before Confirm.
 
 ## Home stops offering a clip set that was fully sent (2026-12-16)
 

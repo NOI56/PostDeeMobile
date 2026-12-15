@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:video_player/video_player.dart';
 
+import 'video_scrubbing.dart';
+
 /// Shows the newest picture the clip editor wants, one seek at a time.
 ///
 /// While the strip or a trim handle moves, the editor wants a new picture on
@@ -12,16 +14,23 @@ import 'package:video_player/video_player.dart';
 /// drawn its picture (its buffering ends) before the newest wanted time is
 /// sent, so pictures keep coming during the drag and the last one is exact.
 /// The cover picker's frame slider uses it the same way (owner, 2026-12-06).
+///
+/// A seek asked for during a drag (`scrub: true`) runs with the player's
+/// scrubbing mode on (see `video_scrubbing.dart`), so each picture costs
+/// less; the next plain seek turns it off first and lands on the exact frame
+/// (owner, 2026-12-16: dragging still did not feel smooth).
 class ClipEditSeekQueue {
   ClipEditSeekQueue({
     required this.playerFor,
     required this.isActive,
     Duration? startGrace,
     this.pictureLimit = const Duration(seconds: 2),
-  }) : startGrace = startGrace ??
+    VideoScrubbingSwitch? scrubbing,
+  })  : startGrace = startGrace ??
             (defaultTargetPlatform == TargetPlatform.android
                 ? const Duration(milliseconds: 50)
-                : Duration.zero);
+                : Duration.zero),
+        scrubbing = scrubbing ?? videoScrubbingSwitch;
 
   /// The ready player for a source, or null while it loads or after it is
   /// let go.
@@ -39,17 +48,23 @@ class ClipEditSeekQueue {
   /// does not hold the next seek back for good.
   final Duration pictureLimit;
 
-  (String, Duration)? _wanted;
+  /// Turns a player's scrubbing mode on or off; null on players without it.
+  final VideoScrubbingSwitch? scrubbing;
+
+  (String, Duration, bool)? _wanted;
   bool _busy = false;
   bool _disposed = false;
+  VideoPlayerController? _scrubbingPlayer;
+  bool _scrubbingRefused = false;
   String? _waitingSourceId;
   VoidCallback? _endWait;
 
   /// Asks for the picture at [target] of [sourceId]; only the newest ask is
-  /// kept. Call [drain] once the source's player is ready.
-  void want(String sourceId, Duration target) {
+  /// kept. [scrub] marks a seek of a drag still under way. Call [drain] once
+  /// the source's player is ready.
+  void want(String sourceId, Duration target, {bool scrub = false}) {
     if (_disposed) return;
-    _wanted = (sourceId, target);
+    _wanted = (sourceId, target, scrub);
     // A seek on another player does not undo this one, so stop waiting.
     if (_waitingSourceId != null && _waitingSourceId != sourceId) {
       _endWait?.call();
@@ -62,10 +77,11 @@ class ClipEditSeekQueue {
     _busy = true;
     try {
       while (_wanted != null && !_disposed && isActive()) {
-        final (sourceId, target) = _wanted!;
+        final (sourceId, target, scrub) = _wanted!;
         _wanted = null;
         final player = playerFor(sourceId);
         if (player == null) continue;
+        await _scrubWith(scrub ? player : null);
         try {
           await _seekAndWait(sourceId, player, target);
         } catch (_) {
@@ -130,10 +146,39 @@ class ClipEditSeekQueue {
     }
   }
 
+  /// Turns scrubbing mode off, for example before playing.
+  Future<void> stopScrubbing() => _scrubWith(null);
+
+  /// Leaves scrubbing mode on for [player] only (none when null).
+  Future<void> _scrubWith(VideoPlayerController? player) async {
+    final turnOn = player != null && !_scrubbingRefused;
+    final previous = _scrubbingPlayer;
+    if (identical(previous, turnOn ? player : null)) return;
+    final change = scrubbing;
+    if (change == null) return;
+    _scrubbingPlayer = turnOn ? player : null;
+    if (previous != null) await _switch(change, previous, false);
+    if (turnOn && !await _switch(change, player, true)) {
+      // This phone or player has no scrubbing mode: plain seeks from now on.
+      _scrubbingRefused = true;
+      if (identical(_scrubbingPlayer, player)) _scrubbingPlayer = null;
+    }
+  }
+
+  static Future<bool> _switch(VideoScrubbingSwitch change,
+      VideoPlayerController player, bool on) async {
+    try {
+      return await change(player, on).timeout(const Duration(seconds: 1));
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Drops the wanted seek and ends any wait, before the players go.
   void dispose() {
     _disposed = true;
     _wanted = null;
+    _scrubbingPlayer = null;
     _endWait?.call();
   }
 }

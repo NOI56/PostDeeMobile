@@ -593,6 +593,9 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     final project = _history!.current;
     if (_time >= project.durationSeconds - 0.05) _time = 0;
     setState(() => _playing = true);
+    // Scrubbing mode skips the sound: off before playing.
+    await _seeks.stopScrubbing();
+    if (!_current || !_playing) return;
     await _startPieceAt(_time);
   }
 
@@ -638,8 +641,9 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
       microseconds:
           (math.max(0, seconds) * Duration.microsecondsPerSecond).round());
 
-  /// Shows the picture at timeline [time] without playing.
-  Future<void> _showFrameAt(double time) async {
+  /// Shows the picture at timeline [time] without playing. [scrub] marks a
+  /// picture of a drag still under way (see [ClipEditSeekQueue]).
+  Future<void> _showFrameAt(double time, {bool scrub = false}) async {
     final project = _history?.current;
     if (project == null) return;
     final position = project.positionAt(time);
@@ -648,16 +652,18 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     _activeSourceId = source.id;
     _activePieceId = piece.id;
     _seeks.want(
-        source.id, _duration(piece.startSeconds + position.offsetSeconds));
+        source.id, _duration(piece.startSeconds + position.offsetSeconds),
+        scrub: scrub);
     final controller = await _player(source);
     if (controller == null || !_current) return;
     await _seeks.drain();
   }
 
+  /// Shows a trim handle's edge while it is dragged.
   void _showSourceTime(ClipEditPiece piece, double sourceSeconds) {
     final source = _project.sourceOf(piece);
     _activeSourceId = source.id;
-    _seeks.want(source.id, _duration(sourceSeconds));
+    _seeks.want(source.id, _duration(sourceSeconds), scrub: true);
     unawaited(() async {
       final controller = await _player(source);
       if (controller == null || !_current) return;
@@ -705,7 +711,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     final time = _layout(_project).timeAt(_scroll.offset);
     if (time == _time) return;
     setState(() => _time = time);
-    unawaited(_showFrameAt(time));
+    unawaited(_showFrameAt(time, scrub: true));
   }
 
   // ---- Editing --------------------------------------------------------------

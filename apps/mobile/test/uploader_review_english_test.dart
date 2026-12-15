@@ -377,8 +377,10 @@ void main() {
     expect(after.caption, before.caption);
     expect(after.platformSettings.youtubeTitle, 'ชื่อวิดีโอที่ลูกค้าตั้งเอง');
     expect(after.connectionDisplayNames, before.connectionDisplayNames);
+    // The restored draft's Page draft goes out published (owner decision
+    // 2026-12-15).
     expect(after.platformSettings.facebookPublishMode,
-        FacebookPublishMode.pageDraft);
+        FacebookPublishMode.publish);
     expect(after.platformSettings.instagramShareToFeed, isFalse);
     expect(fixture.connectionReads, 1);
     expect(fixture.store.savedRequests, isEmpty);
@@ -656,12 +658,13 @@ void main() {
       'TIKTOK': {'publishMode': 'INBOX_DRAFT'},
       'YOUTUBE_SHORTS': {
         'title': 'ชื่อวิดีโอที่ลูกค้าตั้งเอง',
-        'visibility': 'private',
+        // Restored as private, sent public (owner decision 2026-12-15).
+        'visibility': 'public',
         'madeForKids': false,
         'containsSyntheticMedia': false
       },
       'INSTAGRAM_REELS': {'shareToFeed': false, 'isAiGenerated': false},
-      'FACEBOOK_REELS': {'publishMode': 'PAGE_DRAFT', 'isAiGenerated': true},
+      'FACEBOOK_REELS': {'publishMode': 'PUBLISH', 'isAiGenerated': true},
     });
     expect(request.clientRequestId, isNotEmpty);
     expect(request.mediaContentFingerprint, isNotEmpty);

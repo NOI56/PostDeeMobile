@@ -6,6 +6,7 @@ import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_defaults_store.dart';
+import 'package:postdee_mobile/features/uploader/platform_publish_settings.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -41,10 +42,14 @@ class _Defaults implements PlatformPublishDefaultsStore {
   final saved = <PlatformPublishDefaults>[];
   final values = <String, PlatformPublishDefaults>{};
 
+  /// Read for a channel nothing was saved for in this test, as if an earlier
+  /// build had remembered it.
+  PlatformPublishDefaults? remembered;
+
   @override
   Future<PlatformPublishDefaults?> load(
           PlatformPublishDefaultsScope scope) async =>
-      values[scope.storageKey];
+      values[scope.storageKey] ?? remembered;
 
   @override
   Future<void> save(
@@ -227,8 +232,11 @@ void main() {
       'Video details',
       'Title shown on YouTube Shorts',
       'Customize YouTube title',
+      // Shown, not chosen: every post goes out public (2026-12-15).
       'Who can view',
-      'Only you and people you explicitly share with can watch this video.',
+      'Public',
+      'Anyone can watch. This video may appear in search or recommendations.',
+      'Actual visibility depends on your video and YouTube account status. Check the result after publishing.',
       'Audience and content',
       'Is this video made for kids?',
       'Yes',
@@ -236,6 +244,8 @@ void main() {
     ]) {
       expect(find.text(text), findsWidgets);
     }
+    expect(find.byKey(const ValueKey('uploader-youtube-visibility')),
+        findsNothing);
     expect(
         find.descendant(
             of: find.byKey(const ValueKey('uploader-platform-settings-sheet')),
@@ -279,30 +289,41 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Facebook settings distinguish Page publishing and Page draft',
+  // Every post is published on the Page (owner decision 2026-12-15), so the
+  // settings say so instead of offering a Page draft.
+  testWidgets('Facebook settings say the clip is published on the Page',
       (tester) async {
     final fixture = _Fixture();
     await _mount(tester, fixture, 'FACEBOOK_REELS');
     for (final text in [
       'Page publishing',
-      'Publish to Page',
-      'Save as Page draft',
       'Send as Facebook Reels to the Page shown above.',
-      'The video is sent to your Facebook Page and uses a post credit. Open Facebook to publish it. This is not a PostDee draft.',
-      'Choose Publish to Page or Save as Page draft before saving.'
+      'The clip is published on the Page right away. Anyone who sees the Page sees the clip.',
     ]) {
       expect(find.text(text), findsOneWidget);
     }
+    for (final text in [
+      'Save as Page draft',
+      'The video is sent to your Facebook Page and uses a post credit. Open Facebook to publish it. This is not a PostDee draft.',
+      'Choose Publish to Page or Save as Page draft before saving.'
+    ]) {
+      expect(find.text(text), findsNothing);
+    }
+    expect(find.byKey(const ValueKey('uploader-facebook-publish')),
+        findsNothing);
+    expect(find.byKey(const ValueKey('uploader-facebook-page-draft')),
+        findsNothing);
     expect(
         find.descendant(
             of: find.byKey(const ValueKey('uploader-platform-settings-sheet')),
             matching: find.text('เพจลูกค้า · ภาพปก')),
         findsOneWidget);
+    // No Page choice blocks Save; the AI answer is optional.
     expect(
         tester
             .widget<FilledButton>(find.byKey(const ValueKey(_save)))
             .onPressed,
-        isNull);
+        isNotNull);
     expect(fixture.posts, isEmpty);
     expect(tester.takeException(), isNull);
   });
@@ -314,9 +335,6 @@ void main() {
     await _mount(tester, fixture, 'YOUTUBE_SHORTS');
     await _title(tester, 'ข้อมูลวิดีโอ');
     await _youtubeAnswers(tester);
-    await _tap(tester, 'uploader-youtube-visibility');
-    await tester.tap(find.text('Unlisted').last);
-    await tester.pumpAndSettle();
     final reads = fixture.connectionReads;
     fixture.language.value = const Locale('th');
     await tester.pumpAndSettle();
@@ -337,16 +355,17 @@ void main() {
         'ข้อมูลวิดีโอ');
     await _submit(tester);
     expect(fixture.posts, hasLength(1));
+    // Every post goes out public (owner decision 2026-12-15).
     expect(fixture.posts.single.platformSettings['YOUTUBE_SHORTS'], {
       'title': 'ข้อมูลวิดีโอ',
-      'visibility': 'unlisted',
+      'visibility': 'public',
       'madeForKids': true,
       'containsSyntheticMedia': false,
     });
     expect(fixture.uploads, 1);
     // The AI answer is remembered with visibility and audience (2026-11-15).
     expect(fixture.defaults.saved.single.toJson()['values'], {
-      'visibility': 'unlisted',
+      'visibility': 'public',
       'madeForKids': true,
       'containsSyntheticMedia': false,
     });
@@ -425,28 +444,28 @@ void main() {
       'คลิปนี้มีภาพหรือเสียงที่ทำด้วย AI ให้ดูเหมือนจริงไหม?',
       'หมายถึงภาพหรือเสียงที่ AI สร้างหรือดัดแปลงให้ดูเหมือนจริง ใช้ AI ช่วยเขียนแคปชั่นอย่างเดียวไม่นับ',
       'ตอบว่าคลิปนี้มีภาพหรือเสียงที่ทำด้วย AI ให้ดูเหมือนจริงไหม',
-      'บันทึกแล้วเครื่องนี้จะจำใครดูได้ คำตอบเรื่องเนื้อหาสำหรับเด็ก และคำตอบเรื่อง AI ของช่องนี้ แต่ต้องเช็กคำตอบเรื่อง AI ทุกคลิป',
+      'บันทึกแล้วเครื่องนี้จะจำคำตอบเรื่องเนื้อหาสำหรับเด็ก และคำตอบเรื่อง AI ของช่องนี้ แต่ต้องเช็กคำตอบเรื่อง AI ทุกคลิป',
     ),
     (
       'en',
       'Does this clip have AI-made images or audio that look real?',
       "Images or audio that AI created or changed to look real. Using AI only to write the caption doesn't count.",
       'Answer whether this clip has AI-made images or audio that look real.',
-      'This device remembers who can view, the made-for-kids answer and the AI answer for this channel. Check the AI answer for every clip.',
+      'This device remembers the made-for-kids answer and the AI answer for this channel. Check the AI answer for every clip.',
     ),
     (
       'vi',
       'Video này có hình ảnh hoặc âm thanh do AI tạo trông như thật không?',
       'Là hình ảnh hoặc âm thanh do AI tạo hoặc chỉnh sửa để trông như thật. Chỉ dùng AI để viết chú thích thì không tính.',
       'Hãy trả lời video này có hình ảnh hoặc âm thanh do AI tạo trông như thật không.',
-      'Thiết bị này ghi nhớ ai có thể xem, câu trả lời về nội dung cho trẻ em và câu trả lời về AI của kênh này. Hãy kiểm tra câu trả lời về AI cho mỗi video.',
+      'Thiết bị này ghi nhớ câu trả lời về nội dung cho trẻ em và câu trả lời về AI của kênh này. Hãy kiểm tra câu trả lời về AI cho mỗi video.',
     ),
     (
       'tl',
       'May larawan o audio ba sa clip na ito na gawa ng AI at mukhang totoo?',
       'Ito ang mga larawan o audio na ginawa o binago ng AI para magmukhang totoo. Hindi kasama ang paggamit ng AI para lang isulat ang caption.',
       'Sagutin kung may larawan o audio sa clip na ito na gawa ng AI at mukhang totoo.',
-      'Tatandaan ng device na ito kung sino ang makakapanood, ang sagot kung para sa bata, at ang sagot tungkol sa AI para sa channel na ito. Suriin ang sagot tungkol sa AI sa bawat clip.',
+      'Tatandaan ng device na ito ang sagot kung para sa bata at ang sagot tungkol sa AI para sa channel na ito. Suriin ang sagot tungkol sa AI sa bawat clip.',
     ),
   ]) {
     testWidgets('YouTube AI question reads in $code without a tick',
@@ -479,29 +498,30 @@ void main() {
     });
   }
 
-  // What each channel's settings say they remember (2026-11-15): TikTok only
-  // its sending method, by TikTok's rules; Instagram and Facebook their
-  // delivery choice and the AI label.
+  // What each channel's settings say they remember (2026-11-15): TikTok
+  // nothing, by TikTok's rules; Instagram its feed choice and the AI label;
+  // Facebook only the AI label, since every post is published on the Page
+  // (2026-12-15).
   for (final (platform, code, memory) in [
     (
       'TIKTOK',
       'th',
-      'จำได้เฉพาะวิธีส่ง ส่วนใครดูได้ การโต้ตอบ และการยืนยัน ต้องเลือกทุกคลิปตามกฎของ TikTok',
+      'ตามกฎของ TikTok ต้องตั้งค่าโพสต์ใหม่ทุกคลิป เครื่องนี้จึงไม่จำค่าของ TikTok',
     ),
     (
       'TIKTOK',
       'en',
-      "Only the sending method is remembered. TikTok's rules require choosing who can view, interactions and confirmations for every clip.",
+      "TikTok's rules ask for these settings again on every clip, so this device does not remember them.",
     ),
     (
       'TIKTOK',
       'vi',
-      'Chỉ ghi nhớ cách gửi. Theo quy định của TikTok, phải chọn ai có thể xem, tương tác và các xác nhận cho mỗi video.',
+      'Theo quy định của TikTok, phải thiết lập lại các cài đặt này cho mỗi video, nên thiết bị này không ghi nhớ chúng.',
     ),
     (
       'TIKTOK',
       'tl',
-      'Ang paraan ng pagpapadala lang ang naaalala. Ayon sa patakaran ng TikTok, kailangang piliin sa bawat clip kung sino ang makakapanood, ang interactions at mga kumpirmasyon.',
+      'Ayon sa patakaran ng TikTok, kailangang itakda muli ang mga setting na ito sa bawat clip, kaya hindi ito tinatandaan ng device na ito.',
     ),
     (
       'INSTAGRAM_REELS',
@@ -526,22 +546,22 @@ void main() {
     (
       'FACEBOOK_REELS',
       'th',
-      'บันทึกแล้วเครื่องนี้จะจำวิธีเผยแพร่และคำตอบเรื่อง AI ของเพจนี้ แต่ต้องเช็กคำตอบเรื่อง AI ทุกคลิป',
+      'บันทึกแล้วเครื่องนี้จะจำคำตอบเรื่อง AI ของเพจนี้ แต่ต้องเช็กคำตอบเรื่อง AI ทุกคลิป',
     ),
     (
       'FACEBOOK_REELS',
       'en',
-      'This device remembers the publishing method and the AI answer for this Page. Check the AI answer for every clip.',
+      'This device remembers the AI answer for this Page. Check the AI answer for every clip.',
     ),
     (
       'FACEBOOK_REELS',
       'vi',
-      'Thiết bị này ghi nhớ cách đăng và câu trả lời về AI của Trang này. Hãy kiểm tra câu trả lời về AI cho mỗi video.',
+      'Thiết bị này ghi nhớ câu trả lời về AI của Trang này. Hãy kiểm tra câu trả lời về AI cho mỗi video.',
     ),
     (
       'FACEBOOK_REELS',
       'tl',
-      'Tatandaan ng device na ito ang paraan ng pag-publish at ang sagot tungkol sa AI para sa Page na ito. Suriin ang sagot tungkol sa AI sa bawat clip.',
+      'Tatandaan ng device na ito ang sagot tungkol sa AI para sa Page na ito. Suriin ang sagot tungkol sa AI sa bawat clip.',
     ),
   ]) {
     testWidgets('$platform remember line reads in $code', (tester) async {
@@ -629,25 +649,35 @@ void main() {
     });
   }
 
-  for (final mode in ['PUBLISH', 'PAGE_DRAFT']) {
-    testWidgets('English Facebook sends Reels $mode and optional declaration',
+  // Every post is published on the Page (owner decision 2026-12-15), also
+  // when an older build remembered a Page draft.
+  for (final rememberedDraft in [false, true]) {
+    testWidgets(
+        'English Facebook sends Reels PUBLISH and optional declaration'
+        '${rememberedDraft ? ' after a remembered Page draft' : ''}',
         (tester) async {
       final fixture = _Fixture();
+      if (rememberedDraft) {
+        fixture.defaults.remembered = PlatformPublishDefaults.fromSettings(
+            SocialPlatform.facebookReels,
+            const PlatformPublishSettings(
+                facebookPublishMode: FacebookPublishMode.pageDraft,
+                facebookIsAiGenerated: true));
+      }
       await _mount(tester, fixture, 'FACEBOOK_REELS');
-      await _tap(
-          tester,
-          mode == 'PUBLISH'
-              ? 'uploader-facebook-publish'
-              : 'uploader-facebook-page-draft');
+      // The remembered AI answer loaded with it.
+      expect(_selected('uploader-facebook-ai-yes'), rememberedDraft);
+      expect(find.byKey(const ValueKey('uploader-facebook-page-draft')),
+          findsNothing);
       await _tap(tester, 'uploader-facebook-ai-no');
       await _submit(tester);
       expect(fixture.posts.single.platforms, ['FACEBOOK_REELS']);
       expect(fixture.posts.single.platformSettings['FACEBOOK_REELS'],
-          {'publishMode': mode, 'isAiGenerated': false});
+          {'publishMode': 'PUBLISH', 'isAiGenerated': false});
       expect(
           fixture.defaults.saved.single.platform, SocialPlatform.facebookReels);
       expect(fixture.defaults.saved.single.toJson()['values'], {
-        'mode': mode == 'PUBLISH' ? 'publish' : 'pageDraft',
+        'mode': 'publish',
         'isAiGenerated': false,
       });
       expect(tester.takeException(), isNull);
@@ -668,14 +698,13 @@ void main() {
       await _tap(tester, 'uploader-platform-settings-$platform');
       expect(_selected('uploader-$prefix-ai-yes'), isFalse);
       expect(_selected('uploader-$prefix-ai-no'), isFalse);
-      if (platform == 'FACEBOOK_REELS') {
-        await _tap(tester, 'uploader-facebook-page-draft');
-      }
+      // Facebook needs no Page choice before saving (2026-12-15).
       await _submit(tester);
-      expect(
-          (fixture.posts.single.platformSettings[platform] as Map)
-              .containsKey('isAiGenerated'),
-          isFalse);
+      final sent = fixture.posts.single.platformSettings[platform] as Map;
+      expect(sent.containsKey('isAiGenerated'), isFalse);
+      if (platform == 'FACEBOOK_REELS') {
+        expect(sent['publishMode'], 'PUBLISH');
+      }
       expect(tester.takeException(), isNull);
     });
   }

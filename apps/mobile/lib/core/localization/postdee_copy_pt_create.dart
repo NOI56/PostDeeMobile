@@ -290,14 +290,16 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Complete as configurações do Instagram antes de postar.',
   'This channel is not ready for posting yet.':
       'Este canal ainda não está pronto para postar.',
-  'Only the sending method is remembered. TikTok\'s rules require choosing who can view, interactions and confirmations for every clip.':
-      'Só o método de envio é lembrado. As regras do TikTok exigem escolher quem pode ver, as interações e as confirmações em cada clipe.',
-  'This device remembers who can view, the made-for-kids answer and the AI answer for this channel. Check the AI answer for every clip.':
-      'Este dispositivo lembra quem pode ver, a resposta sobre ser para crianças e a resposta sobre IA deste canal. Confira a resposta sobre IA em cada clipe.',
+  'TikTok\'s rules ask for these settings again on every clip, so this device does not remember them.':
+      'As regras do TikTok pedem estes ajustes de novo em cada clipe, então este dispositivo não os lembra.',
+  'This device remembers the made-for-kids answer and the AI answer for this channel. Check the AI answer for every clip.':
+      'Este dispositivo lembra a resposta sobre ser para crianças e a resposta sobre IA deste canal. Confira a resposta sobre IA em cada clipe.',
   'This device remembers sharing to feed and the AI answer for this account. Check the AI answer for every clip.':
       'Este dispositivo lembra o compartilhamento no feed e a resposta sobre IA desta conta. Confira a resposta sobre IA em cada clipe.',
-  'This device remembers the publishing method and the AI answer for this Page. Check the AI answer for every clip.':
-      'Este dispositivo lembra o método de publicação e a resposta sobre IA desta página. Confira a resposta sobre IA em cada clipe.',
+  'This device remembers the AI answer for this Page. Check the AI answer for every clip.':
+      'Este dispositivo lembra a resposta sobre IA desta página. Confira a resposta sobre IA em cada clipe.',
+  'The clip is published on the Page right away. Anyone who sees the Page sees the clip.':
+      'O clipe é publicado na página na hora. Quem vê a página vê o clipe.',
   'The account or this post has changed. Close and reopen TikTok settings.':
       'A conta ou este post mudou. Feche e abra de novo as configurações do TikTok.',
   'Could not load the latest TikTok options. Please try again.':

@@ -16,7 +16,10 @@ import 'package:postdee_mobile/features/uploader/tiktok_publishing_settings_shee
 
 const _save = ValueKey('uploader-platform-settings-save');
 const _cancel = ValueKey('uploader-platform-settings-cancel');
+// The draft/Direct chooser was removed (owner decision 2026-12-15); these
+// keys are only checked to be absent.
 const _direct = ValueKey('uploader-tiktok-mode-direct');
+const _inbox = ValueKey('uploader-tiktok-mode-inbox');
 const _privacy = ValueKey('uploader-tiktok-privacy');
 
 TikTokPublishingOptionsResult _options({String nickname = 'ร้านของฉัน'}) =>
@@ -134,12 +137,13 @@ void main() {
   });
 
   testWidgets(
-      'English Inbox copy keeps account name raw and makes no options call',
+      'English draft copy keeps account name raw and makes no options call',
       (tester) async {
     var calls = 0;
     await tester.pumpWidget(_app(_launcher(
         (_) => TikTokPublishingSettingsSheet(
-            directPostAvailable: true,
+            // The draft is only sent while Direct Post is closed.
+            directPostAvailable: false,
             initialSettings: const PlatformPublishSettings(),
             connectionDisplayName: 'บันทึกการตั้งค่า',
             loadOptions: () async {
@@ -149,9 +153,14 @@ void main() {
             isCurrent: () => true),
         onResult: (_) {})));
     await _tap(tester, find.text('Open settings'));
-    expect(find.text('Video delivery'), findsOneWidget);
-    expect(find.text('Send as draft to TikTok'), findsOneWidget);
+    // There is no way to choose between the draft and Direct Post.
+    expect(find.text('Video delivery'), findsNothing);
+    expect(find.text('Send as draft to TikTok'), findsNothing);
     expect(find.text('Continue in TikTok'), findsOneWidget);
+    expect(
+        find.text('Your video will be sent to TikTok Inbox. Open TikTok to '
+            'review, edit, and confirm publishing it.'),
+        findsOneWidget);
     expect(find.text('บันทึกการตั้งค่า'), findsOneWidget);
     expect(calls, 0);
   });
@@ -198,8 +207,7 @@ void main() {
           locale: locale));
       await _tap(tester, find.text('Open settings'));
       expect(find.byKey(_direct), findsNothing);
-      expect(find.byKey(const ValueKey('uploader-tiktok-mode-inbox')),
-          findsNothing);
+      expect(find.byKey(_inbox), findsNothing);
       expect(find.byKey(_privacy), findsNothing);
       expect(
           find.text(locale.languageCode == 'th'
@@ -253,7 +261,7 @@ void main() {
     });
   }
 
-  testWidgets('Inbox Save and Cancel keep initial values and emit one result',
+  testWidgets('Draft Save and Cancel keep initial values and emit one result',
       (tester) async {
     const initial =
         PlatformPublishSettings(youtubeTitle: 'ชื่อจริง บันทึกการตั้งค่า');
@@ -261,7 +269,8 @@ void main() {
     final results = <TikTokSettingsSelection?>[];
     await tester.pumpWidget(_app(_launcher(
         (_) => TikTokPublishingSettingsSheet(
-            directPostAvailable: true,
+            // The draft is only sent while Direct Post is closed.
+            directPostAvailable: false,
             initialSettings: initial,
             loadOptions: () async => throw StateError('Inbox must not load'),
             isCurrent: () => true),
@@ -387,33 +396,9 @@ void main() {
     expect(tester.widget<FilledButton>(find.byKey(_save)).onPressed, isNull);
   });
 
-  testWidgets('switching to Inbox ignores a late Direct response',
-      (tester) async {
-    final pending = Completer<TikTokPublishingOptionsResult>();
-    final results = <TikTokSettingsSelection?>[];
-    await tester.pumpWidget(_app(_launcher(
-        (_) => TikTokPublishingSettingsSheet(
-            directPostAvailable: true,
-            initialSettings: const PlatformPublishSettings(),
-            loadOptions: () => pending.future,
-            isCurrent: () => true),
-        onResult: results.add)));
-    await _tap(tester, find.text('Open settings'));
-    await tester.tap(find.byKey(_direct));
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('uploader-tiktok-mode-inbox')));
-    await tester.pump();
-    pending.complete(_options());
-    await tester.pumpAndSettle();
-    expect(find.byKey(_privacy), findsNothing);
-    await _tap(tester, find.byKey(_save));
-    expect(results.single!.settings.tiktokPublishMode,
-        TikTokPublishMode.inboxDraft);
-    expect(results.single!.settings.tiktokCreatorInfoRevision, isNull);
-    expect(results.single!.settings.tiktokMusicUsageConfirmed, isFalse);
-    expect(results.single!.options, isNull);
-  });
-
+  // A seller can no longer leave Direct Post for the draft while options
+  // load, so a late answer can only meet an owner change or a closed sheet;
+  // the next two tests cover both.
   testWidgets('owner change rejects pending capabilities and cannot save',
       (tester) async {
     final store = PostDeeAuthSessionStore.instance;
@@ -545,7 +530,8 @@ void main() {
         addTearDown(tester.view.resetViewInsets);
         await tester.pumpWidget(_app(
             _launcher((_) => TikTokPublishingSettingsSheet(
-                directPostAvailable: true,
+                // Direct Post while it is open, else the draft.
+                directPostAvailable: direct,
                 initialSettings: PlatformPublishSettings(
                     tiktokPublishMode: direct
                         ? TikTokPublishMode.directPost
@@ -555,8 +541,8 @@ void main() {
             dark: dark,
             scale: 2));
         await _tap(tester, find.text('Open settings'));
-        _readable(tester, 'Send as draft to TikTok');
-        _readable(tester, 'Direct post');
+        expect(find.byKey(_direct), findsNothing);
+        expect(find.byKey(_inbox), findsNothing);
         _readable(tester, 'Cancel');
         _readable(tester, 'Save settings');
         expect(
@@ -570,6 +556,7 @@ void main() {
         if (direct) {
           await tester.ensureVisible(find.byKey(_privacy));
           await tester.pumpAndSettle();
+          _readable(tester, 'Viewers and interactions');
           _readable(tester, 'Who can view this video');
           final semantics = tester.ensureSemantics();
           try {
@@ -614,6 +601,10 @@ void main() {
           await tester.ensureVisible(find.text('Continue in TikTok'));
           await tester.pumpAndSettle();
           _readable(tester, 'Continue in TikTok');
+          _readable(
+              tester,
+              'Your video will be sent to TikTok Inbox. Open TikTok to '
+              'review, edit, and confirm publishing it.');
         }
         expect(tester.takeException(), isNull);
       });

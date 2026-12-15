@@ -8,6 +8,7 @@ import '../uploader/channel_localizations.dart';
 import '../uploader/platform_publish_settings.dart';
 import '../uploader/platform_settings_scaffold.dart';
 import '../uploader/threads_settings_panel.dart';
+import '../uploader/youtube_public_audience.dart';
 
 /// The longest YouTube Shorts title, in code points.
 const webYouTubeTitleMaxLength = 100;
@@ -49,8 +50,9 @@ class _WebPlatformSettingsSheetState extends State<WebPlatformSettingsSheet> {
   @override
   void initState() {
     super.initState();
-    _settings = widget.initialSettings
-        .copyWith(facebookPublishMode: FacebookPublishMode.publish);
+    // Every post goes out public (owner decision 2026-12-15).
+    _settings =
+        widget.initialSettings.withPublicPosting(tikTokDirectPost: false);
     // The automatic title: the one AI wrote with the caption, else the
     // caption's first line cut to 100 code points.
     _suggestedTitle = widget.initialSettings
@@ -156,36 +158,7 @@ class _WebPlatformSettingsSheetState extends State<WebPlatformSettingsSheet> {
             const SizedBox(height: AppTheme.spaceSm),
             const ChannelText('แคปชั่นฉบับเต็มและแฮชแท็กจะใช้เป็นคำอธิบาย'),
             const SizedBox(height: AppTheme.spaceMd),
-            DropdownButtonFormField<YouTubeVisibility>(
-              isExpanded: true,
-              key: const ValueKey('web-composer-youtube-visibility'),
-              initialValue: current.youtubeVisibility,
-              decoration: InputDecoration(
-                  labelText: localizeChannelMessage(context, 'ใครดูได้')),
-              items: const [
-                DropdownMenuItem(
-                    value: YouTubeVisibility.private,
-                    child: ChannelText('ส่วนตัว (Private)')),
-                DropdownMenuItem(
-                    value: YouTubeVisibility.unlisted,
-                    child: ChannelText('ไม่เป็นสาธารณะ (Unlisted)')),
-                DropdownMenuItem(
-                    value: YouTubeVisibility.public,
-                    child: ChannelText('สาธารณะ (Public)')),
-              ],
-              onChanged: (value) {
-                if (value == null) return;
-                setState(() =>
-                    _settings = _settings.copyWith(youtubeVisibility: value));
-              },
-            ),
-            if (current.youtubeVisibility != YouTubeVisibility.private) ...[
-              const SizedBox(height: AppTheme.spaceSm),
-              ChannelText(
-                  'การมองเห็นจริงขึ้นอยู่กับสถานะวิดีโอและบัญชี YouTube '
-                  'กรุณาตรวจผลหลังเผยแพร่',
-                  style: quiet),
-            ],
+            const YouTubePublicAudience(),
           ])),
       const SizedBox(height: AppTheme.spaceMd),
       PlatformSettingsSection(
@@ -242,11 +215,9 @@ class _WebPlatformSettingsSheetState extends State<WebPlatformSettingsSheet> {
         PlatformSettingsSection(
           title: 'วิธีเผยแพร่บนเพจ',
           description: 'ส่งเป็น Facebook Reels ไปยังเพจที่แสดงด้านบน',
-          child: const Row(children: [
-            Expanded(
-                child: ChannelText('เผยแพร่บนเพจ',
-                    key: ValueKey('web-composer-facebook-publish'))),
-          ]),
+          child: const ChannelText(
+              'คลิปจะเผยแพร่บนเพจทันที ทุกคนที่เห็นเพจจะเห็นคลิป',
+              key: ValueKey('web-composer-facebook-publish')),
         ),
         const SizedBox(height: AppTheme.spaceMd),
         _aiDeclaration(current),

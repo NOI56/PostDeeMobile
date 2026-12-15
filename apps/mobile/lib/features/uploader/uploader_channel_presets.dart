@@ -103,9 +103,12 @@ extension _UploaderChannelPresets on _UploaderScreenState {
               ?.id,
       notice: showApplied
           ? channelPresetAppliedMessage(context, applied.name, applied.plan,
-              // Only while the post still sends TikTok as a Direct Post: a
-              // closed Direct Post switch turns it into an inbox draft.
-              tikTokChoicesPerClip: applied.plan.tikTokDirectPost &&
+              // Whenever the preset chooses TikTok and the post sends it as
+              // a Direct Post: a set saved with a TikTok draft goes out
+              // directly too (owner decision 2026-12-15), and a closed
+              // Direct Post switch turns it into an inbox draft.
+              tikTokChoicesPerClip: applied.plan.platforms
+                      .contains(SocialPlatform.tiktok) &&
                   _platformSettings.tiktokPublishMode ==
                       TikTokPublishMode.directPost)
           : null,

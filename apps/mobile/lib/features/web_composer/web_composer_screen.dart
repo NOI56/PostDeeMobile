@@ -225,15 +225,16 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     super.dispose();
   }
 
-  /// The phone's defaults, with Facebook publishing on the Page: the
-  /// website's publisher has no Page draft. TikTok's consents are never
-  /// carried over; the TikTok sheet asks for them again.
+  /// The phone's defaults, public as every post is (owner decision
+  /// 2026-12-15): YouTube public and Facebook publishing on the Page. TikTok
+  /// goes out directly once its sheet finds Direct Post open. TikTok's
+  /// consents are never carried over; the TikTok sheet asks for them again.
   static PlatformPublishSettings _initialSettings(
       PlatformPublishSettings? initial) {
-    final base = initial ?? const PlatformPublishSettings();
+    final base = (initial ?? const PlatformPublishSettings())
+        .withPublicPosting(tikTokDirectPost: false);
     return base.copyWith(
       usePlatformCaptions: false,
-      facebookPublishMode: FacebookPublishMode.publish,
       tiktokCreatorInfoRevision: null,
       tiktokVideoDurationSeconds: null,
       tiktokMusicUsageConfirmed: false,

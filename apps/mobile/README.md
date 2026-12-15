@@ -1,5 +1,48 @@
 # PostDee Mobile
 
+## Every post goes out public (2026-12-15)
+
+- Owner decision 2026-12-15 ("แก้ตามนั้นเลย"): sellers do not post drafts
+  or private videos, so every post goes out public on all five channels,
+  the same on the free and the paid plans.
+  - YouTube is always public. The visibility menu is gone from the phone's
+    and the website's YouTube settings (`YouTubePublicAudience`,
+    `youtube_public_audience.dart`); made-for-kids and the AI-media answer
+    are still asked, because YouTube requires them.
+  - TikTok posts directly whenever the server offers Direct Post: the
+    "ส่งเป็นร่างเข้า TikTok / โพสต์ตรง" chooser is gone. The inbox draft is
+    left only as the way out while Direct Post is closed. The paid plans'
+    accounts stay fixed to public; the free plan's accounts still choose who
+    can view each post themselves, because TikTok's rules for its posting
+    API forbid choosing it for them.
+  - Facebook always publishes on the Page; the Page-draft choice is gone and
+    the settings say the clip is published right away.
+  - Instagram and Threads already had no choice.
+- `PlatformPublishSettings.withPublicPosting` turns any older choice public:
+  a remembered setting, a channel preset, a restored draft or "post again"
+  that asked for a private or unlisted YouTube video, a Facebook Page draft
+  (or no Facebook choice) or, while Direct Post is open, a TikTok draft. The
+  composer applies it after every state change (part file
+  `uploader_public_posting.dart`, which also took the existing switch back
+  to the TikTok draft when Direct Post closes), so drafts and requests agree;
+  the website applies it to its starting settings. Recovery of a post that
+  was already sent still repeats exactly what was sent.
+- The channels step's Next (owner decision 2026-12-13) now stops only where
+  something cannot be preset: TikTok's settings for every post (who can view
+  on the free plan, comments, duet, stitch, commercial and AI labels) and
+  YouTube's two answers until this device remembers them. Facebook,
+  Instagram and Threads go straight on to the clip. TikTok's agreements still
+  wait for review, because they cover the clip and caption.
+- The settings sheets' "this device remembers" lines no longer mention who
+  can view or the publishing method, in all seven languages.
+- No API change: the server still accepts drafts and private videos from
+  older installed builds. `uploader_screen.dart` shrank by 216 lines; its
+  size ceiling went from 11800 to 11500.
+- Tests: `test/public_posting_test.dart` (new) and the channels-step tests in
+  `test/uploader_channels_first_test.dart`; the TikTok, YouTube and Facebook
+  settings, remembered-settings, review, post-again and website tests were
+  updated to the public-only rule.
+
 ## Fill the screen from a picture between black bars (2026-12-15)
 
 - Owner request 2026-12-15 ("ทำเลย"), item 3 of the 2026-12-14 clip-shape

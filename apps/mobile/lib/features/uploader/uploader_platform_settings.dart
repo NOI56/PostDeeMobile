@@ -4,21 +4,22 @@ part of 'uploader_screen.dart';
 // uploader_screen.dart so that file does not grow (Threads, 2026-12-01).
 
 /// What a channel's settings remember on this device. TikTok's rules leave
-/// everything but the sending method to each clip; the other channels also
-/// remember their AI answer, which the member checks for each clip
-/// (owner decisions 2026-11-15).
+/// every choice to each clip; the other channels remember their AI answer,
+/// which the member checks for each clip (owner decisions 2026-11-15). Who
+/// can view and how a post goes out are not choices: every post goes out
+/// public (owner decision 2026-12-15).
 String _platformMemoryMessage(SocialPlatform platform) => switch (platform) {
       SocialPlatform.tiktok =>
-        'จำได้เฉพาะวิธีส่ง ส่วนใครดูได้ การโต้ตอบ และการยืนยัน '
-            'ต้องเลือกทุกคลิปตามกฎของ TikTok',
+        'ตามกฎของ TikTok ต้องตั้งค่าโพสต์ใหม่ทุกคลิป '
+            'เครื่องนี้จึงไม่จำค่าของ TikTok',
       SocialPlatform.youtubeShorts =>
-        'บันทึกแล้วเครื่องนี้จะจำใครดูได้ คำตอบเรื่องเนื้อหาสำหรับเด็ก '
+        'บันทึกแล้วเครื่องนี้จะจำคำตอบเรื่องเนื้อหาสำหรับเด็ก '
             'และคำตอบเรื่อง AI ของช่องนี้ แต่ต้องเช็กคำตอบเรื่อง AI ทุกคลิป',
       SocialPlatform.instagramReels =>
         'บันทึกแล้วเครื่องนี้จะจำการแชร์ไปยังฟีดและคำตอบเรื่อง AI '
             'ของบัญชีนี้ แต่ต้องเช็กคำตอบเรื่อง AI ทุกคลิป',
       SocialPlatform.facebookReels =>
-        'บันทึกแล้วเครื่องนี้จะจำวิธีเผยแพร่และคำตอบเรื่อง AI '
+        'บันทึกแล้วเครื่องนี้จะจำคำตอบเรื่อง AI '
             'ของเพจนี้ แต่ต้องเช็กคำตอบเรื่อง AI ทุกคลิป',
       _ => '',
     };
@@ -41,13 +42,14 @@ PlatformPublishSettings _resetPlatformSettings(
           tiktokVideoDurationSeconds: null),
       SocialPlatform.youtubeShorts => settings.copyWith(
           youtubeTitle: '',
-          youtubeVisibility: YouTubeVisibility.private,
+          youtubeVisibility: YouTubeVisibility.public,
           youtubeMadeForKids: null,
           youtubeContainsSyntheticMedia: null),
       SocialPlatform.instagramReels => settings.copyWith(
           instagramShareToFeed: true, instagramIsAiGenerated: null),
       SocialPlatform.facebookReels => settings.copyWith(
-          facebookPublishMode: null, facebookIsAiGenerated: null),
+          facebookPublishMode: FacebookPublishMode.publish,
+          facebookIsAiGenerated: null),
       // Back to the caption's first hashtag.
       SocialPlatform.threads => settings.copyWith(threadsTopicTag: null),
       _ => settings,
@@ -72,21 +74,16 @@ String _channelRowSettingsSummary(
               ? 'โพสต์ตรง · ${tikTokPrivacyLabel(settings.tiktokPrivacyLevel!)}'
               : 'ต้องตั้งค่าโพสต์ตรง';
     case SocialPlatform.youtubeShorts:
-      // The automatic title follows the caption, checked at review.
-      if (settings.channelStepMessage(platform) != null) return 'ต้องตั้งค่า';
-      return switch (settings.youtubeVisibility) {
-        YouTubeVisibility.private => 'ส่วนตัว',
-        YouTubeVisibility.unlisted => 'ไม่เป็นสาธารณะ',
-        YouTubeVisibility.public => 'สาธารณะ',
-      };
+      // The automatic title follows the caption, checked at review. Every
+      // post goes out public (owner decision 2026-12-15).
+      return settings.channelStepMessage(platform) != null
+          ? 'ต้องตั้งค่า'
+          : 'สาธารณะ';
     case SocialPlatform.instagramReels:
       return settings.instagramShareToFeed ? 'แชร์ในฟีด' : 'ไม่แชร์ในฟีด';
     case SocialPlatform.facebookReels:
-      return switch (settings.facebookPublishMode) {
-        FacebookPublishMode.publish => 'เผยแพร่บนเพจ',
-        FacebookPublishMode.pageDraft => 'ร่างบนเพจ',
-        null => 'ต้องตั้งค่า',
-      };
+      // Every post is published on the Page (owner decision 2026-12-15).
+      return 'เผยแพร่บนเพจ';
     case SocialPlatform.threads:
       return _threadsSettingsSummary(settings);
     case SocialPlatform.shopeeVideo:

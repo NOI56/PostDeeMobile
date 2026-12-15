@@ -194,8 +194,12 @@ void main() {
             },
       )));
 
+  /// Opens TikTok's settings. While Direct Post is open the sheet starts in
+  /// Direct Post and loads the account details at once (owner decision
+  /// 2026-12-15: every post goes out public, there is no draft to choose).
+  /// [settleSheet] false leaves a running progress bar unsettled.
   Future<void> openSettings(WidgetTester tester,
-      {String captionText = 'Direct clip'}) async {
+      {String captionText = 'Direct clip', bool settleSheet = true}) async {
     await tester.pumpAndSettle();
     await goToUploaderStep(tester, 1);
     final caption = find.byKey(const ValueKey('uploader-caption-field'));
@@ -210,7 +214,12 @@ void main() {
         find.byKey(const ValueKey('uploader-platform-settings-TIKTOK'));
     await tester.ensureVisible(settings);
     await tester.tap(settings);
-    await tester.pumpAndSettle();
+    if (settleSheet) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+    }
   }
 
   Future<void> choosePrivacy(WidgetTester tester, String privacy) async {
@@ -222,12 +231,10 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// Answers the Direct Post choices the sheet opened with: who can view and
+  /// the music confirmation.
   Future<void> chooseDirect(WidgetTester tester,
       {String privacy = 'เฉพาะฉัน'}) async {
-    final direct = find.byKey(const ValueKey('uploader-tiktok-mode-direct'));
-    await tester.ensureVisible(direct);
-    await tester.tap(direct);
-    await tester.pumpAndSettle();
     await choosePrivacy(tester, privacy);
     final music = find.byKey(const ValueKey('uploader-tiktok-music-consent'));
     await tester.ensureVisible(music);
@@ -290,15 +297,19 @@ void main() {
       (tester) async {
     await tester.pumpWidget(app());
     await openSettings(tester);
-    expect(optionLoads, 0,
-        reason: 'Inbox uses the connected identity without Direct options');
+    // Every post goes out public: with Direct Post open the sheet starts in
+    // it, with no draft to choose instead.
+    expect(find.byKey(const ValueKey('uploader-tiktok-mode-direct')),
+        findsNothing);
+    expect(find.byKey(const ValueKey('uploader-tiktok-mode-inbox')),
+        findsNothing);
+    expect(find.text('ตั้งค่าต่อใน TikTok'), findsNothing);
+    // Direct names the account from TikTok's latest creator info.
     expect(
         find.descendant(
             of: find.byKey(const ValueKey('uploader-platform-settings-sheet')),
             matching: find.text('ชื่อบัญชีจากรายการเดิม')),
-        findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('uploader-tiktok-mode-direct')));
-    await tester.pumpAndSettle();
+        findsNothing);
     final privacy = tester.widget<DropdownButtonFormField<TikTokPrivacyLevel>>(
         find.byKey(const ValueKey('uploader-tiktok-privacy')));
     expect(privacy.initialValue, isNull);
@@ -321,7 +332,7 @@ void main() {
             .onPressed,
         isNull);
     expect(find.text('คนขายทดสอบ'), findsWidgets);
-    expect(optionLoads, 1);
+    expect(optionLoads, 1, reason: 'opening Direct reads creator info once');
   });
 
   testWidgets(
@@ -329,7 +340,6 @@ void main() {
     (tester) async {
       await tester.pumpWidget(app());
       await openSettings(tester);
-      await tapSetting(tester, 'mode-direct');
       await tapSetting(tester, 'music-consent');
       expect(settingChecked(tester, 'music-consent'), isTrue);
       expect(
@@ -526,9 +536,10 @@ void main() {
             _options(privacy: const [TikTokPrivacyLevel.publicToEveryone],
                 duetDisabled: false)));
     await openSettings(tester);
+    // The sheet opens in Direct Post, so the draft's caption notice is not
+    // shown (the closed Direct Post group covers it).
     expect(find.byKey(const ValueKey('uploader-tiktok-inbox-no-caption')),
-        findsOneWidget);
-    await tapSetting(tester, 'mode-direct');
+        findsNothing);
     expect(find.byKey(const ValueKey('uploader-tiktok-privacy')), findsNothing);
     expect(find.byKey(const ValueKey('uploader-tiktok-privacy-public')),
         findsOneWidget);
@@ -641,7 +652,6 @@ void main() {
           options: () => latest.future));
       await openSettings(tester);
       expect(durationLoads, 1);
-      await tapSetting(tester, 'mode-direct');
 
       expect(optionLoads, 1);
       expect(find.byKey(const ValueKey('uploader-tiktok-privacy')),
@@ -676,13 +686,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(durationLoads, 1);
       current = current.add(const Duration(minutes: 31));
-      await openSettings(tester);
-      final direct = find.byKey(const ValueKey('uploader-tiktok-mode-direct'));
-      await tester.ensureVisible(direct);
-      await tester.tap(direct);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+      // The latest load is still running, so its progress bar never settles.
+      await openSettings(tester, settleSheet: false);
 
+      expect(optionLoads, 1);
       expect(find.byKey(const ValueKey('uploader-tiktok-privacy')),
           findsNothing);
       expect(find.text('รอข้อมูลบัญชี TikTok ล่าสุดก่อนตั้งค่าโพสต์ตรง'),
@@ -917,6 +924,15 @@ void main() {
           findsNothing,
           reason: 'one way to send needs no chooser');
       expect(find.text('ตั้งค่าต่อใน TikTok'), findsOneWidget);
+      expect(find.byKey(const ValueKey('uploader-tiktok-inbox-no-caption')),
+          findsNothing);
+      // The draft uses the connected identity without Direct options.
+      expect(
+          find.descendant(
+              of: find
+                  .byKey(const ValueKey('uploader-platform-settings-sheet')),
+              matching: find.text('ชื่อบัญชีจากรายการเดิม')),
+          findsOneWidget);
       await saveSettings(tester);
       await submit(tester);
       expect(optionLoads, 0);
@@ -924,6 +940,20 @@ void main() {
           reason: 'the Direct Post account limit is not requested');
       expect(requests.single.platformSettings['TIKTOK'],
           containsPair('publishMode', 'INBOX_DRAFT'));
+    });
+
+    testWidgets('a draft that leaves the caption behind says so',
+        (tester) async {
+      directPostEnabled = false;
+      publicOnly = true;
+      await tester.pumpWidget(app());
+      await openSettings(tester);
+      expect(find.text('ตั้งค่าต่อใน TikTok'), findsOneWidget);
+      expect(find.byKey(const ValueKey('uploader-tiktok-inbox-no-caption')),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('uploader-tiktok-privacy-public')),
+          findsNothing);
+      expect(optionLoads, 0);
     });
 
     for (final english in [false, true]) {
@@ -1025,8 +1055,13 @@ void main() {
               throw const ApiException('server text',
                   statusCode: 403, code: 'TIKTOK_DIRECT_POST_DISABLED');
             }));
+        // The sheet opens in Direct Post and its first load finds it closed.
         await openSettings(tester);
-        await tapSetting(tester, 'mode-direct');
+        expect(optionLoads, 1);
+        expect(find.byKey(const ValueKey('uploader-tiktok-privacy')),
+            findsNothing);
+        expect(find.byKey(const ValueKey('uploader-tiktok-direct-closed')),
+            findsOneWidget);
         expect(
             find.text(english
                 ? 'Direct Post to TikTok is not available yet. Send this video to TikTok as a draft instead.'

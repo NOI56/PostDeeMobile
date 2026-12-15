@@ -65,7 +65,7 @@ class PlatformPublishSettings {
     this.tiktokVideoDurationSeconds,
     this.youtubeTitle = '',
     this.youtubeAiTitle = '',
-    this.youtubeVisibility = YouTubeVisibility.private,
+    this.youtubeVisibility = YouTubeVisibility.public,
     this.youtubeMadeForKids,
     this.youtubeContainsSyntheticMedia,
     this.instagramShareToFeed = true,
@@ -81,6 +81,9 @@ class PlatformPublishSettings {
 
   /// Per-post generation targets are separate from publishing destinations.
   final Set<SocialPlatform> aiCaptionPlatforms;
+
+  /// Direct Post whenever the server offers it; an inbox draft only while it
+  /// is closed (owner decision 2026-12-15, see [withPublicPosting]).
   final TikTokPublishMode tiktokPublishMode;
   final TikTokPrivacyLevel? tiktokPrivacyLevel;
   final String? tiktokCreatorInfoRevision;
@@ -99,11 +102,17 @@ class PlatformPublishSettings {
   /// It stands in for the first-line suggestion only while [youtubeTitle] is
   /// empty and the YouTube caption is not (AI YouTube title, 2026-11-27).
   final String youtubeAiTitle;
+
+  /// Public for every new post (owner decision 2026-12-15). Drafts and
+  /// submissions saved earlier may hold another value; recovery repeats it.
   final YouTubeVisibility youtubeVisibility;
   final bool? youtubeMadeForKids;
   final bool? youtubeContainsSyntheticMedia;
   final bool instagramShareToFeed;
   final bool? instagramIsAiGenerated;
+
+  /// Publishing on the Page for every new post (owner decision 2026-12-15);
+  /// null and Page drafts remain only in drafts saved earlier.
   final FacebookPublishMode? facebookPublishMode;
   final bool? facebookIsAiGenerated;
 
@@ -149,6 +158,35 @@ class PlatformPublishSettings {
                     effectiveCaption(SocialPlatform.youtubeShorts, caption),
                   ),
           );
+  }
+
+  /// Every post goes out public (owner decision 2026-12-15): YouTube is
+  /// public, Facebook publishes on the Page, and TikTok posts directly
+  /// whenever [tikTokDirectPost] says the server offers it; an inbox draft is
+  /// kept only while Direct Post is closed. Remembered settings, channel
+  /// presets, restored drafts and "post again" may still hold an older
+  /// choice, so composers pass their settings through here before a draft is
+  /// saved or sent. Answers the seller gave stay; a draft that becomes a
+  /// Direct Post drops what it confirmed, as a change of mode always has.
+  PlatformPublishSettings withPublicPosting({required bool tikTokDirectPost}) {
+    final toDirect = tikTokDirectPost &&
+        tiktokPublishMode == TikTokPublishMode.inboxDraft;
+    if (!toDirect &&
+        youtubeVisibility == YouTubeVisibility.public &&
+        facebookPublishMode == FacebookPublishMode.publish) {
+      return this;
+    }
+    final public = copyWith(
+        youtubeVisibility: YouTubeVisibility.public,
+        facebookPublishMode: FacebookPublishMode.publish);
+    return toDirect
+        ? public.copyWith(
+            tiktokPublishMode: TikTokPublishMode.directPost,
+            tiktokCreatorInfoRevision: null,
+            tiktokVideoDurationSeconds: null,
+            tiktokMusicUsageConfirmed: false,
+            tiktokBrandedContentPolicyConfirmed: false)
+        : public;
   }
 
   PlatformPublishSettings copyWith({

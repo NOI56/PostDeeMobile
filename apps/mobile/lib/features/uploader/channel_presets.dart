@@ -252,9 +252,10 @@ class ChannelPresetPlan {
   /// Preset channels that were left out, with the reason.
   final Map<SocialPlatform, ChannelPresetSkipReason> skipped;
 
-  /// Whether the preset chooses TikTok and sends it as a Direct Post, whose
-  /// per-clip choices the member still makes (see
-  /// [channelPresetSendsTikTokDirectPost]).
+  /// Whether the preset chooses TikTok and was saved sending it as a Direct
+  /// Post (see [channelPresetSendsTikTokDirectPost]). A set saved with a
+  /// TikTok draft is sent directly too while Direct Post is open (owner
+  /// decision 2026-12-15).
   bool get tikTokDirectPost =>
       values[SocialPlatform.tiktok]
           ?.applyTo(const PlatformPublishSettings())

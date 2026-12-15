@@ -14,6 +14,9 @@ import 'package:postdee_mobile/features/uploader/tiktok_publishing_settings_shee
 // carries only the video. Servers that do not send them keep today's sheet.
 
 const _save = ValueKey('uploader-platform-settings-save');
+const _cancel = ValueKey('uploader-platform-settings-cancel');
+// The draft/Direct chooser was removed (owner decision 2026-12-15); these
+// keys are only checked to be absent.
 const _direct = ValueKey('uploader-tiktok-mode-direct');
 const _inbox = ValueKey('uploader-tiktok-mode-inbox');
 const _privacy = ValueKey('uploader-tiktok-privacy');
@@ -62,6 +65,9 @@ Widget _app(Widget home, {Locale locale = const Locale('th'), double scale = 1})
 Widget _sheet({
   PlatformPublishSettings initialSettings = const PlatformPublishSettings(
       tiktokPublishMode: TikTokPublishMode.directPost),
+  // While Direct Post is open the sheet always posts directly; the inbox
+  // draft is only the way left while it is closed.
+  bool directPostAvailable = true,
   bool publicOnly = true,
   bool captionIncluded = false,
   ValueChanged<TikTokSettingsSelection?>? onResult,
@@ -76,7 +82,7 @@ Widget _sheet({
                       isScrollControlled: true,
                       useSafeArea: true,
                       builder: (_) => TikTokPublishingSettingsSheet(
-                          directPostAvailable: true,
+                          directPostAvailable: directPostAvailable,
                           directPostPublicOnly: publicOnly,
                           inboxDraftCaptionIncluded: captionIncluded,
                           initialSettings: initialSettings,
@@ -179,23 +185,32 @@ void main() {
   testWidgets('the inbox draft says the caption must be written in TikTok',
       (tester) async {
     final results = <TikTokSettingsSelection?>[];
+    // The draft is the only way while Direct Post is closed: no chooser.
     await tester.pumpWidget(_app(_sheet(
+        directPostAvailable: false,
         initialSettings: const PlatformPublishSettings(),
         onResult: results.add)));
     await _open(tester);
-    expect(find.byKey(_inbox), findsOneWidget);
-    expect(find.byKey(_direct), findsOneWidget);
+    expect(find.byKey(_inbox), findsNothing);
+    expect(find.byKey(_direct), findsNothing);
     expect(find.byKey(_noCaption), findsOneWidget);
     expect(find.text('แคปชั่นจะไม่ถูกส่งไปกับร่างใน TikTok เขียนแคปชั่นในแอป TikTok ตอนโพสต์'),
         findsOneWidget);
-    await _tap(tester, find.byKey(_direct));
-    expect(find.byKey(_noCaption), findsNothing,
-        reason: 'A Direct Post carries the caption');
-    await _tap(tester, find.byKey(_inbox));
     await _tap(tester, find.byKey(_save));
     expect(results.single!.settings.tiktokPublishMode,
         TikTokPublishMode.inboxDraft);
     expect(results.single!.options, isNull);
+
+    // The same remembered draft opens as a Direct Post while it is open.
+    await tester.pumpWidget(_app(_sheet(
+        initialSettings: const PlatformPublishSettings(),
+        onResult: results.add)));
+    await _open(tester);
+    expect(find.byKey(_noCaption), findsNothing,
+        reason: 'A Direct Post carries the caption');
+    await _tap(tester, find.byKey(_save));
+    expect(results.last!.settings.tiktokPublishMode,
+        TikTokPublishMode.directPost);
   });
 
   testWidgets('without the flags the sheet is unchanged', (tester) async {
@@ -204,8 +219,6 @@ void main() {
         captionIncluded: true,
         initialSettings: const PlatformPublishSettings())));
     await _open(tester);
-    expect(find.byKey(_noCaption), findsNothing);
-    await _tap(tester, find.byKey(_direct));
     // Even with only public viewing offered, the member chooses the audience
     // and ticks the music confirmation, as today.
     expect(find.byKey(_privacy), findsOneWidget);
@@ -213,6 +226,17 @@ void main() {
     expect(find.byKey(_music), findsOneWidget);
     expect(find.byKey(_musicLine), findsNothing);
     expect(_saveAction(tester), isNull);
+    await _tap(tester, find.byKey(_cancel));
+
+    // The draft, used while Direct Post is closed, keeps the caption.
+    await tester.pumpWidget(_app(_sheet(
+        directPostAvailable: false,
+        publicOnly: false,
+        captionIncluded: true,
+        initialSettings: const PlatformPublishSettings())));
+    await _open(tester);
+    expect(find.text('ตั้งค่าต่อใน TikTok'), findsOneWidget);
+    expect(find.byKey(_noCaption), findsNothing);
   });
 
   for (final (locale, audience, line, music, noCaption) in [
@@ -240,12 +264,21 @@ void main() {
   ]) {
     testWidgets('the new lines are translated (${locale.languageCode})',
         (tester) async {
+      // The draft's line shows while Direct Post is closed...
+      await tester.pumpWidget(_app(
+          _sheet(
+              directPostAvailable: false,
+              initialSettings: const PlatformPublishSettings()),
+          locale: locale));
+      await _open(tester);
+      expect(find.text(noCaption), findsOneWidget);
+      await _tap(tester, find.byKey(_cancel));
+      // ...and the Direct Post lines while it is open.
       await tester.pumpWidget(_app(
           _sheet(initialSettings: const PlatformPublishSettings()),
           locale: locale));
       await _open(tester);
-      expect(find.text(noCaption), findsOneWidget);
-      await _tap(tester, find.byKey(_direct));
+      expect(find.text(noCaption), findsNothing);
       expect(find.text(audience), findsOneWidget);
       expect(find.text(line), findsOneWidget);
       expect(find.text(music), findsOneWidget);

@@ -1323,21 +1323,25 @@ const _channelCopy = <String, (String, String)>{
     'Kênh này chưa sẵn sàng để đăng.',
     'Hindi pa handang mag-post ang channel na ito.'
   ),
-  "Only the sending method is remembered. TikTok's rules require choosing who can view, interactions and confirmations for every clip.": (
-    'Chỉ ghi nhớ cách gửi. Theo quy định của TikTok, phải chọn ai có thể xem, tương tác và các xác nhận cho mỗi video.',
-    'Ang paraan ng pagpapadala lang ang naaalala. Ayon sa patakaran ng TikTok, kailangang piliin sa bawat clip kung sino ang makakapanood, ang interactions at mga kumpirmasyon.'
+  "TikTok's rules ask for these settings again on every clip, so this device does not remember them.": (
+    'Theo quy định của TikTok, phải thiết lập lại các cài đặt này cho mỗi video, nên thiết bị này không ghi nhớ chúng.',
+    'Ayon sa patakaran ng TikTok, kailangang itakda muli ang mga setting na ito sa bawat clip, kaya hindi ito tinatandaan ng device na ito.'
   ),
-  'This device remembers who can view, the made-for-kids answer and the AI answer for this channel. Check the AI answer for every clip.': (
-    'Thiết bị này ghi nhớ ai có thể xem, câu trả lời về nội dung cho trẻ em và câu trả lời về AI của kênh này. Hãy kiểm tra câu trả lời về AI cho mỗi video.',
-    'Tatandaan ng device na ito kung sino ang makakapanood, ang sagot kung para sa bata, at ang sagot tungkol sa AI para sa channel na ito. Suriin ang sagot tungkol sa AI sa bawat clip.'
+  'This device remembers the made-for-kids answer and the AI answer for this channel. Check the AI answer for every clip.': (
+    'Thiết bị này ghi nhớ câu trả lời về nội dung cho trẻ em và câu trả lời về AI của kênh này. Hãy kiểm tra câu trả lời về AI cho mỗi video.',
+    'Tatandaan ng device na ito ang sagot kung para sa bata at ang sagot tungkol sa AI para sa channel na ito. Suriin ang sagot tungkol sa AI sa bawat clip.'
   ),
   'This device remembers sharing to feed and the AI answer for this account. Check the AI answer for every clip.': (
     'Thiết bị này ghi nhớ tùy chọn chia sẻ lên bảng tin và câu trả lời về AI của tài khoản này. Hãy kiểm tra câu trả lời về AI cho mỗi video.',
     'Tatandaan ng device na ito kung ibabahagi sa feed at ang sagot tungkol sa AI para sa account na ito. Suriin ang sagot tungkol sa AI sa bawat clip.'
   ),
-  'This device remembers the publishing method and the AI answer for this Page. Check the AI answer for every clip.': (
-    'Thiết bị này ghi nhớ cách đăng và câu trả lời về AI của Trang này. Hãy kiểm tra câu trả lời về AI cho mỗi video.',
-    'Tatandaan ng device na ito ang paraan ng pag-publish at ang sagot tungkol sa AI para sa Page na ito. Suriin ang sagot tungkol sa AI sa bawat clip.'
+  'This device remembers the AI answer for this Page. Check the AI answer for every clip.': (
+    'Thiết bị này ghi nhớ câu trả lời về AI của Trang này. Hãy kiểm tra câu trả lời về AI cho mỗi video.',
+    'Tatandaan ng device na ito ang sagot tungkol sa AI para sa Page na ito. Suriin ang sagot tungkol sa AI sa bawat clip.'
+  ),
+  'The clip is published on the Page right away. Anyone who sees the Page sees the clip.': (
+    'Video sẽ được đăng lên Trang ngay. Ai xem được Trang đều thấy video.',
+    'Agad na ipa-publish ang clip sa Page. Makikita ito ng sinumang nakakakita sa Page.'
   ),
   'The account or this post has changed. Close and reopen TikTok settings.': (
     'Tài khoản hoặc bài đăng này đã thay đổi. Hãy đóng rồi mở lại cài đặt TikTok.',

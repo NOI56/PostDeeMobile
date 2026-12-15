@@ -258,14 +258,16 @@ const _messages = <String, String>{
   'ตั้งค่า Instagram ให้ครบก่อนโพสต์':
       'Complete Instagram settings before posting.',
   'ช่องทางนี้ยังไม่พร้อมให้โพสต์': 'This channel is not ready for posting yet.',
-  'จำได้เฉพาะวิธีส่ง ส่วนใครดูได้ การโต้ตอบ และการยืนยัน ต้องเลือกทุกคลิปตามกฎของ TikTok':
-      "Only the sending method is remembered. TikTok's rules require choosing who can view, interactions and confirmations for every clip.",
-  'บันทึกแล้วเครื่องนี้จะจำใครดูได้ คำตอบเรื่องเนื้อหาสำหรับเด็ก และคำตอบเรื่อง AI ของช่องนี้ แต่ต้องเช็กคำตอบเรื่อง AI ทุกคลิป':
-      'This device remembers who can view, the made-for-kids answer and the AI answer for this channel. Check the AI answer for every clip.',
+  'ตามกฎของ TikTok ต้องตั้งค่าโพสต์ใหม่ทุกคลิป เครื่องนี้จึงไม่จำค่าของ TikTok':
+      "TikTok's rules ask for these settings again on every clip, so this device does not remember them.",
+  'บันทึกแล้วเครื่องนี้จะจำคำตอบเรื่องเนื้อหาสำหรับเด็ก และคำตอบเรื่อง AI ของช่องนี้ แต่ต้องเช็กคำตอบเรื่อง AI ทุกคลิป':
+      'This device remembers the made-for-kids answer and the AI answer for this channel. Check the AI answer for every clip.',
   'บันทึกแล้วเครื่องนี้จะจำการแชร์ไปยังฟีดและคำตอบเรื่อง AI ของบัญชีนี้ แต่ต้องเช็กคำตอบเรื่อง AI ทุกคลิป':
       'This device remembers sharing to feed and the AI answer for this account. Check the AI answer for every clip.',
-  'บันทึกแล้วเครื่องนี้จะจำวิธีเผยแพร่และคำตอบเรื่อง AI ของเพจนี้ แต่ต้องเช็กคำตอบเรื่อง AI ทุกคลิป':
-      'This device remembers the publishing method and the AI answer for this Page. Check the AI answer for every clip.',
+  'บันทึกแล้วเครื่องนี้จะจำคำตอบเรื่อง AI ของเพจนี้ แต่ต้องเช็กคำตอบเรื่อง AI ทุกคลิป':
+      'This device remembers the AI answer for this Page. Check the AI answer for every clip.',
+  'คลิปจะเผยแพร่บนเพจทันที ทุกคนที่เห็นเพจจะเห็นคลิป':
+      'The clip is published on the Page right away. Anyone who sees the Page sees the clip.',
   'บัญชีหรือโพสต์นี้เปลี่ยนแล้ว กรุณาปิดแล้วเปิดการตั้งค่า TikTok อีกครั้ง':
       'The account or this post has changed. Close and reopen TikTok settings.',
   'โหลดตัวเลือก TikTok ล่าสุดไม่สำเร็จ กรุณาลองใหม่':

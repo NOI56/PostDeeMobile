@@ -577,11 +577,12 @@ void main() {
     final fixture = _Fixture(duration: 252, tikTokDirect: true)
       ..seedDraft(platforms: const {'TIKTOK'}, direct: false);
     await fixture.mount(tester, initialDraftId: 'draft');
-    // TikTok as a Direct Post with fresh choices.
+    // TikTok as a Direct Post with fresh choices: the draft saved as a
+    // TikTok draft goes out directly now that TikTok can (owner decision
+    // 2026-12-15).
     await goToUploaderStep(tester, 2);
     expect(_selected('TIKTOK'), isTrue);
     await _tap(tester, 'uploader-platform-settings-TIKTOK');
-    await _tapIn(tester, 'uploader-tiktok-mode-direct');
     await _tapIn(tester, 'uploader-tiktok-privacy');
     await tester.tap(find.text('เฉพาะฉัน').last);
     await tester.pumpAndSettle();

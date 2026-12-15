@@ -705,9 +705,11 @@ void main() {
         {'TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS'});
     expect(
         saved.platformSettings.tiktokPublishMode, TikTokPublishMode.inboxDraft);
-    expect(saved.platformSettings.youtubeVisibility, YouTubeVisibility.private);
+    // Every post goes out public (owner decision 2026-12-15).
+    expect(saved.platformSettings.youtubeVisibility, YouTubeVisibility.public);
     expect(saved.platformSettings.instagramShareToFeed, isTrue);
-    expect(saved.platformSettings.facebookPublishMode, isNull);
+    expect(saved.platformSettings.facebookPublishMode,
+        FacebookPublishMode.publish);
     expect(fixture.connectionReads, 1);
     expect(tester.takeException(), isNull);
   });

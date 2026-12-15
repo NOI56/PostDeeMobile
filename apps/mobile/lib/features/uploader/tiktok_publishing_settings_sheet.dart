@@ -10,7 +10,6 @@ import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_notice.dart';
-import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_toast.dart';
 import 'channel_localizations.dart';
 import 'platform_publish_settings.dart';
@@ -76,8 +75,9 @@ class TikTokPublishingSettingsSheet extends StatefulWidget {
   /// the sheet still loads the latest details and Save waits for them.
   final TikTokPublishingOptionsResult? recentOptions;
 
-  /// Whether the server currently offers TikTok Direct Post. When false the
-  /// sheet offers only the draft delivery and never loads Direct options.
+  /// Whether the server currently offers TikTok Direct Post. When true the
+  /// post goes out directly; when false it is sent as a draft and the sheet
+  /// never loads Direct options. There is no choice between them.
   final bool directPostAvailable;
 
   /// The connection's `directPostPublicOnly`: Direct Post videos are always
@@ -117,17 +117,15 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
   // Set when the options request reports that Direct Post is closed.
   bool _directPostClosed = false;
 
-  bool get _directPostAvailable =>
-      widget.directPostAvailable && !_directPostClosed;
-
   @override
   void initState() {
     super.initState();
     _settings = widget.initialSettings.copyWith(
-      // A remembered default, restored draft or "post again" may still ask
-      // for Direct Post after it was closed. Start in draft mode instead.
+      // Every post goes out directly while TikTok offers it (owner decision
+      // 2026-12-15); the draft is only the way left while it is closed,
+      // whatever a remembered default, restored draft or "post again" says.
       tiktokPublishMode: widget.directPostAvailable
-          ? widget.initialSettings.tiktokPublishMode
+          ? TikTokPublishMode.directPost
           : TikTokPublishMode.inboxDraft,
       tiktokMusicUsageConfirmed: false,
       tiktokBrandedContentPolicyConfirmed: false,
@@ -283,28 +281,6 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
             : settings;
       });
 
-  void _selectMode(TikTokPublishMode mode) {
-    if (_settings.tiktokPublishMode == mode || !widget.isCurrent()) return;
-    if (mode == TikTokPublishMode.directPost && !_directPostAvailable) return;
-    // A late result from a previous Direct opening cannot restore its consent.
-    _generation++;
-    setState(() {
-      _options = null;
-      _optionsLatest = false;
-      _optionsChanged = false;
-      _loading = false;
-      _error = null;
-      _settings = _settings.copyWith(
-          tiktokPublishMode: mode,
-          tiktokCreatorInfoRevision: null,
-          tiktokVideoDurationSeconds: null,
-          tiktokMusicUsageConfirmed: false,
-          tiktokBrandedContentPolicyConfirmed: false);
-      if (mode == TikTokPublishMode.directPost) _showRecent();
-    });
-    if (mode == TikTokPublishMode.directPost) unawaited(_load());
-  }
-
   Future<void> _policy(String url) async {
     var opened = false;
     try {
@@ -370,26 +346,9 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
               style: Theme.of(context).textTheme.titleSmall)),
           const SizedBox(height: 12),
         ],
-        // With Direct Post closed only one way to send is left, so there is
-        // no chooser; the draft section below explains what happens.
-        if (_directPostAvailable) ...[
-          const ChannelText('วิธีส่งวิดีโอ',
-              style: TextStyle(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 8),
-          Wrap(spacing: 8, children: [
-            PostDeePressFeedback(child: ChoiceChip(
-                key: const ValueKey('uploader-tiktok-mode-inbox'),
-                label: const ChannelText('ส่งเป็นร่างเข้า TikTok'),
-                selected: !direct,
-                onSelected: (_) => _selectMode(TikTokPublishMode.inboxDraft))),
-            PostDeePressFeedback(child: ChoiceChip(
-                key: const ValueKey('uploader-tiktok-mode-direct'),
-                label: const ChannelText('โพสต์ตรง'),
-                selected: direct,
-                onSelected: (_) => _selectMode(TikTokPublishMode.directPost))),
-          ]),
-          const SizedBox(height: 12),
-        ],
+        // One way to send at a time, so there is no chooser: Direct Post
+        // while TikTok offers it, else the draft section below says what
+        // happens.
         if (_directPostClosed) ...[
           PostDeeNotice(
               key: const ValueKey('uploader-tiktok-direct-closed'),

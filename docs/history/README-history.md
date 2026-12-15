@@ -14,6 +14,16 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Every post goes out public (2026-12-15, local candidate)
+
+- Owner: sellers do not post drafts or private videos. YouTube is always
+  public, TikTok posts directly whenever Direct Post is open (a draft only
+  while it is closed; the free plan still picks who can view, as TikTok's
+  rules require), and Facebook always publishes on the Page. Older choices
+  from remembered settings, presets, drafts or "post again" become public.
+  The channels step stops only for TikTok's per-post settings and YouTube's
+  first two answers. App and website only; see `apps/mobile/README.md`.
+
 ## A push when a platform drops a connected channel (2026-12-15, local candidate)
 
 - Owner: tell the member as soon as a connected channel is disconnected, not

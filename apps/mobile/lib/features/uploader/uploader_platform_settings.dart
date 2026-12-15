@@ -61,9 +61,9 @@ String _threadsSettingsSummary(PlatformPublishSettings settings) =>
     threadsTopicOutcome(settings.threadsTopicTag ?? '');
 
 /// The channel row's one-line summary of [platform]'s settings. It follows
-/// what the channels step asks (owner decision 2026-12-13), so a channel
-/// whose step answers are given reads as set even before review asks
-/// TikTok's agreements or YouTube's title from the caption.
+/// what the channels step asks (owner decisions 2026-12-13 and 2026-12-16),
+/// so a channel whose answers are all given, TikTok's agreements included,
+/// reads as set; YouTube's title follows the caption at review.
 String _channelRowSettingsSummary(
     SocialPlatform platform, PlatformPublishSettings settings) {
   switch (platform) {

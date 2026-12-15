@@ -122,7 +122,6 @@ extension _UploaderClipPartOpenings on _UploaderScreenState {
         _platformSettings.usePlatformCaptions) {
       return;
     }
-    final previousTikTokCaption = _effectiveCaption(SocialPlatform.tiktok);
     c.captionsBeforePartCaptions = Map.of(_platformSettings.platformCaptions);
     // The earlier per-channel AI captions are replaced, so is their undo.
     _platformCaptionsBeforeAi = null;
@@ -135,9 +134,6 @@ extension _UploaderClipPartOpenings on _UploaderScreenState {
           platform: _captionController.text,
       },
     );
-    if (_effectiveCaption(SocialPlatform.tiktok) != previousTikTokCaption) {
-      _clearTikTokFreshness();
-    }
   }
 
   /// The undo shown with separate captions: the per-channel AI caption's,
@@ -164,12 +160,8 @@ extension _UploaderClipPartOpenings on _UploaderScreenState {
     }
     if (c.captionsBeforePartCaptions case final captions?) {
       c.captionsBeforePartCaptions = null;
-      final previousTikTokCaption = _effectiveCaption(SocialPlatform.tiktok);
       _platformSettings = _platformSettings.copyWith(
           usePlatformCaptions: false, platformCaptions: captions);
-      if (_effectiveCaption(SocialPlatform.tiktok) != previousTikTokCaption) {
-        _clearTikTokFreshness();
-      }
     }
   }
 

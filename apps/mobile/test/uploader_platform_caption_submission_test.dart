@@ -419,7 +419,7 @@ void main() {
         fixture.recovered.single.platformSettings, submitted.platformSettings);
   });
 
-  testWidgets('AI targets and Facebook edits preserve TikTok consent',
+  testWidgets('AI targets and caption edits preserve TikTok consent',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(430, 1000));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -479,27 +479,17 @@ void main() {
     await goToUploaderStep(tester, 1);
     final tiktok = find.byKey(const ValueKey('uploader-caption-TIKTOK'));
     await revealCaptionControl(tester, tiktok);
-    await tester.enterText(tiktok, 'แก้ข้อความ TikTok ต้องยืนยันใหม่');
+    await tester.enterText(tiktok, 'แก้ข้อความ TikTok แล้วยังพร้อมส่ง');
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('uploader-progress-3')));
-    await tester.pumpAndSettle();
-    // Review asks for TikTok's consent again in place; closed unsaved, the
-    // TikTok row shows it is missing.
-    expect(
-        tester
-            .widget<CheckboxListTile>(
-                find.byKey(const ValueKey('uploader-tiktok-music-consent')))
-            .value,
-        isFalse,
-        reason: 'Changing TikTok text requires fresh TikTok consent');
-    await tester
-        .tap(find.byKey(const ValueKey('uploader-platform-settings-cancel')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('uploader-platform-validation-TIKTOK')),
-        findsOneWidget,
-        reason: 'Changing TikTok text requires fresh TikTok consent');
-    expect(confirm, findsNothing);
+    await goToUploaderStep(tester, 3);
+    // TikTok's settings were finished on the channels step, so a TikTok
+    // caption edit does not send the seller back (owner decision
+    // 2026-12-16); TikTok's account details are read again when it is sent.
+    expect(find.byKey(const ValueKey('uploader-platform-settings-sheet')),
+        findsNothing);
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull,
+        reason: 'TikTok text does not undo the TikTok settings');
     expect(fixture.posts, isEmpty);
   });
 }

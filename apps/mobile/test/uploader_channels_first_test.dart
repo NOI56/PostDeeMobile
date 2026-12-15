@@ -311,13 +311,16 @@ Future<void> _chooseOnlyMe(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// TikTok's settings opened on the channels step for the remembered Direct
-/// Post: who can view is chosen there, the agreements wait for review.
+/// TikTok's settings opened on the channels step for Direct Post: who can
+/// view and TikTok's music agreement are both given there (owner decision
+/// 2026-12-16), and Save waits for the agreement.
 Future<void> _answerTikTokBeforeClip(WidgetTester tester) async {
   expect(_settingsSheet, findsOneWidget);
-  expect(_key('uploader-tiktok-music-consent'), findsNothing);
-  expect(_key('uploader-tiktok-agreements-at-review'), findsOneWidget);
+  expect(_key('uploader-tiktok-agreements-at-review'), findsNothing);
   await _chooseOnlyMe(tester);
+  await _tapKey(tester, 'uploader-platform-settings-save');
+  expect(_settingsSheet, findsOneWidget);
+  await _tapKey(tester, 'uploader-tiktok-music-consent');
   await _tapKey(tester, 'uploader-platform-settings-save');
   expect(_settingsSheet, findsNothing);
 }
@@ -847,6 +850,7 @@ void main() {
       _expectOnStep(_channels);
       expect(_key('uploader-tiktok-privacy'), findsOneWidget);
       await _chooseOnlyMe(tester);
+      await _tapKey(tester, 'uploader-tiktok-music-consent');
       await _tapKey(tester, 'uploader-platform-settings-save');
       // Then the next channel still missing an answer, the same way;
       // Facebook has none.
@@ -1045,93 +1049,78 @@ void main() {
     });
 
     testWidgets(
-        'TikTok Direct Post: who can view before the clip, its agreements at '
-        'review, and saving goes on', (tester) async {
+        'TikTok Direct Post: every answer before the clip, so review asks '
+        'nothing again', (tester) async {
       final wizard = await _signedInWizard(tester);
       await wizard.mount(tester);
       await _select(tester, 'TIKTOK');
       await _next(tester);
       await _answerTikTokBeforeClip(tester);
+      _expectOnStep(_clip);
       await _pick(tester);
       await _next(tester);
       await _write(tester, 'โพสต์ตรงลง TikTok');
       _expectNextLabel('ถัดไป: ตรวจทาน');
       await _next(tester);
-      // The agreements cover this clip and caption: TikTok's settings open
-      // over the caption the seller is on, with who can view kept.
-      expect(_settingsSheet, findsOneWidget);
-      _expectOnStep(_caption);
-      expect(
-          tester
-              .widget<DropdownButtonFormField<TikTokPrivacyLevel>>(
-                  _key('uploader-tiktok-privacy'))
-              .initialValue,
-          TikTokPrivacyLevel.selfOnly);
-      expect(_key('uploader-tiktok-agreements-at-review'), findsNothing);
-      // Save waits for the agreement.
-      await _tapKey(tester, 'uploader-platform-settings-save');
-      expect(_settingsSheet, findsOneWidget);
-      await _tapKey(tester, 'uploader-tiktok-music-consent');
-      await _tapKey(tester, 'uploader-platform-settings-save');
       expect(_settingsSheet, findsNothing);
       _expectOnStep(_review);
       expect(wizard.apiWrites, 0);
     });
 
     testWidgets(
-        'a different clip later clears TikTok who can view, and review asks '
-        'it again', (tester) async {
-      final wizard = await _signedInWizard(tester);
+        'a different clip, a new caption and another channel keep TikTok\'s '
+        'answers', (tester) async {
+      final wizard = await _signedInWizard(tester)
+        ..connected = const ['TIKTOK', 'INSTAGRAM_REELS'];
       await wizard.mount(tester);
       await _select(tester, 'TIKTOK');
       await _next(tester);
       await _answerTikTokBeforeClip(tester);
       await _pick(tester);
-      // TikTok's choices belong to each clip: another clip starts fresh.
       wizard.video = File('${wizard.root.path}/other.mp4')
         ..writeAsBytesSync(List<int>.filled(64, 2));
       await _pick(tester);
       await _next(tester);
       await _write(tester, 'อีกคลิปหนึ่ง');
-      await _next(tester);
-      expect(_settingsSheet, findsOneWidget);
-      _expectOnStep(_caption);
-      expect(
-          tester
-              .widget<DropdownButtonFormField<TikTokPrivacyLevel>>(
-                  _key('uploader-tiktok-privacy'))
-              .initialValue,
-          isNull);
+      await _write(tester, 'อีกคลิปหนึ่ง แก้แคปชั่นแล้ว');
+      // Another channel added later asks nothing of TikTok.
+      await _tapProgress(tester, _channels);
+      await _select(tester, 'INSTAGRAM_REELS');
+      expect(_key('uploader-platform-validation-TIKTOK'), findsNothing);
+      await _tapProgress(tester, _review);
+      expect(_settingsSheet, findsNothing);
+      _expectOnStep(_review);
       expect(wizard.apiWrites, 0);
     });
 
     testWidgets(
-        'closing those settings unsaved goes back to that channel, and Next '
-        'there returns to the review check', (tester) async {
+        'TikTok settings opened again and closed unsaved keep the answers',
+        (tester) async {
       final wizard = await _signedInWizard(tester);
       await wizard.mount(tester);
       await _select(tester, 'TIKTOK');
       await _next(tester);
       await _answerTikTokBeforeClip(tester);
+      await _back(tester);
+      _expectOnStep(_channels);
+      await _tapKey(tester, 'uploader-platform-settings-TIKTOK');
+      expect(_settingsSheet, findsOneWidget);
+      // What was agreed is still ticked.
+      expect(
+          tester
+              .widget<CheckboxListTile>(_key('uploader-tiktok-music-consent'))
+              .value,
+          isTrue);
+      await _tapKey(tester, 'uploader-platform-settings-cancel');
+      expect(_key('uploader-platform-validation-TIKTOK'), findsNothing);
+      await _next(tester);
+      expect(_settingsSheet, findsNothing);
+      _expectOnStep(_clip);
       await _pick(tester);
       await _next(tester);
-      await _write(tester, 'ยังไม่ได้ยืนยันเงื่อนไข TikTok');
+      await _write(tester, 'เปิดตั้งค่าดูอีกครั้ง');
       await _next(tester);
-      expect(_settingsSheet, findsOneWidget);
-      await _tapKey(tester, 'uploader-platform-settings-cancel');
       expect(_settingsSheet, findsNothing);
-      _expectOnStep(_channels);
-      expect(_key('uploader-platform-validation-TIKTOK'), findsOneWidget);
-      expect(_key('publish-review-confirm'), findsNothing);
-      _expectNextLabel('ถัดไป: ตรวจทาน');
-
-      // Next here returns to the review check, so the row's settings ask
-      // for the agreements too.
-      await _tapKey(tester, 'uploader-platform-settings-TIKTOK');
-      expect(_key('uploader-tiktok-agreements-at-review'), findsNothing);
-      await _tapKey(tester, 'uploader-tiktok-music-consent');
-      await _tapKey(tester, 'uploader-platform-settings-save');
-      await _next(tester);
       _expectOnStep(_review);
       expect(wizard.apiWrites, 0);
     });

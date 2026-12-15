@@ -1066,7 +1066,6 @@ class _UploaderScreenState extends State<UploaderScreen>
     DateTime readAt
   })? _tikTokRecentOptions;
   int _tikTokIntentGeneration = 0;
-  String? _tikTokTextSnapshot;
   String? _tikTokConsentedIntent;
   // Saved channel presets; see uploader_channel_presets.dart.
   List<ChannelPresetResult> _channelPresets = const [];
@@ -1826,19 +1825,6 @@ class _UploaderScreenState extends State<UploaderScreen>
   void _handleFeedbackTextChanged() {
     if (!mounted) return;
     setState(() {
-      final textSnapshot = jsonEncode([
-        _captionController.text,
-        _aiGuidanceController.text,
-        _localFilePathController.text,
-        _scheduledAtController.text
-      ]);
-      if (textSnapshot != _tikTokTextSnapshot &&
-          !_isSavingDraft &&
-          !_isSubmitting &&
-          !_isRestoringInitialDraft) {
-        _clearTikTokFreshness();
-      }
-      _tikTokTextSnapshot = textSnapshot;
       if (_captionRequired && _captionController.text.trim().isNotEmpty) {
         _clearCaptionValidation();
         if (_errorMessage == 'เพิ่มแคปชั่นก่อนโพสต์') _errorMessage = null;
@@ -1859,12 +1845,12 @@ class _UploaderScreenState extends State<UploaderScreen>
     ]);
   }
 
+  /// What the seller agreed to in TikTok's settings: TikTok's own choices.
+  /// The clip, caption, cover, time and other channels are not part of it
+  /// (owner decision 2026-12-16: every setting is finished on the channels
+  /// step, so a later step never sends the seller back to TikTok). The
+  /// account's details are still read again when the post is sent.
   String get _tikTokConsentIntent => jsonEncode([
-        _effectiveCaption(SocialPlatform.tiktok),
-        _localFilePathController.text,
-        _tikTokIntentScheduleText,
-        _coverResult?.localImagePath,
-        (_selectedPlatforms.map((p) => p.apiValue).toList()..sort()),
         _platformSettings.tiktokPublishMode.name,
         _platformSettings.tiktokPrivacyLevel?.apiValue,
         _platformSettings.tiktokAllowComment,
@@ -1873,13 +1859,6 @@ class _UploaderScreenState extends State<UploaderScreen>
         _platformSettings.tiktokBrandContentToggle,
         _platformSettings.tiktokBrandOrganicToggle,
         _platformSettings.tiktokIsAigc,
-        // TikTok's consent covers the part TikTok is sent, read the way the
-        // send reads it (a saved Direct Post part counts while the account
-        // limit is unknown).
-        if (_channelTrimSendRangesFor(
-                {SocialPlatform.tiktok})[SocialPlatform.tiktok]
-            case final range?)
-          range.toJson(),
       ]);
 
   void _clearTikTokFreshness() {
@@ -4683,7 +4662,6 @@ class _UploaderScreenState extends State<UploaderScreen>
     if (_isClipGroupSharedCaption) return;
     if (_formBusy || _isGeneratingCaption || _isChoosingCaption) return;
     FocusScope.of(context).unfocus();
-    final previousTikTokCaption = _effectiveCaption(SocialPlatform.tiktok);
     setState(() {
       _invalidateAiCaption(clearPlatformUndo: false);
       final captions = _platformSettings.platformCaptions;
@@ -4694,15 +4672,11 @@ class _UploaderScreenState extends State<UploaderScreen>
                 platform: _captionController.text}
             : captions,
       );
-      if (_effectiveCaption(SocialPlatform.tiktok) != previousTikTokCaption) {
-        _clearTikTokFreshness();
-      }
       _errorMessage = null;
     });
   }
 
   void _editPlatformCaption(SocialPlatform platform, String text) {
-    final previousTikTokCaption = _effectiveCaption(SocialPlatform.tiktok);
     setState(() {
       _clearAiCaptionReady();
       _clearCaptionValidation();
@@ -4711,9 +4685,6 @@ class _UploaderScreenState extends State<UploaderScreen>
         ..._platformSettings.platformCaptions,
         platform: text,
       });
-      if (_effectiveCaption(SocialPlatform.tiktok) != previousTikTokCaption) {
-        _clearTikTokFreshness();
-      }
       _errorMessage = null;
     });
   }
@@ -4745,7 +4716,6 @@ class _UploaderScreenState extends State<UploaderScreen>
     final previous = _platformCaptionsBeforeAi;
     if (previous == null || _formBusy || _isGeneratingCaption) return;
     setState(() {
-      final previousTikTokCaption = _effectiveCaption(SocialPlatform.tiktok);
       final restored = Map.of(_platformSettings.platformCaptions);
       for (final platform in _platformCaptionUndoPlatforms) {
         if (previous.containsKey(platform)) {
@@ -4757,9 +4727,6 @@ class _UploaderScreenState extends State<UploaderScreen>
       _platformSettings = _platformSettings.copyWith(
           platformCaptions: restored,
           youtubeAiTitle: _platformYoutubeAiTitleBeforeAi);
-      if (_effectiveCaption(SocialPlatform.tiktok) != previousTikTokCaption) {
-        _clearTikTokFreshness();
-      }
       _platformCaptionsBeforeAi = null;
       _platformCaptionUndoPlatforms = const {};
       _undoComposerPartOpenings();
@@ -4902,7 +4869,6 @@ class _UploaderScreenState extends State<UploaderScreen>
     }
     setState(() {
       if (advanced) {
-        final previousTikTokCaption = _effectiveCaption(SocialPlatform.tiktok);
         _platformCaptionsBeforeAi = Map.of(_platformSettings.platformCaptions);
         _platformCaptionUndoPlatforms = result.captions.keys.toSet();
         _platformCaptionReviewBeforeAi = _captionNeedsReview;
@@ -4918,9 +4884,6 @@ class _UploaderScreenState extends State<UploaderScreen>
                   ? result.youtubeTitle ?? ''
                   : null,
         );
-        if (_effectiveCaption(SocialPlatform.tiktok) != previousTikTokCaption) {
-          _clearTikTokFreshness();
-        }
         _captionNeedsReview = _captionNeedsReview &&
             result.captions.length < captionPlatforms.length;
         _acceptedAiCaption = jsonEncode(_platformSettings.platformCaptions
@@ -5678,49 +5641,36 @@ class _UploaderScreenState extends State<UploaderScreen>
       final sourceChanged = previousPath != video.path;
       _invalidateAiCaption(clearCaptionMetadata: false);
       setState(() {
-        // The post's first clip keeps what the channels step set for this
-        // post, which comes before the clip (owner decision 2026-12-13), as
-        // "post again" keeps the old post's settings for its first video.
-        if (sourceChanged && previousPath.isNotEmpty) {
-          // A different video needs its own title, declarations and consent.
-          // Carry only reusable choices, just as when starting another
-          // composer (the YouTube AI answer and the Instagram and Facebook AI
-          // labels are among them; their sheets and the review keep them in
-          // sight so the member can check them for this clip).
-          var reusable = const PlatformPublishSettings();
-          final sourceSettings = _platformSettingsFromRestoredDraft
-              ? const PlatformPublishSettings()
-              : _platformSettings;
-          if (_platformSettingsFromRestoredDraft) {
-            // Draft manifests predate channel-bound defaults. A replacement
-            // video starts fresh and reads the current channel's preferences.
-            _savedPlatformSettingsBindings.clear();
-          }
-          for (final platform in [
-            SocialPlatform.tiktok,
-            SocialPlatform.youtubeShorts,
-            SocialPlatform.instagramReels,
-            SocialPlatform.facebookReels,
-          ]) {
-            reusable =
-                PlatformPublishDefaults.fromSettings(platform, sourceSettings)
-                    .applyTo(reusable);
-          }
-          _platformSettings = reusable.copyWith(
+        // Every clip keeps what the channels step set for this post, which
+        // comes before the clip (owner decisions 2026-12-13 and 2026-12-16:
+        // the seller never goes back to fix a channel after choosing a
+        // clip), as "post again" keeps the old post's settings for its first
+        // video. Review shows every answer for the clip that is sent. Only
+        // the YouTube title belongs to the old clip: it follows the caption
+        // again, so nothing needs answering.
+        if (sourceChanged &&
+            previousPath.isNotEmpty &&
+            !_platformSettingsFromRestoredDraft) {
+          _platformSettings = _platformSettings.copyWith(
+              tiktokVideoDurationSeconds: null,
+              youtubeTitle: '',
+              youtubeAiTitle: '');
+          _aiCaptionSeoKeywords = const [];
+          if (_hasAnyCaption) _captionNeedsReview = true;
+        } else if (sourceChanged && previousPath.isNotEmpty) {
+          // A restored draft's settings predate channel-bound defaults, so a
+          // replacement video starts fresh and reads the current channels'
+          // preferences; only the captions stay.
+          _savedPlatformSettingsBindings.clear();
+          _platformSettings = const PlatformPublishSettings().copyWith(
             usePlatformCaptions: previousCaptionSettings.usePlatformCaptions,
             platformCaptions: previousCaptionSettings.platformCaptions,
             aiCaptionPlatforms: previousCaptionSettings.aiCaptionPlatforms,
           );
           _platformSettingsFromRestoredDraft = false;
-          // Retain where the reusable values came from so switching channels
-          // cannot carry the previous channel's preferences into another one.
           _aiCaptionSeoKeywords = const [];
-          if (previousPath.isNotEmpty &&
-              _hasAnyCaption) {
-            _captionNeedsReview = true;
-          }
+          if (_hasAnyCaption) _captionNeedsReview = true;
         }
-        if (sourceChanged) _clearTikTokFreshness();
         _selectedVideoName = fileName;
         _setVideoDuration(video.durationSeconds);
         // Parts were chosen for the previous clip.
@@ -8101,7 +8051,6 @@ class _UploaderScreenState extends State<UploaderScreen>
   void _setPlatformSelected(SocialPlatform platform, bool isSelected) {
     if (widget.clipGroupEditor) return;
     _changeChannelChoice(() {
-      _clearTikTokFreshness();
       if (isSelected && _connectedPlatforms.contains(platform)) {
         _selectedPlatforms.add(platform);
         _draftUnavailablePlatforms.remove(platform);
@@ -8112,9 +8061,9 @@ class _UploaderScreenState extends State<UploaderScreen>
     });
   }
 
-  /// [beforeClip]: opened on the channels step, which asks only the
-  /// channel's own answers ([PlatformPublishSettings.channelStepMessage]);
-  /// what covers the clip and caption is asked when the post enters review.
+  /// [beforeClip]: opened on the channels step, which asks every answer the
+  /// channel needs ([PlatformPublishSettings.channelStepMessage]), TikTok's
+  /// agreements included (owner decision 2026-12-16).
   Future<bool> _openPlatformSettings(SocialPlatform platform,
       {String? clipContextLabel, bool beforeClip = false}) async {
     if (_platformSettingsSheetOpen) return false;
@@ -8129,7 +8078,6 @@ class _UploaderScreenState extends State<UploaderScreen>
 
   Future<bool> _showPlatformSettings(SocialPlatform platform,
       {String? clipContextLabel, bool beforeClip = false}) async {
-    if (platform == SocialPlatform.tiktok) setState(_clearTikTokFreshness);
     final session = PostDeeAuthSessionStore.instance.captureSession();
     final owner = PostDeeAuthSessionStore.instance.session.stableUserId;
     final binding = _connectionBinding(platform);
@@ -8231,10 +8179,6 @@ class _UploaderScreenState extends State<UploaderScreen>
                       _refreshConnectionsAfterTikTokSheet = true,
                   loadOptions: _loadBoundTikTokOptions,
                   recentOptions: recentOptions,
-                  // The agreements cover the clip: with one already chosen
-                  // they are given here, as at review.
-                  agreementsAtReview: beforeClip &&
-                      _localFilePathController.text.trim().isEmpty,
                   isCurrent: isCurrent)));
       if (_refreshConnectionsAfterTikTokSheet && mounted) {
         // Refresh after the sheet closes, so the sheet's own choices are not
@@ -8252,7 +8196,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         }
         _savedPlatformSettingsBindings[platform] = binding;
         _tikTokPublishingOptions = next.options;
-        // Saved on the channels step, the choices carry no agreement yet.
+        // Saved with TikTok's agreements, on any step.
         _tikTokConsentedIntent =
             _platformSettings.tiktokPublishMode ==
                         TikTokPublishMode.directPost &&
@@ -8398,7 +8342,6 @@ class _UploaderScreenState extends State<UploaderScreen>
   void _selectAllConnectedPlatforms() {
     if (widget.clipGroupEditor) return;
     _changeChannelChoice(() {
-      _clearTikTokFreshness();
       _selectedPlatforms.addAll(_connectedPlatforms);
     });
   }
@@ -8406,7 +8349,6 @@ class _UploaderScreenState extends State<UploaderScreen>
   void _clearSelectedPlatforms() {
     if (widget.clipGroupEditor) return;
     _changeChannelChoice(() {
-      _clearTikTokFreshness();
       _selectedPlatforms.clear();
       _draftUnavailablePlatforms.clear();
     });
@@ -8420,7 +8362,6 @@ class _UploaderScreenState extends State<UploaderScreen>
   void _removeDraftUnavailablePlatforms() {
     if (widget.clipGroupEditor) return;
     setState(() {
-      _clearTikTokFreshness();
       for (final platform in _draftUnavailablePlatforms.toList()) {
         _selectedPlatforms.remove(platform);
         _draftUnavailablePlatforms.remove(platform);

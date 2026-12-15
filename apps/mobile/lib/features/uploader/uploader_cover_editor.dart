@@ -50,7 +50,6 @@ extension _UploaderCoverEditor on _UploaderScreenState {
 
     final previousCover = _coverResult;
     setState(() {
-      _clearTikTokFreshness();
       _coverResult = result;
       _errorMessage = null;
       // The new cover image is the confirmation; no extra notice.

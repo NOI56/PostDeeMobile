@@ -801,23 +801,35 @@ void main() {
   group('answers the channels step needs before the clip', () {
     const tiktokDirect =
         PlatformPublishSettings(tiktokPublishMode: TikTokPublishMode.directPost);
+    final revision = 'a' * 64;
 
-    test('TikTok Direct Post needs who can view, a draft needs nothing', () {
+    test(
+        'TikTok Direct Post needs every answer, agreements included; a draft needs nothing',
+        () {
       const draft = PlatformPublishSettings();
       expect(draft.channelStepMessage(SocialPlatform.tiktok), isNull);
       expect(tiktokDirect.channelStepMessage(SocialPlatform.tiktok),
           'เลือกผู้ที่สามารถดูวิดีโอ TikTok');
       final chosen = tiktokDirect.copyWith(
           tiktokPrivacyLevel: TikTokPrivacyLevel.followerOfCreator);
-      // TikTok's agreements and fresh account details belong to the clip
-      // and caption, so the full check still refuses until review.
-      expect(chosen.channelStepMessage(SocialPlatform.tiktok), isNull);
-      expect(chosen.canSubmit(SocialPlatform.tiktok), isFalse);
+      // Every TikTok answer is given on the channels step (owner decision
+      // 2026-12-16), so nothing sends the seller back after the clip.
+      expect(chosen.channelStepMessage(SocialPlatform.tiktok),
+          'ตรวจสอบบัญชี TikTok และตัวเลือกการโพสต์อีกครั้ง');
+      final read = chosen.copyWith(tiktokCreatorInfoRevision: revision);
+      expect(read.channelStepMessage(SocialPlatform.tiktok),
+          'ยอมรับเงื่อนไขการใช้เพลงของ TikTok ก่อน');
+      final agreed = read.copyWith(tiktokMusicUsageConfirmed: true);
+      expect(agreed.channelStepMessage(SocialPlatform.tiktok), isNull);
+      expect(agreed.channelStepMessage(SocialPlatform.tiktok),
+          agreed.tiktokValidationMessage);
     });
 
     test('TikTok: another brand cannot be promoted to only me', () {
       final settings = tiktokDirect.copyWith(
           tiktokPrivacyLevel: TikTokPrivacyLevel.selfOnly,
+          tiktokCreatorInfoRevision: revision,
+          tiktokMusicUsageConfirmed: true,
           tiktokBrandContentToggle: true);
       expect(settings.channelStepMessage(SocialPlatform.tiktok),
           'ถ้าเลือก “โปรโมตแบรนด์ของบุคคลอื่น” จะตั้งเป็นเฉพาะฉันไม่ได้');
@@ -863,9 +875,11 @@ void main() {
     });
 
     test('a channel answered for the full check passes the channels step', () {
-      const settings = PlatformPublishSettings(
+      final settings = PlatformPublishSettings(
           tiktokPublishMode: TikTokPublishMode.directPost,
           tiktokPrivacyLevel: TikTokPrivacyLevel.publicToEveryone,
+          tiktokCreatorInfoRevision: revision,
+          tiktokMusicUsageConfirmed: true,
           youtubeTitle: 'Title',
           youtubeMadeForKids: false,
           youtubeContainsSyntheticMedia: true,

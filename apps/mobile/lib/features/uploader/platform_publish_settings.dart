@@ -297,22 +297,16 @@ class PlatformPublishSettings {
     }
   }
 
-  /// What the channels step needs before the clip (owner decision
-  /// 2026-12-13): each channel's own answers that do not depend on the clip
-  /// or the caption. Null when nothing is missing. TikTok's agreements and
-  /// fresh account details belong to the clip and caption, and YouTube's
-  /// automatic title follows the caption, so [canSubmit] still checks those
-  /// at review. Every message here is one [canSubmit] would also refuse.
+  /// What the channels step needs before the clip (owner decisions
+  /// 2026-12-13 and 2026-12-16): each channel's own answers, TikTok's
+  /// agreements and account details included, so nothing is left to fix
+  /// after the clip. Null when nothing is missing. YouTube's automatic title
+  /// follows the caption, so [canSubmit] still checks that one at review.
+  /// Every message here is one [canSubmit] would also refuse.
   String? channelStepMessage(SocialPlatform platform) {
     switch (platform) {
       case SocialPlatform.tiktok:
-        if (tiktokPublishMode == TikTokPublishMode.inboxDraft) return null;
-        if (tiktokPrivacyLevel == null) return 'เลือกผู้ที่สามารถดูวิดีโอ TikTok';
-        if (tiktokBrandContentToggle &&
-            tiktokPrivacyLevel == TikTokPrivacyLevel.selfOnly) {
-          return 'ถ้าเลือก “โปรโมตแบรนด์ของบุคคลอื่น” จะตั้งเป็นเฉพาะฉันไม่ได้';
-        }
-        return null;
+        return tiktokValidationMessage;
       case SocialPlatform.youtubeShorts:
         // Only a typed title is checked; an empty one follows the caption.
         final title = youtubeTitle.trim();

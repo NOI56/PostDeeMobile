@@ -61,7 +61,6 @@ class TikTokPublishingSettingsSheet extends StatefulWidget {
       required this.loadOptions,
       required this.isCurrent,
       this.recentOptions,
-      this.agreementsAtReview = false,
       this.onDirectPostUnavailable});
   final PlatformPublishSettings initialSettings;
   final String? connectionDisplayName;
@@ -93,11 +92,6 @@ class TikTokPublishingSettingsSheet extends StatefulWidget {
   /// the caller can refresh its connections.
   final VoidCallback? onDirectPostUnavailable;
 
-  /// Opened on the channels step, before the clip (owner decision
-  /// 2026-12-13): Save keeps the choices without TikTok's agreements, which
-  /// cover the clip and caption and are asked when the post enters review.
-  final bool agreementsAtReview;
-
   @override
   State<TikTokPublishingSettingsSheet> createState() => _TikTokSettingsState();
 }
@@ -120,16 +114,26 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
   @override
   void initState() {
     super.initState();
-    _settings = widget.initialSettings.copyWith(
+    final initial = widget.initialSettings;
+    // Agreements already given for this post's Direct Post stay ticked while
+    // the account's details are the ones they were given against (owner
+    // decision 2026-12-16: settings finished on the channels step are not
+    // asked again); see [_keepsAgreements].
+    final keepAgreements = widget.directPostAvailable &&
+        initial.tiktokPublishMode == TikTokPublishMode.directPost;
+    _settings = initial.copyWith(
       // Every post goes out directly while TikTok offers it (owner decision
       // 2026-12-15); the draft is only the way left while it is closed,
       // whatever a remembered default, restored draft or "post again" says.
       tiktokPublishMode: widget.directPostAvailable
           ? TikTokPublishMode.directPost
           : TikTokPublishMode.inboxDraft,
-      tiktokMusicUsageConfirmed: false,
-      tiktokBrandedContentPolicyConfirmed: false,
-      tiktokCreatorInfoRevision: null,
+      tiktokMusicUsageConfirmed:
+          keepAgreements && initial.tiktokMusicUsageConfirmed,
+      tiktokBrandedContentPolicyConfirmed:
+          keepAgreements && initial.tiktokBrandedContentPolicyConfirmed,
+      tiktokCreatorInfoRevision:
+          keepAgreements ? initial.tiktokCreatorInfoRevision : null,
       tiktokVideoDurationSeconds: null,
     );
     _commercial = _settings.tiktokBrandContentToggle ||
@@ -146,8 +150,15 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
     final recent = widget.recentOptions;
     if (recent == null || !widget.isCurrent()) return;
     _options = recent;
-    _settings = _fitted(recent, resetConsents: true);
+    _settings = _fitted(recent, resetConsents: !_keepsAgreements(recent));
   }
+
+  /// Whether agreements on screen still hold for [options]: they were given
+  /// against the same account details (the same revision of this TikTok
+  /// connection).
+  bool _keepsAgreements(TikTokPublishingOptionsResult options) =>
+      _settings.tiktokCreatorInfoRevision != null &&
+      _settings.tiktokCreatorInfoRevision == options.creatorInfoRevision;
 
   /// Whether Direct Post shows the fixed public audience for [info]: the
   /// server said so and these options offer public viewing.
@@ -235,8 +246,11 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
         _options = options;
         _optionsLatest = true;
         _optionsChanged = shown != null && !unchanged;
-        // Confirmations given against the same details still hold.
-        _settings = _fitted(options, resetConsents: !unchanged);
+        // Confirmations given against the same details still hold: those
+        // on screen, or with nothing shown yet, those the post already had.
+        _settings = _fitted(options,
+            resetConsents:
+                shown != null ? !unchanged : !_keepsAgreements(options));
       });
     } catch (error) {
       if (mounted && generation == _generation) {
@@ -308,12 +322,7 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
         !_settings.tiktokBrandContentToggle &&
         !_settings.tiktokBrandOrganicToggle;
     const waitingForLatest = 'รอข้อมูลบัญชี TikTok ล่าสุดก่อนตั้งค่าโพสต์ตรง';
-    // Before the clip the agreements are not asked, so they cannot stop Save.
-    final checked = widget.agreementsAtReview
-        ? chosen.copyWith(
-            tiktokMusicUsageConfirmed: true,
-            tiktokBrandedContentPolicyConfirmed: true)
-        : chosen;
+    final checked = chosen;
     final validation = direct
         ? info == null
             ? waitingForLatest
@@ -520,15 +529,7 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
                         value: _settings.tiktokIsAigc,
                         onChanged: (value) => _change(
                             _settings.copyWith(tiktokIsAigc: value ?? false))),
-                    if (widget.agreementsAtReview && !publicOnly)
-                      Padding(
-                          key: const ValueKey('uploader-tiktok-agreements-at-review'),
-                          padding: const EdgeInsets.only(top: 8),
-                          child: PostDeeBalancedWrap(child: Text(channelText(
-                              context,
-                              'คุณจะยืนยันเงื่อนไขของ TikTok ตอนตรวจทาน หลังเลือกคลิปและเขียนแคปชั่นแล้ว',
-                              'You confirm TikTok’s terms at review, after you choose the clip and write the caption.'))))
-                    else if (publicOnly)
+                    if (publicOnly)
                       Padding(
                           key: const ValueKey('uploader-tiktok-music-line'),
                           padding: const EdgeInsets.only(top: 8),
@@ -550,18 +551,6 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
                             'https://www.tiktok.com/legal/page/global/music-usage-confirmation/en'),
                         child: const ChannelText('อ่านเงื่อนไขการใช้เพลง')),
                     if (_settings.tiktokBrandContentToggle) ...[
-                      // The public-only line above names only music, so the
-                      // policy box that waits for review is named here.
-                      if (widget.agreementsAtReview && publicOnly)
-                        Padding(
-                            key: const ValueKey(
-                                'uploader-tiktok-brand-agreement-at-review'),
-                            padding: const EdgeInsets.only(top: 8),
-                            child: PostDeeBalancedWrap(child: Text(channelText(
-                                context,
-                                'คุณจะยืนยันเงื่อนไขของ TikTok ตอนตรวจทาน หลังเลือกคลิปและเขียนแคปชั่นแล้ว',
-                                'You confirm TikTok’s terms at review, after you choose the clip and write the caption.'))))
-                      else if (!widget.agreementsAtReview)
                       CheckboxListTile(
                           key: const ValueKey('uploader-tiktok-brand-consent'),
                           title: const ChannelText(

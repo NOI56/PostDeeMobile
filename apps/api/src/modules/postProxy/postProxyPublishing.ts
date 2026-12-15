@@ -277,6 +277,17 @@ export const describePostProxyError = (error: unknown): string => {
   return error instanceof Error ? `local: ${error.name}: ${error.message}` : 'local: unknown';
 };
 
+// A create retry's reason for the log: a short code built only from our own
+// fixed words and PostProxy's error kind and status, never its messages.
+export const readCreateRetryReason = (error: unknown): string => {
+  if (error instanceof PostProxyApiError) {
+    return `api_${error.kind}${error.status === undefined ? '' : `_${error.status}`}`;
+  }
+  if (error instanceof PostProxyRequestError) return `request_${error.kind}`;
+  if (error instanceof RetryLaterError) return `local_${error.detail.replace(/[^a-z0-9]+/gi, '_').toLowerCase()}`;
+  return 'local_unknown';
+};
+
 const isOwnerUnavailableError = (error: unknown) =>
   error instanceof UploadSessionConflictError ||
   (error instanceof ManagedUploadServiceError && error.code === 'ACCOUNT_DELETION_IN_PROGRESS');
@@ -720,10 +731,18 @@ export const createPostProxyPublishing = ({
   ) => {
     const attempts = row.providerAttempts + 1;
     const delayMs = postProxyRetryDelaysMs[Math.min(attempts, postProxyRetryDelaysMs.length) - 1];
+    const waitMs = Math.max(delayMs, retryAfterMs ?? 0);
     await provider.scheduleRetry({
       postId: row.postId, platform: row.platform, generation: row.providerGeneration, attempts,
-      nextAttemptAt: new Date(nowMs() + Math.max(delayMs, retryAfterMs ?? 0)).toISOString(),
+      nextAttemptAt: new Date(nowMs() + waitMs).toISOString(),
       lastError
+    });
+    // A silent retry once held a post back two minutes with no trace of why
+    // (Staging, 2026-12-15). Codes and seconds only: never owners, posts or
+    // provider text.
+    console.warn('PostProxy create retry', {
+      platform: row.platform, attempt: attempts, reason: readCreateRetryReason(error),
+      retryInSeconds: Math.round(waitMs / 1000)
     });
   };
 

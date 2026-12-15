@@ -3568,7 +3568,13 @@ run in this mode). Request shapes are unchanged; responses gain the additive
   404 everywhere) keeps the row waiting and pauses creates for 10 minutes
   (`PUBLISH_PROVIDER_NOT_FOUND`, monitoring alert). `429`, `5xx`, `409`,
   timeouts, network errors and unreadable answers retry after 30 s, 1, 2, 5,
-  then every 10 minutes (at least `Retry-After`) with the same key. A row not
+  then every 10 minutes (at least `Retry-After`) with the same key. Every
+  create retry, these and the local ones (plan, accounts, profile groups or
+  media link unreadable) alike, logs a warning `PostProxy create retry` with
+  the platform, the attempt number, a reason code (`api_<kind>_<status>`,
+  `request_timeout`, `request_network` or `local_<what>`, such as
+  `local_media_url_unavailable`) and the wait in seconds; never an owner, a
+  post or PostProxy's text (since 2026-12-16). A row not
   handed over 24 hours after its due time fails (checked every 5 minutes,
   also while PostProxy refuses creates). `401` (our key refused) pauses every
   PostProxy call for 10 minutes (log `PUBLISH_PROVIDER_UNAUTHORIZED`,

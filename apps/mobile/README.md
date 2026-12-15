@@ -44,8 +44,8 @@
     five step cards and the tips page work on the website; connecting stopped
     at the dialog before the outside page.
   - Accounts to connect again in create post (PR #660, 2026-12-13): the
-    website's create-post page shows Instagram with no switch, "ต้อง
-    เชื่อมบัญชีนี้ใหม่ก่อนโพสต์" and "เชื่อมใหม่". The phone's create-post
+    website's create-post page shows Instagram with no switch,
+    "ต้องเชื่อมบัญชีนี้ใหม่ก่อนโพสต์" and "เชื่อมใหม่". The phone's create-post
     screen, which PR #660 changed, was not checked on a device (the emulator
     has no room for a second build pointed at the simulated server); its
     tests passed in the full suite that day.

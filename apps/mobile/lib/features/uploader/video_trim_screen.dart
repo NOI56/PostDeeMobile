@@ -16,6 +16,7 @@ import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import 'channel_trim.dart';
 import 'platform_publish_preflight.dart';
+import 'post_video_immersive_frame.dart' show postVideoStillOnScreen;
 import 'video_trim_localizations.dart';
 import 'video_trim_strip.dart';
 
@@ -277,7 +278,8 @@ class _VideoTrimScreenState extends State<VideoTrimScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) _pausePreview();
+    // A window on top (a call, a chat bubble) is not leaving the app.
+    if (!postVideoStillOnScreen(state)) _pausePreview();
   }
 
   // ---- Frame strip --------------------------------------------------------

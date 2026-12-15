@@ -22,6 +22,11 @@
 
 .EXAMPLE
   .\tool\device_benchmark.ps1 -Devices 'MediumPhone.arm:34' -SkipBuild
+
+.EXAMPLE
+  .\tool\device_benchmark.ps1 -Benchmark strips -Devices 'a15:34'
+  Times the frame strip stills (integration_test/frame_strip_benchmark_test.dart)
+  and saves the clip-shape matrix's stills to compare.
 #>
 param(
   # Test Lab model ids with an Android API level, as `model:version`
@@ -32,12 +37,23 @@ param(
   [string]$OutputFolder = 'E:\PostDeeWork\device-benchmark-results',
   [string]$Project = 'project-798caf7e-85b8-45e3-af7',
   [string]$Gcloud = 'E:\tools\google-cloud-sdk\bin\gcloud.cmd',
+  # `device`: device_benchmark_test.dart; `strips`: frame_strip_benchmark_test.dart,
+  # which also reads every clip of -MatrixFolder.
+  [ValidateSet('device', 'strips')]
+  [string]$Benchmark = 'device',
+  [string]$MatrixFolder = 'E:\PostDeeWork\clip-shape-matrix',
   [switch]$SkipBuild
 )
 
 $ErrorActionPreference = 'Stop'
 $mobile = Split-Path -Parent $PSScriptRoot
 $clipNames = @('postdee-bench-portrait-60s.mp4', 'postdee-bench-landscape-30s.mp4')
+$target = 'integration_test/device_benchmark_test.dart'
+if ($Benchmark -eq 'strips') {
+  $clipNames = @('postdee-bench-portrait-60s.mp4', 'postdee-bench-4k-20s.mp4',
+    'postdee-bench-hevc-30s.mp4')
+  $target = 'integration_test/frame_strip_benchmark_test.dart'
+}
 $appApk = Join-Path $mobile 'build\app\outputs\flutter-apk\app-debug.apk'
 $testApk = Join-Path $mobile 'build\app\outputs\apk\androidTest\debug\app-debug-androidTest.apk'
 
@@ -53,7 +69,7 @@ if (-not $SkipBuild) {
   Push-Location $mobile
   try {
     # About 300 MB: debug code plus the video engine for every chip type.
-    & $flutter build apk --debug --target integration_test/device_benchmark_test.dart
+    & $flutter build apk --debug --target $target
     if ($LASTEXITCODE -ne 0) { throw 'flutter build apk failed' }
     Push-Location android
     try {
@@ -73,7 +89,15 @@ foreach ($apk in @($appApk, $testApk)) {
 }
 
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-$resultsDir = "postdee-bench-$stamp"
+$resultsDir = "postdee-$(if ($Benchmark -eq 'strips') { 'strips' } else { 'bench' })-$stamp"
+$otherFiles = @($clipNames | ForEach-Object {
+    "/data/local/tmp/postdee-bench/$_=$(Join-Path $ClipFolder $_)"
+  })
+if ($Benchmark -eq 'strips' -and (Test-Path $MatrixFolder)) {
+  $otherFiles += @(Get-ChildItem $MatrixFolder -Filter '*.mp4' | ForEach-Object {
+      "/data/local/tmp/postdee-bench/$($_.Name)=$($_.FullName)"
+    })
+}
 $arguments = @(
   'firebase', 'test', 'android', 'run',
   # Never wait on a question nobody can see (gcloud asks, for example, to
@@ -88,9 +112,7 @@ $arguments = @(
   '--num-flaky-test-attempts', '0',
   '--no-record-video',
   '--directories-to-pull', '/sdcard/Android/data/com.postdee.postdee_mobile.staging/files',
-  '--other-files', (($clipNames | ForEach-Object {
-        "/data/local/tmp/postdee-bench/$_=$(Join-Path $ClipFolder $_)"
-      }) -join ',')
+  '--other-files', ($otherFiles -join ',')
 )
 # `powershell -File` passes 'a:1','b:2' as one string, so split on commas too.
 $Devices = @($Devices | ForEach-Object { $_ -split ',' } |

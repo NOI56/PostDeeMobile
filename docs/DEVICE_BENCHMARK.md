@@ -73,6 +73,13 @@ cd apps/mobile
 .\tool\device_benchmark.ps1 -Devices 'a06:35','RE58C2:35','a15:34'
 ```
 
+`-Benchmark strips` runs the frame strip benchmark instead
+(`integration_test/frame_strip_benchmark_test.dart`): it needs
+`postdee-bench-4k-20s.mp4` and `postdee-bench-hevc-30s.mp4` beside the
+portrait clip, reads every clip of `E:\PostDeeWork\clip-shape-matrix` as
+well, and saves each reader's stills of those clips on the phone (pulled with
+the results) to compare by eye.
+
 `-Devices` takes Test Lab model ids with an Android API level; list them with
 `gcloud firebase test android models list --filter="form=PHYSICAL"`. The
 Staging project has no billing account, so Test Lab cannot charge anything: it
@@ -95,6 +102,69 @@ and moves to the Developer Device Platform on Google Cloud; the test itself
 ## Results
 
 Newest first. Times are seconds.
+
+### 2026-12-16: frame strip stills, FFmpeg against the phone's own pipeline
+
+Branch `claude/fast-frame-strips`, `.\tool\device_benchmark.ps1 -Benchmark
+strips` (`integration_test/frame_strip_benchmark_test.dart`), Staging
+project. Each row reads a whole strip: the clip editor's (one still per 3 s,
+72x128) or the cover picker's (ten stills, 108x192). "FFmpeg" is how the app
+read them before (exact frames, three at a time for the editor, one at a
+time for the cover); "phone" is Media3's `FrameExtractor` alone (software
+decoders, a keyframe within half the gap between stills).
+
+Run `postdee-strips-20261216-012428` (commit b83bad1a), four real phones:
+
+| Strip (seconds) | Galaxy A06 | realme C53 | Galaxy A15 | Galaxy A23 5G |
+| --- | ---: | ---: | ---: | ---: |
+| 4K 20 s, editor 7, FFmpeg | 8.04 | 5.81 | 6.55 | 4.00 |
+| 4K 20 s, editor 7, phone | 6.79 | 5.87 | 6.33 | 5.01 |
+| 4K 20 s, cover 10, FFmpeg | 8.60 | 9.22 | 7.39 | 5.75 |
+| 4K 20 s, cover 10, phone | 6.25 | 6.06 | 5.77 | 4.69 |
+| HEVC 30 s, editor 10, FFmpeg | 3.60 | 3.33 | 2.90 | 2.08 |
+| HEVC 30 s, editor 10, phone | 1.97 | 1.82 | 2.06 | 1.58 |
+| HEVC 30 s, cover 10, FFmpeg | 7.06 | 7.25 | 6.18 | 3.89 |
+| HEVC 30 s, cover 10, phone | 1.70 | 1.59 | 2.37 | 1.30 |
+| 1080p 60 s, editor 20, FFmpeg | 4.80 | 4.99 | 5.01 | 3.31 |
+| 1080p 60 s, editor 20, phone | 4.51 | 4.31 | 4.89 | 4.47 |
+| 1080p 60 s, cover 10, FFmpeg | 2.68 | 2.93 | 2.72 | 1.76 |
+| 1080p 60 s, cover 10, phone | 2.07 | 2.11 | 1.98 | 2.16 |
+
+- Neither reader wins everywhere: each took about 0.2-0.3 s a still. So the
+  app uses both side by side (a still asked for while the phone's reader is
+  busy goes to FFmpeg), reads strips three at a time from the middle
+  outwards, lets FFmpeg stop at the keyframe before the time too, and
+  remembers stills already read.
+- Run `postdee-strips-20261216-014749` (Galaxy A15 only): the phone's
+  hardware decoders were slower for single stills (1080p editor strip
+  7.66 s) and read none of the 4K stills, so the app keeps the software
+  decoders.
+- Shapes (the clip-shape matrix, `E:\PostDeeWork\clip-shape-matrix`): the
+  phone's stills match FFmpeg's size and orientation for rotated camera
+  clips, upside-down landscape, squeezed pixels (SAR 400:81 and an H.264
+  header-only SAR), screen recordings and clips that turn mid-way. It
+  ignores a front-camera mirror flag, and reads nothing from an HDR (HLG)
+  clip, which then goes to FFmpeg. It did read `08c-portrait-track-first`,
+  where FFmpeg reads nothing.
+
+Run `postdee-strips-20261216-031649` (commit 33426b1f), the virtual phone
+(`MediumPhone.arm:34`), checks the app's final path; its Media3 reader is
+slow there, so the times only compare the readers on one machine:
+
+| Strip (seconds) | FFmpeg before | FFmpeg, keyframe | App now | App, opened again |
+| --- | ---: | ---: | ---: | ---: |
+| 4K 20 s, editor 7 | 1.76 | 1.68 | 2.63 | 0.00 |
+| 4K 20 s, cover 10 | 3.61 | | 2.10 | |
+| HEVC 30 s, editor 10 | 0.79 | 0.74 | 1.03 | 0.00 |
+| HEVC 30 s, cover 10 | 2.25 | | 0.96 | |
+| 1080p 60 s, editor 20 | 1.63 | 1.58 | 2.08 | 0.00 |
+| 1080p 60 s, cover 10 | 1.14 | | 0.84 | |
+
+- The cover strip fills in about half the time; a strip opened again shows
+  at once. The editor strip was slower here only because this machine's
+  Media3 reader is about twice as slow as its FFmpeg; on the four real
+  phones above they were about even. The final path has not run on real
+  phones yet (the day's five were used up).
 
 ### 2026-12-12: split sets show the AI the start of every part
 

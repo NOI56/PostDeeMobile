@@ -1674,12 +1674,13 @@ It squares non-square pixels and applies rotation like the FFmpeg stills
 matrix, and HDR clips answer nothing. On real phones each reader took about
 0.2-0.3 s a still, so each strip asks for three stills at a time and a still
 asked for while the Media3 reader is busy goes to FFmpeg
-(`FfmpegCalendarLegacyCoverFrame` at 72x128 for strips,
-`FfmpegCoverFrameStills` at 108x192 for the cover): the two work side by
-side. Strips read from the middle outwards (`spreadStillOrder`) and a tile
+(`FfmpegCalendarLegacyCoverFrame` at 72x128 for strips, `FfmpegCoverFrameStills`
+at 108x192 for the cover; both stop at the keyframe before the time,
+`-noaccurate_seek`, while the crop screen's still stays exact): the two work
+side by side. Strips read from the middle outwards (`spreadStillOrder`) and a tile
 still loading shows the nearest loaded still. Stills read once are kept in
 memory (400 at most) per signed-in account, clip path, file size and time,
-still size and frame time, so a screen opened again fills at once. Each
+still size, frame time and whether the still is exact, so a screen opened again fills at once. Each
 Media3 still is a `Media3CrashGuard` job. A null answer, an error or an
 empty still sends that clip to FFmpeg for the rest of the app run; a still
 slower than 6 s (`nativeVideoStillTimeout`) does the same, and two such

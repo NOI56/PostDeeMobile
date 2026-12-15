@@ -1658,6 +1658,27 @@ again from no strikes, and running files from another build (an update ends
 the app) are dropped. Every step fails open. A `media3_crash_guard` analytics
 event counts the unfinished jobs once, when a build is blocked.
 
+Frame strip stills (2026-12-16, Mobile). The small stills under every
+slider (the clip editor's strip, the split screen, the trim screen and the
+cover picker's frame strip) and the crop screen's still come from
+`video_strip_stills.dart`. On Android it asks `VideoStills.kt`
+(`video_stills` MethodChannel) first: Media3's `FrameExtractor`
+(`media3-inspector`, already shipped with the Transformer) keeps the clip
+open between stills and decodes with the phone's software decoders (its
+default, so the preview player keeps the hardware decoder). A strip seeks with
+a tolerance of half the gap between its stills (`stripStillToleranceMs`), so
+a key frame that close stands in for the exact frame; the crop screen asks for
+the exact frame. The GPU scales and fill-crops each frame to the still's size
+doubled up to 1024 pixels, then exact halvings reach the still's size and a
+JPEG goes back. Media3 makes non-square pixels square and applies rotation, as
+the FFmpeg stills do. Each still is a `Media3CrashGuard` job. A null answer,
+an error or an empty still sends that clip's stills to the earlier FFmpeg
+readers (`FfmpegCalendarLegacyCoverFrame` at 72x128 for strips,
+`FfmpegCoverFrameStills` at 108x192 for the cover) for the rest of the app
+run, and an answer slower than 6 s (`nativeVideoStillTimeout`) turns the
+native reader off until the app restarts. Extractors close after 15 s without
+a request. iOS and the website keep FFmpeg only.
+
 Step headers identify the current step out of four. The primary Next button
 names the destination; progress buttons remain optional navigation shortcuts.
 An earlier step's check mark follows that step's own Next check: channels pass

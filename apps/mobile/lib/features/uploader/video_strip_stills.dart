@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../calendar/calendar_legacy_cover_frame.dart';
+import 'media3_crash_guard.dart';
 
 // Stills for the frame strips under the sliders (cover picker, clip editor,
 // clip split, trim) and the crop screen (owner, 2026-12-16: the strips filled
@@ -50,7 +51,13 @@ typedef NativeVideoStillReader = Future<Uint8List?> Function(
 const _videoStillsChannel =
     MethodChannel('com.postdee.postdee_mobile/video_stills');
 
+/// Media3 runs inside the app (its GPU work too), so each still is a job of
+/// [Media3CrashGuard]: a phone where the app died twice during Media3 work
+/// reads its stills with FFmpeg, like its renders and splits.
 Future<Uint8List?> _platformVideoStill(NativeVideoStillRequest request) async {
+  final guard = Media3CrashGuard.instance;
+  if (!await guard.allowsMedia3()) return null;
+  final job = await guard.begin();
   try {
     return await _videoStillsChannel.invokeMethod<Uint8List>(
         'still', request.toArguments());
@@ -58,6 +65,8 @@ Future<Uint8List?> _platformVideoStill(NativeVideoStillRequest request) async {
     return null;
   } on PlatformException {
     return null;
+  } finally {
+    await job.end();
   }
 }
 

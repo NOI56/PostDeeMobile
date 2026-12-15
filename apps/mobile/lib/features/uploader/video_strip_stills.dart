@@ -75,20 +75,27 @@ Future<Uint8List?> _platformVideoStill(NativeVideoStillRequest request) async {
 NativeVideoStillReader? nativeVideoStillReader =
     !kIsWeb && Platform.isAndroid ? _platformVideoStill : null;
 
-/// How long one native still may take, opening the clip included. One that
-/// takes longer leaves the native reader unused until the app restarts.
+/// How long one native still may take, opening the clip included. The
+/// native reader works one still at a time, so stills are sent one at a time
+/// and the clock starts when a still is sent, not while it waits its turn.
+/// A clip whose still takes longer goes to FFmpeg; after
+/// [_maxNativeTimeouts] such stills the native reader is left unused until
+/// the app restarts.
 @visibleForTesting
 Duration nativeVideoStillTimeout = const Duration(seconds: 6);
 
 // Clips the native reader failed on: FFmpeg reads their stills from then on.
 final _refusedPaths = <String>{};
 const _maxRefusedPaths = 64;
-var _nativeStalled = false;
+const _maxNativeTimeouts = 2;
+var _nativeTimeouts = 0;
+Future<void> _nativeTurn = Future.value();
 
 @visibleForTesting
 void resetNativeVideoStillMemory() {
   _refusedPaths.clear();
-  _nativeStalled = false;
+  _nativeTimeouts = 0;
+  _nativeTurn = Future.value();
 }
 
 /// Half the gap between neighbouring stills when [count] of them cover a
@@ -111,21 +118,35 @@ Future<Uint8List?> readVideoStill(
 }) async {
   final native = nativeVideoStillReader;
   final path = video.absolute.path;
-  if (native != null && !_nativeStalled && !_refusedPaths.contains(path)) {
+  bool usable() =>
+      native != null &&
+      _nativeTimeouts < _maxNativeTimeouts &&
+      !_refusedPaths.contains(path);
+  if (usable()) {
+    final previous = _nativeTurn;
+    final done = Completer<void>();
+    _nativeTurn = done.future;
     try {
-      final bytes = await native(NativeVideoStillRequest(
-        path: path,
-        frameTimeMs: frameTimeMs,
-        width: width,
-        height: height,
-        toleranceMs: toleranceMs,
-      )).timeout(nativeVideoStillTimeout);
-      if (bytes != null && bytes.isNotEmpty) return bytes;
-      _refuse(path);
+      await previous;
+      // An earlier still of this clip may have failed while this one waited.
+      if (usable()) {
+        final bytes = await native!(NativeVideoStillRequest(
+          path: path,
+          frameTimeMs: frameTimeMs,
+          width: width,
+          height: height,
+          toleranceMs: toleranceMs,
+        )).timeout(nativeVideoStillTimeout);
+        if (bytes != null && bytes.isNotEmpty) return bytes;
+        _refuse(path);
+      }
     } on TimeoutException {
-      _nativeStalled = true;
+      _nativeTimeouts++;
+      _refuse(path);
     } catch (_) {
       _refuse(path);
+    } finally {
+      done.complete();
     }
   }
   return fallback();

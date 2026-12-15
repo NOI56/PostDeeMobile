@@ -89,7 +89,8 @@ void main() {
     expect(await read('throws.mp4'), ffmpeg);
   });
 
-  test('a reader that hangs is given up for every clip', () async {
+  test('a slow clip goes to FFmpeg; two slow stills stop the reader',
+      () async {
     nativeVideoStillTimeout = const Duration(milliseconds: 20);
     nativeVideoStillReader = (request) {
       asked.add(request);
@@ -99,8 +100,38 @@ void main() {
         frameTimeMs: 0, width: 72, height: 128, fallback: () async => ffmpeg);
 
     expect(await read('slow.mp4'), ffmpeg);
+    expect(await read('slow.mp4'), ffmpeg);
     expect(await read('other.mp4'), ffmpeg);
-    expect(asked, hasLength(1));
+    expect(await read('third.mp4'), ffmpeg);
+    expect(asked.map((request) => request.path.split(RegExp(r'[\\/]')).last),
+        ['slow.mp4', 'other.mp4']);
+  });
+
+  test('stills are sent one at a time, so waiting does not count', () async {
+    nativeVideoStillTimeout = const Duration(milliseconds: 150);
+    var running = 0;
+    var most = 0;
+    nativeVideoStillReader = (request) async {
+      running++;
+      most = running > most ? running : most;
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      running--;
+      return native;
+    };
+
+    final stills = await Future.wait([
+      for (var index = 0; index < 5; index++)
+        readVideoStill(clip('lanes.mp4'),
+            frameTimeMs: index * 1000,
+            width: 72,
+            height: 128,
+            fallback: () async => ffmpeg),
+    ]);
+
+    // Five stills take 300 ms in all, longer than the timeout, yet none
+    // timed out: each waited its turn before its clock started.
+    expect(stills, everyElement(native));
+    expect(most, 1);
   });
 
   test('strip stills are 72 x 128 with FFmpeg as the fallback', () async {

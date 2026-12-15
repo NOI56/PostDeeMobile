@@ -66,8 +66,9 @@ class CoverEnglishFixture {
   CoverEnglishResult? lastResult;
   bool bareMaterialApp = false;
   double? pictureAspectRatio;
-  // No FFmpeg in widget tests: the strip's stills come from here.
-  CoverFrameStillReader readFrameStill = (_, __) async => null;
+  // No FFmpeg in widget tests: the strip's stills come from here. Null
+  // leaves the screen's own reader.
+  CoverFrameStillReader? readFrameStill = (_, __) async => null;
 
   CoverEditorScreen screen() => CoverEditorScreen(
       videoFile: video,
@@ -75,7 +76,9 @@ class CoverEnglishFixture {
       platforms: platforms,
       initialResult: initialResult,
       pictureAspectRatio: pictureAspectRatio,
-      readFrameStill: (file, timeMs) => readFrameStill(file, timeMs),
+      readFrameStill: readFrameStill == null
+          ? null
+          : (file, timeMs) => readFrameStill!(file, timeMs),
       probeDuration: (_) async {
         probeReads++;
         return probeGate == null ? probeSeconds : await probeGate!;

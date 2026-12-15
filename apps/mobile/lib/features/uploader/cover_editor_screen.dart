@@ -20,6 +20,7 @@ import 'cover_video_timeline.dart';
 import 'picture_content_box.dart';
 import 'picture_content_cover.dart';
 import 'review_localizations.dart';
+import 'video_strip_stills.dart';
 
 class CoverEditorRequest {
   const CoverEditorRequest({
@@ -82,7 +83,8 @@ class CoverEditorScreen extends StatefulWidget {
   /// 2400 showed upright and narrow).
   final double? pictureAspectRatio;
 
-  /// Reads the frame strip's stills; FFmpeg when null.
+  /// Reads the frame strip's stills; when null, [coverFrameStillReader]
+  /// (the phone's own video pipeline, else FFmpeg).
   final CoverFrameStillReader? readFrameStill;
 
   /// See [CoverEditorRequest.pictureContent].
@@ -173,20 +175,31 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
   }
 
   Future<void> _loadStills(List<int> timesMs) async {
-    final read = widget.readFrameStill ?? const FfmpegCoverFrameStills().call;
-    for (var index = 0; index < timesMs.length; index++) {
-      if (!mounted) return;
-      Uint8List? bytes;
-      try {
-        bytes = await read(widget.videoFile, timesMs[index]);
-      } catch (_) {
-        bytes = null;
-      }
-      if (!mounted) return;
-      if (bytes != null && bytes.isNotEmpty) {
-        setState(() => _stills[index] = bytes);
+    final read = widget.readFrameStill ??
+        coverFrameStillReader(
+            toleranceMs: stripStillToleranceMs(_durationMs, timesMs.length));
+    // Spread across the strip first, a few at a time, so the phone's reader
+    // and FFmpeg work side by side and every tile soon shows a near still.
+    final order = spreadStillOrder(timesMs.length);
+    var next = 0;
+    Future<void> lane() async {
+      while (next < order.length) {
+        if (!mounted) return;
+        final index = order[next++];
+        Uint8List? bytes;
+        try {
+          bytes = await read(widget.videoFile, timesMs[index]);
+        } catch (_) {
+          bytes = null;
+        }
+        if (!mounted) return;
+        if (bytes != null && bytes.isNotEmpty) {
+          setState(() => _stills[index] = bytes);
+        }
       }
     }
+
+    await Future.wait([for (var count = 0; count < 3; count++) lane()]);
   }
 
   static const _previewUnavailableMessage =

@@ -5,6 +5,7 @@ import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
 
 import 'publish_picture_shape.dart';
+import 'video_strip_stills.dart';
 
 // Small stills for the cover picker's frame strip (owner request 2026-12-11,
 // modelled on TikTok's cover picker). Each still is the middle of the frame
@@ -23,6 +24,19 @@ typedef CoverFrameStillReader = Future<Uint8List?> Function(
   File video,
   int frameTimeMs,
 );
+
+/// The cover strip's reader: the phone's own video pipeline first, which may
+/// use a key frame up to [toleranceMs] away, else [FfmpegCoverFrameStills].
+CoverFrameStillReader coverFrameStillReader({int toleranceMs = 0}) =>
+    (video, frameTimeMs) => readVideoStill(
+          video,
+          frameTimeMs: frameTimeMs,
+          width: coverFrameStillWidth,
+          height: coverFrameStillHeight,
+          toleranceMs: toleranceMs,
+          fallback: () =>
+              const FfmpegCoverFrameStills().call(video, frameTimeMs),
+        );
 
 /// The time of each of [count] stills: the middle of each equal part of a
 /// [durationMs] clip, so the first and last stills are inside the clip.

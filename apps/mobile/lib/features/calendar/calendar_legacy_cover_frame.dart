@@ -40,6 +40,7 @@ class FfmpegCalendarLegacyCoverFrame {
     this.ownerCheckInterval = const Duration(milliseconds: 50),
     this.outputWidth = 144,
     this.outputHeight = 256,
+    this.keyframeSeek = false,
   });
 
   static const maxImageBytes = 512 * 1024;
@@ -54,6 +55,11 @@ class FfmpegCalendarLegacyCoverFrame {
   /// Size of the JPEG, cropped to fill it.
   final int outputWidth;
   final int outputHeight;
+
+  /// Stop at the keyframe at or before the time instead of decoding up to
+  /// the exact frame (`-noaccurate_seek`): one decoded frame, for strip
+  /// stills that only stand for their part of the clip.
+  final bool keyframeSeek;
 
   Future<Uint8List?> call(
     Uri videoUrl, {
@@ -144,6 +150,7 @@ class FfmpegCalendarLegacyCoverFrame {
           '-protocol_whitelist',
           remote == null ? 'file' : 'http,https,tcp,tls',
           if (remote != null) ...['-rw_timeout', '5000000'],
+          if (keyframeSeek) '-noaccurate_seek',
           // Input seeking avoids decoding the entire prefix of a long clip.
           '-ss',
           (frameTimeMs.clamp(0, 86400000) / 1000).toStringAsFixed(3),

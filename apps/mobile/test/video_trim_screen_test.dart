@@ -413,13 +413,14 @@ void main() {
     final requested = <int>[];
     await h.open(frameSource: (file, timeMs) async {
       requested.add(timeMs);
-      final index = requested.length - 1;
+      // The slot of this time: stills are read from the middle outwards.
+      final index = (timeMs / 252000 * 9).floor();
       if (index.isEven) throw StateError('no still');
       return index == 3 ? null : videoTrimTestPng;
     });
     expect(requested, hasLength(9));
-    expect(requested.first, lessThan(20000));
-    expect(requested.last, greaterThan(230000));
+    expect(requested.reduce(math.min), lessThan(20000));
+    expect(requested.reduce(math.max), greaterThan(230000));
     for (var i = 0; i < 9; i++) {
       final loaded = i.isOdd && i != 3;
       expect(

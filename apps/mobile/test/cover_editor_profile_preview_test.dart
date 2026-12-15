@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/uploader/cover_frame_stills.dart';
 import 'package:postdee_mobile/features/uploader/cover_frame_strip.dart';
+import 'package:postdee_mobile/features/uploader/video_strip_stills.dart';
 import 'package:video_player/video_player.dart';
 
 import 'cover_editor_english_test.dart'
@@ -114,7 +115,8 @@ void main() {
       };
     });
     await tester.pumpAndSettle();
-    expect(reads.map((read) => read.$2), coverFrameStillTimesMs(20000));
+    expect(reads.map((read) => read.$2).toList()..sort(),
+        coverFrameStillTimesMs(20000));
     expect(reads.map((read) => read.$1).toSet(), {fixture.video.path});
 
     final strip = find.byKey(const ValueKey('cover-frame-strip'));
@@ -147,6 +149,46 @@ void main() {
     _slider(tester).onChangeEnd!(max);
     await tester.pumpAndSettle();
     expect(tester.getRect(window).right, closeTo(stripRect.right, 0.5));
+  });
+
+  testWidgets(
+      'without a reader of its own the strip asks the phone at the cover size',
+      (tester) async {
+    // Owner, 2026-12-16: the strip filled slowly. Ten stills of a 20 s clip
+    // are 2 s apart, so a key frame up to 1 s away may stand in for each.
+    final asked = <NativeVideoStillRequest>[];
+    final previousReader = nativeVideoStillReader;
+    addTearDown(() {
+      nativeVideoStillReader = previousReader;
+      resetNativeVideoStillMemory();
+    });
+    nativeVideoStillReader = (request) async {
+      asked.add(request);
+      return _png;
+    };
+    final fixture = await _mount(tester, null, (fixture) {
+      fixture.readFrameStill = null;
+    });
+    await tester.pumpAndSettle();
+
+    // Stills asked while the phone's reader is busy go to FFmpeg (none in
+    // tests), so only some reach the phone.
+    expect(asked, isNotEmpty);
+    expect(coverFrameStillTimesMs(20000),
+        containsAll(asked.map((request) => request.frameTimeMs)));
+    for (final request in asked) {
+      expect(request.path, fixture.video.absolute.path);
+      expect(request.width, coverFrameStillWidth);
+      expect(request.height, coverFrameStillHeight);
+      expect(request.toleranceMs, 1000);
+    }
+    await revealCoverEnglish(
+        tester, find.byKey(const ValueKey('cover-frame-strip')));
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('cover-frame-strip-stills')),
+            matching: find.byType(Image)),
+        findsNWidgets(coverFrameStillCount));
   });
 
   testWidgets('Preview shows the chosen frame as a profile grid tile',

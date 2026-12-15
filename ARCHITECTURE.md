@@ -1666,6 +1666,35 @@ again from no strikes, and running files from another build (an update ends
 the app) are dropped. Every step fails open. A `media3_crash_guard` analytics
 event counts the unfinished jobs once, when a build is blocked.
 
+Frame strip stills (2026-12-16, Mobile). The small stills under every
+slider (the clip editor's strip, the split screen, the trim screen and the
+cover picker's frame strip) and the crop screen's still come from
+`video_strip_stills.dart`. On Android a second reader works beside FFmpeg:
+`VideoStills.kt` (`video_stills` MethodChannel) runs Media3's `FrameExtractor`
+(`media3-inspector`, already shipped with the Transformer), which keeps the
+clip open between stills, decodes with the phone's software decoders (its
+default; the hardware decoders were slower for single stills and failed on
+4K on a Galaxy A15), seeks with a tolerance of half the gap between stills
+(`stripStillToleranceMs`; the crop screen asks for the exact frame), scales
+and fill-crops on the GPU, halves to the still's size and returns a JPEG.
+It squares non-square pixels and applies rotation like the FFmpeg stills
+(checked on the clip-shape matrix), but ignores a mirror flag in the display
+matrix, and HDR clips answer nothing. On real phones each reader took about
+0.2-0.3 s a still, so each strip asks for three stills at a time and a still
+asked for while the Media3 reader is busy goes to FFmpeg
+(`FfmpegCalendarLegacyCoverFrame` at 72x128 for strips, `FfmpegCoverFrameStills`
+at 108x192 for the cover; both stop at the keyframe before the time,
+`-noaccurate_seek`, while the crop screen's still stays exact): the two work
+side by side. Strips read from the middle outwards (`spreadStillOrder`) and a tile
+still loading shows the nearest loaded still. Stills read once are kept in
+memory (400 at most) per signed-in account, clip path, file size and time,
+still size, frame time and whether the still is exact, so a screen opened again fills at once. Each
+Media3 still is a `Media3CrashGuard` job. A null answer, an error or an
+empty still sends that clip to FFmpeg for the rest of the app run; a still
+slower than 6 s (`nativeVideoStillTimeout`) does the same, and two such
+stills turn the Media3 reader off until the app restarts. Extractors close
+after 15 s without a request. iOS and the website keep FFmpeg only.
+
 Step headers identify the current step out of four. The primary Next button
 names the destination; progress buttons remain optional navigation shortcuts.
 An earlier step's check mark follows that step's own Next check: channels pass

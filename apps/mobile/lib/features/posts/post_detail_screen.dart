@@ -29,6 +29,8 @@ import '../shared/postdee_shared_clip.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_toast.dart';
 import '../shared/tiktok_draft_next_step.dart';
+import '../uploader/post_video_immersive_frame.dart'
+    show postVideoStillOnScreen;
 import '../uploader/post_video_preview_screen.dart';
 import '../uploader/publish_post_preview.dart';
 import 'post_caption_edit_screen.dart';
@@ -177,8 +179,10 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     _ownerUserId = _sessions.session.stableUserId;
     _sessions.addListener(_onSessionChanged);
     WidgetsBinding.instance.addObserver(this);
-    final lifecycle = WidgetsBinding.instance.lifecycleState;
-    _foreground = lifecycle == null || lifecycle == AppLifecycleState.resumed;
+    // A call's floating window or a chat bubble over the page still leaves
+    // it on screen, so the post can be read and its video opened.
+    _foreground =
+        postVideoStillOnScreen(WidgetsBinding.instance.lifecycleState);
     _postResults = (widget.postResultSignal ?? PostResultSignal.instance)
         .events
         .listen(_onPostResult);
@@ -245,8 +249,11 @@ class _PostDetailScreenState extends State<PostDetailScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    _foreground = state == AppLifecycleState.resumed;
-    if (_canReadVisible) unawaited(_refresh());
+    final wasOnScreen = _foreground;
+    _foreground = postVideoStillOnScreen(state);
+    // Read again only on return: a window coming and going over the page
+    // (a call, the notification shade) is no reason to ask the server.
+    if (!wasOnScreen && _canReadVisible) unawaited(_refresh());
     _syncRefreshTimer();
   }
 

@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 
 import '../../core/auth/auth_session.dart';
 import '../../core/theme/app_theme.dart';
-import '../calendar/calendar_legacy_cover_frame.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/postdee_card.dart';
@@ -25,6 +24,7 @@ import 'clip_split_range_preview.dart';
 import 'clip_split_timeline.dart';
 import 'platform_publish_preflight.dart';
 import 'video_picker_service.dart' show VideoMetadataReader;
+import 'video_strip_stills.dart';
 import 'video_trim_screen.dart' show VideoTrimFrameSource;
 
 /// Stills read across the whole clip, like the trimmer's strip.
@@ -182,29 +182,36 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
   Future<void> _loadStills() async {
     final file = widget.videoFile;
     if (file == null) return;
-    final source = widget.frameSource ??
-        (File video, int frameTimeMs) => const FfmpegCalendarLegacyCoverFrame(
-                outputWidth: 72, outputHeight: 128)
-            .fromFile(video,
-                frameTimeMs: frameTimeMs,
-                isCurrent: () => !_disposed && _owner.isCurrent);
     final duration = widget.sourceDurationSeconds;
     if (!duration.isFinite || duration <= 0) return;
     final durationMs = (duration * 1000).floor();
-    for (var index = 0; index < _stillCount; index++) {
-      if (_disposed || _ownerChanged || !_owner.isCurrent) return;
-      final timeMs = ((index + 0.5) / _stillCount * durationMs).round();
-      Uint8List? bytes;
-      try {
-        bytes = await source(file, timeMs);
-      } catch (_) {
-        bytes = null;
-      }
-      if (_disposed || _ownerChanged || !_owner.isCurrent) return;
-      if (bytes != null && bytes.isNotEmpty) {
-        _frames.value = List<Uint8List?>.of(_frames.value)..[index] = bytes;
+    final source = widget.frameSource ??
+        (File video, int frameTimeMs) => readStripStill(video, frameTimeMs,
+            toleranceMs: stripStillToleranceMs(durationMs, _stillCount),
+            isCurrent: () => !_disposed && _owner.isCurrent);
+    // Spread across the strip first, a few at a time, so the phone's reader
+    // and FFmpeg work side by side.
+    final order = spreadStillOrder(_stillCount);
+    var next = 0;
+    Future<void> lane() async {
+      while (next < order.length) {
+        if (_disposed || _ownerChanged || !_owner.isCurrent) return;
+        final index = order[next++];
+        final timeMs = ((index + 0.5) / _stillCount * durationMs).round();
+        Uint8List? bytes;
+        try {
+          bytes = await source(file, timeMs);
+        } catch (_) {
+          bytes = null;
+        }
+        if (_disposed || _ownerChanged || !_owner.isCurrent) return;
+        if (bytes != null && bytes.isNotEmpty) {
+          _frames.value = List<Uint8List?>.of(_frames.value)..[index] = bytes;
+        }
       }
     }
+
+    await Future.wait([for (var count = 0; count < 3; count++) lane()]);
   }
 
   ClipSplitPlan _createPlan({

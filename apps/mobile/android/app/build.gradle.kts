@@ -128,6 +128,10 @@ dependencies {
     implementation("androidx.media3:media3-transformer:$media3Version")
     implementation("androidx.media3:media3-effect:$media3Version")
     implementation("androidx.media3:media3-common:$media3Version")
+    // FrameExtractor for the frame strips' stills (VideoStills.kt). The
+    // Transformer already ships it as a runtime dependency; this only makes
+    // it visible to the app's own code.
+    implementation("androidx.media3:media3-inspector:$media3Version")
     // reCAPTCHA SMS defense: lets the sign-in system score each phone
     // verification SMS request for toll fraud before it sends the code
     // (FIREBASE_SETUP.md, "SMS fraud check"). Needs 18.5.1 or later with

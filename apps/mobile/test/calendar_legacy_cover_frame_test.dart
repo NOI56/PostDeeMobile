@@ -281,6 +281,43 @@ void main() {
     expect(await directory.exists(), isFalse);
   });
 
+  test('a strip still may stop at the keyframe before the time', () async {
+    List<String>? command;
+    final extract = FfmpegCalendarLegacyCoverFrame(
+      createWorkingDirectory: () =>
+          Directory.systemTemp.createTemp('calendar-frame-keyframe-test-'),
+      keyframeSeek: true,
+      runCommand: (arguments) async {
+        command = arguments;
+        return _writeFrame(arguments);
+      },
+    );
+
+    expect(await extract.fromFile(File('/data/clip.mp4'), frameTimeMs: 1500),
+        _jpeg);
+    final arguments = command!;
+    // One decoded frame instead of every frame since the keyframe: the strip
+    // stills of the clip editor, trimmer and splitter (2026-12-16).
+    expect(arguments.indexOf('-noaccurate_seek'),
+        lessThan(arguments.indexOf('-ss')));
+    expect(arguments.indexOf('-ss'), lessThan(arguments.indexOf('-i')));
+  });
+
+  test('an exact still decodes up to its time', () async {
+    List<String>? command;
+    final extract = FfmpegCalendarLegacyCoverFrame(
+      createWorkingDirectory: () =>
+          Directory.systemTemp.createTemp('calendar-frame-exact-test-'),
+      runCommand: (arguments) async {
+        command = arguments;
+        return _writeFrame(arguments);
+      },
+    );
+
+    await extract.fromFile(File('/data/clip.mp4'), frameTimeMs: 1500);
+    expect(command, isNot(contains('-noaccurate_seek')));
+  });
+
   test('a video file without a path is not read', () async {
     var starts = 0;
     final extract = FfmpegCalendarLegacyCoverFrame(

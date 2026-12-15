@@ -19,6 +19,7 @@ import 'package:postdee_mobile/features/uploader/clip_edit_style.dart';
 import 'package:postdee_mobile/features/uploader/clip_editor_screen.dart';
 import 'package:postdee_mobile/features/uploader/device_storage_full.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
+import 'package:postdee_mobile/features/uploader/video_strip_stills.dart';
 import 'package:video_player/video_player.dart';
 // Reuses video_player's existing platform fake; no native player is started.
 // ignore: depend_on_referenced_packages
@@ -71,6 +72,7 @@ class _Harness {
     double? deviceTouchSlop,
     ClipEditorSection? section,
     PickedVideoFile video = _video,
+    bool ownStills = true,
   }) async {
     final previous = VideoPlayerPlatform.instance;
     VideoPlayerPlatform.instance = platform;
@@ -103,11 +105,13 @@ class _Harness {
                   ClipEditorRequest(
                     video: video,
                     durationSeconds: 60,
-                    frameSource: (file, timeMs) async {
-                      final gate = stillGate;
-                      if (gate != null) await gate.future;
-                      return _png;
-                    },
+                    frameSource: ownStills
+                        ? (file, timeMs) async {
+                            final gate = stillGate;
+                            if (gate != null) await gate.future;
+                            return _png;
+                          }
+                        : null,
                     poster: poster,
                     section: section,
                     readVideoMetadata: (path) async => const VideoDimensions(
@@ -231,6 +235,39 @@ void main() {
     final result = harness.results.single!;
     expect(result.edited, isFalse);
     expect(result.video.path, _video.path);
+  });
+
+  testWidgets(
+      'without a reader of its own the strip asks the phone for small stills',
+      (tester) async {
+    // Owner, 2026-12-16: the strip filled slowly. A 60 s clip has 20 stills,
+    // 3 s apart, so a key frame up to 1.5 s away may stand in for each.
+    final asked = <NativeVideoStillRequest>[];
+    final previousReader = nativeVideoStillReader;
+    addTearDown(() {
+      nativeVideoStillReader = previousReader;
+      resetNativeVideoStillMemory();
+    });
+    nativeVideoStillReader = (request) async {
+      asked.add(request);
+      return _png;
+    };
+    final harness = _Harness(tester);
+    await harness.open(ownStills: false);
+
+    // From the middle of the strip outwards; stills asked while the phone's
+    // reader is busy go to FFmpeg (none in tests).
+    expect(asked, isNotEmpty);
+    expect(asked.first.frameTimeMs, 31500);
+    expect({for (var i = 0; i < 20; i++) 1500 + i * 3000},
+        containsAll(asked.map((request) => request.frameTimeMs)));
+    for (final request in asked) {
+      expect(request.path, File(_video.path).absolute.path);
+      expect(request.width, stripStillWidth);
+      expect(request.height, stripStillHeight);
+      expect(request.toleranceMs, 1500);
+    }    // FFmpeg (absent here) gives up on its own after its 8 s limit.
+    await tester.pump(const Duration(seconds: 9));
   });
 
   testWidgets('the add button sits on its own dock at the end of the strip',

@@ -1,5 +1,32 @@
 # PostDee Mobile
 
+## Frame strips under every slider fill faster (2026-12-16)
+
+- Owner report 2026-12-16: the small frame pictures under the sliders (the
+  cover picker's "เลือกหน้าปก" strip, the clip editor, the split screen and
+  the trim screen) appeared slowly, one by one.
+- Cause: every picture was a fresh FFmpeg run that opened the clip again and
+  decoded from the last keyframe up to the exact time; the cover picker read
+  its ten pictures one at a time, left to right.
+- Now (`video_strip_stills.dart`): on Android the phone's own video pipeline
+  (Media3 `FrameExtractor`, `VideoStills.kt`) keeps the clip open and works
+  beside FFmpeg, three pictures at a time; a strip picture may come from the
+  keyframe nearest its time (FFmpeg `-noaccurate_seek`); strips fill from the
+  middle outwards and a cover tile still loading shows the nearest loaded
+  picture; pictures read once are remembered (400, per account and clip
+  version), so a screen opened again fills at once. A clip the phone's
+  pipeline cannot read (HDR, for example) goes to FFmpeg, and a stalling
+  phone turns it off for the app run. The crop screen's still stays exact.
+  iOS and the website keep FFmpeg only.
+- Measured on Firebase Test Lab (`docs/DEVICE_BENCHMARK.md`, 2026-12-16):
+  the picture shapes match FFmpeg on the clip-shape matrix (rotation,
+  squeezed pixels, screen recordings); the phone pipeline ignores a
+  front-camera mirror flag.
+- No new text. Tests: `test/video_strip_stills_test.dart`, new cases in
+  `clip_editor_screen_test.dart`, `cover_editor_profile_preview_test.dart`,
+  `calendar_legacy_cover_frame_test.dart`, and `StillRequestTest.kt`.
+- Device check on the Pixel_8 or the POCO: not yet.
+
 ## Unused code, copy and files removed (2026-12-16)
 
 - Owner request 2026-12-16 ("มีอะไรที่ฉันเคยออกแบบหรือทำไว้แล้วไม่ได้ใช้งานแล้วควรลบไหม"),
@@ -66,6 +93,7 @@
   TikTok's settings then closing them unsaved all kept TikTok ready (YouTube's
   title followed the new caption). Nothing was posted. A replaced clip keeps
   TikTok's AI-content and brand answers, which review lists before Confirm.
+
 
 ## Home stops offering a clip set that was fully sent (2026-12-16)
 

@@ -1,5 +1,58 @@
 # PostDee Mobile
 
+## Checks of unreleased work on the emulator and a simulated server (2026-12-15)
+
+- Owner request 2026-12-15: test the work merged since the last store build
+  (2023) before the next one, without real accounts or real posts.
+- **Black bars on phones (entry below), Staging 12333.** Profile APK
+  `--build-number=8333`, x86_64, from `main` ee5cebd4, SHA-256
+  `5c589d813d304794f3f52e8bd53d3c90cc1fe0c929c84e15eeaa46b3802c601c`,
+  installed over 12332 on the Pixel_8 emulator with the guarded updater
+  (UID 10197 kept, the 23 drafts and the sign-in kept; the installed file had
+  that hash before and after the round). The test clip with bars baked into
+  a 720x1600 frame (`qa1215-09-baked-letterbox-portrait.mp4`), which never
+  got the switch on 12332, now shows "เห็นภาพครบ" beside the clip; "เต็มจอ"
+  fills the clip card, the full-screen preview and the cover picker's frame
+  with the picture and no bars. Nothing was sent. With `/data` about 95%
+  full, the install needed Android's storage reserve
+  (`sys_storage_threshold_max_bytes`) at 100 MB for the install only (200 MB
+  was refused, because the 137 MB APK is copied in before the 201 MB size
+  check); it was put back to unset right after.
+- **Preview during a call (2026-12-14 and the sent-post entry below),
+  Staging 12332** (`main` 94590d0a). An incoming call made on the emulator
+  (`adb emu gsm call`, answered) holds the sound: a sent post's video still
+  opens; play keeps the picture still and after about 6-7 s the app says the
+  clip did not play and to hang up and play again; after hanging up, play
+  and the seek bar work. Not checked: a chat app's floating call window on a
+  real phone.
+- **Simulated server.** The API from `main` 19acdfce ran locally with mock
+  sign-in, memory stores and `SOCIAL_PUBLISHER=postproxy` pointed at a small
+  stand-in for the posting service on localhost (kept outside the
+  repository); the website was built from the same commit with mock sign-in
+  for a Pro member, and TikTok, YouTube and Instagram were connected through
+  the stand-in.
+  - Channel disconnected (entry below): a signed `profile.disconnected` event
+    from the platform marked Instagram "ต้องเชื่อมต่ออีกครั้ง"; Home showed
+    2 of 5 channels and named Instagram, the channels page showed
+    "ต้องเชื่อมต่อใหม่ก่อนโพสต์" with Reconnect, and Connect channels offered
+    to connect it again. A disconnect PostDee made itself, an account of
+    another environment, the wrong platform and an account still active
+    changed nothing; a wrong signature was refused (401); a
+    `profile.connected` event brought Instagram back. The push itself was not
+    seen: the website has no push and Staging's push is a mock.
+  - Instagram professional account check (entry below): both answers, the
+    five step cards and the tips page work on the website; connecting stopped
+    at the dialog before the outside page.
+  - Accounts to connect again in create post (PR #660, 2026-12-13): the
+    website's create-post page shows Instagram with no switch,
+    "ต้องเชื่อมบัญชีนี้ใหม่ก่อนโพสต์" and "เชื่อมใหม่". The phone's create-post
+    screen, which PR #660 changed, was not checked on a device (the emulator
+    has no room for a second build pointed at the simulated server); its
+    tests passed in the full suite that day.
+- Not tested here: the split-set part whose time passed and the Google
+  Photos mark, which need a real scheduled post or the phone's own photo
+  app.
+
 ## Black bars are found on phones too (2026-12-15)
 
 - Found on the Pixel_8 emulator (Staging 12332, main `94590d0a`) before the
@@ -23,6 +76,8 @@
   height).
 - Tests: `test/picture_content_box_test.dart` (rows and columns reports, the
   edge lines, and a guard that the reader names no `cropdetect`).
+- Device check: passed on the Pixel_8 emulator with Staging 12333 (checks
+  entry above).
 
 ## Every post goes out public (2026-12-15)
 
@@ -119,7 +174,9 @@
   the app comes back from leaving, not each time a window comes and goes.
 - Tests: `preview_focus_window_test.dart` (fails on the old code); the
   post detail and trim suites still pass.
-- Not checked on a phone; customers get it with the next store build.
+- Checked on the Pixel_8 emulator during a simulated call (checks entry
+  above), not on a real phone with a chat app's floating window; customers
+  get it with the next store build.
 
 ## The cover of a post filled from a picture between black bars (2026-12-15)
 
@@ -273,7 +330,8 @@
 - Tests: `test/push_messaging_test.dart`, `test/notifications_screen_test.dart`
   and `test/connections_plan_lock_test.dart` (a `disconnected` reason reads as
   reconnect, not a plan change). Not checked on a device; Staging sends no real
-  pushes (`PUSH_SENDER=mock`).
+  pushes (`PUSH_SENDER=mock`). The API side and the website were checked
+  against a simulated server (checks entry at the top).
 
 ## Facebook: a Page is needed, with a link to create one (2026-12-15)
 
@@ -481,8 +539,9 @@ play, and asked for a way to move to any part of the clip.
   and nothing overflowing at 393 dp, 360 dp with 1.3x text and 320 dp with
   2x text); `test/connections_instagram_sign_in_hint_test.dart` (the two
   buttons, Instagram only, and what connecting from each does).
-- No API change. Not checked on a device; customers get it with the next
-  store build and website upload.
+- No API change. Checked on a local website build (checks entry at the
+  top), not on a device; customers get it with the next store build and
+  website upload.
 
 ## Instagram: sign in with the Instagram password, not Facebook (2026-12-14)
 

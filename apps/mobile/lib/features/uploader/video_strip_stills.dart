@@ -27,6 +27,7 @@ class NativeVideoStillRequest {
     required this.width,
     required this.height,
     this.toleranceMs = 0,
+    this.hardware = false,
   });
 
   final String path;
@@ -35,12 +36,16 @@ class NativeVideoStillRequest {
   final int height;
   final int toleranceMs;
 
+  /// The phone's hardware decoders first instead of its software ones.
+  final bool hardware;
+
   Map<String, Object> toArguments() => {
         'path': path,
         'timeMs': frameTimeMs,
         'width': width,
         'height': height,
         'toleranceMs': toleranceMs,
+        'hardware': hardware,
       };
 }
 

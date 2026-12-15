@@ -62,13 +62,14 @@ Future<Map<String, Object?>> _readStrip({
 }
 
 Future<Uint8List?> _phoneStill(File clip, int timeMs, int width, int height,
-        {int toleranceMs = 0}) =>
+        {int toleranceMs = 0, bool hardware = false}) =>
     nativeVideoStillReader!(NativeVideoStillRequest(
       path: clip.path,
       frameTimeMs: timeMs,
       width: width,
       height: height,
       toleranceMs: toleranceMs,
+      hardware: hardware,
     ));
 
 Future<Uint8List?> _ffmpegStill(File clip, int timeMs, int width, int height) =>
@@ -156,6 +157,21 @@ void main() {
         ),
         details: (result) => result,
       );
+      final hardware = await recorder.time(
+        '$name editor strip $count (phone, hardware)',
+        () => _readStrip(
+          durationMs: durationMs,
+          count: count,
+          width: stripStillWidth,
+          height: stripStillHeight,
+          lanes: 3,
+          read: (timeMs) => _phoneStill(
+              clip, timeMs, stripStillWidth, stripStillHeight,
+              toleranceMs: stripStillToleranceMs(durationMs, count),
+              hardware: true),
+        ),
+        details: (result) => result,
+      );
       await recorder.time(
         '$name cover strip 10 (FFmpeg)',
         () => _readStrip(
@@ -183,6 +199,23 @@ void main() {
         ),
         details: (result) => result,
       );
+      await recorder.time(
+        '$name cover strip 10 (phone, hardware)',
+        () => _readStrip(
+          durationMs: durationMs,
+          count: coverFrameStillCount,
+          width: coverFrameStillWidth,
+          height: coverFrameStillHeight,
+          lanes: 1,
+          read: (timeMs) => _phoneStill(
+              clip, timeMs, coverFrameStillWidth, coverFrameStillHeight,
+              toleranceMs:
+                  stripStillToleranceMs(durationMs, coverFrameStillCount),
+              hardware: true),
+        ),
+        details: (result) => result,
+      );
+      expect(hardware['stills'], count);
       expect(before['stills'], count);
       expect(now['rightSize'], count, reason: name);
       expect(cover['rightSize'], coverFrameStillCount, reason: name);
@@ -212,6 +245,8 @@ void main() {
           'phone-strip': await _phoneStill(
               clip, atMs, stripStillWidth, stripStillHeight,
               toleranceMs: 500),
+          'phone-hw-exact':
+              await _phoneStill(clip, atMs, width, height, hardware: true),
         };
         for (final MapEntry(:key, :value) in stills.entries) {
           if (value == null) continue;

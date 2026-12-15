@@ -58,6 +58,7 @@ void main() {
       'width': 72,
       'height': 128,
       'toleranceMs': 1500,
+      'hardware': false,
     });
   });
 

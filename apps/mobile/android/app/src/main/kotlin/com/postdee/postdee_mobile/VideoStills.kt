@@ -11,6 +11,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Presentation
 import androidx.media3.exoplayer.SeekParameters
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.inspector.FrameExtractor
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -130,6 +131,9 @@ class VideoStills(context: Context) {
         }
         val (gpuWidth, gpuHeight) = StillRequest.gpuSize(request.width, request.height)
         val extractor = FrameExtractor.Builder(appContext, MediaItem.fromUri(Uri.fromFile(file)))
+            .setMediaCodecSelector(
+                if (request.hardware) MediaCodecSelector.DEFAULT else MediaCodecSelector.PREFER_SOFTWARE,
+            )
             .setSeekParameters(
                 if (request.toleranceMs > 0) {
                     val toleranceUs = request.toleranceMs * 1000
@@ -221,8 +225,10 @@ data class StillRequest(
     val width: Int,
     val height: Int,
     val toleranceMs: Long,
+    /** The phone's hardware decoders first instead of its software ones. */
+    val hardware: Boolean = false,
 ) {
-    /** Stills of one clip file, size and tolerance share an extractor. */
+    /** Stills of one clip file, size, tolerance and decoder share an extractor. */
     data class Key(
         val path: String,
         val modified: Long,
@@ -230,10 +236,11 @@ data class StillRequest(
         val width: Int,
         val height: Int,
         val toleranceMs: Long,
+        val hardware: Boolean,
     )
 
     fun key(modified: Long, length: Long) =
-        Key(path, modified, length, width, height, toleranceMs)
+        Key(path, modified, length, width, height, toleranceMs, hardware)
 
     companion object {
         const val MAX_EDGE = 2048
@@ -251,6 +258,7 @@ data class StillRequest(
             val width = (map["width"] as? Number)?.toInt() ?: return null
             val height = (map["height"] as? Number)?.toInt() ?: return null
             val toleranceMs = (map["toleranceMs"] as? Number)?.toLong() ?: 0L
+            val hardware = map["hardware"] as? Boolean ?: false
             if (timeMs !in 0..MAX_TIME_MS ||
                 width !in 2..MAX_EDGE ||
                 height !in 2..MAX_EDGE ||
@@ -258,7 +266,7 @@ data class StillRequest(
             ) {
                 return null
             }
-            return StillRequest(path, timeMs, width, height, toleranceMs)
+            return StillRequest(path, timeMs, width, height, toleranceMs, hardware)
         }
 
         /**

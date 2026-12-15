@@ -141,8 +141,10 @@ List<int> spreadStillOrder(int count) {
   return order;
 }
 
-String _memoryKey(String path, int width, int height, int frameTimeMs) =>
-    '$path|$width|$height|$frameTimeMs';
+// A still read near its time (a key frame) is kept apart from an exact one.
+String _memoryKey(
+        String path, int width, int height, int frameTimeMs, bool exact) =>
+    '$path|$width|$height|$frameTimeMs|${exact ? 'exact' : 'near'}';
 
 String? _fileVersion(File video) {
   try {
@@ -178,7 +180,8 @@ Future<Uint8List?> readVideoStill(
   final owner = PostDeeAuthSessionStore.instance.session.userId;
   final key = version == null
       ? null
-      : _memoryKey('$owner|$path|$version', width, height, frameTimeMs);
+      : _memoryKey(
+          '$owner|$path|$version', width, height, frameTimeMs, toleranceMs <= 0);
   if (key != null) {
     final remembered = _memory[key];
     if (remembered != null) {

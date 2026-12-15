@@ -141,21 +141,28 @@ void main() {
       asked.add(request);
       return native;
     };
-    Future<Uint8List?> read({int width = 72}) => readVideoStill(file,
-        frameTimeMs: 500,
-        width: width,
-        height: 128,
-        fallback: () async => ffmpeg);
+    Future<Uint8List?> read({int width = 72, int toleranceMs = 0}) =>
+        readVideoStill(file,
+            frameTimeMs: 500,
+            width: width,
+            height: 128,
+            toleranceMs: toleranceMs,
+            fallback: () async => ffmpeg);
 
     expect(await read(), native);
     expect(await read(), native);
     expect(asked, hasLength(1));
     expect(await read(width: 108), native);
     expect(asked, hasLength(2));
+    // A near still (a key frame) never stands in for an exact one.
+    expect(await read(toleranceMs: 300), native);
+    expect(asked, hasLength(3));
+    expect(await read(toleranceMs: 900), native);
+    expect(asked, hasLength(3));
     // A changed file is read again.
     file.writeAsBytesSync([4, 5, 6, 7]);
     expect(await read(), native);
-    expect(asked, hasLength(3));
+    expect(asked, hasLength(4));
   });
 
   test('the strip fills from the middle outwards', () {

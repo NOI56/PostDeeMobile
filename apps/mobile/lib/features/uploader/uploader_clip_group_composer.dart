@@ -48,6 +48,10 @@ class _ClipCaptionComposer {
   final reviewController = ClipGroupReviewController();
   final VoidCallback _onChanged;
 
+  /// Parts whose kept upload PostDee said it never posted, so they may take
+  /// a new time (uploader_clip_group_retime.dart). Ends with this composer.
+  final retimeVerified = <String>{};
+
   /// Each part's opening line by draft id (uploader_clip_part_openings.dart).
   /// The lines have no fields since 2026-12-11; with separate captions they
   /// are on the first line of each part's text, after "EP 2".
@@ -974,13 +978,21 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
       onOpenPlans: _openPaywallForPlanLockedChannel,
       onOpenPost: _openOriginalPost,
       onReloadGroup: () => _reloadComposerGroup(c),
+      onCheckPartNotSent: (item) => _checkClipGroupPartNotSent(
+          store: c.store,
+          groupStore: c.groupStore,
+          groupId: c.group.id,
+          session: c.session,
+          item: item,
+          verified: c.retimeVerified),
       onSaveCaption: (draft, _) async => draft,
       onEditClip: (draft, section) => _composerEditCover(c, draft, section),
       onSaveGroup: (proposed) async {
         c.savingReview = true;
         try {
           c.group = await _persistClipGroupEdits(
-              c.store, c.groupStore, proposed, c.session);
+              c.store, c.groupStore, proposed, c.session,
+              retimeVerified: c.retimeVerified);
           await _reloadComposerGroup(c);
           return c.group;
         } finally {
@@ -1010,7 +1022,8 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
               if (!saved) {
                 target = await _persistClipGroupEdits(
                     c.store, c.groupStore, group, c.session,
-                    captionsReviewed: true);
+                    captionsReviewed: true,
+                    retimeVerified: c.retimeVerified);
                 saved = true;
                 c.group = target;
               }

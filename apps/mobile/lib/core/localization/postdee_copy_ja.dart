@@ -26,10 +26,12 @@ import 'postdee_copy_youtube_channel.dart';
 import 'postdee_copy_connect_other_account.dart';
 import 'postdee_copy_profile_photo.dart';
 import 'postdee_copy_connect_again.dart';
+import 'postdee_copy_clip_group_retime.dart';
 
 const japaneseUiTranslations = <String, String>{
   ...profilePhotoJapaneseUiTranslations,
   ...connectAgainJapaneseUiTranslations,
+  ...clipGroupRetimeJapaneseUiTranslations,
   ...catalogGapJapaneseTranslations,
   ...facebookPageJapaneseUiTranslations,
   ...youTubeChannelJapaneseUiTranslations,

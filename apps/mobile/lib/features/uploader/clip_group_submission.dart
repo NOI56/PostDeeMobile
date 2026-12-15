@@ -69,6 +69,9 @@ enum ClipGroupSubmissionProblem {
   missingDraft,
   draftChanged,
   invalidMember,
+
+  /// A part without a kept upload whose posting time has passed.
+  scheduleTimePassed,
   unconfirmed,
   checkpointFailed,
 }
@@ -432,11 +435,19 @@ class ClipGroupSubmission {
         draft.scheduledAt != expectedSchedule ||
         (item.usesSharedCaption && draft.caption != group.sharedCaption) ||
         (group.deliveryMode == ClipGroupDeliveryMode.scheduled &&
-            (expectedSchedule == null ||
-                (!expectedSchedule.isAfter(_now()) &&
-                    draft.uploadedMedia == null)))) {
+            expectedSchedule == null)) {
       throw const ClipGroupSubmissionException(
           ClipGroupSubmissionProblem.invalidMember);
+    }
+    // Everything matches; only the time has passed (a slow earlier part, or
+    // a set opened late). Saying "the details changed" sent sellers to
+    // reopen a set that reopening never fixed. A kept upload goes on: its
+    // earlier post may still be found.
+    if (expectedSchedule != null &&
+        !expectedSchedule.isAfter(_now()) &&
+        draft.uploadedMedia == null) {
+      throw const ClipGroupSubmissionException(
+          ClipGroupSubmissionProblem.scheduleTimePassed);
     }
   }
 

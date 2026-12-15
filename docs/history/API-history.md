@@ -15,6 +15,19 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## A log line for every PostProxy create retry (2026-12-16, local candidate)
+
+- In the real Staging test of PR #689 (2026-12-15), the second part of a
+  scheduled split set reached PostProxy about two minutes after PostDee took
+  it, while the first went within seconds. PostProxy logged no error, and the
+  server retried silently, so the reason (kept only in the database row) could
+  not be read.
+- The outbox now logs a warning `PostProxy create retry` for every create
+  retry: `platform`, `attempt`, `reason` (`api_<kind>_<status>`,
+  `request_timeout`, `request_network` or `local_<what>`) and
+  `retryInSeconds`. Codes and seconds only, never an owner, a post or
+  PostProxy's text. No route, response, timing or configuration change.
+
 ## A push when a platform drops a connected channel (2026-12-15, local candidate)
 
 - Owner request 2026-12-15: a member whose connected channel lost its sign-in

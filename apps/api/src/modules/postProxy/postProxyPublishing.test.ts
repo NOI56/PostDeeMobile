@@ -346,6 +346,54 @@ describe('PostProxy outbox', () => {
     expect(keys()).toHaveLength(4);
   });
 
+  // A part of a split set reached PostProxy two minutes after PostDee took it
+  // (Staging, 2026-12-15) and nothing said why: each retry now names its
+  // reason, in codes and seconds only.
+  it('logs every create retry with a reason code and its wait, never the post, owner or provider text', async () => {
+    let mediaReady = false;
+    const resolveMediaUrl = vi.fn(async (key: string) => {
+      if (!mediaReady) throw new Error('storage down');
+      return `https://r2.example/${key}?signature=1`;
+    });
+    const harness = await createHarness({ platforms: ['TIKTOK'], resolveMediaUrl });
+    const post = await harness.createPostProxyPost();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    await harness.publishing.sendOutboxOnce();
+    expect(warn).toHaveBeenLastCalledWith('PostProxy create retry', {
+      platform: 'TIKTOK', attempt: 1, reason: 'local_media_url_unavailable', retryInSeconds: 30
+    });
+
+    mediaReady = true;
+    harness.advance(30_000);
+    harness.fake.failNext(new PostProxyApiError({
+      operation: 'createPost', status: 409, kind: 'conflict', messages: [`secret provider text ${seller}`]
+    }));
+    await harness.publishing.sendOutboxOnce();
+    expect(warn).toHaveBeenLastCalledWith('PostProxy create retry', {
+      platform: 'TIKTOK', attempt: 2, reason: 'api_conflict_409', retryInSeconds: 60
+    });
+
+    harness.advance(60_000);
+    harness.fake.failNext(new PostProxyRequestError({ operation: 'createPost', kind: 'timeout' }));
+    await harness.publishing.sendOutboxOnce();
+    expect(warn).toHaveBeenLastCalledWith('PostProxy create retry', {
+      platform: 'TIKTOK', attempt: 3, reason: 'request_timeout', retryInSeconds: 120
+    });
+
+    const logged = JSON.stringify(warn.mock.calls);
+    expect(logged).not.toContain(post.id);
+    expect(logged).not.toContain(seller);
+    expect(logged).not.toContain('secret provider text');
+    expect(logged).not.toContain('storage down');
+
+    harness.advance(120_000);
+    await harness.publishing.sendOutboxOnce();
+    expect((await harness.rowsOf(post.id))[0]!.providerPostId).toBeDefined();
+    expect(warn).toHaveBeenCalledTimes(3);
+    warn.mockRestore();
+  });
+
   it('pauses every PostProxy call for 10 minutes when the API key is refused, leaving rows untouched', async () => {
     const harness = await createHarness({ platforms: ['TIKTOK'] });
     const post = await harness.createPostProxyPost();

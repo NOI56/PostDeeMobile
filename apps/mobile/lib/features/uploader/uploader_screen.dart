@@ -2141,7 +2141,7 @@ class _UploaderScreenState extends State<UploaderScreen>
             .map((p) => p.apiValue)
             .toList()
           ..sort()),
-        _platformSettings.toDraftJson(),
+        _platformSettings.toChangeCheckJson(),
         _coverResult?.localImagePath,
         _requiredAccountSet,
         _pictureFitForPost.name,

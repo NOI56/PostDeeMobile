@@ -189,6 +189,14 @@ class PlatformPublishSettings {
         : public;
   }
 
+  /// [toDraftJson] for telling whether the seller changed anything: the
+  /// choices [withPublicPosting] makes for them (YouTube public, Facebook on
+  /// the Page, TikTok's way of sending) are left out of the comparison, so a
+  /// draft saved before 2026-12-15 does not read as changed just because the
+  /// composer made it public.
+  Map<String, Object?> toChangeCheckJson() =>
+      withPublicPosting(tikTokDirectPost: true).toDraftJson();
+
   PlatformPublishSettings copyWith({
     bool? usePlatformCaptions,
     Map<SocialPlatform, String>? platformCaptions,

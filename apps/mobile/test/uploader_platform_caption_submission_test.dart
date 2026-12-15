@@ -63,7 +63,10 @@ class _SortedDraftStore extends TestPublishDraftStore {
 }
 
 class _Fixture {
-  _Fixture() {
+  /// [tikTokDirectPost] is whether the TikTok connection offers Direct Post;
+  /// while it does, every TikTok post goes out directly (2026-12-15), so a
+  /// test about a TikTok inbox draft closes it.
+  _Fixture({this.tikTokDirectPost = true}) {
     directory = Directory.systemTemp.createTempSync('platform-caption-submit-');
     video = File('${directory.path}/clip.mp4')
       ..writeAsBytesSync(List.filled(512, 1));
@@ -75,6 +78,7 @@ class _Fixture {
     });
   }
 
+  final bool tikTokDirectPost;
   late final Directory directory;
   late final File video;
   late final File replacement;
@@ -122,23 +126,23 @@ class _Fixture {
               canUseAiCaptions: true,
               canUseAnalytics: true,
             ),
-            loadSocialConnections: () async => const [
+            loadSocialConnections: () async => [
               SocialConnectionResult(
                 platform: 'TIKTOK',
-                directPostEnabled: true,
+                directPostEnabled: tikTokDirectPost,
                 connected: true,
                 connectionId: 'local-tiktok',
                 connectionRevision: _revision,
                 externalAccountId: 'tiktok-owner-a',
                 displayName: 'ร้าน TikTok',
               ),
-              SocialConnectionResult(
+              const SocialConnectionResult(
                 platform: 'FACEBOOK_REELS',
                 connected: true,
                 externalAccountId: 'facebook-owner-a',
                 displayName: 'เพจร้าน',
               ),
-              SocialConnectionResult(
+              const SocialConnectionResult(
                 platform: 'YOUTUBE_SHORTS',
                 connected: true,
                 externalAccountId: 'youtube-owner-a',
@@ -241,7 +245,8 @@ void main() {
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(430, 1000));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    final fixture = _Fixture();
+    // The TikTok inbox draft needs no TikTok choices before review.
+    final fixture = _Fixture(tikTokDirectPost: false);
     final draft = await fixture.seed();
     expect(draft.platformApiValues.toList(), ['FACEBOOK_REELS', 'TIKTOK']);
     await tester.pumpWidget(fixture.app(draft.id));
@@ -425,10 +430,7 @@ void main() {
     await goToUploaderStep(tester, 2);
     await _tap(tester,
         find.byKey(const ValueKey('uploader-platform-settings-TIKTOK')));
-    final direct = find.byKey(const ValueKey('uploader-tiktok-mode-direct'));
-    await tester.ensureVisible(direct);
-    await tester.tap(direct);
-    await tester.pumpAndSettle();
+    // Direct Post is open, so the sheet opens in it (2026-12-15).
     final privacy = find.byKey(const ValueKey('uploader-tiktok-privacy'));
     await tester.ensureVisible(privacy);
     await tester.tap(privacy);

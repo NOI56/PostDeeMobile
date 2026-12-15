@@ -33,8 +33,13 @@ const _draftId = 'separate-draft';
 const _caption = 'แคปชั่นตั้งเวลาแยกช่องทาง';
 const _revision =
     'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+// The seeded draft was saved by an earlier build with a Facebook Page draft.
 const _settings =
     PlatformPublishSettings(facebookPublishMode: FacebookPublishMode.pageDraft);
+// What the composer sends for it: every post goes out public, so Facebook
+// publishes on the Page (owner decision 2026-12-15).
+final _sentSettings =
+    _settings.copyWith(facebookPublishMode: FacebookPublishMode.publish);
 const _three = {'TIKTOK', 'INSTAGRAM_REELS', 'FACEBOOK_REELS'};
 const _tiktok = SocialPlatform.tiktok;
 const _instagram = SocialPlatform.instagramReels;
@@ -467,17 +472,14 @@ Future<String> _leaveFlowAndReadStatus(WidgetTester tester) async {
   return text;
 }
 
-/// Chooses TikTok Direct Post with fresh consent, then opens review.
+/// Answers TikTok Direct Post with fresh consent, then opens review. With
+/// Direct Post open the sheet opens in Direct Post.
 Future<void> _consentTikTokDirect(WidgetTester tester) async {
   await goToUploaderStep(tester, 2);
   final settings =
       find.byKey(const ValueKey('uploader-platform-settings-TIKTOK'));
   await tester.ensureVisible(settings);
   await tester.tap(settings);
-  await tester.pumpAndSettle();
-  final direct = find.byKey(const ValueKey('uploader-tiktok-mode-direct'));
-  await tester.ensureVisible(direct);
-  await tester.tap(direct);
   await tester.pumpAndSettle();
   final privacy = find.byKey(const ValueKey('uploader-tiktok-privacy'));
   await tester.ensureVisible(privacy);
@@ -512,7 +514,9 @@ PlatformSchedulePlan _threeTimes({
     );
 
 Map<String, Object?> _apiSettings(Set<SocialPlatform> platforms) =>
-    _settings.resolvedForCaption(_caption).toApiJson(selectedPlatforms: platforms);
+    _sentSettings
+        .resolvedForCaption(_caption)
+        .toApiJson(selectedPlatforms: platforms);
 
 Future<BuildContext> _languageContext(
     WidgetTester tester, String language) async {
@@ -621,8 +625,7 @@ void main() {
 
     expect(await _outcome(tester, _tiktok),
         'ส่งเป็นร่างเข้า TikTok ส่งไปจริงและใช้เครดิตโพสต์');
-    expect(await _outcome(tester, _facebook),
-        'ส่งเข้าร่าง Facebook Page เวลา 15 พ.ย. 18:30 น. ส่งไปจริงและใช้เครดิตโพสต์');
+    expect(await _outcome(tester, _facebook), 'เผยแพร่บนเพจ');
     expect(_stickySummary(tester), 'ตั้งเวลาแยก 3 ช่องทาง');
     expect(harness.store.savedRequests, isEmpty);
     expect(harness.uploads, isEmpty);

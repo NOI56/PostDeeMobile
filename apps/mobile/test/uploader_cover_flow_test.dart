@@ -86,19 +86,19 @@ Future<void> _selectAllPlatforms(WidgetTester tester) async {
 
 Future<void> _completePlatformSettings(
     WidgetTester tester, String platform) async {
-  if (platform != 'YOUTUBE_SHORTS' && platform != 'FACEBOOK_REELS') return;
+  // Only YouTube needs answers: Facebook publishes on the Page with nothing
+  // to choose (2026-12-15).
+  if (platform != 'YOUTUBE_SHORTS') return;
   await goToUploaderStep(tester, 2);
   final settings = find.byKey(ValueKey('uploader-platform-settings-$platform'));
   await tester.ensureVisible(settings);
   await tester.pumpAndSettle();
   await tester.tap(settings);
   await tester.pumpAndSettle();
-  for (final key in platform == 'YOUTUBE_SHORTS'
-      ? const [
-          'uploader-youtube-made-for-kids-no',
-          'uploader-youtube-synthetic-no',
-        ]
-      : const ['uploader-facebook-publish', 'uploader-facebook-ai-no']) {
+  for (final key in const [
+    'uploader-youtube-made-for-kids-no',
+    'uploader-youtube-synthetic-no',
+  ]) {
     final control = find.byKey(ValueKey(key));
     await tester.ensureVisible(control);
     await tester.pumpAndSettle();

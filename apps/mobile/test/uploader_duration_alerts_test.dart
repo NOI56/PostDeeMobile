@@ -581,9 +581,7 @@ void main() {
     await goToUploaderStep(tester, 2);
     await _tap(tester, 'uploader-platform-FACEBOOK_REELS');
     await _tap(tester, 'uploader-platform-settings-FACEBOOK_REELS');
-    await tester.ensureVisible(_key('uploader-facebook-publish'));
-    await tester.tap(_key('uploader-facebook-publish'));
-    await tester.pumpAndSettle();
+    // Facebook always publishes on the Page; only the AI answer is asked.
     await tester.ensureVisible(_key('uploader-facebook-ai-no'));
     await tester.tap(_key('uploader-facebook-ai-no'));
     await tester.pumpAndSettle();

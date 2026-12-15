@@ -475,7 +475,10 @@ void main() {
         aiGuidance: '',
         watermarkEnabled: false,
         platformApiValues: {'YOUTUBE_SHORTS'},
-        platformSettings: const PlatformPublishSettings()));
+        // Saved by an older build, when YouTube posts were private by
+        // default; the constructor default is public since 2026-12-15.
+        platformSettings: const PlatformPublishSettings(
+            youtubeVisibility: YouTubeVisibility.private)));
     return store.saveDraft(PublishDraftSaveRequest(
         id: first.id,
         createdAt: first.createdAt,

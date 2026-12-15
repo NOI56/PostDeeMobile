@@ -386,7 +386,9 @@ void main() {
       {
         'platform': 'FACEBOOK_REELS',
         'connectionId': 'fb2',
-        'settings': {'mode': null, 'isAiGenerated': null},
+        // Every post publishes on the Page (2026-12-15), even when the
+        // Facebook settings were never opened.
+        'settings': {'mode': 'publish', 'isAiGenerated': null},
       },
     ]);
     expect(find.text('บันทึกชุดช่องทาง “ร้านหลัก” แล้ว'), findsOneWidget);
@@ -483,7 +485,8 @@ void main() {
           'platform': 'YOUTUBE_SHORTS',
           'connectionId': 'yt1',
           'settings': {
-            'visibility': 'private',
+            // Every YouTube post is public (2026-12-15).
+            'visibility': 'public',
             'madeForKids': false,
             'containsSyntheticMedia': true,
           },
@@ -575,7 +578,7 @@ void main() {
       await _tap(tester, _key('uploader-platform-settings-save'));
       await _tap(tester, _key('uploader-platform-FACEBOOK_REELS'));
       await _tap(tester, _key('uploader-platform-settings-FACEBOOK_REELS'));
-      await _tap(tester, _key('uploader-facebook-publish'));
+      // No Page draft to choose any more (2026-12-15): it publishes.
       await _tap(tester, _key('uploader-facebook-ai-no'));
       await _tap(tester, _key('uploader-platform-settings-save'));
 
@@ -1082,13 +1085,37 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('an inbox TikTok set adds nothing', (tester) async {
+    testWidgets(
+        'an inbox TikTok set goes out directly while Direct Post is open',
+        (tester) async {
+      // Every post goes out public (2026-12-15): a set saved with a TikTok
+      // draft is sent as a Direct Post, so TikTok's per-clip line shows.
       final api = _PresetApi([
         ChannelPresetResult(id: 'tt', name: 'ร่าง TikTok', channels: [
           _channel('TIKTOK', {'mode': 'inboxDraft'}, connectionId: 'tt1'),
         ]),
       ]);
       final fixture = _Fixture(api)..connect(_withTikTok());
+      await _openChannels(tester, fixture);
+      await _tap(tester, _key('uploader-channel-preset-tt'));
+      expect(find.text('ใช้ชุดช่องทาง “ร่าง TikTok” แล้ว · $_tiktokLineTh'),
+          findsOneWidget);
+      expect(_notice(tester).subtle, isTrue);
+      await _saveSuggested(tester);
+      expect(api.created.single.$2.single.settings, {'mode': 'directPost'});
+      expect(find.text('บันทึกชุดช่องทาง “ชุดช่องทาง 1” แล้ว\n$_tiktokLineTh'),
+          findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('an inbox TikTok set adds nothing while Direct Post is closed',
+        (tester) async {
+      final api = _PresetApi([
+        ChannelPresetResult(id: 'tt', name: 'ร่าง TikTok', channels: [
+          _channel('TIKTOK', {'mode': 'inboxDraft'}, connectionId: 'tt1'),
+        ]),
+      ]);
+      final fixture = _Fixture(api)..connect(_withTikTok(directPost: false));
       await _openChannels(tester, fixture);
       await _tap(tester, _key('uploader-channel-preset-tt'));
       expect(find.text('ใช้ชุดช่องทาง “ร่าง TikTok” แล้ว'), findsOneWidget);

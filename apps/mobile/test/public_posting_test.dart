@@ -161,6 +161,25 @@ void main() {
       expect(direct.channelStepMessage(SocialPlatform.tiktok), isNotNull);
     });
 
+    test('the change check ignores the choices made public for the seller',
+        () {
+      const older = PlatformPublishSettings(
+        tiktokPublishMode: TikTokPublishMode.inboxDraft,
+        youtubeVisibility: YouTubeVisibility.private,
+        facebookPublishMode: FacebookPublishMode.pageDraft,
+      );
+      final public = older.withPublicPosting(tikTokDirectPost: true);
+      expect(older.toChangeCheckJson(), public.toChangeCheckJson());
+      // A seller's own answer still counts as a change.
+      expect(
+          public
+              .copyWith(youtubeMadeForKids: false)
+              .toChangeCheckJson(),
+          isNot(public.toChangeCheckJson()));
+      // What is saved still holds what is stored.
+      expect(older.toDraftJson()['youtubeVisibility'], 'private');
+    });
+
     test('settings already public come back unchanged', () {
       const settings = PlatformPublishSettings(
         tiktokPublishMode: TikTokPublishMode.directPost,

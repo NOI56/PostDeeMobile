@@ -360,13 +360,8 @@ String _plain(WidgetTester tester, String key) => tester
     .replaceAll(' ', ' ');
 
 /// A newly picked clip starts with fresh channel settings: fill in the
-/// required Facebook and YouTube answers on the channels step.
-/// Facebook's settings sheet, open: keep it a Page draft.
-Future<void> _answerFacebookSheet(WidgetTester tester) async {
-  await _tapIn(tester, 'uploader-facebook-page-draft');
-  await _tapIn(tester, 'uploader-platform-settings-save');
-}
-
+/// required YouTube answers on the channels step. Facebook needs none: it
+/// always publishes on the Page (owner decision 2026-12-15).
 /// YouTube's settings sheet, open: a title and the content answers.
 Future<void> _answerShortsSheet(WidgetTester tester) async {
   final editTitle = _key('uploader-youtube-title-edit');
@@ -1322,13 +1317,11 @@ void main() {
     await _next(tester);
     expect(_onStep(1), isTrue, reason: _texts(tester));
     // The new clip started fresh channel settings, so entering review asks
-    // for them where the seller is, one channel after the other, then goes
-    // on to review.
+    // for the YouTube answers where the seller is (Facebook always publishes
+    // on the Page and asks nothing), then goes on to review.
     await _next(tester);
     expect(_onStep(1), isTrue, reason: _texts(tester));
-    expect(_key('uploader-facebook-page-draft'), findsOneWidget);
-    await _answerFacebookSheet(tester);
-    expect(_onStep(1), isTrue, reason: _texts(tester));
+    expect(_key('uploader-facebook-publish-now'), findsNothing);
     expect(_key('uploader-youtube-made-for-kids-no'), findsOneWidget);
     await _answerShortsSheet(tester);
     expect(_onStep(3), isTrue, reason: _texts(tester));

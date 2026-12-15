@@ -1179,12 +1179,13 @@ void main() {
   testWidgets(
       'caption Next sent back for a channel setting remembers nothing until '
       'review is reached', (tester) async {
-    final fixture = _Fixture()..connections = [_connection('FACEBOOK_REELS')];
-    await _showAiPanel(tester, fixture, select: 'FACEBOOK_REELS');
+    // YouTube: Facebook needs no answer any more (2026-12-15).
+    final fixture = _Fixture()..connections = [_connection('YOUTUBE_SHORTS')];
+    await _showAiPanel(tester, fixture, select: 'YOUTUBE_SHORTS');
     await _generate(tester);
     await _editAndNext(tester, 'ข้อความที่ฉันแก้ให้เป็นตัวเอง');
-    // Facebook's settings are not chosen yet, so review opens them; closed
-    // unsaved, the seller is sent to the channels step and nothing is
+    // YouTube's answers are not given yet, so review opens its settings;
+    // closed unsaved, the seller is sent to the channels step and nothing is
     // remembered.
     expect(find.byKey(const ValueKey('uploader-platform-settings-sheet')),
         findsOneWidget);
@@ -1194,15 +1195,15 @@ void main() {
         find.byKey(const ValueKey('uploader-step-platforms')), findsOneWidget);
     expect(
         find.byKey(
-            const ValueKey('uploader-platform-validation-FACEBOOK_REELS')),
+            const ValueKey('uploader-platform-validation-YOUTUBE_SHORTS')),
         findsOneWidget);
     expect(fixture.store.saves, isEmpty);
     expect(find.byKey(const ValueKey('postdee-undo-toast')), findsNothing);
 
     for (final key in [
-      'uploader-platform-settings-FACEBOOK_REELS',
-      'uploader-facebook-ai-no',
-      'uploader-facebook-publish',
+      'uploader-platform-settings-YOUTUBE_SHORTS',
+      'uploader-youtube-made-for-kids-no',
+      'uploader-youtube-synthetic-no',
       'uploader-platform-settings-save',
     ]) {
       await _tap(tester, key);

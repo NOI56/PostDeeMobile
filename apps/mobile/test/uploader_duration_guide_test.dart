@@ -185,9 +185,11 @@ void main() {
     await fixture.mount(tester);
 
     expect(find.byKey(const ValueKey('video-duration-guide')), findsOneWidget);
-    expect(_withinTikTok('ส่งเป็นร่างใน TikTok'), findsOneWidget);
-    expect(_withinTikTok('สูงสุด 600 วินาที'), findsOneWidget);
-    expect(_withinTikTok('โพสต์ตรง: สูงสุด 180 วินาที'), findsOneWidget);
+    // Direct Post is open, so TikTok posts directly (every post goes out
+    // public, 2026-12-15) and its limit is the creator's.
+    expect(_withinTikTok('โพสต์ตรง'), findsOneWidget);
+    expect(_withinTikTok('ส่งเป็นร่างใน TikTok'), findsNothing);
+    expect(_withinTikTok('สูงสุด 180 วินาที'), findsOneWidget);
     expect(fixture.durationLoads, 1);
     expect(fixture.directOptionLoads, 0);
     expect(fixture.apiWrites, 0);
@@ -207,12 +209,12 @@ void main() {
         tester.widget<VideoDurationGuide>(find.byType(VideoDurationGuide));
     expect(guide.tikTokMaxDurationSeconds, isNull);
     expect(guide.tikTokLimitFailed, isTrue);
-    expect(_withinTikTok('โพสต์ตรง: รอตรวจบัญชี'), findsOneWidget);
+    expect(_withinTikTok('รอตรวจบัญชี'), findsOneWidget);
     expect(find.byKey(const ValueKey('video-duration-tiktok-retry')),
         findsOneWidget);
 
     await _tap(tester, 'video-duration-tiktok-retry');
-    expect(_withinTikTok('โพสต์ตรง: สูงสุด 300 วินาที'), findsOneWidget);
+    expect(_withinTikTok('สูงสุด 300 วินาที'), findsOneWidget);
     expect(fixture.durationLoads, 2);
     expect(fixture.directOptionLoads, 0);
     expect(fixture.apiWrites, 0);
@@ -257,7 +259,7 @@ void main() {
               .widget<VideoDurationGuide>(find.byType(VideoDurationGuide))
               .tikTokMaxDurationSeconds,
           isNull);
-      expect(_withinTikTok('โพสต์ตรง: สูงสุด 180 วินาที'), findsNothing);
+      expect(_withinTikTok('สูงสุด 180 วินาที'), findsNothing);
       expect(fixture.directOptionLoads, 0);
       expect(fixture.apiWrites, 0);
     });
@@ -281,7 +283,7 @@ void main() {
     await tester.pumpAndSettle();
     await _revealGuide(tester);
 
-    expect(_withinTikTok('โพสต์ตรง: สูงสุด 180 วินาที'), findsNothing);
+    expect(_withinTikTok('สูงสุด 180 วินาที'), findsNothing);
     expect(
         tester
             .widget<VideoDurationGuide>(find.byType(VideoDurationGuide))
@@ -309,7 +311,7 @@ void main() {
     await tester.pumpAndSettle();
     await _revealGuide(tester);
 
-    expect(_withinTikTok('โพสต์ตรง: สูงสุด 180 วินาที'), findsNothing);
+    expect(_withinTikTok('สูงสุด 180 วินาที'), findsNothing);
     expect(
         tester
             .widget<VideoDurationGuide>(find.byType(VideoDurationGuide))
@@ -339,12 +341,12 @@ void main() {
     await _tap(tester, 'uploader-refresh-publishing-readiness');
     await goToUploaderStep(tester, 0);
     await _revealGuide(tester);
-    expect(_withinTikTok('โพสต์ตรง: สูงสุด 300 วินาที'), findsOneWidget);
+    expect(_withinTikTok('สูงสุด 300 วินาที'), findsOneWidget);
 
     stale.complete(_options(maximum: 180));
     await tester.pumpAndSettle();
-    expect(_withinTikTok('โพสต์ตรง: สูงสุด 300 วินาที'), findsOneWidget);
-    expect(_withinTikTok('โพสต์ตรง: สูงสุด 180 วินาที'), findsNothing);
+    expect(_withinTikTok('สูงสุด 300 วินาที'), findsOneWidget);
+    expect(_withinTikTok('สูงสุด 180 วินาที'), findsNothing);
     expect(fixture.durationLoads, 2);
     expect(fixture.directOptionLoads, 0);
     expect(fixture.apiWrites, 0);
@@ -367,7 +369,7 @@ void main() {
     await goToUploaderStep(tester, 0);
     await _revealGuide(tester);
 
-    expect(_withinTikTok('โพสต์ตรง: สูงสุด 180 วินาที'), findsOneWidget);
+    expect(_withinTikTok('สูงสุด 180 วินาที'), findsOneWidget);
     expect(fixture.durationLoads, 1);
     expect(fixture.directOptionLoads, 0);
     expect(fixture.apiWrites, 0);
@@ -386,9 +388,10 @@ void main() {
     await tester.enterText(caption, 'คลิปสำหรับตรวจเกณฑ์เวลา');
     await goToUploaderStep(tester, 2);
     await _tap(tester, 'uploader-platform-TIKTOK');
-    await _tap(tester, 'uploader-platform-settings-TIKTOK');
     expect(fixture.directOptionLoads, 0);
-    await _tap(tester, 'uploader-tiktok-mode-direct');
+    // With Direct Post open the sheet opens in Direct Post and loads its
+    // options at once.
+    await _tap(tester, 'uploader-platform-settings-TIKTOK');
 
     expect(fixture.directOptionLoads, 1,
         reason: 'Direct settings must load their own fresh capabilities');

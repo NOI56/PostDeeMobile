@@ -459,16 +459,13 @@ Future<void> _confirm(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// Chooses TikTok Direct Post with fresh consent on the channels step.
+/// Answers TikTok Direct Post with fresh consent on the channels step. With
+/// Direct Post open the sheet opens in Direct Post.
 Future<void> _consentTikTokDirect(WidgetTester tester) async {
   await goToUploaderStep(tester, 2);
   final settings = _key('uploader-platform-settings-TIKTOK');
   await tester.ensureVisible(settings);
   await tester.tap(settings);
-  await tester.pumpAndSettle();
-  final direct = _key('uploader-tiktok-mode-direct');
-  await tester.ensureVisible(direct);
-  await tester.tap(direct);
   await tester.pumpAndSettle();
   final privacy = _key('uploader-tiktok-privacy');
   await tester.ensureVisible(privacy);

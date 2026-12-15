@@ -15,6 +15,7 @@ import 'package:postdee_mobile/features/uploader/ai_caption_wait_art.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft_edit.dart';
 import 'package:postdee_mobile/features/uploader/clip_part_openings.dart';
+import 'package:postdee_mobile/features/uploader/platform_publish_settings.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/tiktok_video_preparer.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
@@ -161,6 +162,11 @@ class _Fixture extends VideoEnglishFixture {
         aiGuidance: '',
         watermarkEnabled: false,
         platformApiValues: platforms,
+        // As the composer saves a set since 2026-12-15: every post public.
+        // An older set's parts are saved again when the caption step's Next
+        // makes them public, which needs each part's file.
+        platformSettings: const PlatformPublishSettings(
+            facebookPublishMode: FacebookPublishMode.publish),
         scheduledAt: scheduled && partIndex >= 0
             ? _now.add(Duration(days: 1 + partIndex, hours: partIndex)).toUtc()
             : null,

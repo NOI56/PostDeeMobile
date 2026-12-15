@@ -1695,6 +1695,28 @@ slower than 6 s (`nativeVideoStillTimeout`) does the same, and two such
 stills turn the Media3 reader off until the app restarts. Extractors close
 after 15 s without a request. iOS and the website keep FFmpeg only.
 
+Frame strip drags (2026-12-16, Mobile). Seeks of a drag go through
+`ClipEditSeekQueue` (the clip editor's strip and trim handles, the cover
+picker's slider) or the trim screen's own queue, one at a time. On Android a
+seek marked `scrub` turns on ExoPlayer's scrubbing mode for that player
+(`VideoScrubbingMode` in `video_scrubbing.dart`, `video_scrubbing`
+MethodChannel, `VideoScrubbing.kt`, Media3 1.9.2): the decoder keeps running
+between seeks instead of flushing and starting again from a keyframe, and the
+sound track is skipped. The next plain seek (the finger lifting) and Play
+turn it off first, so the last picture is exact and playback has sound. At
+most one player is in scrubbing mode; a player that cannot switch is left to
+plain seeks for the rest of the screen. `video_player_android` keeps its
+players in a private `LongSparseArray videoPlayers`, read by reflection with
+the Dart controller's `playerId`; `VideoScrubbingTest` guards the field and
+`getExoPlayer()`, and `proguard-rules.pro` keeps the field's name under R8.
+Any failure answers false and changes nothing. The clip editor redraws only
+its clock (`ValueListenableBuilder`) while the strip moves, unless the piece
+under the play line, the split button or the loading still changes, and
+while playing it moves the play line every frame between the player's
+position reports (ten a second) with `ClipEditPlayheadGlide`: at playing
+speed from the last report, at most 0.25 s past it, never back for a late
+report, and from scratch after a jump.
+
 Step headers identify the current step out of four. The primary Next button
 names the destination; progress buttons remain optional navigation shortcuts.
 An earlier step's check mark follows that step's own Next check: channels pass

@@ -1,5 +1,33 @@
 # PostDee Mobile
 
+## Dragging the frames feels smooth (2026-12-16)
+
+- Owner report 2026-12-16 (screenshot of the clip editor's strip): dragging
+  the frames back and forth did not feel smooth; the owner wants it smooth
+  on every page with a frame slider.
+- Causes: every seek of a drag made the phone's player flush its decoder and
+  decode again from the keyframe; the clip editor redrew the whole screen on
+  every move of the strip; while playing, the strip moved only when the
+  player reported its position (ten times a second), so it stepped.
+- Now: on Android, drags (the clip editor's strip and trim handles, the
+  cover picker's slider, the trim screen's handles) seek with ExoPlayer's
+  scrubbing mode on (`VideoScrubbing.kt`, `video_scrubbing.dart`): the
+  decoder keeps running between seeks and the sound is skipped; the finger
+  lifting, or Play, turns it off and lands on the exact frame. A player
+  without it seeks as before. The clip editor redraws only the clock while
+  the strip moves (unless the piece, the split button or the loading still
+  changes), and its play line glides every frame between the player's
+  reports (`clip_edit_playhead.dart`).
+- `VideoScrubbing.kt` reads `video_player_android`'s private player map by
+  name; `VideoScrubbingTest` fails if a plugin update moves it, and
+  `proguard-rules.pro` keeps the name in store builds.
+- No new text. Tests: `test/clip_edit_seek_test.dart`,
+  `test/clip_edit_playhead_test.dart`, a playing case in
+  `clip_editor_screen_test.dart`, a drag case in `video_trim_screen_test.dart`,
+  `VideoScrubbingTest.kt`; on phones `integration_test/frame_scrub_benchmark_test.dart`
+  (`docs/DEVICE_BENCHMARK.md`).
+- Device check on the Pixel_8 or the POCO: not yet.
+
 ## Frame strips under every slider fill faster (2026-12-16)
 
 - Owner report 2026-12-16: the small frame pictures under the sliders (the

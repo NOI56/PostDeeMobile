@@ -27,6 +27,11 @@
   .\tool\device_benchmark.ps1 -Benchmark strips -Devices 'a15:34'
   Times the frame strip stills (integration_test/frame_strip_benchmark_test.dart)
   and saves the clip-shape matrix's stills to compare.
+
+.EXAMPLE
+  .\tool\device_benchmark.ps1 -Benchmark scrub -Devices 'a15:34'
+  Times a drag's seeks with and without the player's scrubbing mode
+  (integration_test/frame_scrub_benchmark_test.dart).
 #>
 param(
   # Test Lab model ids with an Android API level, as `model:version`
@@ -38,8 +43,9 @@ param(
   [string]$Project = 'project-798caf7e-85b8-45e3-af7',
   [string]$Gcloud = 'E:\tools\google-cloud-sdk\bin\gcloud.cmd',
   # `device`: device_benchmark_test.dart; `strips`: frame_strip_benchmark_test.dart,
-  # which also reads every clip of -MatrixFolder.
-  [ValidateSet('device', 'strips')]
+  # which also reads every clip of -MatrixFolder; `scrub`:
+  # frame_scrub_benchmark_test.dart, with the same clips.
+  [ValidateSet('device', 'strips', 'scrub')]
   [string]$Benchmark = 'device',
   [string]$MatrixFolder = 'E:\PostDeeWork\clip-shape-matrix',
   [switch]$SkipBuild
@@ -49,10 +55,13 @@ $ErrorActionPreference = 'Stop'
 $mobile = Split-Path -Parent $PSScriptRoot
 $clipNames = @('postdee-bench-portrait-60s.mp4', 'postdee-bench-landscape-30s.mp4')
 $target = 'integration_test/device_benchmark_test.dart'
-if ($Benchmark -eq 'strips') {
+if ($Benchmark -ne 'device') {
   $clipNames = @('postdee-bench-portrait-60s.mp4', 'postdee-bench-4k-20s.mp4',
     'postdee-bench-hevc-30s.mp4')
-  $target = 'integration_test/frame_strip_benchmark_test.dart'
+  $target = @{
+    strips = 'integration_test/frame_strip_benchmark_test.dart'
+    scrub = 'integration_test/frame_scrub_benchmark_test.dart'
+  }[$Benchmark]
 }
 $appApk = Join-Path $mobile 'build\app\outputs\flutter-apk\app-debug.apk'
 $testApk = Join-Path $mobile 'build\app\outputs\apk\androidTest\debug\app-debug-androidTest.apk'
@@ -89,11 +98,11 @@ foreach ($apk in @($appApk, $testApk)) {
 }
 
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-$resultsDir = "postdee-$(if ($Benchmark -eq 'strips') { 'strips' } else { 'bench' })-$stamp"
+$resultsDir = "postdee-$(if ($Benchmark -eq 'device') { 'bench' } else { $Benchmark })-$stamp"
 $otherFiles = @($clipNames | ForEach-Object {
     "/data/local/tmp/postdee-bench/$_=$(Join-Path $ClipFolder $_)"
   })
-if ($Benchmark -eq 'strips' -and (Test-Path $MatrixFolder)) {
+if ($Benchmark -ne 'device' -and (Test-Path $MatrixFolder)) {
   $otherFiles += @(Get-ChildItem $MatrixFolder -Filter '*.mp4' | ForEach-Object {
       "/data/local/tmp/postdee-bench/$($_.Name)=$($_.FullName)"
     })

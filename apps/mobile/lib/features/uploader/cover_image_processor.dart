@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 
 import 'jpeg_image_size.dart';
 import 'kept_work_directory.dart';
+import 'picture_content_box.dart';
 import 'publish_picture_shape.dart';
 import 'publish_video_plan.dart';
 import 'video_hdr_probe.dart';
@@ -89,6 +90,7 @@ class CoverImageRequest {
     this.sourceImageFile,
     this.sourceImageName,
     this.fullFrame = false,
+    this.pictureContent,
   });
 
   final File videoFile;
@@ -102,6 +104,12 @@ class CoverImageRequest {
   /// Keep the whole frame, scaled to fit within 1080x1920, instead of the
   /// 9:16 cover crop. Used for the clip preview, never for an uploaded cover.
   final bool fullFrame;
+
+  /// The wide picture between black bars baked into the frame, when the
+  /// post fills the screen from it: the frame is cut to that picture before
+  /// the 9:16 cover crop, as the posted video is, so the cover has no bars
+  /// either. Not used with [fullFrame] or an imported image.
+  final PictureContentBox? pictureContent;
 }
 
 class CoverEditorResult {
@@ -352,6 +360,9 @@ Future<int?> probeCoverLastFrameMs(File videoFile, int beforeMs) async {
 /// image, cropped to 9:16. Nothing is drawn on top of it. With [fullFrame]
 /// the whole frame is kept instead, scaled to fit within 1080x1920.
 ///
+/// With [pictureContent] a video frame is first cut to that picture between
+/// black bars, as the posted video is when it fills the screen from it.
+///
 /// With [toneMapHdr] a video frame of an HDR (PQ or HLG) clip is first
 /// tone-mapped to SDR BT.709 exactly like the posted video, so the cover a
 /// destination shows matches the clip instead of looking pale. An imported
@@ -365,6 +376,7 @@ List<String> buildCoverImageArguments({
   CoverSourceKind sourceKind = CoverSourceKind.videoFrame,
   bool fullFrame = false,
   bool toneMapHdr = false,
+  PictureContentBox? pictureContent,
 }) {
   final filters = [
     if (toneMapHdr && sourceKind == CoverSourceKind.videoFrame)
@@ -372,6 +384,10 @@ List<String> buildCoverImageArguments({
     // A frame stored in non-square pixels is drawn the shape viewers see
     // before it is fitted or cropped; an image's pixels are square.
     if (sourceKind == CoverSourceKind.videoFrame) publishSquarePixelsFilter,
+    if (pictureContent != null &&
+        !fullFrame &&
+        sourceKind == CoverSourceKind.videoFrame)
+      pictureContentCropFilter(pictureContent),
     if (fullFrame)
       'scale=1080:1920:force_original_aspect_ratio=decrease'
           ':force_divisible_by=2'
@@ -506,6 +522,7 @@ class FfmpegCoverImageProcessor {
               sourceKind: request.sourceKind,
               fullFrame: request.fullFrame,
               toneMapHdr: toneMapHdr,
+              pictureContent: request.pictureContent,
             ),
           );
       Future<bool> wroteImage(bool succeeded) async =>

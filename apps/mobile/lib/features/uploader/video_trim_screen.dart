@@ -16,6 +16,7 @@ import '../shared/postdee_press_feedback.dart';
 import 'channel_trim.dart';
 import 'platform_publish_preflight.dart';
 import 'post_video_immersive_frame.dart' show postVideoStillOnScreen;
+import 'video_scrubbing.dart';
 import 'video_strip_stills.dart';
 import 'video_trim_localizations.dart';
 import 'video_trim_strip.dart';
@@ -129,6 +130,11 @@ class _VideoTrimScreenState extends State<VideoTrimScreen>
   bool _commandPending = false;
   bool _seekBusy = false;
   Duration? _pendingSeek;
+  bool _pendingScrub = false;
+
+  // The player's scrubbing mode while a handle is dragged (see
+  // video_scrubbing.dart); off for the last seek and before playing.
+  final _scrubbing = VideoScrubbingMode();
 
   // ---- Range bounds, in microseconds -------------------------------------
 
@@ -380,9 +386,10 @@ class _VideoTrimScreenState extends State<VideoTrimScreen>
     }
   }
 
-  void _requestSeek(Duration target) {
+  void _requestSeek(Duration target, {bool scrub = false}) {
     if (!_previewReady) return;
     _pendingSeek = target;
+    _pendingScrub = scrub;
     if (_seekBusy) return;
     unawaited(_drainSeeks());
   }
@@ -395,7 +402,9 @@ class _VideoTrimScreenState extends State<VideoTrimScreen>
         final controller = _controller;
         if (controller == null || _disposed) break;
         final target = _pendingSeek!;
+        final scrub = _pendingScrub;
         _pendingSeek = null;
+        await _scrubbing.scrubWith(scrub ? controller : null);
         await controller.seekTo(target);
       }
     } catch (_) {
@@ -433,6 +442,8 @@ class _VideoTrimScreenState extends State<VideoTrimScreen>
             position >= end - const Duration(milliseconds: 100)) {
           await controller.seekTo(start);
         }
+        // Scrubbing mode skips the sound: off before playing.
+        await _scrubbing.stop();
         if (_disposed || _ownerChanged || !_owner.isCurrent) return;
         await controller.play();
         if (_disposed || _ownerChanged || !_owner.isCurrent) {
@@ -446,8 +457,9 @@ class _VideoTrimScreenState extends State<VideoTrimScreen>
     }
   }
 
-  /// Shows the frame at the edge the seller is working on.
-  void _showEdge(VideoTrimEdge edge) {
+  /// Shows the frame at the edge the seller is working on; [scrub] while a
+  /// handle is still being dragged.
+  void _showEdge(VideoTrimEdge edge, {bool scrub = false}) {
     _pausePreview();
     final range = _range;
     final seconds = switch (edge) {
@@ -455,12 +467,13 @@ class _VideoTrimScreenState extends State<VideoTrimScreen>
           range.endSeconds - _frameUs / _microsecondsPerSecond),
       _ => range.startSeconds,
     };
-    _requestSeek(_toDuration(seconds));
+    _requestSeek(_toDuration(seconds), scrub: scrub);
   }
 
   // ---- Editing ------------------------------------------------------------
 
-  void _apply(ChannelTrimRange range, VideoTrimEdge edge) {
+  void _apply(ChannelTrimRange range, VideoTrimEdge edge,
+      {bool scrub = false}) {
     if (!_editable || range == _range) return;
     setState(() {
       _rangeProblem = null;
@@ -472,7 +485,7 @@ class _VideoTrimScreenState extends State<VideoTrimScreen>
         _ranges[_active] = range;
       }
     });
-    _showEdge(edge);
+    _showEdge(edge, scrub: scrub);
   }
 
   void _dragEnded(VideoTrimEdge edge) {
@@ -626,12 +639,15 @@ class _VideoTrimScreenState extends State<VideoTrimScreen>
               range: range,
               frames: _frames,
               enabled: _editable,
-              onStartChanged: (seconds) =>
-                  _apply(_withStart(_us(seconds)), VideoTrimEdge.start),
-              onEndChanged: (seconds) =>
-                  _apply(_withEnd(_us(seconds)), VideoTrimEdge.end),
-              onWindowMoved: (seconds) =>
-                  _apply(_movedTo(_us(seconds)), VideoTrimEdge.window),
+              onStartChanged: (seconds) => _apply(
+                  _withStart(_us(seconds)), VideoTrimEdge.start,
+                  scrub: true),
+              onEndChanged: (seconds) => _apply(
+                  _withEnd(_us(seconds)), VideoTrimEdge.end,
+                  scrub: true),
+              onWindowMoved: (seconds) => _apply(
+                  _movedTo(_us(seconds)), VideoTrimEdge.window,
+                  scrub: true),
               onDragStarted: (_) => _pausePreview(),
               onDragEnded: _dragEnded,
               startSemantics: VideoTrimStripSemantics(

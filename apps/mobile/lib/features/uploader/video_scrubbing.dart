@@ -36,3 +36,47 @@ Future<bool> _platformScrubbing(VideoPlayerController player, bool on) async {
 /// means plain seeks.
 VideoScrubbingSwitch? videoScrubbingSwitch =
     !kIsWeb && Platform.isAndroid ? _platformScrubbing : null;
+
+/// Keeps scrubbing mode on for at most one player at a time, and stops
+/// asking once a player could not turn it on.
+class VideoScrubbingMode {
+  VideoScrubbingMode({VideoScrubbingSwitch? change})
+      : change = change ?? videoScrubbingSwitch;
+
+  /// Null on phones without the mode: then nothing is ever asked.
+  final VideoScrubbingSwitch? change;
+
+  VideoPlayerController? _player;
+  bool _refused = false;
+
+  /// Leaves the mode on for [player] only, or for none when null.
+  Future<void> scrubWith(VideoPlayerController? player) async {
+    final change = this.change;
+    if (change == null) return;
+    final turnOn = player != null && !_refused;
+    final previous = _player;
+    if (identical(previous, turnOn ? player : null)) return;
+    _player = turnOn ? player : null;
+    if (previous != null) await _switch(change, previous, false);
+    if (turnOn && !await _switch(change, player, true)) {
+      // This phone or player has no scrubbing mode: plain seeks from now on.
+      _refused = true;
+      if (identical(_player, player)) _player = null;
+    }
+  }
+
+  /// Turns the mode off, before playing or for the last, exact seek.
+  Future<void> stop() => scrubWith(null);
+
+  /// Forgets the player without asking, when it is let go anyway.
+  void forget() => _player = null;
+
+  static Future<bool> _switch(VideoScrubbingSwitch change,
+      VideoPlayerController player, bool on) async {
+    try {
+      return await change(player, on).timeout(const Duration(seconds: 1));
+    } catch (_) {
+      return false;
+    }
+  }
+}

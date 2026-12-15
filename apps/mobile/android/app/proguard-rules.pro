@@ -43,3 +43,10 @@
 # purchases-store-amazon 10.9.1. Never add -dontoptimize here.
 -dontwarn com.amazon.**
 -keep class com.amazon.** {*;}
+
+# VideoScrubbing.kt reads video_player_android's private player map by name
+# to switch ExoPlayer's scrubbing mode while a frame strip is dragged. Keep
+# that field's name in store builds, or scrubbing silently stays off.
+-keepclassmembers class io.flutter.plugins.videoplayer.VideoPlayerPlugin {
+    private final android.util.LongSparseArray videoPlayers;
+}

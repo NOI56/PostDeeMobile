@@ -30,7 +30,7 @@ class ClipEditSeekQueue {
             (defaultTargetPlatform == TargetPlatform.android
                 ? const Duration(milliseconds: 50)
                 : Duration.zero),
-        scrubbing = scrubbing ?? videoScrubbingSwitch;
+        _scrubbing = VideoScrubbingMode(change: scrubbing);
 
   /// The ready player for a source, or null while it loads or after it is
   /// let go.
@@ -48,14 +48,11 @@ class ClipEditSeekQueue {
   /// does not hold the next seek back for good.
   final Duration pictureLimit;
 
-  /// Turns a player's scrubbing mode on or off; null on players without it.
-  final VideoScrubbingSwitch? scrubbing;
+  final VideoScrubbingMode _scrubbing;
 
   (String, Duration, bool)? _wanted;
   bool _busy = false;
   bool _disposed = false;
-  VideoPlayerController? _scrubbingPlayer;
-  bool _scrubbingRefused = false;
   String? _waitingSourceId;
   VoidCallback? _endWait;
 
@@ -81,7 +78,7 @@ class ClipEditSeekQueue {
         _wanted = null;
         final player = playerFor(sourceId);
         if (player == null) continue;
-        await _scrubWith(scrub ? player : null);
+        await _scrubbing.scrubWith(scrub ? player : null);
         try {
           await _seekAndWait(sourceId, player, target);
         } catch (_) {
@@ -147,38 +144,13 @@ class ClipEditSeekQueue {
   }
 
   /// Turns scrubbing mode off, for example before playing.
-  Future<void> stopScrubbing() => _scrubWith(null);
-
-  /// Leaves scrubbing mode on for [player] only (none when null).
-  Future<void> _scrubWith(VideoPlayerController? player) async {
-    final turnOn = player != null && !_scrubbingRefused;
-    final previous = _scrubbingPlayer;
-    if (identical(previous, turnOn ? player : null)) return;
-    final change = scrubbing;
-    if (change == null) return;
-    _scrubbingPlayer = turnOn ? player : null;
-    if (previous != null) await _switch(change, previous, false);
-    if (turnOn && !await _switch(change, player, true)) {
-      // This phone or player has no scrubbing mode: plain seeks from now on.
-      _scrubbingRefused = true;
-      if (identical(_scrubbingPlayer, player)) _scrubbingPlayer = null;
-    }
-  }
-
-  static Future<bool> _switch(VideoScrubbingSwitch change,
-      VideoPlayerController player, bool on) async {
-    try {
-      return await change(player, on).timeout(const Duration(seconds: 1));
-    } catch (_) {
-      return false;
-    }
-  }
+  Future<void> stopScrubbing() => _scrubbing.stop();
 
   /// Drops the wanted seek and ends any wait, before the players go.
   void dispose() {
     _disposed = true;
     _wanted = null;
-    _scrubbingPlayer = null;
+    _scrubbing.forget();
     _endWait?.call();
   }
 }

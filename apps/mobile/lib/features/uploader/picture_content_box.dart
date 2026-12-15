@@ -83,9 +83,7 @@ List<double> pictureContentSampleTimes(double? durationSeconds) {
   if (duration == null || !duration.isFinite || duration <= 0) {
     return const [0, 1, 3, 6, 10];
   }
-  return [
-    for (final share in const [.1, .3, .5, .7, .9]) duration * share
-  ];
+  return [for (final share in const [.1, .3, .5, .7, .9]) duration * share];
 }
 
 /// FFmpeg arguments that check two frames at each of [times] in the clip at
@@ -271,7 +269,8 @@ String pictureContentCropFilter(PictureContentBox box) =>
 
 /// Finds the picture of the clip at a path, or null when there are no bars
 /// or it could not be read.
-typedef PictureContentReader = Future<PictureContentBox?> Function(String path,
+typedef PictureContentReader = Future<PictureContentBox?> Function(
+    String path,
     {double? durationSeconds});
 
 final _readPictureContentCache = <String, Future<PictureContentBox?>>{};

@@ -1056,33 +1056,6 @@ void main() {
     });
   }
 
-  test('restoreProSubscription verifies iOS transaction id with backend',
-      () async {
-    VerifyStorePurchaseRequest? verifiedRequest;
-    final service = StoreSubscriptionService(
-      loadPurchaseSubscription: () async => _subscription(plan: 'BASIC'),
-      gateway: FakeStoreBillingGateway(
-        restorePayload: const StorePurchasePayload.ios(
-          productId: 'postdee_pro_monthly',
-          transactionId: 'ios-transaction-id',
-        ),
-      ),
-      verifyPurchase: (request) async {
-        verifiedRequest = request;
-        return _verifiedSubscription(request);
-      },
-    );
-
-    final result = await service.restoreProSubscription();
-
-    expect(verifiedRequest?.toJson(), {
-      'platform': 'IOS',
-      'productId': 'postdee_pro_monthly',
-      'transactionId': 'ios-transaction-id',
-    });
-    expect(result.subscription.isPro, isTrue);
-  });
-
   test('startStarterSubscription verifies the Starter product with backend',
       () async {
     VerifyStorePurchaseRequest? verifiedRequest;

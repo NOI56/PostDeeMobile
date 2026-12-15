@@ -62,10 +62,10 @@ void main() {
   test('the scan sees each call-site shape and ignores ids', () {
     const source = r'''
 String a(BuildContext context, int n) => postDeeText(context, 'ไทย', 'Missing message');
-String b() => _text('ไทย', flag ? 'Also missing' : 'Choose a date');
+String b() => _text('ไทย', flag ? 'Also missing' : 'Try again');
 const m = {'ไทย': 'Map missing'};
 final c = _confirm(title: 'ไทย', englishTitle: 'Named missing');
-final d = _retry(_text('ไทย', 'Choose a date'), 'home-retry-key', go);
+final d = _retry(_text('ไทย', 'Try again'), 'home-retry-key', go);
 final e = _text('ไทย $n', '$n ${n == 1 ? 'widget' : 'widgets'} missing');
 final f = _text('ไทย', 'Remove cover thing');
 ''';
@@ -73,15 +73,15 @@ final f = _text('ไทย', 'Remove cover thing');
     expect(copies.map((copy) => copy.display), [
       'Missing message',
       'Also missing',
-      'Choose a date',
+      'Try again',
       'Map missing',
       'Named missing',
-      'Choose a date',
+      'Try again',
       '{n} widget missing | {n} widgets missing',
       'Remove cover thing',
     ]);
     expect(copies.where(_isCatalogued).map((copy) => copy.display),
-        ['Choose a date', 'Choose a date']);
+        ['Try again', 'Try again']);
   });
 
   test('copy fixed on 2026-12-08 reads in the member\'s language', () {
@@ -104,8 +104,6 @@ final f = _text('ไทย', 'Remove cover thing');
       '1 credit was used to generate these results. Viewing or applying them costs no more.',
       '2 credits were used to generate these results. Viewing or applying them costs no more.',
       'No credits were used for these results. Viewing or applying them costs no more.',
-      'Only you and people you explicitly share with can watch this video.',
-      'Anyone with the link can watch and share the link.',
       'Anyone can watch. This video may appear in search or recommendations.',
       'Stop preparation',
       'Stopping...',

@@ -196,7 +196,6 @@ void main() {
       expect(selected.background.imageKey, background);
       expect(selected.featuredLinkId, 'shop');
       expect(selected.featuredLabel, 'โปรของร้าน');
-      expect(bioApplyTheme(selected, 'minimal').templateId, isNull);
     }
   });
 

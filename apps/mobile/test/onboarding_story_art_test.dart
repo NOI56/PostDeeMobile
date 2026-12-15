@@ -507,9 +507,12 @@ void main() {
             final expectedLooks =
                 _pictureLooks(tester, legacyFrame, step: step, legacy: true);
 
-            // The thin wrapper and the live story art at rest on that page.
+            // The art frozen at that step and the live art at rest on it.
             for (final art in <Widget>[
-              OnboardingStepArt(step: step, height: size.height),
+              OnboardingStoryArt(
+                  page: step.toDouble(),
+                  height: size.height,
+                  animate: false),
               OnboardingStoryArt(
                   key: ValueKey('story-$step-$size'),
                   page: step.toDouble(),
@@ -520,15 +523,15 @@ void main() {
               final actual =
                   _pictureRects(tester, _story, step: step, legacy: false);
               expect(actual.keys.toSet(), expected.keys.toSet(),
-                  reason: '$label (${art.runtimeType})');
+                  reason: '$label (${art.key == null ? 'frozen' : 'live'})');
               for (final name in expected.keys) {
                 expect(actual[name], _sameRect(expected[name]!),
-                    reason: '$label (${art.runtimeType}): $name');
+                    reason: '$label (${art.key == null ? 'frozen' : 'live'}): $name');
               }
               expect(
                   _pictureLooks(tester, _story, step: step, legacy: false),
                   expectedLooks,
-                  reason: '$label (${art.runtimeType})');
+                  reason: '$label (${art.key == null ? 'frozen' : 'live'})');
               expect(_nothingRunning(), isTrue, reason: label);
             }
           }
@@ -541,7 +544,8 @@ void main() {
       for (final size in sizes) {
         for (var step = 0; step < 3; step++) {
           await tester.pumpWidget(_host(
-              OnboardingStepArt(step: step, height: size.height),
+              OnboardingStoryArt(
+                  page: step.toDouble(), height: size.height, animate: false),
               width: size.width));
           final content = tester.getRect(_content);
           expect(content, _sameRect(tester.getRect(step < 2 ? _ground : _card)),
@@ -556,7 +560,11 @@ void main() {
       for (final size in sizes) {
         final slot = Offset.zero & size;
         for (var step = 0; step < 3; step++) {
-          final layout = OnboardingArtLayout.forStep(step, size);
+          final layout = switch (step) {
+            0 => OnboardingArtLayout.gathered(size),
+            1 => OnboardingArtLayout.clipWithChannels(size),
+            _ => OnboardingArtLayout.plannedWeek(size),
+          };
           final parts = [
             layout.content,
             ...layout.logos,
@@ -813,7 +821,11 @@ void main() {
             page: page, settled: false, reduceMotion: true);
         final shown = _pictureRects(tester, _story, step: step, legacy: false);
         await tester.pumpWidget(_host(
-            OnboardingStepArt(step: step, height: 176),
+            OnboardingStoryArt(
+                key: const ValueKey('settled'),
+                page: step.toDouble(),
+                height: 176,
+                animate: false),
             width: 300));
         final settled =
             _pictureRects(tester, _story, step: step, legacy: false);

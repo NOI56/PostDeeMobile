@@ -115,9 +115,7 @@ class _Subscription extends StoreSubscriptionService {
 class _Addon extends StoreAddonService {
   _Addon(PostDeeAuthSessionStore sessions) : super(sessionStore: sessions);
   bool pending = false;
-  int purchases = 0;
   int retries = 0;
-  Future<AddonConfirmationResult> Function()? buy;
   Future<AddonConfirmationResult> Function()? retry;
   @override
   bool get supportsPlatform => true;
@@ -137,18 +135,6 @@ class _Addon extends StoreAddonService {
       purchasedPacks: 0,
       addonPostUnits: 0,
       addonAiCaptions: 0);
-  @override
-  Future<StoreProductInfo?> loadProduct(AddonCatalogResult catalog) async =>
-      const StoreProductInfo(
-          id: 'postdee_post100_caption50',
-          title: 'Pack',
-          description: '',
-          price: '€1.49');
-  @override
-  Future<AddonConfirmationResult> purchase() {
-    purchases++;
-    return buy?.call() ?? Future.value(_addonResult);
-  }
 
   @override
   Future<AddonConfirmationResult> retryPendingPurchase() {
@@ -227,7 +213,6 @@ void main() {
       await _start(tester, find.text('Subscribe $plan'));
       await tester.pumpAndSettle();
       expect(fixture.service.calls, [plan.toLowerCase()]);
-      expect(fixture.addon.purchases, 0);
       expect(fixture.addon.retries, 0);
       expect(fixture.callbacks, [plan.toLowerCase()]);
       expect(find.text('Subscribed to $plan'), findsOneWidget);
@@ -266,7 +251,6 @@ void main() {
       expect(find.byKey(const ValueKey('paywall-addon-card')), findsNothing);
       expect(find.byKey(const ValueKey('paywall-buy-addon')), findsNothing);
       expect(fixture.service.calls, isEmpty);
-      expect(fixture.addon.purchases, 0);
       expect(fixture.addon.retries, 0);
       expect(fixture.reads, 1);
       expect(tester.takeException(), isNull);
@@ -286,7 +270,6 @@ void main() {
       expect(tester.widget<ButtonStyleButton>(button).onPressed, isNull);
     }
     expect(fixture.service.calls, isEmpty);
-    expect(fixture.addon.purchases, 0);
     expect(fixture.addon.retries, 0);
   });
   tearDown(() => fixture.sessions.dispose());
@@ -597,7 +580,6 @@ void main() {
             'credits do not expire. Your monthly credits are used first.'),
         findsOneWidget);
     expect(fixture.addonCallbacks, 1);
-    expect(fixture.addon.purchases, 0);
     expect(fixture.addon.retries, 1);
     expect(fixture.service.calls, isEmpty);
   });
@@ -635,7 +617,6 @@ void main() {
     await _start(tester, find.byKey(const ValueKey('paywall-retry-addon')));
     await tester.pumpAndSettle();
     expect(find.text('Credits added'), findsOneWidget);
-    expect(fixture.addon.purchases, 0);
     expect(fixture.addon.retries, 1);
     expect(fixture.addonCallbacks, 1);
     expect(fixture.service.calls, isEmpty);
@@ -654,7 +635,6 @@ void main() {
         findsOneWidget);
     expect(find.textContaining('opaque-addon-error'), findsNothing);
     expect(fixture.addonCallbacks, 0);
-    expect(fixture.addon.purchases, 0);
     expect(find.text('Credits added'), findsNothing);
   });
 
@@ -673,7 +653,6 @@ void main() {
             'This purchase was refunded or canceled, so no credits were added.'),
         findsOneWidget);
     expect(fixture.addonCallbacks, 0);
-    expect(fixture.addon.purchases, 0);
     expect(fixture.service.calls, isEmpty);
   });
   for (final operation in ['subscribe', 'restore', 'retry', 'addon']) {

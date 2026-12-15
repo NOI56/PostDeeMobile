@@ -14,6 +14,20 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Unused code, copy and files removed (2026-12-16, local candidate)
+
+- Owner request 2026-12-16: after a read-only survey the owner approved
+  "group A", everything customers cannot reach. Removed 183 unused copy keys
+  from all seven languages, the unreachable clip-set caption selector, the
+  retired add-on purchase path for new buys, the analytics summary client and
+  test-only helpers, an unused font, and the store icon from the app bundle.
+  API: the never-used Apple and Google Play purchase verifier scaffold and its
+  `@apple/app-store-server-library` dependency, the empty planned-routes hook,
+  and the transcription comparison benchmark. Docs: the retired AI-edit plans,
+  specs and test notes. Environment variables, database columns, the
+  templates screen, the Media3 overlay and every compatibility answer for
+  older builds stay.
+
 ## Every channel is finished on the channels step (2026-12-16, local candidate)
 
 - Owner request 2026-12-16: TikTok's settings saved on the channels step were

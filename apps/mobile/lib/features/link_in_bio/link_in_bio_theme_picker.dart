@@ -28,10 +28,6 @@ LinkInBioAppearance _keepContent(
         featuredLinkId: original.featuredLinkId,
         featuredLabel: original.featuredLabel);
 
-LinkInBioAppearance bioApplyTheme(
-        LinkInBioAppearance appearance, String themeId) =>
-    _keepContent(appearance, LinkInBioAppearance.forTheme(themeId));
-
 LinkInBioAppearance bioApplyTemplate(
         LinkInBioAppearance appearance, String templateId) =>
     _keepContent(appearance, LinkInBioAppearance.forTemplate(templateId));

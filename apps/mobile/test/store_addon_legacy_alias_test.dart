@@ -6,6 +6,8 @@ import 'package:postdee_mobile/features/billing/addon_pending_store.dart';
 import 'package:postdee_mobile/features/billing/store_addon_service.dart';
 import 'package:postdee_mobile/features/billing/store_subscription_service.dart';
 
+import 'support/in_memory_addon_pending_store.dart';
+
 const _configuredLegacy = AppConfig.storePostCaptionAddonProductId;
 const _canonicalLegacy = AppConfig.legacyPostCaptionAddonProductId;
 Set<String> _historicalSkus() => {_canonicalLegacy}..add(_configuredLegacy);
@@ -35,34 +37,6 @@ AddonConfirmationResult _legacyConfirmation(String receipt) =>
         creditsExpire: false, expiresAt: null);
 
 void main() {
-  test('configured legacy $_configuredLegacy still buys 100/50 with an older API',
-      () async {
-    final sessions = PostDeeAuthSessionStore(initialSession:
-        const AuthSession(userId: 'alias-owner', idToken: 'fake-token'));
-    final gateway = _Gateway();
-    final confirmedProducts = <String>[];
-    final catalog = _catalog();
-    final billing = StoreAddonService(sessionStore: sessions, gateway: gateway,
-        pendingStore: InMemoryAddonPendingStore(),
-        loadCatalog: () async => catalog, preparePurchase: () async {},
-        confirmPurchase: (productId, receipt) async {
-          confirmedProducts.add(productId);
-          return _legacyConfirmation(receipt);
-        });
-    final product = await billing.loadProduct(catalog);
-    expect(product?.id, _configuredLegacy);
-    expect(product?.price, 'CAD 1.25');
-    final result = await billing.purchase();
-    expect(result.postUnits, 100);
-    expect(result.aiCaptions, 50);
-    expect(result.productId, isNull);
-    expect(gateway.queries.every(
-        (ids) => ids.length == 1 && ids.single == _configuredLegacy), isTrue);
-    expect(gateway.buys, [_configuredLegacy]);
-    expect(confirmedProducts, [_configuredLegacy]);
-    expect(billing.hasPendingPurchase, isFalse);
-  });
-
   for (final historicalSku in _historicalSkus()) {
     test('retired v1 $historicalSku receipt survives the three-tier catalog',
         () async {
@@ -79,7 +53,6 @@ void main() {
       var reads = 0;
       final billing = StoreAddonService(sessionStore: sessions, gateway: gateway,
           pendingStore: pending, loadCatalog: () async { reads++; return catalog; },
-          preparePurchase: () async {},
           confirmPurchase: (productId, receipt) async {
             confirmedProducts.add(productId);
             return _legacyConfirmation(receipt);
@@ -88,8 +61,6 @@ void main() {
       expect(catalog.products!.any((product) =>
           product.productId == _configuredLegacy ||
           product.productId == _canonicalLegacy), isFalse);
-      await expectLater(billing.purchaseProduct(_tiers.first.productId),
-          throwsA(isA<StoreAddonPendingException>()));
       expect((await pending.load())!.toJson(), record.toJson());
       final result = await billing.retryPendingPurchase();
       expect(result.postUnits, 100);

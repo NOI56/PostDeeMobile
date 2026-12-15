@@ -518,6 +518,16 @@ void main() {
       expect(keyframes.durationSeconds, isNull);
     });
 
+    test('handles B-frame order', () {
+      final keyframes = parseCaptionKeyframeListing([
+        '0.000000,K__',
+        '0.066667,___',
+        '0.033333,___',
+        '1.000000,K_D',
+      ].join('\n'));
+      expect(keyframes!.largestGapSeconds, closeTo(1, 1e-9));
+    });
+
     test('is null without a keyframe or with unreadable output', () {
       expect(parseCaptionKeyframeListing('0.000000,___\n1.000000,___'),
           isNull);
@@ -587,104 +597,6 @@ void main() {
               'failure',
               CaptionVisualProxyFailure.cancelled)));
       expect(jobs, 0);
-    });
-  });
-
-  group('largestKeyframeGapSeconds', () {
-    String listing(List<(String, String)> packets) => [
-          '{',
-          '    "packets": [',
-          for (final (time, flags) in packets)
-            '        { "pts_time": "$time", "flags": "$flags" },',
-          '    ]',
-          '}',
-        ].join('\n');
-
-    test('reads the largest gap between keyframes', () {
-      expect(
-          largestKeyframeGapSeconds(listing([
-            ('0.000000', 'K__'),
-            ('0.033333', '___'),
-            ('1.000000', 'K__'),
-            ('2.100000', 'K__'),
-            ('2.500000', '___'),
-          ])),
-          closeTo(1.1, 1e-9));
-    });
-
-    test('counts the stretch after the last keyframe', () {
-      // One keyframe in a 9 s listing: frames after it need a full decode.
-      expect(
-          largestKeyframeGapSeconds(listing([
-            ('0.000000', 'K__'),
-            ('4.000000', '___'),
-            ('9.000000', '___'),
-          ])),
-          closeTo(9, 1e-9));
-    });
-
-    test('handles B-frame order and skips packets without a time', () {
-      expect(
-          largestKeyframeGapSeconds(listing([
-            ('0.000000', 'K__'),
-            ('0.066667', '___'),
-            ('0.033333', '___'),
-            ('N/A', 'K__'),
-            ('1.000000', 'K_D'),
-          ])),
-          closeTo(1, 1e-9));
-    });
-
-    test('is null with no keyframe or unreadable output', () {
-      expect(largestKeyframeGapSeconds(listing([('0.5', '___')])), isNull);
-      expect(largestKeyframeGapSeconds('error: invalid data'), isNull);
-    });
-
-    test('ignores the format object the probe also asks for', () {
-      final packets = [
-        ('0.000000', 'K__'),
-        ('0.100100', '___'),
-        ('2.000000', 'K__'),
-        ('2.902900', '___'),
-      ];
-      final withFormat = [
-        '{',
-        '    "packets": [',
-        for (final (time, flags) in packets)
-          '        { "pts_time": "$time", "flags": "$flags" },',
-        '    ],',
-        '    "format": { "duration": "240.006000" }',
-        '}',
-      ].join('\n');
-      expect(largestKeyframeGapSeconds(withFormat),
-          closeTo(largestKeyframeGapSeconds(listing(packets))!, 1e-9));
-      expect(largestKeyframeGapSeconds(withFormat), closeTo(2.0, 1e-9));
-    });
-  });
-
-  group('captionProbeDurationSeconds', () {
-    String output(String duration) => [
-          '{',
-          '    "packets": [',
-          '        { "pts_time": "0.000000", "flags": "K__" }',
-          '    ],',
-          '    "format": { "duration": "$duration" }',
-          '}',
-        ].join('\n');
-
-    test('reads the clip duration', () {
-      expect(captionProbeDurationSeconds(output('240.006000')),
-          closeTo(240.006, 1e-9));
-    });
-
-    test('is null when missing, not a number or not positive', () {
-      expect(
-          captionProbeDurationSeconds(
-              '{ "packets": [ { "pts_time": "0.0", "flags": "K__" } ] }'),
-          isNull);
-      expect(captionProbeDurationSeconds(output('N/A')), isNull);
-      expect(captionProbeDurationSeconds(output('0.000000')), isNull);
-      expect(captionProbeDurationSeconds(output('-3')), isNull);
     });
   });
 

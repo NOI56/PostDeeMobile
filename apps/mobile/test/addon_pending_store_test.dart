@@ -6,6 +6,8 @@ import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/features/billing/addon_pending_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/in_memory_addon_pending_store.dart';
+
 const _api = 'https://staging.example.test';
 const _addonProductIds = [
   'postdee_post100_caption50',

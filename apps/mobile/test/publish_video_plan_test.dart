@@ -137,10 +137,6 @@ void main() {
                 width: width, height: height, frameRate: fps),
             cap,
             reason: '${width}x$height@$fps');
-        expect(
-            publishVideoBitrateFloor(
-                width: width, height: height, frameRate: fps),
-            cap ~/ 2);
       }
     });
 

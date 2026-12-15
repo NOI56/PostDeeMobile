@@ -485,30 +485,6 @@ void _throwIfCancelled(CaptionVisualProxyCancellation? cancellation) {
   }
 }
 
-/// The largest keyframe gap in an ffprobe packet listing
-/// (`-show_entries packet=pts_time,flags -of json=c=1`), counting the stretch
-/// before the first keyframe and after the last one. Null when the listing
-/// has no keyframe. A `format` object has no `pts_time`, so it is skipped.
-@visibleForTesting
-@visibleForTesting
-double? largestKeyframeGapSeconds(String probeOutput) {
-  final packetPattern = RegExp(r'\{[^{}]*\}');
-  final timePattern = RegExp(r'"pts_time"\s*:\s*"([^"]*)"');
-  final flagsPattern = RegExp(r'"flags"\s*:\s*"([^"]*)"');
-  final times = <double>[];
-  final keyframes = <double>[];
-  for (final packet in packetPattern.allMatches(probeOutput)) {
-    final text = packet.group(0)!;
-    final time = double.tryParse(timePattern.firstMatch(text)?.group(1) ?? '');
-    if (time == null || !time.isFinite) continue;
-    times.add(time);
-    if ((flagsPattern.firstMatch(text)?.group(1) ?? '').contains('K')) {
-      keyframes.add(time);
-    }
-  }
-  return _largestGap(times, keyframes);
-}
-
 /// The largest gap between [keyframes], counting the stretch from the first
 /// of [times] to the first keyframe and from the last keyframe to the last
 /// of [times]. Null with no keyframe.
@@ -522,19 +498,6 @@ double? _largestGap(List<double> times, List<double> keyframes) {
     gap = math.max(gap, sorted[index] - sorted[index - 1]);
   }
   return gap;
-}
-
-/// The clip duration in the probe's `format` object
-/// (`-show_entries packet=pts_time,flags:format=duration -of json=c=1`).
-/// Null when it is missing, not a number or not positive.
-@visibleForTesting
-@visibleForTesting
-double? captionProbeDurationSeconds(String probeOutput) {
-  final match =
-      RegExp(r'"duration"\s*:\s*"([^"]*)"').firstMatch(probeOutput);
-  final duration = double.tryParse(match?.group(1) ?? '');
-  if (duration == null || !duration.isFinite || duration <= 0) return null;
-  return duration;
 }
 
 /// How long the keyframe probe may take before the preview decodes every

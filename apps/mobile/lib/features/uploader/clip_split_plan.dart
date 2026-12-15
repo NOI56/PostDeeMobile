@@ -61,11 +61,6 @@ class ClipSplitChannelPlan {
   final List<ClipSplitSegment> segments;
   final double? minimumFirstBoundarySeconds;
   final double? maximumFirstBoundarySeconds;
-
-  bool get canAdjustFirstBoundary =>
-      minimumFirstBoundarySeconds != null &&
-      maximumFirstBoundarySeconds != null &&
-      minimumFirstBoundarySeconds! < maximumFirstBoundarySeconds!;
 }
 
 /// A single file/draft job. Equal source intervals share one file across channels.

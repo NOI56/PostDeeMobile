@@ -4,7 +4,6 @@
 /// (Tagalog). The Japanese, Spanish and Portuguese copy are the maps below,
 /// spread into their catalogs.
 const profilePhotoUiTranslations = <String, (String, String)>{
-  'Profile picture': ('Ảnh hồ sơ', 'Larawan sa profile'),
   'Change profile picture': ('Đổi ảnh hồ sơ', 'Palitan ang profile picture'),
   'Choose from your photos': (
     'Chọn từ ảnh của bạn',
@@ -31,7 +30,6 @@ const profilePhotoUiTranslations = <String, (String, String)>{
 };
 
 const profilePhotoJapaneseUiTranslations = <String, String>{
-  'Profile picture': 'プロフィール画像',
   'Change profile picture': 'プロフィール画像を変更',
   'Choose from your photos': '写真から選ぶ',
   'Remove profile picture': 'プロフィール画像を削除',
@@ -46,7 +44,6 @@ const profilePhotoJapaneseUiTranslations = <String, String>{
 };
 
 const profilePhotoSpanishUiTranslations = <String, String>{
-  'Profile picture': 'Foto de perfil',
   'Change profile picture': 'Cambiar foto de perfil',
   'Choose from your photos': 'Elegir de tus fotos',
   'Remove profile picture': 'Quitar foto de perfil',
@@ -61,7 +58,6 @@ const profilePhotoSpanishUiTranslations = <String, String>{
 };
 
 const profilePhotoPortugueseUiTranslations = <String, String>{
-  'Profile picture': 'Foto de perfil',
   'Change profile picture': 'Trocar foto de perfil',
   'Choose from your photos': 'Escolher das suas fotos',
   'Remove profile picture': 'Remover foto de perfil',

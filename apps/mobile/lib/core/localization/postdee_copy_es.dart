@@ -80,38 +80,22 @@ const spanishUiTranslations = <String, String>{
       'Plantillas',
   'Notifications':
       'Notificaciones',
-  'Home':
-      'Inicio',
   'Calendar':
       'Calendario',
   'Store link':
       'Store link',
-  'Account':
-      'Cuenta',
   'Profile':
       'Perfil',
-  'Profile link':
-      'Enlace del perfil',
   'Upload':
       'Subir',
-  'User account':
-      'Cuenta de usuario',
   'Language':
       'Idioma',
   'Change language':
       'Cambiar idioma',
-  'Choose the app language':
-      'Elige el idioma de la app',
   'Hello':
       'Hola',
-  'Loading...':
-      'Cargando...',
-  'Loading':
-      'Cargando',
   'Try again':
       'Intenta de nuevo',
-  'Retry':
-      'Reintentar',
   'Next':
       'Siguiente',
   'Skip':
@@ -124,28 +108,18 @@ const spanishUiTranslations = <String, String>{
       'Listo',
   'Continue':
       'Continuar',
-  'Confirm':
-      'Confirmar',
   'Delete':
       'Eliminar',
-  'Open':
-      'Abrir',
   'Copy':
       'Copiar',
   'Copied':
       'Copiado',
   'View all':
       'Ver todo',
-  'Sign in to PostDee':
-      'Inicia sesión en PostDee',
-  'Sign in with Google':
-      'Iniciar sesión con Google',
   'Sign in with Apple':
       'Iniciar sesión con Apple',
   'Sign in with email':
       'Iniciar sesión con correo',
-  'Signing in...':
-      'Iniciando sesión...',
   'Sign out':
       'Cerrar sesión',
   'PostDee is temporarily unavailable. Please try again later.':
@@ -160,8 +134,6 @@ const spanishUiTranslations = <String, String>{
       'Demasiadas solicitudes. Espera un momento e intenta de nuevo.',
   'Could not complete the action. Please try again.':
       'No se pudo completar la acción. Intenta de nuevo.',
-  'Not enough post credits for the selected channels. Each channel uses 1 credit. Choose fewer channels or check your plan on the Account tab.':
-      'No tienes suficientes créditos de publicación para los canales elegidos. Cada canal usa 1 crédito. Elige menos canales o revisa tu plan en la pestaña Cuenta.',
   'Step {current} of {total}':
       'Paso {current} de {total}',
   'Connect your channels once':
@@ -376,8 +348,6 @@ const spanishUiTranslations = <String, String>{
       'No se pudieron desconectar todos los canales. Tu cuenta no se eliminó. Intenta de nuevo.',
   'Your data was deleted, but your sign-in could not be removed. Please tap Delete account again.':
       'Tus datos se eliminaron, pero no se pudo quitar tu acceso de inicio de sesión. Toca Eliminar cuenta otra vez.',
-  'For your safety, sign in again before deleting: sign out, sign in, then tap Delete account within 5 minutes.':
-      'Por tu seguridad, vuelve a iniciar sesión antes de eliminar: cierra sesión, inicia sesión y toca Eliminar cuenta en menos de 5 minutos.',
   'Please sign in again to check your channels.':
       'Vuelve a iniciar sesión para revisar tus canales.',
   'Could not load channel status. Please try again.':
@@ -490,8 +460,6 @@ const spanishUiTranslations = <String, String>{
       'Actualizar estado de conexión',
   'Social channels':
       'Canales de redes sociales',
-  'Secure sign-in':
-      'Inicio de sesión seguro',
   'Choose a Facebook Page':
       'Elige una página de Facebook',
   'This Facebook account manages several Pages. Choose the Page PostDee should post to.':
@@ -554,8 +522,6 @@ const spanishUiTranslations = <String, String>{
       'Publicación directa: verificación de cuenta pendiente',
   'Direct post: up to {seconds} seconds':
       'Publicación directa: hasta {seconds} segundos',
-  'Send as draft':
-      'Enviar como borrador',
   'Send as TikTok draft':
       'Enviar como borrador en TikTok',
   '{min}–{max} seconds':
@@ -574,8 +540,6 @@ const spanishUiTranslations = <String, String>{
       'Verificando la cuenta de TikTok...',
   'Could not check the account limit':
       'No se pudo verificar el límite de la cuenta',
-  'This clip: {seconds} seconds · Via PostDee':
-      'Este clip: {seconds} segundos · Vía PostDee',
   'This clip: {seconds} seconds':
       'Este clip: {seconds} segundos',
   'Limits when sending through PostDee':
@@ -630,96 +594,26 @@ const spanishUiTranslations = <String, String>{
       'Este nombre no se puede usar. Usa texto simple de hasta {count} caracteres.',
   'Could not rename. Please try again.':
       'No se pudo cambiar el nombre. Intenta de nuevo.',
-  'This set is over your plan':
-      'Este conjunto supera tu plan',
-  'Its accounts stay connected but cannot post until you upgrade or use this set instead of another.':
-      'Sus cuentas siguen conectadas, pero no pueden publicar hasta que mejores tu plan o uses este conjunto en lugar de otro.',
-  'Use this set instead':
-      'Usar este conjunto en su lugar',
   'See plans':
       'Ver planes',
-  'Available on the {plan} plan':
-      'Disponible en el plan {plan}',
-  'Upgrade your plan to use this account':
-      'Mejora tu plan para usar esta cuenta',
-  'Upgrade to connect another set of TikTok, YouTube, Instagram and Facebook.':
-      'Mejora tu plan para conectar otro conjunto de TikTok, YouTube, Instagram y Facebook.',
-  'Choose which set to swap out':
-      'Elige qué conjunto reemplazar',
-  'The swapped-out set stays connected but cannot post until you choose it again.':
-      'El conjunto reemplazado sigue conectado, pero no puede publicar hasta que lo vuelvas a elegir.',
   '{name} can post now.':
       '{name} ya puede publicar.',
-  'Could not change the account set. Please try again.':
-      'No se pudo cambiar el conjunto de cuentas. Intenta de nuevo.',
   'Locked':
       'Bloqueado',
-  'Add a set':
-      'Agregar un conjunto',
-  'Add a set to use this account':
-      'Agrega un conjunto para usar esta cuenta',
-  'Its accounts stay connected but cannot post until you add a set, upgrade or use this set instead of another.':
-      'Sus cuentas siguen conectadas, pero no pueden publicar hasta que agregues un conjunto, mejores tu plan o uses este conjunto en lugar de otro.',
-  'Add a set or upgrade to connect another set of TikTok, YouTube, Instagram and Facebook.':
-      'Agrega un conjunto o mejora tu plan para conectar otro conjunto de TikTok, YouTube, Instagram y Facebook.',
-  'Channels in {set} will be disconnected from {date} because the extra set you bought has ended. Add the set again to keep them.':
-      'Los canales de {set} se desconectarán a partir del {date} porque terminó el conjunto adicional que compraste. Vuelve a agregar el conjunto para conservarlos.',
-  'The new number of sets starts at your next renewal.':
-      'La nueva cantidad de conjuntos empieza en tu próxima renovación.',
-  'You now have {count} sets.':
-      'Ahora tienes {count} conjuntos.',
-  'The store could not take the payment for your extra sets. Update your payment method in the store to keep them.':
-      'La tienda no pudo cobrar tus conjuntos adicionales. Actualiza tu método de pago en la tienda para conservarlos.',
-  'You still pay for {count} extra sets, but the Basic plan cannot use them. Subscribe to a plan to use them, or cancel in the store.':
-      'Todavía pagas {count} conjuntos adicionales, pero el plan Basic no puede usarlos. Suscríbete a un plan para usarlos o cancela en la tienda.',
-  'You pay for {paid} extra sets but can use {usable}, because the most is {max} sets. You can lower the number in the store.':
-      'Pagas {paid} conjuntos adicionales, pero puedes usar {usable} porque el máximo es {max} conjuntos. Puedes reducir la cantidad en la tienda.',
-  'Your extra sets will not renew. They stay available until {date}.':
-      'Tus conjuntos adicionales no se renovarán. Seguirán disponibles hasta el {date}.',
-  '{total} sets: {included} in plan + {bought} extra':
-      '{total} conjuntos: {included} del plan + {bought} adicionales',
   'Could not open subscription management. Open it from your app store settings.':
       'No se pudo abrir la gestión de suscripciones. Ábrela desde la configuración de la tienda de apps.',
-  'Add account sets':
-      'Agregar conjuntos de cuentas',
-  'Each set connects one TikTok, YouTube, Instagram and Facebook account.':
-      'Cada conjunto conecta una cuenta de TikTok, YouTube, Instagram y Facebook.',
-  'Could not load account sets. Please try again.':
-      'No se pudieron cargar los conjuntos de cuentas. Intenta de nuevo.',
   'This option is no longer available. Please choose again.':
       'Esta opción ya no está disponible. Elige de nuevo.',
-  'You already have this number of sets.':
-      'Ya tienes esta cantidad de conjuntos.',
   'Could not load the price. Please try again.':
       'No se pudo cargar el precio. Intenta de nuevo.',
   'PostDee has not received your latest purchase details yet. Tap "Check again" before buying.':
       'PostDee aún no recibió los datos de tu última compra. Toca "Verificar de nuevo" antes de comprar.',
-  'More than one extra set subscription is active in the store. Cancel the one you do not use in the store first.':
-      'Hay más de una suscripción de conjuntos adicionales activa en la tienda. Primero cancela en la tienda la que no uses.',
   'A purchase is starting. Please wait.':
       'Se está iniciando una compra. Espera un momento.',
   'The app store received your purchase, but PostDee has not confirmed it yet. Check again without buying again.':
       'La tienda de apps recibió tu compra, pero PostDee aún no la confirma. Verifica de nuevo sin volver a comprar.',
-  'Extra sets cannot be bought right now. Please try again later.':
-      'No se pueden comprar conjuntos adicionales en este momento. Intenta de nuevo más tarde.',
   'This PostDee account is being deleted, so nothing can be bought.':
       'Esta cuenta de PostDee se está eliminando, así que no se puede comprar nada.',
-  'The Basic plan cannot add sets. Subscribe to a plan first, then add sets.':
-      'El plan Basic no puede agregar conjuntos. Primero suscríbete a un plan y luego agrega conjuntos.',
-  'Sets cannot be added during a trial. Subscribe to a plan first, then add sets.':
-      'No se pueden agregar conjuntos durante una prueba. Primero suscríbete a un plan y luego agrega conjuntos.',
-  'You already have the most sets: {count}.':
-      'Ya tienes el máximo de conjuntos: {count}.',
-  '1 extra set':
-      '1 conjunto adicional',
-  '{count} extra sets':
-      '{count} conjuntos adicionales',
-  'Loading account sets':
-      'Cargando conjuntos de cuentas',
-  'Total {count} sets':
-      '{count} conjuntos en total',
-  'No store price yet':
-      'Aún sin precio de la tienda',
   'Current':
       'Actual',
   'Starts at your next renewal':
@@ -728,16 +622,8 @@ const spanishUiTranslations = <String, String>{
       'No se pudieron cargar los precios. Intenta de nuevo.',
   'Subscribe':
       'Suscribirte',
-  'Change number of sets':
-      'Cambiar cantidad de conjuntos',
-  'Renews every month until you cancel. Cancel any time in the store. More sets start now and the store charges only the difference; fewer sets start at your next renewal.':
-      'Se renueva cada mes hasta que canceles. Cancela cuando quieras en la tienda. Si aumentas los conjuntos, empieza ahora y la tienda cobra solo la diferencia; si los reduces, empieza en tu próxima renovación.',
   'Manage in the app store':
       'Administrar en la tienda de apps',
-  'This set is over your plan, so you cannot connect accounts to it. Use this set instead or upgrade first.':
-      'Este conjunto supera tu plan, así que no puedes conectarle cuentas. Usa este conjunto en su lugar o mejora tu plan primero.',
-  'Your account sets have changed. Refresh and try again.':
-      'Tus conjuntos de cuentas cambiaron. Actualiza e intenta de nuevo.',
   'This account set is over your plan, so it cannot post. Choose another account or upgrade.':
       'Este conjunto de cuentas supera tu plan, así que no puede publicar. Elige otra cuenta o mejora tu plan.',
   'The chosen account has changed. Choose the account to post to again.':
@@ -786,10 +672,6 @@ const spanishUiTranslations = <String, String>{
       'PostDee no pudo preparar este video para publicarlo. Vuelve a guardarlo desde tu app de edición e intenta de nuevo.',
   'Your connected channels will be disconnected on {date} because PostDee wasn\'t used for a while. Keep using the app to keep them.':
       'Tus canales conectados se desconectarán el {date} porque no usaste PostDee por un tiempo. Sigue usando la app para conservarlos.',
-  'Channels in {set} will be disconnected from {date} because the set is beyond what your plan includes. Renew your plan to keep them.':
-      'Los canales de {set} se desconectarán a partir del {date} porque el conjunto supera lo que incluye tu plan. Renueva tu plan para conservarlos.',
-  'Channels in {set} lost their connection and will be removed from {date}. Reconnect them to keep this set.':
-      'Los canales de {set} perdieron la conexión y se quitarán a partir del {date}. Reconéctalos para conservar este conjunto.',
   'This post was not sent. Post it again.':
       'Esta publicación no se envió. Publícala de nuevo.',
   'Direct posts to TikTok are always public.':

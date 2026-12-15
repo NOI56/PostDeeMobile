@@ -236,21 +236,13 @@ class AppTheme {
       ],
     ),
   );
-  // Transition progress between dark (0) and light (1). Shared colors are
-  // interpolated by this value so the whole custom UI fades smoothly when the
-  // display mode changes (driven by PostDeeApp's animation controller).
+  // Position between dark (0) and light (1). Shared colors are interpolated
+  // by this value; [applyThemeMode] snaps it to the chosen mode.
   static double _t = 0;
 
   static void applyThemeMode(ThemeMode mode) {
     _isLightMode = mode == ThemeMode.light;
-    // Snap by default so non-animated contexts (tests, first frame) are exact.
-    // PostDeeApp overrides [transitionProgress] each frame to animate.
     _t = _isLightMode ? 1 : 0;
-  }
-
-  /// Drives the dark→light interpolation (0 = dark, 1 = light).
-  static set transitionProgress(double value) {
-    _t = value.clamp(0.0, 1.0);
   }
 
   static bool get isLightMode => _isLightMode;
@@ -385,16 +377,6 @@ class AppTheme {
   static Color get accentCyanInk => _lerp(accentCyan, _accentCyanInkLight);
   static Color get accentPinkInk => _lerp(accentPink, _accentPinkInkLight);
   static Color get successInk => _lerp(success, _successInkLight);
-
-  /// Maps a vivid brand color to its readable light-mode "ink" variant. Use for
-  /// foreground icons whose color comes from const data (so the value itself
-  /// can't be an interpolated getter). Unknown colors are returned unchanged.
-  static Color inkFor(Color brand) {
-    if (brand == accentCyan) return accentCyanInk;
-    if (brand == accentPink) return accentPinkInk;
-    if (brand == success) return successInk;
-    return brand;
-  }
 
   static BoxDecoration get screenBackground => BoxDecoration(
         gradient: screenGradient,

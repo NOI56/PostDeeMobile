@@ -85,10 +85,6 @@ const uploaderUiTranslations = <String, (String, String)>{
     'Bản nháp giữ một bản sao video và ảnh bìa chỉ trên điện thoại này. Bản nháp không hiện trên thiết bị khác và có thể nằm trong bản sao lưu của máy.',
     'Kopya ng video at cover ang tinatago ng draft, sa phone na ito lang. Hindi ito lalabas sa ibang device at maaaring masama sa backup ng phone.'
   ),
-  'No drafts on this device yet': (
-    'Chưa có bản nháp trên thiết bị này',
-    'Wala pang draft sa device na ito'
-  ),
   'No drafts yet': ('Chưa có bản nháp', 'Wala pang draft'),
   'Delete draft': ('Xóa bản nháp', 'Burahin ang draft'),
   'Delete this draft?': ('Xóa bản nháp này?', 'Burahin ang draft na ito?'),
@@ -174,10 +170,6 @@ const uploaderUiTranslations = <String, (String, String)>{
   'The posting time is invalid. Please choose it again.': (
     'Thời gian đăng không hợp lệ. Vui lòng chọn lại.',
     'Hindi wasto ang oras ng pag-post. Pumili muli.'
-  ),
-  'Draft saved on this phone · Not posted, no post credits used': (
-    'Đã lưu bản nháp trên điện thoại · Chưa đăng, chưa dùng lượt đăng',
-    'Na-save ang draft sa phone · Hindi pa na-post, walang nagamit na post credit'
   ),
   "You're signed in to a different PostDee account now. Please reopen Drafts.": (
     'Bạn đã đăng nhập PostDee bằng tài khoản khác. Vui lòng mở lại Bản nháp.',
@@ -505,8 +497,6 @@ const uploaderUiTranslations = <String, (String, String)>{
   ),
   'Templates': ('Mẫu', 'Mga template'),
   'Loading templates...': ('Đang tải mẫu...', 'Nilo-load ang mga template...'),
-  'Load templates': ('Tải mẫu', 'I-load ang mga template'),
-  'Insert caption': ('Chèn chú thích', 'Ilagay ang caption'),
   'YouTube description': ('Mô tả YouTube', 'Paglalarawan sa YouTube'),
   'Instagram caption': ('Chú thích Instagram', 'Caption sa Instagram'),
   'Write a caption for this channel...': (
@@ -824,10 +814,6 @@ const uploaderUiTranslations = <String, (String, String)>{
   'Could not connect to PostDee.': (
     'Không kết nối được PostDee.',
     'Hindi makakonekta sa PostDee.'
-  ),
-  'An error occurred while loading templates.': (
-    'Có lỗi khi tải mẫu.',
-    'Nagkaroon ng error sa pag-load ng mga template.'
   ),
   'Could not load templates. Please try again.': (
     'Không tải được mẫu. Vui lòng thử lại.',
@@ -1153,10 +1139,6 @@ const _channelCopy = <String, (String, String)>{
     'Sẵn sàng đăng · đã kiểm tra',
     'Handa nang mag-post · nasuri na'
   ),
-  "Connected · can't confirm posting yet": (
-    'Đã kết nối · chưa kiểm tra được việc đăng',
-    'Nakakonekta · hindi pa matiyak kung makakapag-post'
-  ),
   'Reconnect this account before posting': (
     'Kết nối lại tài khoản trước khi đăng',
     'Ikonekta muli ang account bago mag-post'
@@ -1243,10 +1225,6 @@ const _channelCopy = <String, (String, String)>{
   'Choose only the channels for this post.': (
     'Chỉ chọn kênh cho bài đăng này.',
     'Piliin lang ang mga channel para sa post na ito.'
-  ),
-  'Recheck publishing permissions': (
-    'Kiểm tra lại quyền đăng',
-    'Suriin muli ang pahintulot sa pag-post'
   ),
   'Select all': ('Chọn tất cả', 'Piliin lahat'),
   'Select all that fit this clip': (
@@ -1637,10 +1615,6 @@ const _channelCopy = <String, (String, String)>{
     'Đổi ảnh bìa ở bước “Chọn video”.',
     'Palitan ang cover sa hakbang na “Pumili ng video”.'
   ),
-  'No cover selected · This channel will pick a picture from the video.': (
-    'Chưa chọn ảnh bìa · Kênh này sẽ tự chọn một hình trong video.',
-    'Walang napiling cover · Ang channel na ito ang pipili ng larawan mula sa video.'
-  ),
   'Using your selected cover': (
     'Dùng ảnh bìa đã chọn',
     'Gamit ang napiling cover'
@@ -1685,10 +1659,6 @@ const _publishingCopy = <String, (String, String)>{
     'Đăng trực tiếp · {privacy}',
     'Direktang post · {privacy}'
   ),
-  'Direct post · {privacy} · TikTok may take several minutes to process.': (
-    'Đăng trực tiếp · {privacy} · TikTok có thể xử lý vài phút.',
-    'Direktang post · {privacy} · Maaaring tumagal nang ilang minuto ang TikTok.'
-  ),
   'Could not open TikTok terms. Try again or open this link in your browser: {url}':
       (
     'Không mở được điều khoản TikTok. Thử lại hoặc mở liên kết này trong trình duyệt: {url}',
@@ -1727,18 +1697,6 @@ const _publishingCopy = <String, (String, String)>{
     'Bài được gửi thật và dùng lượt đăng.',
     'Talagang ipapadala ang post at gagamit ng post credit.'
   ),
-  'Send as draft to {destination} · {explanation}': (
-    'Gửi bản nháp đến {destination} · {explanation}',
-    'Ipadala bilang draft sa {destination} · {explanation}'
-  ),
-  'Send to drafts on {date} at {time} · {destination} · {explanation}': (
-    'Gửi vào bản nháp ngày {date} lúc {time} · {destination} · {explanation}',
-    'Ipadala sa mga draft sa {date} nang {time} · {destination} · {explanation}'
-  ),
-  'Comments: {comments} · Duet: {duet} · Stitch: {stitch}': (
-    'Bình luận: {comments} · Duet: {duet} · Stitch: {stitch}',
-    'Mga komento: {comments} · Duet: {duet} · Stitch: {stitch}'
-  ),
   'Direct post ({privacy}). TikTok may take several minutes to process.': (
     'Đăng trực tiếp ({privacy}). TikTok có thể xử lý vài phút.',
     'Direktang post ({privacy}). Maaaring tumagal nang ilang minuto ang TikTok.'
@@ -1759,10 +1717,6 @@ const _publishingCopy = <String, (String, String)>{
     'Lưu nháp trên Trang Facebook. Bài được gửi thật và dùng lượt đăng.',
     'I-save bilang draft sa Facebook Page. Talagang ipapadala ito at gagamit ng post credit.'
   ),
-  'This post was already sent earlier: {id} · {status} · So it was not sent again. The draft is still on this device.': (
-    'Bài này đã được gửi trước đó: {id} · {status} · Nên không gửi lại. Bản nháp vẫn trên thiết bị này.',
-    'Naipadala na dati ang post na ito: {id} · {status} · Kaya hindi na ipinadala ulit. Nasa device pa ang draft.'
-  ),
   '{platform}: {count} / {limit} characters': (
     '{platform}: {count} / {limit} ký tự',
     '{platform}: {count} / {limit} character'
@@ -1781,15 +1735,7 @@ const _publishingCopy = <String, (String, String)>{
     'AI không phân tích được video. Xem lại nội dung cho {count} kênh trước khi dùng.',
     'Hindi masuri ng AI ang video. Suriin ang teksto para sa {count} channel bago gamitin.'
   ),
-  ' · No AI credits used': (
-    ' · Không bị trừ lượt AI',
-    ' · Walang nagamit na AI credit'
-  ),
   'Preparing post': ('Đang chuẩn bị bài', 'Inihahanda ang post'),
-  'Checking publishing service': (
-    'Đang kiểm tra dịch vụ đăng',
-    'Sinusuri ang serbisyo ng pag-post'
-  ),
   'Checking plan': ('Đang kiểm tra gói', 'Sinusuri ang plan'),
   'Uploading video': ('Đang tải video lên', 'Ina-upload ang video'),
   'Uploading cover': ('Đang tải ảnh bìa lên', 'Ina-upload ang cover'),
@@ -1822,13 +1768,8 @@ const _publishingCopy = <String, (String, String)>{
     'Sinusubukan ang ibang paraan ({current} sa {total})'
   ),
   'Prepare': ('Chuẩn bị', 'Ihanda'),
-  'Queue': ('Xếp hàng', 'Ilagay sa pila'),
   'In progress': ('Đang thực hiện', 'Ginagawa'),
   'Waiting': ('Đang đợi', 'Naghihintay'),
-  'This percentage shows progress through the steps, not uploaded bytes.': (
-    'Phần trăm thể hiện tiến độ các bước, không phải số byte đã tải lên.',
-    'Ipinapakita ng porsiyento ang progreso ng mga hakbang, hindi ang mga na-upload na byte.'
-  ),
   'Keep this screen open while your post is prepared and sent. This step cannot be cancelled.': (
     'Giữ màn hình này mở khi chuẩn bị và gửi bài. Chưa thể hủy ở bước này.',
     'Panatilihing bukas ang screen habang inihahanda at ipinapadala ang post. Hindi makakansela sa hakbang na ito.'
@@ -1941,14 +1882,6 @@ const _publishingCopy = <String, (String, String)>{
     '{count} kênh đã phản hồi nhưng chưa rõ bài hiển thị thế nào. Xem chi tiết bài.',
     'Sumagot na ang {count} channel pero hindi pa matiyak kung paano lumabas ang post doon. Tingnan ang detalye ng post.'
   ),
-  'Sent to {count} channel as a draft inside that app · Post credits were used.': (
-    'Đã gửi vào bản nháp trong ứng dụng của {count} kênh · Đã dùng lượt đăng.',
-    'Naipadala bilang draft sa app ng {count} channel · Nagamit ang post credit.'
-  ),
-  'Sent to {count} channels as drafts inside those apps · Post credits were used.': (
-    'Đã gửi vào bản nháp trong ứng dụng của {count} kênh · Đã dùng lượt đăng.',
-    'Naipadala bilang draft sa app ng {count} channel · Nagamit ang post credit.'
-  ),
   'Sent to {count} channel as a draft inside that app. Post credits were used.': (
     'Đã gửi vào bản nháp trong ứng dụng của {count} kênh. Đã dùng lượt đăng.',
     'Naipadala bilang draft sa app ng {count} channel. Nagamit ang post credit.'
@@ -1988,18 +1921,6 @@ const _publishingCopy = <String, (String, String)>{
   'PostDee has your post for {count} channels and is sending it now.': (
     'PostDee đã nhận bài cho {count} kênh và đang gửi.',
     'Natanggap ng PostDee ang post para sa {count} channel at ipinapadala na.'
-  ),
-  'This post was already sent earlier · {result}': (
-    'Bài này đã được gửi trước đó · {result}',
-    'Naipadala na dati ang post na ito · {result}'
-  ),
-  'Sent to {count} channel · {outcome}': (
-    'Đã gửi đến {count} kênh · {outcome}',
-    'Naipadala sa {count} channel · {outcome}'
-  ),
-  'Sent to {count} channels · {outcome}': (
-    'Đã gửi đến {count} kênh · {outcome}',
-    'Naipadala sa {count} channel · {outcome}'
   ),
   'Publishing is currently unavailable': (
     'Hiện chưa thể đăng bài',
@@ -2045,10 +1966,6 @@ const _publishingCopy = <String, (String, String)>{
   'The video file is invalid. Choose another video.': (
     'Tệp video không hợp lệ. Chọn video khác.',
     'Hindi wasto ang video file. Pumili ng ibang video.'
-  ),
-  'The scheduled time must use a valid ISO format.': (
-    'Giờ lên lịch phải có định dạng ISO hợp lệ.',
-    'Dapat wastong ISO format ang nakaiskedyul na oras.'
   ),
   'This draft has an unfinished earlier upload. The draft is kept. Check your post list before sending again, so it is not posted twice.': (
     'Bản nháp có lần tải lên trước chưa xong. Bản nháp vẫn được giữ. Xem danh sách bài đăng trước khi gửi lại để không đăng trùng.',
@@ -2192,27 +2109,6 @@ const _publishingCopy = <String, (String, String)>{
     'Không chuẩn bị được video TikTok. Chưa tải gì lên. Thử lại.',
     'Hindi maihanda ang TikTok video. Walang na-upload. Subukan muli.'
   ),
-  ' · Draft deleted, but the draft list could not be refreshed.': (
-    ' · Đã xóa bản nháp nhưng chưa làm mới được danh sách.',
-    ' · Nabura ang draft pero hindi ma-refresh ang listahan.'
-  ),
-  ' · The post was queued, but the draft on this device could not be deleted.':
-      (
-    ' · Bài đăng đã được đưa vào hàng đợi nhưng không xóa được bản nháp trên thiết bị.',
-    ' · Naisama sa pila ang post pero hindi mabura ang draft sa device.'
-  ),
-  'This post was already sent earlier · ': (
-    'Bài này đã được gửi trước đó · ',
-    'Naipadala na dati ang post na ito · '
-  ),
-  'Received by PostDee for {count} channel · Sending now': (
-    'PostDee đã nhận cho {count} kênh · Đang gửi',
-    'Natanggap ng PostDee para sa {count} channel · Ipinapadala na'
-  ),
-  'Received by PostDee for {count} channels · Sending now': (
-    'PostDee đã nhận cho {count} kênh · Đang gửi',
-    'Natanggap ng PostDee para sa {count} channel · Ipinapadala na'
-  ),
   'Received by PostDee, waiting to send': (
     'PostDee đã nhận, đang chờ gửi',
     'Natanggap ng PostDee, naghihintay ipadala'
@@ -2237,10 +2133,6 @@ const _publishingCopy = <String, (String, String)>{
     'Kiểm tra lần gửi trước',
     'Tingnan ang naunang pagpapadala'
   ),
-  'Start a new post request': (
-    'Tạo yêu cầu đăng mới',
-    'Magsimula ng bagong post request'
-  ),
   'Send this post again': (
     'Gửi lại bài này',
     'Ipadala ulit ang post na ito'
@@ -2261,19 +2153,9 @@ const _publishingCopy = <String, (String, String)>{
     'Đã chuẩn bị bản nháp để gửi lại. Hãy xem lại trước khi đăng.',
     'Handa na ang draft para ipadala ulit. Suriin ito bago mag-post.'
   ),
-  'This draft has an earlier upload without TikTok duration information. Check the original submission before starting a new post request.':
-      (
-    'Bản nháp có lần tải trước thiếu thông tin thời lượng TikTok. Kiểm tra lần gửi gốc trước khi tạo yêu cầu mới.',
-    'May dating upload na walang impormasyon ng haba sa TikTok. Suriin ang orihinal na submission bago gumawa ng bagong request.'
-  ),
   'The video uploaded earlier is not ready for TikTok. Check the earlier post before sending again.': (
     'Video đã tải lên trước đó chưa sẵn sàng cho TikTok. Hãy kiểm tra bài trước trước khi gửi lại.',
     'Hindi pa handa para sa TikTok ang video na na-upload kanina. Tingnan muna ang naunang post bago ipadala ulit.'
-  ),
-  'This draft has an earlier upload that has not passed TikTok video preparation. Check your posts and destinations before starting a new post request.':
-      (
-    'Lần tải trước của bản nháp chưa qua bước chuẩn bị TikTok. Kiểm tra bài đăng và nơi đăng trước khi tạo yêu cầu mới.',
-    'Hindi pumasa sa paghahanda ng TikTok ang dating upload. Suriin ang mga post at patutunguhan bago gumawa ng bagong request.'
   ),
   'The video uploaded earlier has not finished preparing for TikTok. Check the earlier post before sending again.': (
     'Video đã tải lên trước đó chưa chuẩn bị xong cho TikTok. Hãy kiểm tra bài trước trước khi gửi lại.',
@@ -2318,18 +2200,6 @@ const _publishingCopy = <String, (String, String)>{
     'Thời gian của {channel} đã qua. Chọn giờ mới hoặc Đăng ngay.',
     'Lumipas na ang oras ng {channel}. Pumili ng bagong oras o I-post ngayon.'
   ),
-  'Received by PostDee: {done} of {total} channels · The other channels were not sent': (
-    'PostDee đã nhận {done}/{total} kênh · Các kênh còn lại chưa được gửi',
-    'Natanggap ng PostDee ang {done} sa {total} channel · Hindi pa naipapadala ang iba'
-  ),
-  'Received by PostDee: {done} of {total} channels · Trying again sends only the remaining channels': (
-    'PostDee đã nhận {done}/{total} kênh · Thử lại sẽ chỉ gửi các kênh còn lại',
-    'Natanggap ng PostDee ang {done} sa {total} channel · Sa muling pagsubok, ang natitirang mga channel lang ang ipapadala'
-  ),
-  'Already sent earlier for {found} of {total} channels · So it was not sent again. The draft is still on this device.': (
-    'Đã gửi trước đó cho {found}/{total} kênh · Nên không gửi lại. Bản nháp vẫn trên thiết bị này.',
-    'Naipadala na dati sa {found} sa {total} channel · Kaya hindi na ipinadala ulit. Nasa device pa ang draft.'
-  ),
   'Schedule {count} channel separately': (
     'Lên lịch riêng cho {count} kênh',
     'I-iskedyul nang hiwalay ang {count} channel'
@@ -2357,10 +2227,6 @@ const _clipCopy = <String, (String, String)>{
       (
     'Gói này không hỗ trợ lên lịch. Bạn có thể gửi ngay hoặc lưu nháp.',
     'Walang pag-iskedyul sa plan na ito. Maaari mong ipadala ngayon o i-save ang mga draft.'
-  ),
-  'The entire set is saved as a draft · No post credits used': (
-    'Đã lưu cả bộ thành bản nháp · Chưa dùng lượt đăng',
-    'Na-save bilang draft ang buong set · Walang post credit na nagamit'
   ),
   'Could not edit this clip. Please try again.': (
     'Không sửa được video này. Vui lòng thử lại.',
@@ -2442,10 +2308,6 @@ const _clipCopy = <String, (String, String)>{
     'Không tìm thấy video trên thiết bị',
     'Hindi available ang clip sa device'
   ),
-  'Sending started before · We check first so it is not sent twice': (
-    'Đã bắt đầu gửi · Sẽ kiểm tra trước để không gửi trùng',
-    'Nasimulan nang ipadala · Titingnan muna para hindi madoble'
-  ),
   'Custom caption · {part}': (
     'Chú thích riêng · {part}',
     'Custom na caption · {part}'
@@ -2455,10 +2317,6 @@ const _clipCopy = <String, (String, String)>{
   'Checking post credits...': (
     'Đang kiểm tra lượt đăng...',
     'Sinusuri ang post credit...'
-  ),
-  'Received by PostDee · No need to send again': (
-    'PostDee đã nhận · Không cần gửi lại',
-    'Natanggap ng PostDee · Hindi na kailangang ipadala ulit'
   ),
   'We check first so it is not sent twice.': (
     'Sẽ kiểm tra trước để không gửi trùng.',
@@ -2477,7 +2335,6 @@ const _clipCopy = <String, (String, String)>{
     'PostDee đã nhận · Gửi ngay',
     'Natanggap ng PostDee · Ipinapadala na'
   ),
-  'Send now': ('Gửi ngay', 'Ipadala ngayon'),
   'This video was already being sent. Check your post list before splitting, so nothing is posted twice.': (
     'Video này đã bắt đầu gửi. Xem danh sách bài đăng trước khi chia để không đăng trùng.',
     'Nasimulan nang ipadala ang video na ito. Tingnan muna ang mga post bago hatiin para hindi madoble.'
@@ -2502,10 +2359,6 @@ const _clipCopy = <String, (String, String)>{
   'View status and next steps': (
     'Xem trạng thái và bước tiếp theo',
     'Tingnan ang status at susunod na hakbang'
-  ),
-  'Not received by PostDee yet · Check your post list before trying again': (
-    'PostDee chưa nhận · Xem danh sách bài đăng trước khi thử lại',
-    'Hindi pa natatanggap ng PostDee · Tingnan muna ang mga post bago ulitin'
   ),
   'Received by PostDee: {accepted}/{total}': (
     'PostDee đã nhận {accepted}/{total}',
@@ -2566,7 +2419,6 @@ const _clipCopy = <String, (String, String)>{
     'Lưu thay đổi, chưa gửi',
     'I-save ang mga pagbabago nang hindi ipinapadala'
   ),
-  'Delete set': ('Xóa bộ video', 'Burahin ang set'),
   'You switched PostDee accounts. Please reopen this set.': (
     'Bạn đã đổi tài khoản PostDee. Hãy mở lại bộ video.',
     'Nagpalit ka ng PostDee account. Buksan muli ang set.'
@@ -2608,14 +2460,6 @@ const _clipCopy = <String, (String, String)>{
     'Đang chuẩn bị bộ video',
     'Inihahanda ang set ng mga clip'
   ),
-  'Original saved as a draft · Nothing uploaded or posted, no post credits used': (
-    'Đã lưu bản gốc thành bản nháp · Chưa tải lên, chưa đăng, chưa dùng lượt đăng',
-    'Na-save ang orihinal bilang draft · Walang na-upload o na-post, walang nagamit na post credit'
-  ),
-  'Saving the original as a draft · Nothing uploaded or posted, no post credits used': (
-    'Đang lưu bản gốc thành bản nháp · Chưa tải lên, chưa đăng, chưa dùng lượt đăng',
-    'Sine-save ang orihinal bilang draft · Walang na-upload o na-post, walang nagamit na post credit'
-  ),
   'Getting ready to cut...': (
     'Đang chuẩn bị cắt video...',
     'Inihahanda ang paghati ng clip...'
@@ -2648,10 +2492,6 @@ const _clipCopy = <String, (String, String)>{
     'Video này không phải 9:16. Bản gửi lên Facebook sẽ được tự động thêm viền đen.',
     'Hindi 9:16 ang video na ito. Awtomatikong lalagyan ng itim na bar para sa Facebook.'
   ),
-  'Kept on this phone only · No post credits used': (
-    'Chỉ lưu trên điện thoại này · Chưa dùng lượt đăng',
-    'Sa phone na ito lang naka-save · Walang nagamit na post credit'
-  ),
   'Kept on this phone only. No post credits used.': (
     'Chỉ lưu trên điện thoại này. Chưa dùng lượt đăng.',
     'Sa phone na ito lang naka-save. Walang nagamit na post credit.'
@@ -2659,10 +2499,6 @@ const _clipCopy = <String, (String, String)>{
   'Kept on this phone only. No post credits used. About {size} of storage.': (
     'Chỉ lưu trên điện thoại này. Chưa dùng lượt đăng. Chiếm khoảng {size}.',
     'Sa phone na ito lang naka-save. Walang nagamit na post credit. Mga {size} ang gamit.'
-  ),
-  '{kind} · Saved {time}': (
-    '{kind} · Đã lưu {time}',
-    '{kind} · Na-save {time}'
   ),
   'Open the clip set from Drafts before sending.': (
     'Mở bộ video từ Bản nháp trước khi gửi.',
@@ -2734,11 +2570,6 @@ const _clipCopy = <String, (String, String)>{
       (
     'Các kênh không thể dùng cùng điểm chia. Chỉ chia cho kênh cần thiết.',
     'Hindi puwedeng pareho ang hati sa mga channel na ito. Hatiin lang ang mga nangangailangan.'
-  ),
-  'Choose only the channels you want to post to. Channels that accept this duration can keep the full video.':
-      (
-    'Chỉ chọn các kênh bạn muốn đăng lên. Các kênh cho phép thời lượng này vẫn có thể dùng toàn bộ video.',
-    'Piliin lang ang mga channel kung saan mo gustong mag-post. Puwede pa ring gamitin ang buong video sa mga channel na pinapayagan ang haba nito.'
   ),
   'Split into parts': ('Chia thành nhiều phần', 'Hatiin sa mga bahagi'),
   // Clip split summary screen (2026-11-23 redesign).
@@ -2822,12 +2653,7 @@ const _clipCopy = <String, (String, String)>{
     'Không mở được xem trước video. Thử lại.',
     'Hindi mabuksan ang video preview. Subukan muli.'
   ),
-  'Original {minutes} min': (
-    'Bản gốc {minutes} phút',
-    'Orihinal {minutes} min'
-  ),
   'Length unavailable': ('Chưa có thời lượng', 'Hindi available ang haba'),
-  'Your original is kept': ('Bản gốc được giữ lại', 'Pinanatili ang orihinal'),
   'At least {seconds} seconds required': (
     'Cần ít nhất {seconds} giây',
     'Kailangan ng hindi bababa sa {seconds} segundo'
@@ -2841,30 +2667,11 @@ const _clipCopy = <String, (String, String)>{
     'Ipadala sa TikTok draft · Hanggang {minutes} min'
   ),
   'Up to {minutes} min': ('Tối đa {minutes} phút', 'Hanggang {minutes} min'),
-  'Recommended · Keep the full video where it fits': (
-    'Đề xuất · Giữ video đầy đủ khi phù hợp',
-    'Inirerekomenda · Panatilihin ang buong video kung kasya'
-  ),
   'Full video': ('Video đầy đủ', 'Buong video'),
-  'Length {minutes} min': ('Dài {minutes} phút', 'Haba {minutes} min'),
-  'Edit time range': ('Sửa khoảng thời gian', 'I-edit ang saklaw ng oras'),
   'Preview this part': ('Xem trước phần này', 'Silipin ang bahaging ito'),
   'Skipped ranges will not be included in the prepared clips.': (
     'Các đoạn bị bỏ qua sẽ không được đưa vào các video đã chuẩn bị.',
     'Hindi isasama sa mga nakahandang clip ang mga nilaktawang saklaw.'
-  ),
-  'Prepare {count} clip as one set and save them on this device.': (
-    'Chuẩn bị {count} video thành một bộ và lưu trên thiết bị.',
-    'Ihanda ang {count} clip bilang isang set at i-save sa device.'
-  ),
-  'Prepare {count} clips as one set and save them on this device.': (
-    'Chuẩn bị {count} video thành một bộ và lưu trên thiết bị.',
-    'Ihanda ang {count} clip bilang isang set at i-save sa device.'
-  ),
-  'Original 0:00–{end}': ('Bản gốc 0:00–{end}', 'Orihinal 0:00–{end}'),
-  'Available source range {start}–{end}': (
-    'Khoảng video gốc khả dụng {start}–{end}',
-    'Available na saklaw {start}–{end}'
   ),
   'Apply this section to every selected channel.': (
     'Áp dụng đoạn này cho mọi kênh đã chọn.',
@@ -2918,10 +2725,6 @@ const _clipCopy = <String, (String, String)>{
     'Lên lịch có từ gói Starter trở lên. Bạn có thể lưu nháp trước.',
     'Nasa Starter pataas ang pag-iskedyul. Puwede munang i-save bilang draft.'
   ),
-  'Calendar date: {date} · Tap Schedule to choose a time.': (
-    'Ngày từ lịch: {date} · Nhấn Lên lịch để chọn giờ.',
-    'Petsa sa kalendaryo: {date} · I-tap ang I-iskedyul para pumili ng oras.'
-  ),
   'Calendar date: {date}. Tap Schedule to choose a time.': (
     'Ngày từ lịch: {date}. Nhấn Lên lịch để chọn giờ.',
     'Petsa sa kalendaryo: {date}. I-tap ang I-iskedyul para pumili ng oras.'
@@ -2971,7 +2774,6 @@ const _clipCopy = <String, (String, String)>{
     'Áp dụng cho {count} phần',
     'Ilapat sa {count} bahagi'
   ),
-  'Caption for': ('Chú thích cho', 'Caption para sa'),
   'Prepared {count} clip': (
     'Đã chuẩn bị {count} video',
     '{count} clip ang naihanda'
@@ -2980,17 +2782,6 @@ const _clipCopy = <String, (String, String)>{
     'Đã chuẩn bị {count} video',
     '{count} clip ang naihanda'
   ),
-  'Prepared {count} part': (
-    'Đã chuẩn bị {count} phần',
-    '{count} bahagi ang naihanda'
-  ),
-  'Prepared {count} parts': (
-    'Đã chuẩn bị {count} phần',
-    '{count} bahagi ang naihanda'
-  ),
-  'Delivery in progress': ('Đang gửi', 'Ipinapadala na'),
-  'Delivery completed': ('Đã gửi xong', 'Tapos na ang delivery'),
-  'Delivery failed': ('Gửi thất bại', 'Nabigo ang delivery'),
   'Received by PostDee · Result not known yet': (
     'PostDee đã nhận · Chưa có kết quả gửi',
     'Natanggap ng PostDee · Wala pang resulta'
@@ -3004,14 +2795,6 @@ const _clipCopy = <String, (String, String)>{
     'Tinitingnan kung naipadala na dati'
   ),
   'Preparing video': ('Đang chuẩn bị video', 'Inihahanda ang video'),
-  'Creating the post request': (
-    'Đang tạo yêu cầu đăng',
-    'Ginagawa ang post request'
-  ),
-  'Saving the accepted result': (
-    'Đang lưu xác nhận đã nhận yêu cầu',
-    'Sine-save ang kumpirmasyong tinanggap ang request'
-  ),
   'Received by PostDee': ('PostDee đã nhận', 'Natanggap ng PostDee'),
   'Checking readiness': (
     'Đang kiểm tra trạng thái sẵn sàng',
@@ -3069,19 +2852,9 @@ const _clipCopy = <String, (String, String)>{
     'Xác minh số điện thoại trước khi gửi bộ video.',
     'I-verify ang numero bago ipadala ang set.'
   ),
-  'The existing request does not match this clip. Check its result before retrying.':
-      (
-    'Yêu cầu cũ không khớp video. Kiểm tra kết quả trước khi thử lại.',
-    'Hindi tugma sa clip ang dating request. Suriin ang resulta bago ulitin.'
-  ),
   'The earlier send has not finished. Check it in your post list.': (
     'Lần gửi trước chưa xong. Xem trong danh sách bài đăng.',
     'Hindi pa tapos ang naunang padala. Tingnan ito sa mga post.'
-  ),
-  'The existing request was not found and the posting time has passed. Check its result again.':
-      (
-    'Không tìm thấy yêu cầu cũ và giờ đăng đã qua. Kiểm tra lại kết quả.',
-    'Hindi makita ang dating request at lumipas na ang oras. Suriin muli ang resulta.'
   ),
   'The reviewed clip details changed. Review the set again.': (
     'Thông tin video đã đổi sau khi bạn xem lại. Xem lại bộ video.',
@@ -3118,10 +2891,6 @@ const _clipCopy = <String, (String, String)>{
   'Not enough post credits for the remaining clips.': (
     'Không đủ lượt đăng cho các video còn lại.',
     'Kulang ang post credit para sa natitirang clip.'
-  ),
-  'The returned post does not match this clip. Check the existing request.': (
-    'Bài trả về không khớp video. Kiểm tra yêu cầu cũ.',
-    'Hindi tugma ang ibinalik na post. Suriin ang dating request.'
   ),
   'Could not finish saving the set. Open Drafts to check its items.': (
     'Chưa lưu xong bộ video. Mở Bản nháp để kiểm tra.',
@@ -3215,11 +2984,6 @@ const _reviewAndPreviewCopy = <String, (String, String)>{
     'Xem lại thông tin và chọn thời gian đăng.',
     'Suriin ang mga detalye at piliin kung kailan ipo-post.'
   ),
-  'Keep this screen open while your post is being prepared and sent. You cannot cancel until this step finishes.':
-      (
-    'Giữ màn hình này mở khi chuẩn bị và gửi bài. Chưa thể hủy đến khi bước này hoàn tất.',
-    'Panatilihing bukas ang screen habang inihahanda at ipinapadala ang post. Hindi pa maaaring kanselahin hanggang matapos ang hakbang.'
-  ),
   'Edit caption': ('Sửa chú thích', 'I-edit ang caption'),
   'No video selected': ('Chưa chọn video', 'Walang napiling video'),
   'Your video': ('Video của bạn', 'Video mo'),
@@ -3275,10 +3039,6 @@ const _reviewAndPreviewCopy = <String, (String, String)>{
   ),
   'Reels + feed': ('Reels + bảng tin', 'Reels + feed'),
   'Reels only': ('Chỉ Reels', 'Reels lang'),
-  'Save as a draft on your Facebook Page · It is really sent and uses your post credits.': (
-    'Lưu nháp trên Trang Facebook · Bài được gửi thật và dùng lượt đăng.',
-    'I-save bilang draft sa Facebook Page · Talagang ipapadala ito at gagamit ng post credit.'
-  ),
   'Facebook settings are incomplete': (
     'Cài đặt Facebook chưa đủ',
     'Hindi kumpleto ang mga setting ng Facebook'
@@ -3326,10 +3086,6 @@ const _reviewAndPreviewCopy = <String, (String, String)>{
   'Cover selected in PostDee': (
     'Ảnh bìa chọn trong PostDee',
     'Cover na pinili sa PostDee'
-  ),
-  'Preview before sending · Appearance may vary by platform.': (
-    'Xem trước khi gửi · Giao diện có thể khác theo nền tảng.',
-    'Preview bago ipadala · Maaaring mag-iba ang hitsura sa bawat platform.'
   ),
   'Collapse caption': ('Thu gọn chú thích', 'Itago ang buong caption'),
   'Show full caption': ('Xem toàn bộ chú thích', 'Ipakita ang buong caption'),
@@ -3417,10 +3173,6 @@ const _reviewAndPreviewCopy = <String, (String, String)>{
     'Igalaw ang slider para makita ang frame, saka gamitin bilang cover.'
   ),
   'Cover on your profile': ('Ảnh bìa trên trang cá nhân', 'Cover sa iyong profile'),
-  // 'Center', 'Regular' and 'Bold' stay: other screens use them.
-  'Center': ('Căn giữa', 'Igitna'),
-  'Regular': ('Thường', 'Normal'),
-  'Bold': ('Đậm', 'Bold'),
   'Creating cover...': ('Đang tạo ảnh bìa...', 'Ginagawa ang cover...'),
   'Use this cover': ('Dùng ảnh bìa này', 'Gamitin ang cover na ito'),
   'Video preview is unavailable. You can still choose a frame and create a cover.':
@@ -3476,10 +3228,6 @@ const _reviewAndPreviewCopy = <String, (String, String)>{
   'Try opening it again, or go back and choose another video.': (
     'Thử mở lại hoặc quay lại chọn video khác.',
     'Subukang buksan muli o bumalik at pumili ng ibang video.'
-  ),
-  'Try opening the video again': (
-    'Thử mở lại video',
-    'Subukang buksan muli ang video'
   ),
   'Go back and check the post status to open the latest preview.': (
     'Quay lại kiểm tra trạng thái bài để mở bản xem trước mới nhất.',
@@ -3586,10 +3334,6 @@ const _draftsGridCopy = <String, (String, String)>{
   'Deleted {deleted} of {total} drafts. Try again for the rest.': (
     'Đã xóa {deleted}/{total} bản nháp. Hãy thử lại với phần còn lại.',
     'Nabura ang {deleted} sa {total} draft. Subukan ulit para sa iba.'
-  ),
-  'Kept on this phone only · No post credits used · About {size} of storage': (
-    'Chỉ lưu trên điện thoại này · Chưa dùng lượt đăng · Chiếm khoảng {size}',
-    'Sa phone na ito lang naka-save · Walang nagamit na post credit · Mga {size} ang gamit'
   ),
   'Clip set, {count} clips': (
     'Bộ video, {count} video',

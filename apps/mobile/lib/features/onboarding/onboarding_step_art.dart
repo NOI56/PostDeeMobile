@@ -147,14 +147,6 @@ class OnboardingArtLayout {
   /// The week card (step 3).
   final OnboardingWeekLayout? week;
 
-  /// The settled picture of the zero-based [step].
-  static OnboardingArtLayout forStep(int step, Size size) =>
-      switch (step.clamp(0, 2)) {
-        0 => gathered(size),
-        1 => clipWithChannels(size),
-        _ => plannedWeek(size),
-      };
-
   /// Step 1: the four logos gathered in reading order inside one mint
   /// square.
   static OnboardingArtLayout gathered(Size size) {
@@ -278,28 +270,6 @@ List<Rect> _gridLogos(Offset origin, double logo, double gap) => [
               origin.dy + row * (logo + gap), logo, logo),
     ];
 
-/// Artwork for one onboarding step: the story art frozen at that step, with
-/// no motion.
-///
-/// The flow mounts [OnboardingStoryArt] instead; this wrapper draws one
-/// settled step on its own. It passes the zero-based [step] and the [height]
-/// of the art slot. The art fills the slot's width (the flow caps it at 300)
-/// and composes itself for heights from 64 upwards.
-class OnboardingStepArt extends StatelessWidget {
-  const OnboardingStepArt(
-      {super.key, required this.step, required this.height});
-
-  final int step;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) => OnboardingStoryArt(
-        page: step.clamp(0, 2).toDouble(),
-        height: height,
-        animate: false,
-      );
-}
-
 /// The onboarding art as one picture across the three steps, driven by the
 /// continuous page position.
 ///
@@ -326,7 +296,9 @@ class OnboardingStepArt extends StatelessWidget {
 /// nothing.
 ///
 /// Motion is paint only inside the fixed slot: the art's own size never
-/// changes. The art is hidden from screen readers and handles no pointers.
+/// changes. The art fills the slot's width (the flow caps it at 300) and
+/// composes itself for heights from 64 upwards. The art is hidden from screen
+/// readers and handles no pointers.
 class OnboardingStoryArt extends StatefulWidget {
   const OnboardingStoryArt({
     super.key,

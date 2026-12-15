@@ -69,7 +69,6 @@ class ClipCutter(context: Context) {
 
     fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
-            "isAvailable" -> result.success(true)
             "cut" -> cut(call.arguments, result)
             "progress" -> result.success(progress(jobIdOf(call.arguments)))
             "cancel" -> {

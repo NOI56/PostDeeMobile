@@ -3281,7 +3281,7 @@ cd apps/mobile
   app/subscriptions, internal testing, Google service credentials, real Google
   Play purchase, lifecycle tests, and physical Android verification remain. Play
   Console requires a physical Android device for account verification and does
-  not accept an Emulator. The legacy direct store verifier remains a scaffold.
+  not accept an Emulator. The legacy direct store verifier scaffold was removed on 2026-12-16.
 - Social post analytics is retired; real platform metric fetchers are not launch work.
 
 ## Recommended Next Steps

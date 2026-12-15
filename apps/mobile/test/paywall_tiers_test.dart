@@ -36,10 +36,10 @@ AddonCatalogResult _catalog({List<AddonCatalogProduct>? products = _tiers,
       addonPostUnits: posts, addonAiCaptions: captions,
       catalogVersion: products == null ? null : 3, products: products);
 
-AddonConfirmationResult _confirmed(int posts, int captions, {String? productId}) =>
+AddonConfirmationResult _confirmed(int posts, int captions) =>
     AddonConfirmationResult(confirmed: true, transactionId: 'fixture-receipt',
         postUnits: posts, aiCaptions: captions, policyVersion: 2,
-        creditsExpire: false, expiresAt: null, productId: productId);
+        creditsExpire: false, expiresAt: null);
 
 class _NoCheckoutGateway implements StoreBillingGateway {
   @override
@@ -88,24 +88,11 @@ class _TierAddon extends StoreAddonService {
   _TierAddon(PostDeeAuthSessionStore sessions) : super(sessionStore: sessions);
   AddonCatalogResult catalog = _catalog();
   int catalogReads = 0;
-  int legacyReads = 0;
-  int legacyPurchases = 0;
   int retries = 0;
   bool pending = false;
   bool supported = true;
   Object? catalogError;
   Future<AddonCatalogResult>? catalogGate;
-  final queries = <String>[];
-  final purchases = <String>[];
-  final missing = <String>{};
-  final errors = <String, Object>{};
-  final gates = <String, Future<StoreProductInfo?>>{};
-  final prices = <String, String>{
-    'postdee_post40_caption25': '€1,49',
-    'postdee_post90_caption50': '¥290',
-    'postdee_post190_caption100': 'CHF 5.75',
-  };
-  Future<AddonConfirmationResult>? purchaseGate;
   @override
   bool get supportsPlatform => supported;
   @override
@@ -115,35 +102,6 @@ class _TierAddon extends StoreAddonService {
     catalogReads++;
     if (catalogError != null) throw catalogError!;
     return catalogGate == null ? catalog : await catalogGate!;
-  }
-  StoreProductInfo storeProduct(String id) => StoreProductInfo(
-      id: id, title: 'Store item', description: '', price: prices[id]!);
-  @override
-  Future<StoreProductInfo?> loadProductFor(
-      AddonCatalogResult catalog, AddonCatalogProduct product) async {
-    queries.add(product.productId);
-    if (errors.containsKey(product.productId)) throw errors[product.productId]!;
-    if (gates.containsKey(product.productId)) return await gates[product.productId]!;
-    return missing.contains(product.productId) ? null : storeProduct(product.productId);
-  }
-  @override
-  Future<StoreProductInfo?> loadProduct(AddonCatalogResult catalog) async {
-    legacyReads++;
-    return const StoreProductInfo(id: 'postdee_post100_caption50', title: '',
-        description: '', price: '€1.99');
-  }
-  @override
-  Future<AddonConfirmationResult> purchaseProduct(String productId) async {
-    purchases.add(productId);
-    if (pending) throw const StoreAddonPendingException();
-    if (purchaseGate != null) return await purchaseGate!;
-    final product = catalog.products!.firstWhere((item) => item.productId == productId);
-    return _confirmed(product.postUnits, product.aiCaptions, productId: productId);
-  }
-  @override
-  Future<AddonConfirmationResult> purchase() async {
-    legacyPurchases++;
-    return _confirmed(100, 50);
   }
   @override
   Future<AddonConfirmationResult> retryPendingPurchase() async {
@@ -245,10 +203,6 @@ void main() {
       expect(find.textContaining(language == 'th' ? 'แพ็กเติม' : 'credit pack'),
           findsNothing);
       expect(fixture.addons.catalogReads, 1);
-      expect(fixture.addons.queries, isEmpty);
-      expect(fixture.addons.legacyReads, 0);
-      expect(fixture.addons.purchases, isEmpty);
-      expect(fixture.addons.legacyPurchases, 0);
       expect(fixture.subscriptionReads, 1);
       expect(tester.takeException(), isNull);
     });
@@ -268,9 +222,7 @@ void main() {
           find.text(
               'Purchased credits left: ${credits.$1} post · ${credits.$2} AI'),
           findsOneWidget);
-      expect(fixture.addons.queries, isEmpty);
       expect(fixture.addons.catalogReads, 1);
-      expect(fixture.addons.purchases, isEmpty);
       expect(tester.takeException(), isNull);
     });
   }
@@ -297,8 +249,6 @@ void main() {
     await tester.tap(retry);
     await tester.pumpAndSettle();
     expect(fixture.addons.retries, 1);
-    expect(fixture.addons.purchases, isEmpty);
-    expect(fixture.addons.legacyPurchases, 0);
     expect(fixture.callbacks, 1);
     expect(find.text('Added 100 post credits and 50 AI credits. Purchased credits do not expire. Your monthly credits are used first.'),
         findsOneWidget);
@@ -325,8 +275,6 @@ void main() {
       if (lock == 'subscription') {
         expect(_key('paywall-addon-pending-main'), findsNothing);
       }
-      expect(fixture.addons.purchases, isEmpty);
-      expect(fixture.addons.legacyPurchases, 0);
       expect(fixture.billing.purchases, isEmpty);
       expect(tester.takeException(), isNull);
     });

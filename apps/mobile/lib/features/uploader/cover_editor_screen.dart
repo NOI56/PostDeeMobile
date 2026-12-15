@@ -17,6 +17,8 @@ import 'cover_frame_strip.dart';
 import 'cover_image_processor.dart';
 import 'cover_profile_preview_screen.dart';
 import 'cover_video_timeline.dart';
+import 'picture_content_box.dart';
+import 'picture_content_cover.dart';
 import 'review_localizations.dart';
 
 class CoverEditorRequest {
@@ -26,6 +28,7 @@ class CoverEditorRequest {
     required this.platforms,
     this.initialResult,
     this.pictureAspectRatio,
+    this.pictureContent,
   });
 
   final File videoFile;
@@ -37,6 +40,12 @@ class CoverEditorRequest {
   /// the composer read it. Null when unknown; the picker then uses the
   /// player's size.
   final double? pictureAspectRatio;
+
+  /// The wide picture between black bars the post fills the screen from,
+  /// when it does: the preview shows the cover cut from it, as the send
+  /// uploads it. The saved cover stays the whole frame's 9:16 cut, since
+  /// the seller may switch back to the whole picture.
+  final PictureContentBox? pictureContent;
 }
 
 typedef UploaderCoverEditorLauncher = Future<CoverEditorResult?> Function(
@@ -56,6 +65,7 @@ class CoverEditorScreen extends StatefulWidget {
     this.onSaved,
     this.pictureAspectRatio,
     this.readFrameStill,
+    this.pictureContent,
   });
 
   final File videoFile;
@@ -74,6 +84,9 @@ class CoverEditorScreen extends StatefulWidget {
 
   /// Reads the frame strip's stills; FFmpeg when null.
   final CoverFrameStillReader? readFrameStill;
+
+  /// See [CoverEditorRequest.pictureContent].
+  final PictureContentBox? pictureContent;
 
   @override
   State<CoverEditorScreen> createState() => _CoverEditorScreenState();
@@ -480,17 +493,30 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
 
   /// The paused player at the chosen frame, filling its box from the middle
   /// as the saved cover does: the picture is laid out in its real shape (in
-  /// square pixels) and the box cuts the sides or the top and bottom.
-  Widget _picture(VideoPlayerController controller, {Key? key}) => FittedBox(
-        fit: BoxFit.cover,
-        clipBehavior: Clip.hardEdge,
-        child: SizedBox(
-          key: key,
-          width: 1000 * _pictureAspectRatio(controller),
-          height: 1000,
-          child: VideoPlayer(controller),
-        ),
+  /// square pixels) and the box cuts the sides or the top and bottom. With
+  /// [CoverEditorScreen.pictureContent] the middle of that picture fills it
+  /// instead, as the uploaded cover does.
+  Widget _picture(VideoPlayerController controller, {Key? key}) {
+    final content = widget.pictureContent;
+    if (content != null) {
+      return PictureContentCover(
+        key: key,
+        content: content,
+        frameAspectRatio: _pictureAspectRatio(controller),
+        child: VideoPlayer(controller),
       );
+    }
+    return FittedBox(
+      fit: BoxFit.cover,
+      clipBehavior: Clip.hardEdge,
+      child: SizedBox(
+        key: key,
+        width: 1000 * _pictureAspectRatio(controller),
+        height: 1000,
+        child: VideoPlayer(controller),
+      ),
+    );
+  }
 
   double _pictureAspectRatio(VideoPlayerController controller) {
     final known = widget.pictureAspectRatio;

@@ -24,6 +24,7 @@ extension _UploaderCoverEditor on _UploaderScreenState {
           SocialPlatform.values.where(_selectedPlatforms.contains).toList(),
       initialResult: _coverResult,
       pictureAspectRatio: _clipPictureAspectRatio,
+      pictureContent: _previewFillContent,
     );
     final result = widget.openCoverEditor != null
         ? await widget.openCoverEditor!(context, request)
@@ -36,6 +37,7 @@ extension _UploaderCoverEditor on _UploaderScreenState {
                 initialResult: request.initialResult,
                 processCover: widget.coverImageProcessor,
                 pictureAspectRatio: request.pictureAspectRatio,
+                pictureContent: request.pictureContent,
               ),
             ),
           );

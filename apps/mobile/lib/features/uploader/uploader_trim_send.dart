@@ -76,6 +76,9 @@ class _TrimPreparedFile {
 
   /// The own copy of this file for destinations that cannot take it.
   List<_PublishCopy> copies = const [];
+
+  /// See [_PublishFiles.pictureContent].
+  PictureContentBox? pictureContent;
 }
 
 const _trimMediaPlatforms = {
@@ -499,24 +502,15 @@ extension _UploaderTrimSend on _UploaderScreenState {
       _updateChannelTrimState(() => _successMessage = 'กำลังอัปโหลดหน้าปก...');
       report(PublishFlowStage.uploadingCover,
           PublishProgressBudget.uploadingCover);
-      final coverLease = cover.retainTemporaryFiles();
-      try {
-        final coverUpload = await createAndUploadFileWithRetry(
-          request: CreateUploadRequest(
-            fileName: 'postdee-cover.jpg',
-            contentType: 'image/jpeg',
-            sizeBytes: cover.imageFile.lengthSync(),
-            width: 1080,
-            height: 1920,
-          ),
-          file: cover.imageFile,
+      // Every part is filled from the whole clip's picture, so any part
+      // that was says how the cover is cut.
+      coverImageS3Key = await _uploadChosenCover(cover,
+          videoFile: sourceFile,
+          fileName: fileName,
+          pictureContent:
+              files.map((file) => file.pictureContent).nonNulls.firstOrNull,
           createUpload: createUpload,
-          uploadFile: uploadVideoFile,
-        );
-        coverImageS3Key = coverUpload.videoS3Key;
-      } finally {
-        await coverLease?.release();
-      }
+          uploadFile: uploadVideoFile);
     }
 
     // Every upload is kept before the server may accept a post, so a retry
@@ -749,7 +743,8 @@ extension _UploaderTrimSend on _UploaderScreenState {
         ..reencoded = publishFiles.mainReencoded
         ..metadata = publishFiles.mainMedia
         ..durationSeconds ??= publishFiles.mainMedia?.durationSeconds
-        ..copies = publishFiles.copies;
+        ..copies = publishFiles.copies
+        ..pictureContent = publishFiles.pictureContent;
     }
     return (files: files, tikTok: preparedTikTok);
   }

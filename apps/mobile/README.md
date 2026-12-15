@@ -18,6 +18,43 @@
   post detail and trim suites still pass.
 - Not checked on a phone; customers get it with the next store build.
 
+## The cover of a post filled from a picture between black bars (2026-12-15)
+
+- Owner request 2026-12-15 ("แก้เลย"), the leftover of the section below: a
+  post that fills the screen from the picture between black bars baked into
+  a portrait clip sent the picture's middle as its video, but its chosen
+  cover (the image Instagram, and Facebook as a best effort, show) was
+  still the whole frame's 9:16 cut, bars included.
+- The send now makes the cover it uploads from the chosen frame with the
+  same cut as the video: `CoverImageRequest.pictureContent` crops the
+  picture (`pictureContentCropFilter`) after the square-pixel step and
+  before the 9:16 cover crop. The picture is the one the send's files were
+  filled from (`_PublishFiles.pictureContent`, from the plan's
+  `PublishVideoEncodeSpec.fillContent`; a trimmed send takes it from any
+  part, since every part fills from the whole clip). That cover is made for
+  the upload only (`uploader_cover_upload.dart`) and deleted after it; the
+  chosen cover itself stays the whole frame's cut, because the seller may
+  switch back to "เห็นภาพครบ". When the cut cannot be made, the chosen cover
+  is sent: a cover with bars is better than no post. A legacy imported
+  cover image is never cut. TikTok takes only a frame time, which already
+  matched.
+- What the seller sees matches: with "เต็มจอ", the cover picker's preview,
+  the clip card, the review thumbnail, the full-screen preview's cover and
+  the channel settings sheet show the chosen cover cut the same way
+  (`ChosenCoverPicture`, with the picture mapped into the cover by
+  `pictureContentInCover`).
+- Checked on desktop FFmpeg 8 with clip 09 of the 25-clip set: the app's
+  command made a 1080 x 1920 cover of the picture's middle with no bars;
+  the whole frame's cover keeps bars above and below the picture.
+- Tests: `test/picture_content_box_test.dart` (the mapping),
+  `test/cover_image_processor_test.dart` (the command),
+  `test/uploader_early_render_test.dart` (whole and trimmed sends upload
+  the cut cover; "เห็นภาพครบ" and a failed cut send the chosen one),
+  `test/uploader_cover_flow_test.dart` (the picker and the card) and
+  `test/chosen_cover_picture_test.dart`.
+- Not changed: the post's tile on Home and the Calendar is still made on
+  the phone from the whole frame. Not checked on a device.
+
 ## Fill the screen from a picture between black bars (2026-12-15)
 
 - Owner request 2026-12-15 ("ทำเลย"), item 3 of the 2026-12-14 clip-shape
@@ -57,10 +94,9 @@
   `test/uploader_cover_flow_test.dart`, two send tests in
   `test/uploader_early_render_test.dart`, one in
   `test/played_video_stream_test.dart`.
-- Not done: the cover image sent to Instagram (and Facebook, best effort)
-  is still cut from the whole frame, so it keeps the bars while the video
-  does not (TikTok takes a frame time, so it matches). Not checked on a
-  device.
+- The cover image sent to Instagram (and Facebook, best effort) was still
+  cut from the whole frame, keeping the bars; fixed the same day (section
+  above). Not checked on a device.
 
 ## AI captions look at the first 10 minutes (2026-12-15)
 

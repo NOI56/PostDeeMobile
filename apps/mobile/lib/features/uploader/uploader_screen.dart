@@ -178,6 +178,7 @@ part 'uploader_caption_windows.dart';
 part 'uploader_cover_editor.dart';
 part 'uploader_channel_reconnect.dart';
 part 'uploader_video_preview_card.dart';
+part 'uploader_cover_upload.dart';
 
 typedef UploaderSubscriptionLoader = Future<SubscriptionStatusResult>
     Function();
@@ -2734,6 +2735,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       ],
       coverImagePath: _coverResult?.localImagePath,
       coverImageBytes: _coverResult?.imageBytes,
+      coverContent: _chosenCoverFillContent,
     );
   }
 
@@ -7631,24 +7633,12 @@ class _UploaderScreenState extends State<UploaderScreen>
           }
           report(PublishFlowStage.uploadingCover,
               PublishProgressBudget.uploadingCover);
-          final coverLease = cover.retainTemporaryFiles();
-          try {
-            final coverUpload = await createAndUploadFileWithRetry(
-              request: CreateUploadRequest(
-                fileName: 'postdee-cover.jpg',
-                contentType: 'image/jpeg',
-                sizeBytes: cover.imageFile.lengthSync(),
-                width: 1080,
-                height: 1920,
-              ),
-              file: cover.imageFile,
+          coverImageS3Key = await _uploadChosenCover(cover,
+              videoFile: localVideoFile,
+              fileName: fileName,
+              pictureContent: publishFiles.pictureContent,
               createUpload: createUpload,
-              uploadFile: uploadVideoFile,
-            );
-            coverImageS3Key = coverUpload.videoS3Key;
-          } finally {
-            await coverLease?.release();
-          }
+              uploadFile: uploadVideoFile);
         }
         // Keep the completed upload keys before the server may accept the post.
         // Retrying or reopening this draft can recover an uncertain response
@@ -8383,6 +8373,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                 caption: _effectiveCaption(platform),
                 connection: _connectionDetails[platform],
                 coverResult: _coverResult,
+                coverContent: _chosenCoverFillContent,
                 beforeClip: beforeClip,
               )),
     );
@@ -8745,7 +8736,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                         _readPositiveInt(_heightController),
                                     showsChosenCover: _coverResult != null,
                                     fillsScreen: _previewFillsScreen,
-                                    fillContent: _previewFillContent,
+                                    fillContent: _clipCardFillContent,
                                     isSubmitting: _formBusy,
                                     onPickVideo: _pickVideoFile,
                                     onPreview: _openVideoPreview,
@@ -9022,6 +9013,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 tiktokDraftCaptionIncluded:
                                     _tikTokDraftCaptionIncluded,
                                 coverResult: _coverResult,
+                                coverContent: _chosenCoverFillContent,
                                 previewImagePath: _videoPoster?.localImagePath,
                                 previewImageBytes: _videoPoster?.imageBytes,
                                 videoAspectLabel: _videoAspectLabel,
@@ -10340,6 +10332,7 @@ class _PlatformSettingsSheet extends StatefulWidget {
     required this.caption,
     this.connection,
     this.coverResult,
+    this.coverContent,
     this.memoryMessage,
     this.isCurrent,
     this.beforeClip = false,
@@ -10356,6 +10349,9 @@ class _PlatformSettingsSheet extends StatefulWidget {
   final bool beforeClip;
   final SocialConnectionResult? connection;
   final CoverEditorResult? coverResult;
+
+  /// See [PublishReviewThumbnail.coverContent].
+  final PictureContentBox? coverContent;
   final String? memoryMessage;
   final bool Function()? isCurrent;
 
@@ -10788,13 +10784,11 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
                   child: SizedBox(
                       width: 48,
                       height: 72,
-                      child: cover.imageBytes != null
-                          ? Image.memory(cover.imageBytes!,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => imageFallback)
-                          : Image.file(cover.imageFile,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => imageFallback))),
+                      child: ChosenCoverPicture(
+                          bytes: cover.imageBytes,
+                          file: cover.imageFile,
+                          content: widget.coverContent,
+                          errorBuilder: (_, __, ___) => imageFallback))),
               const SizedBox(width: 12),
               Expanded(
                   child: cover.sourceKind == CoverSourceKind.videoFrame

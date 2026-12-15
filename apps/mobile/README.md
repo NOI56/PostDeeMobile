@@ -1,5 +1,24 @@
 # PostDee Mobile
 
+## Home stops offering a clip set that was fully sent (2026-12-16)
+
+- Found in the real Staging test of PR #689 (`docs/STAGING.md`, 15-16 Dec):
+  after both parts of a scheduled split set were taken and published, Home
+  still showed "ทำชุดคลิปต่อ / ถัดไป: ตรวจทั้งชุด" for the set's kept source
+  clip. It opened only the set's results, so there was nothing to continue.
+- `ClipGroupDraftListEntry.isFinishedGroup` is true when the set's valid
+  record says every active part was accepted
+  (`ClipGroupDraft.isComplete`). Home (`home_activity_section.dart`) skips
+  such a set and shows the next draft, or no draft card.
+- The composer's drafts sheet is unchanged: a finished set can still be
+  opened there to see its results, and deleted with its source clip.
+- No new text. Still open: the set's results page shows "เข้าคิวแล้ว" for
+  parts already published, because it knows only that PostDee took them.
+- Tests: three cases in `test/home_activity_section_test.dart` (a finished
+  set gives Home to an older draft; a finished set alone leaves no card; a
+  set with a part still to send keeps the card).
+- Device check: not yet.
+
 ## Checks of unreleased work on the emulator and a simulated server (2026-12-15)
 
 - Owner request 2026-12-15: test the work merged since the last store build

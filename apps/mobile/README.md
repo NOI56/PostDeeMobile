@@ -1,5 +1,29 @@
 # PostDee Mobile
 
+## Black bars are found on phones too (2026-12-15)
+
+- Found on the Pixel_8 emulator (Staging 12332, main `94590d0a`) before the
+  next store build: a portrait clip with black bars baked in never got the
+  "เห็นภาพครบ / เต็มจอ" switch, so "fill the screen from a picture between
+  black bars" (2026-12-15 entry below) and the cover cut from that picture
+  did nothing on phones. The app's FFmpeg build
+  (`ffmpeg_kit_flutter_new_video`, FFmpeg 8.1) has no `cropdetect`, so the
+  check failed and found no picture; desktop FFmpeg has it, which is why the
+  desktop checks passed. A scan of every FFmpeg filter the app's code names
+  found no other missing one.
+- `readPictureContent` (`picture_content_box.dart`) now uses `bbox`, which
+  the app's FFmpeg has: each sampled frame is averaged into 400 rows and,
+  apart, into 400 columns (`scale=...:flags=area`, made 8-bit with
+  `format=yuv420p`), and `bbox=min_val=24` finds the first and last line
+  brighter than black, the same per-line average test and limit
+  `cropdetect` used. A line at either inner edge holds part bar and part
+  picture and is left out, so the filled picture never shows a dark sliver.
+- Desktop FFmpeg 8 on the 25-clip set gives exactly the boxes `cropdetect`
+  gave: only the clip with baked bars has them (0.4 from the top, 0.2 of the
+  height).
+- Tests: `test/picture_content_box_test.dart` (rows and columns reports, the
+  edge lines, and a guard that the reader names no `cropdetect`).
+
 ## Every post goes out public (2026-12-15)
 
 - Owner decision 2026-12-15 ("แก้ตามนั้นเลย"): sellers do not post drafts
@@ -141,7 +165,8 @@
   bars baked in above and below (a landscape clip saved from another app as
   a portrait video) had no "เห็นภาพครบ / เต็มจอ" switch, and its posts kept
   the bars.
-- When such a clip is picked or opened, FFmpeg's `cropdetect` checks two
+- When such a clip is picked or opened, FFmpeg's `cropdetect` (`bbox` since
+  the entry above: the app's FFmpeg has no `cropdetect`) checks two
   frames at five times spread over the clip (each scaled to 400 x 400, the
   result written to a file with `metadata=mode=print`, so no log level can
   hide it) and keeps the smallest box holding every picture it saw

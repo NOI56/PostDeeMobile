@@ -133,7 +133,7 @@ class _ClipCaptionComposer {
             item.draftId,
             custom.contains(item.draftId),
             captions[item.draftId]?.text,
-            settings[item.draftId]?.toDraftJson()
+            settings[item.draftId]?.toChangeCheckJson()
           ],
       ]);
   void dispose() {

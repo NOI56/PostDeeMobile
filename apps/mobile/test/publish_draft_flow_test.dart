@@ -371,12 +371,12 @@ Future<void> _completeYouTubeSettings(WidgetTester tester) async {
   await tester.tap(save);
   await tester.pumpAndSettle();
   // The summary names the privacy only; "· พร้อม" was dropped (owner
-  // decision 2026-12-01).
+  // decision 2026-12-01). Every post is public (owner decision 2026-12-15).
   expect(
       find.descendant(
           of: find.byKey(
               const ValueKey('uploader-platform-row-YOUTUBE_SHORTS')),
-          matching: find.text('ส่วนตัว')),
+          matching: find.text('สาธารณะ')),
       findsOneWidget);
   expect(find.text('ส่วนตัว · พร้อม'), findsNothing);
 }

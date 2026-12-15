@@ -12,6 +12,8 @@ import 'package:postdee_mobile/features/uploader/tiktok_publishing_settings_shee
 // member can choose at once. Save still waits for this opening's own lookup.
 
 const _save = ValueKey('uploader-platform-settings-save');
+// The draft/Direct chooser was removed (owner decision 2026-12-15); this key
+// is only checked to be absent.
 const _direct = ValueKey('uploader-tiktok-mode-direct');
 const _privacy = ValueKey('uploader-tiktok-privacy');
 const _music = ValueKey('uploader-tiktok-music-consent');
@@ -211,13 +213,17 @@ void main() {
         TikTokPrivacyLevel.selfOnly);
   });
 
-  testWidgets('switching to Direct shows recent choices at once',
+  testWidgets('a remembered draft opens in Direct with recent choices at once',
       (tester) async {
     final pending = Completer<TikTokPublishingOptionsResult>();
     var calls = 0;
     await tester.pumpWidget(_app(_launcher((_) => TikTokPublishingSettingsSheet(
         directPostAvailable: true,
-        initialSettings: const PlatformPublishSettings(),
+        // Saved before every post went out public (owner decision
+        // 2026-12-15); its confirmation belonged to the draft.
+        initialSettings: const PlatformPublishSettings(
+            tiktokPublishMode: TikTokPublishMode.inboxDraft,
+            tiktokMusicUsageConfirmed: true),
         recentOptions: _options(),
         loadOptions: () {
           calls++;
@@ -225,10 +231,8 @@ void main() {
         },
         isCurrent: () => true))));
     await _tap(tester, find.text('Open settings'));
-    expect(calls, 0, reason: 'The TikTok draft needs no account details');
-    expect(find.byKey(_privacy), findsNothing);
-
-    await _tap(tester, find.byKey(_direct));
+    expect(find.byKey(_direct), findsNothing,
+        reason: 'There is no draft to choose while Direct Post is open');
     expect(calls, 1);
     expect(find.byKey(_privacy), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsNothing);

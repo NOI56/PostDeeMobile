@@ -169,11 +169,12 @@ Current status:
   the release candidate.
 - Phase 2 per-platform configuration is implemented in the working tree without
   filling the main Upload page with every field: selecting a destination reveals
-  one summary/settings action and opens that platform's sheet. New intent is
-  TikTok inbox draft; complete YouTube title/visibility/kids/AI-media answer
-  (the separate certification tick was removed 2026-11-15); Instagram
-  share-to-feed; and an explicit Facebook Page Reels
-  publish/page-draft choice. The new TikTok Direct flow adds creator-info,
+  one summary/settings action and opens that platform's sheet. Since
+  2026-12-15 every post goes out public (owner decision): TikTok Direct Post
+  whenever the server offers it (inbox draft only while it is closed);
+  YouTube always public with complete title/kids/AI-media answers (the
+  separate certification tick was removed 2026-11-15); Instagram
+  share-to-feed; and Facebook Page Reels published on the Page. The TikTok Direct flow adds creator-info,
   consent and revision checks and is delivered to Staging API/Android. It is
   gated by the server switch `TIKTOK_DIRECT_POST_ENABLED`, which is off by
   default and in Production; provider

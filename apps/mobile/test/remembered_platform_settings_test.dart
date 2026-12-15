@@ -255,21 +255,14 @@ void main() {
       .evaluate()
       .isNotEmpty;
 
-  YouTubeVisibility? youtubeVisibility(WidgetTester tester) => tester
-      .state<FormFieldState<YouTubeVisibility>>(
-          find.byKey(const ValueKey('uploader-youtube-visibility')))
-      .value;
-
-  Future<void> chooseVisibility(
-      WidgetTester tester, YouTubeVisibility visibility) async {
-    await tapKey(tester, const ValueKey('uploader-youtube-visibility'));
-    final label = switch (visibility) {
-      YouTubeVisibility.private => 'ส่วนตัว (Private)',
-      YouTubeVisibility.unlisted => 'ไม่เป็นสาธารณะ (Unlisted)',
-      YouTubeVisibility.public => 'สาธารณะ (Public)',
-    };
-    await tester.tap(find.text(label).last);
-    await tester.pumpAndSettle();
+  /// Every post goes out public (owner decision 2026-12-15): the YouTube
+  /// settings show the audience instead of offering a choice, whatever a
+  /// remembered value, older build or restored draft asked for.
+  void expectPublicYouTube(WidgetTester tester) {
+    expect(find.byKey(const ValueKey('uploader-youtube-visibility-public')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('uploader-youtube-visibility')),
+        findsNothing);
   }
 
   Future<void> completeYouTube(WidgetTester tester,
@@ -298,31 +291,32 @@ void main() {
   }
 
   testWidgets(
-      'new composer remembers YouTube visibility, audience and the AI answer, not the title',
+      'new composer remembers the YouTube audience and AI answers, not the title, and stays public',
       (tester) async {
     phoneSize(tester);
     await tester.pumpWidget(uploader());
     await selectPlatform(tester, 'YOUTUBE_SHORTS');
     await openSettings(tester);
     expect(
-        find.text('บันทึกแล้วเครื่องนี้จะจำใครดูได้ คำตอบเรื่องเนื้อหาสำหรับเด็ก '
+        find.text('บันทึกแล้วเครื่องนี้จะจำคำตอบเรื่องเนื้อหาสำหรับเด็ก '
             'และคำตอบเรื่อง AI ของช่องนี้ แต่ต้องเช็กคำตอบเรื่อง AI ทุกคลิป'),
         findsOneWidget);
-    await chooseVisibility(tester, YouTubeVisibility.unlisted);
+    expectPublicYouTube(tester);
     await tapKey(tester, const ValueKey('uploader-youtube-title-edit'));
     await tester.enterText(find.byKey(const ValueKey('uploader-youtube-title')),
         'ชื่อเฉพาะของคลิปแรก');
     await completeYouTube(tester, synthetic: true);
     await tapKey(tester, _saveKey);
     expect(defaults.saves, hasLength(1));
+    // The stored shape keeps its visibility key; it is always public now.
     expect(defaults.saves.single.value.toJson()['values'], {
-      'visibility': 'unlisted',
+      'visibility': 'public',
       'madeForKids': false,
       'containsSyntheticMedia': true,
     });
 
     await freshUploader(tester);
-    expect(youtubeVisibility(tester), YouTubeVisibility.unlisted);
+    expectPublicYouTube(tester);
     expect(selected(tester, 'uploader-youtube-made-for-kids-no'), isTrue);
     // The remembered AI answer is shown and can still be changed.
     expect(selected(tester, 'uploader-youtube-synthetic-yes'), isTrue);
@@ -351,6 +345,9 @@ void main() {
     expect(find.text('ภาพหรือเสียงจาก AI ที่ดูเหมือนจริง: มี'), findsOneWidget);
     expect(find.text('สำหรับเด็ก: ไม่ใช่'), findsOneWidget);
     expect(find.textContaining('กฎชุมชน YouTube:'), findsNothing);
+    // The remembered unlisted choice goes out public (2026-12-15).
+    expect(find.text('สาธารณะ (Public)'), findsWidgets);
+    expect(find.text('ไม่เป็นสาธารณะ (Unlisted)'), findsNothing);
     expect(defaults.saves, isEmpty);
   });
 
@@ -360,16 +357,24 @@ void main() {
     defaults.value = PlatformPublishDefaults.fromJson(const {
       'version': 1,
       'platform': 'YOUTUBE_SHORTS',
-      'values': {'visibility': 'public', 'madeForKids': true},
+      'values': {'visibility': 'private', 'madeForKids': true},
     });
     expect(defaults.value, isNotNull);
     await tester.pumpWidget(uploader());
     await selectPlatform(tester, 'YOUTUBE_SHORTS');
     await openSettings(tester);
-    expect(youtubeVisibility(tester), YouTubeVisibility.public);
+    // The older private choice comes out public; the audience answer stays.
+    expectPublicYouTube(tester);
     expect(selected(tester, 'uploader-youtube-made-for-kids-yes'), isTrue);
     // No AI answer was stored then, so the member answers it for this clip.
     expectFreshYouTubeContent(tester, 'คลิปใหม่ของร้าน');
+    await tapKey(tester, const ValueKey('uploader-youtube-synthetic-no'));
+    await tapKey(tester, _saveKey);
+    expect(defaults.saves.single.value.toJson()['values'], {
+      'visibility': 'public',
+      'madeForKids': true,
+      'containsSyntheticMedia': false,
+    });
   });
 
   testWidgets('Cancel never writes changed platform defaults', (tester) async {
@@ -382,13 +387,13 @@ void main() {
     await tester.pumpWidget(uploader());
     await selectPlatform(tester, 'YOUTUBE_SHORTS');
     await openSettings(tester);
-    await chooseVisibility(tester, YouTubeVisibility.public);
+    expectPublicYouTube(tester);
     await tapKey(tester, const ValueKey('uploader-youtube-made-for-kids-yes'));
     await tapKey(tester, _cancelKey);
     expect(defaults.saves, isEmpty);
 
     await freshUploader(tester);
-    expect(youtubeVisibility(tester), YouTubeVisibility.unlisted);
+    expectPublicYouTube(tester);
     expect(selected(tester, 'uploader-youtube-made-for-kids-no'), isTrue);
     expect(defaults.saves, isEmpty);
   });
@@ -399,13 +404,12 @@ void main() {
     await tester.pumpWidget(uploader());
     await selectPlatform(tester, 'YOUTUBE_SHORTS');
     await openSettings(tester);
-    await chooseVisibility(tester, YouTubeVisibility.public);
     await completeYouTube(tester);
     await tester.tap(find.byTooltip('ปิด').last);
     await tester.pumpAndSettle();
     expect(defaults.saves, isEmpty);
     await freshUploader(tester);
-    expect(youtubeVisibility(tester), YouTubeVisibility.private);
+    expectPublicYouTube(tester);
     expect(selected(tester, 'uploader-youtube-made-for-kids-no'), isFalse);
   });
 
@@ -422,11 +426,19 @@ void main() {
                 .value,
             isFalse);
       } else {
-        expect(selected(tester, 'uploader-facebook-page-draft'), isTrue);
+        // Every post is published on the Page (owner decision 2026-12-15),
+        // so there is no Page-draft choice to remember.
+        expect(find.byKey(const ValueKey('uploader-facebook-publish-now')),
+            findsOneWidget);
+        expect(find.byKey(const ValueKey('uploader-facebook-publish')),
+            findsNothing);
+        expect(find.byKey(const ValueKey('uploader-facebook-page-draft')),
+            findsNothing);
       }
     }
 
-    // The AI label is remembered with the delivery choice since 2026-11-15.
+    // The AI label is remembered with the delivery choice since 2026-11-15;
+    // Facebook's delivery is always publishing on the Page since 2026-12-15.
     testWidgets('$platform remembers delivery options and the AI label',
         (tester) async {
       phoneSize(tester);
@@ -437,14 +449,13 @@ void main() {
           find.text(instagram
               ? 'บันทึกแล้วเครื่องนี้จะจำการแชร์ไปยังฟีดและคำตอบเรื่อง AI '
                   'ของบัญชีนี้ แต่ต้องเช็กคำตอบเรื่อง AI ทุกคลิป'
-              : 'บันทึกแล้วเครื่องนี้จะจำวิธีเผยแพร่และคำตอบเรื่อง AI '
+              : 'บันทึกแล้วเครื่องนี้จะจำคำตอบเรื่อง AI '
                   'ของเพจนี้ แต่ต้องเช็กคำตอบเรื่อง AI ทุกคลิป'),
           findsOneWidget);
-      await tapKey(
-          tester,
-          ValueKey(instagram
-              ? 'uploader-instagram-share-to-feed'
-              : 'uploader-facebook-page-draft'));
+      if (instagram) {
+        await tapKey(
+            tester, const ValueKey('uploader-instagram-share-to-feed'));
+      }
       await tapKey(tester, ValueKey('uploader-$prefix-ai-yes'));
       await tapKey(tester, _saveKey);
       expect(defaults.saves, hasLength(1));
@@ -452,7 +463,7 @@ void main() {
           defaults.saves.single.value.toJson()['values'],
           instagram
               ? {'shareToFeed': false, 'isAiGenerated': true}
-              : {'mode': 'pageDraft', 'isAiGenerated': true});
+              : {'mode': 'publish', 'isAiGenerated': true});
 
       await freshUploader(tester, platform: platform);
       expectDelivery(tester);
@@ -482,6 +493,12 @@ void main() {
       // No label was stored then, so the member answers it for this clip.
       expect(selected(tester, 'uploader-$prefix-ai-yes'), isFalse);
       expect(selected(tester, 'uploader-$prefix-ai-no'), isFalse);
+      if (!instagram) {
+        // The older Page draft comes out published on the Page.
+        await tapKey(tester, _saveKey);
+        expect(defaults.saves.single.value.toJson()['values'],
+            {'mode': 'publish', 'isAiGenerated': null});
+      }
     });
 
     testWidgets('$platform remembered label is shown in the review',
@@ -502,6 +519,11 @@ void main() {
       expect(
           find.byKey(const ValueKey('uploader-step-review')), findsOneWidget);
       expect(find.text('สร้างโดย AI: ใช่'), findsOneWidget);
+      if (!instagram) {
+        // The remembered Page draft goes out published on the Page.
+        expect(find.text('เผยแพร่บนเพจ'), findsWidgets);
+        expect(find.textContaining('เก็บเป็นร่างบนเพจ'), findsNothing);
+      }
       expect(defaults.saves, isEmpty);
     });
 
@@ -511,9 +533,6 @@ void main() {
       await tester.pumpWidget(uploader());
       await selectPlatform(tester, platform);
       await openSettings(tester, platform);
-      if (!instagram) {
-        await tapKey(tester, const ValueKey('uploader-facebook-page-draft'));
-      }
       await tapKey(tester, ValueKey('uploader-$prefix-ai-no'));
       await tapKey(tester, _saveKey);
       await goToUploaderStep(tester, 0);
@@ -607,22 +626,15 @@ void main() {
             tiktokPublishMode: TikTokPublishMode.directPost));
     await tester.pumpWidget(uploader());
     await selectPlatform(tester, 'TIKTOK');
-    // Review opens TikTok's settings in place, still in Direct Post.
+    // Review opens TikTok's settings in place, still in Direct Post, with no
+    // way to send a draft instead (owner decision 2026-12-15).
     await tapKey(tester, const ValueKey('uploader-progress-3'));
     expect(find.byKey(const ValueKey('uploader-platform-settings-sheet')),
         findsOneWidget);
-    expect(
-        tester
-            .widget<ChoiceChip>(
-                find.byKey(const ValueKey('uploader-tiktok-mode-direct')))
-            .selected,
-        isTrue);
-    expect(
-        tester
-            .widget<ChoiceChip>(
-                find.byKey(const ValueKey('uploader-tiktok-mode-inbox')))
-            .selected,
-        isFalse);
+    expect(find.byKey(const ValueKey('uploader-tiktok-mode-direct')),
+        findsNothing);
+    expect(find.byKey(const ValueKey('uploader-tiktok-mode-inbox')),
+        findsNothing);
     expect(
         tester
             .state<FormFieldState<TikTokPrivacyLevel>>(
@@ -751,7 +763,6 @@ void main() {
     await tester.pumpWidget(uploader());
     await selectPlatform(tester, 'YOUTUBE_SHORTS');
     await openSettings(tester);
-    await chooseVisibility(tester, YouTubeVisibility.unlisted);
     await completeYouTube(tester, synthetic: true);
     await tapKey(tester, _saveKey);
     final loadsAfterSave = defaults.loads.length;
@@ -763,7 +774,7 @@ void main() {
 
     await openSettings(tester);
     expect(defaults.loads, hasLength(loadsAfterSave));
-    expect(youtubeVisibility(tester), YouTubeVisibility.unlisted);
+    expectPublicYouTube(tester);
     expect(selected(tester, 'uploader-youtube-made-for-kids-no'), isTrue);
     expect(selected(tester, 'uploader-youtube-synthetic-yes'), isTrue);
   });
@@ -795,7 +806,6 @@ void main() {
     await tester.pumpWidget(uploader());
     await selectPlatform(tester, 'YOUTUBE_SHORTS');
     await openSettings(tester);
-    await chooseVisibility(tester, YouTubeVisibility.unlisted);
     await completeYouTube(tester, synthetic: true);
     await tapKey(tester, _saveKey);
     expect(
@@ -803,7 +813,8 @@ void main() {
         findsOneWidget);
     expect(find.textContaining('private-storage-error'), findsNothing);
     await openSettings(tester);
-    expect(youtubeVisibility(tester), YouTubeVisibility.unlisted);
+    expectPublicYouTube(tester);
+    expect(selected(tester, 'uploader-youtube-made-for-kids-no'), isTrue);
     expect(selected(tester, 'uploader-youtube-synthetic-yes'), isTrue);
     expect(defaults.saves, isEmpty);
   });
@@ -862,7 +873,7 @@ void main() {
             youtubeVisibility: YouTubeVisibility.public,
             youtubeMadeForKids: true)));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('uploader-youtube-visibility')),
+    expect(find.byKey(const ValueKey('uploader-youtube-visibility-public')),
         findsNothing);
     final save = find.byKey(_saveKey);
     if (save.evaluate().isNotEmpty) {
@@ -962,7 +973,9 @@ void main() {
     await goToUploaderStep(tester, 2);
     await openSettings(tester);
     expect(defaults.loads, isEmpty);
-    expect(youtubeVisibility(tester), YouTubeVisibility.unlisted);
+    // The draft's unlisted choice goes out public (2026-12-15); its own
+    // answers still win over the remembered ones.
+    expectPublicYouTube(tester);
     expect(selected(tester, 'uploader-youtube-made-for-kids-no'), isTrue);
     expect(selected(tester, 'uploader-youtube-synthetic-yes'), isTrue);
     // The draft's answers are complete; no tick has to be given again.
@@ -975,6 +988,13 @@ void main() {
             .controller!
             .text,
         'ชื่อที่ตั้งในร่างเดิม');
+    await tapKey(tester, _cancelKey);
+    await tapKey(tester, const ValueKey('uploader-save-draft-button'));
+    expect(drafts.savedRequests, hasLength(2));
+    final resaved = drafts.savedRequests.last.platformSettings;
+    expect(resaved.youtubeVisibility, YouTubeVisibility.public);
+    expect(resaved.youtubeMadeForKids, isFalse);
+    expect(resaved.youtubeTitle, 'ชื่อที่ตั้งในร่างเดิม');
   });
 
   testWidgets(
@@ -997,12 +1017,11 @@ void main() {
     await tester.pumpWidget(uploader());
     await selectPlatform(tester, 'TIKTOK');
     await openSettings(tester, 'TIKTOK');
-    expect(
-        tester
-            .widget<ChoiceChip>(
-                find.byKey(const ValueKey('uploader-tiktok-mode-direct')))
-            .selected,
-        isTrue);
+    // Direct Post, the only way while TikTok offers it (2026-12-15).
+    expect(find.byKey(const ValueKey('uploader-tiktok-mode-direct')),
+        findsNothing);
+    expect(find.byKey(const ValueKey('uploader-tiktok-mode-inbox')),
+        findsNothing);
     expect(creatorLoads, 1);
     expect(
         tester
@@ -1055,8 +1074,8 @@ void main() {
     await openSettings(tester, 'TIKTOK');
     expect(find.byKey(const ValueKey('uploader-platform-settings-sheet')),
         findsOneWidget);
-    expect(find.byKey(const ValueKey('uploader-tiktok-mode-direct')),
-        findsNothing);
+    // The draft: no Direct Post audience to choose.
+    expect(find.byKey(const ValueKey('uploader-tiktok-privacy')), findsNothing);
     expect(creatorLoads, 0);
     await tapKey(tester, _cancelKey);
     expect(defaults.saves, isEmpty,
@@ -1095,7 +1114,6 @@ void main() {
     await tester.pumpWidget(uploader());
     await selectPlatform(tester, 'YOUTUBE_SHORTS');
     await openSettings(tester);
-    await chooseVisibility(tester, YouTubeVisibility.unlisted);
     await tapKey(tester, const ValueKey('uploader-youtube-title-edit'));
     await tester.enterText(find.byKey(const ValueKey('uploader-youtube-title')),
         'ชื่อเฉพาะของคลิปแรก');
@@ -1105,7 +1123,7 @@ void main() {
     await tapKey(tester, const ValueKey('uploader-video-preview-picker'));
     await goToUploaderStep(tester, 2);
     await openSettings(tester);
-    expect(youtubeVisibility(tester), YouTubeVisibility.unlisted);
+    expectPublicYouTube(tester);
     expect(selected(tester, 'uploader-youtube-made-for-kids-no'), isTrue);
     // The AI answer is reusable like the audience (2026-11-15) and stays
     // visible for the member to check against the new clip.
@@ -1120,7 +1138,6 @@ void main() {
     await tester.pumpWidget(uploader());
     await selectPlatform(tester, 'YOUTUBE_SHORTS');
     await openSettings(tester);
-    await chooseVisibility(tester, YouTubeVisibility.unlisted);
     await completeYouTube(tester, synthetic: true);
     await tapKey(tester, _saveKey);
     final originalScope = defaults.saves.single.scope;
@@ -1143,7 +1160,7 @@ void main() {
     await goToUploaderStep(tester, 2);
     await openSettings(tester);
     expect(defaults.loads.last, isNot(originalScope));
-    expect(youtubeVisibility(tester), YouTubeVisibility.private);
+    expectPublicYouTube(tester);
     expect(selected(tester, 'uploader-youtube-made-for-kids-no'), isFalse);
     expect(selected(tester, 'uploader-youtube-made-for-kids-yes'), isFalse);
     expectFreshYouTubeContent(tester, 'คลิปใหม่ของร้าน');

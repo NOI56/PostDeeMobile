@@ -361,19 +361,25 @@ Future<void> pickWebVideo(
           : 'web-composer-change-video');
 }
 
-/// Opens TikTok's settings, picks Direct Post and saves it.
+/// Opens TikTok's settings, which go out as a Direct Post whenever TikTok
+/// offers it (owner decision 2026-12-15), and saves them.
 Future<void> saveTikTokDirectPost(WidgetTester tester) async {
   await tapKey(tester, 'web-composer-settings-TIKTOK');
-  await tester.tap(find.byKey(const ValueKey('uploader-tiktok-mode-direct')));
-  await tester.pumpAndSettle();
+  expect(find.byKey(const ValueKey('uploader-tiktok-mode-direct')),
+      findsNothing);
   await tester
       .tap(find.byKey(const ValueKey('uploader-platform-settings-save')));
   await tester.pumpAndSettle();
 }
 
 /// Opens YouTube's settings and answers both required questions with "no".
+/// Who can view is fixed to public (owner decision 2026-12-15).
 Future<void> saveYouTubeAnswers(WidgetTester tester) async {
   await tapKey(tester, 'web-composer-settings-YOUTUBE_SHORTS');
+  expect(find.byKey(const ValueKey('web-composer-youtube-visibility')),
+      findsNothing);
+  expect(find.byKey(const ValueKey('uploader-youtube-visibility-public')),
+      findsOneWidget);
   await tapKey(tester, 'web-composer-youtube-made-for-kids-no');
   await tapKey(tester, 'web-composer-youtube-synthetic-no');
   await tester

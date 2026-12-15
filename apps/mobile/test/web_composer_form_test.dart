@@ -159,7 +159,9 @@ void main() {
 
       expect(submitEnabled(tester), isTrue);
       expect(find.text('Ready · Direct post'), findsOneWidget);
-      expect(gateway.tikTokOptionRequests, [null]);
+      // Each opening reads the account's options: TikTok posts directly
+      // whenever it can (owner decision 2026-12-15).
+      expect(gateway.tikTokOptionRequests, [null, null]);
     });
 
     testWidgets('a new video asks for TikTok confirmations again',

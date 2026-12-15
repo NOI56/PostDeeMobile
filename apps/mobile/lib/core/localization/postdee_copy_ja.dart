@@ -1486,14 +1486,16 @@ const japaneseUiTranslations = <String, String>{
       '投稿前にInstagramの設定を完了してください。',
   'This channel is not ready for posting yet.':
       'このチャンネルはまだ投稿の準備ができていません。',
-  'Only the sending method is remembered. TikTok\'s rules require choosing who can view, interactions and confirmations for every clip.':
-      '送信方法のみ記憶されます。TikTokのルールにより、公開範囲、インタラクション、確認事項はクリップごとに選ぶ必要があります。',
-  'This device remembers who can view, the made-for-kids answer and the AI answer for this channel. Check the AI answer for every clip.':
-      'この端末は、このチャンネルの公開範囲、子ども向けかどうかの回答、AIの回答を記憶します。AIの回答はクリップごとに確認してください。',
+  'TikTok\'s rules ask for these settings again on every clip, so this device does not remember them.':
+      'TikTokのルールにより、これらの設定はクリップごとに毎回行う必要があるため、この端末には記憶されません。',
+  'This device remembers the made-for-kids answer and the AI answer for this channel. Check the AI answer for every clip.':
+      'この端末は、このチャンネルの子ども向けかどうかの回答とAIの回答を記憶します。AIの回答はクリップごとに確認してください。',
   'This device remembers sharing to feed and the AI answer for this account. Check the AI answer for every clip.':
       'この端末は、このアカウントのフィードへのシェア設定とAIの回答を記憶します。AIの回答はクリップごとに確認してください。',
-  'This device remembers the publishing method and the AI answer for this Page. Check the AI answer for every clip.':
-      'この端末は、このページの投稿方法とAIの回答を記憶します。AIの回答はクリップごとに確認してください。',
+  'This device remembers the AI answer for this Page. Check the AI answer for every clip.':
+      'この端末は、このページのAIの回答を記憶します。AIの回答はクリップごとに確認してください。',
+  'The clip is published on the Page right away. Anyone who sees the Page sees the clip.':
+      'クリップはすぐにページに公開されます。ページを見られる人は誰でもクリップを見られます。',
   'The account or this post has changed. Close and reopen TikTok settings.':
       'アカウントまたはこの投稿が変更されました。TikTokの設定を閉じて開き直してください。',
   'Could not load the latest TikTok options. Please try again.':

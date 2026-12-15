@@ -212,10 +212,16 @@ Current mobile pieces:
   remembered channel settings), and entering review runs every check in step
   order and stops on the step that owns the first problem. A channel whose
   settings still need an answer (TikTok Direct Post's per-post choices, a
-  first YouTube or Facebook answer) gets its settings sheet over the step the
+  first YouTube answer) gets its settings sheet over the step the
   seller is on; saving runs the check again, closing it unsaved goes to the
   channels step, and Next on a step the check sent the seller back to returns
-  straight to the review check (`uploader_step_navigation.dart`). The flow
+  straight to the review check (`uploader_step_navigation.dart`). Every post
+  goes out public (owner decision 2026-12-15): after every state change the
+  composer passes its settings, and each editable clip-set part's, through
+  `PlatformPublishSettings.withPublicPosting` (`uploader_public_posting.dart`),
+  which makes YouTube public, Facebook publish on the Page and TikTok a
+  Direct Post whenever the connection offers it, so Facebook, Instagram and
+  Threads never stop the channels step. The flow
   has local poster/full-screen
   playback, manual AI caption requests, explicit draft saving and
   changed-form exit choices. The final step embeds
@@ -251,8 +257,9 @@ Current mobile pieces:
   `/channel-presets` for the signed-in owner and reload when the owner
   changes; an older API (404) hides the row. Applying a set chooses each
   channel's saved account first, then fills only the allowlisted reusable
-  values (for YouTube: visibility, made-for-kids and, since 2026-11-15, the
-  AI-media answer; for Instagram and Facebook also their AI label) and records
+  values (for YouTube: made-for-kids and, since 2026-11-15, the AI-media
+  answer; its saved visibility is turned public since 2026-12-15; for
+  Instagram and Facebook also their AI label) and records
   them as the channel's settings binding, so this device's
   remembered per-channel defaults do not override them; a channel whose saved
   account is gone or locked is left out instead of posting to another account.

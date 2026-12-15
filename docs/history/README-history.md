@@ -14,6 +14,16 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Every post goes out public (2026-12-15, local candidate)
+
+- Owner: sellers do not post drafts or private videos. YouTube is always
+  public, TikTok posts directly whenever Direct Post is open (a draft only
+  while it is closed; the free plan still picks who can view, as TikTok's
+  rules require), and Facebook always publishes on the Page. Older choices
+  from remembered settings, presets, drafts or "post again" become public.
+  The channels step stops only for TikTok's per-post settings and YouTube's
+  first two answers. App and website only; see `apps/mobile/README.md`.
+
 ## A sent post's video and the part trimmer play under another window (2026-12-15, local candidate)
 
 - Owner: in the Play Store app a preview would not play even without a call, and a tap changed nothing. That build ignores taps while another window has focus (a call's floating window, a chat bubble, a floating app window), already fixed for the full-screen previews on 2026-12-14. A sent post's "watch" (it showed "the video preview is not ready") and the part trimmer (it paused) now treat such a window as still on screen too, so every clip viewer behaves the same. App only; see `apps/mobile/README.md`.

@@ -768,7 +768,8 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('ส่งไปจริงและใช้เครดิตโพสต์'), findsNWidgets(2));
-    expect(find.text('ส่วนตัว (Private)'), findsOneWidget);
+    // New settings are public on YouTube (owner decision 2026-12-15).
+    expect(find.text('สาธารณะ (Public)'), findsOneWidget);
     expect(find.text('Reels + ฟีด'), findsOneWidget);
     expect(find.text('Facebook Reels'), findsOneWidget);
     expect(find.text('@seller'), findsOneWidget);

@@ -188,10 +188,16 @@ void main() {
     });
 
     test('old YouTube answers serialize only the persisted visibility', () {
+      // Submissions saved before every post went out public (2026-12-15)
+      // may hold private; recovery repeats exactly what was stored.
       for (final settings in [
-        const PlatformPublishSettings(),
-        const PlatformPublishSettings(youtubeTitle: 'ชื่อเดิม'),
         const PlatformPublishSettings(
+            youtubeVisibility: YouTubeVisibility.private),
+        const PlatformPublishSettings(
+            youtubeTitle: 'ชื่อเดิม',
+            youtubeVisibility: YouTubeVisibility.private),
+        const PlatformPublishSettings(
+          youtubeVisibility: YouTubeVisibility.private,
           youtubeMadeForKids: false,
           youtubeContainsSyntheticMedia: false,
         ),
@@ -202,6 +208,10 @@ void main() {
             {
               'YOUTUBE_SHORTS': {'visibility': 'private'},
             });
+        expect(
+            PlatformPublishSettings.fromDraftJson(settings.toDraftJson())
+                .youtubeVisibility,
+            YouTubeVisibility.private);
         expect(
             () => settings
                 .toApiJson(selectedPlatforms: {SocialPlatform.youtubeShorts}),
@@ -613,6 +623,8 @@ void main() {
       facebookPublishMode: FacebookPublishMode.pageDraft,
     );
 
+    // New settings are public on YouTube (owner decision 2026-12-15); a
+    // stored Facebook choice is sent as it is.
     expect(
       settings.toApiJson(
         selectedPlatforms: const {
@@ -626,7 +638,7 @@ void main() {
         'TIKTOK': {'publishMode': 'INBOX_DRAFT'},
         'YOUTUBE_SHORTS': {
           'title': 'คลิปสินค้าใหม่',
-          'visibility': 'private',
+          'visibility': 'public',
           'madeForKids': false,
           'containsSyntheticMedia': true,
         },
@@ -642,7 +654,7 @@ void main() {
       {
         'YOUTUBE_SHORTS': {
           'title': 'คลิปสินค้าใหม่',
-          'visibility': 'private',
+          'visibility': 'public',
           'madeForKids': false,
           'containsSyntheticMedia': true,
         },

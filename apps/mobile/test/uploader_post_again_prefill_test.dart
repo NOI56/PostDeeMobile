@@ -149,10 +149,11 @@ void main() {
     expect(draft.platformSettings.platformCaptions[SocialPlatform.tiktok],
         'TikTok from failed post');
     expect(draft.platformSettings.youtubeTitle, 'Carried title');
-    expect(
-        draft.platformSettings.youtubeVisibility, YouTubeVisibility.unlisted);
+    // Posted again, the unlisted video and the Page draft go out public
+    // (owner decision 2026-12-15).
+    expect(draft.platformSettings.youtubeVisibility, YouTubeVisibility.public);
     expect(draft.platformSettings.facebookPublishMode,
-        FacebookPublishMode.pageDraft);
+        FacebookPublishMode.publish);
     expect(draft.submissionRequestId, isNot('previous-post'));
     expect(draft.scheduledAt, isNull);
     expect(uploads, 0);

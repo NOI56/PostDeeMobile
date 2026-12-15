@@ -23,6 +23,8 @@ const _revision =
     'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const _saveKey = ValueKey('uploader-platform-settings-save');
 const _cancelKey = ValueKey('uploader-platform-settings-cancel');
+// The draft/Direct chooser was removed (owner decision 2026-12-15); these
+// keys are only checked to be absent.
 const _inboxKey = ValueKey('uploader-tiktok-mode-inbox');
 const _directKey = ValueKey('uploader-tiktok-mode-direct');
 const _pro = SubscriptionStatusResult(
@@ -408,7 +410,7 @@ void main() {
   });
 
   testWidgets(
-    'YouTube answers survive later visibility and title changes, with no tick',
+    'YouTube answers survive later title changes, with no tick and a public audience',
     (tester) async {
       usePhoneSize(tester);
       await tester.pumpWidget(uploader());
@@ -419,6 +421,13 @@ void main() {
           findsNothing);
       expect(find.byType(CheckboxListTile), findsNothing);
       expect(find.textContaining('กฎชุมชน'), findsNothing);
+      // Every post goes out public (owner decision 2026-12-15): the audience
+      // is shown, not chosen.
+      expect(find.byKey(const ValueKey('uploader-youtube-visibility')),
+          findsNothing);
+      expect(find.byKey(const ValueKey('uploader-youtube-visibility-public')),
+          findsOneWidget);
+      expect(find.text('สาธารณะ (Public)'), findsOneWidget);
       await tapKey(
         tester,
         const ValueKey('uploader-youtube-made-for-kids-yes'),
@@ -434,9 +443,6 @@ void main() {
         isNotNull,
       );
 
-      await tapKey(tester, const ValueKey('uploader-youtube-visibility'));
-      await tester.tap(find.text('สาธารณะ (Public)').last);
-      await tester.pumpAndSettle();
       await editYouTubeTitle(tester, 'ชื่อที่แก้หลังตอบแล้ว');
       expect(settingSelected('uploader-youtube-made-for-kids-yes'), isTrue);
       expect(settingSelected('uploader-youtube-synthetic-yes'), isTrue);
@@ -449,14 +455,8 @@ void main() {
       await openSettings(tester, 'YOUTUBE_SHORTS');
       expect(settingSelected('uploader-youtube-made-for-kids-yes'), isTrue);
       expect(settingSelected('uploader-youtube-synthetic-yes'), isTrue);
-      expect(
-        tester
-            .state<FormFieldState<YouTubeVisibility>>(
-              find.byKey(const ValueKey('uploader-youtube-visibility')),
-            )
-            .value,
-        YouTubeVisibility.public,
-      );
+      expect(find.byKey(const ValueKey('uploader-youtube-visibility-public')),
+          findsOneWidget);
       await tapKey(tester, _saveKey);
       await submit(tester);
       expect(requests.single.platformSettings['YOUTUBE_SHORTS'], {
@@ -510,33 +510,37 @@ void main() {
     );
 
     testWidgets(
-      'Facebook retains explicit AI $aiGenerated while changing publish mode',
+      'Facebook retains explicit AI $aiGenerated and always publishes on the Page',
       (tester) async {
         usePhoneSize(tester);
         await tester.pumpWidget(uploader());
         await selectPlatform(tester, 'FACEBOOK_REELS');
         await openSettings(tester, 'FACEBOOK_REELS');
+        // Every post goes out public (owner decision 2026-12-15): there is no
+        // choice between publishing and a Page draft.
+        for (final removed in [
+          'uploader-facebook-publish',
+          'uploader-facebook-page-draft',
+          'uploader-facebook-page-draft-closed',
+        ]) {
+          expect(find.byKey(ValueKey(removed)), findsNothing);
+        }
+        expect(find.byKey(const ValueKey('uploader-facebook-publish-now')),
+            findsOneWidget);
         final aiKey = aiGenerated
             ? 'uploader-facebook-ai-yes'
             : 'uploader-facebook-ai-no';
         await tapKey(tester, ValueKey(aiKey));
-        for (final modeKey in [
-          'uploader-facebook-page-draft',
-          'uploader-facebook-publish',
-          'uploader-facebook-page-draft',
-        ]) {
-          await tapKey(tester, ValueKey(modeKey));
-          expect(settingSelected(modeKey), isTrue);
-          expect(settingSelected(aiKey), isTrue);
-        }
+        expect(settingSelected(aiKey), isTrue);
         await tapKey(tester, _saveKey);
         await openSettings(tester, 'FACEBOOK_REELS');
         expect(settingSelected(aiKey), isTrue);
-        expect(settingSelected('uploader-facebook-page-draft'), isTrue);
+        expect(find.byKey(const ValueKey('uploader-facebook-publish-now')),
+            findsOneWidget);
         await tapKey(tester, _saveKey);
         await submit(tester);
         expect(requests.single.platformSettings['FACEBOOK_REELS'], {
-          'publishMode': 'PAGE_DRAFT',
+          'publishMode': 'PUBLISH',
           'isAiGenerated': aiGenerated,
         });
       },
@@ -563,7 +567,6 @@ void main() {
       await tapKey(tester, const ValueKey('uploader-platform-FACEBOOK_REELS'));
       await openSettings(tester, 'FACEBOOK_REELS');
       await tapKey(tester, const ValueKey('uploader-facebook-ai-yes'));
-      await tapKey(tester, const ValueKey('uploader-facebook-page-draft'));
       await tapKey(tester, _cancelKey);
 
       await openSettings(tester, 'YOUTUBE_SHORTS');
@@ -593,20 +596,19 @@ void main() {
       await tapKey(tester, _cancelKey);
 
       await openSettings(tester, 'FACEBOOK_REELS');
-      expect(settingSelected('uploader-facebook-page-draft'), isFalse);
       expect(settingSelected('uploader-facebook-ai-yes'), isFalse);
+      // The Page always publishes, so no choice holds Save back.
       expect(
         tester.widget<FilledButton>(find.byKey(_saveKey)).onPressed,
-        isNull,
+        isNotNull,
       );
       await tapKey(tester, const ValueKey('uploader-facebook-ai-no'));
-      await tapKey(tester, const ValueKey('uploader-facebook-publish'));
       await tapKey(tester, _saveKey);
       await submit(tester);
       expect(requests.single.platformSettings, {
         'YOUTUBE_SHORTS': {
           'title': 'ชื่อเฉพาะ YouTube',
-          'visibility': 'private',
+          'visibility': 'public',
           'madeForKids': false,
           'containsSyntheticMedia': false,
         },
@@ -660,28 +662,34 @@ void main() {
         isTrue);
   });
 
-  testWidgets('Facebook Cancel keeps mode unset and Save preserves explicit No',
+  testWidgets('Facebook Cancel discards the AI answer and Save preserves explicit No',
       (tester) async {
     usePhoneSize(tester);
     await tester.pumpWidget(uploader());
     await selectPlatform(tester, 'FACEBOOK_REELS');
     await openSettings(tester, 'FACEBOOK_REELS');
     expect(find.text('เพจ Facebook ทดสอบ'), findsWidgets);
-    await tapKey(tester, const ValueKey('uploader-facebook-page-draft'));
     await tapKey(tester, const ValueKey('uploader-facebook-ai-yes'));
     await tapKey(tester, _cancelKey);
 
     await openSettings(tester, 'FACEBOOK_REELS');
-    expect(tester.widget<FilledButton>(find.byKey(_saveKey)).onPressed, isNull);
-    await tapKey(tester, const ValueKey('uploader-facebook-page-draft'));
+    expect(settingSelected('uploader-facebook-ai-yes'), isFalse,
+        reason: 'Cancel must not keep the AI answer');
+    // Every post is published on the Page (owner decision 2026-12-15), so
+    // there is no Page choice to make before saving.
+    expect(find.byKey(const ValueKey('uploader-facebook-page-draft')),
+        findsNothing);
+    expect(
+        tester.widget<FilledButton>(find.byKey(_saveKey)).onPressed, isNotNull);
     await tapKey(tester, const ValueKey('uploader-facebook-ai-no'));
     await tapKey(tester, _saveKey);
     await goToUploaderStep(tester, 3);
     expect(find.textContaining('สร้างโดย AI: ไม่ใช่'), findsWidgets);
-    expect(find.textContaining('ร่างบนเพจ'), findsWidgets);
+    expect(find.textContaining('เผยแพร่บนเพจ'), findsWidgets);
+    expect(find.textContaining('ร่างบนเพจ'), findsNothing);
     await tapKey(tester, const ValueKey('publish-review-confirm'));
     expect(requests.single.platformSettings['FACEBOOK_REELS'], {
-      'publishMode': 'PAGE_DRAFT',
+      'publishMode': 'PUBLISH',
       'isAiGenerated': false,
     });
     expect(
@@ -690,7 +698,8 @@ void main() {
         isFalse);
   });
 
-  testWidgets('saving historical Meta settings leaves optional AI unanswered',
+  testWidgets(
+      'saving historical Meta settings leaves optional AI unanswered and publishes on the Page',
       (tester) async {
     usePhoneSize(tester);
     final saved = await store.saveDraft(PublishDraftSaveRequest(
@@ -722,9 +731,11 @@ void main() {
       await tapKey(tester, _saveKey);
     }
     await submit(tester);
+    // A Page draft saved before every post went out public (owner decision
+    // 2026-12-15) is now published on the Page.
     expect(requests.single.platformSettings, {
       'INSTAGRAM_REELS': {'shareToFeed': false},
-      'FACEBOOK_REELS': {'publishMode': 'PAGE_DRAFT'},
+      'FACEBOOK_REELS': {'publishMode': 'PUBLISH'},
     });
   });
 
@@ -772,6 +783,9 @@ void main() {
     WidgetTester tester, {
     required Future<TikTokPublishingOptionsResult> Function() loadOptions,
     PlatformPublishSettings initialSettings = const PlatformPublishSettings(),
+    // The sheet posts directly while Direct Post is open, and sends the
+    // draft only while it is closed (owner decision 2026-12-15).
+    bool directPostAvailable = true,
     ValueChanged<TikTokSettingsSelection?>? onClosed,
     double keyboard = 0,
     double textScale = 1,
@@ -795,7 +809,7 @@ void main() {
                 isScrollControlled: true,
                 useSafeArea: true,
                 builder: (_) => TikTokPublishingSettingsSheet(
-                  directPostAvailable: true,
+                  directPostAvailable: directPostAvailable,
                   initialSettings: initialSettings,
                   loadOptions: loadOptions,
                   isCurrent: () => true,
@@ -814,17 +828,21 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('TikTok Inbox opens compactly without loading Direct options',
+  testWidgets(
+      'TikTok draft opens compactly without loading Direct options while Direct Post is closed',
       (tester) async {
     var loads = 0;
     TikTokSettingsSelection? selection;
     await openTikTok(tester,
+        directPostAvailable: false,
         loadOptions: () async {
           loads++;
           return _options();
         },
         onClosed: (value) => selection = value);
     expect(loads, 0);
+    expect(find.byKey(_inboxKey), findsNothing);
+    expect(find.byKey(_directKey), findsNothing);
     expect(find.byType(LinearProgressIndicator), findsNothing);
     expect(find.byKey(const ValueKey('uploader-tiktok-privacy')), findsNothing);
     final sheet = tester.getRect(
@@ -848,8 +866,9 @@ void main() {
       addTearDown(() => tester.binding.defaultBinaryMessenger
           .setMockMethodCallHandler(
               const MethodChannel('plugins.flutter.io/url_launcher'), null));
+      // Direct Post is open, so the sheet opens in it and loads its options.
       await openTikTok(tester, loadOptions: () async => _options());
-      await tapKey(tester, _directKey);
+      await tester.pumpAndSettle();
       final policy = find.text('อ่านเงื่อนไขการใช้เพลง');
       await tester.ensureVisible(policy);
       await tester.tap(policy);
@@ -862,16 +881,15 @@ void main() {
     });
   }
 
-  testWidgets('TikTok loading and failures block Direct only', (tester) async {
+  testWidgets('TikTok loading and failures block Direct Save until a retry loads',
+      (tester) async {
     var loads = 0;
     final pending = Completer<TikTokPublishingOptionsResult>();
     await openTikTok(tester, loadOptions: () {
       loads++;
-      return pending.future;
+      return loads == 1 ? pending.future : Future.value(_options());
     });
-    expect(loads, 0);
-    await tester.tap(find.byKey(_directKey));
-    await tester.pump();
+    // Direct Post is open, so the sheet loads its options at once.
     expect(loads, 1);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
     expect(tester.widget<FilledButton>(find.byKey(_saveKey)).onPressed, isNull);
@@ -880,17 +898,19 @@ void main() {
     expect(find.textContaining('โหลดตัวเลือก TikTok ล่าสุดไม่สำเร็จ'),
         findsOneWidget);
     expect(tester.widget<FilledButton>(find.byKey(_saveKey)).onPressed, isNull);
-    await tapKey(tester, _inboxKey);
+    // There is no draft to fall back on while Direct Post is open; a retry
+    // is the way on.
+    expect(find.byKey(_inboxKey), findsNothing);
+    await tapKey(tester, const ValueKey('uploader-tiktok-options-retry'));
+    expect(loads, 2);
     expect(find.textContaining('โหลดตัวเลือก TikTok ล่าสุดไม่สำเร็จ'),
         findsNothing);
-    expect(find.byKey(const ValueKey('uploader-tiktok-options-retry')),
-        findsNothing);
     expect(
-        tester.widget<FilledButton>(find.byKey(_saveKey)).onPressed, isNotNull);
-    await tapKey(tester, _saveKey);
+        find.byKey(const ValueKey('uploader-tiktok-privacy')), findsOneWidget);
+    await tapKey(tester, _cancelKey);
   });
 
-  testWidgets('returning to TikTok Inbox ignores an obsolete creator response',
+  testWidgets('reopening TikTok settings ignores an obsolete creator response',
       (tester) async {
     var loads = 0;
     final obsolete = Completer<TikTokPublishingOptionsResult>();
@@ -898,21 +918,19 @@ void main() {
       loads++;
       return loads == 1 ? obsolete.future : Future.value(_options());
     });
-    expect(loads, 0);
-    await tester.tap(find.byKey(_directKey));
-    await tester.pump();
     expect(loads, 1);
-    await tester.tap(find.byKey(_inboxKey));
+    // Closing is the only way to leave Direct Post while it loads.
+    await tester.tap(find.byKey(_cancelKey));
     await tester.pumpAndSettle();
     obsolete.complete(_options(nickname: 'บัญชีเก่าที่ไม่ควรแสดง'));
     await tester.pumpAndSettle();
     expect(find.text('บัญชีเก่าที่ไม่ควรแสดง'), findsNothing);
-    expect(find.byType(LinearProgressIndicator), findsNothing);
-    expect(
-        tester.widget<FilledButton>(find.byKey(_saveKey)).onPressed, isNotNull);
-    await tapKey(tester, _directKey);
-    expect(loads, 2, reason: 'Re-entering Direct must fetch current options');
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('เปิด TikTok'));
+    await tester.pumpAndSettle();
+    expect(loads, 2, reason: 'Reopening must fetch current options');
     expect(find.text('บัญชีล่าสุด'), findsOneWidget);
+    expect(find.text('บัญชีเก่าที่ไม่ควรแสดง'), findsNothing);
     expect(
         find.byKey(const ValueKey('uploader-tiktok-privacy')), findsOneWidget);
     await tapKey(tester, _cancelKey);
@@ -947,7 +965,7 @@ void main() {
     await tapKey(tester, _cancelKey);
   });
 
-  testWidgets('captures the five real platform sheets with bundled Thai fonts',
+  testWidgets('captures the real platform sheets with bundled Thai fonts',
       (tester) async {
     usePhoneSize(tester, size: const Size(390, 844));
     final boundaryKey = GlobalKey();
@@ -994,8 +1012,7 @@ void main() {
       await selectPlatform(tester, platform);
       await openSettings(tester, platform);
       if (platform == 'TIKTOK') {
-        await capture('tiktok-inbox');
-        await tapKey(tester, _directKey);
+        // This account has Direct Post open, so its sheet opens in it.
         await capture('tiktok-direct');
       } else {
         await capture(platform.toLowerCase());

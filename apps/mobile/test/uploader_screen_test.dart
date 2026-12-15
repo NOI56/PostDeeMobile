@@ -795,14 +795,14 @@ void main() {
     await tester.pumpAndSettle();
 
     // The summary names the privacy only; "· พร้อม" was dropped (owner
-    // decision 2026-12-01).
+    // decision 2026-12-01). Every YouTube post is public (2026-12-15).
     expect(
         find.descendant(
             of: find.byKey(
                 const ValueKey('uploader-platform-row-YOUTUBE_SHORTS')),
-            matching: find.text('ส่วนตัว')),
+            matching: find.text('สาธารณะ')),
         findsOneWidget);
-    expect(find.text('ส่วนตัว · พร้อม'), findsNothing);
+    expect(find.text('สาธารณะ · พร้อม'), findsNothing);
   });
 
   testWidgets(
@@ -861,23 +861,29 @@ void main() {
     await tester.pump();
     await tester.tap(tiktokSettings);
     await tester.pumpAndSettle();
-    final inbox = find.byKey(const ValueKey('uploader-tiktok-mode-inbox'));
-    expect(tester.widget<ChoiceChip>(inbox).selected, isTrue);
-    await tester.tap(find.byKey(const ValueKey('uploader-tiktok-mode-direct')));
-    await tester.pumpAndSettle();
+    // Direct Post is open, so the sheet opens in it with no way-to-send
+    // chooser (2026-12-15), and the failed options keep Save off.
+    expect(find.byKey(const ValueKey('uploader-tiktok-mode-inbox')),
+        findsNothing);
+    expect(find.byKey(const ValueKey('uploader-tiktok-mode-direct')),
+        findsNothing);
     expect(
         tester
             .widget<FilledButton>(
                 find.byKey(const ValueKey('uploader-platform-settings-save')))
             .onPressed,
         isNull);
-    await tester.tap(inbox);
+    expect(find.byKey(const ValueKey('uploader-tiktok-options-retry')),
+        findsOneWidget);
+    final cancel =
+        find.byKey(const ValueKey('uploader-platform-settings-cancel'));
+    await tester.ensureVisible(cancel);
+    await tester.tap(cancel);
     await tester.pumpAndSettle();
-    expect(find.text('ส่งเป็นร่างเข้า TikTok'), findsOneWidget);
+    expect(find.byKey(const ValueKey('uploader-platform-settings-sheet')),
+        findsNothing);
+
     var save = find.byKey(const ValueKey('uploader-platform-settings-save'));
-    await tester.ensureVisible(save);
-    await tester.tap(save);
-    await tester.pumpAndSettle();
 
     final instagramSettings = find.byKey(
       const ValueKey('uploader-platform-settings-INSTAGRAM_REELS'),
@@ -913,15 +919,26 @@ void main() {
     expect(find.text('ส่งเป็น Facebook Reels ไปยังเพจที่แสดงด้านบน'),
         findsOneWidget);
     expect(find.text('Facebook Page Video'), findsNothing);
-    await tester.tap(
-      find.byKey(const ValueKey('uploader-facebook-page-draft')),
-    );
-    await tester.pumpAndSettle();
+    // No Page draft to choose (2026-12-15): the clip publishes on the Page.
+    expect(find.byKey(const ValueKey('uploader-facebook-page-draft')),
+        findsNothing);
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('uploader-facebook-publish-now')),
+            matching:
+                find.text('คลิปจะเผยแพร่บนเพจทันที ทุกคนที่เห็นเพจจะเห็นคลิป')),
+        findsOneWidget);
     save = find.byKey(const ValueKey('uploader-platform-settings-save'));
     await tester.ensureVisible(save);
     await tester.tap(save);
     await tester.pumpAndSettle();
-    expect(find.text('ร่างบนเพจ'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(
+                const ValueKey('uploader-platform-row-FACEBOOK_REELS')),
+            matching: find.text('เผยแพร่บนเพจ')),
+        findsOneWidget);
+    expect(find.text('ร่างบนเพจ'), findsNothing);
   });
 
   RealClipCaptionResult buildRealClipCaptionResult({

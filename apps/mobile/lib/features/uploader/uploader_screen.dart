@@ -136,6 +136,7 @@ import 'android_clip_picker.dart';
 import 'uploader_preparing_clip.dart';
 import 'video_picker_service.dart';
 import 'threads_settings_panel.dart';
+import 'youtube_public_audience.dart';
 import 'video_duration_guide.dart';
 import 'video_trim_choice_sheet.dart';
 import 'video_trim_localizations.dart';
@@ -179,6 +180,7 @@ part 'uploader_caption_windows.dart';
 part 'uploader_cover_editor.dart';
 part 'uploader_channel_reconnect.dart';
 part 'uploader_video_preview_card.dart';
+part 'uploader_public_posting.dart';
 part 'uploader_cover_upload.dart';
 
 typedef UploaderSubscriptionLoader = Future<SubscriptionStatusResult>
@@ -1047,10 +1049,6 @@ class _UploaderScreenState extends State<UploaderScreen>
   // draft because the server has not opened Direct Post. Shown once, on the
   // TikTok channel row, until the member saves TikTok settings.
   bool _tikTokDirectPostSwitched = false;
-  // Settings that asked for a Facebook Page draft were switched to publishing
-  // on the Page because the server closed Page drafts. Shown on the Facebook
-  // channel row until the member saves Facebook settings.
-  bool _facebookPageDraftSwitched = false;
   // The TikTok sheet found Direct Post closed; refresh connections after it.
   bool _refreshConnectionsAfterTikTokSheet = false;
   int? _tikTokDurationLimitSeconds;
@@ -1197,112 +1195,18 @@ class _UploaderScreenState extends State<UploaderScreen>
     if (mounted) setState(update);
   }
 
-  /// Every state change passes through the TikTok Direct Post check, so a
-  /// Direct Post choice from any source (remembered defaults, a restored
-  /// draft, "post again", a clip group) cannot outlive connections that say
-  /// Direct Post is closed.
+  /// Every state change passes through [_applyPublicPosting], so an older
+  /// choice from any source (remembered defaults, a restored draft, "post
+  /// again", a channel preset, a clip group) cannot outlive the rule that
+  /// every post goes out public, nor connections that close Direct Post.
   @override
   void setState(VoidCallback fn) {
     super.setState(() {
       fn();
-      _switchClosedTikTokDirectPost();
-      _switchClosedFacebookPageDraft();
+      _applyPublicPosting();
     });
     _scheduleEarlyPublishRender();
   }
-
-  /// Fails open, unlike TikTok Direct Post: only an explicit
-  /// `pageDraftEnabled: false` on the Facebook connection closes Page drafts.
-  bool get _facebookPageDraftAvailable =>
-      _connectionDetails[SocialPlatform.facebookReels]?.pageDraftEnabled ??
-      true;
-
-  bool get _facebookPageDraftKnownClosed =>
-      !_isLoadingConnections &&
-      _connectionsErrorMessage == null &&
-      _connectionsOwnerUserId ==
-          PostDeeAuthSessionStore.instance.session.stableUserId &&
-      !_facebookPageDraftAvailable;
-
-  /// A Page-draft choice from any source (remembered defaults, a channel
-  /// preset, a restored draft, "post again", a clip group) falls back to
-  /// publishing on the Page while Page drafts are closed.
-  void _switchClosedFacebookPageDraft() {
-    if (!_facebookPageDraftKnownClosed) return;
-    var switched = false;
-    if (_platformSettings.facebookPublishMode ==
-        FacebookPublishMode.pageDraft) {
-      _platformSettings = _platformSettings.copyWith(
-          facebookPublishMode: FacebookPublishMode.publish);
-      switched = true;
-    }
-    final composer = _clipCaptionComposer;
-    if (composer != null) {
-      for (final item in composer.group.items.where(composer.editable)) {
-        final settings = composer.settings[item.draftId];
-        if (settings?.facebookPublishMode != FacebookPublishMode.pageDraft) {
-          continue;
-        }
-        composer.settings[item.draftId] = settings!
-            .copyWith(facebookPublishMode: FacebookPublishMode.publish);
-        switched = true;
-      }
-    }
-    if (switched) _facebookPageDraftSwitched = true;
-  }
-
-  /// Fails closed: a connected TikTok account without the server's explicit
-  /// `directPostEnabled: true` cannot use Direct Post.
-  bool get _tikTokDirectPostAvailable =>
-      _connectionDetails[SocialPlatform.tiktok]?.directPostEnabled ?? false;
-
-  /// Whether a TikTok inbox draft keeps the caption; review says when not.
-  bool get _tikTokDraftCaptionIncluded =>
-      _connectionDetails[SocialPlatform.tiktok]?.inboxDraftCaptionIncluded ??
-      true;
-
-  bool get _tikTokDirectPostKnownClosed =>
-      !_isLoadingConnections &&
-      _connectionsErrorMessage == null &&
-      _connectionsOwnerUserId ==
-          PostDeeAuthSessionStore.instance.session.stableUserId &&
-      _connectionDetails.containsKey(SocialPlatform.tiktok) &&
-      !_tikTokDirectPostAvailable;
-
-  void _switchClosedTikTokDirectPost() {
-    if (!_tikTokDirectPostKnownClosed) return;
-    var switched = false;
-    if (_platformSettings.tiktokPublishMode == TikTokPublishMode.directPost) {
-      _platformSettings = _platformSettings.copyWith(
-          tiktokPublishMode: TikTokPublishMode.inboxDraft);
-      _clearTikTokFreshness();
-      switched = true;
-    }
-    final composer = _clipCaptionComposer;
-    if (composer != null) {
-      for (final item in composer.group.items.where(composer.editable)) {
-        final settings = composer.settings[item.draftId];
-        if (settings?.tiktokPublishMode != TikTokPublishMode.directPost) {
-          continue;
-        }
-        composer.settings[item.draftId] = settings!.copyWith(
-            tiktokPublishMode: TikTokPublishMode.inboxDraft,
-            tiktokMusicUsageConfirmed: false,
-            tiktokBrandedContentPolicyConfirmed: false,
-            tiktokCreatorInfoRevision: null,
-            tiktokVideoDurationSeconds: null);
-        switched = true;
-      }
-    }
-    if (switched) _tikTokDirectPostSwitched = true;
-  }
-
-  Map<SocialPlatform, String> get _tikTokDirectPostNotes => {
-        if (_tikTokDirectPostSwitched && !_tikTokDirectPostAvailable)
-          SocialPlatform.tiktok: tikTokDirectPostSwitchedMessage,
-        if (_facebookPageDraftSwitched && !_facebookPageDraftAvailable)
-          SocialPlatform.facebookReels: facebookPageDraftSwitchedMessage,
-      };
 
   void _updateCaptionState(VoidCallback update) {
     if (mounted) setState(update);
@@ -2238,7 +2142,7 @@ class _UploaderScreenState extends State<UploaderScreen>
             .map((p) => p.apiValue)
             .toList()
           ..sort()),
-        _platformSettings.toDraftJson(),
+        _platformSettings.toChangeCheckJson(),
         _coverResult?.localImagePath,
         _requiredAccountSet,
         _pictureFitForPost.name,
@@ -3600,7 +3504,6 @@ class _UploaderScreenState extends State<UploaderScreen>
       _channelReadinessError = null;
       _platformSettings = const PlatformPublishSettings();
       _tikTokDirectPostSwitched = false;
-      _facebookPageDraftSwitched = false;
       _captionEditingPlatform = SocialPlatform.tiktok;
       _platformValidationTarget = null;
       _reviewReturnStep = null;
@@ -6313,7 +6216,6 @@ class _UploaderScreenState extends State<UploaderScreen>
     _draftUnavailablePlatforms.clear();
     _platformSettings = const PlatformPublishSettings();
     _tikTokDirectPostSwitched = false;
-    _facebookPageDraftSwitched = false;
     _captionEditingPlatform = SocialPlatform.tiktok;
     _platformValidationTarget = null;
     _reviewReturnStep = null;
@@ -8381,9 +8283,6 @@ class _UploaderScreenState extends State<UploaderScreen>
     if (next == null || !isCurrent()) return false;
     setState(() {
       _platformSettings = next;
-      if (platform == SocialPlatform.facebookReels) {
-        _facebookPageDraftSwitched = false;
-      }
       if (_platformValidationTarget == platform) {
         _platformValidationTarget = null;
         _errorMessage = null;
@@ -10366,19 +10265,12 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
   late bool _isEditingYoutubeTitle;
   late bool _hasCustomYoutubeTitle;
 
-  /// Only an explicit `pageDraftEnabled: false` hides the Page-draft choice.
-  bool get _pageDraftAvailable => widget.connection?.pageDraftEnabled ?? true;
-
   @override
   void initState() {
     super.initState();
-    _settings = widget.platform == SocialPlatform.facebookReels &&
-            !_pageDraftAvailable &&
-            widget.initialSettings.facebookPublishMode ==
-                FacebookPublishMode.pageDraft
-        ? widget.initialSettings
-            .copyWith(facebookPublishMode: FacebookPublishMode.publish)
-        : widget.initialSettings;
+    // Remembered settings may still hold an older, non-public choice.
+    _settings =
+        widget.initialSettings.withPublicPosting(tikTokDirectPost: false);
     _youtubeTitleController = TextEditingController(
       text: widget.initialSettings.youtubeTitle,
     );
@@ -10422,11 +10314,7 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
           ? widget.beforeClip
               ? current.channelStepMessage(widget.platform)
               : resolved.youtubeValidationMessage
-          : widget.platform == SocialPlatform.facebookReels && !canSave
-              ? (_pageDraftAvailable
-                  ? 'เลือกเผยแพร่หรือเก็บเป็นร่างบนเพจก่อนบันทึก'
-                  : 'เลือกเผยแพร่บนเพจก่อนบันทึก')
-              : null,
+          : null,
       child: _buildSettings(current),
     );
   }
@@ -10535,66 +10423,7 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
                         ),
                       ],
                       const SizedBox(height: 10),
-                      DropdownButtonFormField<YouTubeVisibility>(
-                        isExpanded: true,
-                        key: const ValueKey('uploader-youtube-visibility'),
-                        initialValue: current.youtubeVisibility,
-                        decoration: InputDecoration(
-                            labelText: localizeChannelMessage(
-                                context, 'ใครดูได้')),
-                        items: const [
-                          DropdownMenuItem(
-                            value: YouTubeVisibility.private,
-                            child: ChannelText('ส่วนตัว (Private)'),
-                          ),
-                          DropdownMenuItem(
-                            value: YouTubeVisibility.unlisted,
-                            child: ChannelText('ไม่เป็นสาธารณะ (Unlisted)'),
-                          ),
-                          DropdownMenuItem(
-                            value: YouTubeVisibility.public,
-                            child: ChannelText('สาธารณะ (Public)'),
-                          ),
-                        ],
-                        onChanged: (value) {
-                          if (value == null) return;
-                          setState(() => _settings = current.copyWith(
-                                youtubeVisibility: value,
-                              ));
-                        },
-                      ),
-                      const SizedBox(height: AppTheme.spaceSm),
-                      PostDeeBalancedWrap(child: Text(
-                        channelText(context,
-                            switch (current.youtubeVisibility) {
-                              YouTubeVisibility.private =>
-                                'เฉพาะคุณและคนที่คุณเลือกแชร์ให้เท่านั้นที่ดูได้',
-                              YouTubeVisibility.unlisted =>
-                                'ทุกคนที่มีลิงก์ดูได้ และส่งลิงก์ต่อได้',
-                              YouTubeVisibility.public =>
-                                'ทุกคนดูได้ และอาจพบวิดีโอนี้ในการค้นหาหรือหน้าแนะนำ',
-                            },
-                            switch (current.youtubeVisibility) {
-                              YouTubeVisibility.private =>
-                                'Only you and people you explicitly share with can watch this video.',
-                              YouTubeVisibility.unlisted =>
-                                'Anyone with the link can watch and share the link.',
-                              YouTubeVisibility.public =>
-                                'Anyone can watch. This video may appear in search or recommendations.',
-                            }),
-                        key: const ValueKey('uploader-youtube-visibility-help'),
-                        style: Theme.of(context).textTheme.bodySmall,
-                      )),
-                      if (current.youtubeVisibility !=
-                          YouTubeVisibility.private) ...[
-                        const SizedBox(height: 8),
-                        ChannelText(
-                          'การมองเห็นจริงขึ้นอยู่กับสถานะวิดีโอและบัญชี YouTube '
-                          'กรุณาตรวจผลหลังเผยแพร่',
-                          style: TextStyle(
-                              color: AppTheme.textMuted, fontSize: AppTheme.fontCaption),
-                        ),
-                      ],
+                      const YouTubePublicAudience(),
                     ])),
             const SizedBox(height: 12),
             PlatformSettingsSection(
@@ -10675,45 +10504,10 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
                 title: 'วิธีเผยแพร่บนเพจ',
                 description:
                     'ส่งเป็น Facebook Reels ไปยังเพจที่แสดงด้านบน',
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _SettingsChoiceButton(
-                        key: const ValueKey('uploader-facebook-publish'),
-                        label: 'เผยแพร่บนเพจ',
-                        isSelected: current.facebookPublishMode ==
-                            FacebookPublishMode.publish,
-                        onPressed: () => setState(
-                          () => _settings = current.copyWith(
-                            facebookPublishMode: FacebookPublishMode.publish,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      if (_pageDraftAvailable)
-                        _SettingsChoiceButton(
-                          key: const ValueKey('uploader-facebook-page-draft'),
-                          label: 'เก็บเป็นร่างบนเพจ',
-                          subtitle: 'คลิปจะถูกส่งไปเพจ Facebook จริง และใช้เครดิตโพสต์ '
-                              'เปิด Facebook เพื่อเผยแพร่ต่อ ร่างนี้ไม่ได้อยู่ใน PostDee',
-                          isSelected: current.facebookPublishMode ==
-                              FacebookPublishMode.pageDraft,
-                          onPressed: () => setState(
-                            () => _settings = current.copyWith(
-                              facebookPublishMode:
-                                  FacebookPublishMode.pageDraft,
-                            ),
-                          ),
-                        )
-                      else
-                        // Why the draft choice is missing.
-                        ChannelText(facebookPageDraftClosedMessage,
-                            key: const ValueKey(
-                                'uploader-facebook-page-draft-closed'),
-                            style: TextStyle(
-                                fontSize: AppTheme.fontCaption,
-                                color: AppTheme.textMuted)),
-                    ])),
+                // Every post goes out public (owner decision 2026-12-15).
+                child: ChannelText(
+                    'คลิปจะเผยแพร่บนเพจทันที ทุกคนที่เห็นเพจจะเห็นคลิป',
+                    key: const ValueKey('uploader-facebook-publish-now'))),
             const SizedBox(height: 12),
             _buildCoverSummary(),
             const SizedBox(height: 12),
@@ -10865,11 +10659,9 @@ class _SettingsChoiceButton extends StatelessWidget {
     required this.label,
     required this.isSelected,
     required this.onPressed,
-    this.subtitle,
   });
 
   final String label;
-  final String? subtitle;
   final bool isSelected;
   final VoidCallback onPressed;
 
@@ -10900,14 +10692,6 @@ class _SettingsChoiceButton extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 ChannelText(label),
-                if (subtitle != null)
-                  ChannelText(
-                    subtitle!,
-                    style: TextStyle(
-                      color: AppTheme.textMuted,
-                      fontSize: AppTheme.fontMicro,
-                    ),
-                  ),
               ],
             ),
           ),

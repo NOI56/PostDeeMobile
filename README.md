@@ -1116,9 +1116,11 @@ Current mobile pieces:
   on every plan (5 until 2026-11-15; accounts that already hold more keep them
   and can delete down), stored on the account through `/channel-presets` so a new
   phone keeps them. `บันทึกชุดนี้` saves the chosen channels, the account per
-  channel and the reusable settings (TikTok inbox/Direct Post mode, YouTube
-  visibility and made-for-kids, Instagram share to feed, Facebook publish or
-  Page draft). Tapping a set replaces the selection with its channels; a
+  channel and the reusable settings (YouTube made-for-kids, Instagram share
+  to feed). Every post goes out public (owner decision 2026-12-15), so a set
+  saved earlier with a TikTok draft, a private or unlisted YouTube video or a
+  Facebook Page draft is applied as a public post (TikTok as a Direct Post
+  while the server offers it). Tapping a set replaces the selection with its channels; a
   channel that is not connected, whose saved account is gone or locked, or
   that cannot take the clip's length is left out and named in one notice.
   The AI answers are remembered too (owner decisions 2026-11-15): YouTube's
@@ -1190,9 +1192,13 @@ Current mobile pieces:
   retains it, and a local cleanup failure is reported rather than hidden. This source-level path
   still needs real-device save/restore/storage/backup verification.
 - The pre-publish review shows the requested per-platform outcome and connected
-  account/channel/page before confirm: TikTok inbox draft, the completed YouTube
-  visibility/compliance choice, Instagram share-to-feed, and Facebook Page Reels
-  publish/page-draft. A missing account identity, incomplete setting, or unknown
+  account/channel/page before confirm: TikTok Direct Post (an inbox draft only
+  while Direct Post is closed), YouTube public with its completed compliance
+  answers, Instagram share-to-feed, and Facebook Page Reels published on the
+  Page. Since 2026-12-15 every post goes out public (owner decision): the app
+  offers no TikTok draft while Direct Post is open, no other YouTube
+  visibility and no Facebook Page draft, and turns those choices from older
+  drafts, presets or remembered settings public. A missing account identity, incomplete setting, or unknown
   outcome blocks confirmation and asks the seller to refresh/reconnect or fix the
   setting. Scheduled-post detail uses the dedicated authenticated
   `POST /posts/:id/publish-now` command.

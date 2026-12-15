@@ -290,14 +290,16 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Completa la configuración de Instagram antes de publicar.',
   'This channel is not ready for posting yet.':
       'Este canal aún no está listo para publicar.',
-  'Only the sending method is remembered. TikTok\'s rules require choosing who can view, interactions and confirmations for every clip.':
-      'Solo se recuerda el método de envío. Las reglas de TikTok exigen elegir quién puede verlo, las interacciones y las confirmaciones en cada clip.',
-  'This device remembers who can view, the made-for-kids answer and the AI answer for this channel. Check the AI answer for every clip.':
-      'Este dispositivo recuerda quién puede verlo, la respuesta sobre si es para niños y la respuesta sobre IA de este canal. Revisa la respuesta sobre IA en cada clip.',
+  'TikTok\'s rules ask for these settings again on every clip, so this device does not remember them.':
+      'Las reglas de TikTok piden estos ajustes de nuevo en cada clip, así que este dispositivo no los recuerda.',
+  'This device remembers the made-for-kids answer and the AI answer for this channel. Check the AI answer for every clip.':
+      'Este dispositivo recuerda la respuesta sobre si es para niños y la respuesta sobre IA de este canal. Revisa la respuesta sobre IA en cada clip.',
   'This device remembers sharing to feed and the AI answer for this account. Check the AI answer for every clip.':
       'Este dispositivo recuerda si se comparte en el feed y la respuesta sobre IA de esta cuenta. Revisa la respuesta sobre IA en cada clip.',
-  'This device remembers the publishing method and the AI answer for this Page. Check the AI answer for every clip.':
-      'Este dispositivo recuerda el método de publicación y la respuesta sobre IA de esta página. Revisa la respuesta sobre IA en cada clip.',
+  'This device remembers the AI answer for this Page. Check the AI answer for every clip.':
+      'Este dispositivo recuerda la respuesta sobre IA de esta página. Revisa la respuesta sobre IA en cada clip.',
+  'The clip is published on the Page right away. Anyone who sees the Page sees the clip.':
+      'El clip se publica en la página de inmediato. Quien vea la página verá el clip.',
   'The account or this post has changed. Close and reopen TikTok settings.':
       'La cuenta o esta publicación cambió. Cierra y vuelve a abrir la configuración de TikTok.',
   'Could not load the latest TikTok options. Please try again.':

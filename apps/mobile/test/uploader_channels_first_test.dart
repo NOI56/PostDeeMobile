@@ -297,12 +297,6 @@ Future<void> _tapKey(WidgetTester tester, String key) async {
 
 final _settingsSheet = _key('uploader-platform-settings-sheet');
 
-Future<void> _completeFacebook(WidgetTester tester) async {
-  await _tapKey(tester, 'uploader-facebook-ai-no');
-  await _tapKey(tester, 'uploader-facebook-publish');
-  await _tapKey(tester, 'uploader-platform-settings-save');
-}
-
 Future<void> _completeYouTube(WidgetTester tester) async {
   await _tapKey(tester, 'uploader-youtube-made-for-kids-no');
   await _tapKey(tester, 'uploader-youtube-synthetic-no');
@@ -435,9 +429,8 @@ void main() {
         ..duration = 252;
       await wizard.mount(tester);
       await _select(tester, 'FACEBOOK_REELS');
+      // Facebook asks nothing on the way out of the channels.
       await _next(tester);
-      // Facebook's Page choice is asked on the way out of the channels.
-      await _completeFacebook(tester);
       await _pick(tester);
       _expectOnStep(_clip);
       // The clip is too long for Facebook: not the channels step's check.
@@ -453,7 +446,6 @@ void main() {
       await wizard.mount(tester);
       await _select(tester, 'FACEBOOK_REELS');
       await _next(tester);
-      await _completeFacebook(tester);
       await _pick(tester);
       // The header moves freely; only the clip step's own Next refuses.
       await _tapProgress(tester, _caption);
@@ -680,11 +672,10 @@ void main() {
       // Owner decision 2026-12-13: not on to the clip without who can view.
       _expectOnStep(_channels);
       expect(wizard.defaults.loads, 1);
-      expect(
-          tester
-              .widget<ChoiceChip>(_key('uploader-tiktok-mode-direct'))
-              .selected,
-          isTrue);
+      // Every post goes out directly (owner decision 2026-12-15): there is
+      // no draft to choose.
+      expect(_key('uploader-tiktok-mode-inbox'), findsNothing);
+      expect(_key('uploader-tiktok-mode-direct'), findsNothing);
       await _answerTikTokBeforeClip(tester);
       _expectOnStep(_clip);
       // The channel row shows the remembered Direct Post and the choice.
@@ -692,6 +683,38 @@ void main() {
       expect(find.text('โพสต์ตรง · เฉพาะฉัน'), findsOneWidget);
       expect(find.text('ร่างใน TikTok'), findsNothing);
       expect(wizard.apiWrites, 0);
+    });
+
+    testWidgets(
+        'channels: a remembered TikTok draft posts directly once TikTok can',
+        (tester) async {
+      final wizard = await _signedInWizard(tester);
+      // Remembered before 2026-12-15, when drafts could still be chosen.
+      wizard.defaults.value = PlatformPublishDefaults.fromSettings(
+          SocialPlatform.tiktok,
+          const PlatformPublishSettings(
+              tiktokPublishMode: TikTokPublishMode.inboxDraft));
+      await wizard.mount(tester);
+      await _select(tester, 'TIKTOK');
+      expect(find.text('ร่างใน TikTok'), findsNothing);
+      await _next(tester);
+      _expectOnStep(_channels);
+      await _answerTikTokBeforeClip(tester);
+      _expectOnStep(_clip);
+      await _back(tester);
+      expect(find.text('โพสต์ตรง · เฉพาะฉัน'), findsOneWidget);
+      expect(wizard.apiWrites, 0);
+    });
+
+    testWidgets('channels: TikTok sends a draft only while it cannot post',
+        (tester) async {
+      final wizard = await _wizard(tester);
+      await wizard.mount(tester);
+      await _select(tester, 'TIKTOK');
+      expect(find.text('ร่างใน TikTok'), findsOneWidget);
+      await _next(tester);
+      expect(_settingsSheet, findsNothing);
+      _expectOnStep(_clip);
     });
 
     testWidgets(
@@ -744,9 +767,8 @@ void main() {
     });
 
     testWidgets(
-        'channels: a missing channel setting opens there, and closing it '
-        'unsaved stays', (tester) async {
-      // Facebook has no Page choice yet.
+        'channels: Facebook has nothing to answer and publishes on the Page',
+        (tester) async {
       final wizard = await _wizard(tester)..connected = const ['FACEBOOK_REELS'];
       await wizard.mount(tester);
       await _select(tester, 'FACEBOOK_REELS');
@@ -755,22 +777,18 @@ void main() {
       expect(_key('uploader-platform-duration-FACEBOOK_REELS'), findsNothing);
       expect(_key('uploader-platform-trim-FACEBOOK_REELS'), findsNothing);
       expect(_key('uploader-platform-trim-hint-FACEBOOK_REELS'), findsNothing);
-      await _next(tester);
-      expect(_settingsSheet, findsOneWidget);
-      expect(_key('uploader-facebook-publish'), findsOneWidget);
-      _expectOnStep(_channels);
-      await _tapKey(tester, 'uploader-platform-settings-cancel');
-      expect(_settingsSheet, findsNothing);
-      _expectOnStep(_channels);
-      expect(_key('uploader-platform-validation-FACEBOOK_REELS'),
-          findsOneWidget);
-      _expectNextLabel('ถัดไป: เลือกคลิป');
-
-      // The row's own settings, completed, let Next go on to the clip.
-      await _tapKey(tester, 'uploader-platform-settings-FACEBOOK_REELS');
-      await _completeFacebook(tester);
+      expect(find.text('เผยแพร่บนเพจ'), findsOneWidget);
       expect(_key('uploader-platform-validation-FACEBOOK_REELS'), findsNothing);
+
+      // Its settings say so, with no Page draft to choose.
+      await _tapKey(tester, 'uploader-platform-settings-FACEBOOK_REELS');
+      expect(_key('uploader-facebook-publish-now'), findsOneWidget);
+      expect(_key('uploader-facebook-publish'), findsNothing);
+      expect(_key('uploader-facebook-page-draft'), findsNothing);
+      await _tapKey(tester, 'uploader-platform-settings-cancel');
+
       await _next(tester);
+      expect(_settingsSheet, findsNothing);
       _expectOnStep(_clip);
       expect(wizard.apiWrites, 0);
     });
@@ -788,6 +806,9 @@ void main() {
       // No caption yet: the title will follow it.
       expect(tester.widget<Text>(_key('uploader-youtube-title-preview')).data,
           'ใช้ชื่อจากแคปชั่น');
+      // Always public (owner decision 2026-12-15): nothing to choose.
+      expect(_key('uploader-youtube-visibility'), findsNothing);
+      expect(_key('uploader-youtube-visibility-public'), findsOneWidget);
       // Save waits for the two answers, not for a title.
       await _tapKey(tester, 'uploader-platform-settings-save');
       expect(_settingsSheet, findsOneWidget);
@@ -796,36 +817,58 @@ void main() {
       _expectOnStep(_clip);
       await _back(tester);
       expect(find.text('ต้องตั้งค่า'), findsNothing);
-      expect(find.text('ส่วนตัว'), findsOneWidget);
+      expect(find.text('สาธารณะ'), findsOneWidget);
       expect(wizard.apiWrites, 0);
     });
 
-    testWidgets('channels: Instagram has nothing that must be answered',
+    testWidgets(
+        'channels: Instagram and Threads have nothing that must be answered',
         (tester) async {
       final wizard = await _wizard(tester)
-        ..connected = const ['INSTAGRAM_REELS'];
+        ..connected = const ['INSTAGRAM_REELS', 'THREADS'];
       await wizard.mount(tester);
       await _select(tester, 'INSTAGRAM_REELS');
+      await _select(tester, 'THREADS');
       await _next(tester);
       expect(_settingsSheet, findsNothing);
       _expectOnStep(_clip);
       expect(wizard.apiWrites, 0);
     });
 
+    testWidgets('channels: each chosen channel missing an answer opens in turn',
+        (tester) async {
+      final wizard = await _signedInWizard(tester)
+        ..connected = const ['TIKTOK', 'YOUTUBE_SHORTS', 'FACEBOOK_REELS'];
+      await wizard.mount(tester);
+      await _select(tester, 'TIKTOK');
+      await _select(tester, 'YOUTUBE_SHORTS');
+      await _select(tester, 'FACEBOOK_REELS');
+      await _next(tester);
+      _expectOnStep(_channels);
+      expect(_key('uploader-tiktok-privacy'), findsOneWidget);
+      await _chooseOnlyMe(tester);
+      await _tapKey(tester, 'uploader-platform-settings-save');
+      // Then the next channel still missing an answer, the same way;
+      // Facebook has none.
+      expect(_settingsSheet, findsOneWidget);
+      expect(_key('uploader-youtube-made-for-kids-no'), findsOneWidget);
+      _expectOnStep(_channels);
+      await _completeYouTube(tester);
+      expect(_settingsSheet, findsNothing);
+      _expectOnStep(_clip);
+      expect(wizard.apiWrites, 0);
+    });
+
     testWidgets(
-        'channels: each chosen channel missing an answer opens in turn, and '
-        'review asks nothing more', (tester) async {
+        'channels: answers given before the clip leave review nothing to ask',
+        (tester) async {
       final wizard = await _wizard(tester)
         ..connected = const ['FACEBOOK_REELS', 'YOUTUBE_SHORTS'];
       await wizard.mount(tester);
       await _select(tester, 'FACEBOOK_REELS');
       await _select(tester, 'YOUTUBE_SHORTS');
       await _next(tester);
-      expect(_key('uploader-facebook-publish'), findsOneWidget);
-      _expectOnStep(_channels);
-      await _completeFacebook(tester);
-      // Then the next channel still missing an answer, the same way.
-      expect(_settingsSheet, findsOneWidget);
+      // Only YouTube asks.
       expect(_key('uploader-youtube-made-for-kids-no'), findsOneWidget);
       _expectOnStep(_channels);
       await _completeYouTube(tester);
@@ -857,7 +900,6 @@ void main() {
       await wizard.mount(tester);
       await _select(tester, 'FACEBOOK_REELS');
       await _next(tester);
-      await _completeFacebook(tester);
       await _pick(tester);
       await _next(tester);
       _expectOnStep(_clip);
@@ -881,7 +923,6 @@ void main() {
       await wizard.mount(tester);
       await _select(tester, 'FACEBOOK_REELS');
       await _next(tester);
-      await _completeFacebook(tester);
       await _pick(tester);
       await _next(tester);
       _expectOnStep(_caption);
@@ -988,9 +1029,8 @@ void main() {
         ..duration = 252;
       await wizard.mount(tester);
       await _select(tester, 'FACEBOOK_REELS');
-      // The header asks Facebook's Page choice on the way out, as Next does.
+      // Facebook asks nothing on the way out, by the header or by Next.
       await _tapProgress(tester, _clip);
-      await _completeFacebook(tester);
       _expectOnStep(_clip);
       await _pick(tester);
       await goToUploaderStep(tester, _caption);

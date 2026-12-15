@@ -79,7 +79,8 @@ void main() {
       },
       'YOUTUBE_SHORTS': {
         'title': 'Mango sticky rice',
-        'visibility': 'private',
+        // Every post goes out public (owner decision 2026-12-15).
+        'visibility': 'public',
         'madeForKids': false,
         'containsSyntheticMedia': false,
       },

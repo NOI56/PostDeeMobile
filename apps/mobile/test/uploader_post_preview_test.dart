@@ -385,17 +385,7 @@ void main() {
     // Select in reverse order: preview order follows platform order, not taps.
     await _tap(tester, _key('uploader-platform-FACEBOOK_REELS'));
     await _tap(tester, _key('uploader-platform-TIKTOK'));
-    await _tap(tester, _key('uploader-platform-settings-FACEBOOK_REELS'));
-    final publish = _key('uploader-facebook-publish');
-    await tester.ensureVisible(publish);
-    await tester.pumpAndSettle();
-    await tester.tap(publish);
-    await tester.pumpAndSettle();
-    final save = _key('uploader-platform-settings-save');
-    await tester.ensureVisible(save);
-    await tester.pumpAndSettle();
-    await tester.tap(save);
-    await tester.pumpAndSettle();
+    // Facebook publishes on the Page with nothing to answer (2026-12-15).
     final screen = await _openPreview(tester);
     final data = screen.postPreview!;
     expect(screen.videoFile!.path, fixture.video.path);

@@ -27,9 +27,17 @@ const _pro = SubscriptionStatusResult(
     canUseAnalytics: true);
 
 const _saveKey = ValueKey('uploader-platform-settings-save');
-const _draftKey = ValueKey('uploader-facebook-page-draft');
-const _publishKey = ValueKey('uploader-facebook-publish');
+const _publishNowKey = ValueKey('uploader-facebook-publish-now');
 const _noteKey = ValueKey('uploader-platform-note-FACEBOOK_REELS');
+const _rowKey = ValueKey('uploader-platform-FACEBOOK_REELS');
+
+// Every post goes out public (owner decision 2026-12-15): the Facebook sheet
+// no longer offers a Page draft, so none of its old choice keys remain.
+const _removedChoiceKeys = [
+  ValueKey('uploader-facebook-publish'),
+  ValueKey('uploader-facebook-page-draft'),
+  ValueKey('uploader-facebook-page-draft-closed'),
+];
 
 const _refusedThai =
     'ตอนนี้ยังเก็บเป็นร่างบนเพจ Facebook ไม่ได้ จึงยังไม่ได้ส่งโพสต์นี้ '
@@ -41,6 +49,16 @@ const _switchedEnglish =
     'Saving as a Page draft is not available right now. This video will be published to the Page.';
 const _closedThai = 'ตอนนี้ยังเก็บเป็นร่างบนเพจไม่ได้';
 const _closedEnglish = 'Saving as a Page draft is not available right now.';
+const _publishNowThai = 'คลิปจะเผยแพร่บนเพจทันที ทุกคนที่เห็นเพจจะเห็นคลิป';
+const _publishNowEnglish =
+    'The clip is published on the Page right away. Anyone who sees the Page sees the clip.';
+const _publishThai = 'เผยแพร่บนเพจ';
+const _publishEnglish = 'Publish to Page';
+
+// A "post again" of a post written by a build that still offered Page drafts.
+const _savedPageDraft = PlatformPublishSettings(
+    facebookPublishMode: FacebookPublishMode.pageDraft,
+    facebookIsAiGenerated: false);
 
 String _copy(String language, String thai, String english) =>
     postDeeTextForLocale(language, thai, english);
@@ -180,96 +198,87 @@ void main() {
     expect(parse({}).directPostEnabled, isFalse);
   });
 
-  testWidgets('Page draft stays offered when the server keeps it on',
-      (tester) async {
-    usePhoneSize(tester);
-    pageDraftEnabled = true;
-    await tester.pumpWidget(app());
-    await selectFacebook(tester);
-    await openSettings(tester);
-    expect(find.byKey(_draftKey), findsOneWidget);
-    expect(find.byKey(const ValueKey('uploader-facebook-page-draft-closed')),
+  // The Facebook row says it publishes on the Page, with no note that a Page
+  // draft was switched or is closed.
+  void expectPublishOnPageRow(String language) {
+    expect(find.byKey(_noteKey), findsNothing);
+    expect(
+        find.descendant(
+            of: find.byKey(_rowKey),
+            matching:
+                find.text(_copy(language, _publishThai, _publishEnglish))),
+        findsOneWidget);
+    expect(find.text(_copy(language, _switchedThai, _switchedEnglish)),
         findsNothing);
-    await tapKey(tester, _draftKey);
-    await tapKey(tester, const ValueKey('uploader-facebook-ai-no'));
-    await tapKey(tester, _saveKey);
-    await submit(tester);
-    expect(requests.single.platformSettings['FACEBOOK_REELS'],
-        containsPair('publishMode', 'PAGE_DRAFT'));
-  });
-
-  for (final language in ['th', 'en', 'vi', 'tl']) {
-    testWidgets('$language: closed Page drafts hide the choice and explain why',
-        (tester) async {
-      usePhoneSize(tester);
-      pageDraftEnabled = false;
-      await tester.pumpWidget(app(language: language));
-      await selectFacebook(tester);
-      await openSettings(tester);
-      expect(find.byKey(_draftKey), findsNothing);
-      expect(find.byKey(_publishKey), findsOneWidget);
-      expect(find.text(_copy(language, _closedThai, _closedEnglish)),
-          findsOneWidget);
-      if (language != 'th') {
-        expect(find.text(_closedThai), findsNothing);
-      }
-      await tapKey(tester, _publishKey);
-      await tapKey(tester, const ValueKey('uploader-facebook-ai-no'));
-      await tapKey(tester, _saveKey);
-      await submit(tester);
-      expect(requests.single.platformSettings['FACEBOOK_REELS'],
-          containsPair('publishMode', 'PUBLISH'));
-    });
   }
 
-  for (final language in ['th', 'en']) {
+  // The Facebook sheet only says the clip is published on the Page: no
+  // Page-draft choice and no note that Page drafts are closed.
+  void expectPublishOnPageSheet(String language) {
+    for (final key in _removedChoiceKeys) {
+      expect(find.byKey(key), findsNothing);
+    }
+    expect(find.byKey(_publishNowKey), findsOneWidget);
+    expect(find.text(_copy(language, _publishNowThai, _publishNowEnglish)),
+        findsOneWidget);
+    expect(find.text(_copy(language, _closedThai, _closedEnglish)),
+        findsNothing);
+    if (language != 'th') {
+      expect(find.text(_publishNowThai), findsNothing);
+    }
+  }
+
+  // Page drafts were removed on 2026-12-15: a Page-draft choice saved by an
+  // earlier build is shown and sent as publishing on the Page.
+  for (final language in ['th', 'en', 'vi', 'tl']) {
     testWidgets(
-        '$language: a saved Page-draft choice falls back to publishing',
-        (tester) async {
+        '$language: a saved Page-draft choice is shown and sent as '
+        'publishing on the Page', (tester) async {
       usePhoneSize(tester);
       pageDraftEnabled = false;
-      await tester.pumpWidget(app(
-          language: language,
-          postAgainSettings: const PlatformPublishSettings(
-              facebookPublishMode: FacebookPublishMode.pageDraft,
-              facebookIsAiGenerated: false)));
+      await tester.pumpWidget(
+          app(language: language, postAgainSettings: _savedPageDraft));
       await tester.pumpAndSettle();
       await goToUploaderStep(tester, 2);
-      expect(find.byKey(_noteKey), findsOneWidget);
-      expect(find.text(_copy(language, _switchedThai, _switchedEnglish)),
-          findsOneWidget);
+      expectPublishOnPageRow(language);
       await openSettings(tester);
-      expect(find.byKey(_draftKey), findsNothing);
+      expectPublishOnPageSheet(language);
       await tapKey(tester, _saveKey);
-      expect(find.byKey(_noteKey), findsNothing);
-      await submit(tester);
+      expectPublishOnPageRow(language);
+      await goToUploaderStep(tester, 3);
+      expect(find.text(_copy(language, _publishThai, _publishEnglish)),
+          findsWidgets);
+      await tapKey(tester, const ValueKey('publish-review-confirm'));
       expect(requests.single.platformSettings['FACEBOOK_REELS'],
-          containsPair('publishMode', 'PUBLISH'));
+          {'publishMode': 'PUBLISH', 'isAiGenerated': false});
     });
   }
 
-  testWidgets('a saved Page-draft choice stays when the field is missing',
-      (tester) async {
-    usePhoneSize(tester);
-    pageDraftEnabled = null;
-    await tester.pumpWidget(app(
-        postAgainSettings: const PlatformPublishSettings(
-            facebookPublishMode: FacebookPublishMode.pageDraft,
-            facebookIsAiGenerated: false)));
-    await tester.pumpAndSettle();
-    await goToUploaderStep(tester, 2);
-    expect(find.byKey(_noteKey), findsNothing);
-    await submit(tester);
-    expect(requests.single.platformSettings['FACEBOOK_REELS'],
-        containsPair('publishMode', 'PAGE_DRAFT'));
-  });
+  // What the server still reports about Page drafts no longer matters.
+  for (final offered in [true, null]) {
+    testWidgets(
+        'a saved Page-draft choice publishes on the Page when the server '
+        'reports pageDraftEnabled: $offered', (tester) async {
+      usePhoneSize(tester);
+      pageDraftEnabled = offered;
+      await tester.pumpWidget(app(postAgainSettings: _savedPageDraft));
+      await tester.pumpAndSettle();
+      await goToUploaderStep(tester, 2);
+      expectPublishOnPageRow('th');
+      await openSettings(tester);
+      expectPublishOnPageSheet('th');
+      await tapKey(tester, _saveKey);
+      await submit(tester);
+      expect(requests.single.platformSettings['FACEBOOK_REELS'],
+          {'publishMode': 'PUBLISH', 'isAiGenerated': false});
+    });
+  }
 
   for (final language in ['th', 'en', 'vi', 'tl']) {
     testWidgets(
         '$language: an account to reconnect stops the submission with '
         'a reconnect message', (tester) async {
       usePhoneSize(tester);
-      pageDraftEnabled = true;
       await tester.pumpWidget(app(
           language: language,
           post: (request) async {
@@ -279,7 +288,6 @@ void main() {
           }));
       await selectFacebook(tester);
       await openSettings(tester);
-      await tapKey(tester, _publishKey);
       await tapKey(tester, const ValueKey('uploader-facebook-ai-no'));
       await tapKey(tester, _saveKey);
       final loadsBefore = connectionLoads;
@@ -307,7 +315,6 @@ void main() {
         '$language: a platform daily-limit refusal names the platform and '
         'its limit', (tester) async {
       usePhoneSize(tester);
-      pageDraftEnabled = true;
       await tester.pumpWidget(app(
           language: language,
           post: (request) async {
@@ -320,7 +327,6 @@ void main() {
           }));
       await selectFacebook(tester);
       await openSettings(tester);
-      await tapKey(tester, _publishKey);
       await tapKey(tester, const ValueKey('uploader-facebook-ai-no'));
       await tapKey(tester, _saveKey);
       await submit(tester);
@@ -338,12 +344,14 @@ void main() {
     });
   }
 
+  // The composer always publishes on the Page now, but the server's
+  // Page-draft refusal is still handled: nothing was queued, the message
+  // explains it, and the channels are reloaded.
   for (final language in ['th', 'en', 'vi', 'tl']) {
     testWidgets(
-        '$language: a refused Page-draft submission explains itself and '
-        'moves Facebook to publishing', (tester) async {
+        '$language: a Page-draft refusal from the server explains itself and '
+        'reloads the channels', (tester) async {
       usePhoneSize(tester);
-      pageDraftEnabled = true;
       await tester.pumpWidget(app(
           language: language,
           post: (request) async {
@@ -354,13 +362,12 @@ void main() {
           }));
       await selectFacebook(tester);
       await openSettings(tester);
-      await tapKey(tester, _draftKey);
       await tapKey(tester, const ValueKey('uploader-facebook-ai-no'));
       await tapKey(tester, _saveKey);
       final loadsBefore = connectionLoads;
       await submit(tester);
       expect(requests.single.platformSettings['FACEBOOK_REELS'],
-          containsPair('publishMode', 'PAGE_DRAFT'));
+          containsPair('publishMode', 'PUBLISH'));
       expect(find.byKey(const ValueKey('postdee-system-status-sheet')),
           findsOneWidget);
       expect(find.text(_copy(language, _refusedThai, _refusedEnglish)),
@@ -370,8 +377,9 @@ void main() {
       await tester.tap(find.text(_copy(language, 'กลับไปตรวจสอบ', 'Go back and check')));
       await tester.pumpAndSettle();
       await goToUploaderStep(tester, 2);
-      expect(find.text(_copy(language, _switchedThai, _switchedEnglish)),
-          findsOneWidget);
+      // The reloaded Page reports closed Page drafts; Facebook still just
+      // publishes on the Page.
+      expectPublishOnPageRow(language);
     });
   }
 }

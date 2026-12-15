@@ -375,9 +375,12 @@ class HomeActivitySectionState extends State<HomeActivitySection>
           generation != _draftGeneration) {
         return false;
       }
+      // A set whose every part was taken has nothing left to continue.
       final entries = clipGroupDraftList(
-          drafts.where((draft) => draft.ownerUserId == owner),
-          groups: groups);
+              drafts.where((draft) => draft.ownerUserId == owner),
+              groups: groups)
+          .where((entry) => !entry.isFinishedGroup)
+          .toList();
       final latest = entries.firstOrNull?.primaryDraft;
       final coverPath = await _readableCoverPath(latest);
       if (!_stillOwned(owner, ownerGeneration) ||

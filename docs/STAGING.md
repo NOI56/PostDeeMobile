@@ -1,5 +1,14 @@
 # PostDee Staging
 
+## API Staging: บันทึกเหตุผลทุกครั้งที่เซิร์ฟเวอร์ต้องลองส่งโพสต์ให้ PostProxy ใหม่ (PR #697) — 16 ธ.ค. 2026
+
+- **ที่มา:** ในการทดสอบจริงของ PR #689 (หัวข้อถัดไป) ตอนที่ 2 ของชุดคลิปไปถึง PostProxy ช้ากว่าตอนที่ 1 ราว 2 นาที บันทึกของ PostProxy เอง (Publishing Log) ระบุว่าสร้างโพสต์ตอน 16:49:02 และ 16:51:03 UTC โดยไม่มีคำเตือนหรือข้อผิดพลาด ความช้าจึงอยู่ในเซิร์ฟเวอร์ของเรา แต่เซิร์ฟเวอร์ลองส่งใหม่แบบเงียบ เหตุผลเก็บไว้แค่ในฐานข้อมูล ซึ่งเชื่อมต่อจากภายนอกไม่ได้ จึงพิสูจน์สาเหตุไม่ได้ เจ้าของสั่ง "ได้ แก้เลย"
+- **สิ่งที่ขึ้น:** ทุกครั้งที่ต้องลองส่งใหม่ จะมี log ระดับ warn `PostProxy create retry` บอก `platform`, `attempt`, `reason` (เช่น `api_conflict_409`, `request_timeout`, `local_media_url_unavailable`) และ `retryInSeconds`; ไม่มีเจ้าของ โพสต์ หรือข้อความจาก PostProxy; ไม่เปลี่ยน route เวลา หรือ environment variable; ไม่มี migration
+- **หลักฐาน:** GitHub Actions ยังติดเรื่องค่าบริการ (run 49600609013 ทั้งสอง job 0 ขั้น) PR #697 merge ด้วยการรันทุกขั้นของ Backend API ใน `ci.yml` ในเครื่อง (API 7,033 ผ่าน) ตามความเห็นหลักฐานใน PR; ตรวจโค้ดตัวเอง `/code-review medium` ไม่มีข้อ Important
+- **Deploy:** [`dep-dcgnf60m7kps739bnlg0`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dcgnf60m7kps739bnlg0) commit `4dd8235f` (Merge PR #697) Live 16 ธ.ค. 00:25:09 น. (15 ธ.ค. 17:25:09 UTC) แทน `dep-dcgmgvsipgvc73841k4g` (`612f0d8d`); log: "66 migrations found", "No pending migrations to apply.", `Social publishing startup: mode=enabled; publisher=postproxy`, `Social group cleanup startup: mode=dry_run`, `Free plan publisher: postpeer`, `PostDee API listening on port 10000`, `In-process publish scheduler started (PUBLISH_QUEUE=memory)`, `Proxy chain shape` `resolved` 2 ตรงกับ `cf-connecting-ip` 2, ไม่มี error หรือ warn
+- **ตรวจหลัง deploy:** `/health` 200; `/ready` 200 (`database: ok`, `queue: ok`); `GET /posts` และ `/publishing/readiness` ไม่ล็อกอิน 401; `POST /webhooks/postproxy` ที่ไม่มีลายเซ็น 401 `POSTPROXY_WEBHOOK_SIGNATURE_INVALID`
+- **ยังไม่ได้ทำ / ยังไม่พิสูจน์:** ยังไม่รู้สาเหตุของ 2 นาทีนั้น log ใหม่จะบอกเหตุผลเมื่อเกิดอีกครั้ง ถ้าส่งช้าแต่ไม่มี log นี้ แปลว่าไม่ได้เกิดจากการลองใหม่ ต้องดูรอบการทำงานของคิวต่อ; ไม่ได้ deploy Production; `ci.yml` บน main ยังค้าง 1 รอบจนกว่า Actions จะกลับมา
+
 ## ทดสอบจริงบน Staging: ตอนของชุดคลิปที่เวลาผ่านไประหว่างอัปโหลด ตั้งเวลาใหม่แล้วโพสต์ขึ้น YouTube ได้ (PR #689) — 15–16 ธ.ค. 2026
 
 - **ที่มา:** หลังอัปเดตเซิร์ฟเวอร์รอบ #684 ผมถามว่า "ให้ผมทดสอบ #689 โดยตั้งเวลาโพสต์ชุดคลิปสั้นๆ ไปที่บัญชีทดสอบของคุณบน Staging แล้วลบโพสต์ทิ้งหลังตรวจเสร็จไหมครับ?" เจ้าของตอบ "ได้ ทดสอบเลย"

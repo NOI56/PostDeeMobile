@@ -15,6 +15,28 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Post stats sync finds a post deleted at PostProxy instead of skipping its batch (2026-12-16, local candidate)
+
+- On 2026-12-15 (18:25 UTC) the Staging stats sync reported
+  `postStats.sync.getPostStats` with `bad_response` (Sentry
+  `POSTDEE-API-H`) and skipped a batch of 2 rows: the two YouTube test posts
+  of the real PR #689 test, deleted in the PostProxy dashboard about 80
+  minutes earlier and kept by PostDee as published history. PostProxy's
+  answer for them failed the whole stats call, so every later turn would fail
+  and report again for 30 days, and any other post in the same batch of up to
+  50 would lose its refresh too.
+- A stats call that fails with anything but a PostProxy-wide failure is now
+  halved until the post behind it stands alone; the other posts still get
+  their numbers, and every call counts against the 20 calls per run (what the
+  bound leaves is skipped until its next turn, without a report). A post that
+  fails on its own is checked with `GET /api/posts/:id`: `404` means PostProxy
+  no longer has it, so its row is checked as of the end of its 30-day read
+  window, never asked again, and logged as `POST_STATS_SYNC_POST_GONE`
+  (counts only) without a report. A post PostProxy still has is skipped and
+  reported as before. The hourly log line gains `gone`.
+- No route, response, schema or configuration change. Production had no
+  skipped batch from 2026-12-12 to 2026-12-15.
+
 ## A log line for every PostProxy create retry (2026-12-16, local candidate)
 
 - In the real Staging test of PR #689 (2026-12-15), the second part of a

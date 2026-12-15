@@ -8,7 +8,7 @@ import {
 import { postProxyPlatformByPlatform } from '../postProxy/postProxyPostMapping.js';
 import { maxPostProxyStatsPostIds, type PostProxyPostStats } from '../postProxy/postProxyPostStats.js';
 import { canViewPostStats } from '../subscriptions/subscriptionEntitlements.js';
-import { toUtcDay } from './postStatsMath.js';
+import { postStatsMaxAgeMs, toUtcDay } from './postStatsMath.js';
 import { readPostStatsTotals } from './postStatsMetrics.js';
 import type { PostStatsDayTotals, PostStatsDueRow, PostStatsStore } from './postStatsStore.js';
 
@@ -26,10 +26,17 @@ import type { PostStatsDayTotals, PostStatsDueRow, PostStatsStore } from './post
  * waits its turn in the rhythm and never blocks the rows behind it; that is
  * also why no stored cursor is needed (the due order is the check time).
  *
- * PostProxy being down, refusing the key or rate limiting stops the run; any
- * other PostProxy error skips that batch, is reported (operation names and
- * counts only, never member data) and the run goes on. Direct TikTok rows are
- * never listed (postStatsStore.ts).
+ * PostProxy being down, refusing the key or rate limiting stops the run. Any
+ * other PostProxy error fails the whole call, so the batch is halved until
+ * the post behind it stands alone (about 6 levels for 50 ids, every call
+ * within `maxCallsPerRun`; what the bound leaves is skipped until its next
+ * turn) and the other posts still get their numbers. A post that fails on
+ * its own is checked with GET /api/posts/:id: PostProxy no longer having it
+ * (deleted there, for example in its dashboard) means its numbers can never
+ * change, so it is checked as of the end of its 30-day window and never
+ * asked again, without a report; one PostProxy still has is skipped and
+ * reported (operation names and counts only, never member data) and the run
+ * goes on. Direct TikTok rows are never listed (postStatsStore.ts).
  */
 
 export const postStatsSyncIntervalMs = 60 * 60_000;
@@ -48,6 +55,8 @@ export type PostStatsSyncRunResult = {
   updated: number;
   checked: number;
   skippedBatches: number;
+  // Rows whose post PostProxy no longer has (never asked again).
+  gone: number;
   stopped: boolean;
 };
 
@@ -85,7 +94,7 @@ export const createPostStatsSyncSweeper = ({
   intervalMs = postStatsSyncIntervalMs,
   log = console.log
 }: {
-  client: Pick<PostProxyClient, 'getPostStats'>;
+  client: Pick<PostProxyClient, 'getPostStats' | 'getPost'>;
   store: PostStatsStore;
   // Missing (local mock plans from a request header): every owner counts.
   readOwnerPlan?: ReadOwnerPlan;
@@ -157,7 +166,9 @@ export const createPostStatsSyncSweeper = ({
   };
 
   const sweepOnce = async (): Promise<PostStatsSyncRunResult> => {
-    const result: PostStatsSyncRunResult = { calls: 0, updated: 0, checked: 0, skippedBatches: 0, stopped: false };
+    const result: PostStatsSyncRunResult = {
+      calls: 0, updated: 0, checked: 0, skippedBatches: 0, gone: 0, stopped: false
+    };
     if (isPaused() || stopped) return { ...result, stopped: true };
     const runAt = now().toISOString();
     const due = await store.listDueRows({ now: runAt, limit: idsPerCall * callsPerRun });
@@ -176,33 +187,90 @@ export const createPostStatsSyncSweeper = ({
     // Rows sharing a PostProxy post id go in the same batch.
     const rowsByPostId = new Map<string, PostStatsDueRow[]>();
     for (const row of readable) rowsByPostId.set(row.providerPostId, [...(rowsByPostId.get(row.providerPostId) ?? []), row]);
-    for (const postIds of chunk([...rowsByPostId.keys()], idsPerCall).slice(0, callsPerRun)) {
-      if (isPaused() || stopped) return { ...result, stopped: true };
+    const hasCallLeft = () => result.calls < callsPerRun;
+    // Asked without an answer: waits its next turn, like a row without new numbers.
+    const skip = async (rows: PostStatsDueRow[], checkedAt: string, error?: unknown) => {
+      console.warn('Post stats sync skipped a batch', {
+        code: 'POST_STATS_SYNC_BATCH_SKIPPED',
+        ...(error instanceof PostProxyApiError ? { kind: error.kind } : {}),
+        rows: rows.length
+      });
+      await store.markChecked({ ids: rows.map((row) => row.id), checkedAt });
+      result.checked += rows.length;
+      result.skippedBatches += 1;
+    };
+    // Each step below answers false when the run must stop.
+    const stopRun = (error: unknown, operation: string) => {
+      reportMonitoringError(error, { operation });
+      console.error('Post stats sync stopped', { code: 'POST_STATS_SYNC_PROVIDER_UNAVAILABLE' });
+      return false;
+    };
+
+    // A post whose stats call failed on its own.
+    const settleLonePost = async (
+      postId: string, rows: PostStatsDueRow[], error: unknown, checkedAt: string
+    ): Promise<boolean> => {
+      if (!hasCallLeft()) {
+        await skip(rows, checkedAt, error);
+        return true;
+      }
+      result.calls += 1;
+      try {
+        await client.getPost(postId);
+      } catch (checkError) {
+        if (checkError instanceof PostProxyApiError && checkError.kind === 'not_found') {
+          // Gone from PostProxy: done for its whole read window (postStatsMath.ts).
+          for (const row of rows) {
+            const windowEnd = new Date(Date.parse(row.publishedAt) + postStatsMaxAgeMs).toISOString();
+            await store.markChecked({ ids: [row.id], checkedAt: windowEnd });
+          }
+          result.gone += rows.length;
+          log('Post stats sync gave up a post PostProxy no longer has', {
+            code: 'POST_STATS_SYNC_POST_GONE', rows: rows.length
+          });
+          return true;
+        }
+        if (isProviderWideFailure(checkError)) return stopRun(checkError, 'postStats.sync.getPost');
+        // Any other answer: whether PostProxy still has it is unknown.
+      }
+      reportMonitoringError(error, { operation: 'postStats.sync.getPostStats' });
+      await skip(rows, checkedAt, error);
+      return true;
+    };
+
+    // One call for these post ids; halved on a failure that is not PostProxy-wide.
+    const readGroup = async (postIds: string[]): Promise<boolean> => {
+      if (isPaused() || stopped) return false;
       const rows = postIds.flatMap((postId) => rowsByPostId.get(postId) ?? []);
       const checkedAt = now().toISOString();
+      if (!hasCallLeft()) {
+        await skip(rows, checkedAt);
+        return true;
+      }
       let stats: PostProxyPostStats[];
       result.calls += 1;
       try {
         stats = await client.getPostStats({ postIds });
       } catch (error) {
-        reportMonitoringError(error, { operation: 'postStats.sync.getPostStats' });
-        if (isProviderWideFailure(error)) {
-          console.error('Post stats sync stopped', { code: 'POST_STATS_SYNC_PROVIDER_UNAVAILABLE' });
-          return { ...result, stopped: true };
+        if (isProviderWideFailure(error)) return stopRun(error, 'postStats.sync.getPostStats');
+        if (postIds.length === 1) return settleLonePost(postIds[0]!, rows, error, checkedAt);
+        if (!hasCallLeft()) {
+          await skip(rows, checkedAt, error);
+          return true;
         }
-        console.warn('Post stats sync skipped a batch', {
-          code: 'POST_STATS_SYNC_BATCH_SKIPPED',
-          ...(error instanceof PostProxyApiError ? { kind: error.kind } : {}),
-          rows: rows.length
-        });
-        await store.markChecked({ ids: rows.map((row) => row.id), checkedAt });
-        result.checked += rows.length;
-        result.skippedBatches += 1;
-        continue;
+        const middle = Math.ceil(postIds.length / 2);
+        return await readGroup(postIds.slice(0, middle)) && await readGroup(postIds.slice(middle));
       }
       const written = await recordBatch(rows, stats, checkedAt);
       result.updated += written.updated;
       result.checked += written.checked;
+      return true;
+    };
+
+    for (const postIds of chunk([...rowsByPostId.keys()], idsPerCall)) {
+      // Batches past the bound are untouched: first in line next run.
+      if (!hasCallLeft()) break;
+      if (!(await readGroup(postIds))) return { ...result, stopped: true };
     }
     return result;
   };
@@ -210,7 +278,9 @@ export const createPostStatsSyncSweeper = ({
   const runOnce = (): Promise<PostStatsSyncRunResult> => {
     if (activeRun) return activeRun;
     activeRun = (async () => {
-      let result: PostStatsSyncRunResult = { calls: 0, updated: 0, checked: 0, skippedBatches: 0, stopped: true };
+      let result: PostStatsSyncRunResult = {
+        calls: 0, updated: 0, checked: 0, skippedBatches: 0, gone: 0, stopped: true
+      };
       try {
         result = await sweepOnce();
       } catch (error) {
@@ -219,7 +289,8 @@ export const createPostStatsSyncSweeper = ({
       // Counts only: never owners, posts or numbers.
       if (result.calls > 0 || result.checked > 0) {
         log('Post stats sync', {
-          calls: result.calls, updated: result.updated, checked: result.checked, skippedBatches: result.skippedBatches
+          calls: result.calls, updated: result.updated, checked: result.checked,
+          skippedBatches: result.skippedBatches, gone: result.gone
         });
       }
       return result;

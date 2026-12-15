@@ -43,6 +43,10 @@ export type FakePostProxyClient = PostProxyClient & {
   setPostStats: (postId: string, platforms: PostProxyPostStatsPlatform[]) => void;
   // Every getPostStats request's post ids, in order.
   readonly statsRequests: string[][];
+  // Every getPostStats request that holds this post id rejects with the
+  // error (after it is recorded), as PostProxy's answer for a post it can
+  // no longer describe fails the whole request.
+  failStatsFor: (postId: string, error: Error) => void;
   // The next client call rejects with this error instead of running.
   failNext: (error: Error) => void;
   // What the post was last created or updated with (body, time, parameters).
@@ -76,6 +80,7 @@ export const createFakePostProxyClient = ({
   const connectionRequests: FakePostProxyClient['connectionRequests'] = [];
   const postStats = new Map<string, PostProxyPostStatsPlatform[]>();
   const statsRequests: string[][] = [];
+  const statsFailures = new Map<string, Error>();
   const counters = { group: 0, profile: 0, post: 0 };
   let pendingFailure: Error | undefined;
 
@@ -145,6 +150,9 @@ export const createFakePostProxyClient = ({
     statsRequests,
     setPostStats: (postId, platforms) => {
       postStats.set(postId, clone(platforms));
+    },
+    failStatsFor: (postId, error) => {
+      statsFailures.set(postId, error);
     },
     failNext: (error) => {
       pendingFailure = error;
@@ -336,6 +344,8 @@ export const createFakePostProxyClient = ({
         throw new TypeError(`PostProxy post stats need 1-${maxPostProxyStatsPostIds} post ids`);
       }
       statsRequests.push([...postIds]);
+      const failure = postIds.map((postId) => statsFailures.get(postId)).find((error) => error !== undefined);
+      if (failure) throw failure;
       return postIds
         .filter((postId) => postStats.has(postId))
         .map((postId) => ({ postId, platforms: clone(postStats.get(postId)!) }));

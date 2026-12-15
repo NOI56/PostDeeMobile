@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('../../monitoring/sentryMonitoring.js', () => ({ reportMonitoringError: vi.fn() }));
 
 import { reportMonitoringError } from '../../monitoring/sentryMonitoring.js';
-import { PostProxyApiError, PostProxyRequestError } from '../postProxy/postProxyClient.js';
+import { PostProxyApiError, PostProxyRequestError, type PostProxyPost } from '../postProxy/postProxyClient.js';
 import { createFakePostProxyClient } from '../postProxy/fakePostProxyClient.js';
 import type { PostProxyStatsRecord } from '../postProxy/postProxyPostStats.js';
 import type { SubscriptionPlan } from '../subscriptions/subscriptionStore.js';
@@ -24,8 +24,11 @@ const seed = (store: ReturnType<typeof createInMemoryPostStatsStore>, id: string
     publishedAt: ago(5 * hourMs), ...overrides
   });
 
-const setup = ({ plans = {}, ...options }: {
+const setup = ({ plans = {}, livePostIds = [], ...options }: {
   plans?: Record<string, SubscriptionPlan>;
+  // PostProxy still has these posts (getPost answers); the fake answers
+  // not_found for every other id, as for a post deleted at PostProxy.
+  livePostIds?: string[];
   batchSize?: number;
   maxCallsPerRun?: number;
 } = {}) => {
@@ -33,9 +36,22 @@ const setup = ({ plans = {}, ...options }: {
   const store = createInMemoryPostStatsStore();
   const log = vi.fn();
   const readOwnerPlan = vi.fn(async (userId: string) => plans[userId] ?? (userId.startsWith('paid') ? 'PRO' : 'BASIC'));
-  const sweeper = createPostStatsSyncSweeper({ client, store, readOwnerPlan, now: () => nowDate, log, ...options });
+  const sweeperClient = {
+    getPostStats: client.getPostStats,
+    getPost: async (id: string) => client.getPost(id).catch((error: unknown) => {
+      if (livePostIds.includes(id) && error instanceof PostProxyApiError && error.kind === 'not_found') {
+        return { id } as PostProxyPost;
+      }
+      throw error;
+    })
+  };
+  const sweeper = createPostStatsSyncSweeper({
+    client: sweeperClient, store, readOwnerPlan, now: () => nowDate, log, ...options
+  });
   return { client, store, sweeper, log, readOwnerPlan };
 };
+
+const badResponse = () => new PostProxyApiError({ operation: 'getPostStats', kind: 'bad_response' });
 
 describe('post stats sync', () => {
   it('writes the newest totals, statsUpdatedAt and one row per UTC day (the last snapshot of each day)', async () => {
@@ -177,19 +193,87 @@ describe('post stats sync', () => {
     expect(reportMonitoringError).toHaveBeenCalled();
   });
 
-  it('skips a batch on any other error, reports it and goes on with the next batch', async () => {
-    const { client, store, sweeper } = setup({ batchSize: 1 });
+  it('skips a post PostProxy still has but cannot answer for, reports it and goes on with the next batch', async () => {
+    const { client, store, sweeper } = setup({ batchSize: 1, livePostIds: ['pp-a'] });
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.mocked(reportMonitoringError).mockClear();
     seed(store, 'a', { publishedAt: ago(5 * hourMs) });
     seed(store, 'b', { publishedAt: ago(6 * hourMs) });
     client.setPostStats('pp-b', [{ platform: 'tiktok', records: [snapshot('2026-12-01T11:00:00.000Z', 5)] }]);
-    client.failNext(new PostProxyApiError({ operation: 'getPostStats', kind: 'bad_response' }));
+    client.failNext(badResponse());
     const result = await sweeper.runOnce();
-    expect(result).toMatchObject({ calls: 2, updated: 1, skippedBatches: 1, stopped: false });
+    // The stats call for a, the check that PostProxy still has a, then b.
+    expect(client.calls).toEqual(['getPostStats', 'getPost', 'getPostStats']);
+    expect(result).toMatchObject({ calls: 3, updated: 1, skippedBatches: 1, gone: 0, stopped: false });
     expect(store.readRow('a')!.statsCheckedAt).toBe(nowDate.toISOString());
     expect(store.readRow('b')!.totals.views).toBe(5);
+    expect(reportMonitoringError).toHaveBeenCalledTimes(1);
+    expect(reportMonitoringError).toHaveBeenCalledWith(expect.any(PostProxyApiError), { operation: 'postStats.sync.getPostStats' });
     expect(JSON.stringify(warn.mock.calls)).not.toContain('pp-a');
     warn.mockRestore();
+  });
+
+  it('finds a post deleted at PostProxy inside a batch, keeps the others\' numbers and never asks for it again', async () => {
+    const { client, store, sweeper, log } = setup();
+    vi.mocked(reportMonitoringError).mockClear();
+    seed(store, 'a');
+    seed(store, 'b');
+    seed(store, 'c');
+    client.setPostStats('pp-a', [{ platform: 'tiktok', records: [snapshot('2026-12-01T11:00:00.000Z', 10)] }]);
+    client.setPostStats('pp-c', [{ platform: 'tiktok', records: [snapshot('2026-12-01T11:00:00.000Z', 30)] }]);
+    client.failStatsFor('pp-b', badResponse());
+
+    const result = await sweeper.runOnce();
+
+    // The batch is halved until b stands alone; PostProxy no longer has b.
+    expect(client.statsRequests).toEqual([['pp-a', 'pp-b', 'pp-c'], ['pp-a', 'pp-b'], ['pp-a'], ['pp-b'], ['pp-c']]);
+    expect(client.calls.filter((call) => call === 'getPost')).toHaveLength(1);
+    expect(result).toMatchObject({ calls: 6, updated: 2, skippedBatches: 0, gone: 1, stopped: false });
+    expect(store.readRow('a')!.totals.views).toBe(10);
+    expect(store.readRow('c')!.totals.views).toBe(30);
+    expect(reportMonitoringError).not.toHaveBeenCalled();
+    // b's numbers can no longer change: it is done for its whole 30-day window.
+    expect(store.readRow('b')!.statsCheckedAt).toBe(new Date(Date.parse(ago(5 * hourMs)) + 30 * dayMs).toISOString());
+    for (const laterMs of [3 * hourMs, 3 * dayMs, 20 * dayMs]) {
+      const due = await store.listDueRows({ now: new Date(nowDate.getTime() + laterMs).toISOString(), limit: 50 });
+      expect(due.map((row) => row.id)).not.toContain('b');
+    }
+    expect(log).toHaveBeenCalledWith('Post stats sync', { calls: 6, updated: 2, checked: 0, skippedBatches: 0, gone: 1 });
+    expect(JSON.stringify(log.mock.calls)).not.toContain('pp-b');
+  });
+
+  it('gives up the rest of a batch it could not split within the calls-per-run bound, without reporting', async () => {
+    const { client, store, sweeper } = setup({ maxCallsPerRun: 2 });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.mocked(reportMonitoringError).mockClear();
+    seed(store, 'a');
+    seed(store, 'b');
+    seed(store, 'c');
+    client.failStatsFor('pp-b', badResponse());
+    const result = await sweeper.runOnce();
+    expect(client.statsRequests).toEqual([['pp-a', 'pp-b', 'pp-c'], ['pp-a', 'pp-b']]);
+    expect(result).toMatchObject({ calls: 2, updated: 0, checked: 3, gone: 0, stopped: false });
+    // Every row waits its next turn.
+    for (const id of ['a', 'b', 'c']) expect(store.readRow(id)!.statsCheckedAt).toBe(nowDate.toISOString());
+    expect(reportMonitoringError).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('stops the run, without marking anything, when PostProxy goes down while it checks the post behind a failure', async () => {
+    const { client, store, sweeper } = setup({ batchSize: 1 });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    seed(store, 'a', { publishedAt: ago(5 * hourMs) });
+    seed(store, 'b', { publishedAt: ago(6 * hourMs) });
+    client.failStatsFor('pp-a', badResponse());
+    client.getPost = async () => {
+      throw new PostProxyApiError({ operation: 'getPost', status: 503, kind: 'unavailable' });
+    };
+    const result = await sweeper.runOnce();
+    expect(result).toMatchObject({ stopped: true, calls: 2 });
+    expect(client.statsRequests).toEqual([['pp-a']]);
+    expect(store.readRow('a')!.statsCheckedAt).toBeUndefined();
+    expect(store.readRow('b')!.statsCheckedAt).toBeUndefined();
+    error.mockRestore();
   });
 
   it('does nothing while PostProxy calls are paused and runs one sweep at a time', async () => {
@@ -210,7 +294,7 @@ describe('post stats sync', () => {
     seed(store, 'a', { userId: 'paid-secret-owner' });
     client.setPostStats('pp-a', [{ platform: 'tiktok', records: [snapshot('2026-12-01T11:00:00.000Z', 77)] }]);
     await sweeper.runOnce();
-    expect(log).toHaveBeenCalledWith('Post stats sync', { calls: 1, updated: 1, checked: 0, skippedBatches: 0 });
+    expect(log).toHaveBeenCalledWith('Post stats sync', { calls: 1, updated: 1, checked: 0, skippedBatches: 0, gone: 0 });
     expect(JSON.stringify(log.mock.calls)).not.toMatch(/secret|pp-a|77/);
   });
 });

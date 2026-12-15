@@ -141,24 +141,6 @@ void _assertSameIntent(AddonPendingRecord? current, AddonPendingRecord next) {
   }
 }
 
-class InMemoryAddonPendingStore implements AddonPendingStore {
-  InMemoryAddonPendingStore({AddonPendingRecord? initialRecord})
-      : _record = initialRecord;
-  AddonPendingRecord? _record;
-  @override
-  Future<AddonPendingRecord?> load() async => _record;
-  @override
-  Future<void> save(AddonPendingRecord record) async {
-    _assertSameIntent(_record, record);
-    _record = record;
-  }
-
-  @override
-  Future<void> clear({required String intentId}) async {
-    if (_record?.intentId == intentId) _record = null;
-  }
-}
-
 /// Retains a payment intent and receipt across process restarts. Each exact
 /// API/account scope has one serialized claim; no auth credentials are stored.
 class SharedPreferencesAddonPendingStore implements AddonPendingStore {

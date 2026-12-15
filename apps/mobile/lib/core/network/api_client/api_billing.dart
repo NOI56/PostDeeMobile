@@ -651,11 +651,6 @@ class AddonCatalogProduct {
         priceThb == definition.priceThb;
   }
 
-  bool sameOfferAs(AddonCatalogProduct other) =>
-      id == other.id && productId == other.productId &&
-      postUnits == other.postUnits && aiCaptions == other.aiCaptions &&
-      priceThb == other.priceThb && enabled == other.enabled && eligible == other.eligible;
-
   factory AddonCatalogProduct.fromJson(Map<String, Object?> json) {
     if (json['id'] is! String || json['productId'] is! String ||
         json['postUnits'] is! int || json['aiCaptions'] is! int ||

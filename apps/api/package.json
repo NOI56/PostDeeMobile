@@ -13,7 +13,6 @@
     "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json && node scripts/copy-admin-assets.mjs",
     "start": "node dist/server.js",
     "worker:publish": "tsx src/workers/publishWorkerRunner.ts",
-    "benchmark:transcription": "tsx scripts/compareTranscriptions.ts",
     "legal:generate": "tsx scripts/generate-legal-pages.ts",
     "owner-operations": "tsx scripts/owner-operations.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p browser-checks/tsconfig.json",
@@ -28,7 +27,6 @@
     "prisma:seed": "prisma db seed"
   },
   "dependencies": {
-    "@apple/app-store-server-library": "^3.1.0",
     "@aws-sdk/client-s3": "^3.1061.0",
     "@aws-sdk/s3-request-presigner": "^3.1061.0",
     "@prisma/client": "^6.19.0",

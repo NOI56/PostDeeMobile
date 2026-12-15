@@ -66,12 +66,8 @@ class ClipPartOpening {
   int get hashCode => Object.hash(text, sourceStartSeconds, sourceEndSeconds);
 }
 
-/// The longest opening line the caption step takes, in characters. The AI
-/// writes about 60; the server drops anything past 80.
-const clipPartOpeningMaxLength = 80;
-
-/// A coarse bound for reading saved lines; the caption step's limit is
-/// [clipPartOpeningMaxLength].
+/// A coarse bound for reading saved lines. The AI writes about 60 characters
+/// and the server drops any opening line past 80.
 const clipPartOpeningStoredMaxLength = 1000;
 
 /// [text] as an opening line: one line, trimmed, inner spaces kept.

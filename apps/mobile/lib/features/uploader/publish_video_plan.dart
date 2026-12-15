@@ -439,18 +439,6 @@ String publishVideoContentType({
   };
 }
 
-/// Half the cap: the lowest video rate for this output size and rate. An
-/// encode lowers it to 1.5 times a known source rate, and a file limit may
-/// force less.
-int publishVideoBitrateFloor({
-  required int width,
-  required int height,
-  required int frameRate,
-}) =>
-    publishVideoBitrateCap(
-        width: width, height: height, frameRate: frameRate) ~/
-    2;
-
 /// The most video bits per second that keep a file of [durationSeconds]
 /// within [publishFileBudgetRatio] of [maxFileBytes], or null when either is
 /// unknown.
@@ -1057,11 +1045,6 @@ bool _instagramAccepts(PublishMediaMetadata media) {
   final rate = media.videoBitRate;
   return rate == null || rate <= instagramReelsMaxVideoBitsPerSecond;
 }
-
-/// Threads takes the file Instagram would take (2026-12-01): both are Meta
-/// destinations, and the API is sent the Instagram file for Threads, so the
-/// two always get the same file from one source.
-bool threadsAcceptsVideo(PublishMediaMetadata media) => _instagramAccepts(media);
 
 /// Facebook Reels takes a 9:16 file of 1080p class at 24-60 FPS in H.264
 /// or HEVC. 23.976 FPS counts as 24.

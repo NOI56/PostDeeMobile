@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/config/app_config.dart';
@@ -7,6 +5,8 @@ import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/features/billing/addon_pending_store.dart';
 import 'package:postdee_mobile/features/billing/store_addon_service.dart';
 import 'package:postdee_mobile/features/billing/store_subscription_service.dart';
+
+import 'support/in_memory_addon_pending_store.dart';
 
 const _legacySku = 'postdee_post100_caption50';
 const _products = [
@@ -48,78 +48,7 @@ AddonConfirmationResult _confirmed(String productId, String transactionId,
     policyVersion: 2, creditsExpire: false, expiresAt: null);
 }
 
-AddonCatalogProduct _offer({bool enabled = true, bool eligible = true,
-    int postUnits = 40, int aiCaptions = 25, int priceThb = 49}) =>
-    AddonCatalogProduct(id: 'small', productId: _products.first.productId,
-      postUnits: postUnits, aiCaptions: aiCaptions, priceThb: priceThb,
-      enabled: enabled, eligible: eligible);
-
 void main() {
-  for (var index = 0; index < _products.length; index++) {
-    final product = _products[index];
-    test('selected ${product.id} tier uses its exact SKU and localized price',
-        () async {
-      final fixture = _Fixture();
-      final billing = fixture.service();
-      final loaded = await billing.loadProductFor(fixture.catalog, product);
-      expect(loaded?.id, product.productId);
-      expect(loaded?.price, _prices[index]);
-      // Root flags describe legacy checkout, not the tier's independent gate.
-      expect(fixture.catalog.enabled, isFalse);
-      expect(fixture.catalog.eligible, isFalse);
-      final result = await billing.purchaseProduct(product.productId);
-      expect(result.productId, product.productId);
-      expect(result.postUnits, product.postUnits);
-      expect(result.aiCaptions, product.aiCaptions);
-      expect(fixture.gateway.buys, [product.productId]);
-      expect(fixture.gateway.queries.every(
-          (ids) => ids.length == 1 && ids.single == product.productId), isTrue);
-      expect(fixture.confirmations, [product.productId]);
-      expect(billing.hasPendingPurchase, isFalse);
-    });
-  }
-
-  test('an older API retains the exact legacy purchase and product methods',
-      () async {
-    final fixture = _Fixture()
-      ..catalog = _catalog(products: null, enabled: true, eligible: true);
-    final billing = fixture.service();
-    expect((await billing.loadProduct(fixture.catalog))?.price, '£1.25');
-    final result = await billing.purchase();
-    expect(result.postUnits, 100);
-    expect(result.aiCaptions, 50);
-    expect(fixture.gateway.buys, [_legacySku]);
-    expect(billing.hasPendingPurchase, isFalse);
-  });
-
-  test('two confirmed medium purchases remain two distinct 90/50 receipts', () async {
-    final fixture = _Fixture();
-    final billing = fixture.service();
-    final one = await billing.purchaseProduct(_products[1].productId);
-    expect(billing.hasPendingPurchase, isFalse);
-    expect(await fixture.pending.load(), isNull);
-    final two = await billing.purchaseProduct(_products[1].productId);
-    expect(one.transactionId, isNot(two.transactionId));
-    expect(one.postUnits + two.postUnits, 180);
-    expect(one.aiCaptions + two.aiCaptions, 100);
-    expect(fixture.confirmations, [_products[1].productId, _products[1].productId]);
-    expect(fixture.gateway.buys, [_products[1].productId, _products[1].productId]);
-    expect(billing.hasPendingPurchase, isFalse);
-  });
-
-  test('new payment intents persist immutable version2 grant expectations', () async {
-    final fixture = _Fixture();
-    final billing = fixture.service(confirm: (sku, receipt) async =>
-        _confirmed(sku, receipt, confirmed: false));
-    await expectLater(billing.purchaseProduct(_products.first.productId),
-        throwsA(isA<StoreAddonPendingException>()));
-    final saved = (await fixture.pending.load())!.toJson();
-    expect(saved['version'], 2);
-    expect(saved['expectedPostUnits'], 40);
-    expect(saved['expectedAiCaptions'], 25);
-    expect(saved['productId'], _products.first.productId);
-  });
-
   for (final namespace in ['STORE', 'REVENUECAT']) {
     test('historical unknown v1 alias keeps 100/50 when recovered as $namespace', () async {
       const oldAlias = 'postdee_historical_custom_10050';
@@ -248,55 +177,6 @@ void main() {
     expect(fixture.gateway.buys, isEmpty);
   });
 
-  final unavailableCatalogs = <String, AddonCatalogResult>{
-    'absent': _catalog(products: []),
-    'disabled': _catalog(products: [_offer(enabled: false, eligible: false)]),
-    'ineligible': _catalog(products: [_offer(eligible: false)]),
-    'changed post grant': _catalog(products: [_offer(postUnits: 41)]),
-    'changed caption grant': _catalog(products: [_offer(aiCaptions: 26)]),
-    'changed Thai reference': _catalog(products: [_offer(priceThb: 50)]),
-    'expiring policy': _catalog(creditsExpire: true),
-    'old policy': _catalog(policyVersion: 1),
-  };
-  for (final entry in unavailableCatalogs.entries) {
-    test('${entry.key} tier is rejected before payment', () async {
-      final fixture = _Fixture()..catalog = entry.value;
-      final billing = fixture.service();
-      expect(await billing.loadProductFor(fixture.catalog, _products.first),
-          isNull);
-      await expectLater(billing.purchaseProduct(_products.first.productId),
-          throwsA(isA<StoreAddonException>()));
-      expect(fixture.gateway.buys, isEmpty);
-      expect(fixture.confirmations, isEmpty);
-      expect(billing.hasPendingPurchase, isFalse);
-    });
-
-    test('${entry.key} after preparation prevents checkout', () async {
-      final fixture = _Fixture();
-      final billing = fixture.service(prepare: () async {
-        fixture.catalog = entry.value;
-      });
-      await expectLater(billing.purchaseProduct(_products.first.productId),
-          throwsA(isA<StoreAddonException>()));
-      expect(fixture.catalogReads, 2);
-      expect(fixture.gateway.buys, isEmpty);
-      expect(fixture.confirmations, isEmpty);
-      expect(billing.hasPendingPurchase, isFalse);
-    });
-  }
-
-  test('unknown tier and legacy-only API never silently select another pack',
-      () async {
-    final fixture = _Fixture();
-    await expectLater(fixture.service().purchaseProduct('unmapped-sku'),
-        throwsA(isA<StoreAddonException>()));
-    fixture.catalog = _catalog(products: null, enabled: true, eligible: true);
-    await expectLater(
-        fixture.service().purchaseProduct(_products.first.productId),
-        throwsA(isA<StoreAddonException>()));
-    expect(fixture.gateway.buys, isEmpty);
-  });
-
   for (final mismatch in [
     'product', 'missing product', 'post units', 'caption credits',
     'transaction', 'namespace', 'unconfirmed',
@@ -305,8 +185,14 @@ void main() {
         () async {
       final fixture = _Fixture();
       final selected = _products.first;
+      final pending = InMemoryAddonPendingStore(initialRecord: AddonPendingRecord(
+          version: 2, expectedPostUnits: selected.postUnits,
+          expectedAiCaptions: selected.aiCaptions,
+          productId: selected.productId, intentId: 'tier-intent',
+          transactionId: 'receipt-1'));
       var checks = 0;
-      final billing = fixture.service(confirm: (sku, receipt) async {
+      final billing = fixture.service(pendingStore: pending,
+          confirm: (sku, receipt) async {
         checks++;
         if (checks > 1) return _confirmed(sku, receipt);
         return _confirmed(sku,
@@ -319,22 +205,19 @@ void main() {
             transactionIdKind: mismatch == 'namespace' ? 'REVENUECAT' : 'STORE',
             confirmed: mismatch != 'unconfirmed');
       });
-      await expectLater(billing.purchaseProduct(selected.productId),
+      await expectLater(billing.retryPendingPurchase(),
           throwsA(isA<StoreAddonPendingException>()));
-      final retained = (await fixture.pending.load())!;
+      final retained = (await pending.load())!;
       expect(retained.productId, selected.productId);
       expect(retained.transactionId, 'receipt-1');
       expect(retained.transactionIdKind, 'STORE');
       expect(billing.hasPendingPurchase, isTrue);
-      await expectLater(billing.purchaseProduct(_products.last.productId),
-          throwsA(isA<StoreAddonPendingException>()));
-      expect(fixture.gateway.buys, [selected.productId]);
       final confirmed = await billing.retryPendingPurchase();
       expect(confirmed.postUnits, 40);
       expect(confirmed.aiCaptions, 25);
       expect(confirmed.productId, selected.productId);
-      expect(fixture.gateway.buys, [selected.productId]);
-      expect(await fixture.pending.load(), isNull);
+      expect(fixture.gateway.buys, isEmpty);
+      expect(await pending.load(), isNull);
       expect(billing.hasPendingPurchase, isFalse);
     });
   }
@@ -365,31 +248,6 @@ void main() {
     });
   }
 
-  test('a restarted tier purchase recovers while its sale offer is absent',
-      () async {
-    final fixture = _Fixture();
-    final selected = _products[1];
-    final first = fixture.service(confirm: (sku, receipt) async =>
-        _confirmed(sku, receipt, confirmed: false));
-    await expectLater(first.purchaseProduct(selected.productId),
-        throwsA(isA<StoreAddonPendingException>()));
-    final saved = (await fixture.pending.load())!.toJson();
-    expect(saved['version'], 2);
-    expect(saved['expectedPostUnits'], 90);
-    expect(saved['expectedAiCaptions'], 50);
-    fixture.catalog = _catalog(products: []);
-    final restarted = fixture.service();
-    await expectLater(restarted.purchaseProduct(_products.last.productId),
-        throwsA(isA<StoreAddonPendingException>()));
-    expect((await fixture.pending.load())!.toJson(), saved);
-    final result = await restarted.retryPendingPurchase();
-    expect(result.productId, selected.productId);
-    expect(result.postUnits, 90);
-    expect(result.aiCaptions, 50);
-    expect(fixture.gateway.buys, [selected.productId]);
-    expect(await fixture.pending.load(), isNull);
-  });
-
   test('new tier RevenueCat selectors require their original namespace',
       () async {
     final fixture = _Fixture();
@@ -411,22 +269,24 @@ void main() {
     expect(await pending.load(), isNull);
   });
 
-  test('wrong native SKU stays pending and cannot confirm another product',
+  test('a recovered receipt for another SKU stays pending and cannot confirm',
       () async {
     final fixture = _Fixture();
-    fixture.gateway.nativeReceipt = StoreAddonTransaction(
+    final selected = _products.first;
+    final pending = InMemoryAddonPendingStore(initialRecord: AddonPendingRecord(
+        version: 2, expectedPostUnits: selected.postUnits,
+        expectedAiCaptions: selected.aiCaptions,
+        productId: selected.productId, intentId: 'wrong-native',
+        baselineTransactionIds: ['old-receipt']));
+    fixture.gateway.recoveredReceipt = StoreAddonTransaction(
         productId: _products.last.productId, transactionId: 'wrong-native');
-    final billing = fixture.service();
-    await expectLater(billing.purchaseProduct(_products.first.productId),
-        throwsA(isA<StoreAddonPendingException>()));
-    expect((await fixture.pending.load())!.productId, _products.first.productId);
-    expect((await fixture.pending.load())!.transactionId, isNull);
-    fixture.gateway.recoveredReceipt = fixture.gateway.nativeReceipt;
+    final billing = fixture.service(pendingStore: pending);
     await expectLater(billing.retryPendingPurchase(),
         throwsA(isA<StoreAddonPendingException>()));
-    expect(fixture.gateway.recoveryProducts, [_products.first.productId]);
+    expect(fixture.gateway.recoveryProducts, [selected.productId]);
+    expect((await pending.load())!.transactionId, isNull);
     expect(fixture.confirmations, isEmpty);
-    expect(fixture.gateway.buys, [_products.first.productId]);
+    expect(fixture.gateway.buys, isEmpty);
     expect(billing.hasPendingPurchase, isTrue);
   });
 
@@ -439,8 +299,6 @@ void main() {
     final billing = fixture.service(pendingStore: pending,
         confirm: (sku, receipt) async => _confirmed(sku, receipt, confirmed: false));
     await expectLater(billing.retryPendingPurchase(),
-        throwsA(isA<StoreAddonPendingException>()));
-    await expectLater(billing.purchaseProduct(_products.first.productId),
         throwsA(isA<StoreAddonPendingException>()));
     expect(billing.hasPendingPurchase, isTrue);
     expect((await pending.load())!.toJson(), record.toJson());
@@ -466,26 +324,6 @@ void main() {
     expect(billing.hasPendingPurchase, isFalse);
     expect(fixture.gateway.buys, isEmpty);
   });
-
-  test('account replacement during tier checkout never confirms for the next owner',
-      () async {
-    final fixture = _Fixture();
-    final completion = Completer<StoreAddonTransaction>();
-    fixture.gateway.nativeFuture = completion.future;
-    final billing = fixture.service();
-    final failed = expectLater(
-        billing.purchaseProduct(_products.first.productId),
-        throwsA(isA<AuthSessionChangedException>()));
-    await fixture.gateway.buyStarted.future;
-    fixture.sessions.signIn(
-        const AuthSession(userId: 'replacement-owner', idToken: 'other-token'));
-    completion.complete(StoreAddonTransaction(
-        productId: _products.first.productId, transactionId: 'late-old-owner'));
-    await failed;
-    expect(fixture.confirmations, isEmpty);
-    expect(fixture.gateway.buys, [_products.first.productId]);
-    expect(billing.hasPendingPurchase, isFalse);
-  });
 }
 
 class _Fixture {
@@ -499,12 +337,10 @@ class _Fixture {
 
   StoreAddonService service({AddonPendingStore? pendingStore,
       Future<AddonCatalogResult> Function()? loadCatalog,
-      Future<void> Function()? prepare,
       Future<AddonConfirmationResult> Function(String, String)? confirm}) =>
       StoreAddonService(sessionStore: sessions, gateway: gateway,
         pendingStore: pendingStore ?? pending,
         loadCatalog: loadCatalog ?? () async { catalogReads++; return catalog; },
-        preparePurchase: prepare ?? () async {},
         confirmPurchase: (productId, transactionId) async {
           confirmations.add(productId);
           return confirm == null ? _confirmed(productId, transactionId)
@@ -516,9 +352,6 @@ class _Gateway implements StoreAddonGateway, DurableAddonPurchaseGateway,
     PendingAddonPurchaseReconciler {
   final queries = <Set<String>>[];
   final buys = <String>[];
-  final buyStarted = Completer<void>();
-  StoreAddonTransaction? nativeReceipt;
-  Future<StoreAddonTransaction>? nativeFuture;
   StoreAddonTransaction? recoveredReceipt;
   final recoveryProducts = <String>[];
 
@@ -538,9 +371,7 @@ class _Gateway implements StoreAddonGateway, DurableAddonPurchaseGateway,
   @override
   Future<StoreAddonTransaction> buyAddon(String productId) async {
     buys.add(productId);
-    if (!buyStarted.isCompleted) buyStarted.complete();
-    if (nativeFuture != null) return await nativeFuture!;
-    return nativeReceipt ?? StoreAddonTransaction(
+    return StoreAddonTransaction(
         productId: productId, transactionId: 'receipt-${buys.length}');
   }
   @override

@@ -82,8 +82,6 @@ void main() {
     }
     expect(translatePostDeeEnglish('vi', 'Start 0:45.0 · End 2:14.5'),
         'Bắt đầu 0:45.0 · Kết thúc 2:14.5');
-    expect(translatePostDeeEnglish('tl', 'TikTok accepts up to 1:00 min'),
-        'Tumatanggap ang TikTok ng hanggang 1:00 min');
   });
 
   Future<void> pumpApp(WidgetTester tester, String code, Widget home,

@@ -4,7 +4,6 @@ import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 
 import '../../core/auth/auth_session.dart';
 import 'auth_controller.dart';
-import 'phone_verification_countries.dart';
 
 typedef PhoneVerificationCodeSender = Future<PhoneVerificationStartResult>
     Function(String phoneNumber);
@@ -16,16 +15,6 @@ typedef BoundPhoneAuthOperation = Future<void> Function({
   required AuthSessionBinding sessionBinding,
   required Future<void> Function() operation,
 });
-
-/// Accepts a local mobile number of [country] (Thailand when omitted) or a
-/// `+` number from any country in [phoneVerificationCountries], and returns it
-/// in E.164 form. This validates the input format; the SMS provider verifies
-/// the actual number.
-String? normalizePhoneVerificationNumber(
-  String input, {
-  PhoneVerificationCountry? country,
-}) =>
-    readPhoneVerificationInput(input, country ?? thailandPhoneCountry).e164;
 
 /// Shown when the number does not fit the chosen country, and when the SMS
 /// provider rejects the number.

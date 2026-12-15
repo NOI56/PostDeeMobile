@@ -42,9 +42,6 @@ class _Store extends StoreBillingGateway {
 class _Addons extends StoreAddonService {
   _Addons(PostDeeAuthSessionStore sessions) : super(sessionStore: sessions);
   int catalogReads = 0;
-  int productReads = 0;
-  int purchaseCalls = 0;
-  static const prices = ['CHF 1.25', '₫ 79.000', '₱249.50'];
   @override
   bool get supportsPlatform => true;
   @override
@@ -75,25 +72,6 @@ class _Addons extends StoreAddonService {
                 enabled: true,
                 eligible: true)
         ]);
-  }
-
-  @override
-  Future<StoreProductInfo?> loadProductFor(
-      AddonCatalogResult catalog, AddonCatalogProduct product) async {
-    productReads++;
-    final index = AddonCatalogProduct.approvedDefinitions
-        .indexWhere((definition) => definition.productId == product.productId);
-    return StoreProductInfo(
-        id: product.productId,
-        title: 'Store pack ${product.id}',
-        description: 'Unmodified store pack description',
-        price: prices[index]);
-  }
-
-  @override
-  Future<AddonConfirmationResult> purchaseProduct(String productId) async {
-    purchaseCalls++;
-    throw StateError('This layout test must not start an add-on purchase');
   }
 }
 
@@ -187,9 +165,7 @@ void main() {
         expect(balanceText, isNot(contains('Credits remaining')));
         expect(gateway.queries, 1);
         expect(addons.catalogReads, 1);
-        expect(addons.productReads, 0);
         expect(gateway.purchaseCalls, 0);
-        expect(addons.purchaseCalls, 0);
         expect(tester.takeException(), isNull,
             reason: 'leftover credits layout');
         await tester.pumpWidget(const SizedBox.shrink());

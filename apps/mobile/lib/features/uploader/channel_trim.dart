@@ -44,8 +44,6 @@ class ChannelTrimRange {
 
   int get startMilliseconds => (startSeconds * 1000).round();
 
-  int get endMilliseconds => (endSeconds * 1000).round();
-
   bool get isWellFormed =>
       startSeconds.isFinite &&
       endSeconds.isFinite &&

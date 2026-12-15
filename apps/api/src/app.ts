@@ -314,7 +314,6 @@ import { createTikTokPublishing, type TikTokPublishing } from './modules/tikTok/
 import { createTikTokRefreshSweeper } from './modules/tikTok/tikTokRefreshSweeper.js';
 import { createTikTokTokenBox } from './modules/tikTok/tikTokTokenBox.js';
 import { createTikTokTokenService } from './modules/tikTok/tikTokTokenService.js';
-import { registerPlannedRoutes } from './routes/plannedRoutes.js';
 import { createMemoryServiceIncidentStore, type ServiceIncidentStore } from './modules/serviceStatus/serviceIncident.js';
 import { createPrismaServiceIncidentStore, type PrismaServiceIncidentClient } from './modules/serviceStatus/prismaServiceIncidentStore.js';
 import { registerServiceStatusRoutes } from './modules/serviceStatus/serviceStatusRoutes.js';
@@ -1939,7 +1938,6 @@ export const createApp = (options: AppOptions = {}) => {
       testOnly: config.nodeEnv === 'test', testPreviewToken: options.adminTestPreviewToken
     });
   }
-  registerPlannedRoutes(router);
   app.use(router);
 
   // In-memory queue has no external worker, so attach an in-process scheduler.

@@ -42,16 +42,12 @@ const portugueseAccountUiTranslations = <String, String>{
       'As conexões das contas de redes sociais são armazenadas com segurança.',
   'If you notice suspicious activity, contact {email}.':
       'Se notar alguma atividade suspeita, escreva para {email}.',
-  'Profile photo uploads are not available yet.':
-      'Ainda não é possível enviar foto do perfil.',
   'Email not connected':
       'E-mail não conectado',
   'No email':
       'Sem e-mail',
   'Verified':
       'Verificado',
-  'Change profile photo':
-      'Alterar foto do perfil',
   'e.g. Mina':
       'ex.: Mina',
   'e.g. Mina Shop':
@@ -130,8 +126,6 @@ const portugueseAccountUiTranslations = <String, String>{
       'Desculpe, você ainda não pode usar a PostDee. Você vai sair da conta. Para pedir a exclusão da sua conta, escreva para postdee.support@gmail.com.',
   '1 post credit = 1 post to 1 channel':
       '1 crédito de post = 1 post em 1 canal',
-  'Purchased credits do not expire · Monthly credits are used first':
-      'Créditos comprados não expiram · Os créditos mensais são usados primeiro',
   'Verify your phone to get {count} free post credits per month':
       'Verifique seu celular para ganhar {count} créditos de post grátis por mês',
   'Monthly post credits left: {remaining} of {total}':
@@ -142,8 +136,6 @@ const portugueseAccountUiTranslations = <String, String>{
       'Seus créditos continuam guardados. Você pode usá-los com Starter ou Pro.',
   'This cannot be undone. Your PostDee account data is permanently deleted, scheduled posts are canceled and connected channels are disconnected. Drafts and files on this device (and device backups) may remain; delete drafts yourself or clear the app data.':
       'Isso não pode ser desfeito. Os dados da sua conta PostDee são excluídos permanentemente, os posts agendados são cancelados e os canais conectados são desconectados. Rascunhos e arquivos neste dispositivo (e nos backups do dispositivo) podem continuar; exclua os rascunhos manualmente ou limpe os dados do app.',
-  'You have purchased credits left: {posts} post credits · {ai} AI credits. These credits cannot be used after account deletion. Review them before confirming.':
-      'Você ainda tem créditos comprados: {posts} créditos de post · {ai} créditos de IA. Esses créditos não podem ser usados depois da exclusão da conta. Confira antes de confirmar.',
   'Any purchased credits remaining cannot be used after account deletion. Check your balance before confirming.':
       'Os créditos comprados que restarem não poderão ser usados depois da exclusão da conta. Confira seu saldo antes de confirmar.',
   'Deleting your PostDee account does not cancel Business subscriptions or extra accounts purchased through the App Store or Google Play. To stop renewal, cancel them in the app store before deleting your account.':
@@ -210,12 +202,8 @@ const portugueseAccountUiTranslations = <String, String>{
       'O acesso ao plano {plan} foi restaurado.',
   'Purchased credits left: {posts} post · {ai} AI':
       'Créditos comprados restantes: {posts} de post · {ai} de IA',
-  'Small':
-      'Pequeno',
   'Medium':
       'Médio',
-  'Large':
-      'Grande',
   'Subscribe {price}':
       'Assinar por {price}',
   'The app store has a temporary problem. Please try again later.':
@@ -320,8 +308,6 @@ const portugueseAccountUiTranslations = <String, String>{
       'Este post não aparece mais na lista. Ele pode ter sido cancelado ou removido.',
   'This post has started sending and cannot be canceled. Check its latest status.':
       'Este post já começou a ser enviado e não pode ser cancelado. Confira o status mais recente.',
-  'This post is still scheduled. Cancellation is not confirmed.':
-      'Este post continua agendado. O cancelamento não foi confirmado.',
   'Post canceled':
       'Post cancelado',
   'Updating…':
@@ -390,8 +376,6 @@ const portugueseAccountUiTranslations = <String, String>{
       'Crie um novo post',
   'Post your next clip':
       'Poste seu próximo clipe',
-  'Choose a clip and post to multiple channels':
-      'Escolha um clipe e poste em vários canais',
   'Create first post':
       'Criar primeiro post',
   'Saved clip group':
@@ -402,8 +386,6 @@ const portugueseAccountUiTranslations = <String, String>{
       'Próximo: {step}',
   'Review group':
       'Revisar grupo',
-  'Connect your accounts to post':
-      'Conecte suas contas para postar',
   'Loading scheduled posts...':
       'Carregando posts agendados...',
   'Could not load scheduled posts':
@@ -418,8 +400,6 @@ const portugueseAccountUiTranslations = <String, String>{
       'Não foi possível verificar seu plano. Tente de novo.',
   'Could not load latest posts':
       'Não foi possível carregar os posts recentes',
-  'Home is up to date':
-      'O Início está atualizado',
   'Some updates failed. Retry the affected section':
       'Algumas atualizações falharam. Tente de novo na seção afetada',
   'Status unknown':
@@ -454,14 +434,10 @@ const portugueseAccountUiTranslations = <String, String>{
       'Não foi possível salvar o rascunho. Tente de novo.',
   'Delivered':
       'Enviado',
-  'Delivered to some channels':
-      'Enviado para alguns canais',
   'Visibility differs':
       'Visibilidade diferente',
   'Sending':
       'Enviando',
-  'Pending':
-      'Pendente',
   'Queued':
       'Na fila',
   'Scheduled':
@@ -500,12 +476,8 @@ const portugueseAccountUiTranslations = <String, String>{
       'Segurança',
   'Edit profile':
       'Editar perfil',
-  'Name':
-      'Nome',
   'Display name':
       'Nome de exibição',
-  'Profile photo':
-      'Foto do perfil',
   'Email not verified':
       'E-mail não verificado',
   'Current plan':
@@ -580,8 +552,6 @@ const portugueseAccountUiTranslations = <String, String>{
       'Verificar o Store link de novo',
   'Upgrade':
       'Fazer upgrade',
-  'Latest posts':
-      'Posts recentes',
   'Just now':
       'Agora mesmo',
   '{count} minutes ago':
@@ -596,8 +566,6 @@ const portugueseAccountUiTranslations = <String, String>{
       'Há {count} dias',
   '{count} day ago':
       'Há {count} dia',
-  'Yesterday':
-      'Ontem',
   'Cause found · fixing':
       'Causa encontrada · corrigindo',
   'Fixed · monitoring':
@@ -612,8 +580,6 @@ const portugueseAccountUiTranslations = <String, String>{
       '{scope} · atualizado {time}',
   'Cannot connect to PostDee':
       'Não foi possível conectar à PostDee',
-  'Cannot connect to PostDee API':
-      'Não foi possível conectar à API da PostDee',
   'Could not load your post calendar. Please try again.':
       'Não foi possível carregar seu calendário de posts. Tente de novo.',
   'Could not load the post calendar':
@@ -628,10 +594,6 @@ const portugueseAccountUiTranslations = <String, String>{
       'Mês',
   'Week':
       'Semana',
-  'Day':
-      'Dia',
-  'List':
-      'Lista',
   'All channels':
       'Todos os canais',
   'All posts':
@@ -646,8 +608,6 @@ const portugueseAccountUiTranslations = <String, String>{
       'Próximo mês',
   'No posts on this day':
       'Nenhum post neste dia',
-  'No scheduled posts':
-      'Nenhum post agendado',
   'Reschedule':
       'Reagendar',
   'Cancel post':
@@ -656,16 +616,6 @@ const portugueseAccountUiTranslations = <String, String>{
       'Cancelar este post?',
   'Keep post':
       'Manter post',
-  'Choose a date':
-      'Escolha uma data',
-  'Choose a time':
-      'Escolha um horário',
-  'Confirm time':
-      'Confirmar horário',
-  'Hour':
-      'Hora',
-  'Minute':
-      'Minuto',
   'Chat with the team':
       'Conversar com a equipe',
   'Loading chat':
@@ -702,8 +652,6 @@ const portugueseAccountUiTranslations = <String, String>{
       'Não foi possível abrir um app de e-mail, então o endereço foi copiado.',
   'Type a message':
       'Digite uma mensagem',
-  'Send message':
-      'Enviar mensagem',
   'The team has been told and will reply here. Meanwhile you can keep asking Dee.':
       'A equipe foi avisada e vai responder aqui. Enquanto isso, você pode continuar conversando com Dee.',
   'The PostDee team replies here and notifies you. Never send passwords, OTP codes or card details.':
@@ -886,8 +834,6 @@ const portugueseAccountUiTranslations = <String, String>{
       'Use 3–40 caracteres no nome da URL: a–z, 0–9 e hifens entre as palavras.',
   'Add a link and show at least one before publishing.':
       'Adicione um link e mostre pelo menos um antes de publicar.',
-  'You can show up to {count} links.':
-      'Você pode mostrar até {count} links.',
   'Your plan shows up to {count} links. Hide another link first.':
       'Seu plano mostra até {count} links. Oculte outro link primeiro.',
   'Your plan shows up to {count} links. Hide the extra ones before publishing. All your links are kept.':
@@ -940,10 +886,6 @@ const portugueseAccountUiTranslations = <String, String>{
       'Recarregar preços',
   'Check purchase again':
       'Verificar compra de novo',
-  'You pay the price your app store shows · Cancel renewal at any time in the App Store or Google Play':
-      'Você paga o preço mostrado na sua loja de apps · Cancele a renovação quando quiser na App Store ou no Google Play',
-  'You pay the price the App Store shows · Cancel renewal at any time in your App Store settings':
-      'Você paga o preço mostrado na App Store · Cancele a renovação quando quiser nas configurações da App Store',
   'You pay the price your app store shows. Cancel renewal at any time in the App Store or Google Play.':
       'Você paga o preço mostrado na sua loja de apps. Cancele a renovação quando quiser na App Store ou no Google Play.',
   'You pay the price the App Store shows. Cancel renewal at any time in your App Store settings.':
@@ -972,10 +914,6 @@ const portugueseAccountUiTranslations = <String, String>{
       'Fazer upgrade para {plan}',
   'Switch to {plan}':
       'Mudar para {plan}',
-  'Renews automatically every year until you cancel · Monthly credits still reset every month':
-      'Renova automaticamente todo ano até você cancelar · Os créditos mensais continuam sendo renovados todo mês',
-  'Switching between monthly and yearly, or to a lower plan, starts when your paid period ends · Upgrades apply at once':
-      'A troca entre mensal e anual, ou para um plano inferior, começa quando o período pago termina · Os upgrades valem na hora',
   'Renews automatically every year until you cancel. Monthly credits still reset every month.':
       'Renova automaticamente todo ano até você cancelar. Os créditos mensais continuam sendo renovados todo mês.',
   'Switching between monthly and yearly, or to a lower plan, starts when your paid period ends. Upgrades apply at once.':
@@ -1032,8 +970,6 @@ const portugueseAccountUiTranslations = <String, String>{
       'Tudo do Starter',
   'Everything in Pro':
       'Tudo do Pro',
-  'Store link page: up to {count} links':
-      'Página do Store link: até {count} links',
   '{count} post credits a month':
       '{count} créditos de post por mês',
   'Buy up to {count} more accounts':
@@ -1110,10 +1046,6 @@ const portugueseAccountUiTranslations = <String, String>{
       'Os canais dela continuam conectados, mas não podem postar e os posts agendados não serão enviados até você comprar outra conta ou usar esta conta no lugar de outra.',
   'Its channels stay connected, but they cannot post and scheduled posts will not be sent until you use this account instead of another.':
       'Os canais dela continuam conectados, mas não podem postar e os posts agendados não serão enviados até você usar esta conta no lugar de outra.',
-  'Buy another account to connect another TikTok, YouTube, Instagram and Facebook.':
-      'Compre outra conta para conectar outro TikTok, YouTube, Instagram e Facebook.',
-  'More accounts can be bought on a paid plan. Each account connects TikTok, YouTube, Instagram and Facebook.':
-      'É possível comprar mais contas em um plano pago. Cada conta conecta TikTok, YouTube, Instagram e Facebook.',
   'Use this account instead':
       'Usar esta conta no lugar',
   'Channels in {set} will be disconnected on {date} because this account is locked under your current plan. Renew your plan to keep them.':
@@ -1148,8 +1080,6 @@ const portugueseAccountUiTranslations = <String, String>{
       'O plano Starter não pode comprar mais contas. Primeiro faça upgrade para o Pro ou superior.',
   'You have the maximum: {count} accounts.':
       'Você tem o máximo: {count} contas.',
-  'Each account holds one TikTok, one YouTube, one Instagram and one Facebook channel.':
-      'Cada conta tem um canal do TikTok, um do YouTube, um do Instagram e um do Facebook.',
   'Loading accounts':
       'Carregando contas',
   'Extra accounts to buy':
@@ -1228,8 +1158,6 @@ const portugueseAccountUiTranslations = <String, String>{
       'Não',
   'Edit caption':
       'Editar legenda',
-  'Center':
-      'Centro',
   'Saving...':
       'Salvando...',
   'Keep editing':
@@ -1254,10 +1182,6 @@ const portugueseAccountUiTranslations = <String, String>{
       'Digite um código de cor, ex.: #1A2B3C',
   'Use theme font':
       'Usar a fonte do tema',
-  '{label} color':
-      'Cor de {label}',
-  '{label} font':
-      'Fonte de {label}',
   'Remove {label}':
       'Remover {label}',
   'Effects':
@@ -1282,8 +1206,6 @@ const portugueseAccountUiTranslations = <String, String>{
       'Veja cada efeito na prévia acima.',
   'Images and background':
       'Imagens e fundo',
-  'Store description':
-      'Descrição da loja',
   'Background style':
       'Estilo do fundo',
   'Solid color':
@@ -1348,8 +1270,6 @@ const portugueseAccountUiTranslations = <String, String>{
       'Escolha um canal abaixo',
   'Add a link to see a preview':
       'Adicione um link para ver a prévia',
-  'Create a store page with PostDee':
-      'Crie a página da sua loja com a PostDee',
   'Could not save your draft\'s images yet. Please try again later.':
       'Ainda não foi possível salvar as imagens do seu rascunho. Tente de novo mais tarde.',
   'Could not load the preview image. Open the menu and tap “Check website status” to try again.':
@@ -1900,10 +1820,6 @@ const portugueseAccountUiTranslations = <String, String>{
       'Motivo',
   'How to check this channel':
       'Como verificar este canal',
-  'Post link':
-      'Link do post',
-  'Post ID':
-      'ID do post',
   'Could not post now. Please try again.':
       'Não foi possível postar agora. Tente de novo.',
   'Scheduled post not found. Return to All posts to check.':

@@ -81,13 +81,9 @@ class _Addons extends StoreAddonService {
   _Addons(PostDeeAuthSessionStore sessions) : super(sessionStore: sessions);
 
   int catalogReads = 0;
-  int productReads = 0;
-  int purchaseCalls = 0;
-  String price = 'CHF 1.25';
   bool supported = true;
   bool enabled = true;
   bool eligible = true;
-  bool missingProduct = false;
   int postCredits = 0;
   int aiCredits = 0;
   Object? error;
@@ -118,25 +114,6 @@ class _Addons extends StoreAddonService {
       addonPostUnits: postCredits,
       addonAiCaptions: aiCredits,
     );
-  }
-
-  @override
-  Future<StoreProductInfo?> loadProduct(AddonCatalogResult catalog) async {
-    productReads++;
-    if (missingProduct) {
-      return null;
-    }
-    return StoreProductInfo(
-        id: catalog.productId,
-        title: 'Store pack',
-        description: '',
-        price: price);
-  }
-
-  @override
-  Future<AddonConfirmationResult> purchase() async {
-    purchaseCalls++;
-    throw StateError('Unexpected add-on purchase');
   }
 }
 
@@ -301,9 +278,7 @@ void main() {
       // The catalog is still read so a charged purchase can be confirmed,
       // but no pack is quoted from the store.
       expect(fixture.addons.catalogReads, 1);
-      expect(fixture.addons.productReads, 0);
       expect(fixture.gateway.purchaseCalls, 0);
-      expect(fixture.addons.purchaseCalls, 0);
       expect(tester.takeException(), isNull);
     });
   }
@@ -476,7 +451,6 @@ void main() {
     expect(fixture.subscriptionReads, 1);
     expect(fixture.gateway.queries, hasLength(1));
     expect(fixture.addons.catalogReads, 1);
-    expect(fixture.addons.productReads, 0);
     expect(tester.takeException(), isNull);
   });
 
@@ -526,7 +500,6 @@ void main() {
               'Purchased credits left: ${credits.$1} post · ${credits.$2} AI'),
           findsOneWidget);
       expect(_key('paywall-buy-addon'), findsNothing);
-      expect(fixture.addons.purchaseCalls, 0);
       expect(tester.takeException(), isNull);
     });
   }
@@ -592,7 +565,6 @@ void main() {
         find.text('Purchased credits left: 138 post · 47 AI'),
         findsOneWidget);
     expect(fixture.addons.catalogReads, 1);
-    expect(fixture.addons.productReads, 0);
     expect(fixture.gateway.queries, hasLength(1));
     expect(fixture.subscriptionReads, 1);
     expect(tester.takeException(), isNull);
@@ -655,7 +627,6 @@ void main() {
     expect(fixture.subscriptionReads, 1);
     expect(fixture.gateway.queries, hasLength(1));
     expect(fixture.addons.catalogReads, 1);
-    expect(fixture.addons.productReads, 0);
     expect(_key('paywall-subscription-error'), findsOneWidget);
     await _reveal(tester, _key('paywall-retry-subscription'));
     expect(_key('paywall-retry-subscription').hitTestable(), findsOneWidget);
@@ -796,9 +767,7 @@ void main() {
         expect(fixture.subscriptionReads, 1);
         expect(fixture.gateway.queries, hasLength(1));
         expect(fixture.addons.catalogReads, 1);
-        expect(fixture.addons.productReads, 0);
         expect(find.byType(ChoiceChip), findsNothing);
-        expect(fixture.addons.purchaseCalls, 0);
         expect(fixture.gateway.purchaseCalls, 0);
         expect(tester.takeException(), isNull);
       });

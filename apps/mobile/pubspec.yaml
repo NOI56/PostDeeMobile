@@ -49,7 +49,6 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/brand/
-    - assets/images/brand/google_g_logo.png
     - assets/images/platforms/
     - assets/images/profile_decorations/
     - assets/images/support_stickers/
@@ -76,5 +75,3 @@ flutter:
           weight: 700
         - asset: assets/fonts/prompt/Prompt-ExtraBold.ttf
           weight: 800
-        - asset: assets/fonts/prompt/Prompt-Black.ttf
-          weight: 900

@@ -2,7 +2,6 @@ import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/features/auth/phone_verification_countries.dart';
-import 'package:postdee_mobile/features/auth/phone_verification_service.dart';
 
 PhoneVerificationCountry _country(String iso) =>
     phoneVerificationCountries.singleWhere((c) => c.isoCode == iso);
@@ -195,8 +194,6 @@ void main() {
       expect(read.e164, e164);
       expect(read.country, same(_country(detected)));
       expect(read.unsupportedCountry, isFalse);
-      expect(normalizePhoneVerificationNumber(input, country: _country(selected)),
-          e164);
     });
   }
 
@@ -313,7 +310,6 @@ void main() {
       final read = readPhoneVerificationInput(input, thailandPhoneCountry);
       expect(read.e164, isNull);
       expect(read.unsupportedCountry, isTrue);
-      expect(normalizePhoneVerificationNumber(input), isNull);
     });
   }
 

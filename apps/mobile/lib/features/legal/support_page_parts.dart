@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../core/localization/postdee_localizations.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_card.dart';
@@ -9,15 +8,6 @@ import '../shared/postdee_press_feedback.dart';
 
 /// The support address shown on Help and Security.
 const postDeeSupportEmail = 'postdee.support@gmail.com';
-
-/// Whether Help and Security read in Thai. Like [LegalDocumentScreen], the
-/// pages fall back to Thai when the app localization delegate is missing.
-bool supportPageUsesThai(BuildContext context) =>
-    (Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
-                ?.locale
-                .languageCode ??
-            'th') ==
-        'th';
 
 String supportPageText(BuildContext context, String thai, String english) =>
     postDeeText(context, thai, english);

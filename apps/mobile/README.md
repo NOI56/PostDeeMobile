@@ -27,6 +27,36 @@
   `calendar_legacy_cover_frame_test.dart`, and `StillRequestTest.kt`.
 - Device check on the Pixel_8 or the POCO: not yet.
 
+## Unused code, copy and files removed (2026-12-16)
+
+- Owner request 2026-12-16 ("มีอะไรที่ฉันเคยออกแบบหรือทำไว้แล้วไม่ได้ใช้งานแล้วควรลบไหม"),
+  then "ลบกลุ่ม A เลย": remove what nothing reaches any more and customers
+  cannot see. Every item was re-checked with a search before deletion.
+- Copy: 183 English keys no screen uses were removed from every catalog (the
+  master list with Vietnamese and Filipino, Japanese, Spanish, Portuguese),
+  2,975 → 2,792 keys; mostly the old "account set" wording and older "·"
+  phrasings. Keys built at runtime (step counters, "in {count} days",
+  publish progress, cover add/change/remove, character counters, "Uploaded
+  {sent} of {total}") stay.
+- App code: the unreachable clip-set caption selector, the add-on purchase
+  path for new buys (sales retired 2026-11-24; the catalog, pending, retry and
+  confirm path for already-paid purchases stays), the retired analytics
+  summary client, `listScheduledPosts`, the onboarding step art widget and
+  about twenty test-only helpers; the native `isAvailable` clip-cutter call
+  Dart never made. `InMemoryAddonPendingStore` moved to
+  `test/support/in_memory_addon_pending_store.dart`.
+- Bundled files: `Prompt-Black.ttf` (weight 900 is not used) deleted; the
+  store launcher icon moved out of the app bundle to
+  `apps/mobile/store_assets/postdee_launcher_icon.png`; a duplicate
+  `google_g_logo.png` pubspec line removed. The app bundle is about 670 KB
+  smaller.
+- Kept on purpose (AGENTS.md "Retired Features"): the templates screen and
+  client, `growth_tool_settings_store.dart`, the Media3 logo overlay, legacy
+  draft fields, the add-on confirm path, and every API answer older builds
+  rely on.
+- `file_size_budget_test.dart` ceilings lowered: `postdee_copy_ja.dart` 5,200,
+  `postdee_copy_uploader.dart` 3,800.
+
 ## Every channel is finished on the channels step (2026-12-16)
 
 - Owner request 2026-12-16 with three Staging screenshots: TikTok's settings

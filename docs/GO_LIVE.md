@@ -598,10 +598,15 @@ physical Android remain unverified.
   RevenueCat public SDK key through the ignored production config, and the signed
   AAB is ready; do not commit either local config or any server secret. Configure
   the iOS platform key separately before App Store submission.
-- Keep the existing `/billing/store/verify` path only as a legacy scaffold. It is
+- Keep the existing `/billing/store/verify` path only as a legacy route. It is
   not a production billing path: a production API refuses to start with
-  `BILLING_PROVIDER=store` because direct App Store / Google Play verification
-  is not wired into the server.
+  `BILLING_PROVIDER=store`. The direct App Store / Google Play verifier scaffold
+  code was removed on 2026-12-16 (in git history), so the
+  `APPLE_APP_STORE_*`, `APPLE_APP_BUNDLE_ID`, `APPLE_APP_APPLE_ID`,
+  `GOOGLE_PLAY_PACKAGE_NAME`, `GOOGLE_PLAY_SERVICE_ACCOUNT_KEY_JSON` and
+  `GOOGLE_PLAY_ACCESS_TOKEN` variables are no longer read for anything
+  (`GOOGLE_PLAY_NOTIFICATION_AUTH_TOKEN` still guards the Google Play
+  notification endpoint).
 - **Business plan (optional, off by default).** The API offers Business only
   when `BILLING_BUSINESS_ENABLED=true`, `BILLING_PROVIDER=revenuecat` and
   `REVENUECAT_REST_API_V1_KEY` are all set; neither Render Blueprint sets the
@@ -770,7 +775,7 @@ behaviour. The ledger persists when `AI_EDIT_USAGE_STORE=prisma` (add it to
 `AiEditUsage` table migration is already applied.
 
 Current Task 9 preparation is recorded in
-`docs/testing/results/2026-08-08-ai-edit-correctness-pixel8.md`: the verified
+`2026-08-08-ai-edit-correctness-pixel8.md` (removed 2026-12-16; in git history): the verified
 implementation is in local commit `43fa6e0`, automated API/mobile checks pass,
 fresh APK/fixture hashes are recorded, and candidate/deployed Staging SHA
 `6695e5f1d6050e0656c2bfd591fbbad745d80963` plus health evidence match. The

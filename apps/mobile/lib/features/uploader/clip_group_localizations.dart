@@ -294,8 +294,6 @@ const _existingValidationMessages = {
 String clipGroupDate(BuildContext context, DateTime value) =>
     postDeeDate(value, languageCode: postDeeLanguageCode(context));
 
-String clipGroupTime(DateTime value) => postDeeTime(value);
-
 /// A part's date and time side by side: "10 พ.ย. 2026 · 20:00".
 String clipGroupDateTime(BuildContext context, DateTime value) =>
     postDeeDateTime(value, languageCode: postDeeLanguageCode(context));

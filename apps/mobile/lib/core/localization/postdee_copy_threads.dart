@@ -22,10 +22,6 @@ const threadsUiTranslations = <String, (String, String)>{
   ),
   'Threads caption': ('Chú thích Threads', 'Caption sa Threads'),
   'Threads topic': ('Chủ đề Threads', 'Paksa sa Threads'),
-  'Optional · One topic, without # and without . or & · It cannot be changed after posting': (
-    'Không bắt buộc · Một chủ đề, không có # và không có . hoặc & · Không thể đổi sau khi đăng',
-    'Opsyonal · Isang paksa, walang # at walang . o & · Hindi na ito mababago pagkatapos mag-post'
-  ),
   'Topic': ('Chủ đề', 'Paksa'),
   'For example, fashion': ('Ví dụ: thời trang', 'Halimbawa, fashion'),
   "From the caption's first hashtag · {count}/{max}": (
@@ -35,10 +31,6 @@ const threadsUiTranslations = <String, (String, String)>{
   'Threads picks the cover from the video': (
     'Threads tự chọn ảnh bìa từ video',
     'Ang Threads ang pipili ng cover mula sa video'
-  ),
-  'Videos up to 5 minutes · Captions up to 500 characters': (
-    'Video tối đa 5 phút · Chú thích tối đa 500 ký tự',
-    'Video hanggang 5 minuto · Caption hanggang 500 character'
   ),
   'Topic: #{topic}': ('Chủ đề: #{topic}', 'Paksa: #{topic}'),
   'No topic': ('Không có chủ đề', 'Walang paksa'),
@@ -79,15 +71,11 @@ const threadsJapaneseUiTranslations = <String, String>{
       'Threadsで使っているInstagramアカウントでThreadsにログインし、PostDeeを許可します',
   'Threads caption': 'Threadsのキャプション',
   'Threads topic': 'Threadsのトピック',
-  'Optional · One topic, without # and without . or & · It cannot be changed after posting':
-      '任意 · トピックは1つ、#は不要で、.や&は使えません · 投稿後は変更できません',
   'Topic': 'トピック',
   'For example, fashion': '例：ファッション',
   "From the caption's first hashtag · {count}/{max}":
       'キャプションの最初のハッシュタグから · {count}/{max}',
   'Threads picks the cover from the video': 'Threadsが動画からカバーを選びます',
-  'Videos up to 5 minutes · Captions up to 500 characters':
-      '動画は最長5分 · キャプションは500文字まで',
   'Topic: #{topic}': 'トピック：#{topic}',
   'No topic': 'トピックなし',
   'Post videos with a topic to Threads': 'トピック付きで動画をThreadsに投稿',

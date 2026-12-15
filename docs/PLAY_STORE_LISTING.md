@@ -629,7 +629,7 @@ automatically qualified" ([Google Play Help](https://support.google.com/googlepl
 ### App icon
 
 - [ ] ส่งออก **32-bit PNG 512 × 512 px**, มี alpha และไม่เกิน 1,024 KB
-- [ ] ใช้ `apps/mobile/assets/images/brand/postdee_launcher_icon.png` (1024 × 1024)
+- [ ] ใช้ `apps/mobile/store_assets/postdee_launcher_icon.png` (1024 × 1024)
   เป็น source แล้ว export ไฟล์ Store แยก; ห้ามยืดไฟล์
 - [ ] ตรวจ safe zone/ขอบมนตาม Play icon specification
 - [ ] ห้ามใส่ราคา, คำว่า Free, อันดับ, badge หรือโลโก้ Google Play

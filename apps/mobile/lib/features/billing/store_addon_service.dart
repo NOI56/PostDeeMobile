@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
@@ -51,15 +50,16 @@ class StoreAddonSessionCache {
   }
 }
 
+/// Add-on pack sales stopped on 2026-11-24, so this service starts no new
+/// purchase: it reads the catalog (leftover credits) and confirms a pack that
+/// was already charged, from its saved pending record.
 class StoreAddonService {
   StoreAddonService({
     PostDeeAuthSessionStore? sessionStore,
     StoreAddonGateway? gateway,
     Future<AddonCatalogResult> Function()? loadCatalog,
     Future<AddonConfirmationResult> Function(String, String)? confirmPurchase,
-    Future<void> Function()? preparePurchase,
     AddonPendingStore? pendingStore,
-    DateTime Function()? now,
     this.operationTimeout = const Duration(minutes: 2),
     this.requestTimeout = const Duration(seconds: 15),
   })  : _binding =
@@ -69,19 +69,15 @@ class StoreAddonService {
                 sessionStore: sessionStore),
         _loadCatalog = loadCatalog,
         _confirmPurchase = confirmPurchase,
-        _preparePurchase = preparePurchase,
         _pendingStore = pendingStore ??
-            SharedPreferencesAddonPendingStore(sessionStore: sessionStore),
-        _now = now ?? DateTime.now;
+            SharedPreferencesAddonPendingStore(sessionStore: sessionStore);
 
   final AuthSessionBinding _binding;
   final StoreAddonGateway? _gateway;
   final Future<AddonCatalogResult> Function()? _loadCatalog;
   final Future<AddonConfirmationResult> Function(String, String)?
       _confirmPurchase;
-  final Future<void> Function()? _preparePurchase;
   final AddonPendingStore _pendingStore;
-  final DateTime Function() _now;
   final Duration operationTimeout;
   final Duration requestTimeout;
   Future<AddonConfirmationResult>? _operation;
@@ -117,14 +113,6 @@ class StoreAddonService {
     return result;
   }
 
-  bool _hasExpectedPack(AddonCatalogResult catalog) =>
-      catalog.hasNonExpiringPolicy &&
-      AddonCatalogProduct.definitionFor(AppConfig.storePostCaptionAddonProductId) == null &&
-      catalog.productId == AppConfig.storePostCaptionAddonProductId &&
-      catalog.postUnits == 100 &&
-      catalog.aiCaptions == 50 &&
-      catalog.priceThb == 49;
-
   AddonCatalogProduct? _receiptDefinition(String productId) {
     final tier = AddonCatalogProduct.definitionFor(productId);
     if (tier != null) return tier;
@@ -156,167 +144,6 @@ class StoreAddonService {
     return AddonCatalogProduct(id: known?.id ?? 'historical',
         productId: record.productId, postUnits: postUnits, aiCaptions: aiCaptions,
         priceThb: known?.priceThb ?? 0, enabled: false, eligible: false);
-  }
-
-  AddonCatalogProduct? _availableOffer(AddonCatalogResult catalog, String productId) {
-    if (!catalog.hasNonExpiringPolicy) return null;
-    if (AddonCatalogProduct.definitionFor(productId) == null) {
-      if (!_hasExpectedPack(catalog) || !catalog.enabled || !catalog.eligible ||
-          catalog.productId != productId) {
-        return null;
-      }
-      return AddonCatalogProduct(id: 'legacy', productId: productId,
-          postUnits: catalog.postUnits, aiCaptions: catalog.aiCaptions,
-          priceThb: catalog.priceThb, enabled: true, eligible: true);
-    }
-    final matches = catalog.products?.where((product) => product.productId == productId).toList();
-    if (matches == null || matches.length != 1) return null;
-    final product = matches.single;
-    return product.hasApprovedDefinition && product.enabled && product.eligible
-        ? product : null;
-  }
-
-  Future<StoreProductInfo?> loadProduct(AddonCatalogResult catalog) async {
-    _binding.ensureCurrent();
-    if (!supportsPlatform) return null;
-    if (!catalog.enabled ||
-        !catalog.eligible ||
-        !_hasExpectedPack(catalog) ||
-        _gateway == null) {
-      return null;
-    }
-    return _loadStoreProduct(catalog.productId);
-  }
-
-  Future<StoreProductInfo?> loadProductFor(
-      AddonCatalogResult catalog, AddonCatalogProduct product) async {
-    _binding.ensureCurrent();
-    if (!supportsPlatform || _gateway == null ||
-        AddonCatalogProduct.definitionFor(product.productId) == null) {
-      return null;
-    }
-    final offer = _availableOffer(catalog, product.productId);
-    if (offer == null || !offer.sameOfferAs(product)) return null;
-    return _loadStoreProduct(product.productId);
-  }
-
-  Future<StoreProductInfo?> _loadStoreProduct(String productId) async {
-    final available = await _gateway!.isAvailable().timeout(requestTimeout);
-    _binding.ensureCurrent();
-    if (!available) return null;
-    final products = await _gateway
-        .queryAddonProducts({productId}).timeout(requestTimeout);
-    _binding.ensureCurrent();
-    return products
-        .where((item) =>
-            item.id == productId && item.price.trim().isNotEmpty)
-        .firstOrNull;
-  }
-
-  Future<AddonConfirmationResult> purchase() =>
-      _startPurchase(AppConfig.storePostCaptionAddonProductId);
-
-  Future<AddonConfirmationResult> purchaseProduct(String productId) =>
-      _startPurchase(productId);
-
-  Future<AddonConfirmationResult> _startPurchase(String productId) {
-    _binding.ensureCurrent();
-    if (!supportsPlatform) {
-      return Future.error(
-          StoreAddonPurchaseNotStartedException(platformUnavailableMessage));
-    }
-    if (hasPendingPurchase) {
-      return Future.error(const StoreAddonPendingException());
-    }
-    if (_receiptDefinition(productId) == null) {
-      return Future.error(const StoreAddonException(
-          'แพ็กเติมยังไม่พร้อมซื้อสำหรับบัญชีนี้ กรุณาตรวจสอบแพ็กเกจอีกครั้ง'));
-    }
-    final operation = _purchaseAndConfirm(productId);
-    _operation = operation;
-    return _awaitOperation(operation);
-  }
-
-  Future<AddonConfirmationResult> _purchaseAndConfirm(String productId) async {
-    await _restorePending();
-    if (_pendingRecord != null) throw const StoreAddonPendingException();
-    final catalog = await loadCatalog();
-    final offer = _availableOffer(catalog, productId);
-    if (offer == null) {
-      throw const StoreAddonException(
-          'แพ็กเติมยังไม่พร้อมซื้อสำหรับบัญชีนี้ กรุณาตรวจสอบแพ็กเกจอีกครั้ง');
-    }
-    final product = AddonCatalogProduct.definitionFor(productId) == null
-        ? await loadProduct(catalog) : await loadProductFor(catalog, offer);
-    _binding.ensureCurrent();
-    if (product == null) {
-      throw const StoreAddonException(
-          'ยังโหลดแพ็กเติมจากร้านค้าไม่ได้ กรุณาลองใหม่');
-    }
-    await (_preparePurchase ?? _api.prepareSubscriptionPurchase)()
-        .timeout(requestTimeout);
-    _binding.ensureCurrent();
-    final preparedCatalog = await loadCatalog();
-    final preparedOffer = _availableOffer(preparedCatalog, productId);
-    if (preparedOffer == null || !offer.sameOfferAs(preparedOffer) ||
-        productId != product.id) {
-      throw const StoreAddonException(
-          'ระบบซื้อเครดิตยังไม่พร้อม กรุณาโหลดแพ็กเติมใหม่');
-    }
-    late final StoreAddonTransaction receipt;
-    final intent = AddonPendingRecord(
-        version: 2,
-        expectedPostUnits: offer.postUnits,
-        expectedAiCaptions: offer.aiCaptions,
-        productId: product.id,
-        intentId:
-            '${_now().toUtc().microsecondsSinceEpoch}-${Random.secure().nextInt(0x7fffffff)}');
-    try {
-      await _pendingStore.save(intent);
-    } catch (_) {
-      _binding.ensureCurrent();
-      _pendingLoaded = false;
-      _pendingLoadFailed = true;
-      rethrow;
-    }
-    _binding.ensureCurrent();
-    _pendingRecord = intent;
-    try {
-      final gateway = _gateway!;
-      if (gateway is DurableAddonPurchaseGateway) {
-        receipt = await (gateway as DurableAddonPurchaseGateway)
-            .buyAddonWithSnapshot(product.id, (baseline) async {
-          await _writePending(baseline: baseline.toList());
-          final dispatchOffer = _availableOffer(preparedCatalog, productId);
-          if (dispatchOffer == null || !offer.sameOfferAs(dispatchOffer)) {
-            throw const StoreAddonPurchaseNotStartedException();
-          }
-        });
-      } else {
-        receipt = await gateway.buyAddon(product.id);
-      }
-    } on StoreAddonPurchaseCancelledException {
-      await _clearPending();
-      rethrow;
-    } on StoreAddonPurchaseNotStartedException {
-      await _clearPending();
-      rethrow;
-    } on StoreAddonStorePendingException {
-      _binding.ensureCurrent();
-      _unknownStoreResult = true;
-      throw const StoreAddonPendingException();
-    }
-    _binding.ensureCurrent();
-    if (receipt.productId != product.id ||
-        receipt.transactionId.trim().isEmpty) {
-      _unknownStoreResult = true;
-      throw const StoreAddonPendingException();
-    }
-    _receipt = receipt;
-    await _writePending(
-        transactionId: receipt.transactionId,
-        transactionIdKind: receipt.transactionIdKind);
-    return _confirmReceipt();
   }
 
   Future<AddonConfirmationResult> retryPendingPurchase() async {
@@ -457,9 +284,7 @@ class StoreAddonService {
   }
 
   Future<void> _writePending(
-      {String? transactionId,
-      String? transactionIdKind,
-      List<String>? baseline}) async {
+      {String? transactionId, String? transactionIdKind}) async {
     _binding.ensureCurrent();
     final previous = _pendingRecord!;
     final record = AddonPendingRecord(
@@ -470,7 +295,7 @@ class StoreAddonService {
         intentId: previous.intentId,
         transactionId: transactionId ?? previous.transactionId,
         transactionIdKind: transactionIdKind ?? previous.transactionIdKind,
-        baselineTransactionIds: baseline ?? previous.baselineTransactionIds);
+        baselineTransactionIds: previous.baselineTransactionIds);
     await _pendingStore.save(record);
     _binding.ensureCurrent();
     _pendingRecord = record;

@@ -57,17 +57,15 @@ StoreSubscriptionVerificationResult _verified(
             _status(plan: plan, purchasedPlan: purchasedPlan, owner: owner));
 
 void main() {
-  for (final action in ['quote', 'purchase', 'restore']) {
+  for (final action in ['quote', 'purchase']) {
     test('direct native Business $action stops before any provider request',
         () async {
       final f = _Fixture();
       final service = f.service();
       await expectLater(
-          switch (action) {
-            'quote' => service.loadBusinessProduct(),
-            'purchase' => service.purchaseBusiness(),
-            _ => service.restoreBusinessSubscription(),
-          },
+          action == 'quote'
+              ? service.loadBusinessProduct()
+              : service.purchaseBusiness(),
           throwsA(isA<StoreSubscriptionException>()));
       expect(f.native.queries, isEmpty);
       expect(f.native.buys, isEmpty);
@@ -158,7 +156,7 @@ void main() {
         loadSubscription: () async =>
             _status(purchasedPlan: 'BUSINESS', available: false),
         resyncRevenueCatSubscription: () async => 'BUSINESS');
-    final result = await service.restoreBusinessSubscription();
+    final result = await service.restoreSubscription();
     expect(result.subscription.isBusiness, isTrue);
     expect(legacy.restores, 1);
     expect(legacy.buys, isEmpty);
@@ -349,38 +347,15 @@ void main() {
     expect(f.revenueCat.buys, [_business]);
   });
 
-  for (final unified in [false, true]) {
-    test(
-        'Business RevenueCat ${unified ? 'unified' : 'specific'} restore survives disabled sales',
-        () async {
-      final f = _Fixture()..subscription = _status(available: false);
-      final service = f.service(rc: true);
-      final result = unified
-          ? await service.restoreSubscription()
-          : await service.restoreBusinessSubscription();
-      expect(result.purchase.productId, _business);
-      expect(result.subscription.isBusiness, isTrue);
-      expect(f.preparations, 0);
-      expect(f.revenueCat.buys, isEmpty);
-      expect(f.revenueCat.restores, 1);
-    });
-  }
-
-  test(
-      'rejected direct Business restore preserves a legacy Pro pending confirmation',
-      () async {
-    final f = _Fixture()..subscription = _status(plan: 'BASIC');
-    f.verify = (_) async =>
-        throw const ApiException('temporary error', statusCode: 503);
-    final service = f.service();
-    await expectLater(service.startProSubscription(),
-        throwsA(isA<StoreSubscriptionConfirmationPendingException>()));
-    expect(service.hasPendingConfirmation, isTrue);
-    await expectLater(service.restoreBusinessSubscription(),
-        throwsA(isA<StoreSubscriptionException>()));
-    expect(service.hasPendingConfirmation, isTrue);
-    expect(f.native.restores, isEmpty);
-    expect(f.native.buys, [_pro]);
+  test('Business RevenueCat restore survives disabled sales', () async {
+    final f = _Fixture()..subscription = _status(available: false);
+    final service = f.service(rc: true);
+    final result = await service.restoreSubscription();
+    expect(result.purchase.productId, _business);
+    expect(result.subscription.isBusiness, isTrue);
+    expect(f.preparations, 0);
+    expect(f.revenueCat.buys, isEmpty);
+    expect(f.revenueCat.restores, 1);
   });
 
   for (final phase in ['gate', 'quote', 'prepare', 'purchase', 'confirm']) {

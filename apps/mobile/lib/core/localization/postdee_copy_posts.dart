@@ -166,8 +166,6 @@ const postUiTranslations = <String, (String, String)>{
     'Cách kiểm tra kênh này',
     'Paano suriin ang channel na ito'
   ),
-  'Post link': ('Liên kết bài đăng', 'Link ng post'),
-  'Post ID': ('Mã bài đăng', 'Post ID'),
   'Could not post now. Please try again.': (
     'Không đăng ngay được. Vui lòng thử lại.',
     'Hindi ma-post ngayon. Subukan muli.'

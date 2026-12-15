@@ -1,28 +1,17 @@
 /// App-owned UI messages: English source -> (Vietnamese, Filipino/Tagalog).
 /// Values in braces are copied verbatim from the original UI message.
 const commonUiTranslations = <String, (String, String)>{
-  'Home': ('Trang chủ', 'Home'),
   'Calendar': ('Lịch', 'Kalendaryo'),
   'Create post': ('Tạo bài đăng', 'Gumawa ng post'),
   'Store link': ('Link cửa hàng', 'Store link'),
-  'Account': ('Tài khoản', 'Account'),
   'Profile': ('Hồ sơ', 'Profile'),
-  'Profile link': ('Liên kết hồ sơ', 'Link ng profile'),
   'Upload': ('Tải lên', 'Mag-upload'),
   'Notifications': ('Thông báo', 'Mga notification'),
-  'User account': ('Tài khoản người dùng', 'Account ng user'),
   'Templates': ('Mẫu', 'Mga template'),
   'Language': ('Ngôn ngữ', 'Wika'),
   'Change language': ('Đổi ngôn ngữ', 'Palitan ang wika'),
-  'Choose the app language': (
-    'Chọn ngôn ngữ ứng dụng',
-    'Piliin ang wika ng app'
-  ),
   'Hello': ('Xin chào', 'Kumusta'),
-  'Loading...': ('Đang tải...', 'Naglo-load...'),
-  'Loading': ('Đang tải', 'Naglo-load'),
   'Try again': ('Thử lại', 'Subukan muli'),
-  'Retry': ('Thử lại', 'Subukan muli'),
   'Cancel': ('Hủy', 'Kanselahin'),
   'Close': ('Đóng', 'Isara'),
   'Back': ('Quay lại', 'Bumalik'),
@@ -32,21 +21,13 @@ const commonUiTranslations = <String, (String, String)>{
   'Save': ('Lưu', 'I-save'),
   'Done': ('Xong', 'Tapos'),
   'Continue': ('Tiếp tục', 'Magpatuloy'),
-  'Confirm': ('Xác nhận', 'Kumpirmahin'),
   'Delete': ('Xóa', 'Tanggalin'),
   'Edit': ('Chỉnh sửa', 'I-edit'),
-  'Open': ('Mở', 'Buksan'),
   'Copy': ('Sao chép', 'Kopyahin'),
   'Copied': ('Đã sao chép', 'Nakopya na'),
   'View all': ('Xem tất cả', 'Tingnan lahat'),
-  'Sign in to PostDee': ('Đăng nhập PostDee', 'Mag-sign in sa PostDee'),
-  'Sign in with Google': (
-    'Đăng nhập bằng Google',
-    'Mag-sign in gamit ang Google'
-  ),
   'Sign in with Apple': ('Đăng nhập bằng Apple', 'Mag-sign in gamit ang Apple'),
   'Sign in with email': ('Đăng nhập bằng email', 'Mag-sign in gamit ang email'),
-  'Signing in...': ('Đang đăng nhập...', 'Nagsa-sign in...'),
   'Sign out': ('Đăng xuất', 'Mag-sign out'),
   'PostDee is temporarily unavailable. Please try again later.': (
     'PostDee tạm thời không khả dụng. Vui lòng thử lại sau.',
@@ -71,11 +52,6 @@ const commonUiTranslations = <String, (String, String)>{
   'Could not complete the action. Please try again.': (
     'Không thể hoàn tất thao tác. Vui lòng thử lại.',
     'Hindi makumpleto ang aksyon. Subukan muli.'
-  ),
-  'Not enough post credits for the selected channels. Each channel uses 1 credit. Choose fewer channels or check your plan on the Account tab.':
-      (
-    'Không đủ lượt đăng cho các kênh đã chọn. Mỗi kênh dùng 1 lượt. Hãy giảm số kênh hoặc xem gói trong mục Tài khoản.',
-    'Kulang ang post credits para sa mga napiling channel. Bawat channel ay gumagamit ng 1 credit. Bawasan ang mga channel o tingnan ang plan sa Account.'
   ),
   'Step {current} of {total}': (
     'Bước {current}/{total}',
@@ -459,11 +435,6 @@ const commonUiTranslations = <String, (String, String)>{
     'Dữ liệu đã được xóa nhưng chưa xóa được thông tin đăng nhập. Hãy nhấn Xóa tài khoản lần nữa.',
     'Na-delete na ang data pero hindi pa maalis ang sign-in mo. I-tap muli ang I-delete ang account.'
   ),
-  'For your safety, sign in again before deleting: sign out, sign in, then tap Delete account within 5 minutes.':
-      (
-    'Để bảo mật, hãy đăng nhập lại trước khi xóa: đăng xuất, đăng nhập lại, rồi nhấn Xóa tài khoản trong vòng 5 phút.',
-    'Para sa seguridad, mag-sign in muli bago mag-delete: mag-sign out, mag-sign in, saka i-tap ang I-delete ang account sa loob ng 5 minuto.'
-  ),
   'Connect channels': ('Kết nối kênh', 'Ikonekta ang mga channel'),
   'Please sign in again to check your channels.': (
     'Vui lòng đăng nhập lại để kiểm tra các kênh.',
@@ -685,7 +656,6 @@ const commonUiTranslations = <String, (String, String)>{
     'I-refresh ang status ng koneksyon'
   ),
   'Social channels': ('Các kênh mạng xã hội', 'Mga social channel'),
-  'Secure sign-in': ('Đăng nhập an toàn', 'Ligtas na pag-sign in'),
   'Choose a Facebook Page': (
     'Chọn Trang Facebook',
     'Pumili ng Facebook Page'
@@ -804,7 +774,6 @@ const commonUiTranslations = <String, (String, String)>{
     'Đăng trực tiếp: tối đa {seconds} giây',
     'Direktang post: hanggang {seconds} segundo'
   ),
-  'Send as draft': ('Gửi bản nháp', 'Ipadala bilang draft'),
   'Send as TikTok draft': (
     'Gửi bản nháp TikTok',
     'Ipadala bilang TikTok draft'
@@ -837,10 +806,6 @@ const commonUiTranslations = <String, (String, String)>{
   'Could not check the account limit': (
     'Không thể kiểm tra giới hạn tài khoản',
     'Hindi masuri ang limitasyon ng account'
-  ),
-  'This clip: {seconds} seconds · Via PostDee': (
-    'Clip này: {seconds} giây · Qua PostDee',
-    'Clip na ito: {seconds} segundo · Sa pamamagitan ng PostDee'
   ),
   'This clip: {seconds} seconds': (
     'Clip này: {seconds} giây',
@@ -925,115 +890,21 @@ const commonUiTranslations = <String, (String, String)>{
     'Không thể đổi tên. Vui lòng thử lại.',
     'Hindi mapalitan ang pangalan. Subukan muli.'
   ),
-  'This set is over your plan': (
-    'Bộ tài khoản này vượt quá gói',
-    'Lampas sa plan mo ang set na ito'
-  ),
-  'Its accounts stay connected but cannot post until you upgrade or use this set instead of another.':
-      (
-    'Các tài khoản trong bộ này vẫn được kết nối nhưng không thể đăng cho đến khi bạn nâng cấp hoặc dùng bộ này thay cho bộ khác.',
-    'Nananatiling nakakonekta ang mga account nito pero hindi makakapag-post hangga’t hindi ka nag-a-upgrade o ginagamit ang set na ito kapalit ng iba.'
-  ),
-  'Use this set instead': ('Dùng bộ này thay thế', 'Gamitin na lang ang set na ito'),
   'See plans': ('Xem các gói', 'Tingnan ang mga plan'),
-  'Available on the {plan} plan': ('Có trong gói {plan}', 'Available sa {plan} plan'),
-  'Upgrade your plan to use this account': (
-    'Nâng cấp gói để dùng tài khoản này',
-    'Mag-upgrade ng plan para magamit ang account na ito'
-  ),
-  'Upgrade to connect another set of TikTok, YouTube, Instagram and Facebook.':
-      (
-    'Nâng cấp để kết nối thêm một bộ TikTok, YouTube, Instagram và Facebook.',
-    'Mag-upgrade para makapagkonekta ng isa pang set ng TikTok, YouTube, Instagram at Facebook.'
-  ),
-  'Choose which set to swap out': ('Chọn bộ để đổi ra', 'Piliin ang set na papalitan'),
-  'The swapped-out set stays connected but cannot post until you choose it again.':
-      (
-    'Bộ bị đổi ra vẫn được kết nối nhưng không thể đăng cho đến khi bạn chọn lại.',
-    'Mananatiling nakakonekta ang napalitang set pero hindi ito makakapag-post hangga’t hindi mo ito pinipili ulit.'
-  ),
   '{name} can post now.': (
     '{name} đã có thể đăng bài.',
     'Puwede nang mag-post ang {name}.'
   ),
-  'Could not change the account set. Please try again.': (
-    'Không thể đổi bộ tài khoản. Vui lòng thử lại.',
-    'Hindi mapalitan ang account set. Subukan muli.'
-  ),
   'Locked': ('Đang khóa', 'Naka-lock'),
   // Paid extra account sets (2026-11-23).
-  'Add a set': ('Thêm bộ', 'Magdagdag ng set'),
-  'Add a set to use this account': (
-    'Thêm bộ để dùng tài khoản này',
-    'Magdagdag ng set para magamit ang account na ito'
-  ),
-  'Its accounts stay connected but cannot post until you add a set, upgrade or use this set instead of another.':
-      (
-    'Các tài khoản trong bộ này vẫn được kết nối nhưng không thể đăng cho đến khi bạn thêm bộ, nâng cấp hoặc dùng bộ này thay cho bộ khác.',
-    'Nananatiling nakakonekta ang mga account nito pero hindi makakapag-post hangga’t hindi ka nagdadagdag ng set, nag-a-upgrade, o ginagamit ang set na ito kapalit ng iba.'
-  ),
-  'Add a set or upgrade to connect another set of TikTok, YouTube, Instagram and Facebook.':
-      (
-    'Thêm bộ hoặc nâng cấp để kết nối thêm một bộ TikTok, YouTube, Instagram và Facebook.',
-    'Magdagdag ng set o mag-upgrade para makapagkonekta ng isa pang set ng TikTok, YouTube, Instagram at Facebook.'
-  ),
-  'Channels in {set} will be disconnected from {date} because the extra set you bought has ended. Add the set again to keep them.':
-      (
-    'Các kênh trong {set} sẽ bị ngắt kết nối từ {date} vì bộ bạn mua thêm đã kết thúc. Hãy thêm lại bộ để giữ các kênh này.',
-    'Madidiskonekta ang mga channel sa {set} simula {date} dahil natapos na ang binili mong dagdag na set. Idagdag muli ang set para manatili ang mga ito.'
-  ),
-  'The new number of sets starts at your next renewal.': (
-    'Số bộ mới sẽ bắt đầu từ kỳ gia hạn tiếp theo.',
-    'Magsisimula ang bagong bilang ng set sa susunod mong renewal.'
-  ),
-  'You now have {count} sets.': (
-    'Bạn hiện có {count} bộ.',
-    'Mayroon ka na ngayong {count} set.'
-  ),
-  'The store could not take the payment for your extra sets. Update your payment method in the store to keep them.':
-      (
-    'Cửa hàng không thu được tiền cho các bộ mua thêm. Hãy cập nhật phương thức thanh toán trong cửa hàng để tiếp tục dùng.',
-    'Hindi nakuha ng store ang bayad para sa mga dagdag mong set. I-update ang paraan ng pagbabayad sa store para manatili ang mga ito.'
-  ),
-  'You still pay for {count} extra sets, but the Basic plan cannot use them. Subscribe to a plan to use them, or cancel in the store.':
-      (
-    'Bạn vẫn đang trả tiền cho {count} bộ mua thêm, nhưng gói Basic không dùng được các bộ này. Hãy đăng ký một gói để dùng tiếp, hoặc hủy trong cửa hàng.',
-    'Nagbabayad ka pa rin para sa {count} dagdag na set, pero hindi ito magagamit ng Basic plan. Mag-subscribe sa isang plan para magamit ang mga ito, o kanselahin sa store.'
-  ),
-  'You pay for {paid} extra sets but can use {usable}, because the most is {max} sets. You can lower the number in the store.':
-      (
-    'Bạn trả tiền cho {paid} bộ mua thêm nhưng chỉ dùng được {usable} bộ, vì tối đa là {max} bộ. Bạn có thể giảm số lượng trong cửa hàng.',
-    'Nagbabayad ka para sa {paid} dagdag na set pero {usable} lang ang magagamit, dahil hanggang {max} set lang ang puwede. Puwede mong bawasan ang bilang sa store.'
-  ),
-  'Your extra sets will not renew. They stay available until {date}.': (
-    'Các bộ mua thêm sẽ không tự gia hạn. Bạn vẫn dùng được đến {date}.',
-    'Hindi na mare-renew ang mga dagdag mong set. Magagamit pa ang mga ito hanggang {date}.'
-  ),
-  '{total} sets: {included} in plan + {bought} extra': (
-    '{total} bộ: {included} trong gói + {bought} mua thêm',
-    '{total} set: {included} kasama sa plan + {bought} dagdag'
-  ),
   'Could not open subscription management. Open it from your app store settings.':
       (
     'Không thể mở trang quản lý gói đăng ký. Hãy mở từ phần cài đặt cửa hàng ứng dụng.',
     'Hindi mabuksan ang page para i-manage ang subscription. Buksan ito mula sa mga setting ng app store.'
   ),
-  'Add account sets': ('Thêm bộ tài khoản', 'Magdagdag ng account set'),
-  'Each set connects one TikTok, YouTube, Instagram and Facebook account.': (
-    'Mỗi bộ kết nối được một tài khoản TikTok, YouTube, Instagram và Facebook.',
-    'Bawat set ay nakakapagkonekta ng isang TikTok, YouTube, Instagram at Facebook account.'
-  ),
-  'Could not load account sets. Please try again.': (
-    'Không thể tải bộ tài khoản. Vui lòng thử lại.',
-    'Hindi ma-load ang mga account set. Subukan muli.'
-  ),
   'This option is no longer available. Please choose again.': (
     'Lựa chọn này không còn nữa. Vui lòng chọn lại.',
     'Hindi na available ang opsyong ito. Pumili muli.'
-  ),
-  'You already have this number of sets.': (
-    'Bạn đã có số bộ này rồi.',
-    'Mayroon ka nang ganitong bilang ng set.'
   ),
   'Could not load the price. Please try again.': (
     'Không thể tải giá. Vui lòng thử lại.',
@@ -1044,11 +915,6 @@ const commonUiTranslations = <String, (String, String)>{
     'PostDee chưa nhận được thông tin mua mới nhất. Hãy nhấn "Kiểm tra lại" trước khi mua.',
     'Hindi pa natatanggap ng PostDee ang pinakabagong detalye ng pagbili. I-tap ang "Suriin muli" bago bumili.'
   ),
-  'More than one extra set subscription is active in the store. Cancel the one you do not use in the store first.':
-      (
-    'Có nhiều hơn một gói đăng ký bộ mua thêm đang hoạt động trong cửa hàng. Hãy hủy gói bạn không dùng trong cửa hàng trước.',
-    'Higit sa isang subscription ng dagdag na set ang aktibo sa store. Kanselahin muna sa store ang hindi mo ginagamit.'
-  ),
   'A purchase is starting. Please wait.': (
     'Đang bắt đầu giao dịch mua. Vui lòng chờ.',
     'Sinisimulan ang pagbili. Pakihintay.'
@@ -1058,33 +924,10 @@ const commonUiTranslations = <String, (String, String)>{
     'Cửa hàng ứng dụng đã nhận giao dịch mua của bạn, nhưng PostDee chưa xác nhận xong. Hãy kiểm tra lại mà không cần mua lại.',
     'Natanggap na ng app store ang pagbili mo, pero hindi pa ito nakukumpirma ng PostDee. Suriin muli nang hindi bumibili muli.'
   ),
-  'Extra sets cannot be bought right now. Please try again later.': (
-    'Hiện chưa thể mua thêm bộ. Vui lòng thử lại sau.',
-    'Hindi pa puwedeng bumili ng dagdag na set ngayon. Subukan muli mamaya.'
-  ),
   'This PostDee account is being deleted, so nothing can be bought.': (
     'Tài khoản PostDee này đang được xóa nên không thể mua gì.',
     'Dine-delete na ang PostDee account na ito kaya walang mabibili.'
   ),
-  'The Basic plan cannot add sets. Subscribe to a plan first, then add sets.':
-      (
-    'Gói Basic không thể thêm bộ. Hãy đăng ký một gói trước rồi thêm bộ.',
-    'Hindi makakapagdagdag ng set ang Basic plan. Mag-subscribe muna sa isang plan, saka magdagdag ng set.'
-  ),
-  'Sets cannot be added during a trial. Subscribe to a plan first, then add sets.':
-      (
-    'Không thể thêm bộ trong thời gian dùng thử. Hãy đăng ký một gói trước rồi thêm bộ.',
-    'Hindi makakapagdagdag ng set habang nasa trial. Mag-subscribe muna sa isang plan, saka magdagdag ng set.'
-  ),
-  'You already have the most sets: {count}.': (
-    'Bạn đã có số bộ tối đa: {count}.',
-    'Nasa pinakamaraming set ka na: {count}.'
-  ),
-  '1 extra set': ('Mua thêm 1 bộ', '1 dagdag na set'),
-  '{count} extra sets': ('Mua thêm {count} bộ', '{count} dagdag na set'),
-  'Loading account sets': ('Đang tải bộ tài khoản', 'Nilo-load ang mga account set'),
-  'Total {count} sets': ('Tổng {count} bộ', 'Kabuuang {count} set'),
-  'No store price yet': ('Chưa có giá trong cửa hàng', 'Wala pang presyo sa store'),
   'Current': ('Đang dùng', 'Kasalukuyan'),
   'Starts at your next renewal': (
     'Bắt đầu từ kỳ gia hạn tiếp theo',
@@ -1095,24 +938,9 @@ const commonUiTranslations = <String, (String, String)>{
     'Hindi ma-load ang mga presyo. Subukan muli.'
   ),
   'Subscribe': ('Đăng ký', 'Mag-subscribe'),
-  'Change number of sets': ('Đổi số bộ', 'Palitan ang bilang ng set'),
-  'Renews every month until you cancel. Cancel any time in the store. More sets start now and the store charges only the difference; fewer sets start at your next renewal.':
-      (
-    'Tự động gia hạn hằng tháng cho đến khi bạn hủy. Có thể hủy bất cứ lúc nào trong cửa hàng. Thêm bộ có hiệu lực ngay và cửa hàng chỉ tính phần chênh lệch; giảm bộ sẽ bắt đầu từ kỳ gia hạn tiếp theo.',
-    'Awtomatikong nare-renew buwan-buwan hangga’t hindi mo kinakansela. Puwedeng kanselahin anumang oras sa store. Magsisimula agad ang dagdag na set at ang diperensya lang ang sisingilin ng store; ang pagbawas ng set ay magsisimula sa susunod mong renewal.'
-  ),
   'Manage in the app store': (
     'Quản lý trong cửa hàng ứng dụng',
     'I-manage sa app store'
-  ),
-  'This set is over your plan, so you cannot connect accounts to it. Use this set instead or upgrade first.':
-      (
-    'Bộ này vượt quá gói nên bạn không thể kết nối tài khoản vào bộ này. Hãy dùng bộ này thay thế hoặc nâng cấp trước.',
-    'Lampas sa plan mo ang set na ito kaya hindi ka makakapagkonekta ng account dito. Gamitin muna ang set na ito o mag-upgrade.'
-  ),
-  'Your account sets have changed. Refresh and try again.': (
-    'Các bộ tài khoản của bạn đã thay đổi. Hãy làm mới rồi thử lại.',
-    'Nagbago ang mga account set mo. I-refresh at subukan muli.'
   ),
   'This account set is over your plan, so it cannot post. Choose another account or upgrade.':
       (
@@ -1231,16 +1059,6 @@ const commonUiTranslations = <String, (String, String)>{
       (
     'Các kênh đã kết nối sẽ bị ngắt kết nối từ {date} vì PostDee không được dùng một thời gian. Hãy tiếp tục dùng ứng dụng để giữ lại.',
     'Madidiskonekta ang mga nakakonekta mong channel simula {date} dahil matagal nang hindi nagamit ang PostDee. Patuloy na gamitin ang app para manatili ang mga ito.'
-  ),
-  'Channels in {set} will be disconnected from {date} because the set is beyond what your plan includes. Renew your plan to keep them.':
-      (
-    'Các kênh trong {set} sẽ bị ngắt kết nối từ {date} vì bộ này vượt quá số lượng mà gói hiện tại của bạn bao gồm. Hãy gia hạn gói để giữ lại.',
-    'Madidiskonekta ang mga channel sa {set} simula {date} dahil lampas na ang set na ito sa kasama sa kasalukuyan mong plan. I-renew ang plan mo para manatili ang mga ito.'
-  ),
-  'Channels in {set} lost their connection and will be removed from {date}. Reconnect them to keep this set.':
-      (
-    'Các kênh trong {set} đã mất kết nối và sẽ bị gỡ từ {date}. Hãy kết nối lại để giữ bộ này.',
-    'Nawalan ng koneksyon ang mga channel sa {set} at aalisin ang mga ito simula {date}. Ikonekta muli ang mga ito para manatili ang set na ito.'
   ),
   'This post was not sent. Post it again.': (
     'Bài đăng này đã không được gửi. Hãy đăng lại.',

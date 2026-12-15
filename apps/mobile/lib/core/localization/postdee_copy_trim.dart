@@ -2,17 +2,9 @@
 /// Vietnamese and Filipino (Tagalog); placeholders stay verbatim.
 const trimUiTranslations = <String, (String, String)>{
   // Choice sheet.
-  'Video too long for some channels': (
-    'Video quá dài với một số kênh',
-    'Masyadong mahaba ang video para sa ilang channel'
-  ),
   'This video is {duration} min long': (
     'Video này dài {duration} phút',
     'Ang video na ito ay {duration} min ang haba'
-  ),
-  '{channel} accepts up to {limit} min': (
-    '{channel} nhận tối đa {limit} phút',
-    'Tumatanggap ang {channel} ng hanggang {limit} min'
   ),
   '{channels} can use the full video': (
     '{channels} có thể dùng toàn bộ video',

@@ -284,7 +284,14 @@ class _Addon extends StoreAddonService {
   @override
   Future<AddonConfirmationResult> retryPendingPurchase() async {
     _pending = false;
-    return purchase();
+    return const AddonConfirmationResult(
+        confirmed: true,
+        transactionId: 'txn-1',
+        postUnits: 100,
+        aiCaptions: 50,
+        policyVersion: 2,
+        creditsExpire: false,
+        expiresAt: null);
   }
   @override
   Future<AddonCatalogResult> loadCatalog() async => const AddonCatalogResult(
@@ -300,21 +307,4 @@ class _Addon extends StoreAddonService {
       purchasedPacks: 0,
       addonPostUnits: 0,
       addonAiCaptions: 0);
-  @override
-  Future<StoreProductInfo?> loadProduct(AddonCatalogResult catalog) async =>
-      const StoreProductInfo(
-          id: 'postdee_post100_caption50',
-          title: 'Pack',
-          description: '',
-          price: '€1.49');
-  @override
-  Future<AddonConfirmationResult> purchase() async =>
-      const AddonConfirmationResult(
-          confirmed: true,
-          transactionId: 'txn-1',
-          postUnits: 100,
-          aiCaptions: 50,
-          policyVersion: 2,
-          creditsExpire: false,
-          expiresAt: null);
 }

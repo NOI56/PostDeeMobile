@@ -865,41 +865,9 @@ void main() {
         'This name cannot be used. Use plain text up to 40 characters.'
       ),
       ('เปลี่ยนชื่อไม่สำเร็จ ลองใหม่อีกครั้ง', 'Could not rename. Please try again.'),
-      ('ชุดนี้เกินแพ็กเกจ', 'This set is over your plan'),
-      (
-        'บัญชีในชุดนี้ยังเชื่อมอยู่ แต่โพสต์ไม่ได้จนกว่าจะอัปเกรด หรือเลือกใช้ชุดนี้แทนชุดอื่น',
-        'Its accounts stay connected but cannot post until you upgrade or use this set instead of another.'
-      ),
-      ('ใช้ชุดนี้แทน', 'Use this set instead'),
       ('ดูแพ็กเกจ', 'See plans'),
-      ('ใช้ได้ในแพ็กเกจ Business', 'Available on the Business plan'),
-      (
-        'อัปเกรดแพ็กเกจเพื่อใช้บัญชีนี้',
-        'Upgrade your plan to use this account'
-      ),
-      (
-        'อัปเกรดเพื่อเชื่อมอีกชุด ทั้ง TikTok, YouTube, Instagram และ Facebook',
-        'Upgrade to connect another set of TikTok, YouTube, Instagram and Facebook.'
-      ),
-      ('เลือกชุดที่จะสลับออก', 'Choose which set to swap out'),
-      (
-        'ชุดที่สลับออกยังเชื่อมอยู่ แต่จะโพสต์ไม่ได้จนกว่าจะเลือกกลับมาใช้',
-        'The swapped-out set stays connected but cannot post until you choose it again.'
-      ),
       ('ตอนนี้ ร้าน B โพสต์ได้แล้ว', 'ร้าน B can post now.'),
-      (
-        'เปลี่ยนชุดบัญชีไม่สำเร็จ ลองใหม่อีกครั้ง',
-        'Could not change the account set. Please try again.'
-      ),
       ('ล็อกอยู่', 'Locked'),
-      (
-        'ชุดนี้เกินแพ็กเกจ จึงเชื่อมบัญชีเพิ่มไม่ได้ ใช้ชุดนี้แทน หรืออัปเกรดแพ็กเกจก่อน',
-        'This set is over your plan, so you cannot connect accounts to it. Use this set instead or upgrade first.'
-      ),
-      (
-        'ข้อมูลชุดบัญชีเปลี่ยนไปแล้ว กรุณารีเฟรชแล้วลองอีกครั้ง',
-        'Your account sets have changed. Refresh and try again.'
-      ),
       ('โพสต์ลงบัญชีไหน', 'Post to which account'),
       ('โพสต์หนึ่งส่งไปได้ 1 บัญชี พร้อมทุกช่องทางในบัญชีนั้น', 'Each post goes to one account and all the channels in it.'),
       (
@@ -931,9 +899,7 @@ void main() {
       // catalog itself and the Vietnamese wording.
       expect(postDeeUiTranslations.containsKey('Account {number}'), isTrue);
       expect(postDeeTextForLocale('vi', 'บัญชี 2', 'Account 2'), 'Tài khoản 2');
-      // Numbers and the member's own set names are kept verbatim.
-      expect(postDeeTextForLocale('vi', '', 'Available on the Business plan'),
-          contains('Business'));
+      // The member's own set names are kept verbatim.
       expect(postDeeTextForLocale('tl', '', 'ร้าน B can post now.'),
           contains('ร้าน B'));
     });

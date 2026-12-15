@@ -11,8 +11,8 @@ const _defaultCeiling = 3000;
 /// shrinks, and remove the entry once the file is back under the default.
 const _ceilingExceptions = <String, int>{
   'lib/features/uploader/uploader_screen.dart': 11500,
-  'lib/core/localization/postdee_copy_ja.dart': 5400,
-  'lib/core/localization/postdee_copy_uploader.dart': 4000,
+  'lib/core/localization/postdee_copy_ja.dart': 5200,
+  'lib/core/localization/postdee_copy_uploader.dart': 3800,
 };
 
 final _generated = RegExp(r'\.(generated|g|freezed)\.dart$');

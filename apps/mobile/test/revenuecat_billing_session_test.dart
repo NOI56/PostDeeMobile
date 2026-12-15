@@ -11,6 +11,8 @@ import 'package:postdee_mobile/features/billing/addon_pending_store.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:purchases_flutter/purchases_flutter.dart' as purchases;
 
+import 'support/in_memory_addon_pending_store.dart';
+
 const _product = purchases.StoreProduct(
   'postdee_pro_monthly', 'Pro subscription', 'PostDee Pro', 1, 'THB1', 'THB',
 );
@@ -287,17 +289,21 @@ void main() {
 
   test('history selector persists through pending confirmation and process restart without a second checkout', () async {
     final session = _session('account-a');
-    final sdk = _FakePurchasesSdk()..addonPurchaseTransactionId = 'GPA.store-1';
+    final sdk = _FakePurchasesSdk();
     sdk.addonTransactions = [const StoreAddonTransaction(
       productId: 'postdee_post100_caption50', transactionId: 'rc-old')];
-    final pending = _ReceiptWriteFailureStore('GPA.store-1');
+    // A purchase saved its intent and the history it saw, then the process
+    // died after the store charged but before its receipt was saved.
+    final pending = InMemoryAddonPendingStore(initialRecord: AddonPendingRecord(
+      version: 2, expectedPostUnits: 100, expectedAiCaptions: 50,
+      productId: 'postdee_post100_caption50', intentId: 'interrupted-intent',
+      baselineTransactionIds: ['rc-old']));
     final selectors = <String>[];
     StoreAddonService restartedService() => StoreAddonService(
       sessionStore: session, gateway: _gateway(session, sdk), pendingStore: pending,
       loadCatalog: () async => const AddonCatalogResult(enabled: true, eligible: true,
         productId: 'postdee_post100_caption50', postUnits: 100, aiCaptions: 50,
         priceThb: 49, policyVersion: 2, creditsExpire: false, expiresAt: null, purchasedPacks: 0),
-      preparePurchase: () async {},
       confirmPurchase: (product, selector) async {
         expect(product, _addonProduct.identifier);
         expect(selector, 'rc-1');
@@ -310,14 +316,6 @@ void main() {
           policyVersion: 2, creditsExpire: false, expiresAt: null);
       });
 
-    await expectLater(restartedService().purchase(), throwsA(isA<StoreAddonPendingException>()));
-    expect(selectors, isEmpty);
-    final interrupted = await pending.load();
-    expect(interrupted!.transactionId, isNull);
-    expect(interrupted.baselineTransactionIds, ['rc-old']);
-    expect(pending.rejectedTransactionId, 'GPA.store-1');
-
-    // The process dies after the store purchase but before its receipt is saved.
     // CustomerInfo history exposes RevenueCat's ID rather than the store order ID.
     sdk.addonTransactions.add(const StoreAddonTransaction(
       productId: 'postdee_post100_caption50', transactionId: 'rc-1'));
@@ -327,7 +325,6 @@ void main() {
     expect((await pending.load())!.transactionId, 'rc-1');
     expect((await pending.load())!.transactionIdKind, 'REVENUECAT');
     expect(selectors, ['rc-1']);
-    expect(sdk.purchaseUserIds, ['account-a']);
 
     // A second process starts while the API is still waiting for trusted proof.
     // Rechecking that same persisted selector confirms it without another buy.
@@ -336,7 +333,8 @@ void main() {
     expect(confirmed.transactionId, 'rc-1');
     expect(selectors, ['rc-1', 'rc-1']);
     expect(await pending.load(), isNull);
-    expect(sdk.purchaseUserIds, ['account-a']);
+    expect(sdk.purchaseUserIds, isEmpty);
+    expect(sdk.addonPurchasedProductIds, isEmpty);
   });
   test('desktop add-on query checkout and recovery stop before any RevenueCat SDK call', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
@@ -712,26 +710,4 @@ class _FakePurchasesSdk implements RevenueCatPurchasesSdk, RevenueCatConsumableP
       productId: transaction.productId, transactionId: transaction.transactionId,
       transactionIdKind: 'REVENUECAT')).toList();
   }
-}
-
-class _ReceiptWriteFailureStore implements AddonPendingStore {
-  _ReceiptWriteFailureStore(this.rejectedTransactionId);
-  final String rejectedTransactionId;
-  final _saved = InMemoryAddonPendingStore();
-  var _rejectReceiptOnce = true;
-
-  @override
-  Future<AddonPendingRecord?> load() => _saved.load();
-
-  @override
-  Future<void> save(AddonPendingRecord record) async {
-    if (_rejectReceiptOnce && record.transactionId == rejectedTransactionId) {
-      _rejectReceiptOnce = false;
-      throw const AddonPendingDataException('Simulated process interruption before receipt persistence');
-    }
-    await _saved.save(record);
-  }
-
-  @override
-  Future<void> clear({required String intentId}) => _saved.clear(intentId: intentId);
 }

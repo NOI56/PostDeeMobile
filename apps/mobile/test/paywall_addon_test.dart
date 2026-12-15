@@ -49,8 +49,6 @@ void main() {
     expect(find.text('โพสต์เพิ่ม 100 เครดิต + AI แคปชั่น 50 เครดิต'),
         findsNothing);
     expect(find.textContaining('ซื้อครั้งเดียว'), findsNothing);
-    expect(addon.productReads, 0);
-    expect(addon.purchaseCalls, 0);
     expect(tester.takeException(), isNull);
   });
 
@@ -63,7 +61,6 @@ void main() {
     await tester.scrollUntilVisible(balance, 400);
     expect(find.text('เครดิตซื้อเพิ่มคงเหลือ: โพสต์ 70 · AI 25'),
         findsOneWidget);
-    expect(addon.purchaseCalls, 0);
   });
 
   // Business has 700 post credits a month since 2026-12-09, so leftover
@@ -114,7 +111,6 @@ void main() {
     expect(find.text('เติมเครดิตสำเร็จ'), findsOneWidget);
     expect(callbacks, 1);
     expect(addon.retryCalls, 1);
-    expect(addon.purchaseCalls, 0);
     expect(tester.takeException(), isNull);
   });
 
@@ -130,7 +126,6 @@ void main() {
     expect(find.text('เติมเครดิตสำเร็จ'), findsNothing);
     expect(find.byKey(const ValueKey('paywall-retry-addon')), findsOneWidget);
     expect(addon.retryCalls, 1);
-    expect(addon.purchaseCalls, 0);
   });
 }
 
@@ -144,8 +139,6 @@ class _Addon extends StoreAddonService {
   final int addonPostUnits, addonAiCaptions;
   final bool enabled, retryPending;
   final bool eligible = true;
-  var purchaseCalls = 0;
-  var productReads = 0;
   var retryCalls = 0;
   bool waiting;
   @override
@@ -165,34 +158,12 @@ class _Addon extends StoreAddonService {
       addonPostUnits: addonPostUnits,
       addonAiCaptions: addonAiCaptions);
   @override
-  Future<StoreProductInfo?> loadProduct(AddonCatalogResult catalog) async =>
-      ++productReads > 0
-          ? const StoreProductInfo(
-              id: 'postdee_post100_caption50',
-              title: 'Pack',
-              description: '',
-              price: '€1.49')
-          : null;
-  @override
   bool get supportsPlatform => true;
   @override
   Future<AddonConfirmationResult> retryPendingPurchase() async {
     retryCalls++;
     if (retryPending) throw const StoreAddonPendingException();
     waiting = false;
-    return const AddonConfirmationResult(
-        confirmed: true,
-        transactionId: 'txn-1',
-        postUnits: 100,
-        aiCaptions: 50,
-        policyVersion: 2,
-        creditsExpire: false,
-        expiresAt: null);
-  }
-
-  @override
-  Future<AddonConfirmationResult> purchase() async {
-    purchaseCalls++;
     return const AddonConfirmationResult(
         confirmed: true,
         transactionId: 'txn-1',

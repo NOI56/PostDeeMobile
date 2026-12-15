@@ -867,8 +867,6 @@ void main() {
         final service = f.service();
         expect((await service.loadPaidProducts()).map((product) => product.id),
             [_starterMonthly, _proMonthly]);
-        expect((await service.loadProProduct())?.id, _proMonthly);
-        expect((await service.loadStarterProduct())?.id, _starterMonthly);
         expect((await service.loadBusinessProduct())?.price, '฿399');
         f.sdk.onPurchase = () async {
           f.subscription = _paid('PRO');

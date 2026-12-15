@@ -73,8 +73,6 @@ class PostDeeScreenAwakeHold {
 
   bool _released = false;
 
-  bool get isReleased => _released;
-
   /// Safe to call more than once; only the first call counts.
   void release() {
     if (_released) return;

@@ -77,14 +77,6 @@ const catalogGapUiTranslations = <String, (String, String)>{
   ),
   'Stop preparation': ('Dừng chuẩn bị', 'Itigil ang paghahanda'),
   'Stopping...': ('Đang dừng...', 'Humihinto...'),
-  'Only you and people you explicitly share with can watch this video.': (
-    'Chỉ bạn và những người bạn chọn chia sẻ mới xem được video này.',
-    'Ikaw lang at ang mga taong pinili mong bahagian ang makakapanood ng video na ito.'
-  ),
-  'Anyone with the link can watch and share the link.': (
-    'Ai có liên kết đều xem được và có thể chia sẻ liên kết.',
-    'Puwedeng manood at magbahagi ng link ang sinumang may link.'
-  ),
   'Anyone can watch. This video may appear in search or recommendations.': (
     'Ai cũng xem được. Video này có thể xuất hiện trong tìm kiếm hoặc đề xuất.',
     'Puwedeng manood ang lahat. Maaaring lumabas ang video na ito sa search o sa mga rekomendasyon.'
@@ -476,10 +468,6 @@ const catalogGapJapaneseTranslations = <String, String>{
       'クリップの準備が終わるまで待ってから、下書きを保存してください。',
   'Stop preparation': '準備を中止',
   'Stopping...': '停止中...',
-  'Only you and people you explicitly share with can watch this video.':
-      'この動画を見られるのは、あなたと共有相手として選んだ人だけです。',
-  'Anyone with the link can watch and share the link.':
-      'リンクを知っている人は誰でも視聴でき、リンクを共有することもできます。',
   'Anyone can watch. This video may appear in search or recommendations.':
       '誰でも視聴できます。この動画は検索結果やおすすめに表示されることがあります。',
   '{seconds} second too long': '{seconds}秒オーバー',
@@ -663,10 +651,6 @@ const catalogGapSpanishTranslations = <String, String>{
       'Espera a que el clip termine de prepararse y guarda el borrador.',
   'Stop preparation': 'Detener preparación',
   'Stopping...': 'Deteniendo...',
-  'Only you and people you explicitly share with can watch this video.':
-      'Solo tú y las personas con quienes lo compartas pueden ver este video.',
-  'Anyone with the link can watch and share the link.':
-      'Cualquier persona con el enlace puede verlo y compartir el enlace.',
   'Anyone can watch. This video may appear in search or recommendations.':
       'Cualquiera puede verlo. Este video puede aparecer en búsquedas o recomendaciones.',
   '{seconds} second too long': '{seconds} segundo de más',
@@ -850,10 +834,6 @@ const catalogGapPortugueseTranslations = <String, String>{
       'Aguarde o clipe terminar de ser preparado e salve o rascunho.',
   'Stop preparation': 'Parar preparação',
   'Stopping...': 'Parando...',
-  'Only you and people you explicitly share with can watch this video.':
-      'Só você e as pessoas com quem você compartilhar podem assistir a este vídeo.',
-  'Anyone with the link can watch and share the link.':
-      'Qualquer pessoa com o link pode assistir e compartilhar o link.',
   'Anyone can watch. This video may appear in search or recommendations.':
       'Qualquer pessoa pode assistir. Este vídeo pode aparecer em buscas ou recomendações.',
   '{seconds} second too long': '{seconds} segundo a mais',

@@ -9,8 +9,6 @@ const storeUiTranslations = <String, (String, String)>{
     'Dùng phông chữ của giao diện',
     'Gamitin ang font ng theme'
   ),
-  '{label} color': ('Màu {label}', 'Kulay ng {label}'),
-  '{label} font': ('Phông chữ {label}', 'Font ng {label}'),
   'Remove {label}': ('Xóa {label}', 'Alisin ang {label}'),
   'Effects': ('Hiệu ứng', 'Mga effect'),
   'Animated background': ('Nền chuyển động', 'Gumagalaw na background'),
@@ -29,7 +27,6 @@ const storeUiTranslations = <String, (String, String)>{
     'Makikita ang bawat effect sa preview sa itaas.'
   ),
   'Images and background': ('Hình ảnh và nền', 'Mga larawan at background'),
-  'Store description': ('Giới thiệu cửa hàng', 'Paglalarawan ng tindahan'),
   'Background style': ('Kiểu nền', 'Estilo ng background'),
   'Solid color': ('Một màu', 'Solid na kulay'),
   'Gradient': ('Chuyển màu', 'Gradient'),
@@ -93,10 +90,6 @@ const storeUiTranslations = <String, (String, String)>{
   'Add a link to see a preview': (
     'Thêm liên kết để xem trước',
     'Magdagdag ng link para makita ang preview'
-  ),
-  'Create a store page with PostDee': (
-    'Tạo trang cửa hàng bằng PostDee',
-    'Gumawa ng pahina ng tindahan gamit ang PostDee'
   ),
   "Could not save your draft's images yet. Please try again later.": (
     'Chưa lưu được ảnh của bản nháp. Vui lòng thử lại sau.',
@@ -385,7 +378,6 @@ const storeUiTranslations = <String, (String, String)>{
     'I-drag para ilipat. I-pinch ang larawan o gamitin ang slider para mag-zoom.'
   ),
   'Zoom {scale}×': ('Thu phóng {scale}×', 'Zoom {scale}×'),
-  'Center': ('Căn giữa', 'Igitna'),
   'Reset': ('Đặt lại', 'I-reset'),
   'Saving…': ('Đang lưu…', 'Sine-save…'),
   'Use this logo': ('Dùng logo này', 'Gamitin ang logo na ito'),

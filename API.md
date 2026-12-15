@@ -666,7 +666,9 @@ The backend currently supports:
 - Post stats on Home for paid plans (`POST_STATS_SYNC`, off by default; see
   "Post Stats"): views, likes, comments and shares of posts published through
   PostProxy, read hourly by PostProxy's own refresh rhythm
-- Store subscription verification scaffold for Apple App Store and Google Play
+- Legacy store subscription verification route for Apple App Store and Google
+  Play (its verifier scaffold was removed on 2026-12-16; it answers `501`
+  outside local mock billing)
 - Store server notification routes for renewal, cancel, refund, and grace-period handoff
 
 The backend must not publish through shared PostPeer account ids in production
@@ -1118,12 +1120,12 @@ These come from `GET /social-connections/TIKTOK/publishing-options` and from
 
 ### Store purchase verification (`POST /billing/store/verify`)
 
-The legacy Apple and Google verifiers raise these codes, and the route passes
-them through with the status shown. The current server entry point
-(`src/server.ts`) injects neither verifier, so outside local mock billing the
-route answers `501 STORE_VERIFIER_NOT_CONFIGURED` and these codes are reachable
-only where a verifier is injected (tests). A production API does not start with
-`BILLING_PROVIDER=store`.
+The legacy Apple and Google verifiers raised these codes, and the route passes
+a verifier's code through with the status shown. The verifier scaffold code was
+removed on 2026-12-16 (in git history), so no server builds a verifier: outside
+local mock billing the route answers `501 STORE_VERIFIER_NOT_CONFIGURED`, and
+these codes are reachable only where a test injects its own verifier. A
+production API does not start with `BILLING_PROVIDER=store`.
 
 | Code | HTTP | When it is returned |
 | --- | --- | --- |
@@ -9061,17 +9063,17 @@ separately as `purchasedPlan` (see that route and
 | `STORE_STARTER_MONTHLY_PRODUCT_ID` | `postdee_starter_monthly` | Starter store product id |
 | `STORE_PRO_MONTHLY_PRODUCT_ID` | `postdee_pro_monthly` | Pro store product id |
 | `STORE_BUSINESS_MONTHLY_PRODUCT_ID` | `postdee_business_monthly` | Business store product id (the legacy direct-store path is monthly-only) |
-| `GOOGLE_PLAY_PACKAGE_NAME` | `com.postdee.postdee_mobile` | Android package name |
-| `GOOGLE_PLAY_SERVICE_ACCOUNT_KEY_JSON` | `{...}` | Google Play verifier service account JSON |
-| `GOOGLE_PLAY_ACCESS_TOKEN` | `...` | Optional Google Play access token |
+| `GOOGLE_PLAY_PACKAGE_NAME` | `com.postdee.postdee_mobile` | Android package name; no longer read (verifier scaffold removed 2026-12-16) |
+| `GOOGLE_PLAY_SERVICE_ACCOUNT_KEY_JSON` | `{...}` | Was the Google Play verifier service account JSON; no longer read (verifier scaffold removed 2026-12-16) |
+| `GOOGLE_PLAY_ACCESS_TOKEN` | `...` | Was an optional Google Play access token; no longer read (verifier scaffold removed 2026-12-16) |
 | `GOOGLE_PLAY_NOTIFICATION_AUTH_TOKEN` | `...` | Bearer token required by the Google Play RTDN endpoint |
-| `APPLE_APP_BUNDLE_ID` | `com.postdee.postdeeMobile` | iOS bundle id |
-| `APPLE_APP_STORE_ISSUER_ID` | `...` | App Store Server API issuer id |
-| `APPLE_APP_STORE_KEY_ID` | `...` | App Store Server API key id |
-| `APPLE_APP_STORE_PRIVATE_KEY` | `...` | App Store Server API private key |
-| `APPLE_APP_STORE_ROOT_CERTIFICATES_BASE64` | `...` | Root certificates for notification verification |
-| `APPLE_APP_APPLE_ID` | `1234567890` | Apple app id |
-| `APPLE_APP_STORE_ENVIRONMENT` | `sandbox`, `production` | App Store environment |
+| `APPLE_APP_BUNDLE_ID` | `com.postdee.postdeeMobile` | iOS bundle id; no longer read (verifier scaffold removed 2026-12-16) |
+| `APPLE_APP_STORE_ISSUER_ID` | `...` | App Store Server API issuer id; no longer read (verifier scaffold removed 2026-12-16) |
+| `APPLE_APP_STORE_KEY_ID` | `...` | App Store Server API key id; no longer read (verifier scaffold removed 2026-12-16) |
+| `APPLE_APP_STORE_PRIVATE_KEY` | `...` | App Store Server API private key; no longer read (verifier scaffold removed 2026-12-16) |
+| `APPLE_APP_STORE_ROOT_CERTIFICATES_BASE64` | `...` | Root certificates for notification verification; no longer read (verifier scaffold removed 2026-12-16) |
+| `APPLE_APP_APPLE_ID` | `1234567890` | Apple app id; no longer read (verifier scaffold removed 2026-12-16) |
+| `APPLE_APP_STORE_ENVIRONMENT` | `sandbox`, `production` | App Store environment; startup still rejects other values, but it is no longer read (verifier scaffold removed 2026-12-16) |
 | `TEMPLATE_STORE` | `memory`, `prisma` | Template and channel preset persistence |
 | `POST_STORE` | `memory`, `prisma` | Post and platform publish record persistence in the API |
 | `SUBSCRIPTION_STORE` | `memory`, `prisma` | Subscription persistence |

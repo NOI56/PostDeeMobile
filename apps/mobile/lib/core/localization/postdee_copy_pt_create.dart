@@ -172,8 +172,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       '{count} rascunhos excluídos',
   'Deleted {deleted} of {total} drafts. Try again for the rest.':
       '{deleted} de {total} rascunhos excluídos. Tente de novo para o restante.',
-  'Kept on this phone only · No post credits used · About {size} of storage':
-      'Salvo só neste celular · Não usa créditos de post · Cerca de {size} de armazenamento',
   'Clip set, {count} clips':
       'Conjunto de clipes, {count} clipes',
   'Direct Post to TikTok is not available yet. Send this video to TikTok as a draft instead.':
@@ -192,8 +190,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Só eu',
   'Ready to post · checked':
       'Pronto para postar · verificado',
-  'Connected · can\'t confirm posting yet':
-      'Conectado · permissão para postar não confirmada',
   'Reconnect this account before posting':
       'Reconecte esta conta antes de postar',
   'This account hasn\'t allowed PostDee to post. Connect it again.':
@@ -234,8 +230,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Conecte suas contas de redes sociais antes de postar.',
   'Choose only the channels for this post.':
       'Escolha só os canais deste post.',
-  'Recheck publishing permissions':
-      'Verificar de novo as permissões para postar',
   'Select all':
       'Selecionar tudo',
   'Select all that fit this clip':
@@ -458,8 +452,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Capa',
   'Change the cover in the “Choose video” step.':
       'Mude a capa na etapa “Escolher vídeo”.',
-  'No cover selected · This channel will pick a picture from the video.':
-      'Nenhuma capa selecionada · Este canal vai escolher uma imagem do vídeo.',
   'Using your selected cover':
       'Usando a capa que você escolheu',
   'Yes':
@@ -540,8 +532,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Não foi possível concluir. Tente de novo.',
   'Review your details and choose when to post.':
       'Revise os detalhes e escolha quando postar.',
-  'Keep this screen open while your post is being prepared and sent. You cannot cancel until this step finishes.':
-      'Mantenha esta tela aberta enquanto seu post é preparado e enviado. Não é possível cancelar até esta etapa terminar.',
   'No video selected':
       'Nenhum vídeo selecionado',
   'Your video':
@@ -582,8 +572,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Reels + feed',
   'Reels only':
       'Só Reels',
-  'Save as a draft on your Facebook Page · It is really sent and uses your post credits.':
-      'Salvar como rascunho na sua página do Facebook · Ele é enviado de verdade e usa seus créditos de post.',
   'Facebook settings are incomplete':
       'As configurações do Facebook estão incompletas',
   'Could not check this channel’s account yet':
@@ -610,8 +598,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Ver capa',
   'Cover selected in PostDee':
       'Capa escolhida na PostDee',
-  'Preview before sending · Appearance may vary by platform.':
-      'Prévia antes de enviar · A aparência pode variar conforme a plataforma.',
   'Collapse caption':
       'Recolher legenda',
   'Show full caption':
@@ -678,10 +664,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Mova o controle deslizante para ver um quadro e depois use-o como capa.',
   'Cover on your profile':
       'Capa no seu perfil',
-  'Regular':
-      'Normal',
-  'Bold':
-      'Negrito',
   'Creating cover...':
       'Criando capa...',
   'Use this cover':
@@ -726,8 +708,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Não foi possível abrir este vídeo',
   'Try opening it again, or go back and choose another video.':
       'Tente abrir de novo ou volte e escolha outro vídeo.',
-  'Try opening the video again':
-      'Tentar abrir o vídeo de novo',
   'Go back and check the post status to open the latest preview.':
       'Volte e confira o status do post para abrir a prévia mais recente.',
   'Could not play this video. Try again.':
@@ -776,8 +756,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Desativado',
   'Direct post · {privacy}':
       'Post direto · {privacy}',
-  'Direct post · {privacy} · TikTok may take several minutes to process.':
-      'Post direto · {privacy} · O TikTok pode levar alguns minutos para processar.',
   'Could not open TikTok terms. Try again or open this link in your browser: {url}':
       'Não foi possível abrir os termos do TikTok. Tente de novo ou abra este link no navegador: {url}',
   'Reconnect all channels saved in this draft before posting: {list}':
@@ -794,12 +772,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Isso envia o vídeo de verdade e usa seus créditos de post.',
   'This really sends the post and uses your post credits.':
       'Isso envia o post de verdade e usa seus créditos de post.',
-  'Send as draft to {destination} · {explanation}':
-      'Enviar como rascunho para {destination} · {explanation}',
-  'Send to drafts on {date} at {time} · {destination} · {explanation}':
-      'Enviar para rascunhos em {date} às {time} · {destination} · {explanation}',
-  'Comments: {comments} · Duet: {duet} · Stitch: {stitch}':
-      'Comentários: {comments} · Dueto: {duet} · Costura: {stitch}',
   'Direct post ({privacy}). TikTok may take several minutes to process.':
       'Post direto ({privacy}). O TikTok pode levar alguns minutos para processar.',
   'Send as draft to {destination}. {explanation}':
@@ -810,8 +782,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Comentários: {comments}, Dueto: {duet}, Costura: {stitch}',
   'Save as a draft on your Facebook Page. It is really sent and uses your post credits.':
       'Salvar como rascunho na sua página do Facebook. O post é enviado de verdade e usa seus créditos de post.',
-  'This post was already sent earlier: {id} · {status} · So it was not sent again. The draft is still on this device.':
-      'Este post já foi enviado antes: {id} · {status} · Por isso não foi enviado de novo. O rascunho continua neste dispositivo.',
   '{platform}: {count} / {limit} characters':
       '{platform}: {count} / {limit} caracteres',
   '{platform}: {count} / {limit} bytes':
@@ -820,12 +790,8 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'A IA não conseguiu analisar o vídeo. Revise o texto de {count} canal antes de usar.',
   'AI could not analyze the video. Review the text for {count} channels before use.':
       'A IA não conseguiu analisar o vídeo. Revise o texto de {count} canais antes de usar.',
-  ' · No AI credits used':
-      ' · Nenhum crédito de IA usado',
   'Preparing post':
       'Preparando post',
-  'Checking publishing service':
-      'Verificando o serviço de publicação',
   'Checking plan':
       'Verificando plano',
   'Uploading video':
@@ -852,14 +818,10 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Tentando de outra forma ({current} de {total})',
   'Prepare':
       'Preparar',
-  'Queue':
-      'Na fila',
   'In progress':
       'Em andamento',
   'Waiting':
       'Aguardando',
-  'This percentage shows progress through the steps, not uploaded bytes.':
-      'Esta porcentagem mostra o progresso pelas etapas, não os bytes enviados.',
   'Keep this screen open while your post is prepared and sent. This step cannot be cancelled.':
       'Mantenha esta tela aberta enquanto seu post é preparado e enviado. Esta etapa não pode ser cancelada.',
   'You cannot cancel while data is being sent. Wait for this step to finish.':
@@ -928,10 +890,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       '{count} canal respondeu, mas ainda não sabemos como o post aparece lá. Confira os detalhes do post.',
   '{count} channels replied, but we cannot tell yet how the post appears there. Check the post details.':
       '{count} canais responderam, mas ainda não sabemos como o post aparece lá. Confira os detalhes do post.',
-  'Sent to {count} channel as a draft inside that app · Post credits were used.':
-      'Enviado para {count} canal como rascunho dentro desse app · Créditos de post foram usados.',
-  'Sent to {count} channels as drafts inside those apps · Post credits were used.':
-      'Enviado para {count} canais como rascunhos dentro desses apps · Créditos de post foram usados.',
   'Sent to {count} channel as a draft inside that app. Post credits were used.':
       'Enviado para {count} canal como rascunho dentro desse app. Créditos de post foram usados.',
   'Sent to {count} channels as drafts inside those apps. Post credits were used.':
@@ -952,12 +910,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'A PostDee recebeu seu post para {count} canal e está enviando agora.',
   'PostDee has your post for {count} channels and is sending it now.':
       'A PostDee recebeu seu post para {count} canais e está enviando agora.',
-  'This post was already sent earlier · {result}':
-      'Este post já foi enviado antes · {result}',
-  'Sent to {count} channel · {outcome}':
-      'Enviado para {count} canal · {outcome}',
-  'Sent to {count} channels · {outcome}':
-      'Enviado para {count} canais · {outcome}',
   'Publishing is currently unavailable':
       'A publicação está indisponível no momento',
   'The video has not been uploaded. Try again later.':
@@ -982,8 +934,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Escolha um vídeo do seu dispositivo antes de postar.',
   'The video file is invalid. Choose another video.':
       'O arquivo de vídeo é inválido. Escolha outro vídeo.',
-  'The scheduled time must use a valid ISO format.':
-      'O horário agendado precisa estar em um formato ISO válido.',
   'This draft has an unfinished earlier upload. The draft is kept. Check your post list before sending again, so it is not posted twice.':
       'Este rascunho tem um envio anterior não concluído. O rascunho foi mantido. Confira sua lista de posts antes de enviar de novo, para não postar duas vezes.',
   'Preparing the video...':
@@ -1056,16 +1006,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'O vídeo convertido tem um problema de imagem ou som, então não foi enviado. Escolha outro vídeo ou tente outro celular.',
   'Could not prepare the video for TikTok. Nothing was uploaded. Try again.':
       'Não foi possível preparar o vídeo para o TikTok. Nada foi enviado. Tente de novo.',
-  ' · Draft deleted, but the draft list could not be refreshed.':
-      ' · Rascunho excluído, mas não foi possível atualizar a lista de rascunhos.',
-  ' · The post was queued, but the draft on this device could not be deleted.':
-      ' · O post entrou na fila, mas não foi possível excluir o rascunho deste dispositivo.',
-  'This post was already sent earlier · ':
-      'Este post já foi enviado antes · ',
-  'Received by PostDee for {count} channel · Sending now':
-      'Recebido pela PostDee para {count} canal · Enviando agora',
-  'Received by PostDee for {count} channels · Sending now':
-      'Recebido pela PostDee para {count} canais · Enviando agora',
   'Received by PostDee, waiting to send':
       'Recebido pela PostDee, aguardando envio',
   'Failed. Check the post details':
@@ -1078,8 +1018,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Conferindo o envio anterior...',
   'Check the earlier send':
       'Conferir envio anterior',
-  'Start a new post request':
-      'Iniciar um novo pedido de post',
   'Send this post again':
       'Enviar este post de novo',
   'Send this post again?':
@@ -1090,12 +1028,8 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Já conferi. Enviar de novo',
   'A draft to send again is ready. Review it before posting.':
       'Um rascunho para enviar de novo está pronto. Revise antes de postar.',
-  'This draft has an earlier upload without TikTok duration information. Check the original submission before starting a new post request.':
-      'Este rascunho tem um envio anterior sem informação de duração para o TikTok. Confira o envio original antes de iniciar um novo pedido de post.',
   'The video uploaded earlier is not ready for TikTok. Check the earlier post before sending again.':
       'O vídeo enviado antes não está pronto para o TikTok. Confira o post anterior antes de enviar de novo.',
-  'This draft has an earlier upload that has not passed TikTok video preparation. Check your posts and destinations before starting a new post request.':
-      'Este rascunho tem um envio anterior que não passou pela preparação de vídeo para o TikTok. Confira seus posts e destinos antes de iniciar um novo pedido de post.',
   'The video uploaded earlier has not finished preparing for TikTok. Check the earlier post before sending again.':
       'O vídeo enviado antes ainda não terminou de ser preparado para o TikTok. Confira o post anterior antes de enviar de novo.',
   'The earlier post\'s details were not found. The draft is still on this device.':
@@ -1126,12 +1060,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Política de conteúdo de marca',
   'The time for {channel} has passed. Choose a new time or Post now.':
       'O horário de {channel} já passou. Escolha um novo horário ou use Postar agora.',
-  'Received by PostDee: {done} of {total} channels · The other channels were not sent':
-      'Recebido pela PostDee: {done} de {total} canais · Os outros canais não foram enviados',
-  'Received by PostDee: {done} of {total} channels · Trying again sends only the remaining channels':
-      'Recebido pela PostDee: {done} de {total} canais · Ao tentar de novo, só os canais restantes são enviados',
-  'Already sent earlier for {found} of {total} channels · So it was not sent again. The draft is still on this device.':
-      'Já enviado antes para {found} de {total} canais · Por isso não foi enviado de novo. O rascunho continua neste dispositivo.',
   'Schedule {count} channel separately':
       'Agendar {count} canal separadamente',
   'Schedule {count} channels separately':
@@ -1144,8 +1072,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Você ainda não tem créditos de post suficientes. Mesmo assim, pode preparar e salvar rascunhos grátis.',
   'Scheduling is not available on this plan. You can send now or save drafts.':
       'O agendamento não está disponível neste plano. Você pode enviar agora ou salvar rascunhos.',
-  'The entire set is saved as a draft · No post credits used':
-      'O conjunto inteiro foi salvo como rascunho · Nenhum crédito de post usado',
   'Could not edit this clip. Please try again.':
       'Não foi possível editar este clipe. Tente de novo.',
   'This clip’s custom caption will be replaced by the shared caption.':
@@ -1192,8 +1118,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Alguns clipes já estavam sendo enviados. Confira sua lista de posts antes de mudar a legenda compartilhada.',
   'Local clip unavailable':
       'Clipe do dispositivo indisponível',
-  'Sending started before · We check first so it is not sent twice':
-      'O envio já tinha começado · Conferimos primeiro para não enviar duas vezes',
   'Custom caption · {part}':
       'Legenda personalizada · {part}',
   'Edit text':
@@ -1202,8 +1126,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Legenda / IA',
   'Checking post credits...':
       'Verificando créditos de post...',
-  'Received by PostDee · No need to send again':
-      'Recebido pela PostDee · Não precisa enviar de novo',
   'We check first so it is not sent twice.':
       'Conferimos primeiro para não enviar duas vezes.',
   'Schedule each clip separately':
@@ -1214,8 +1136,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Envia assim que você confirmar',
   'Received by PostDee · Sending now':
       'Recebido pela PostDee · Enviando agora',
-  'Send now':
-      'Enviar agora',
   'This video was already being sent. Check your post list before splitting, so nothing is posted twice.':
       'Este vídeo já estava sendo enviado. Confira sua lista de posts antes de dividir, para nada ser postado duas vezes.',
   'Review the shared and custom captions before confirming the set.':
@@ -1230,8 +1150,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Se foi enviado como rascunho no TikTok, abra os detalhes do post para continuar a publicação.',
   'View status and next steps':
       'Ver status e próximos passos',
-  'Not received by PostDee yet · Check your post list before trying again':
-      'Ainda não recebido pela PostDee · Confira sua lista de posts antes de tentar de novo',
   'Received by PostDee: {accepted}/{total}':
       'Recebido pela PostDee: {accepted}/{total}',
   'Keep this screen open while clips are prepared and submitted.':
@@ -1266,8 +1184,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Salvar e voltar ao conjunto',
   'Save changes without submitting':
       'Salvar alterações sem enviar',
-  'Delete set':
-      'Excluir conjunto',
   'You switched PostDee accounts. Please reopen this set.':
       'Você trocou de conta PostDee. Abra este conjunto de novo.',
   'Some parts of this saved set have different captions. They are kept. Check them before using one caption for the whole set.':
@@ -1290,10 +1206,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Este conjunto já está sendo enviado, então as legendas e os canais estão bloqueados. Vá para Revisão para enviar o resto.',
   'Preparing clip set':
       'Preparando conjunto de clipes',
-  'Original saved as a draft · Nothing uploaded or posted, no post credits used':
-      'Original salvo como rascunho · Nada foi enviado nem postado, nenhum crédito de post usado',
-  'Saving the original as a draft · Nothing uploaded or posted, no post credits used':
-      'Salvando o original como rascunho · Nada foi enviado nem postado, nenhum crédito de post usado',
   'Getting ready to cut...':
       'Preparando o corte...',
   'This video is landscape':
@@ -1310,14 +1222,10 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'As bordas esquerda e direita são cortadas',
   'This video is not 9:16. Facebook gets black bars added automatically.':
       'Este vídeo não é 9:16. No Facebook, barras pretas são adicionadas automaticamente.',
-  'Kept on this phone only · No post credits used':
-      'Fica só neste celular · Nenhum crédito de post usado',
   'Kept on this phone only. No post credits used.':
       'Fica só neste celular. Nenhum crédito de post usado.',
   'Kept on this phone only. No post credits used. About {size} of storage.':
       'Fica só neste celular. Nenhum crédito de post usado. Ocupa cerca de {size} de armazenamento.',
-  '{kind} · Saved {time}':
-      '{kind} · Salvo: {time}',
   'Open the clip set from Drafts before sending.':
       'Abra o conjunto de clipes em Rascunhos antes de enviar.',
   'Split parts':
@@ -1352,8 +1260,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Mantenha os trechos dentro do original, sem sobreposição e dentro da duração permitida pelo canal.',
   'These channels cannot share the same cuts. Split only the channels that need it.':
       'Esses canais não podem compartilhar os mesmos cortes. Divida só os canais que precisam.',
-  'Choose only the channels you want to post to. Channels that accept this duration can keep the full video.':
-      'Escolha só os canais em que você quer postar. Os canais que aceitam essa duração podem ficar com o vídeo completo.',
   'Split into parts':
       'Dividir em partes',
   'Split video':
@@ -1400,12 +1306,8 @@ const portugueseCreatePostUiTranslations = <String, String>{
       '{count} trechos voltaram para o automático porque o modo de divisão ou os limites mudaram. Revise de novo.',
   'Could not open the video preview. Try again.':
       'Não foi possível abrir a prévia do vídeo. Tente de novo.',
-  'Original {minutes} min':
-      'Original {minutes} min',
   'Length unavailable':
       'Duração indisponível',
-  'Your original is kept':
-      'Seu original é mantido',
   'At least {seconds} seconds required':
       'Mínimo de {seconds} segundos',
   'Direct post · Up to {minutes} min':
@@ -1414,26 +1316,12 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Enviar para rascunhos no TikTok · Até {minutes} min',
   'Up to {minutes} min':
       'Até {minutes} min',
-  'Recommended · Keep the full video where it fits':
-      'Recomendado · Mantenha o vídeo completo onde couber',
   'Full video':
       'Vídeo completo',
-  'Length {minutes} min':
-      'Duração {minutes} min',
-  'Edit time range':
-      'Editar trecho',
   'Preview this part':
       'Prévia desta parte',
   'Skipped ranges will not be included in the prepared clips.':
       'Os trechos pulados não serão incluídos nos clipes preparados.',
-  'Prepare {count} clip as one set and save them on this device.':
-      'Prepare {count} clipe como um conjunto e salve neste dispositivo.',
-  'Prepare {count} clips as one set and save them on this device.':
-      'Prepare {count} clipes como um conjunto e salve neste dispositivo.',
-  'Original 0:00–{end}':
-      'Original 0:00–{end}',
-  'Available source range {start}–{end}':
-      'Trecho disponível do original {start}–{end}',
   'Apply this section to every selected channel.':
       'Aplique este trecho a todos os canais selecionados.',
   'Could not open this preview. Go back and try again.':
@@ -1464,8 +1352,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Título do vídeo: {title}',
   'Scheduling is on Starter and above. You can save a draft for now.':
       'Agendar está disponível a partir do Starter. Por enquanto, você pode salvar um rascunho.',
-  'Calendar date: {date} · Tap Schedule to choose a time.':
-      'Data do calendário: {date} · Toque em Agendar para escolher um horário.',
   'Calendar date: {date}. Tap Schedule to choose a time.':
       'Data do calendário: {date}. Toque em Agendar para escolher um horário.',
   'Post {date} at {time}':
@@ -1506,22 +1392,10 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'A última parte passa do limite de agendamento de {days} dias. Comece mais cedo ou escolha um intervalo menor.',
   'Apply to {count} parts':
       'Aplicar a {count} partes',
-  'Caption for':
-      'Legenda para',
   'Prepared {count} clip':
       '{count} clipe preparado',
   'Prepared {count} clips':
       '{count} clipes preparados',
-  'Prepared {count} part':
-      '{count} parte preparada',
-  'Prepared {count} parts':
-      '{count} partes preparadas',
-  'Delivery in progress':
-      'Envio em andamento',
-  'Delivery completed':
-      'Envio concluído',
-  'Delivery failed':
-      'O envio falhou',
   'Received by PostDee · Result not known yet':
       'Recebido pela PostDee · Resultado ainda desconhecido',
   'Confirming settings':
@@ -1530,10 +1404,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Verificando um envio anterior',
   'Preparing video':
       'Preparando o vídeo',
-  'Creating the post request':
-      'Criando a solicitação do post',
-  'Saving the accepted result':
-      'Salvando o resultado aceito',
   'Received by PostDee':
       'Recebido pela PostDee',
   'Checking readiness':
@@ -1564,12 +1434,8 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Alguns clipes estão faltando neste conjunto. Confira Rascunhos.',
   'Verify your phone number before sending this set.':
       'Verifique seu número de celular antes de enviar este conjunto.',
-  'The existing request does not match this clip. Check its result before retrying.':
-      'A solicitação existente não corresponde a este clipe. Confira o resultado antes de tentar de novo.',
   'The earlier send has not finished. Check it in your post list.':
       'O envio anterior ainda não terminou. Confira na sua lista de posts.',
-  'The existing request was not found and the posting time has passed. Check its result again.':
-      'A solicitação existente não foi encontrada e o horário de postagem já passou. Confira o resultado de novo.',
   'The reviewed clip details changed. Review the set again.':
       'Os detalhes do clipe revisado mudaram. Revise o conjunto de novo.',
   'A clip or its posting time changed. Review the set again.':
@@ -1588,8 +1454,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Não foi possível verificar seus créditos de post. Tente de novo.',
   'Not enough post credits for the remaining clips.':
       'Não há créditos de post suficientes para os clipes restantes.',
-  'The returned post does not match this clip. Check the existing request.':
-      'O post retornado não corresponde a este clipe. Confira a solicitação existente.',
   'Could not finish saving the set. Open Drafts to check its items.':
       'Não foi possível terminar de salvar o conjunto. Abra Rascunhos para conferir os itens.',
   'This set’s details are not valid. Open it again from Drafts.':
@@ -1706,8 +1570,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Nada é enviado a lugar nenhum e nenhum crédito de post é usado.',
   'Drafts keep a copy of your video and cover on this phone only. They do not appear on other devices and may be included in the phone\'s backup.':
       'Os rascunhos guardam uma cópia do seu vídeo e da capa só neste celular. Eles não aparecem em outros dispositivos e podem entrar no backup do celular.',
-  'No drafts on this device yet':
-      'Ainda não há rascunhos neste dispositivo',
   'No drafts yet':
       'Ainda não há rascunhos',
   'Delete draft':
@@ -1756,8 +1618,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Escolha um vídeo deste dispositivo antes de salvar um rascunho.',
   'The posting time is invalid. Please choose it again.':
       'O horário de postagem é inválido. Escolha de novo.',
-  'Draft saved on this phone · Not posted, no post credits used':
-      'Rascunho salvo neste celular · Não foi postado, nenhum crédito de post usado',
   'You\'re signed in to a different PostDee account now. Please reopen Drafts.':
       'Agora você entrou com outra conta PostDee. Abra Rascunhos de novo.',
   'This draft\'s video could not be found on this device.':
@@ -1932,10 +1792,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Revisado',
   'AI-suggested keywords':
       'Palavras-chave sugeridas pela IA',
-  'Load templates':
-      'Carregar modelos',
-  'Insert caption':
-      'Inserir legenda',
   'YouTube description':
       'Descrição do YouTube',
   'Instagram caption':
@@ -2130,8 +1986,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Tentando enviar de novo...',
   'Could not connect to PostDee.':
       'Não foi possível conectar à PostDee.',
-  'An error occurred while loading templates.':
-      'Ocorreu um erro ao carregar os modelos.',
   'See plans to use AI':
       'Ver planos para usar IA',
   'AI mode':
@@ -2236,12 +2090,8 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'A IA não conseguiu assistir ao vídeo. Confira a legenda escrita sem ele antes de usar.',
   'AI could not watch the video. This caption was written without it and may not match. Check and edit it before use.':
       'A IA não conseguiu assistir ao vídeo. Esta legenda foi escrita sem ele e pode não combinar. Confira e edite antes de usar.',
-  'Video too long for some channels':
-      'Vídeo longo demais para alguns canais',
   'This video is {duration} min long':
       'Este vídeo tem {duration} min',
-  '{channel} accepts up to {limit} min':
-      '{channel} aceita até {limit} min',
   '{channels} can use the full video':
       'O vídeo inteiro serve para {channels}',
   'Trim automatically':
@@ -2380,12 +2230,8 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Fim do clipe {number}',
   'Tap a clip in the strip to trim, split, crop or delete it':
       'Toque em um clipe na faixa para cortar, dividir, recortar ou excluir',
-  'Slide the strip to see any moment':
-      'Deslize a faixa para ver qualquer momento',
   'Clip {number} · {length} long':
       'Clipe {number} · duração {length}',
-  'Drag the clip edges to trim the start or end':
-      'Arraste as bordas do clipe para cortar o início ou o fim',
   'Move the middle line onto this clip to split it':
       'Mova a linha central para este clipe para dividi-lo',
   'Deselect':
@@ -2440,8 +2286,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Legenda do Threads',
   'Threads topic':
       'Tópico do Threads',
-  'Optional · One topic, without # and without . or & · It cannot be changed after posting':
-      'Opcional · Um tópico, sem # e sem . ou & · Não pode ser alterado depois de postar',
   'Topic':
       'Tópico',
   'For example, fashion':
@@ -2450,8 +2294,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Da primeira hashtag da legenda · {count}/{max}',
   'Threads picks the cover from the video':
       'O Threads escolhe a capa a partir do vídeo',
-  'Videos up to 5 minutes · Captions up to 500 characters':
-      'Vídeos de até 5 minutos · Legendas de até 500 caracteres',
   'Topic: #{topic}':
       'Tópico: #{topic}',
   'No topic':

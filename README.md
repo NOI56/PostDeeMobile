@@ -188,7 +188,7 @@ Current backend pieces:
 - RevenueCat webhook receiver for Starter, Pro and Business subscription
   entitlements, each sold monthly or yearly
 - Authenticated RevenueCat subscriber resync for reconciling restored purchases
-- Legacy store subscription verification scaffold for Apple App Store and Google Play purchases
+- Legacy `POST /billing/store/verify` route (its direct Apple App Store / Google Play verifier scaffold was removed on 2026-12-16; outside local mock billing it answers `501`)
 - Store notification handler that updates paid entitlement state for known verified store purchases
 - Mock publish worker scaffold for the `publish-posts` queue
 - Prisma schema for users, posts, platform publishing records, saved templates, and subscriptions
@@ -963,9 +963,10 @@ return an error without downgrading the existing plan.
 
 #### `POST /billing/store/verify`
 
-Legacy direct Apple/Google store verification scaffold. It can verify a Starter
-or Pro subscription purchase from the mobile store flow and activates the
-matching plan for the authenticated user based on `productId`. In
+Legacy direct Apple/Google store verification route (the verifier scaffold code
+was removed on 2026-12-16 and remains in git history). With a verifier it
+verifies a Starter or Pro subscription purchase from the mobile store flow and
+activates the matching plan for the authenticated user based on `productId`. In
 `BILLING_PROVIDER=mock`, `provider` is `mock-store`. The server entry point
 (`src/server.ts`) injects no Apple/Google verifier, so with
 `BILLING_PROVIDER=store` the route answers `501 STORE_VERIFIER_NOT_CONFIGURED`
@@ -1423,15 +1424,9 @@ Queue/storage scaffold switches:
   `TEST_STORE` is accepted only when that purchase environment is `SANDBOX`.
 - `REVENUECAT_STARTER_ENTITLEMENT_ID` and `REVENUECAT_PRO_ENTITLEMENT_ID` map RevenueCat entitlements to PostDee plans.
 - `REVENUECAT_STARTER_PRODUCT_ID` and `REVENUECAT_PRO_PRODUCT_ID` map RevenueCat products to PostDee plans when entitlement ids are not present in the webhook.
-- `GOOGLE_PLAY_PACKAGE_NAME` is the Android package name registered in Google Play Console.
-- `GOOGLE_PLAY_SERVICE_ACCOUNT_KEY_JSON` is the preferred production credential source for Android Publisher API OAuth.
-- `GOOGLE_PLAY_ACCESS_TOKEN` is a temporary scaffold access token fallback for Android Publisher API calls.
+- `GOOGLE_PLAY_PACKAGE_NAME`, `GOOGLE_PLAY_SERVICE_ACCOUNT_KEY_JSON` and `GOOGLE_PLAY_ACCESS_TOKEN` belonged to the direct Google Play verifier scaffold, removed on 2026-12-16. They are still parsed but no longer read for anything.
 - `GOOGLE_PLAY_NOTIFICATION_AUTH_TOKEN` is required by the Google Play Real-time Developer Notifications endpoint.
-- `APPLE_APP_BUNDLE_ID` is the iOS bundle id registered in App Store Connect.
-- `APPLE_APP_STORE_ISSUER_ID`, `APPLE_APP_STORE_KEY_ID`, and `APPLE_APP_STORE_PRIVATE_KEY` are used to sign App Store Server API JWTs.
-- `APPLE_APP_STORE_ROOT_CERTIFICATES_BASE64` is a comma-separated list of DER root certificates encoded as base64 for Apple's signed transaction verifier.
-- `APPLE_APP_APPLE_ID` is the numeric App Store app id. It is optional for sandbox but should be set for production verification.
-- `APPLE_APP_STORE_ENVIRONMENT=sandbox|production` selects the App Store Server API base URL. Keep sandbox for development.
+- `APPLE_APP_BUNDLE_ID`, `APPLE_APP_STORE_ISSUER_ID`, `APPLE_APP_STORE_KEY_ID`, `APPLE_APP_STORE_PRIVATE_KEY`, `APPLE_APP_STORE_ROOT_CERTIFICATES_BASE64`, `APPLE_APP_APPLE_ID` and `APPLE_APP_STORE_ENVIRONMENT=sandbox|production` belonged to the direct App Store verifier scaffold, removed on 2026-12-16. They are still parsed (an `APPLE_APP_STORE_ENVIRONMENT` other than `sandbox` or `production` still fails startup) but no longer read for anything.
 - `ANALYTICS_STORE=memory|prisma` selects the retained legacy analytics adapter
   and does not enable the retired summary endpoint. In the API, platform publish
   record persistence follows `POST_STORE`, independently of `ANALYTICS_STORE`;

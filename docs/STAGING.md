@@ -3988,7 +3988,7 @@ candidate ขึ้น Staging ต้อง manual deploy ชุดที่ต�
       ถูก reuse หรือลบตามนโยบายจริง ห้ามนับ post-row idempotency ว่าแก้ R2 orphan แล้ว
 - [x] Task 9 preflight: API 914/914, build/Prisma/typecheck, Flutter 759/759 และ
       analyze ผ่าน; fresh APK และ fixture SHA-256 ทั้ง 6 ไฟล์บันทึกใน
-      `docs/testing/results/2026-08-08-ai-edit-correctness-pixel8.md` แล้ว
+      `2026-08-08-ai-edit-correctness-pixel8.md` (removed 2026-12-16; in git history) แล้ว
 - [ ] Firebase Email/Password login ด้วยบัญชี Staging
 - [ ] อัปโหลดไฟล์ไป bucket Staging และยืนยันว่าไม่มี object ใน bucket Production
       (อัปโหลดจาก Android ผ่านแล้ว แต่การยืนยันขอบเขต bucket และ cleanup ยังไม่ครบ)
@@ -4008,9 +4008,9 @@ candidate ขึ้น Staging ต้อง manual deploy ชุดที่ต�
       ภายใต้การอนุมัติแยก แล้ว rerun `target-30` เพียงหนึ่งครั้ง
 - [x] ยืนยัน `Candidate deploy SHA` ตรงกับ `Deployed Staging SHA` และบันทึก
       `API runtime code SHA`, health status/time, APK SHA-256 และ fixture SHA-256
-      จริงใน `docs/testing/results/2026-08-08-ai-edit-correctness-pixel8.md`
+      จริงใน `2026-08-08-ai-edit-correctness-pixel8.md` (removed 2026-12-16; in git history)
 - [ ] รัน Pixel 8 isolated matrix โดยเปิดทีละความสามารถตาม
-      `docs/testing/AI_EDIT_THAI_CLIPS.md`; ต้องรวม target, subtitle, silence,
+      `AI_EDIT_THAI_CLIPS.md` (removed 2026-12-16; in git history); ต้องรวม target, subtitle, silence,
       repeat-safe, repeat-unsafe, local colour, colour + target และ combined
       ตอนนี้ `color-local` ผ่าน device/render checks พร้อม full export/no-charge
       แต่หลักฐานตรงว่าไม่มี upload/prepare ยังรอ Render log; `target-30` ถูกบล็อก

@@ -1013,20 +1013,6 @@ class StoreSubscriptionService {
     return result;
   }
 
-  Future<StoreProductInfo?> loadStarterProduct() async {
-    final products = await _queryProducts({starterProductId});
-
-    return products
-        .where((product) => product.id == starterProductId)
-        .firstOrNull;
-  }
-
-  Future<StoreProductInfo?> loadProProduct() async {
-    final products = await _queryProducts({productId});
-
-    return products.where((product) => product.id == productId).firstOrNull;
-  }
-
   Future<StoreProductInfo?> loadBusinessProduct() async {
     _ensureBusinessBillingSupported();
     _ensureBusinessProductConfigured();
@@ -1035,13 +1021,12 @@ class StoreSubscriptionService {
     return matching.length == 1 ? matching.single : null;
   }
 
-  void _ensureBusinessBillingSupported({bool requirePurchaseSupport = true}) {
+  void _ensureBusinessBillingSupported() {
     _ensureSessionActive();
     if (_revenueCatGateway == null) {
       throw _billingConfigurationError('business_billing_gateway_missing');
     }
-    if (requirePurchaseSupport &&
-        _revenueCatGateway is! RevenueCatBusinessPurchaseGateway &&
+    if (_revenueCatGateway is! RevenueCatBusinessPurchaseGateway &&
         _subscriptionChangeGateway == null) {
       throw const StoreBusinessPurchaseReconciliationException();
     }
@@ -1452,50 +1437,9 @@ class StoreSubscriptionService {
     );
   }
 
-  Future<StoreSubscriptionVerificationResult> restoreProSubscription() async {
-    return _runStoreOperation(_restoreProSubscription);
-  }
-
-  Future<StoreSubscriptionVerificationResult> _restoreProSubscription() async {
-    _ensureSessionActive();
-    final operation = _captureOperation();
-    final revenueCatGateway = _revenueCatGateway;
-
-    if (revenueCatGateway != null) {
-      return _restoreRevenueCatSubscription(
-        gateway: revenueCatGateway,
-        productId: productId,
-        expectedPlan: 'PRO',
-        operation: operation,
-      );
-    }
-
-    await _ensureStoreAvailable();
-    _ensureOperationCurrent(operation);
-    final payload = await _gateway.restoreSubscription(productId);
-    _ensureOperationCurrent(operation);
-
-    return _recordRestoredSubscription(
-      await _verifyPayload(payload, productId, operation),
-    );
-  }
-
   Future<StoreSubscriptionVerificationResult> restoreSubscription() async {
     final onStage = _stageListener;
     return _runStoreOperation(() => _restoreSubscription(onStage: onStage));
-  }
-
-  Future<StoreSubscriptionVerificationResult> restoreBusinessSubscription() async {
-    _ensureBusinessBillingSupported(requirePurchaseSupport: false);
-    return _runStoreOperation(_restoreBusinessSubscription);
-  }
-
-  Future<StoreSubscriptionVerificationResult> _restoreBusinessSubscription() async {
-    _ensureBusinessProductConfigured();
-    final operation = _captureOperation();
-    return _restoreRevenueCatSubscription(
-      gateway: _revenueCatGateway!, productId: businessProductId,
-      expectedPlan: 'BUSINESS', operation: operation);
   }
 
   Future<StoreSubscriptionVerificationResult> _restoreSubscription(

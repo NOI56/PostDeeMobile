@@ -179,9 +179,6 @@ const captionPricingPerGeneration = 'per_generation';
 /// One AI generation costs the same for one or several selected channels.
 int captionCreditsPerGeneration(String tier) => tier == captionTierSmart ? 2 : 1;
 
-/// Legacy quote helper, retained for old response compatibility.
-int captionCreditsPerChannel(String tier) => captionCreditsPerGeneration(tier);
-
 class RealClipCaptionContext {
   const RealClipCaptionContext({
     required this.selectedCaptionLanguage,

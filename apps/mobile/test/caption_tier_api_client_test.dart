@@ -84,8 +84,8 @@ void main() {
           captionTier: captionTierSmart);
       expect(smart.toJson(), containsPair('captionTier', 'smart'));
       expect(smart.toJson(), containsPair('expectedCredits', 2));
-      expect(captionCreditsPerChannel(captionTierStandard), 1);
-      expect(captionCreditsPerChannel(captionTierSmart), 2);
+      expect(captionCreditsPerGeneration(captionTierStandard), 1);
+      expect(captionCreditsPerGeneration(captionTierSmart), 2);
     });
 
     test('tells the server how long the app still waits, so it stops first', () {

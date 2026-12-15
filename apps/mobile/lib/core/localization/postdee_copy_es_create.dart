@@ -172,8 +172,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Se eliminaron {count} borradores',
   'Deleted {deleted} of {total} drafts. Try again for the rest.':
       'Se eliminaron {deleted} de {total} borradores. Intenta de nuevo con el resto.',
-  'Kept on this phone only · No post credits used · About {size} of storage':
-      'Guardado solo en este teléfono · No usa créditos de publicación · Unos {size} de almacenamiento',
   'Clip set, {count} clips':
       'Conjunto de clips, {count} clips',
   'Direct Post to TikTok is not available yet. Send this video to TikTok as a draft instead.':
@@ -192,8 +190,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Solo yo',
   'Ready to post · checked':
       'Listo para publicar · verificado',
-  'Connected · can\'t confirm posting yet':
-      'Conectado · permiso para publicar sin confirmar',
   'Reconnect this account before posting':
       'Vuelve a conectar esta cuenta antes de publicar',
   'This account hasn\'t allowed PostDee to post. Connect it again.':
@@ -234,8 +230,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Conecta tus cuentas de redes sociales antes de publicar.',
   'Choose only the channels for this post.':
       'Elige solo los canales para esta publicación.',
-  'Recheck publishing permissions':
-      'Volver a verificar los permisos de publicación',
   'Select all':
       'Seleccionar todo',
   'Select all that fit this clip':
@@ -458,8 +452,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Portada',
   'Change the cover in the “Choose video” step.':
       'Cambia la portada en el paso “Elegir video”.',
-  'No cover selected · This channel will pick a picture from the video.':
-      'Sin portada seleccionada · Este canal elegirá una imagen del video.',
   'Using your selected cover':
       'Usando la portada que elegiste',
   'Yes':
@@ -540,8 +532,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'No se pudo completar. Intenta de nuevo.',
   'Review your details and choose when to post.':
       'Revisa los detalles y elige cuándo publicar.',
-  'Keep this screen open while your post is being prepared and sent. You cannot cancel until this step finishes.':
-      'Mantén esta pantalla abierta mientras se prepara y envía tu publicación. No puedes cancelar hasta que termine este paso.',
   'No video selected':
       'No hay video seleccionado',
   'Your video':
@@ -582,8 +572,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Reels + feed',
   'Reels only':
       'Solo Reels',
-  'Save as a draft on your Facebook Page · It is really sent and uses your post credits.':
-      'Guardar como borrador en tu página de Facebook · Sí se envía y usa tus créditos de publicación.',
   'Facebook settings are incomplete':
       'La configuración de Facebook está incompleta',
   'Could not check this channel’s account yet':
@@ -610,8 +598,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Ver portada',
   'Cover selected in PostDee':
       'Portada elegida en PostDee',
-  'Preview before sending · Appearance may vary by platform.':
-      'Vista previa antes de enviar · El aspecto puede variar según la plataforma.',
   'Collapse caption':
       'Contraer descripción',
   'Show full caption':
@@ -678,10 +664,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Mueve el control deslizante para ver un fotograma y luego úsalo como portada.',
   'Cover on your profile':
       'Portada en tu perfil',
-  'Regular':
-      'Normal',
-  'Bold':
-      'Negrita',
   'Creating cover...':
       'Creando portada...',
   'Use this cover':
@@ -726,8 +708,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'No se pudo abrir este video',
   'Try opening it again, or go back and choose another video.':
       'Intenta abrirlo de nuevo o vuelve y elige otro video.',
-  'Try opening the video again':
-      'Intentar abrir el video de nuevo',
   'Go back and check the post status to open the latest preview.':
       'Vuelve y revisa el estado de la publicación para abrir la vista previa más reciente.',
   'Could not play this video. Try again.':
@@ -776,8 +756,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Desactivado',
   'Direct post · {privacy}':
       'Publicación directa · {privacy}',
-  'Direct post · {privacy} · TikTok may take several minutes to process.':
-      'Publicación directa · {privacy} · TikTok puede tardar varios minutos en procesarla.',
   'Could not open TikTok terms. Try again or open this link in your browser: {url}':
       'No se pudieron abrir los términos de TikTok. Intenta de nuevo o abre este enlace en tu navegador: {url}',
   'Reconnect all channels saved in this draft before posting: {list}':
@@ -794,12 +772,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Esto sí envía el video y usa tus créditos de publicación.',
   'This really sends the post and uses your post credits.':
       'Esto sí envía la publicación y usa tus créditos de publicación.',
-  'Send as draft to {destination} · {explanation}':
-      'Enviar como borrador a {destination} · {explanation}',
-  'Send to drafts on {date} at {time} · {destination} · {explanation}':
-      'Enviar a borradores el {date} a las {time} · {destination} · {explanation}',
-  'Comments: {comments} · Duet: {duet} · Stitch: {stitch}':
-      'Comentarios: {comments} · Dúo: {duet} · Stitch: {stitch}',
   'Direct post ({privacy}). TikTok may take several minutes to process.':
       'Publicación directa ({privacy}). TikTok puede tardar varios minutos en procesarla.',
   'Send as draft to {destination}. {explanation}':
@@ -810,8 +782,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Comentarios: {comments}, Dúo: {duet}, Stitch: {stitch}',
   'Save as a draft on your Facebook Page. It is really sent and uses your post credits.':
       'Guardar como borrador en tu página de Facebook. Sí se envía y usa tus créditos de publicación.',
-  'This post was already sent earlier: {id} · {status} · So it was not sent again. The draft is still on this device.':
-      'Esta publicación ya se envió antes: {id} · {status} · Por eso no se envió de nuevo. El borrador sigue en este dispositivo.',
   '{platform}: {count} / {limit} characters':
       '{platform}: {count} / {limit} caracteres',
   '{platform}: {count} / {limit} bytes':
@@ -820,12 +790,8 @@ const spanishCreatePostUiTranslations = <String, String>{
       'La IA no pudo analizar el video. Revisa el texto de {count} canal antes de usarlo.',
   'AI could not analyze the video. Review the text for {count} channels before use.':
       'La IA no pudo analizar el video. Revisa el texto de {count} canales antes de usarlo.',
-  ' · No AI credits used':
-      ' · No se usaron créditos de IA',
   'Preparing post':
       'Preparando publicación',
-  'Checking publishing service':
-      'Verificando el servicio de publicación',
   'Checking plan':
       'Verificando plan',
   'Uploading video':
@@ -852,14 +818,10 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Probando otra forma ({current} de {total})',
   'Prepare':
       'Preparar',
-  'Queue':
-      'En cola',
   'In progress':
       'En curso',
   'Waiting':
       'En espera',
-  'This percentage shows progress through the steps, not uploaded bytes.':
-      'Este porcentaje muestra el avance por pasos, no los bytes subidos.',
   'Keep this screen open while your post is prepared and sent. This step cannot be cancelled.':
       'Mantén esta pantalla abierta mientras se prepara y envía tu publicación. Este paso no se puede cancelar.',
   'You cannot cancel while data is being sent. Wait for this step to finish.':
@@ -928,10 +890,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       '{count} canal respondió, pero aún no sabemos cómo aparece la publicación ahí. Revisa los detalles de la publicación.',
   '{count} channels replied, but we cannot tell yet how the post appears there. Check the post details.':
       '{count} canales respondieron, pero aún no sabemos cómo aparece la publicación ahí. Revisa los detalles de la publicación.',
-  'Sent to {count} channel as a draft inside that app · Post credits were used.':
-      'Enviado a {count} canal como borrador dentro de esa app · Se usaron créditos de publicación.',
-  'Sent to {count} channels as drafts inside those apps · Post credits were used.':
-      'Enviado a {count} canales como borradores dentro de esas apps · Se usaron créditos de publicación.',
   'Sent to {count} channel as a draft inside that app. Post credits were used.':
       'Enviado a {count} canal como borrador dentro de esa app. Se usaron créditos de publicación.',
   'Sent to {count} channels as drafts inside those apps. Post credits were used.':
@@ -952,12 +910,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'PostDee recibió tu publicación para {count} canal y la está enviando ahora.',
   'PostDee has your post for {count} channels and is sending it now.':
       'PostDee recibió tu publicación para {count} canales y la está enviando ahora.',
-  'This post was already sent earlier · {result}':
-      'Esta publicación ya se envió antes · {result}',
-  'Sent to {count} channel · {outcome}':
-      'Enviado a {count} canal · {outcome}',
-  'Sent to {count} channels · {outcome}':
-      'Enviado a {count} canales · {outcome}',
   'Publishing is currently unavailable':
       'Por ahora no se puede publicar',
   'The video has not been uploaded. Try again later.':
@@ -982,8 +934,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Elige un video de tu dispositivo antes de publicar.',
   'The video file is invalid. Choose another video.':
       'El archivo de video no es válido. Elige otro video.',
-  'The scheduled time must use a valid ISO format.':
-      'La hora programada debe tener un formato ISO válido.',
   'This draft has an unfinished earlier upload. The draft is kept. Check your post list before sending again, so it is not posted twice.':
       'Este borrador tiene una subida anterior sin terminar. El borrador se conserva. Revisa tu lista de publicaciones antes de enviarlo de nuevo para que no se publique dos veces.',
   'Preparing the video...':
@@ -1056,16 +1006,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'El video convertido tiene un problema de imagen o sonido, así que no se subió. Elige otro video o prueba con otro teléfono.',
   'Could not prepare the video for TikTok. Nothing was uploaded. Try again.':
       'No se pudo preparar el video para TikTok. No se subió nada. Intenta de nuevo.',
-  ' · Draft deleted, but the draft list could not be refreshed.':
-      ' · Borrador eliminado, pero no se pudo actualizar la lista de borradores.',
-  ' · The post was queued, but the draft on this device could not be deleted.':
-      ' · La publicación quedó en cola, pero no se pudo eliminar el borrador de este dispositivo.',
-  'This post was already sent earlier · ':
-      'Esta publicación ya se envió antes · ',
-  'Received by PostDee for {count} channel · Sending now':
-      'Recibido por PostDee para {count} canal · Enviando ahora',
-  'Received by PostDee for {count} channels · Sending now':
-      'Recibido por PostDee para {count} canales · Enviando ahora',
   'Received by PostDee, waiting to send':
       'Recibido por PostDee, en espera de envío',
   'Failed. Check the post details':
@@ -1078,8 +1018,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Revisando el envío anterior...',
   'Check the earlier send':
       'Revisar envío anterior',
-  'Start a new post request':
-      'Iniciar una nueva solicitud de publicación',
   'Send this post again':
       'Enviar esta publicación de nuevo',
   'Send this post again?':
@@ -1090,12 +1028,8 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Ya revisé. Enviar de nuevo',
   'A draft to send again is ready. Review it before posting.':
       'Hay un borrador listo para enviar de nuevo. Revísalo antes de publicar.',
-  'This draft has an earlier upload without TikTok duration information. Check the original submission before starting a new post request.':
-      'Este borrador tiene una subida anterior sin información de duración para TikTok. Revisa el envío original antes de iniciar una nueva solicitud de publicación.',
   'The video uploaded earlier is not ready for TikTok. Check the earlier post before sending again.':
       'El video que se subió antes no está listo para TikTok. Revisa la publicación anterior antes de enviarla de nuevo.',
-  'This draft has an earlier upload that has not passed TikTok video preparation. Check your posts and destinations before starting a new post request.':
-      'Este borrador tiene una subida anterior que no pasó la preparación de video para TikTok. Revisa tus publicaciones y destinos antes de iniciar una nueva solicitud de publicación.',
   'The video uploaded earlier has not finished preparing for TikTok. Check the earlier post before sending again.':
       'El video que se subió antes aún no termina de prepararse para TikTok. Revisa la publicación anterior antes de enviarla de nuevo.',
   'The earlier post\'s details were not found. The draft is still on this device.':
@@ -1126,12 +1060,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Política de contenido de marca',
   'The time for {channel} has passed. Choose a new time or Post now.':
       'La hora de {channel} ya pasó. Elige otra hora o usa Publicar ahora.',
-  'Received by PostDee: {done} of {total} channels · The other channels were not sent':
-      'Recibido por PostDee: {done} de {total} canales · Los demás canales no se enviaron',
-  'Received by PostDee: {done} of {total} channels · Trying again sends only the remaining channels':
-      'Recibido por PostDee: {done} de {total} canales · Al reintentar se envían solo los canales restantes',
-  'Already sent earlier for {found} of {total} channels · So it was not sent again. The draft is still on this device.':
-      'Ya se envió antes a {found} de {total} canales · Por eso no se envió de nuevo. El borrador sigue en este dispositivo.',
   'Schedule {count} channel separately':
       'Programar {count} canal por separado',
   'Schedule {count} channels separately':
@@ -1144,8 +1072,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Aún no tienes suficientes créditos de publicación. Igual puedes preparar y guardar borradores gratis.',
   'Scheduling is not available on this plan. You can send now or save drafts.':
       'La programación no está disponible en este plan. Puedes enviar ahora o guardar borradores.',
-  'The entire set is saved as a draft · No post credits used':
-      'Todo el conjunto se guardó como borrador · No se usaron créditos de publicación',
   'Could not edit this clip. Please try again.':
       'No se pudo editar este clip. Intenta de nuevo.',
   'This clip’s custom caption will be replaced by the shared caption.':
@@ -1192,8 +1118,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Algunos clips ya se estaban enviando. Revisa tu lista de publicaciones antes de cambiar la descripción compartida.',
   'Local clip unavailable':
       'Clip del dispositivo no disponible',
-  'Sending started before · We check first so it is not sent twice':
-      'El envío ya había empezado · Revisamos primero para que no se envíe dos veces',
   'Custom caption · {part}':
       'Descripción personalizada · {part}',
   'Edit text':
@@ -1202,8 +1126,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Descripción / IA',
   'Checking post credits...':
       'Verificando créditos de publicación...',
-  'Received by PostDee · No need to send again':
-      'Recibido por PostDee · No hace falta enviarlo de nuevo',
   'We check first so it is not sent twice.':
       'Revisamos primero para que no se envíe dos veces.',
   'Schedule each clip separately':
@@ -1214,8 +1136,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Se envía en cuanto confirmes',
   'Received by PostDee · Sending now':
       'Recibido por PostDee · Enviando ahora',
-  'Send now':
-      'Enviar ahora',
   'This video was already being sent. Check your post list before splitting, so nothing is posted twice.':
       'Este video ya se estaba enviando. Revisa tu lista de publicaciones antes de dividirlo para que nada se publique dos veces.',
   'Review the shared and custom captions before confirming the set.':
@@ -1230,8 +1150,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Si se envió como borrador en TikTok, abre los detalles de la publicación para seguir publicando.',
   'View status and next steps':
       'Ver estado y próximos pasos',
-  'Not received by PostDee yet · Check your post list before trying again':
-      'Aún no recibido por PostDee · Revisa tu lista de publicaciones antes de volver a intentarlo',
   'Received by PostDee: {accepted}/{total}':
       'Recibido por PostDee: {accepted}/{total}',
   'Keep this screen open while clips are prepared and submitted.':
@@ -1266,8 +1184,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Guardar y volver al conjunto',
   'Save changes without submitting':
       'Guardar cambios sin enviar',
-  'Delete set':
-      'Eliminar conjunto',
   'You switched PostDee accounts. Please reopen this set.':
       'Cambiaste de cuenta de PostDee. Vuelve a abrir este conjunto.',
   'Some parts of this saved set have different captions. They are kept. Check them before using one caption for the whole set.':
@@ -1290,10 +1206,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Este conjunto ya se está enviando, así que las descripciones y los canales están bloqueados. Ve a Revisión para enviar el resto.',
   'Preparing clip set':
       'Preparando conjunto de clips',
-  'Original saved as a draft · Nothing uploaded or posted, no post credits used':
-      'Original guardado como borrador · No se subió ni publicó nada, no se usaron créditos de publicación',
-  'Saving the original as a draft · Nothing uploaded or posted, no post credits used':
-      'Guardando el original como borrador · No se subió ni publicó nada, no se usaron créditos de publicación',
   'Getting ready to cut...':
       'Preparando el corte...',
   'This video is landscape':
@@ -1310,14 +1222,10 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Se recortan los bordes izquierdo y derecho',
   'This video is not 9:16. Facebook gets black bars added automatically.':
       'Este video no es 9:16. En Facebook se agregan barras negras automáticamente.',
-  'Kept on this phone only · No post credits used':
-      'Solo se guarda en este teléfono · No se usan créditos de publicación',
   'Kept on this phone only. No post credits used.':
       'Solo se guarda en este teléfono. No se usan créditos de publicación.',
   'Kept on this phone only. No post credits used. About {size} of storage.':
       'Solo se guarda en este teléfono. No se usan créditos de publicación. Ocupa unos {size} de almacenamiento.',
-  '{kind} · Saved {time}':
-      '{kind} · Guardado: {time}',
   'Open the clip set from Drafts before sending.':
       'Abre el conjunto de clips desde Borradores antes de enviarlo.',
   'Split parts':
@@ -1352,8 +1260,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Mantén los rangos dentro del original, sin superponerse y dentro de la duración que permite el canal.',
   'These channels cannot share the same cuts. Split only the channels that need it.':
       'Estos canales no pueden compartir los mismos cortes. Divide solo los canales que lo necesiten.',
-  'Choose only the channels you want to post to. Channels that accept this duration can keep the full video.':
-      'Elige solo los canales en los que quieres publicar. Los canales que aceptan esta duración pueden quedarse con el video completo.',
   'Split into parts':
       'Dividir en partes',
   'Split video':
@@ -1400,12 +1306,8 @@ const spanishCreatePostUiTranslations = <String, String>{
       '{count} rangos volvieron a automático porque cambió el modo de división o los límites. Revísalos de nuevo.',
   'Could not open the video preview. Try again.':
       'No se pudo abrir la vista previa del video. Intenta de nuevo.',
-  'Original {minutes} min':
-      'Original {minutes} min',
   'Length unavailable':
       'Duración no disponible',
-  'Your original is kept':
-      'Tu original se conserva',
   'At least {seconds} seconds required':
       'Se requieren al menos {seconds} segundos',
   'Direct post · Up to {minutes} min':
@@ -1414,26 +1316,12 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Enviar a borradores en TikTok · Hasta {minutes} min',
   'Up to {minutes} min':
       'Hasta {minutes} min',
-  'Recommended · Keep the full video where it fits':
-      'Recomendado · Mantén el video completo donde quepa',
   'Full video':
       'Video completo',
-  'Length {minutes} min':
-      'Duración {minutes} min',
-  'Edit time range':
-      'Editar rango de tiempo',
   'Preview this part':
       'Vista previa de esta parte',
   'Skipped ranges will not be included in the prepared clips.':
       'Los rangos omitidos no se incluirán en los clips preparados.',
-  'Prepare {count} clip as one set and save them on this device.':
-      'Prepara {count} clip como un conjunto y guárdalo en este dispositivo.',
-  'Prepare {count} clips as one set and save them on this device.':
-      'Prepara {count} clips como un conjunto y guárdalos en este dispositivo.',
-  'Original 0:00–{end}':
-      'Original 0:00–{end}',
-  'Available source range {start}–{end}':
-      'Rango disponible del original {start}–{end}',
   'Apply this section to every selected channel.':
       'Aplica este fragmento a todos los canales seleccionados.',
   'Could not open this preview. Go back and try again.':
@@ -1464,8 +1352,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Título del video: {title}',
   'Scheduling is on Starter and above. You can save a draft for now.':
       'Programar está disponible desde Starter. Por ahora puedes guardar un borrador.',
-  'Calendar date: {date} · Tap Schedule to choose a time.':
-      'Fecha del calendario: {date} · Toca Programar para elegir una hora.',
   'Calendar date: {date}. Tap Schedule to choose a time.':
       'Fecha del calendario: {date}. Toca Programar para elegir una hora.',
   'Post {date} at {time}':
@@ -1506,22 +1392,10 @@ const spanishCreatePostUiTranslations = <String, String>{
       'La última parte pasa del límite de programación de {days} días. Empieza antes o elige un intervalo más corto.',
   'Apply to {count} parts':
       'Aplicar a {count} partes',
-  'Caption for':
-      'Descripción para',
   'Prepared {count} clip':
       '{count} clip preparado',
   'Prepared {count} clips':
       '{count} clips preparados',
-  'Prepared {count} part':
-      '{count} parte preparada',
-  'Prepared {count} parts':
-      '{count} partes preparadas',
-  'Delivery in progress':
-      'Envío en curso',
-  'Delivery completed':
-      'Envío completado',
-  'Delivery failed':
-      'El envío falló',
   'Received by PostDee · Result not known yet':
       'Recibido por PostDee · Aún no se conoce el resultado',
   'Confirming settings':
@@ -1530,10 +1404,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Buscando un envío anterior',
   'Preparing video':
       'Preparando el video',
-  'Creating the post request':
-      'Creando la solicitud de publicación',
-  'Saving the accepted result':
-      'Guardando el resultado aceptado',
   'Received by PostDee':
       'Recibido por PostDee',
   'Checking readiness':
@@ -1564,12 +1434,8 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Faltan algunos clips en este conjunto. Revisa Borradores.',
   'Verify your phone number before sending this set.':
       'Verifica tu número de teléfono antes de enviar este conjunto.',
-  'The existing request does not match this clip. Check its result before retrying.':
-      'La solicitud existente no coincide con este clip. Revisa su resultado antes de reintentar.',
   'The earlier send has not finished. Check it in your post list.':
       'El envío anterior aún no termina. Revísalo en tu lista de publicaciones.',
-  'The existing request was not found and the posting time has passed. Check its result again.':
-      'No se encontró la solicitud existente y ya pasó la hora de publicación. Revisa su resultado de nuevo.',
   'The reviewed clip details changed. Review the set again.':
       'Cambiaron los detalles del clip que revisaste. Revisa el conjunto de nuevo.',
   'A clip or its posting time changed. Review the set again.':
@@ -1588,8 +1454,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'No se pudieron revisar tus créditos de publicación. Intenta de nuevo.',
   'Not enough post credits for the remaining clips.':
       'No tienes suficientes créditos de publicación para los clips restantes.',
-  'The returned post does not match this clip. Check the existing request.':
-      'La publicación devuelta no coincide con este clip. Revisa la solicitud existente.',
   'Could not finish saving the set. Open Drafts to check its items.':
       'No se pudo terminar de guardar el conjunto. Abre Borradores para revisar sus elementos.',
   'This set’s details are not valid. Open it again from Drafts.':
@@ -1706,8 +1570,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'No se sube, no se envía a ningún lado y no usa créditos de publicación.',
   'Drafts keep a copy of your video and cover on this phone only. They do not appear on other devices and may be included in the phone\'s backup.':
       'Los borradores guardan una copia de tu video y portada solo en este celular. No aparecen en otros dispositivos y pueden incluirse en la copia de seguridad del celular.',
-  'No drafts on this device yet':
-      'Aún no hay borradores en este dispositivo',
   'No drafts yet':
       'Aún no hay borradores',
   'Delete draft':
@@ -1756,8 +1618,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Elige un video de este dispositivo antes de guardar un borrador.',
   'The posting time is invalid. Please choose it again.':
       'La hora de publicación no es válida. Elígela de nuevo.',
-  'Draft saved on this phone · Not posted, no post credits used':
-      'Borrador guardado en este celular · No se publicó ni se usaron créditos de publicación',
   'You\'re signed in to a different PostDee account now. Please reopen Drafts.':
       'Ahora iniciaste sesión con otra cuenta de PostDee. Vuelve a abrir Borradores.',
   'This draft\'s video could not be found on this device.':
@@ -1932,10 +1792,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Revisado',
   'AI-suggested keywords':
       'Palabras clave sugeridas por la IA',
-  'Load templates':
-      'Cargar plantillas',
-  'Insert caption':
-      'Insertar descripción',
   'YouTube description':
       'Descripción de YouTube',
   'Instagram caption':
@@ -2130,8 +1986,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Reintentando la subida...',
   'Could not connect to PostDee.':
       'No se pudo conectar con PostDee.',
-  'An error occurred while loading templates.':
-      'Ocurrió un error al cargar las plantillas.',
   'See plans to use AI':
       'Ver planes para usar IA',
   'AI mode':
@@ -2236,12 +2090,8 @@ const spanishCreatePostUiTranslations = <String, String>{
       'La IA no pudo ver el video. Revisa la descripción escrita sin él antes de usarla.',
   'AI could not watch the video. This caption was written without it and may not match. Check and edit it before use.':
       'La IA no pudo ver el video. Esta descripción se escribió sin él y puede que no coincida. Revísala y edítala antes de usarla.',
-  'Video too long for some channels':
-      'Video demasiado largo para algunos canales',
   'This video is {duration} min long':
       'Este video dura {duration} min',
-  '{channel} accepts up to {limit} min':
-      '{channel} acepta hasta {limit} min',
   '{channels} can use the full video':
       'El video completo sirve para {channels}',
   'Trim automatically':
@@ -2380,12 +2230,8 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Final del clip {number}',
   'Tap a clip in the strip to trim, split, crop or delete it':
       'Toca un clip de la tira para recortarlo, dividirlo, recortar su encuadre o eliminarlo',
-  'Slide the strip to see any moment':
-      'Desliza la tira para ver cualquier momento',
   'Clip {number} · {length} long':
       'Clip {number} · dura {length}',
-  'Drag the clip edges to trim the start or end':
-      'Arrastra los bordes del clip para recortar el inicio o el final',
   'Move the middle line onto this clip to split it':
       'Mueve la línea central sobre este clip para dividirlo',
   'Deselect':
@@ -2440,8 +2286,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Descripción de Threads',
   'Threads topic':
       'Tema de Threads',
-  'Optional · One topic, without # and without . or & · It cannot be changed after posting':
-      'Opcional · Un tema, sin # y sin . ni & · No se puede cambiar después de publicar',
   'Topic':
       'Tema',
   'For example, fashion':
@@ -2450,8 +2294,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Del primer hashtag de la descripción · {count}/{max}',
   'Threads picks the cover from the video':
       'Threads elige la portada del video',
-  'Videos up to 5 minutes · Captions up to 500 characters':
-      'Videos de hasta 5 minutos · Descripciones de hasta 500 caracteres',
   'Topic: #{topic}':
       'Tema: #{topic}',
   'No topic':

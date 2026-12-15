@@ -17,8 +17,8 @@ const _liveChannels = [
   SocialPlatform.facebookReels,
 ];
 
-// The flow mounts the story art once above its pages; the standalone
-// OnboardingStepArt wraps the same widget frozen at one step.
+// The flow mounts the story art once above its pages; these tests freeze it at
+// one step (no motion).
 final _art = find.byType(OnboardingStoryArt);
 final _clip = find.byKey(const ValueKey('onboarding-art-clip'));
 final _content = find.byKey(const ValueKey('onboarding-art-content'));
@@ -80,7 +80,8 @@ Widget _artApp({
       body: Center(
         child: SizedBox(
           width: width,
-          child: OnboardingStepArt(step: step, height: height),
+          child: OnboardingStoryArt(
+              page: step.toDouble(), height: height, animate: false),
         ),
       ),
     ),

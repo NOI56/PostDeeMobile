@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/models/link_in_bio_appearance.dart';
-import 'package:postdee_mobile/features/link_in_bio/link_in_bio_appearance_editor.dart';
 import 'package:postdee_mobile/features/link_in_bio/link_in_bio_draft_store.dart';
 import 'package:postdee_mobile/features/link_in_bio/link_in_bio_preview.dart';
 
@@ -76,21 +75,9 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    test('$theme round trips and preserves content when applied', () {
-      final themed = bioApplyTheme(
-          const LinkInBioAppearance(
-              description: 'ร้านเดิม',
-              logoKey:
-                  'uploads/owner/12345678-1234-1234-1234-123456789abc/profile-logo.png',
-              featuredLinkId: 'shop',
-              featuredLabel: 'โปรร้าน'),
-          theme);
+    test('$theme round trips through saved JSON', () {
+      final themed = LinkInBioAppearance.forTheme(theme);
       expect(LinkInBioAppearance.fromJson(themed.toJson()).themeId, theme);
-      expect(themed.description, 'ร้านเดิม');
-      expect(themed.logoKey,
-          'uploads/owner/12345678-1234-1234-1234-123456789abc/profile-logo.png');
-      expect(themed.featuredLinkId, 'shop');
-      expect(themed.featuredLabel, 'โปรร้าน');
     });
 
     testWidgets(

@@ -64,14 +64,9 @@ const accountUiTranslations = <String, (String, String)>{
     'Nếu phát hiện hoạt động đáng ngờ, hãy liên hệ {email}.',
     'Kung may mapansing kahina-hinalang aktibidad, kontakin ang {email}.'
   ),
-  'Profile photo uploads are not available yet.': (
-    'Chưa hỗ trợ tải ảnh hồ sơ lên.',
-    'Hindi pa available ang pag-upload ng larawan sa profile.'
-  ),
   'Email not connected': ('Chưa liên kết email', 'Walang nakakonektang email'),
   'No email': ('Không có email', 'Walang email'),
   'Verified': ('Đã xác minh', 'Na-verify na'),
-  'Change profile photo': ('Đổi ảnh hồ sơ', 'Palitan ang larawan sa profile'),
   'e.g. Mina': ('Ví dụ: Mina', 'Hal. Mina'),
   'e.g. Mina Shop': ('Ví dụ: Cửa hàng Mina', 'Hal. Mina Shop'),
   'Enter a display name': ('Nhập tên hiển thị', 'Maglagay ng display name'),
@@ -165,10 +160,6 @@ const accountUiTranslations = <String, (String, String)>{
     '1 lượt đăng = 1 bài đăng lên 1 kênh',
     '1 post credit = 1 post sa 1 channel'
   ),
-  'Purchased credits do not expire · Monthly credits are used first': (
-    'Lượt mua thêm không hết hạn · Ưu tiên dùng lượt hằng tháng',
-    'Hindi nag-e-expire ang biniling credit · Unang ginagamit ang buwanang credit'
-  ),
   'Verify your phone to get {count} free post credits per month': (
     'Xác minh số điện thoại để nhận {count} lượt đăng miễn phí mỗi tháng',
     'I-verify ang phone number para makakuha ng {count} libreng post credit bawat buwan'
@@ -189,11 +180,6 @@ const accountUiTranslations = <String, (String, String)>{
       (
     'Không thể hoàn tác. Dữ liệu tài khoản PostDee sẽ bị xóa vĩnh viễn, các bài đã lên lịch sẽ bị hủy và các kênh đã kết nối sẽ bị ngắt kết nối. Bản nháp và tệp trên thiết bị này (kể cả bản sao lưu của máy) có thể vẫn còn; hãy tự xóa bản nháp hoặc xóa dữ liệu ứng dụng.',
     'Hindi na ito maibabalik. Permanenteng mabubura ang data ng PostDee account mo, makakansela ang mga naka-iskedyul na post at madidiskonekta ang mga nakakonektang channel. Maaaring maiwan ang mga draft at file sa device na ito (pati ang backup ng device); i-delete mo mismo ang mga draft o i-clear ang app data.'
-  ),
-  'You have purchased credits left: {posts} post credits · {ai} AI credits. These credits cannot be used after account deletion. Review them before confirming.':
-      (
-    'Bạn còn lượt mua thêm: {posts} lượt đăng · {ai} lượt AI. Không thể dùng số lượt này sau khi xóa tài khoản. Hãy kiểm tra trước khi xác nhận.',
-    'May natitira kang biniling credit: {posts} post credit · {ai} AI credit. Hindi na magagamit ang mga ito matapos i-delete ang account. Suriin bago kumpirmahin.'
   ),
   'Any purchased credits remaining cannot be used after account deletion. Check your balance before confirming.':
       (
@@ -298,9 +284,7 @@ const accountUiTranslations = <String, (String, String)>{
     'Lượt mua thêm còn lại: {posts} lượt đăng · {ai} lượt AI',
     'Natitirang biniling credit: {posts} post · {ai} AI'
   ),
-  'Small': ('Nhỏ', 'Maliit'),
   'Medium': ('Vừa', 'Katamtaman'),
-  'Large': ('Lớn', 'Malaki'),
   // Paywall plan buttons ("Subscribe Pro"); the value is a plan name.
   'Subscribe {price}': ('Đăng ký {price}', 'Mag-subscribe sa {price}'),
   'The app store has a temporary problem. Please try again later.': (
@@ -518,10 +502,6 @@ const accountUiTranslations = <String, (String, String)>{
     'Bài đăng đã bắt đầu gửi và không thể hủy. Kiểm tra trạng thái mới nhất.',
     'Nagsimula nang ipadala ang post at hindi na makakansela. Suriin ang pinakabagong status.'
   ),
-  'This post is still scheduled. Cancellation is not confirmed.': (
-    'Bài đăng vẫn được lên lịch. Chưa xác nhận việc hủy.',
-    'Naka-iskedyul pa rin ang post. Hindi pa kumpirmado ang pagkansela.'
-  ),
   'Post canceled': ('Đã hủy bài đăng', 'Nakansela ang post'),
   'Updating…': (
     'Đang cập nhật…',
@@ -607,10 +587,6 @@ const accountUiTranslations = <String, (String, String)>{
     'Đăng video tiếp theo',
     'I-post ang susunod mong clip'
   ),
-  'Choose a clip and post to multiple channels': (
-    'Chọn video và đăng lên nhiều kênh',
-    'Pumili ng clip at mag-post sa maraming channel'
-  ),
   'Create first post': ('Tạo bài đăng đầu tiên', 'Gumawa ng unang post'),
   'Saved clip group': ('Bộ video đã lưu', 'Naka-save na set ng mga clip'),
   'Saved draft on this device': (
@@ -622,10 +598,6 @@ const accountUiTranslations = <String, (String, String)>{
   'Could not check channels': (
     'Không kiểm tra được kênh',
     'Hindi masuri ang mga channel'
-  ),
-  'Connect your accounts to post': (
-    'Kết nối tài khoản để đăng bài',
-    'Ikonekta ang mga account para mag-post'
   ),
   'Loading scheduled posts...': (
     'Đang tải bài đăng đã lên lịch...',
@@ -652,7 +624,6 @@ const accountUiTranslations = <String, (String, String)>{
     'Không thể tải bài đăng gần đây',
     'Hindi ma-load ang mga pinakabagong post'
   ),
-  'Home is up to date': ('Trang chủ đã được cập nhật', 'Na-update na ang Home'),
   'Some updates failed. Retry the affected section': (
     'Một số mục chưa cập nhật. Thử lại ở mục gặp sự cố',
     'May hindi na-update. Subukan muli ang bahaging may problema'
@@ -693,13 +664,8 @@ const accountUiTranslations = <String, (String, String)>{
   'Unlisted': ('Không công khai', 'Hindi nakalista'),
   'Published': ('Đã đăng', 'Na-publish na'),
   'Delivered': ('Đã gửi', 'Naipadala'),
-  'Delivered to some channels': (
-    'Đã gửi đến một số kênh',
-    'Naipadala sa ilang channel'
-  ),
   'Visibility differs': ('Hiển thị khác nhau', 'Iba ang visibility'),
   'Sending': ('Đang gửi', 'Ipinapadala'),
-  'Pending': ('Đang chờ', 'Naghihintay'),
   'Queued': ('Đang chờ gửi', 'Nakapila'),
   'Scheduled': ('Đã lên lịch', 'Naka-iskedyul'),
   'Failed': ('Gửi thất bại', 'Hindi naipadala'),
@@ -751,9 +717,7 @@ const accountUiTranslations = <String, (String, String)>{
   'Privacy Policy': ('Chính sách quyền riêng tư', 'Patakaran sa Privacy'),
   'Terms of Service': ('Điều khoản sử dụng', 'Mga Tuntunin ng Serbisyo'),
   'Edit profile': ('Chỉnh sửa hồ sơ', 'I-edit ang profile'),
-  'Name': ('Tên', 'Pangalan'),
   'Display name': ('Tên hiển thị', 'Display name'),
-  'Profile photo': ('Ảnh hồ sơ', 'Larawan sa profile'),
   'Email not verified': (
     'Email chưa được xác minh',
     'Hindi pa verified ang email'
@@ -840,7 +804,6 @@ const accountUiTranslations = <String, (String, String)>{
     'Suriin muli ang Store link'
   ),
   'Upgrade': ('Nâng cấp', 'Mag-upgrade'),
-  'Latest posts': ('Bài đăng gần đây', 'Mga pinakabagong post'),
   'Just now': ('Vừa xong', 'Ngayon lang'),
   '{count} minutes ago': ('{count} phút trước', '{count} minuto ang nakalipas'),
   '{count} minute ago': ('{count} phút trước', '{count} minuto ang nakalipas'),
@@ -848,7 +811,6 @@ const accountUiTranslations = <String, (String, String)>{
   '{count} hour ago': ('{count} giờ trước', '{count} oras ang nakalipas'),
   '{count} days ago': ('{count} ngày trước', '{count} araw ang nakalipas'),
   '{count} day ago': ('{count} ngày trước', '{count} araw ang nakalipas'),
-  'Yesterday': ('Hôm qua', 'Kahapon'),
   'Today': ('Hôm nay', 'Ngayon'),
   'Cause found · fixing': (
     'Đã tìm ra nguyên nhân · đang khắc phục',
@@ -869,10 +831,6 @@ const accountUiTranslations = <String, (String, String)>{
     '{scope} · na-update {time}'
   ),
   'Cannot connect to PostDee': ('Không thể kết nối PostDee', 'Hindi makakonekta sa PostDee'),
-  'Cannot connect to PostDee API': (
-    'Không thể kết nối với PostDee',
-    'Hindi makakonekta sa PostDee'
-  ),
   'Could not load your post calendar. Please try again.': (
     'Không thể tải lịch bài đăng. Vui lòng thử lại.',
     'Hindi ma-load ang kalendaryo ng post. Subukan muli.'
@@ -889,8 +847,6 @@ const accountUiTranslations = <String, (String, String)>{
   'Canceling...': ('Đang hủy...', 'Kinakansela...'),
   'Month': ('Tháng', 'Buwan'),
   'Week': ('Tuần', 'Linggo'),
-  'Day': ('Ngày', 'Araw'),
-  'List': ('Danh sách', 'Listahan'),
   'All channels': ('Tất cả kênh', 'Lahat ng channel'),
   'All posts': ('Tất cả bài đăng', 'Lahat ng post'),
   'Create post for this day': (
@@ -904,10 +860,6 @@ const accountUiTranslations = <String, (String, String)>{
     'Không có bài đăng vào ngày này',
     'Walang post sa araw na ito'
   ),
-  'No scheduled posts': (
-    'Chưa có bài đăng đã lên lịch',
-    'Walang naka-iskedyul na post'
-  ),
   'Reschedule': ('Đổi lịch', 'I-reschedule'),
   'Cancel post': ('Hủy bài đăng', 'Kanselahin ang post'),
   'Cancel this post?': ('Hủy bài đăng này?', 'Kanselahin ang post na ito?'),
@@ -915,11 +867,6 @@ const accountUiTranslations = <String, (String, String)>{
     'Giữ bài đăng',
     'Huwag kanselahin'
   ),
-  'Choose a date': ('Chọn ngày', 'Pumili ng petsa'),
-  'Choose a time': ('Chọn giờ', 'Pumili ng oras'),
-  'Confirm time': ('Xác nhận giờ', 'Kumpirmahin ang oras'),
-  'Hour': ('Giờ', 'Oras'),
-  'Minute': ('Phút', 'Minuto'),
   'Chat with the team': ('Chat với đội hỗ trợ', 'Makipag-chat sa team'),
   'Loading chat': ('Đang tải cuộc trò chuyện', 'Naglo-load ng chat'),
   'Have a problem or question? Ask here.': (
@@ -944,7 +891,6 @@ const accountUiTranslations = <String, (String, String)>{
   'Email address copied': ('Đã sao chép địa chỉ email', 'Nakopya ang email address'),
   "Couldn't open an email app, so the address was copied.": ('Không mở được ứng dụng email nên đã sao chép địa chỉ.', 'Hindi mabuksan ang email app, kaya kinopya ang address.'),
   'Type a message': ('Nhập tin nhắn', 'Mag-type ng mensahe'),
-  'Send message': ('Gửi tin nhắn', 'Ipadala ang mensahe'),
   'The team has been told and will reply here. Meanwhile you can keep asking Dee.': (
     'Đội hỗ trợ đã được thông báo và sẽ trả lời tại đây. Trong lúc chờ, bạn có thể tiếp tục hỏi Dee.',
     'Naabisuhan na ang team at sasagot dito. Habang naghihintay, maaari ka pa ring magtanong kay Dee.'
@@ -1184,10 +1130,6 @@ const accountUiTranslations = <String, (String, String)>{
     'Thêm liên kết và hiện ít nhất một liên kết trước khi xuất bản.',
     'Magdagdag ng link at ipakita ang kahit isa bago mag-publish.'
   ),
-  'You can show up to {count} links.': (
-    'Bạn có thể hiện tối đa {count} liên kết.',
-    'Hanggang {count} link ang puwede mong ipakita.'
-  ),
   'Your plan shows up to {count} links. Hide another link first.': (
     'Gói của bạn hiển thị tối đa {count} liên kết. Hãy ẩn một liên kết khác trước.',
     'Hanggang {count} link lang ang maipapakita sa plan mo. Magtago muna ng ibang link.'
@@ -1280,16 +1222,6 @@ const accountUiTranslations = <String, (String, String)>{
   'Restore purchases': ('Khôi phục giao dịch mua', 'I-restore ang mga pagbili'),
   'Reload prices': ('Tải lại giá', 'I-load muli ang presyo'),
   'Check purchase again': ('Kiểm tra lại giao dịch', 'Suriin muli ang pagbili'),
-  'You pay the price your app store shows · Cancel renewal at any time in the App Store or Google Play':
-      (
-    'Bạn trả theo giá cửa hàng ứng dụng hiển thị · Có thể hủy gia hạn bất cứ lúc nào trong App Store hoặc Google Play',
-    'Ang presyong ipinapakita ng app store ang babayaran mo · Maaaring kanselahin ang renewal anumang oras sa App Store o Google Play'
-  ),
-  'You pay the price the App Store shows · Cancel renewal at any time in your App Store settings':
-      (
-    'Bạn trả theo giá App Store hiển thị · Có thể hủy gia hạn bất cứ lúc nào trong cài đặt App Store',
-    'Ang presyong ipinapakita ng App Store ang babayaran mo · Maaaring kanselahin ang renewal anumang oras sa mga setting ng App Store'
-  ),
   'You pay the price your app store shows. Cancel renewal at any time in the App Store or Google Play.':
       (
     'Bạn trả theo giá cửa hàng ứng dụng hiển thị. Có thể hủy gia hạn bất cứ lúc nào trong App Store hoặc Google Play.',
@@ -1327,16 +1259,6 @@ const accountUiTranslations = <String, (String, String)>{
   'Switch to monthly': ('Chuyển sang gói tháng', 'Lumipat sa buwanan'),
   'Upgrade to {plan}': ('Nâng cấp lên {plan}', 'Mag-upgrade sa {plan}'),
   'Switch to {plan}': ('Chuyển sang {plan}', 'Lumipat sa {plan}'),
-  'Renews automatically every year until you cancel · Monthly credits still reset every month':
-      (
-    'Tự động gia hạn mỗi năm cho đến khi bạn hủy · Lượt hằng tháng vẫn được làm mới mỗi tháng',
-    'Awtomatikong nagre-renew bawat taon hanggang kanselahin mo · Nire-reset pa rin ang buwanang credit bawat buwan'
-  ),
-  'Switching between monthly and yearly, or to a lower plan, starts when your paid period ends · Upgrades apply at once':
-      (
-    'Chuyển giữa gói tháng và gói năm, hoặc xuống gói thấp hơn, sẽ bắt đầu khi kỳ đã thanh toán kết thúc · Nâng cấp có hiệu lực ngay',
-    'Ang paglipat sa buwanan o taunan, o sa mas mababang plan, ay magsisimula kapag natapos ang nabayaran mong billing period · Agad na epektibo ang pag-upgrade'
-  ),
   'Renews automatically every year until you cancel. Monthly credits still reset every month.':
       (
     'Tự động gia hạn mỗi năm cho đến khi bạn hủy. Lượt hằng tháng vẫn được làm mới mỗi tháng.',
@@ -1443,10 +1365,6 @@ const accountUiTranslations = <String, (String, String)>{
   'Everything in Pro': (
     'Mọi tính năng của Pro',
     'Lahat ng nasa Pro'
-  ),
-  'Store link page: up to {count} links': (
-    'Link cửa hàng: tối đa {count} liên kết',
-    'Store link: hanggang {count} link'
   ),
   '{count} post credits a month': (
     '{count} lượt đăng mỗi tháng',
@@ -1601,16 +1519,6 @@ const accountUiTranslations = <String, (String, String)>{
     'Các kênh trong tài khoản này vẫn được kết nối, nhưng không thể đăng và các bài đã lên lịch sẽ không được gửi cho đến khi bạn dùng tài khoản này thay cho tài khoản khác.',
     'Nananatiling nakakonekta ang mga channel nito, pero hindi makakapag-post at hindi maipapadala ang mga naka-iskedyul na post hangga’t hindi mo ito ginagamit kapalit ng ibang account.'
   ),
-  'Buy another account to connect another TikTok, YouTube, Instagram and Facebook.':
-      (
-    'Mua thêm tài khoản để kết nối thêm TikTok, YouTube, Instagram và Facebook.',
-    'Bumili ng isa pang account para makapagkonekta ng isa pang TikTok, YouTube, Instagram at Facebook.'
-  ),
-  'More accounts can be bought on a paid plan. Each account connects TikTok, YouTube, Instagram and Facebook.':
-      (
-    'Có thể mua thêm tài khoản khi dùng gói trả phí. Mỗi tài khoản kết nối TikTok, YouTube, Instagram và Facebook.',
-    'Puwedeng bumili ng dagdag na account sa bayad na plan. Bawat account ay nakakapagkonekta ng TikTok, YouTube, Instagram at Facebook.'
-  ),
   'Use this account instead': (
     'Dùng tài khoản này thay thế',
     'Gamitin na lang ang account na ito'
@@ -1688,11 +1596,6 @@ const accountUiTranslations = <String, (String, String)>{
   'You have the maximum: {count} accounts.': (
     'Bạn đã có số tài khoản tối đa: {count}.',
     'Maximum na: {count} account.'
-  ),
-  'Each account holds one TikTok, one YouTube, one Instagram and one Facebook channel.':
-      (
-    'Mỗi tài khoản gồm một kênh TikTok, một YouTube, một Instagram và một Facebook.',
-    'Bawat account ay may tig-isang TikTok, YouTube, Instagram at Facebook na channel.'
   ),
   'Loading accounts': ('Đang tải tài khoản', 'Nilo-load ang mga account'),
   'Extra accounts to buy': ('Số tài khoản mua thêm', 'Dagdag na account na bibilhin'),

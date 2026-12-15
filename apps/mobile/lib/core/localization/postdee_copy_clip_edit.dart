@@ -65,17 +65,9 @@ const clipEditUiTranslations = <String, (String, String)>{
     'Chạm vào clip trên dải để cắt đầu cuối, tách, cắt khung hoặc xóa',
     'I-tap ang clip sa strip para i-trim, hatiin, i-crop o burahin ito'
   ),
-  'Slide the strip to see any moment': (
-    'Kéo dải hình để xem bất kỳ đoạn nào',
-    'I-slide ang strip para makita ang kahit anong bahagi'
-  ),
   'Clip {number} · {length} long': (
     'Clip {number} · dài {length}',
     'Clip {number} · {length} ang haba'
-  ),
-  'Drag the clip edges to trim the start or end': (
-    'Kéo mép clip để cắt phần đầu hoặc cuối',
-    'I-drag ang gilid ng clip para i-trim ang simula o dulo'
   ),
   'Move the middle line onto this clip to split it': (
     'Di chuyển vạch ở giữa vào clip này để tách',

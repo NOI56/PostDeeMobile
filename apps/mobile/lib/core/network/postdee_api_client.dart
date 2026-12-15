@@ -1146,21 +1146,6 @@ class PostDeeApiClient {
     );
   }
 
-  Future<List<ScheduledPostResult>> listScheduledPosts() async {
-    final response = await _getJson('/posts?scheduled=true');
-    final posts = response['posts'];
-
-    if (posts is! List<dynamic>) {
-      throw const ApiException(
-          'Scheduled posts response is missing posts data');
-    }
-
-    return posts
-        .map((post) =>
-            ScheduledPostResult.fromJson(post as Map<String, Object?>))
-        .toList();
-  }
-
   /// Home's next-post card: only the owner's waiting future posts, earliest
   /// first. An older server ignores `upcoming` and returns the full scheduled
   /// list, so callers must still filter by status and time. No `limit` on
@@ -1480,19 +1465,6 @@ class PostDeeApiClient {
           'Channel preset response is missing preset data');
     }
     return preset;
-  }
-
-  Future<AnalyticsSummaryResult> loadAnalyticsSummary({
-    String range = '30d',
-  }) async {
-    final response = await _getJson('/analytics/summary?range=$range');
-    final summary = response['summary'];
-
-    if (summary is! Map<String, Object?>) {
-      throw const ApiException('Analytics response is missing summary data');
-    }
-
-    return AnalyticsSummaryResult.fromJson(summary);
   }
 
   /// Post stats (paid plans); see api_client/api_post_stats.dart.

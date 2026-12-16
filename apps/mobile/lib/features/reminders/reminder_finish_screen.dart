@@ -834,7 +834,7 @@ class _ReminderFinishScreenState extends State<ReminderFinishScreen> {
       // The share sheet opened because the app is missing: say so instead
       // of asking the member to find it in the list.
       ReminderHandOffPath.systemChooser when !handOff.targetInstalled =>
-        '${_text('ไม่พบแอป $app ในเครื่องนี้ ติดตั้ง $app แล้วลองอีกครั้ง หรือส่งคลิปไปแอปอื่น', "$app isn't on this phone. Install $app and try again, or send the clip to another app.")} $paste $back',
+        '${_text('ไม่พบแอป $app ในเครื่องนี้ ติดตั้ง $app แล้วลองอีก$postDeeWordJoinerครั้ง หรือส่งคลิปไปแอปอื่น', "$app isn't on this phone. Install $app and try again, or send the clip to another app.")} $paste $back',
       ReminderHandOffPath.systemChooser =>
         '${_text('เลือก $app จากรายการแอป', 'Choose $app from the list of apps.')} $paste $back',
       ReminderHandOffPath.failed => _text(

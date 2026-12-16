@@ -28,6 +28,12 @@ Target platforms:
   `platformSpecificData.contentType: 'reel'`, with no Page feed fallback;
   real-account E2E remains pending)
 
+Reminder channels (2026-12-16, off until `REMINDER_CHANNELS` is on) cover the
+Instagram personal accounts and Facebook personal profiles or groups that no
+provider can post to: PostDee reminds the member by push and hands the clip
+and caption to the Instagram or Facebook app on an Android phone, and the
+member posts there. They are not a new platform value.
+
 ## Project Layout
 
 ```text
@@ -346,6 +352,30 @@ Current mobile pieces:
   `publish_result` push received while the app is open (Android shows nothing
   then) reaches the shell through `onForegroundPostResult`, which drops down
   `PostResultBannerPresenter` (`post_result_banner.dart`) on the root overlay.
+- Reminder channels (`features/reminders/`, 2026-12-16; shown only while the
+  connection list says `reminderChannelsEnabled`): the account type sheet's
+  personal Instagram, Facebook profile and Facebook group rows offer a
+  reminder (`connect_account_type_reminder.dart`, also on the free plan, where
+  automatic Instagram and Facebook stay locked), `reminder_channel_name_sheet.dart`
+  saves or renames it, and Connections lists it
+  (`connections_reminder_channels.dart`). The app sends `REMINDER` in
+  `X-PostDee-Platforms` and `capabilities: ["reminders"]` to `POST /devices`
+  (`api_client/api_reminders.dart`). Create post gives reminder rows no
+  settings and splits a mixed choice into one post per channel in one send
+  group (`uploader_reminder_channels.dart`; the website splits automatic and
+  reminder channels into two posts, `web_composer_reminder_split.dart`). A
+  `post_reminder` push (`shell_push_wiring.dart`, moved out of
+  `postdee_shell.dart`), its notification or the Home card
+  (`reminder_home_card.dart`) opens `reminder_finish_screen.dart`: it
+  downloads the clip into a kept-work folder (`reminder_clip_downloader.dart`,
+  `reminder_clips`, kept after an answer, stale after 8 days), copies the
+  caption and hands the clip over through `reminder_share_channel.dart` and the
+  native `ReminderShare.kt` (share into Instagram, Facebook or Facebook Lite
+  with its own FileProvider limited to `files/reminder_clips`; else save to
+  Movies/PostDee on Android 10+ and open the app; else the phone's share
+  sheet), then records "posted" or "didn't post". `reminder_status.dart`
+  keeps reminder rows from reading as published before the answer. The
+  website and iPhone show the caption and ask to finish on an Android phone.
 - Social post analytics is retired; no dashboard or post-result statistics action.
 - Firebase/Google auth gateway with an isolated Android Debug Staging config;
   Google login/token/Staging API smoke passes on Emulator. Firebase Phone Auth,
@@ -476,6 +506,7 @@ Backend stack:
 - Post stats (`POST_STATS_SYNC=off|on`, default `off`, PostProxy mode only, local candidate; `modules/postStats/`): an hourly in-process sweeper, started by `server.ts`, reads PostProxy post stats (`GET /api/posts/stats`, 50 ids a call) for paid members' published PostProxy posts on PostProxy's own rhythm (1 h, every 2 h to 48 h, every 6 h to day 7, daily to day 30), stores the latest totals on `PlatformPublish` (`views`, `likes`, `comments`, `shares`, `statsUpdatedAt`, `statsCheckedAt`) and one snapshot per UTC day in `PlatformPublishStatsDay`; `GET /post-stats/summary` and `/post-stats/posts` turn snapshots into daily gains over 7, 30 or 90 days (the summary lists the ranges it answers in `ranges`; 90 days added 2026-12-02 and still sums each post's first 30 days), for every account set together or, with `?accountSet=`, one set (a post stored without a set counts in the primary set). The app's Home shows the design-B card (paid) or a teaser (free) in place of the connected-channels card, only while `subscription.postStats.enabled`; Home counts every set, and with two or more sets the stats screen shows every choice as a button ("ทุกบัญชี", then each account by name). Each ranked post shows its server still (`thumbnailUrl`, signed by the shared `modules/posts/optionalPreviewUrl.ts`) and opens the post's details on a tap; a note under the totals, and on Home's card instead of a last-updated time, says only posts sent through PostDee count and the numbers may trail each app. Design: `docs/superpowers/plans/2026-12-01-post-stats.md`.
 - Free plan on PostPeer (`SOCIAL_FREE_PLAN_PUBLISHER=off|postpeer`, default `off`, PostProxy mode only, local candidate; `modules/socialConnections/memberPostingProvider.ts`): one posting provider per member — paid plans and trials post through PostProxy, `BASIC` members through PostPeer (a `BASIC` member who still has a saved PostProxy account stays on PostProxy until cleanup removes it); both connect flows are registered at once and chosen per request, rows of the other provider read `reconnectRequired` with `reconnectReason: plan_changed`, `BASIC` may use only TikTok and YouTube Shorts (`planLocked`, `403 PLAN_PLATFORM_NOT_INCLUDED`), the scheduler starts the PostPeer due-post loop and the PostProxy work side by side on every poll, each with its own single flight, so slow PostPeer publishes never delay paid posts, and group cleanup deletes every set after a paid plan ends (`every_set`). Design: `docs/superpowers/plans/2026-12-01-free-plan-postpeer.md`.
 - PostProxy group cleanup (`SOCIAL_GROUP_CLEANUP=off|dry_run|on`, PostProxy only, local candidate; `modules/postProxy/postProxyGroupCleanup.ts`): an hourly in-process sweeper, started by `server.ts`, deletes the PostProxy groups of sets locked by the plan for 7 days, of free members inactive for 30 days, of bought extra sets that are not renewed (rule 4, `EXTRA_SET_ENDED`, at the add-on's access end; kept sets include bought sets the store still counts) and of sets without a working connection for more than 14 days, after a warning push 3 days before (and at least 48 hours old); PostProxy bills even an empty group (support answer 2026-12-01), so an empty group whose set has no saved account (an abandoned connect, or every account disconnected) goes, without a warning, as soon as a later run confirms it empty; condition times and the warning live on `PostProxyProfileGroup` (the warning is a compare-and-set, listed to the member as `cleanupWarnings` on `GET /social-connections`), each warning and removal is a `SocialGroupCleanupEvent` row shown on the admin member detail, and the sweep cursor is a `BackgroundJobCursor` row. PostProxy is deleted first, then the set's waiting posts fail and its local rows go in one owner-fenced write; provider-wide PostProxy failures stop the run, any other PostProxy error skips that group
+- Reminder channels (`REMINDER_CHANNELS=off|on`, default `off`, pinned `off` in both Blueprints, `on` needs `PUBLISH_QUEUE=memory`; owner decisions 2026-12-16; `docs/superpowers/plans/2026-12-16-reminder-channels.md`): a REMINDER provider that never calls a posting service. A reminder channel is a `SocialConnection` on `INSTAGRAM_REELS` or `FACEBOOK_REELS` with `provider = 'REMINDER'`, a server-made `reminder:<uuid>` account id, no external id, the member's name and `accountKind` (`PERSONAL`, `PROFILE`, `GROUP`); routes in `modules/socialConnections/reminderConnectionRoutes.ts`; one Instagram and one Facebook per account set, automatic or reminder; the PostPeer/PostProxy refresh, reconcile, readiness and cleanup paths skip these rows and the provider rules read them as active. Apps opt in with the `X-PostDee-Platforms` token `REMINDER`; older apps see them as not connected and get `409 REMINDER_CHANNEL_APP_UPDATE_REQUIRED` on a post. A post whose accounts are all reminder channels is stored with `publishProvider = 'REMINDER'` and rows with `deliveryProvider = 'REMINDER'` (mixed posts answer `409 REMINDER_CHANNEL_SEPARATE_POST`; the app splits them in one send group); the PostProxy outbox, workers and guard skip them. The runner `modules/reminders/reminderPublishing.ts` (run by the in-process scheduler poll, whatever the switch says, so reminders already scheduled still fire after it is turned off) checks owner, plan, set lock and the bound channel at the due time (else `FAILED` with the unit returned), then one compare-and-set moves the post to `PUBLISHING` and marks its rows pushed for 7 days, and only then `modules/notifications/reminderNotifier.ts` sends one `post_reminder` push (seven languages, Android high priority, an "update PostDee" body for devices without the `reminders` capability). The member answers through `modules/reminders/reminderRoutes.ts` (`GET /posts/:id/reminders`, `POST /posts/:id/reminders/:platform/result`): `POSTED` publishes the row, `NOT_POSTED` and expiry after 7 days fail it without a refund, and the post settles once every row is final, with no result push. Pro and Business reminder posts carry `Post.unitFree` and skip the monthly count; reminder rows are exempt from `platformDailyPostLimits.ts`. Media retention keeps a waiting post's files because it deletes only finished posts' files.
 - Opt-in Sentry reporter verified by local API/APK12041 ingestion, isolated cloud event and actual drained-main-process fatal/restart; clean Staging a0540a3, temporary hook removed, native Crashlytics retained/enabled
 
 Main route groups:
@@ -795,13 +826,18 @@ Important models:
   webhook token lets every number claim once more.
 - `AiEditUsage`: monthly minute ledger for the retired Pro AI editing feature;
   kept so account deletion can clear historical rows.
-- `DeviceToken`: per-user FCM registration token.
+- `DeviceToken`: per-user FCM registration token, with the app's
+  `capabilities` list (for example `reminders`, 2026-12-16).
 - `User.lastActiveAt`: last signed-in request, written at most once per UTC day.
 - `ProviderWebhookEvent`: received provider webhook delivery ids (no payload)
   for de-duplication; not owned by a user.
 - `SocialConnection` and `PostPeerProfile`: per-user provider connection state.
   Since 2026-11-14 each row has a `setNumber` (account set "account 1/2/3"),
-  unique on `userId` + `platform` + `setNumber`.
+  unique on `userId` + `platform` + `setNumber`. A reminder channel
+  (2026-12-16) is a row with `provider = 'REMINDER'` and `accountKind`
+  (`PERSONAL`, `PROFILE`, `GROUP`); its post rows record
+  `PlatformPublish.memberNotifiedAt`, `memberConfirmedAt` and `memberResult`,
+  and `Post.unitFree` marks reminder posts that use no monthly unit.
 - `SocialAccountSet`: per member and set number, an optional member-chosen name
   and `activeSelectedAt` (the member's choice of active sets after a
   downgrade). A set without a row is unnamed and unchosen.

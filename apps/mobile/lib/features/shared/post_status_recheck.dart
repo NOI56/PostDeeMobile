@@ -1,4 +1,5 @@
 import '../../core/network/postdee_api_client.dart';
+import '../reminders/reminder_status.dart';
 
 /// How often a list reads again while a post on it is sending, and while a
 /// scheduled post whose time has passed still shows as waiting.
@@ -21,8 +22,12 @@ const scheduledPostRecheckLateLimit = Duration(hours: 1);
 /// The shortest wait a list ever gets, so two reads never run back to back.
 const _minimumRecheck = Duration(seconds: 1);
 
+/// A post that only waits for the member to post a reminder by hand changes
+/// when they answer (or 7 days later), not on its own, so it is not read
+/// again every 30 seconds.
 bool _isSending(PostSummaryResult post) =>
-    post.status.trim().toUpperCase() == 'PUBLISHING';
+    post.status.trim().toUpperCase() == 'PUBLISHING' &&
+    !postOnlyWaitsForMember(post);
 
 bool _isWaitingForItsTime(PostSummaryResult post) =>
     post.status.trim().toUpperCase() == 'QUEUED' && post.scheduledAt != null;

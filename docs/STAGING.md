@@ -1,5 +1,13 @@
 # PostDee Staging
 
+## API Staging: ช่องทางแบบแจ้งเตือน ฝั่งเซิร์ฟเวอร์ สวิตช์ปิด (PR #718) — 17 ธ.ค. 2026
+
+- **ที่มา:** เจ้าของอยากให้ลูกค้าใช้ Instagram ส่วนตัว และ Facebook โปรไฟล์หรือกลุ่ม ได้แบบ "แจ้งเตือนให้โพสต์เอง" (ทุกแพ็กเกจ รวมฟรี; Pro และ Business ไม่หักเครดิต; ไม่ได้โพสต์หรือไม่ตอบไม่คืนเครดิต) แล้วสั่ง "รวมได้เลย ขึ้น Staging ด้วย"
+- **ตัวที่ deploy:** main `c46be34b` (merge PR #718; ไฟล์เท่ากับ head `01b097a3` ที่ตรวจ: `git diff --name-only 01b097a3 c46be34b` ว่าง); workflow CI ยังปิดอยู่ จึงรันทุกขั้นของ `ci.yml` บนเครื่องบน `01b097a3`: API ผ่าน 7,101 ข้อ, audit ผ่าน, Staging CI guard 21 ผ่าน, `flutter analyze` ไม่มีปัญหา, Flutter ทั้งชุดผ่าน 10,778 ข้อ; เทสต์ฐานข้อมูลจริง (PostgreSQL 18 ชั่วคราว) ผ่าน ยกเว้น `adminUsageDatabase` 1 ข้อที่ตกบน main เดิมอยู่แล้ว
+- **Deploy:** [`dep-dchcs7c9v7es73aq3770`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dchcs7c9v7es73aq3770) Live 00:46 น. (16 ธ.ค. 17:46 UTC) แทน `dep-dch550g473hc738956ag` (`5209cf74`, PR #712, Live 16 ธ.ค. 15:59 น. / 08:59 UTC ซึ่งยังไม่เคยบันทึกที่นี่; ใช้ย้อนกลับได้); migration `20261216120000_reminder_channels` (เพิ่มคอลัมน์อย่างเดียว) "All migrations have been successfully applied"
+- **ตรวจหลัง deploy:** `/health` 200; `/ready` 200 database และ queue `ok` พร้อม `Cache-Control: no-store`; `GET /posts`, `GET /posts/x/reminders` และ `POST /social-connections/INSTAGRAM_REELS/reminder` ไม่ล็อกอินได้ 401; log ช่วง deploy ไม่มี error
+- **ไม่ได้ทำ:** `REMINDER_CHANNELS` ยังปิด (`render.staging.yaml` ตั้ง `"off"`; การเปิดคือแก้ค่าตั้งค่า ต้องให้เจ้าของอนุมัติ); แอปที่ติดตั้งอยู่ยังไม่มีหน้าจอส่วนนี้ (PR แอปยังไม่ merge); ไม่มี APK หรือเว็บใหม่; Production ไม่เปลี่ยน; `apps/api/.env.example` ยังขาดบรรทัด `REMINDER_CHANNELS=off` (ให้ Codex เพิ่ม); ยังค้างรัน `ci.yml` บน main หนึ่งรอบเมื่อเจ้าของเปิด workflow กลับ
+
 ## เว็บ Staging: หน้าหลักเว็บแบบสองคอลัมน์ (แบบ 3, PR #713) — 16 ธ.ค. 2026
 
 - **ที่มา:** เจ้าของส่งภาพหน้าหลักบนเว็บมาบอกว่าดูงงและไม่สมส่วน ผมทำตัวอย่าง 3 แบบบน design canvas เจ้าของเลือก "แบบ 3" แล้วสั่ง "รวมและขึ้น Staging"

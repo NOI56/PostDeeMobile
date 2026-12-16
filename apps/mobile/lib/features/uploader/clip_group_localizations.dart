@@ -196,6 +196,7 @@ final _knownValidationPattern = RegExp(
     r'^(?:ตั้งเวลาโพสต์ล่วงหน้าได้สูงสุด (?:36[0-5]|3[0-5][0-9]|[12][0-9]{2}|[1-9][0-9]?) วัน กรุณาเลือกเวลาใหม่|บัญชี (?:TikTok|YouTube Shorts|Instagram Reels|Facebook Page Reels) เปลี่ยนแล้ว กรุณารีเฟรชช่องทางและตรวจทานใหม่|TikTok ต้องใช้คลิปยาวไม่เกิน (?:(?:\d+) นาที(?: \d+ วินาที)?|\d+ วินาที))(?: จึงโพสต์ช่องทางนี้ไม่ได้| กรุณายกเลิกช่องทางนี้หรือเลือกคลิปใหม่| กรุณาตรวจรายการเดิมก่อนเริ่มรายการโพสต์ใหม่)?$');
 
 const _clipGroupErrors = <String, String>{
+  reminderMixedSendMessage: reminderMixedSendEnglishMessage,
   'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง':
       'You switched PostDee accounts. Please reopen this set.',
   'เปิดพื้นที่เก็บชุดคลิปไม่ได้ กรุณาลองใหม่':

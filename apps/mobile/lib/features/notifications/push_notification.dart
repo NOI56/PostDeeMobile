@@ -25,6 +25,12 @@ const socialConnectionDisconnectedPushType = 'social_connection_disconnected';
 /// `supportTeamNotifier.ts`).
 const teamCapacityAlertPushType = 'team_capacity_alert';
 
+/// The `type` the API puts in a push's data when a reminder post is due:
+/// the member posts it by hand to their Instagram personal account or
+/// Facebook profile or group (reminder channels, 2026-12-16, see
+/// `reminderNotifier.ts`). Its data also carries `postId` and `platforms`.
+const postReminderPushType = 'post_reminder';
+
 /// A push notification the app has received (from FCM) and now shows in the
 /// in-app notifications list.
 @immutable
@@ -61,6 +67,11 @@ class PostDeeNotification {
 
   /// A tap on this notification opens the admin console in the browser.
   bool get opensAdminConsole => type == teamCapacityAlertPushType;
+
+  /// A tap on this notification opens the screen where the member finishes
+  /// the reminder post, not the post's details.
+  bool get opensReminder =>
+      type == postReminderPushType && (postId?.trim().isNotEmpty ?? false);
 
   @override
   bool operator ==(Object other) =>

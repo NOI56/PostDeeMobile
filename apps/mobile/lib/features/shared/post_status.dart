@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
+import '../reminders/reminder_status.dart';
 import 'post_delivery_outcome.dart';
 
 /// How a post status should read: done (green), waiting (amber),
@@ -18,11 +19,16 @@ class PostStatusInfo {
     required this.label,
     required this.icon,
     required this.tone,
+    this.waitsForMember = false,
   });
 
   final String label;
   final IconData icon;
   final PostStatusTone tone;
+
+  /// The post waits for the member to post a reminder by hand (reminder
+  /// channels): it is not sending, so its pill does not spin.
+  final bool waitsForMember;
 
   Color get background => switch (tone) {
         PostStatusTone.done => AppTheme.statusDoneBackground,
@@ -48,6 +54,11 @@ PostStatusInfo postStatusInfo(
   String text(String thai, String english) =>
       postDeeTextForLocale(languageCode, thai, english);
   final status = post.status.trim().toUpperCase();
+
+  // Reminder rows read from the member's own step (reminder_status.dart).
+  final reminder = reminderPostStatusInfo(post,
+      languageCode: languageCode, compact: compact);
+  if (reminder != null) return reminder;
 
   if (hasUnconfirmedDeliveryOutcome(post.platformResults)) {
     return PostStatusInfo(

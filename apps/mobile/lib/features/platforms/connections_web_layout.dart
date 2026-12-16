@@ -358,7 +358,12 @@ class _ChannelCard extends StatelessWidget {
     final movedAwayAt = connected ? null : status?.movedAwayAt;
     final connectedAt = connected ? status?.connectedAt : null;
     final languageCode = postDeeLanguageCode(context);
-    final detail = connectedAt == null
+    // A reminder channel says what PostDee does for it instead
+    // (connections_reminder_channels.dart).
+    final reminder = status != null && status.isReminder;
+    final detail = reminder
+        ? s._reminderChannelDetail(status)
+        : connectedAt == null
         ? _postsTo(context)
         : '${_postsTo(context)} · ${_text(context, 'เชื่อมเมื่อ ${postDeeDate(connectedAt, languageCode: languageCode)}', 'Connected on ${postDeeDate(connectedAt, languageCode: languageCode)}')}';
     // A channel that can be connected here gets the dashed edge of an empty
@@ -400,8 +405,16 @@ class _ChannelCard extends StatelessWidget {
               ),
               if (known) ...[
                 const SizedBox(width: AppTheme.spaceSm),
-                _statusPill(context, connected, needsReconnect,
-                    planLocked: planLocked),
+                if (reminder)
+                  _WebChannelPill(
+                    key: ValueKey('web-channel-status-${platform.apiValue}'),
+                    label: _text(context, 'แจ้งเตือน', 'Reminder'),
+                    background: AppTheme.mint,
+                    foreground: AppTheme.accentCyanInk,
+                  )
+                else
+                  _statusPill(context, connected, needsReconnect,
+                      planLocked: planLocked),
               ],
             ],
           ),
@@ -419,6 +432,7 @@ class _ChannelCard extends StatelessWidget {
               style: s._channelNoteStyle(status),
             )),
           ],
+          if (reminder) s._reminderNotificationsNote(platform),
           if (movedAwayAt != null) ...[
             const SizedBox(height: AppTheme.spaceXs),
             PostDeeBalancedWrap(child: Text(
@@ -529,6 +543,12 @@ class _ChannelCard extends StatelessWidget {
         ),
       );
     }
+    if (status != null && status.isReminder) {
+      return Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: s._reminderActions(platform, status, style: _buttonSize),
+      );
+    }
     if (s._platformUnavailable(platform)) {
       return PostDeePressFeedback(
         child: OutlinedButton(
@@ -543,7 +563,7 @@ class _ChannelCard extends StatelessWidget {
     if (!connected && s._selectedSet?.locked == true) {
       return const SizedBox.shrink();
     }
-    if (!connected && s._planLocked(status)) {
+    if (!connected && s._showsPlansInsteadOfConnect(status)) {
       return Align(
         alignment: AlignmentDirectional.centerStart,
         child: s._buildPlanLockedAction(platform, style: _buttonSize),

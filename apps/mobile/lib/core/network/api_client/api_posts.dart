@@ -384,6 +384,10 @@ class PostPlatformResult {
     this.likes = 0,
     this.refunded = false,
     this.stats,
+    this.deliveryMode,
+    this.memberAction,
+    this.memberNotifiedAt,
+    this.memberConfirmedAt,
   });
 
   final String postId;
@@ -403,6 +407,27 @@ class PostPlatformResult {
   /// Post stats for this channel (paid plans, while stats are on); null
   /// otherwise and from older servers.
   final PostPlatformStats? stats;
+
+  /// `REMINDER` for a row of a reminder post (API 2026-12-16): the member
+  /// posts it by hand. Such a row stays PENDING until the member says
+  /// POSTED, so nothing reads as published before that. Null otherwise.
+  final String? deliveryMode;
+
+  /// A reminder row's step: waiting for its time, pushed and waiting for
+  /// the member, or the member's answer / expiry. Null on a reminder row
+  /// PostDee could not send ([ReminderState.notSent]) and on other rows.
+  final ReminderState? memberAction;
+  final DateTime? memberNotifiedAt;
+  final DateTime? memberConfirmedAt;
+
+  /// A row the member posts by hand.
+  bool get isReminder => deliveryMode == reminderDeliveryMode;
+
+  /// A reminder row's state, [ReminderState.notSent] when PostDee could not
+  /// send it; null for other rows.
+  ReminderState? get reminderState => !isReminder
+      ? null
+      : memberAction ?? ReminderState.notSent;
 
   factory PostPlatformResult.fromJson(Map<String, Object?> json) {
     String? optionalString(Object? value) {
@@ -425,6 +450,12 @@ class PostPlatformResult {
       likes: json['likes'] as int? ?? 0,
       refunded: json['refunded'] == true,
       stats: PostPlatformStats.tryParse(json['stats']),
+      deliveryMode: json['deliveryMode'] == reminderDeliveryMode
+          ? reminderDeliveryMode
+          : null,
+      memberAction: _readMemberAction(json['memberAction']),
+      memberNotifiedAt: _readReminderTime(json['memberNotifiedAt']),
+      memberConfirmedAt: _readReminderTime(json['memberConfirmedAt']),
     );
   }
 }
@@ -617,9 +648,12 @@ const _socialPlatformCodes = {
 /// Request header naming the platforms beyond the original four that this
 /// app can show. Installed builds before Threads refuse a fifth platform in
 /// publishing readiness, so the API lists `THREADS` only for a request that
-/// carries this header (API.md, "Threads").
+/// carries this header (API.md, "Threads"). The `REMINDER` token
+/// (2026-12-16) says this app knows reminder channels: without it the API
+/// lists them as not connected and refuses posts to them (API.md,
+/// "Reminder channels").
 const postDeePlatformsHeader = 'X-PostDee-Platforms';
-const postDeeListedPlatforms = 'THREADS';
+const postDeeListedPlatforms = 'THREADS,REMINDER';
 
 /// Owner-scoped Calendar activity, including immediate posts without a schedule.
 /// One page of Calendar activity, newest created first.

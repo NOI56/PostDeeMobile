@@ -104,6 +104,19 @@
                 android:name="photopicker_activity:0:required"
                 android:value="" />
         </service>
+        <!-- Reminder posts hand their clip to the Instagram or Facebook app
+             (ReminderShare.kt). Its own provider class and authority keep it
+             apart from the plugins' providers; it exposes only the
+             reminder_clips folder (res/xml/reminder_share_paths.xml). -->
+        <provider
+            android:name=".ReminderShareFileProvider"
+            android:authorities="${applicationId}.reminder_share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/reminder_share_paths" />
+        </provider>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and
@@ -121,5 +134,10 @@
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
+        <!-- Reminder posts check for and share into these apps
+             (ReminderShare.TARGET_PACKAGES). -->
+        <package android:name="com.instagram.android"/>
+        <package android:name="com.facebook.katana"/>
+        <package android:name="com.facebook.lite"/>
     </queries>
 </manifest>

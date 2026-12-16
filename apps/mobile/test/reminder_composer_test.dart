@@ -1,0 +1,329 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/core/auth/auth_session.dart';
+import 'package:postdee_mobile/core/network/api_error_message.dart';
+import 'package:postdee_mobile/core/network/postdee_api_client.dart';
+import 'package:postdee_mobile/core/theme/app_theme.dart';
+import 'package:postdee_mobile/features/platforms/social_platform.dart';
+import 'package:postdee_mobile/features/shared/postdee_line_breaks.dart';
+import 'package:postdee_mobile/features/uploader/platform_schedule_plan.dart';
+import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
+import 'package:postdee_mobile/features/web_composer/web_composer_reminder_split.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/publish_preflight_fixtures.dart';
+import 'support/uploader_wizard_test_navigation.dart';
+import 'uploader_video_english_test.dart'
+    show VideoEnglishFixture, videoEnglishOwner;
+
+// Reminder channels (2026-12-16) in create post: a reminder channel is
+// chosen like any channel but has no settings; reminder channels chosen
+// with automatic ones go as one post per channel in one send group (the
+// server takes them only as separate posts), and a free-plan member's
+// reminder channel is never locked.
+
+final _rev = 'a' * 64;
+
+SocialConnectionResult _automatic(String platform, String id,
+        {bool planLocked = false}) =>
+    SocialConnectionResult(
+      platform: platform,
+      connected: true,
+      connectionId: id,
+      connectionRevision: _rev,
+      displayName: '@$id',
+      externalAccountId: 'ext-$id',
+      planLocked: planLocked,
+    );
+
+SocialConnectionResult _reminder(String platform, String id,
+        {ReminderAccountKind kind = ReminderAccountKind.personal}) =>
+    SocialConnectionResult(
+      platform: platform,
+      connected: true,
+      connectionId: id,
+      connectionRevision: _rev,
+      displayName: 'ร้านของฉัน',
+      deliveryMode: reminderDeliveryMode,
+      accountKind: kind,
+    );
+
+SocialPublishingConnectionReadiness _ready(SocialConnectionResult account) =>
+    SocialPublishingConnectionReadiness(
+      platform: account.platform,
+      state: SocialPublishingState.connected,
+      connectionId: account.connectionId,
+      connectionRevision: account.connectionRevision,
+    );
+
+class _Fixture extends VideoEnglishFixture {
+  _Fixture(this.connections) : super(locale: const Locale('th')) {
+    initialVideo = makeVideo('reminder.mp4');
+  }
+
+  List<SocialConnectionResult> connections;
+  final posts = <CreatePostRequest>[];
+  var postNumber = 0;
+  Object? postError;
+
+  @override
+  UploaderScreen screen() => UploaderScreen(
+      fullScreen: true,
+      draftStore: store,
+      enableRevenueCatBilling: false,
+      initialVideoPath: initialVideo!.path,
+      initialVideoName: initialVideo!.name,
+      initialVideoSizeBytes: initialVideo!.sizeBytes,
+      initialVideoWidth: initialVideo!.width,
+      initialVideoHeight: initialVideo!.height,
+      initialVideoDurationSeconds: initialVideo!.durationSeconds,
+      probePublishMedia: probeValidPublishMedia,
+      loadSubscription: () async => quota,
+      loadPostQuota: () async => quota,
+      loadCaptionQuota: () async => const CaptionQuotaResult(
+          plan: 'PRO',
+          quota: RealClipCaptionQuota(
+              limit: 120, usedThisMonth: 0, remainingThisMonth: 120)),
+      loadSocialConnections: () async {
+        connectionReads++;
+        return connections;
+      },
+      loadSocialPublishingReadiness: () async => [
+            for (final account in connections)
+              if (account.connected) _ready(account),
+          ],
+      checkPublishingReadiness: () async {},
+      openPaywall: (_) async {},
+      createUpload: (_) async => const UploadResult(
+          id: 'upload',
+          videoS3Key: 'uploads/reminder/video.mp4',
+          storageProvider: 'mock'),
+      uploadVideoFile: (_, __) async {},
+      createPost: (request) async {
+        posts.add(request);
+        if (postError case final error?) throw error;
+        postNumber++;
+        return QueuedPostResult(
+            id: 'post-$postNumber',
+            videoS3Key: request.videoS3Key,
+            platforms: request.platforms,
+            status: 'QUEUED');
+      });
+}
+
+Finder _key(String key) => find.byKey(ValueKey(key));
+
+String _plain(String text) =>
+    text.replaceAll(postDeeWordJoiner, '').replaceAll(' ', ' ');
+
+Finder _text(String value) => find.byWidgetPredicate(
+    (widget) =>
+        widget is Text &&
+        _plain(widget.data ?? widget.textSpan?.toPlainText() ?? '') == value,
+    description: 'text "$value"');
+
+Future<void> _tap(WidgetTester tester, Finder target) async {
+  await tester.ensureVisible(target);
+  await tester.pumpAndSettle();
+  await tester.tap(target);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openChannels(WidgetTester tester, _Fixture fixture) async {
+  addTearDown(fixture.dispose);
+  tester.view.physicalSize = const Size(393, 852);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  addTearDown(() async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+  await fixture.mount(tester);
+  await goToUploaderStep(tester, 1);
+  await tester.enterText(_key('uploader-caption-field'), 'caption');
+  await goToUploaderStep(tester, 2);
+  await tester.pumpAndSettle();
+}
+
+const _basicQuota = SubscriptionStatusResult(
+    userId: videoEnglishOwner,
+    plan: 'BASIC',
+    status: 'ACTIVE',
+    monthlyPostLimit: 5,
+    usedPostsThisMonth: 0,
+    remainingPostsThisMonth: 5,
+    canSchedule: false,
+    canUseAiCaptions: true,
+    canUseAnalytics: false);
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    PostDeeAuthSessionStore.instance.signIn(
+        const AuthSession(userId: videoEnglishOwner, idToken: 'fake-token'));
+  });
+  tearDown(() {
+    PostDeeAuthSessionStore.instance.clear();
+    AppTheme.applyThemeMode(ThemeMode.light);
+  });
+
+  testWidgets(
+      'a free-plan reminder channel is selectable, has no settings and '
+      'is never locked', (tester) async {
+    final fixture = _Fixture([
+      _automatic('YOUTUBE_SHORTS', 'yt1'),
+      _reminder('INSTAGRAM_REELS', 'rem-ig'),
+      const SocialConnectionResult(
+          platform: 'FACEBOOK_REELS', connected: false, planLocked: true),
+    ])..quota = _basicQuota;
+    await _openChannels(tester, fixture);
+
+    expect(_key('uploader-platform-row-INSTAGRAM_REELS'), findsOneWidget);
+    expect(_key('uploader-platform-locked-row-INSTAGRAM_REELS'), findsNothing);
+    // Facebook stays locked for automatic posting.
+    expect(_key('uploader-platform-locked-row-FACEBOOK_REELS'), findsOneWidget);
+    expect(_text('แจ้งเตือนให้โพสต์เอง'), findsOneWidget);
+    expect(
+        _key('uploader-platform-note-INSTAGRAM_REELS'), findsOneWidget);
+
+    await _tap(tester, _key('uploader-platform-INSTAGRAM_REELS'));
+    expect(_key('uploader-platform-settings-INSTAGRAM_REELS'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('reminder channels with automatic ones go as separate posts',
+      (tester) async {
+    final fixture = _Fixture([
+      _reminder('INSTAGRAM_REELS', 'rem-ig'),
+      _automatic('FACEBOOK_REELS', 'fb1'),
+    ]);
+    await _openChannels(tester, fixture);
+    await _tap(tester, _key('uploader-platform-INSTAGRAM_REELS'));
+    await _tap(tester, _key('uploader-platform-FACEBOOK_REELS'));
+    await answerChannelSettingsSheets(tester);
+
+    await goToUploaderStep(tester, 3);
+    await _tap(tester, _key('publish-review-confirm'));
+    await tester.pumpAndSettle();
+
+    expect(fixture.posts, hasLength(2));
+    final requestIds = fixture.posts.map((post) => post.clientRequestId);
+    final base = requestIds.first.split(':').first;
+    expect(requestIds.toSet(), {
+      separateScheduleRequestId(base, SocialPlatform.instagramReels),
+      separateScheduleRequestId(base, SocialPlatform.facebookReels),
+    });
+    for (final post in fixture.posts) {
+      expect(post.platforms, hasLength(1));
+      expect(post.sendGroupId, separateSendGroupId(base));
+      // Every part keeps the post's one shared time (post now here).
+      expect(post.scheduledAt, isNull);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('reminder channels alone stay one post', (tester) async {
+    final fixture = _Fixture([
+      _reminder('INSTAGRAM_REELS', 'rem-ig'),
+      _reminder('FACEBOOK_REELS', 'rem-fb', kind: ReminderAccountKind.group),
+    ]);
+    await _openChannels(tester, fixture);
+    await _tap(tester, _key('uploader-platform-INSTAGRAM_REELS'));
+    await _tap(tester, _key('uploader-platform-FACEBOOK_REELS'));
+    await answerChannelSettingsSheets(tester);
+
+    await goToUploaderStep(tester, 3);
+    await _tap(tester, _key('publish-review-confirm'));
+    await tester.pumpAndSettle();
+
+    expect(fixture.posts, hasLength(1));
+    expect(fixture.posts.single.platforms,
+        unorderedEquals(['INSTAGRAM_REELS', 'FACEBOOK_REELS']));
+    expect(fixture.posts.single.clientRequestId, isNot(contains(':')));
+  });
+
+  testWidgets(
+      'a server refusal for mixing explains that reminder channels go '
+      'separately', (tester) async {
+    final fixture = _Fixture([
+      _reminder('INSTAGRAM_REELS', 'rem-ig'),
+    ])
+      ..postError = const ApiException('separate',
+          statusCode: 409, code: 'REMINDER_CHANNEL_SEPARATE_POST');
+    await _openChannels(tester, fixture);
+    await _tap(tester, _key('uploader-platform-INSTAGRAM_REELS'));
+    await goToUploaderStep(tester, 3);
+    await _tap(tester, _key('publish-review-confirm'));
+    await tester.pumpAndSettle();
+
+    expect(fixture.posts, hasLength(1));
+    final drawn = [
+      for (final widget in tester.widgetList<RichText>(find.byType(RichText)))
+        widget.text.toPlainText().replaceAll(postDeeWordJoiner, ''),
+    ];
+    expect(drawn, contains(reminderMixedSendMessage), reason: '$drawn');
+    expect(tester.takeException(), isNull);
+  });
+
+  group('plan', () {
+    test('a reminder split survives a draft save and stays off the switch',
+        () {
+      const plan = PlatformSchedulePlan(
+          times: {SocialPlatform.tiktok: null}, splitForReminder: true);
+      final json = plan.toJson();
+      expect(json['reminderSplit'], isTrue);
+      expect(json.containsKey('trimSplit'), isFalse);
+      final read = PlatformSchedulePlan.fromJson(json)!;
+      expect(read.splitForReminder, isTrue);
+      expect(read, plan);
+      expect(read.withAccepted(SocialPlatform.tiktok, 'p').splitForReminder,
+          isTrue);
+      // Older drafts read as no reminder split.
+      expect(
+          PlatformSchedulePlan.fromJson(const {'times': {}})!.splitForReminder,
+          isFalse);
+    });
+  });
+
+  group('website composer', () {
+    bool reminder(SocialPlatform platform) =>
+        platform == SocialPlatform.instagramReels;
+
+    test('a mixed choice becomes two posts in one send group', () {
+      final groups = webComposerPostGroups(
+          requestId: 'web-1',
+          platforms: const [
+            SocialPlatform.tiktok,
+            SocialPlatform.instagramReels,
+            SocialPlatform.facebookReels,
+          ],
+          isReminder: reminder);
+      expect(groups, hasLength(2));
+      expect(groups[0].requestId, 'web-1:automatic');
+      expect(groups[0].platforms,
+          [SocialPlatform.tiktok, SocialPlatform.facebookReels]);
+      expect(groups[1].requestId, 'web-1:reminder');
+      expect(groups[1].platforms, [SocialPlatform.instagramReels]);
+    });
+
+    test('one kind of channel stays the one post it was', () {
+      expect(
+          webComposerPostGroups(
+              requestId: 'web-1',
+              platforms: const [SocialPlatform.tiktok],
+              isReminder: reminder),
+          [
+            (requestId: 'web-1', platforms: const [SocialPlatform.tiktok])
+          ]);
+      expect(
+          webComposerPostGroups(
+                  requestId: 'web-1',
+                  platforms: const [SocialPlatform.instagramReels],
+                  isReminder: reminder)
+              .single
+              .requestId,
+          'web-1');
+    });
+  });
+}

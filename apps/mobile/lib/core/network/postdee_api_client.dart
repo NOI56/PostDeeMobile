@@ -34,6 +34,7 @@ part 'api_client/api_free_welcome.dart';
 part 'api_client/api_plan_sales.dart';
 part 'api_client/api_post_stats.dart';
 part 'api_client/api_support_chat.dart';
+part 'api_client/api_reminders.dart';
 
 typedef AuthTokenProvider = Future<String?> Function();
 
@@ -259,13 +260,7 @@ class PostDeeApiAuthHeaders {
   }
 }
 
-int? _readRetryAfterSeconds(Object? raw) {
-  if (raw is! num || !raw.isFinite || raw <= 0) return null;
-  // The screen clamps the wait; this only keeps the number sane.
-  return raw > 3600 ? 3600 : raw.ceil();
-}
-
-class PostDeeApiClient {
+class PostDeeApiClient with ReminderApiCalls {
   PostDeeApiClient({
     HttpClient? httpClient,
     String baseUrl = AppConfig.apiBaseUrl,
@@ -935,11 +930,12 @@ class PostDeeApiClient {
   /// Registers this device's FCM token so the backend can target it with push
   /// notifications. Backed by `POST /devices`.
   Future<void> registerDeviceToken(String token,
-      {String? platform, required String language}) async {
+      {String? platform, required String language, List<String>? capabilities}) async {
     await _postJson('/devices', {
       'token': token,
       if (platform != null) 'platform': platform,
       'language': language,
+      if (capabilities != null) 'capabilities': capabilities,
     });
   }
 
@@ -1160,6 +1156,7 @@ class PostDeeApiClient {
           readSocialAccountSetCount(response['accountSetIncluded']),
       accountSetBought: readExtraAccountSetCount(response['accountSetBought']),
       extraSetsPurchasable: response['extraSetsPurchasable'] == true,
+      reminderChannelsEnabled: response['reminderChannelsEnabled'] == true,
     );
   }
 

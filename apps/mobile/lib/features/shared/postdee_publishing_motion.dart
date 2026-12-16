@@ -4,6 +4,7 @@ import '../../core/network/postdee_api_client.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
+import '../reminders/reminder_status.dart';
 import 'post_delivery_outcome.dart';
 import 'postdee_line_breaks.dart';
 import 'postdee_motion.dart';
@@ -22,6 +23,11 @@ String _postPlatformDeliveryLabel(
 }) {
   final isThai = languageCode == 'th';
   if (result == null) return isThai ? 'รอผล' : 'Awaiting result';
+  // A reminder row reads from the member's step, never "sent" or
+  // "published" before they say they posted.
+  if (result.reminderState case final state?) {
+    return reminderStateLabel(state, isThai: isThai);
+  }
   return switch (result.status.trim().toUpperCase()) {
     'FAILED' => isThai ? 'ส่งไม่สำเร็จ' : 'Failed',
     'PUBLISHING' => isThai ? 'กำลังส่ง' : 'Sending',

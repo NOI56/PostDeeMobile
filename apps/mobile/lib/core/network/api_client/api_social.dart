@@ -279,6 +279,8 @@ class SocialConnectionResult {
     this.reconnectRequired = false,
     this.reconnectReason,
     this.planLocked = false,
+    this.deliveryMode,
+    this.accountKind,
   });
 
   final String platform;
@@ -341,6 +343,19 @@ class SocialConnectionResult {
   /// means false.
   final bool planLocked;
 
+  /// `REMINDER` for a reminder channel (API 2026-12-16): an Instagram
+  /// personal account or a Facebook profile or group the member posts to by
+  /// hand when PostDee reminds them. Null for an automatic account and from
+  /// older servers.
+  final String? deliveryMode;
+
+  /// A reminder channel's kind; null for every other connection.
+  final ReminderAccountKind? accountKind;
+
+  /// A connected reminder channel: PostDee reminds the member instead of
+  /// posting.
+  bool get isReminder => connected && deliveryMode == reminderDeliveryMode;
+
   /// A connected account that must be connected again before it can post.
   bool get needsReconnect => connected && reconnectRequired;
 
@@ -381,6 +396,12 @@ class SocialConnectionResult {
         reconnectRequired: json['reconnectRequired'] == true,
         reconnectReason: _readReconnectReason(json['reconnectReason']),
         planLocked: json['planLocked'] == true,
+        deliveryMode: json['deliveryMode'] == reminderDeliveryMode
+            ? reminderDeliveryMode
+            : null,
+        accountKind: json['deliveryMode'] == reminderDeliveryMode
+            ? ReminderAccountKind.fromApi(json['accountKind'])
+            : null,
       );
 
   static String? _readReconnectReason(Object? raw) =>
@@ -572,6 +593,7 @@ class SocialConnectionList extends ListBase<SocialConnectionResult> {
     this.accountSetIncluded,
     this.accountSetBought,
     this.extraSetsPurchasable = false,
+    this.reminderChannelsEnabled = false,
   })  : _connections = connections.toList(),
         multiAccountEnabled = multiAccountEnabled && accountSets.isNotEmpty,
         accountSetMax = accountSetMax ?? accountSets.length;
@@ -625,6 +647,12 @@ class SocialConnectionList extends ListBase<SocialConnectionResult> {
   /// Whether the member may buy extra account sets now. False whenever the
   /// API does not say so.
   final bool extraSetsPurchasable;
+
+  /// Whether the member may add reminder channels now (the server's
+  /// `REMINDER_CHANNELS` switch, API 2026-12-16). Reminder channels already
+  /// saved keep working while it is off; false whenever the API says
+  /// nothing.
+  final bool reminderChannelsEnabled;
 
   /// Whether the API sent the extra account sets fields, so the screen may
   /// offer and explain bought sets. False keeps today's screen.

@@ -14,6 +14,29 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Reminder channels for Instagram personal and Facebook profiles or groups (2026-12-16, local candidate)
+
+- Owner request 2026-12-16 after trying a competitor's "notify me"
+  publishing: Instagram personal accounts and Facebook personal profiles or
+  groups cannot be posted to automatically, so a member adds one as a
+  reminder channel (name only, no sign-in). At the post time PostDee sends a
+  push; the Android app downloads the clip, copies the caption and hands the
+  clip to the Instagram or Facebook app (fallbacks: save to the gallery under
+  Movies/PostDee and open the app, or the phone's share menu); the member
+  posts there and answers "posted" or "didn't post" within 7 days.
+- Owner decisions: every plan, the free plan included (automatic Instagram
+  and Facebook stay paid-only; the free plan cannot schedule, so its reminder
+  posts remind at once); Pro and Business reminder posts use no post unit,
+  Basic and Starter count them; "didn't post" and no answer keep the unit, a
+  reminder PostDee could not send returns it; exempt from the daily
+  per-platform limit; one Instagram and one Facebook per account set,
+  automatic or reminder. Android only for the hand-off.
+- API in PR #718 (`REMINDER_CHANNELS`, off on Staging and Production); app on
+  branch `claude/reminder-channels-app`. Legal drafts (Privacy Policy and
+  Terms, Thai and English) and `docs/PLAY_STORE_LISTING.md` describe it as
+  "when turned on". Not verified on a real phone, with a real push, or on
+  iPhone.
+
 ## Unused code, copy and files removed (2026-12-16, local candidate)
 
 - Owner request 2026-12-16: after a read-only survey the owner approved

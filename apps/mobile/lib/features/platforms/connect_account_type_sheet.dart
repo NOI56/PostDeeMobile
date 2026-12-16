@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/localization/postdee_text.dart';
 import '../../core/motion/postdee_motion_tokens.dart';
+import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_notice.dart';
@@ -9,6 +10,7 @@ import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
 import '../shared/postdee_spring_motion.dart';
 import '../shared/postdee_toast.dart';
+import 'connect_account_type_reminder.dart';
 import 'connect_account_type_rows.dart';
 import 'connect_guide_sheet.dart';
 import 'facebook_page_help.dart';
@@ -33,6 +35,29 @@ enum ConnectAccountType {
 
   /// A Facebook Page.
   page,
+
+  /// A reminder channel (reminder channels, 2026-12-16): an Instagram
+  /// personal account, PostDee reminds the seller to post it by hand.
+  reminderPersonal,
+
+  /// A reminder channel for a Facebook personal profile.
+  reminderProfile,
+
+  /// A reminder channel for a Facebook group.
+  reminderGroup,
+
+  /// The member's plan does not include automatic posting here (the free
+  /// plan, [showConnectAccountTypeSheet]'s `automaticNeedsPlan`): open the
+  /// plans instead of connecting.
+  plans;
+
+  /// The reminder channel's kind; null for an automatic connection.
+  ReminderAccountKind? get reminderKind => switch (this) {
+        reminderPersonal => ReminderAccountKind.personal,
+        reminderProfile => ReminderAccountKind.profile,
+        reminderGroup => ReminderAccountKind.group,
+        _ => null,
+      };
 }
 
 /// Whether Connect asks for the account type ([showConnectAccountTypeSheet])
@@ -48,12 +73,19 @@ bool asksConnectAccountType(SocialPlatform platform) =>
 /// [connectsAnotherAccountSet] is true when the account joins account 2 or
 /// later; the sheet then says to use another social account.
 /// [offersFacebookLogin] (Instagram only) adds the sign-in through Facebook
-/// where the server allows it.
+/// where the server allows it. [offersReminder] (the server's reminder
+/// channels switch) lets the kinds that cannot post automatically become a
+/// reminder channel instead. [automaticNeedsPlan] (with [offersReminder],
+/// for the free plan, owner rule 2026-12-16) locks the automatic kinds,
+/// which then answer [ConnectAccountType.plans], and puts the reminder
+/// kinds first.
 Future<ConnectAccountType?> showConnectAccountTypeSheet({
   required BuildContext context,
   required SocialPlatform platform,
   bool connectsAnotherAccountSet = false,
   bool offersFacebookLogin = false,
+  bool offersReminder = false,
+  bool automaticNeedsPlan = false,
 }) {
   assert(asksConnectAccountType(platform));
   return showPostDeeSheet<ConnectAccountType>(
@@ -62,6 +94,8 @@ Future<ConnectAccountType?> showConnectAccountTypeSheet({
       platform: platform,
       connectsAnotherAccountSet: connectsAnotherAccountSet,
       offersFacebookLogin: offersFacebookLogin,
+      offersReminder: offersReminder,
+      automaticNeedsPlan: automaticNeedsPlan && offersReminder,
     ),
   );
 }
@@ -73,6 +107,8 @@ class ConnectAccountTypeSheet extends StatefulWidget {
     required this.platform,
     this.connectsAnotherAccountSet = false,
     this.offersFacebookLogin = false,
+    this.offersReminder = false,
+    this.automaticNeedsPlan = false,
   });
 
   final SocialPlatform platform;
@@ -82,6 +118,14 @@ class ConnectAccountTypeSheet extends StatefulWidget {
 
   /// Instagram only: shows "Through Facebook" ([showConnectAccountTypeSheet]).
   final bool offersFacebookLogin;
+
+  /// The kinds that cannot post automatically lead to a reminder channel
+  /// ([showConnectAccountTypeSheet]). False keeps the sheet as it was.
+  final bool offersReminder;
+
+  /// The free plan: automatic kinds are locked and open the plans
+  /// ([showConnectAccountTypeSheet]).
+  final bool automaticNeedsPlan;
 
   @override
   State<ConnectAccountTypeSheet> createState() =>
@@ -96,6 +140,10 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
   /// the seller picked a personal profile or a group.
   bool _pageOnly = false;
 
+  /// The reminder page for this kind, after the seller picked a kind that
+  /// cannot post automatically while reminders are offered.
+  ReminderAccountKind? _reminderKind;
+
   bool get _instagram => widget.platform == SocialPlatform.instagramReels;
 
   String _text(String thai, String english) =>
@@ -107,7 +155,11 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
   /// on as a professional account.
   Future<void> _openProGuide(InstagramProAccountGuidePage page) async {
     final connect = await showInstagramProAccountGuide(context, initialPage: page);
-    if (connect && mounted) _choose(ConnectAccountType.professional);
+    if (connect && mounted) {
+      _choose(widget.automaticNeedsPlan
+          ? ConnectAccountType.plans
+          : ConnectAccountType.professional);
+    }
   }
 
   /// Opens Facebook's page for creating a Page; the sheet stays open.
@@ -123,7 +175,27 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
   @override
   Widget build(BuildContext context) {
     final platform = widget.platform;
-    final page = _pageOnly ? _pageOnlyPage() : _pickerPage();
+    final reminderKind = _reminderKind;
+    final page = reminderKind != null
+        ? ConnectReminderOptionPage(
+            kind: reminderKind,
+            onUseReminder: () => _choose(switch (reminderKind) {
+              ReminderAccountKind.personal => ConnectAccountType.reminderPersonal,
+              ReminderAccountKind.profile => ConnectAccountType.reminderProfile,
+              ReminderAccountKind.group => ConnectAccountType.reminderGroup,
+            }),
+            onSwitchToProfessional: () =>
+                _openProGuide(InstagramProAccountGuidePage.steps),
+            onConnectPage: () => _choose(ConnectAccountType.page),
+            onCreatePage: _createPage,
+            onBack: () => setState(() => _reminderKind = null),
+            onSeePlans: widget.automaticNeedsPlan
+                ? () => _choose(ConnectAccountType.plans)
+                : null,
+          )
+        : _pageOnly
+            ? _pageOnlyPage()
+            : _pickerPage();
     return SafeArea(
       top: false,
       child: SingleChildScrollView(
@@ -200,6 +272,19 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
             ),
           ),
         ),
+        if (widget.automaticNeedsPlan)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+                AppTheme.spaceLg, 0, AppTheme.spaceLg, AppTheme.spaceMd),
+            child: PostDeeNotice(
+              key: const ValueKey('connect-account-type-free-plan'),
+              message: keepAccountTypeWords(_text(
+                  'แพ็กเกจฟรีใช้การแจ้งเตือนให้โพสต์ได้ ส่วนโพสต์อัตโนมัติต้องสมัครแพ็กเกจ',
+                  'On the free plan, use reminders to post. Automatic posting needs a paid plan.')),
+              color: AppTheme.accentCyanInk,
+              subtle: true,
+            ),
+          ),
         ...(_instagram ? _instagramGroups() : _facebookGroups()),
         if (otherAccountNote != null)
           Padding(
@@ -217,63 +302,86 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
     );
   }
 
-  List<Widget> _instagramGroups() => [
+  /// What a locked automatic kind says (the free plan).
+  String get _needsPlan =>
+      _text('ต้องสมัครแพ็กเกจ แตะเพื่อดูแพ็กเกจ', 'Needs a paid plan. Tap to see plans.');
+
+  /// An automatic kind's tap: connect it, or open the plans on the free plan.
+  VoidCallback _automaticTap(ConnectAccountType type) => widget.automaticNeedsPlan
+      ? () => _choose(ConnectAccountType.plans)
+      : () => _choose(type);
+
+  List<Widget> _instagramGroups() {
+    final locked = widget.automaticNeedsPlan;
+    final professional = ConnectAccountTypeKind(
+      key: const ValueKey('connect-account-type-professional'),
+      title: _text('มืออาชีพ', 'Professional'),
+      subtitle: _text('บัญชีธุรกิจหรือครีเอเตอร์', 'Business or creator account'),
+      problem: locked ? _needsPlan : null,
+      locked: locked,
+      details: [
+        _text('PostDee โพสต์และตั้งเวลาโพสต์ Reels ให้อัตโนมัติ',
+            'PostDee posts and schedules your Reels automatically'),
+        _text('เข้าสู่ระบบด้วยชื่อผู้ใช้และรหัสผ่าน Instagram แล้วกดอนุญาต',
+            'Sign in with your Instagram username and password, then allow PostDee'),
+      ],
+      onTap: _automaticTap(ConnectAccountType.professional),
+    );
+    final personal = ConnectAccountTypeKind(
+      key: const ValueKey('connect-account-type-personal'),
+      title: _text('ส่วนตัว', 'Personal'),
+      subtitle: _text('บัญชีทั่วไปที่ยังไม่ได้เปลี่ยนประเภท',
+          "A regular account you haven't switched yet"),
+      problem: widget.offersReminder
+          ? _text('โพสต์อัตโนมัติไม่ได้ ใช้การแจ้งเตือนให้โพสต์ได้',
+              "Can't post automatically. Reminders to post work.")
+          : _text('ยังเชื่อมไม่ได้ เปลี่ยนเป็นมืออาชีพได้ฟรี',
+              "Can't connect yet. Switching to professional is free."),
+      details: [
+        _text('Instagram ไม่เปิดให้แอปอื่นโพสต์ลงบัญชีส่วนตัว',
+            "Instagram doesn't let other apps post to personal accounts"),
+        _text('เปลี่ยนในแอป Instagram ประมาณ 1 นาที ผู้ติดตามและโพสต์เดิมอยู่ครบ',
+            'Switch in the Instagram app in about a minute. Your followers and posts stay.'),
+      ],
+      onTap: widget.offersReminder
+          ? () => setState(() => _reminderKind = ReminderAccountKind.personal)
+          : () => _openProGuide(InstagramProAccountGuidePage.steps),
+    );
+    return [
+      // The free plan's one way in comes first.
+      _padded(ConnectAccountTypeCard(
+          expanded: _expanded,
+          kinds: locked ? [personal, professional] : [professional, personal])),
+      // Only where the server allows Instagram's sign-in through Facebook.
+      if (widget.offersFacebookLogin) ...[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(AppTheme.spaceLg, AppTheme.spaceMd,
+              AppTheme.spaceLg, AppTheme.spaceXs),
+          child: _wrapped(
+              _text('หรือเชื่อมด้วยวิธีอื่น', 'Or connect another way'),
+              AppTheme.labelText.copyWith(color: AppTheme.textSecondary)),
+        ),
         _padded(ConnectAccountTypeCard(expanded: _expanded, kinds: [
           ConnectAccountTypeKind(
-            key: const ValueKey('connect-account-type-professional'),
-            title: _text('มืออาชีพ', 'Professional'),
-            subtitle: _text('บัญชีธุรกิจหรือครีเอเตอร์', 'Business or creator account'),
+            key: const ValueKey('connect-account-type-through-facebook'),
+            logo: SocialPlatform.facebookReels,
+            title: _text('ผ่าน Facebook', 'Through Facebook'),
+            subtitle: _text('สำหรับ Instagram ที่ผูกกับเพจ Facebook',
+                'For Instagram linked to a Facebook Page'),
+            problem: locked ? _needsPlan : null,
+            locked: locked,
             details: [
-              _text('PostDee โพสต์และตั้งเวลาโพสต์ Reels ให้อัตโนมัติ',
-                  'PostDee posts and schedules your Reels automatically'),
-              _text('เข้าสู่ระบบด้วยชื่อผู้ใช้และรหัสผ่าน Instagram แล้วกดอนุญาต',
-                  'Sign in with your Instagram username and password, then allow PostDee'),
+              _text('โพสต์อัตโนมัติได้เหมือนแบบมืออาชีพ',
+                  'Posts automatically, just like a professional account'),
+              _text('เข้าสู่ระบบด้วย Facebook แล้วเลือกเพจที่ผูกกับ Instagram',
+                  'Sign in with Facebook, then choose the Page linked to Instagram'),
             ],
-            onTap: () => _choose(ConnectAccountType.professional),
-          ),
-          ConnectAccountTypeKind(
-            key: const ValueKey('connect-account-type-personal'),
-            title: _text('ส่วนตัว', 'Personal'),
-            subtitle: _text('บัญชีทั่วไปที่ยังไม่ได้เปลี่ยนประเภท',
-                "A regular account you haven't switched yet"),
-            problem: _text('ยังเชื่อมไม่ได้ เปลี่ยนเป็นมืออาชีพได้ฟรี',
-                "Can't connect yet. Switching to professional is free."),
-            details: [
-              _text('Instagram ไม่เปิดให้แอปอื่นโพสต์ลงบัญชีส่วนตัว',
-                  "Instagram doesn't let other apps post to personal accounts"),
-              _text('เปลี่ยนในแอป Instagram ประมาณ 1 นาที ผู้ติดตามและโพสต์เดิมอยู่ครบ',
-                  'Switch in the Instagram app in about a minute. Your followers and posts stay.'),
-            ],
-            onTap: () => _openProGuide(InstagramProAccountGuidePage.steps),
+            onTap: _automaticTap(ConnectAccountType.throughFacebook),
           ),
         ])),
-        // Only where the server allows Instagram's sign-in through Facebook.
-        if (widget.offersFacebookLogin) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(AppTheme.spaceLg, AppTheme.spaceMd,
-                AppTheme.spaceLg, AppTheme.spaceXs),
-            child: _wrapped(
-                _text('หรือเชื่อมด้วยวิธีอื่น', 'Or connect another way'),
-                AppTheme.labelText.copyWith(color: AppTheme.textSecondary)),
-          ),
-          _padded(ConnectAccountTypeCard(expanded: _expanded, kinds: [
-            ConnectAccountTypeKind(
-              key: const ValueKey('connect-account-type-through-facebook'),
-              logo: SocialPlatform.facebookReels,
-              title: _text('ผ่าน Facebook', 'Through Facebook'),
-              subtitle: _text('สำหรับ Instagram ที่ผูกกับเพจ Facebook',
-                  'For Instagram linked to a Facebook Page'),
-              details: [
-                _text('โพสต์อัตโนมัติได้เหมือนแบบมืออาชีพ',
-                    'Posts automatically, just like a professional account'),
-                _text('เข้าสู่ระบบด้วย Facebook แล้วเลือกเพจที่ผูกกับ Instagram',
-                    'Sign in with Facebook, then choose the Page linked to Instagram'),
-              ],
-              onTap: () => _choose(ConnectAccountType.throughFacebook),
-            ),
-          ])),
-        ],
-      ];
+      ],
+    ];
+  }
 
   List<Widget> _instagramFooter() => [
         Padding(
@@ -298,25 +406,33 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
       ];
 
   List<Widget> _facebookGroups() {
-    final cannotPost =
-        _text('โพสต์อัตโนมัติไม่ได้', "Can't post automatically");
+    final cannotPost = widget.offersReminder
+        ? _text('โพสต์อัตโนมัติไม่ได้ ใช้การแจ้งเตือนให้โพสต์ได้',
+            "Can't post automatically. Reminders to post work.")
+        : _text('โพสต์อัตโนมัติไม่ได้', "Can't post automatically");
     void pageOnly() => setState(() => _pageOnly = true);
-    return [
-      _padded(ConnectAccountTypeCard(expanded: _expanded, kinds: [
-        ConnectAccountTypeKind(
-          key: const ValueKey('connect-account-type-page'),
-          title: _text('เพจ', 'Page'),
-          subtitle: _text('สำหรับร้านค้า แบรนด์ และครีเอเตอร์',
-              'For shops, brands and creators'),
-          details: [
-            _text('PostDee โพสต์และตั้งเวลาโพสต์ Reels ลงเพจให้อัตโนมัติ',
-                'PostDee posts and schedules your Reels on your Page automatically'),
-            _text('เข้าสู่ระบบด้วย Facebook ที่ดูแลเพจ แล้วเลือกเพจ',
-                'Sign in with the Facebook account that manages the Page, then choose the Page'),
-          ],
-          onTap: () => _choose(ConnectAccountType.page),
-        ),
-        ConnectAccountTypeKind(
+    // With reminders offered, a profile or group leads to its reminder page.
+    VoidCallback kindTap(ReminderAccountKind kind) => widget.offersReminder
+        ? () => setState(() => _reminderKind = kind)
+        : pageOnly;
+    final locked = widget.automaticNeedsPlan;
+    final page = ConnectAccountTypeKind(
+      key: const ValueKey('connect-account-type-page'),
+      title: _text('เพจ', 'Page'),
+      subtitle: _text('สำหรับร้านค้า แบรนด์ และครีเอเตอร์',
+          'For shops, brands and creators'),
+      problem: locked ? _needsPlan : null,
+      locked: locked,
+      details: [
+        _text('PostDee โพสต์และตั้งเวลาโพสต์ Reels ลงเพจให้อัตโนมัติ',
+            'PostDee posts and schedules your Reels on your Page automatically'),
+        _text('เข้าสู่ระบบด้วย Facebook ที่ดูแลเพจ แล้วเลือกเพจ',
+            'Sign in with the Facebook account that manages the Page, then choose the Page'),
+      ],
+      onTap: _automaticTap(ConnectAccountType.page),
+    );
+    final kinds = [
+      ConnectAccountTypeKind(
           key: const ValueKey('connect-account-type-profile'),
           title: _text('โปรไฟล์ส่วนตัว', 'Personal profile'),
           subtitle:
@@ -326,7 +442,7 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
             _text('Facebook ไม่เปิดให้แอปอื่นโพสต์ลงโปรไฟล์ส่วนตัว',
                 "Facebook doesn't let other apps post to personal profiles"),
           ],
-          onTap: pageOnly,
+          onTap: kindTap(ReminderAccountKind.profile),
         ),
         ConnectAccountTypeKind(
           key: const ValueKey('connect-account-type-group'),
@@ -338,9 +454,14 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
             _text('Facebook ไม่เปิดให้แอปอื่นโพสต์ลงกลุ่ม',
                 "Facebook doesn't let other apps post to groups"),
           ],
-          onTap: pageOnly,
+          onTap: kindTap(ReminderAccountKind.group),
         ),
-      ])),
+    ];
+    return [
+      // The free plan's ways in come first.
+      _padded(ConnectAccountTypeCard(
+          expanded: _expanded,
+          kinds: locked ? [...kinds, page] : [page, ...kinds])),
     ];
   }
 

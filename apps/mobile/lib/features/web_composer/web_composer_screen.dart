@@ -55,6 +55,7 @@ import '../uploader/uploader_screen.dart'
 import 'web_composer_gateway.dart';
 import 'web_composer_parts.dart';
 import 'web_composer_text.dart';
+import 'web_composer_reminder_split.dart';
 import 'web_platform_settings_sheet.dart';
 import 'web_video_file.dart';
 
@@ -1258,17 +1259,27 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       }
 
       setState(() => _phase = _SubmitPhase.sending);
-      await widget.gateway.createPost(CreatePostRequest(
-        clientRequestId: _requestId,
-        caption: _caption.text.trim(),
-        videoS3Key: upload.videoS3Key,
-        platforms: [for (final platform in platforms) platform.apiValue],
-        platformSettings:
-            settings.toApiJson(selectedPlatforms: platforms.toSet()),
-        scheduledAt: scheduledAt,
-        accountSet: _accountSetForRequest,
-      ));
-      if (!mounted || !current()) return;
+      // Reminder channels chosen with automatic ones go as two posts.
+      final groups = webComposerPostGroups(
+          requestId: _requestId,
+          platforms: platforms,
+          isReminder: (platform) =>
+              _connectionFor(platform)?.isReminder ?? false);
+      for (final group in groups) {
+        await widget.gateway.createPost(CreatePostRequest(
+          clientRequestId: group.requestId,
+          caption: _caption.text.trim(),
+          videoS3Key: upload.videoS3Key,
+          platforms: [for (final platform in group.platforms) platform.apiValue],
+          platformSettings:
+              settings.toApiJson(selectedPlatforms: group.platforms.toSet()),
+          scheduledAt: scheduledAt,
+          accountSet: _accountSetForRequest,
+          sendGroupId: groups.length > 1 ? _requestId : null,
+        ));
+        if (!mounted || !current()) return;
+      }
+      if (!mounted) return;
       PostDeeHaptics.success(context);
       unawaited(_probe?.controller?.pause());
       setState(() {
@@ -1744,6 +1755,9 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   }
 
   Widget _settingsLine(SocialPlatform platform) {
+    if (_connectionFor(platform)?.isReminder ?? false) {
+      return WebComposerReminderLine(platform: platform);
+    }
     final (ready, status) = switch (platform) {
       SocialPlatform.tiktok => _tikTokReady
           ? (

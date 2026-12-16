@@ -277,7 +277,65 @@ int? _leadingLimit(String message) {
   return value != null && value > 0 ? value : null;
 }
 
-const _apiErrorTranslations = <String, String>{
+/// Why reminder channels and automatic channels cannot go in one post:
+/// the answer to `409 REMINDER_CHANNEL_SEPARATE_POST`, and what create post
+/// says where it cannot send such a choice as one post per channel (a clip
+/// set, or a draft whose clip was already uploaded for one combined post).
+const reminderMixedSendMessage =
+    'ช่องทางแบบแจ้งเตือนต้องโพสต์แยกจากช่องทางอัตโนมัติ เลือกช่องทางแบบใดแบบหนึ่งเท่านั้น';
+const reminderMixedSendEnglishMessage =
+    'Reminder channels must be posted separately from automatic channels. Choose channels of one kind only.';
+
+/// Reminder channels (API 2026-12-16): answers of the reminder channel
+/// routes, of `POST /posts` and of the member's reminder routes. Each is
+/// one of the codes in `api_reminders.dart`.
+const _reminderErrorMessages = <String, (String, String)>{
+  reminderChannelsDisabledCode: (
+    'ตอนนี้ยังใช้ช่องทางแจ้งเตือนไม่ได้ ลองใหม่ภายหลัง',
+    'Reminder channels are not available right now. Please try again later.'
+  ),
+  reminderChannelSeparatePostCode: (
+    reminderMixedSendMessage,
+    reminderMixedSendEnglishMessage
+  ),
+  reminderChannelAppUpdateRequiredCode: (
+    'อัปเดต PostDee เพื่อโพสต์ลงช่องทางแจ้งเตือน',
+    'Update PostDee to post to reminder channels.'
+  ),
+  socialSlotOccupiedCode: (
+    'บัญชีนี้เชื่อมช่องทางนี้แบบโพสต์อัตโนมัติไว้แล้ว ตัดการเชื่อมต่อก่อน หรือเพิ่มในบัญชีอื่น',
+    'This account already has this channel connected for automatic posting. Disconnect it first, or add it to another account.'
+  ),
+  reminderChannelNameInvalidCode: (
+    'ตั้งชื่อยาว 1 ถึง 60 ตัวอักษร',
+    'Use a name of 1 to 60 characters.'
+  ),
+  reminderChannelNotFoundCode: (
+    'ไม่พบช่องทางแจ้งเตือนนี้แล้ว รีเฟรชแล้วลองอีกครั้ง',
+    'This reminder channel is gone. Refresh and try again.'
+  ),
+  reminderPostNotFoundCode: (
+    'ไม่พบโพสต์นี้แล้ว',
+    'This post could not be found.'
+  ),
+  reminderNotDueCode: (
+    'ยังไม่ถึงเวลาโพสต์นี้ รอการแจ้งเตือนก่อน',
+    "It isn't time for this post yet. Wait for the reminder."
+  ),
+  reminderAlreadyFinishedCode: (
+    'โพสต์นี้มีผลแล้ว ดูผลล่าสุดด้านบน',
+    'This post already has a result. See the latest one above.'
+  ),
+};
+
+/// The app's own words for a reminder answer [code]; null for other codes.
+String? reminderApiErrorMessage(String? code, {required bool isThai}) {
+  final pair = _reminderErrorMessages[code];
+  if (pair == null) return null;
+  return isThai ? pair.$1 : pair.$2;
+}
+
+final _apiErrorTranslations = <String, String>{
   apiUnavailableMessage:
       'PostDee is temporarily unavailable. Please try again later.',
   apiTimeoutMessage: 'The request took too long. Please try again.',
@@ -304,6 +362,7 @@ const _apiErrorTranslations = <String, String>{
   freeWelcomeExpiredMessage: freeWelcomeExpiredEnglishMessage,
   freeWelcomePhoneAlreadyUsedMessage: freeWelcomePhoneAlreadyUsedEnglishMessage,
   freeWelcomePhoneRequiredMessage: freeWelcomePhoneRequiredEnglishMessage,
+  for (final pair in _reminderErrorMessages.values) pair.$1: pair.$2,
 };
 
 /// Shared app-owned API copy. Unknown text is left intact so this translator
@@ -417,6 +476,9 @@ String _apiErrorMessage(
   }
   if (error.code == uploadMediaExpiredCode) {
     return isThai ? uploadMediaExpiredMessage : uploadMediaExpiredEnglishMessage;
+  }
+  if (reminderApiErrorMessage(error.code, isThai: isThai) case final message?) {
+    return message;
   }
   if (error.code == postAlreadyPublishedCode) {
     return isThai

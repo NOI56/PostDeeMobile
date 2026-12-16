@@ -94,6 +94,7 @@ class FirebasePushMessagingGateway
     Future<void> Function(String token, AuthSessionBinding binding)? registerBoundToken,
     Future<void> Function(String token, AuthSession session)? unregisterToken,
     void Function(String postId)? onOpenPost,
+    void Function(String postId)? onOpenReminder,
     void Function()? onOpenSupportChat,
     void Function()? onOpenConnectChannels,
     void Function()? onOpenAdminConsole,
@@ -116,6 +117,7 @@ class FirebasePushMessagingGateway
         _registerBoundToken = registerBoundToken,
         _unregisterToken = unregisterToken,
         _onOpenPost = onOpenPost,
+        _onOpenReminder = onOpenReminder,
         _onOpenSupportChat = onOpenSupportChat,
         _onOpenConnectChannels = onOpenConnectChannels,
         _onOpenAdminConsole = onOpenAdminConsole,
@@ -141,12 +143,17 @@ class FirebasePushMessagingGateway
   final Future<void> Function(String token, AuthSession session)?
       _unregisterToken;
   final void Function(String postId)? _onOpenPost;
+
+  /// A reminder post that is due opens where the member finishes it
+  /// ([postReminderPushType]); without it the post's details open.
+  final void Function(String postId)? _onOpenReminder;
   final void Function()? _onOpenSupportChat;
   final void Function()? _onOpenConnectChannels;
   final void Function()? _onOpenAdminConsole;
 
   /// A post result received while the app is open: the shell drops down a
-  /// banner at the top, because Android shows nothing for it then.
+  /// banner at the top, because Android shows nothing for it then. A due
+  /// reminder ([postReminderPushType]) drops down the same way.
   final void Function(PushNotificationMessage message)? _onForegroundPostResult;
   final void Function() _playSuccessSound;
   final void Function() _playFailureSound;
@@ -475,7 +482,8 @@ class FirebasePushMessagingGateway
     }
     if (!opened) {
       _playResultSound(message);
-      if (message.type == _publishResultPushType) {
+      if (message.type == _publishResultPushType ||
+          notification.opensReminder) {
         _onForegroundPostResult?.call(PushNotificationMessage(
           title: title,
           body: body,
@@ -489,7 +497,11 @@ class FirebasePushMessagingGateway
       return;
     }
     final postId = message.postId?.trim();
-    if (postId != null && postId.isNotEmpty) {
+    // A due reminder opens where the member finishes it, before the
+    // ordinary post branch would open its details.
+    if (notification.opensReminder) {
+      (_onOpenReminder ?? _onOpenPost)?.call(postId!);
+    } else if (postId != null && postId.isNotEmpty) {
       _onOpenPost?.call(postId);
     } else if (notification.opensSupportChat) {
       _onOpenSupportChat?.call();
@@ -588,6 +600,7 @@ PushMessagingGateway createPushMessagingGatewayFromConfig({
   Future<void> Function(String token, AuthSessionBinding binding)? registerBoundToken,
   Future<void> Function(String token, AuthSession session)? unregisterToken,
   void Function(String postId)? onOpenPost,
+  void Function(String postId)? onOpenReminder,
   void Function()? onOpenSupportChat,
   void Function()? onOpenConnectChannels,
   void Function()? onOpenAdminConsole,
@@ -614,6 +627,7 @@ PushMessagingGateway createPushMessagingGatewayFromConfig({
     registerBoundToken: registerBoundToken,
     unregisterToken: unregisterToken,
     onOpenPost: onOpenPost,
+    onOpenReminder: onOpenReminder,
     onOpenSupportChat: onOpenSupportChat,
     onOpenConnectChannels: onOpenConnectChannels,
     onOpenAdminConsole: onOpenAdminConsole,

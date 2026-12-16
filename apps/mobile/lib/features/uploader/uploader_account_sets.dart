@@ -125,6 +125,8 @@ extension _UploaderAccountSets on _UploaderScreenState {
     // First: a remembered set that cannot post may leave no channel chosen.
     if (_accountSetIssue case final issue?) return issue;
     if (_selectedPlatforms.isEmpty) return null;
+    // Reminder channels with automatic ones that cannot be split here.
+    if (_reminderMixBlocked) return reminderMixedSendMessage;
     if (_channelReadinessError != null) return _channelReadinessError;
     if (!_channelReadinessSupported) return null;
     for (final platform in _selectedPlatforms) {

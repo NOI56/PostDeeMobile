@@ -41,11 +41,15 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
 
   /// Read through here only: it follows the current selection, and a newly
   /// selected channel starts at the shared time. A send split only for
-  /// trimmed channels keeps every channel at the shared time.
+  /// trimmed channels, or for reminder channels chosen with automatic ones
+  /// (uploader_reminder_channels.dart), keeps every channel at the shared
+  /// time.
   PlatformSchedulePlan get _effectiveSchedulePlan => _trimSplitActive
       ? _trimSplitPlan
-      : _schedulePlan.normalizedFor(_scheduleSelection,
-          fallback: _readScheduledAt());
+      : _reminderSplitActive
+          ? _reminderSplitPlan
+          : _schedulePlan.normalizedFor(_scheduleSelection,
+              fallback: _readScheduledAt());
 
   bool get _separateScheduleActive =>
       _separateScheduleAvailable &&
@@ -53,12 +57,15 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
       _separatePlanSends(_effectiveSchedulePlan, _scheduleSelection);
 
   /// The plan to send with, or null for the one combined post. Trimmed
-  /// channels also send one post per channel, at the shared time.
+  /// channels, and reminder channels chosen with automatic ones, also send
+  /// one post per channel, at the shared time.
   PlatformSchedulePlan? get _separateSendPlan => _separateScheduleActive
       ? _effectiveSchedulePlan
       : _trimSplitActive
           ? _trimSplitPlan
-          : null;
+          : _reminderSplitActive
+              ? _reminderSplitPlan
+              : null;
 
   bool get _separateScheduleShown =>
       _separateScheduleAvailable &&
@@ -78,7 +85,9 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
       ? _effectiveSchedulePlan
       : _trimSplitActive
           ? _trimSplitPlan
-          : null;
+          : _reminderSplitActive
+              ? _reminderSplitPlan
+              : null;
 
   /// Every selected channel's own time while separate posts are sent.
   Map<SocialPlatform, DateTime?>? get _separateScheduledAt =>
@@ -96,9 +105,10 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
 
   void _restoreSeparateSchedule(PublishDraft draft) {
     final plan = draft.platformSchedulePlan;
-    // A plan kept only for trimmed channels is not the seller's own
-    // per-channel times, so the switch stays off.
-    _separateSchedule = plan != null && !plan.splitForTrim;
+    // A plan kept only for trimmed channels or reminder channels is not the
+    // seller's own per-channel times, so the switch stays off.
+    _separateSchedule =
+        plan != null && !plan.splitForTrim && !plan.splitForReminder;
     _schedulePlan = plan ?? const PlatformSchedulePlan();
   }
 
@@ -293,8 +303,8 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
 
   String get _reviewConfirmLabel {
     final plan = _separateSendPlan;
-    if (plan == null || plan.splitForTrim) {
-      // Trimmed channels still share one time.
+    if (plan == null || plan.splitForTrim || plan.splitForReminder) {
+      // Trimmed channels and reminder splits still share one time.
       final count = plan == null
           ? _selectedPlatforms.length
           : plan.pendingParts(_selectedPlatforms).length;
@@ -310,7 +320,7 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
 
   String get _reviewSummaryLabel {
     final plan = _separateSendPlan;
-    if (plan == null || plan.splitForTrim) {
+    if (plan == null || plan.splitForTrim || plan.splitForReminder) {
       final count = plan == null
           ? _selectedPlatforms.length
           : plan.pendingParts(_selectedPlatforms).length;
@@ -341,7 +351,11 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
 
   /// Null unless separate posts left accepted channels behind.
   ({int done, int total})? get _separateAcceptedCounts {
-    if (!_separateScheduleActive && !_trimSplitActive) return null;
+    if (!_separateScheduleActive &&
+        !_trimSplitActive &&
+        !_reminderSplitActive) {
+      return null;
+    }
     final plan = _effectiveSchedulePlan;
     final selection = _scheduleSelection;
     final done = selection.where(plan.isAccepted).length;
@@ -598,8 +612,10 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
     }
     if (accepted.isNotEmpty) {
       _updateSeparateScheduleState(() {
-        // A split kept for trimmed channels stays one: the switch stays off.
-        final trimSplit = draft.platformSchedulePlan!.splitForTrim;
+        // A split kept for trimmed channels or reminder channels stays one:
+        // the switch stays off.
+        final trimSplit = draft.platformSchedulePlan!.splitForTrim ||
+            draft.platformSchedulePlan!.splitForReminder;
         var next = trimSplit
             ? draft.platformSchedulePlan!.normalizedFor(_scheduleSelection,
                 fallback: _readScheduledAt())
@@ -650,8 +666,10 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
       _scheduledAtController.text = scheduledText;
     }
 
-    // A send split for trimmed channels also has accepted channels to drop.
-    final trimSplit = !_separateSchedule && _trimSplitActive;
+    // A send split for trimmed channels or reminder channels also has
+    // accepted channels to drop.
+    final trimSplit =
+        !_separateSchedule && (_trimSplitActive || _reminderSplitActive);
     if (!_separateSchedule && !trimSplit) return restore;
     final effective = _effectiveSchedulePlan;
     _selectedPlatforms.removeWhere(effective.isAccepted);

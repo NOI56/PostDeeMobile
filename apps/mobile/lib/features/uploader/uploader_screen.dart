@@ -182,6 +182,7 @@ part 'uploader_channel_reconnect.dart';
 part 'uploader_video_preview_card.dart';
 part 'uploader_public_posting.dart';
 part 'uploader_cover_upload.dart';
+part 'uploader_reminder_channels.dart';
 
 typedef UploaderSubscriptionLoader = Future<SubscriptionStatusResult>
     Function();
@@ -5477,31 +5478,6 @@ class _UploaderScreenState extends State<UploaderScreen>
           freeWelcome: _captionQuota?.usesFreeWelcome == true,
           business: _captionQuota?.plan == 'BUSINESS');
 
-  String _platformSettingsError(SocialPlatform platform) {
-    // An answer the channels step asks comes first: it is the one the
-    // channel's settings show at the top.
-    if (_platformSettings.channelStepMessage(platform) case final message?) {
-      return message;
-    }
-    switch (platform) {
-      case SocialPlatform.tiktok:
-        return _platformSettings.tiktokValidationMessage ??
-            'ตั้งค่า TikTok ในหน้านี้ก่อนโพสต์: เลือกว่าใครดูได้ แล้วยืนยัน';
-      case SocialPlatform.youtubeShorts:
-        return _resolvedPlatformSettings.youtubeValidationMessage ??
-            'ตั้งค่า YouTube ให้ครบก่อนโพสต์';
-      case SocialPlatform.facebookReels:
-        return 'เลือกว่าจะเผยแพร่หรือเก็บเป็นร่างบนเพจก่อน';
-      case SocialPlatform.instagramReels:
-        return 'ตั้งค่า Instagram ให้ครบก่อนโพสต์';
-      case SocialPlatform.threads:
-        return 'ตั้งค่า Threads ให้ครบก่อนโพสต์';
-      case SocialPlatform.shopeeVideo:
-      case SocialPlatform.lazadaVideo:
-        return 'ช่องทางนี้ยังไม่พร้อมให้โพสต์';
-    }
-  }
-
   Future<void> _pickVideoFile() async {
     if (widget.clipGroupEditor || _clipCaptionComposer != null) return;
     if (_isPickingVideo) return;
@@ -7173,10 +7149,12 @@ class _UploaderScreenState extends State<UploaderScreen>
           platforms: submittedPlatforms,
           receipt: matchingReceipt,
           separatePlan: separatePlan);
-      if (trimRanges != null &&
-          separatePlan != null &&
-          separatePlan.splitForTrim &&
-          !_schedulePlan.splitForTrim) {
+      if (separatePlan != null &&
+          ((trimRanges != null &&
+                  separatePlan.splitForTrim &&
+                  !_schedulePlan.splitForTrim) ||
+              (separatePlan.splitForReminder &&
+                  !_schedulePlan.splitForReminder))) {
         // Saved with the receipt: these uploads are for per-channel posts.
         _schedulePlan = separatePlan;
       }
@@ -8720,7 +8698,8 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 // step, names it on its locked rows.
                                 blockedReasons: widget.clipGroupEditor
                                     ? _durationWarnings : const {},
-                                notes: _tikTokDirectPostNotes,
+                                notes: _channelRowNotes,
+                                reminderPlatforms: _reminderChannelPlatforms,
                                 validationPlatform: _platformValidationTarget,
                                 validationMessage: _platformValidationTarget == null
                                     ? null : _platformSettingsError(_platformValidationTarget!),
@@ -9569,6 +9548,7 @@ class _PlatformSelectorSection extends StatelessWidget {
     this.readinessLabels = const {},
     this.blockedReasons = const {},
     this.notes = const {},
+    this.reminderPlatforms = const {},
     this.validationPlatform,
     this.validationMessage,
     this.validationAnchors = const {},
@@ -9628,6 +9608,9 @@ class _PlatformSelectorSection extends StatelessWidget {
 
   /// Quiet per-channel information shown on its row (app-owned Thai copy).
   final Map<SocialPlatform, String> notes;
+
+  /// Reminder channels: no settings of their own (uploader_reminder_channels).
+  final Set<SocialPlatform> reminderPlatforms;
   final SocialPlatform? validationPlatform;
   final String? validationMessage;
   final Map<SocialPlatform, GlobalKey> validationAnchors;
@@ -9914,7 +9897,10 @@ class _PlatformSelectorSection extends StatelessWidget {
                     isSelected: selectedPlatforms.contains(
                       visiblePlatforms[index],
                     ),
-                    settingsSummary: _channelRowSettingsSummary(
+                    reminder: reminderPlatforms.contains(visiblePlatforms[index]),
+                    settingsSummary: reminderPlatforms.contains(visiblePlatforms[index])
+                        ? _reminderChannelRowSummary
+                        : _channelRowSettingsSummary(
                       visiblePlatforms[index],
                       platformSettings,
                     ),
@@ -9974,11 +9960,15 @@ class _PlatformRow extends StatelessWidget {
     this.validationMessage,
     this.validationAnchor,
     this.animate = true,
+    this.reminder = false,
   });
 
   final SocialPlatform platform;
   final String subLabel;
   final bool isSelected;
+
+  /// A reminder channel has no settings button.
+  final bool reminder;
   final String settingsSummary;
   final ValueChanged<bool> onChanged;
   final VoidCallback onOpenSettings;
@@ -10119,7 +10109,7 @@ class _PlatformRow extends StatelessWidget {
                 )),
               ),
             ),
-            if (isSelected)
+            if (isSelected && !reminder)
               Padding(
                 padding: const EdgeInsets.fromLTRB(62, 0, 12, 10),
                 child: Column(

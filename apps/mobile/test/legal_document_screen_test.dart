@@ -233,6 +233,72 @@ void main() {
   // Bahamas, the Solomon Islands, Vanuatu, Micronesia, Papua New Guinea and
   // Belize (2026-12-03), then Mexico, Colombia, Chile, the Dominican
   // Republic, Panama, Guatemala, Honduras, El Salvador, Bolivia, Paraguay,
+  // Reminder channels (2026-12-16) in docs/PRIVACY_POLICY.md sections 2, 4,
+  // 6 and 8 and docs/TERMS_OF_SERVICE.md sections 7 and 11, all "when
+  // turned on".
+  group('reminder channels', () {
+    final privacyThai = PostDeeLegalDocuments.privacyPolicy.body;
+    final privacyEnglish = PostDeeLegalDocuments.privacyPolicy.englishBody!;
+    final termsThai = PostDeeLegalDocuments.termsOfService.body;
+    final termsEnglish = PostDeeLegalDocuments.termsOfService.englishBody!;
+
+    test('privacy names what is kept, what stays on the phone, and that '
+        'no posting provider receives it', () {
+      expect(privacyThai, contains('ช่องทางแจ้งเตือน (เมื่อเปิดใช้): ชื่อที่คุณตั้งและชนิดของช่องทาง'));
+      expect(privacyThai, contains('รายการความสามารถของแอปบนอุปกรณ์'));
+      expect(privacyThai, contains('คัดลอกแคปชั่นไปที่คลิปบอร์ด'));
+      expect(privacyThai, contains('Movies/PostDee'));
+      expect(privacyThai, contains('ไม่ถูกส่งให้ผู้ให้บริการเชื่อมต่อโซเชียลภายนอก'));
+      expect(privacyEnglish, contains('Reminder channels (when turned on): the name you give the channel and its kind'));
+      expect(privacyEnglish, contains('your answer that you posted or did not post and the time you answered'));
+      expect(privacyEnglish, contains('the list of features the app on your device supports'));
+      expect(privacyEnglish, contains('downloads the clip into its storage for a while'));
+      expect(privacyEnglish, contains('copies the caption to the clipboard'));
+      expect(privacyEnglish, contains('Instagram, Facebook or Facebook Lite app is installed'));
+      expect(privacyEnglish, contains("saves a copy to the device's gallery"));
+      expect(privacyEnglish, contains('are not sent to the external social connection provider, Instagram or Facebook'));
+    });
+
+    test('terms say the member posts, and how credits and the daily limit '
+        'work', () {
+      expect(termsThai, contains('คุณเป็นผู้โพสต์เองในแอปนั้น'));
+      expect(termsThai, contains('ไม่ใช้เครดิตโพสต์ในแพ็กเกจ Pro และ Business'));
+      expect(termsThai, contains('ระบบคืนเครดิตให้'));
+      expect(termsThai, contains('ไม่นับรวมในขีดจำกัดวันละ 15 โพสต์'));
+      expect(termsEnglish, contains('you post it yourself in that app'));
+      expect(termsEnglish, contains('use no post credits on Pro and Business'));
+      expect(termsEnglish, contains('On Basic and Starter they use one credit per channel'));
+      expect(termsEnglish, contains('do not answer within 7 days'));
+      expect(termsEnglish, contains('if PostDee could not send the reminder, the credit is returned'));
+      expect(termsEnglish, contains('do not count toward the 15-posts-per-day limit'));
+    });
+
+    test('every summary language has the lines', () {
+      const privacy = {
+        'vi': 'Kênh nhắc đăng (khi được bật)',
+        'tl': 'Mga reminder channel (kapag naka-on)',
+        'ja': 'リマインダーチャンネル（有効な場合）',
+        'es': 'Canales de recordatorio (cuando están activados)',
+        'pt': 'Canais de lembrete (quando ativados)',
+      };
+      const terms = {
+        'vi': 'không tính vào giới hạn 15 bài mỗi ngày',
+        'tl': 'limitasyong 15 post bawat araw',
+        'ja': '1日15件の上限に含まれません',
+        'es': 'límite de 15 publicaciones al día',
+        'pt': 'limite de 15 posts por dia',
+      };
+      for (final language in privacy.keys) {
+        expect(postDeeLegalBody('Privacy policy', language),
+            contains(privacy[language]), reason: language);
+        expect(postDeeLegalBody('Privacy policy', language),
+            contains('Movies/PostDee'), reason: language);
+        expect(postDeeLegalBody('Terms of service', language),
+            contains(terms[language]), reason: language);
+      }
+    });
+  });
+
   // Ecuador, Nicaragua and Brazil (2026-12-09) open beside Thailand and
   // ASEAN. Every summary language must name them.
   group('launch countries include the countries opened after ASEAN', () {
@@ -496,8 +562,9 @@ void main() {
       // 44 since the privacy summary names the account copy of the AI
       // caption writing style (2026-11-22), 45 since it states when unused
       // uploads are deleted (2026-12-03), 46 since it names TikTok ad
-      // measurement on Android (privacy 1.4, 2026-12-11).
-      expect(thai, inInclusiveRange(25, 46), reason: document.title);
+      // measurement on Android (privacy 1.4, 2026-12-11), 50 since it
+      // describes reminder channels (2026-12-16).
+      expect(thai, inInclusiveRange(25, 50), reason: document.title);
     }
   });
 

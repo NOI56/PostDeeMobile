@@ -203,6 +203,14 @@ export type ServerConfig = {
    */
   postProxyTikTokPrivateOnly: boolean;
   /**
+   * POSTPROXY_INSTAGRAM_ONBOARDING (unset by default). With
+   * SOCIAL_PUBLISHER=postproxy, `facebook` connects Instagram through
+   * Facebook sign-in (an Instagram account linked to a Facebook Page the
+   * member manages) and `instagram` through Instagram's own sign-in. Unset
+   * leaves the choice to PostProxy.
+   */
+  postProxyInstagramOnboarding?: 'instagram' | 'facebook';
+  /**
    * Lets members use more than one account set ("account 1", "account 2",
    * ...). Every plan includes one set; more are bought (extra account sets,
    * 2026-11-24). Off means one account per platform for every plan.
@@ -736,6 +744,15 @@ const readAppCheckMode = (env: EnvSource): AppCheckMode => {
   return value;
 };
 
+const readPostProxyInstagramOnboarding = (env: EnvSource): ServerConfig['postProxyInstagramOnboarding'] => {
+  const value = readOptional(env, 'POSTPROXY_INSTAGRAM_ONBOARDING');
+  if (value === undefined) return undefined;
+  if (value !== 'instagram' && value !== 'facebook') {
+    throw new Error('POSTPROXY_INSTAGRAM_ONBOARDING must be instagram or facebook');
+  }
+  return value;
+};
+
 const readAiCaptionMediaInput = (env: EnvSource): ServerConfig['aiCaptionMediaInput'] => {
   const value = readOptional(env, 'AI_CAPTION_MEDIA_INPUT') ?? 'inline';
 
@@ -1135,6 +1152,7 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
     aiCaptionSmartEnabled: readBoolean(env, 'AI_CAPTION_SMART_ENABLED', false),
     tikTokDirectPostEnabled: readBoolean(env, 'TIKTOK_DIRECT_POST_ENABLED', false),
     postProxyTikTokPrivateOnly: readBoolean(env, 'POSTPROXY_TIKTOK_PRIVATE_ONLY', false),
+    postProxyInstagramOnboarding: readPostProxyInstagramOnboarding(env),
     socialMultiAccountEnabled: readBoolean(env, 'SOCIAL_MULTI_ACCOUNT_ENABLED', false),
     socialExtraSetsEnabled: readBoolean(env, 'SOCIAL_EXTRA_SETS_ENABLED', false),
     revenueCatExtraSetsEntitlementId:

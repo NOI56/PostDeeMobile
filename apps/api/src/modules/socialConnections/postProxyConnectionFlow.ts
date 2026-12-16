@@ -50,6 +50,13 @@ export type PostProxyConnectionSettings = {
   // Keys the HMAC in group names and idempotency keys (server secret). The
   // app passes derivePostProxyNameSecret(POSTPROXY_API_KEY), never the key.
   nameSecret: string;
+  // POSTPROXY_INSTAGRAM_ONBOARDING: which sign-in PostProxy uses for an
+  // Instagram connect. `facebook` signs in through Facebook (an Instagram
+  // account linked to a Page the member manages); `instagram` or unset uses
+  // Instagram's own sign-in. Added 2026-12-16: on phones with the Instagram
+  // app, Instagram's own sign-in hands the step after the password to that
+  // app and the connect never returns.
+  instagramOnboarding?: 'instagram' | 'facebook';
 };
 
 export const postProxyReturnPath = '/social-connections/postproxy/return';
@@ -475,12 +482,14 @@ export const createPostProxyConnectionFlow = ({
       ...(returnTarget ? { returnTarget } : {})
     });
 
+    const onboarding = platform === 'INSTAGRAM_REELS' ? settings.instagramOnboarding : undefined;
     try {
       const { url } = await client.initializeConnection({
         groupId,
         platform: slug,
         redirectUrl: `${returnBase}${postProxyReturnPath}?attempt=${returnToken}`,
-        ...(refreshConnection ? { refreshConnection: true } : {})
+        ...(refreshConnection ? { refreshConnection: true } : {}),
+        ...(onboarding ? { onboarding } : {})
       });
       if (!isTrustedSocialConnectUrl(url, platform, postProxyHostnameRoot)) {
         throw new PostPeerConnectProviderError();
@@ -489,7 +498,12 @@ export const createPostProxyConnectionFlow = ({
         connectUrl: url,
         nonce,
         expiresAt,
-        trace: { existingIntegrations: platformProfiles.length, removedLeftovers: leftovers.length, refreshConnection }
+        trace: {
+          existingIntegrations: platformProfiles.length,
+          removedLeftovers: leftovers.length,
+          refreshConnection,
+          ...(onboarding ? { onboarding } : {})
+        }
       };
     } catch (error) {
       // A failed older request must not cancel a newer concurrent attempt.

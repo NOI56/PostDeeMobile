@@ -91,6 +91,9 @@ export type SocialConnectionTraceFields = {
   // PostProxy: whether connect re-authorized the set's account, the failure
   // code the return URL reported, and how many Facebook Pages were offered.
   refreshConnection?: boolean;
+  // PostProxy Instagram connect: the sign-in route asked for
+  // (POSTPROXY_INSTAGRAM_ONBOARDING); missing means PostProxy's default.
+  onboarding?: 'instagram' | 'facebook';
   providerError?: PostProxyConnectErrorCode;
   // PostProxy (2026-12-06): what PostProxy itself said when PostDee could
   // not use the attempt, through traceProviderCode. `providerErrorCode` is

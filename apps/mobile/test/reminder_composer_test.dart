@@ -223,6 +223,63 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+      'review shows how a reminder channel works instead of its settings',
+      (tester) async {
+    final fixture = _Fixture([
+      _reminder('INSTAGRAM_REELS', 'rem-ig'),
+      _automatic('YOUTUBE_SHORTS', 'yt1'),
+    ]);
+    await _openChannels(tester, fixture);
+    await _tap(tester, _key('uploader-platform-INSTAGRAM_REELS'));
+    await goToUploaderStep(tester, 3);
+
+    expect(
+        find.descendant(
+            of: _key('publish-review-outcome-INSTAGRAM_REELS'),
+            matching: _text(
+                'PostDee จะเตือนเมื่อถึงเวลา แล้วคุณกดโพสต์ในแอป Instagram เอง')),
+        findsOneWidget);
+    expect(_text('Reels + ฟีด'), findsNothing);
+    expect(find.textContaining('สร้างโดย AI'), findsNothing);
+    expect(find.textContaining('ตั้งเป็นส่วนตัวรายโพสต์ไม่ได้'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'the clip step says reminder channels use no credit on Pro, and the '
+      'cost returns with an automatic channel', (tester) async {
+    final fixture = _Fixture([
+      _reminder('INSTAGRAM_REELS', 'rem-ig'),
+      _automatic('YOUTUBE_SHORTS', 'yt1'),
+    ]);
+    await _openChannels(tester, fixture);
+    await _tap(tester, _key('uploader-platform-INSTAGRAM_REELS'));
+    await goToUploaderStep(tester, 0);
+    expect(_key('uploader-post-quota-reminder-free'), findsOneWidget);
+    expect(_text('· ช่องทางแจ้งเตือนไม่ใช้เครดิต'), findsOneWidget);
+    expect(_key('uploader-post-quota-unit-hint'), findsNothing);
+
+    await goToUploaderStep(tester, 2);
+    await _tap(tester, _key('uploader-platform-YOUTUBE_SHORTS'));
+    await answerChannelSettingsSheets(tester);
+    await goToUploaderStep(tester, 0);
+    expect(_key('uploader-post-quota-unit-hint'), findsOneWidget);
+    expect(_key('uploader-post-quota-reminder-free'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a free-plan reminder post still costs a credit per channel',
+      (tester) async {
+    final fixture = _Fixture([_reminder('INSTAGRAM_REELS', 'rem-ig')])
+      ..quota = _basicQuota;
+    await _openChannels(tester, fixture);
+    await _tap(tester, _key('uploader-platform-INSTAGRAM_REELS'));
+    await goToUploaderStep(tester, 0);
+    expect(_key('uploader-post-quota-unit-hint'), findsOneWidget);
+    expect(_key('uploader-post-quota-reminder-free'), findsNothing);
+  });
+
   testWidgets('reminder channels alone stay one post', (tester) async {
     final fixture = _Fixture([
       _reminder('INSTAGRAM_REELS', 'rem-ig'),

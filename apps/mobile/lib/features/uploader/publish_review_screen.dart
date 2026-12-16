@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
+import '../reminders/reminder_status.dart';
 import '../shared/postdee_date_format.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
@@ -129,6 +130,7 @@ class PublishReviewSummary extends StatelessWidget {
     this.platformScheduledAt,
     this.platformFooters = const {},
     this.tiktokDraftCaptionIncluded = true,
+    this.reminderPlatforms = const {},
   });
 
   final String videoName;
@@ -162,6 +164,9 @@ class PublishReviewSummary extends StatelessWidget {
   /// Extra lines the caller adds at the bottom of a channel's row (already
   /// localized), such as the part of the clip a trimmed channel is sent.
   final Map<SocialPlatform, Widget> platformFooters;
+
+  /// See [PublishReviewChannelList.reminderPlatforms].
+  final Set<SocialPlatform> reminderPlatforms;
 
   String _scheduleLabel(BuildContext context) {
     final at = scheduledAt;
@@ -318,6 +323,7 @@ class PublishReviewSummary extends StatelessWidget {
           onEditPlatforms: onEditPlatforms,
           platformFooters: platformFooters,
           tiktokDraftCaptionIncluded: tiktokDraftCaptionIncluded,
+          reminderPlatforms: reminderPlatforms,
         ),
         if (showSchedule) ...[
           const SizedBox(height: 9),
@@ -357,9 +363,15 @@ class PublishReviewChannelList extends StatelessWidget {
     this.platformFooters = const {},
     this.showYouTubeTitle = true,
     this.tiktokDraftCaptionIncluded = true,
+    this.reminderPlatforms = const {},
   });
 
   final List<SocialPlatform> platforms;
+
+  /// Channels that are reminder channels of the chosen account (reminder
+  /// channels, 2026-12-16): PostDee only reminds the member to post them, so
+  /// their rows show that instead of automatic-post settings.
+  final Set<SocialPlatform> reminderPlatforms;
 
   /// Settings already resolved for the caption.
   final PlatformPublishSettings platformSettings;
@@ -433,6 +445,7 @@ class PublishReviewChannelList extends StatelessWidget {
             footer: platformFooters[platform],
             showYouTubeTitle: showYouTubeTitle,
             tiktokDraftCaptionIncluded: tiktokDraftCaptionIncluded,
+            reminder: reminderPlatforms.contains(platform),
           ),
         if (platforms.contains(SocialPlatform.youtubeShorts)) ...[
           const YouTubeUploadNotice(),
@@ -647,6 +660,7 @@ class _PlatformOutcomeRow extends StatelessWidget {
     this.footer,
     this.showYouTubeTitle = true,
     this.tiktokDraftCaptionIncluded = true,
+    this.reminder = false,
   });
 
   final SocialPlatform platform;
@@ -656,6 +670,10 @@ class _PlatformOutcomeRow extends StatelessWidget {
   final Widget? footer;
   final bool showYouTubeTitle;
   final bool tiktokDraftCaptionIncluded;
+
+  /// A reminder channel: one line on how it works replaces the outcome, the
+  /// detail lines and the Instagram note, which are for automatic posts.
+  final bool reminder;
 
   @override
   Widget build(BuildContext context) {
@@ -674,7 +692,14 @@ class _PlatformOutcomeRow extends StatelessWidget {
     final tiktokDraftWithoutCaption = platform == SocialPlatform.tiktok &&
         settings.tiktokPublishMode == TikTokPublishMode.inboxDraft &&
         !tiktokDraftCaptionIncluded;
-    final details = switch (platform) {
+    final app = reminderAppName(platform.apiValue);
+    final reminderLine = reminder
+        ? reviewText(
+            context,
+            'PostDee จะเตือนเมื่อถึงเวลา แล้วคุณกดโพสต์ในแอป $app เอง',
+            'PostDee will remind you when it is time. Then you post it in the $app app yourself.')
+        : null;
+    final details = reminder ? const <String>[] : switch (platform) {
       SocialPlatform.tiktok
           when settings.tiktokPublishMode == TikTokPublishMode.directPost =>
         [
@@ -752,19 +777,36 @@ class _PlatformOutcomeRow extends StatelessWidget {
                   ),
                 ],
                 const SizedBox(height: 2),
-                ReviewText(
-                  outcome ?? 'ยังไม่ทราบรูปแบบเผยแพร่',
-                  key: ValueKey(
-                    'publish-review-outcome-${platform.apiValue}',
+                if (reminderLine != null)
+                  PostDeeBalancedWrap(
+                    key: ValueKey(
+                        'publish-review-outcome-${platform.apiValue}'),
+                    child: Text(
+                      keepWordsTogether(reminderLine),
+                      style: TextStyle(
+                        fontSize: AppTheme.fontCaption,
+                        height: 1.4,
+                        fontWeight: FontWeight.w600,
+                        color: isKnown
+                            ? AppTheme.textSecondary
+                            : Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  )
+                else
+                  ReviewText(
+                    outcome ?? 'ยังไม่ทราบรูปแบบเผยแพร่',
+                    key: ValueKey(
+                      'publish-review-outcome-${platform.apiValue}',
+                    ),
+                    style: TextStyle(
+                      fontSize: AppTheme.fontCaption,
+                      fontWeight: FontWeight.w600,
+                      color: isKnown
+                          ? AppTheme.textSecondary
+                          : Theme.of(context).colorScheme.error,
+                    ),
                   ),
-                  style: TextStyle(
-                    fontSize: AppTheme.fontCaption,
-                    fontWeight: FontWeight.w600,
-                    color: isKnown
-                        ? AppTheme.textSecondary
-                        : Theme.of(context).colorScheme.error,
-                  ),
-                ),
                 if (lines.isNotEmpty) ...[
                   const SizedBox(height: 5),
                   for (final line in lines)
@@ -798,7 +840,7 @@ class _PlatformOutcomeRow extends StatelessWidget {
                     ),
                   )),
                 ],
-                if (platform == SocialPlatform.instagramReels) ...[
+                if (platform == SocialPlatform.instagramReels && !reminder) ...[
                   const SizedBox(height: 5),
                   ReviewText(
                     'Instagram ตั้งเป็นส่วนตัวรายโพสต์ไม่ได้ ถ้าบัญชีเป็นสาธารณะ ทุกคนจะเห็นวิดีโอนี้',

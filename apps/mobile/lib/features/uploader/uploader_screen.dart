@@ -183,6 +183,7 @@ part 'uploader_video_preview_card.dart';
 part 'uploader_public_posting.dart';
 part 'uploader_cover_upload.dart';
 part 'uploader_reminder_channels.dart';
+part 'uploader_post_quota.dart';
 
 typedef UploaderSubscriptionLoader = Future<SubscriptionStatusResult>
     Function();
@@ -8830,6 +8831,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 platformScheduledAt: _separateScheduledAt,
                                 platformSettings: _resolvedPlatformSettings,
                                 connectionDisplayNames: _reviewIdentities,
+                                reminderPlatforms: _reminderChannelPlatforms,
                                 tiktokDraftCaptionIncluded:
                                     _tikTokDraftCaptionIncluded,
                                 coverResult: _coverResult,
@@ -9290,38 +9292,6 @@ class _UploaderScreenState extends State<UploaderScreen>
           _buildCaptionQuotaStatus(context),
         ],
       );
-
-  Widget _buildPostQuota() {
-    if (_isLoadingPostQuota) {
-      return UploaderText('กำลังโหลดเครดิตโพสต์...',
-          key: const ValueKey('uploader-post-quota-loading'),
-          style: Theme.of(context)
-              .textTheme
-              .bodySmall
-              ?.copyWith(color: AppTheme.textSecondary));
-    }
-    if (_postQuotaLoadFailed) {
-      return Row(children: [
-        Expanded(
-          child: UploaderText('โหลดเครดิตโพสต์ไม่สำเร็จ',
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.copyWith(color: AppTheme.textSecondary)),
-        ),
-        IconButton(
-          key: const ValueKey('uploader-post-quota-retry'),
-          tooltip: localizeUploaderMessage(context, 'โหลดเครดิตโพสต์อีกครั้ง'),
-          onPressed: _loadPostQuota,
-          icon: const Icon(Icons.refresh_rounded),
-        ),
-      ]);
-    }
-    final quota = _postQuota;
-    return quota == null
-        ? const SizedBox.shrink()
-        : PostQuotaStrip(subscription: quota);
-  }
 
   // Shown under "สไตล์การเขียน" on the AI settings sheet: the tone and the
   // length the next caption uses, in short words (owner request 2026-11-27;

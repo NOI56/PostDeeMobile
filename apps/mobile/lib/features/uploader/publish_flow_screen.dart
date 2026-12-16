@@ -11,6 +11,7 @@ import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
 import '../posts/posts_screen.dart';
+import '../reminders/reminder_finish_screen.dart';
 import '../shared/post_delivery_outcome.dart';
 import '../shared/postdee_card.dart';
 import '../shared/postdee_date_format.dart';
@@ -26,6 +27,7 @@ import '../shared/postdee_toast.dart';
 import '../shared/tiktok_draft_next_step.dart';
 import 'publish_background_send.dart';
 import 'publish_flow_localizations.dart';
+import 'publish_flow_reminder_result.dart';
 import 'publish_flow_set_result.dart';
 import 'publish_submission_localizations.dart';
 
@@ -151,6 +153,7 @@ class PublishFlowScreen extends StatefulWidget {
     required this.publish,
     this.cancellation,
     this.onViewPost,
+    this.onOpenReminder,
     this.separateSchedule,
     this.readSeparatePosts,
     this.readErrorNote,
@@ -178,6 +181,10 @@ class PublishFlowScreen extends StatefulWidget {
   /// is sent. Null keeps the screen without a Cancel action.
   final PublishCancellation? cancellation;
   final ValueChanged<String>? onViewPost;
+
+  /// Opens where the member posts a reminder post sent now (the result's
+  /// "โพสต์ตอนนี้"); null opens [ReminderFinishScreen].
+  final ValueChanged<String>? onOpenReminder;
 
   /// Each channel's own time (null value = post now) when the channels were
   /// sent as separate posts. The done view then lists one row per channel,
@@ -477,6 +484,19 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
     }
   }
 
+  void _openReminder(String postId) {
+    final onOpenReminder = widget.onOpenReminder;
+    if (!mounted || !_viewPostSession.isCurrent) {
+      _openPost(postId); // Another account: the post list's own message.
+    } else if (onOpenReminder != null) {
+      onOpenReminder(postId);
+    } else {
+      Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) =>
+              ReminderFinishScreen(postId: postId, waitForDue: true)));
+    }
+  }
+
   void _handleBlockedPop(bool didPop, Object? _) {
     if (didPop || !_isPublishing) return;
     final message = switch (_cancelState) {
@@ -524,6 +544,7 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
                           ? const []
                           : widget.readSeparatePosts?.call() ?? const [],
                       onOpenPost: _openPost,
+                      onOpenReminder: _openReminder,
                       note: widget.readDoneNote?.call(),
                       setResult: widget.readSetResult?.call(),
                       tiktokCaption: widget.tiktokCaption,
@@ -1154,6 +1175,7 @@ class _PublishDoneView extends StatelessWidget {
     this.separateSchedule,
     this.separatePosts = const [],
     required this.onOpenPost,
+    required this.onOpenReminder,
     this.note,
     this.setResult,
     this.tiktokCaption,
@@ -1178,22 +1200,27 @@ class _PublishDoneView extends StatelessWidget {
   final Map<SocialPlatform, DateTime?>? separateSchedule;
   final List<QueuedPostResult> separatePosts;
   final ValueChanged<String> onOpenPost;
+  final ValueChanged<String> onOpenReminder;
 
-  /// Results of every post this screen reports: the one post, or each
-  /// separate per-channel post once.
-  List<PostPlatformResult> get _allResults {
+  /// Every post this screen reports: the one post, or each separate
+  /// per-channel post once.
+  List<QueuedPostResult> get _allPosts {
     final set = setResult;
-    if (separateSchedule == null && set == null) return post.platformResults;
+    if (separateSchedule == null && set == null) return [post];
     final seen = <String>{};
     return [
-      for (final candidate in [
-        ...separatePosts,
-        ...?set?.posts,
-        post,
-      ])
-        if (seen.add(candidate.id)) ...candidate.platformResults,
+      for (final candidate in [...separatePosts, ...?set?.posts, post])
+        if (seen.add(candidate.id)) candidate,
     ];
   }
+
+  List<PostPlatformResult> get _allResults =>
+      [for (final candidate in _allPosts) ...candidate.platformResults];
+
+  /// Every post goes only to reminder channels and still waits: PostDee
+  /// reminds the member instead of posting (publish_flow_reminder_result.dart).
+  bool get _reminderOnly =>
+      setResult == null && publishResultIsReminderOnly(_allPosts);
 
   bool get _failed => post.status.toUpperCase() == 'FAILED';
 
@@ -1368,7 +1395,14 @@ class _PublishDoneView extends StatelessWidget {
                   color: AppTheme.textMuted,
                 ),
               )),
-            ] else ...[
+            ] else if (_reminderOnly)
+              PublishReminderHeadline(
+                scheduled: isScheduled,
+                channels: platforms.length,
+                scheduledAt: separateSchedule == null ? scheduledAt : null,
+                titleStyle: _titleStyle,
+              )
+            else ...[
               PublishFlowText(
                 _title,
                 textAlign: TextAlign.center,
@@ -1393,6 +1427,7 @@ class _PublishDoneView extends StatelessWidget {
                   style: AppTheme.bodyStrong,
                 )),
               ],
+              PublishReminderMixedNote(posts: _allPosts),
             ],
             const SizedBox(height: 16),
             if (note case final note? when note.trim().isNotEmpty) ...[
@@ -1468,6 +1503,14 @@ class _PublishDoneView extends StatelessWidget {
                   caption: setResult == null ? tiktokCaption : null),
             ],
             const SizedBox(height: 30),
+            // A reminder post sent now can be posted straight away.
+            if (_reminderOnly && !isScheduled && separateSchedule == null)
+              PublishReminderNowActions(
+                onPostNow: () => onOpenReminder(post.id),
+                onFinish: () =>
+                    Navigator.of(context).pop(PublishFlowAction.finish),
+              )
+            else ...[
             if (separateSchedule == null && setResult == null) ...[
               SizedBox(
                 width: double.infinity,
@@ -1502,6 +1545,7 @@ class _PublishDoneView extends StatelessWidget {
                 child: const PublishFlowText('เสร็จสิ้น'),
               )),
             ),
+            ],
           ],
         ),
       ),

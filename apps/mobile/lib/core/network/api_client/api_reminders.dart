@@ -1,0 +1,364 @@
+part of '../postdee_api_client.dart';
+
+/// Reminder channels (API 2026-12-16, "Reminder channels" in API.md).
+///
+/// Meta's APIs cannot post to an Instagram personal account, a Facebook
+/// personal profile or a Facebook group. A member may still add one as a
+/// reminder channel, by name only. When a post to it is due the server
+/// sends one push (`post_reminder`); the member opens PostDee, hands the
+/// clip and caption to the Instagram or Facebook app, posts there, then
+/// tells PostDee the result.
+///
+/// The app names the `REMINDER` token in [postDeePlatformsHeader], so the
+/// server lists reminder channels as connected (with
+/// [SocialConnectionResult.deliveryMode] `REMINDER`) and accepts posts to
+/// them. Everything here is additive: an older server sends none of it.
+
+/// `deliveryMode` of a reminder channel, a reminder post and its rows.
+const reminderDeliveryMode = 'REMINDER';
+
+/// The `POST /devices` capability of an app that shows the reminder screen.
+/// A device without it gets a push that asks the member to update PostDee.
+const reminderDeviceCapability = 'reminders';
+
+/// What this build tells `POST /devices` it can show: the reminder screen
+/// only in the Android app, which can hand a clip to another app. The
+/// website and the iPhone app send nothing, so they get the "update" push.
+List<String>? reminderDeviceCapabilities({
+  bool isWeb = kIsWeb,
+  bool Function()? isAndroid,
+}) =>
+    !isWeb && (isAndroid ?? _platformIsAndroid)()
+        ? const [reminderDeviceCapability]
+        : null;
+
+bool _platformIsAndroid() => Platform.isAndroid;
+
+// Answers of the reminder channel routes and of POST /posts.
+const reminderChannelsDisabledCode = 'REMINDER_CHANNELS_DISABLED';
+const reminderChannelSeparatePostCode = 'REMINDER_CHANNEL_SEPARATE_POST';
+const reminderChannelAppUpdateRequiredCode =
+    'REMINDER_CHANNEL_APP_UPDATE_REQUIRED';
+const reminderChannelPlatformUnsupportedCode =
+    'REMINDER_CHANNEL_PLATFORM_UNSUPPORTED';
+const reminderChannelNameInvalidCode = 'REMINDER_CHANNEL_NAME_INVALID';
+const reminderChannelKindInvalidCode = 'REMINDER_CHANNEL_KIND_INVALID';
+const reminderChannelChangeEmptyCode = 'REMINDER_CHANNEL_CHANGE_EMPTY';
+const reminderChannelNotFoundCode = 'REMINDER_CHANNEL_NOT_FOUND';
+const socialSlotOccupiedCode = 'SOCIAL_SLOT_OCCUPIED';
+
+// Answers of the member's reminder routes.
+const reminderPostNotFoundCode = 'REMINDER_POST_NOT_FOUND';
+const reminderResultInvalidCode = 'REMINDER_RESULT_INVALID';
+const reminderNotDueCode = 'REMINDER_NOT_DUE';
+const reminderAlreadyFinishedCode = 'REMINDER_ALREADY_FINISHED';
+
+// A reminder row's platform result `errorMessage`.
+const reminderNotPostedError = 'REMINDER_NOT_POSTED';
+const reminderExpiredError = 'REMINDER_EXPIRED';
+const reminderChannelRemovedError = 'REMINDER_CHANNEL_REMOVED';
+const reminderNotSentError = 'REMINDER_NOT_SENT';
+
+/// The longest reminder channel name the API accepts, in characters.
+const reminderChannelNameMaxLength = 60;
+
+/// The member's name for a reminder channel as the API checks it: trimmed,
+/// 1-60 characters, no control characters. Null when it is not usable.
+String? readReminderChannelName(String value) {
+  final name = value.trim();
+  if (name.isEmpty ||
+      name.runes.length > reminderChannelNameMaxLength ||
+      RegExp('[\u0000-\u001f\u007f]').hasMatch(name)) {
+    return null;
+  }
+  return name;
+}
+
+/// Which kind of account a reminder channel is.
+enum ReminderAccountKind {
+  /// An Instagram personal account.
+  personal('PERSONAL'),
+
+  /// A Facebook personal profile.
+  profile('PROFILE'),
+
+  /// A Facebook group the member posts in.
+  group('GROUP');
+
+  const ReminderAccountKind(this.apiValue);
+
+  final String apiValue;
+
+  /// The platform this kind belongs to.
+  String get platform => this == personal ? 'INSTAGRAM_REELS' : 'FACEBOOK_REELS';
+
+  static ReminderAccountKind? fromApi(Object? value) {
+    for (final kind in values) {
+      if (kind.apiValue == value) return kind;
+    }
+    return null;
+  }
+}
+
+/// Where a reminder row is: before its time, pushed and waiting for the
+/// member, or finished. [notSent] means PostDee could not send the reminder
+/// (its credit came back); a platform result says so by having no
+/// `memberAction`.
+enum ReminderState {
+  waiting('WAITING'),
+  due('DUE'),
+  posted('POSTED'),
+  notPosted('NOT_POSTED'),
+  expired('EXPIRED'),
+  notSent('NOT_SENT');
+
+  const ReminderState(this.apiValue);
+
+  final String apiValue;
+
+  /// No answer can change it any more.
+  bool get isFinal => this != waiting && this != due;
+
+  static ReminderState? fromApi(Object? value) {
+    for (final state in values) {
+      if (state.apiValue == value) return state;
+    }
+    return null;
+  }
+}
+
+/// The member's answer to a reminder.
+enum ReminderResult {
+  posted('POSTED'),
+  notPosted('NOT_POSTED');
+
+  const ReminderResult(this.apiValue);
+
+  final String apiValue;
+}
+
+/// A platform result's `memberAction`: every state but [ReminderState.notSent],
+/// which the API says by leaving it out.
+ReminderState? _readMemberAction(Object? value) {
+  final state = ReminderState.fromApi(value);
+  return state == ReminderState.notSent ? null : state;
+}
+
+DateTime? _readReminderTime(Object? value) =>
+    value is String && value.trim().isNotEmpty
+        ? DateTime.tryParse(value.trim())
+        : null;
+
+/// One reminder channel of a reminder post (`GET /posts/:id/reminders`).
+class PostReminder {
+  const PostReminder({
+    required this.platform,
+    required this.caption,
+    required this.state,
+    this.displayName,
+    this.accountKind,
+    this.videoDownloadUrl,
+    this.notifiedAt,
+    this.expiresAt,
+    this.confirmedAt,
+  });
+
+  /// API platform value: `INSTAGRAM_REELS` or `FACEBOOK_REELS`.
+  final String platform;
+
+  /// The platform's own caption, ready to paste.
+  final String caption;
+  final ReminderState state;
+
+  /// The member's name for the channel; the member's own data.
+  final String? displayName;
+  final ReminderAccountKind? accountKind;
+
+  /// A short-lived https link to this platform's video file while PostDee
+  /// keeps it. Never sent by the result answer.
+  final Uri? videoDownloadUrl;
+  final DateTime? notifiedAt;
+
+  /// When the member's time to answer ends (only while [state] is due).
+  final DateTime? expiresAt;
+  final DateTime? confirmedAt;
+
+  /// Null when the entry has no platform or no known state.
+  static PostReminder? tryParse(Object? raw) {
+    if (raw is! Map) return null;
+    final platform = raw['platform'];
+    final state = ReminderState.fromApi(raw['state']);
+    if (platform is! String || platform.isEmpty || state == null) return null;
+    final name = raw['displayName'];
+    final caption = raw['caption'];
+    return PostReminder(
+      platform: platform,
+      caption: caption is String ? caption : '',
+      state: state,
+      displayName: name is String && name.trim().isNotEmpty ? name.trim() : null,
+      accountKind: ReminderAccountKind.fromApi(raw['accountKind']),
+      videoDownloadUrl: _readDownloadUrl(raw['videoDownloadUrl']),
+      notifiedAt: _readReminderTime(raw['notifiedAt']),
+      expiresAt: _readReminderTime(raw['expiresAt']),
+      confirmedAt: _readReminderTime(raw['confirmedAt']),
+    );
+  }
+
+  /// A plain https link only: the clip goes to a file on the phone.
+  static Uri? _readDownloadUrl(Object? raw) {
+    if (raw is! String) return null;
+    final uri = Uri.tryParse(raw.trim());
+    return uri != null &&
+            uri.scheme == 'https' &&
+            uri.host.isNotEmpty &&
+            uri.userInfo.isEmpty
+        ? uri
+        : null;
+  }
+}
+
+/// `GET /posts/:id/reminders`.
+class PostReminders {
+  const PostReminders({
+    required this.postId,
+    required this.postStatus,
+    required this.reminders,
+  });
+
+  final String postId;
+  final String postStatus;
+  final List<PostReminder> reminders;
+
+  factory PostReminders.fromJson(Map<String, Object?> json) {
+    final raw = json['reminders'];
+    final postId = json['postId'];
+    final status = json['postStatus'];
+    if (raw is! List || postId is! String) {
+      throw const ApiException('Reminder answer is missing its reminders',
+          code: reminderPostNotFoundCode);
+    }
+    return PostReminders(
+      postId: postId,
+      postStatus: status is String ? status : '',
+      reminders: List.unmodifiable(
+          raw.map(PostReminder.tryParse).whereType<PostReminder>()),
+    );
+  }
+}
+
+/// `POST /posts/:id/reminders/:platform/result`.
+class ReminderResultAnswer {
+  const ReminderResultAnswer({
+    required this.postId,
+    required this.postStatus,
+    this.reminder,
+  });
+
+  final String postId;
+  final String postStatus;
+
+  /// The row as it is now; null when the answer carried none.
+  final PostReminder? reminder;
+
+  factory ReminderResultAnswer.fromJson(Map<String, Object?> json) {
+    final postId = json['postId'];
+    final status = json['postStatus'];
+    return ReminderResultAnswer(
+      postId: postId is String ? postId : '',
+      postStatus: status is String ? status : '',
+      reminder: PostReminder.tryParse(json['reminder']),
+    );
+  }
+}
+
+/// What saving a reminder channel answers: the channel and the whole
+/// connections list, as `GET /social-connections` gives it.
+class ReminderChannelSaveResult {
+  const ReminderChannelSaveResult({
+    required this.connections,
+    this.channel,
+    this.setNumber,
+  });
+
+  final List<SocialConnectionResult> connections;
+  final SocialConnectionResult? channel;
+
+  /// The account set the channel was saved into.
+  final int? setNumber;
+}
+
+/// The reminder channel and reminder post calls. A mixin of
+/// [PostDeeApiClient] only, so test fakes that extend the client can answer
+/// them.
+mixin ReminderApiCalls {
+  PostDeeApiClient get _client => this as PostDeeApiClient;
+
+  /// Saves a reminder channel named [displayName] on [platform] (an API
+  /// value) into account set [setNumber], else the primary set. Answers
+  /// `409 SOCIAL_SLOT_OCCUPIED` when the set already holds an automatic
+  /// account on that platform.
+  Future<ReminderChannelSaveResult> createReminderChannel(
+    String platform, {
+    required String displayName,
+    required ReminderAccountKind accountKind,
+    int? setNumber,
+  }) async =>
+      _readReminderChannelSave(await _client._postJson(
+          '/social-connections/$platform/reminder', {
+        'displayName': displayName.trim(),
+        'accountKind': accountKind.apiValue,
+        if (setNumber != null) 'setNumber': setNumber,
+      }));
+
+  /// Renames the reminder channel of [platform] in account set [setNumber]
+  /// (else the primary set), or changes its kind.
+  Future<ReminderChannelSaveResult> updateReminderChannel(
+    String platform, {
+    String? displayName,
+    ReminderAccountKind? accountKind,
+    int? setNumber,
+  }) async =>
+      _readReminderChannelSave(await _client._patchJson(
+          '/social-connections/$platform/reminder', {
+        if (displayName != null) 'displayName': displayName.trim(),
+        if (accountKind != null) 'accountKind': accountKind.apiValue,
+        if (setNumber != null) 'setNumber': setNumber,
+      }));
+
+  /// The reminder channels of post [postId], with fresh clip links.
+  Future<PostReminders> loadPostReminders(String postId) async =>
+      PostReminders.fromJson(await _client._getJson(
+          '/posts/${Uri.encodeComponent(postId)}/reminders'));
+
+  /// Tells PostDee whether the member posted [platform] of [postId]. The
+  /// same answer again is accepted; "not posted" cannot be undone.
+  Future<ReminderResultAnswer> sendReminderResult(
+    String postId,
+    String platform,
+    ReminderResult result,
+  ) async =>
+      ReminderResultAnswer.fromJson(await _client._postJson(
+          '/posts/${Uri.encodeComponent(postId)}/reminders/'
+          '${Uri.encodeComponent(platform)}/result',
+          {'result': result.apiValue}));
+
+  ReminderChannelSaveResult _readReminderChannelSave(
+      Map<String, Object?> response) {
+    final raw = response['reminderChannel'];
+    SocialConnectionResult? channel;
+    int? setNumber;
+    if (raw is Map<String, Object?> && raw['platform'] is String) {
+      try {
+        channel = SocialConnectionResult.fromJson(raw);
+      } on TypeError {
+        channel = null;
+      }
+      setNumber = _readSocialAccountSetNumber(raw['setNumber']);
+    }
+    return ReminderChannelSaveResult(
+      connections: _client._readRefreshedSocialConnections(response),
+      channel: channel,
+      setNumber: setNumber,
+    );
+  }
+}

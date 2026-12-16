@@ -47,6 +47,8 @@ import 'home_load_health.dart';
 import 'home_service_status_banner.dart';
 import 'home_stats_card.dart' show PostStatsPostsLoader, PostStatsSummaryLoader;
 import '../profile/profile_avatar.dart';
+import '../reminders/reminder_finish_screen.dart';
+import '../reminders/reminder_home_card.dart';
 
 typedef HomeSubscriptionLoader = Future<SubscriptionStatusResult> Function();
 typedef HomeRecentPostsLoader = Future<List<PostSummaryResult>> Function();
@@ -130,6 +132,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final _apiClient = PostDeeApiClient();
   SubscriptionStatusResult? _subscription;
   List<PostSummaryResult> _recentPosts = const [];
+
+  /// Posts of the latest read waiting for the member to post a reminder.
+  List<PostSummaryResult> _reminderPosts = const [];
   bool _isLoadingSubscription = true;
   bool _isLoadingPosts = true;
   bool _hasLoadedPosts = false;
@@ -243,6 +248,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _loadHealth.clear();
       _subscription = null;
       _recentPosts = const [];
+      _reminderPosts = const [];
       _hasLoadedPosts = false;
       _postsLoadFailed = false;
       _subscriptionError = null;
@@ -350,6 +356,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 in groupPostsBySend(posts).take(homeLatestPostRows))
               ...row.posts,
           ];
+          _reminderPosts = postsWaitingForMember(posts);
           _hasLoadedPosts = true;
           _postsLoadFailed = false;
         });
@@ -504,6 +511,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (mounted) {
       await _loadSubscription(force: true);
     }
+  }
+
+  /// Where the member finishes a reminder post; Home reads its posts again
+  /// on the way back.
+  Future<void> _openReminderPost(PostSummaryResult post) async {
+    await Navigator.of(context).push<void>(MaterialPageRoute<void>(
+        builder: (_) => ReminderFinishScreen(
+            postId: post.id, scheduledAt: post.scheduledAt)));
+    if (mounted) await _loadRecentPosts(preserveContent: true);
   }
 
   /// [fromLatestPosts] is false for the "next scheduled post" card, which
@@ -701,6 +717,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       )),
                     ],
                     const SizedBox(height: 14),
+                    if (_reminderPosts.isNotEmpty) ...[
+                      ReminderHomeCard(
+                          posts: _reminderPosts, onOpen: _openReminderPost),
+                      const SizedBox(height: 14),
+                    ],
                     HomeActivitySection(
                       key: _activityKey,
                       isActive: widget.isActive,

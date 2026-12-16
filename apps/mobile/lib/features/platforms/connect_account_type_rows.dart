@@ -27,6 +27,7 @@ class ConnectAccountTypeKind {
     this.problem,
     this.details = const [],
     this.logo,
+    this.locked = false,
     required this.onTap,
   });
 
@@ -40,6 +41,10 @@ class ConnectAccountTypeKind {
   /// A platform logo before the row's text, for a way in through another
   /// platform.
   final SocialPlatform? logo;
+
+  /// The member's plan does not include this kind: a lock replaces the
+  /// chevron, and [onTap] opens the plans.
+  final bool locked;
   final VoidCallback onTap;
 }
 
@@ -148,7 +153,10 @@ class _KindRow extends StatelessWidget {
                   const SizedBox(width: AppTheme.spaceSm),
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
-                    child: Icon(Icons.chevron_right,
+                    child: Icon(
+                        kind.locked
+                            ? Icons.lock_outline_rounded
+                            : Icons.chevron_right,
                         color: AppTheme.textSecondary),
                   ),
                 ],

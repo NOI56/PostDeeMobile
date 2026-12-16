@@ -14,6 +14,9 @@ import '../notifications/post_result_signal.dart';
 import '../platforms/connections_screen.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
+import '../reminders/reminder_finish_screen.dart';
+import '../reminders/reminder_post_card.dart';
+import '../reminders/reminder_status.dart';
 import '../shared/post_status.dart';
 import '../shared/post_status_pill.dart';
 import '../shared/post_thumbnail_store.dart';
@@ -152,8 +155,11 @@ class _PostDetailScreenState extends State<PostDetailScreen>
   String _formatDate(DateTime value) =>
       _formatPostDetailDateTime(value, languageCode: _languageCode);
 
+  // A post that only waits for the member's reminder answer changes when
+  // they answer on the reminder screen, which refreshes this one.
   bool get _hasPendingPost =>
-      const {'QUEUED', 'PUBLISHING'}.contains(_post.status.toUpperCase());
+      const {'QUEUED', 'PUBLISHING'}.contains(_post.status.toUpperCase()) &&
+      !postOnlyWaitsForMember(_post);
   bool get _canReadVisible {
     if (!_ownerStillCurrent || !_foreground) return false;
     // A dialog's future can complete before didChangeDependencies rebuilds the
@@ -621,6 +627,14 @@ class _PostDetailScreenState extends State<PostDetailScreen>
 
   Color _platformStatusColor(SocialPlatform platform) {
     final result = _resultFor(platform);
+    if (result?.reminderState case final state?) {
+      return switch (state) {
+        ReminderState.posted => AppTheme.statusDoneInk,
+        ReminderState.due || ReminderState.waiting => AppTheme.statusWaitingInk,
+        ReminderState.notPosted => AppTheme.textMuted,
+        _ => Theme.of(context).colorScheme.error,
+      };
+    }
     if (result?.status.toUpperCase() == 'FAILED') {
       return Theme.of(context).colorScheme.error;
     }
@@ -643,6 +657,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
   }
 
   String _localizedPlatformError(String message) {
+    if (reminderErrorText(message, _languageCode) case final text?) return text;
     final captionLimit = RegExp(
             r'^Captions must not exceed (\d+) characters\. Shorten the caption before posting\.$')
         .firstMatch(message);
@@ -743,6 +758,17 @@ class _PostDetailScreenState extends State<PostDetailScreen>
         _languageCode,
         'โพสต์ไปยังช่องทางนี้ไม่สำเร็จ กรุณาลองใหม่ภายหลัง',
         'Could not post to this channel. Please try again later.');
+  }
+
+  /// Where the member finishes this post's reminder channels; the post is
+  /// read again on the way back.
+  Future<void> _openReminders() async {
+    await Navigator.of(context).push<void>(MaterialPageRoute<void>(
+        builder: (_) => ReminderFinishScreen(
+            postId: _post.id,
+            apiClient: widget.apiClient,
+            scheduledAt: _post.scheduledAt)));
+    if (mounted) unawaited(_refresh());
   }
 
   bool _isWebLink(String value) {
@@ -946,6 +972,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                         _text('เชื่อมต่ออีกครั้ง', 'Reconnect account'))),
                   )
                 else if (!paidPlanEnded &&
+                    result?.isReminder != true &&
                     (result?.status.toUpperCase() == 'FAILED' ||
                         (result == null &&
                             _post.status.toUpperCase() == 'FAILED')))
@@ -1703,6 +1730,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                   ),
                 )),
                 const SizedBox(height: 10),
+                ReminderPostCard(post: _post, onOpen: _openReminders),
                 for (final platform in _platforms) ...[
                   _buildPlatformCard(platform),
                 ],

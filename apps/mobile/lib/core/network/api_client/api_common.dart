@@ -26,6 +26,12 @@ const defaultColdStartReadRetryDelay = Duration(seconds: 2);
 /// its way, so Cancel closes that request within about this long.
 const uploadCancelPollInterval = Duration(milliseconds: 200);
 
+int? _readRetryAfterSeconds(Object? raw) {
+  if (raw is! num || !raw.isFinite || raw <= 0) return null;
+  // The screen clamps the wait; this only keeps the number sane.
+  return raw > 3600 ? 3600 : raw.ceil();
+}
+
 class ApiException implements Exception {
   const ApiException(this.message,
       {this.statusCode,

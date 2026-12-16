@@ -117,6 +117,7 @@ class NotificationsScreen extends StatefulWidget {
       this.items,
       this.center,
       this.onOpenPost,
+      this.onOpenReminder,
       this.onOpenSupportChat,
       this.onOpenConnectChannels,
       this.onOpenAdminConsole,
@@ -125,6 +126,10 @@ class NotificationsScreen extends StatefulWidget {
       this.permission,
       this.openNotificationSettings});
   final ValueChanged<String>? onOpenPost;
+
+  /// Opens where the member finishes a due reminder post; without it the
+  /// post's details open.
+  final ValueChanged<String>? onOpenReminder;
 
   /// Opens the support chat from a "the team replied" notification.
   final VoidCallback? onOpenSupportChat;
@@ -251,6 +256,15 @@ class _NotificationsScreenState extends State<NotificationsScreen>
   /// the admin console.
   VoidCallback? _tapAction(NotificationItem item) {
     final postId = item.postId;
+    final openReminder = widget.onOpenReminder;
+    if (postId != null &&
+        openReminder != null &&
+        (item.sourceNotification?.opensReminder ?? false)) {
+      return () {
+        _markRead(item);
+        openReminder(postId);
+      };
+    }
     final openPost = widget.onOpenPost;
     if (postId != null && openPost != null) {
       return () {

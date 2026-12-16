@@ -378,6 +378,10 @@ const _messages = <String, String>{
   'ส่งเป็น Facebook Reels ไปยังเพจที่แสดงด้านบน':
       'Send as Facebook Reels to the Page shown above.',
   'เผยแพร่บนเพจ': 'Publish to Page',
+  // Reminder channels (uploader_reminder_channels.dart).
+  'แจ้งเตือนให้โพสต์เอง': 'Reminds you to post',
+  'PostDee เตือนเมื่อถึงเวลา แล้วคุณโพสต์ในแอปเอง':
+      'PostDee reminds you when it is time, then you post it in the app yourself.',
   'เก็บเป็นร่างบนเพจ': 'Save as Page draft',
   'คลิปจะถูกส่งไปเพจ Facebook จริง และใช้เครดิตโพสต์ เปิด Facebook เพื่อเผยแพร่ต่อ ร่างนี้ไม่ได้อยู่ใน PostDee':
       'The video is sent to your Facebook Page and uses a post credit. Open Facebook to publish it. This is not a PostDee draft.',

@@ -56,7 +56,7 @@ void main() {
       });
       addTearDown(() => server.close(force: true));
       final connections = await _client(server).listSocialConnections();
-      expect(headers.single.value(postDeePlatformsHeader), 'THREADS');
+      expect(headers.single.value(postDeePlatformsHeader), 'THREADS,REMINDER');
       expect(postDeePlatformsHeader, 'X-PostDee-Platforms');
       expect(connections.map((c) => c.platform),
           [..._fourPlatforms, 'THREADS']);
@@ -83,7 +83,7 @@ void main() {
       });
       addTearDown(() => server.close(force: true));
       final readiness = await _client(server).loadSocialPublishingReadiness();
-      expect(headers.single.value(postDeePlatformsHeader), 'THREADS');
+      expect(headers.single.value(postDeePlatformsHeader), 'THREADS,REMINDER');
       expect(readiness.map((entry) => entry.platform).last, 'THREADS');
       expect(
           (readiness as SocialPublishingReadinessList)

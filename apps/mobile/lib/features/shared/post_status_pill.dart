@@ -31,7 +31,7 @@ class PostStatusPill extends StatelessWidget {
       label: info.label,
       background: info.background,
       foreground: info.foreground,
-      sending: sending,
+      sending: sending && !info.waitsForMember,
       icon: info.icon,
       fontSize: compact ? AppTheme.fontMicro : AppTheme.fontCaption,
       wrapLabel: wrapLabel,

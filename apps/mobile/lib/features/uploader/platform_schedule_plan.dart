@@ -40,6 +40,7 @@ class PlatformSchedulePlan {
     Map<SocialPlatform, String> acceptedPostIds = const {},
     this.submissionStarted = false,
     this.splitForTrim = false,
+    this.splitForReminder = false,
   })  : _times = times,
         _acceptedPostIds = acceptedPostIds;
 
@@ -55,6 +56,13 @@ class PlatformSchedulePlan {
   /// per channel. Every part then uses the post's one shared time, and
   /// reopening the draft does not turn on "schedule each channel".
   final bool splitForTrim;
+
+  /// True when the channels go as separate posts only because reminder
+  /// channels and automatic ones were chosen together, which the server
+  /// takes only as separate posts (reminder channels, 2026-12-16). As with
+  /// [splitForTrim], every part uses the post's one shared time and
+  /// reopening the draft does not turn on "schedule each channel".
+  final bool splitForReminder;
 
   /// UTC instants per channel; a null value means post now.
   Map<SocialPlatform, DateTime?> get times => Map.unmodifiable({
@@ -141,6 +149,7 @@ class PlatformSchedulePlan {
       'started': submissionStarted,
       // Absent from older drafts and from the seller's own per-channel plan.
       if (splitForTrim) 'trimSplit': true,
+      if (splitForReminder) 'reminderSplit': true,
     };
   }
 
@@ -179,6 +188,7 @@ class PlatformSchedulePlan {
       acceptedPostIds: accepted,
       submissionStarted: json['started'] == true,
       splitForTrim: json['trimSplit'] == true,
+      splitForReminder: json['reminderSplit'] == true,
     );
   }
 
@@ -212,6 +222,7 @@ class PlatformSchedulePlan {
         acceptedPostIds: Map.unmodifiable(acceptedPostIds ?? _acceptedPostIds),
         submissionStarted: submissionStarted ?? this.submissionStarted,
         splitForTrim: splitForTrim,
+        splitForReminder: splitForReminder,
       );
 
   static SocialPlatform? _platformFor(Object? apiValue) {
@@ -227,6 +238,7 @@ class PlatformSchedulePlan {
       other is PlatformSchedulePlan &&
       other.submissionStarted == submissionStarted &&
       other.splitForTrim == splitForTrim &&
+      other.splitForReminder == splitForReminder &&
       mapEquals(other.times, times) &&
       mapEquals(other._acceptedPostIds, _acceptedPostIds);
 
@@ -234,6 +246,7 @@ class PlatformSchedulePlan {
   int get hashCode => Object.hash(
         submissionStarted,
         splitForTrim,
+        splitForReminder,
         Object.hashAllUnordered(
           times.entries.map((entry) => Object.hash(entry.key, entry.value)),
         ),

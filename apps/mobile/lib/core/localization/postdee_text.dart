@@ -33,6 +33,7 @@ import 'postdee_copy_instagram_sign_in.dart';
 import 'postdee_copy_youtube_channel.dart';
 import 'postdee_copy_connect_other_account.dart';
 import 'postdee_copy_connect_account_type.dart';
+import 'postdee_copy_reminders.dart';
 import 'postdee_localizations.dart';
 import 'postdee_ui_languages.dart';
 import 'postdee_copy_profile_photo.dart';
@@ -116,6 +117,7 @@ final postDeeUiTranslations = Map<String, (String, String)>.unmodifiable({
   ...instagramProAccountUiTranslations,
   ...connectOtherAccountUiTranslations,
   ...connectAccountTypeUiTranslations,
+  ...remindersUiTranslations,
   ...cloudClipUiTranslations,
   ...clipGalleryUiTranslations,
   ...catalogGapUiTranslations,

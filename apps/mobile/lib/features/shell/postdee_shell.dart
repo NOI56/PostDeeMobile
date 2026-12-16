@@ -97,6 +97,9 @@ import 'sign_in_web_bar.dart';
 import 'sign_in_web_extras.dart';
 import 'sign_in_web_panel.dart';
 import '../profile/profile_photo_store.dart';
+import '../reminders/reminder_finish_screen.dart';
+
+part 'shell_push_wiring.dart';
 
 // The light "Sign in with Google" button from Google's branding guidelines
 // (developers.google.com/identity/branding-guidelines). Brand values, not
@@ -278,57 +281,8 @@ class _PostDeeShellState extends State<PostDeeShell> {
       PostDeeAuthSessionStore.instance
           .setAuthCredentialRefresher(firebaseAuthCredentialRefresher);
     }
-    // Start push delivery. The factory returns a no-op gateway unless Firebase
-    // is enabled and initialized, so this is harmless in dev and tests.
-    _pushMessagingGateway = widget.pushMessagingGateway ??
-        createPushMessagingGatewayFromConfig(
-          firebaseBootstrapResult: widget.firebaseBootstrapResult,
-          registerBoundToken: (token, binding) => PostDeeApiClient(sessionBinding: binding)
-              .registerDeviceToken(token,
-                  language: widget.languageController.locale?.languageCode ?? 'en'),
-          unregisterToken: (token, session) =>
-              PostDeeApiClient(authTokenProvider: () async => session.idToken)
-                  .unregisterDeviceToken(token),
-          onOpenPost: (postId) {
-            final binding = PostDeeAuthSessionStore.instance.captureSession();
-            final owner = _authController.session.stableUserId;
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted && binding.isCurrent && owner == _authController.session.stableUserId) {
-                // Home, All posts and Calendar read the post's status again.
-                PostResultSignal.instance.notify(postId, ownerUserId: owner);
-                unawaited(_openNotificationPost(postId));
-              }
-            });
-          },
-          onOpenSupportChat: () {
-            final binding = PostDeeAuthSessionStore.instance.captureSession();
-            final owner = _authController.session.stableUserId;
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              // A chat already on screen refreshes itself on resume.
-              if (mounted &&
-                  binding.isCurrent &&
-                  owner == _authController.session.stableUserId &&
-                  !SupportChatScreen.isOpen) {
-                unawaited(_openSupportChat());
-              }
-            });
-          },
-          // An account-set cleanup notice opens Connect channels, where the
-          // member can renew, reconnect or connect again.
-          onOpenConnectChannels: () {
-            final binding = PostDeeAuthSessionStore.instance.captureSession();
-            final owner = _authController.session.stableUserId;
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted &&
-                  binding.isCurrent &&
-                  owner == _authController.session.stableUserId) {
-                unawaited(_openHomeConnections());
-              }
-            });
-          },
-          onOpenAdminConsole: () => unawaited(openAdminConsole()),
-          onForegroundPostResult: _showPostResultBanner,
-        );
+    // Start push delivery (shell_push_wiring.dart).
+    _pushMessagingGateway = widget.pushMessagingGateway ?? _createPushGateway();
     _notificationOwnerUserId = _authController.session.stableUserId;
     widget.languageController.addListener(_handlePushLanguageChanged);
     final gateway = _pushMessagingGateway;
@@ -513,6 +467,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
     final route = MaterialPageRoute<void>(
       builder: (context) => NotificationsScreen(
         onOpenPost: (postId) => unawaited(_openNotificationPost(postId)),
+        onOpenReminder: (postId) => unawaited(_openReminderPost(postId)),
         onOpenSupportChat: () => unawaited(_openSupportChat()),
         onOpenConnectChannels: () => unawaited(_openHomeConnections()),
         onOpenAdminConsole: () => unawaited(openAdminConsole()),
@@ -561,38 +516,6 @@ class _PostDeeShellState extends State<PostDeeShell> {
   /// A post result that arrives while the app is open drops down from the
   /// top of the screen; a tap opens the post like the phone's notification.
   final _postResultBanner = PostResultBannerPresenter();
-
-  // Called from the push stream, never during a build, so the banner goes on
-  // screen at once; the gateway has already checked the push's account.
-  void _showPostResultBanner(PushNotificationMessage message) {
-    if (!mounted || !_authController.session.isSignedIn) return;
-    // The screens that show the post's status read it again quietly, so
-    // they agree with the banner without a pull to refresh.
-    final postId = message.postId;
-    if (postId != null) {
-      PostResultSignal.instance.notify(postId,
-          ownerUserId: _authController.session.stableUserId);
-    }
-    final overlay = Overlay.maybeOf(context, rootOverlay: true);
-    if (overlay == null) return;
-    _postResultBanner.showMessage(overlay, message,
-        onOpenPost: (postId) => unawaited(_openNotificationPost(postId)));
-  }
-
-  Future<void> _openNotificationPost(String postId) async {
-    if (!mounted ||
-        !_authController.session.isSignedIn ||
-        _authController.session.stableUserId == null) {
-      return;
-    }
-    final route = MaterialPageRoute<void>(
-      builder: (_) =>
-          PostDetailLoaderScreen(postId: postId, onPostAgain: _postAgain),
-    );
-    _notificationRoutes.add(route);
-    await _pageNavigator.push<void>(route);
-    _notificationRoutes.remove(route);
-  }
 
   /// Opens the support chat from Account or a "the team replied"
   /// notification. Like a notification's post, it closes when the signed-in

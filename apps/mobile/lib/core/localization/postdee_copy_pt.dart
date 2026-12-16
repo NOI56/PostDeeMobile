@@ -25,6 +25,7 @@ import 'postdee_copy_instagram_sign_in.dart';
 import 'postdee_copy_youtube_channel.dart';
 import 'postdee_copy_connect_other_account.dart';
 import 'postdee_copy_connect_account_type.dart';
+import 'postdee_copy_reminders.dart';
 import 'postdee_copy_profile_photo.dart';
 import 'postdee_copy_connect_again.dart';
 import 'postdee_copy_clip_group_retime.dart';
@@ -50,6 +51,7 @@ const portugueseUiTranslations = <String, String>{
   ...instagramProAccountPortugueseUiTranslations,
   ...connectOtherAccountPortugueseUiTranslations,
   ...connectAccountTypePortugueseUiTranslations,
+  ...remindersPortugueseUiTranslations,
   ...cloudClipPortugueseUiTranslations,
   ...clipGalleryPortugueseUiTranslations,
   'Privacy Policy':

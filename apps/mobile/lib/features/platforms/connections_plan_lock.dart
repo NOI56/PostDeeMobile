@@ -14,6 +14,26 @@ extension _ConnectionsPlanLock on _ConnectedPlatformsCardState {
   String get _planLockedNote =>
       _text('ใช้ได้เมื่อสมัครแพ็กเกจ', 'Available with a paid plan');
 
+  /// A plan-locked Instagram or Facebook that is not connected, while the
+  /// server offers reminder channels: the free plan may still add it as a
+  /// reminder channel (owner rule 2026-12-16), so the row offers Connect
+  /// and the account type sheet locks only the automatic kinds. The switch
+  /// off keeps the row exactly as before.
+  bool _planLockedOffersReminder(SocialConnectionResult? status) =>
+      _reminderChannelsEnabled &&
+      _planLocked(status) &&
+      status?.connected != true &&
+      (status?.platform == SocialPlatform.instagramReels.apiValue ||
+          status?.platform == SocialPlatform.facebookReels.apiValue);
+
+  /// The row shows the plans instead of Connect.
+  bool _showsPlansInsteadOfConnect(SocialConnectionResult? status) =>
+      _planLocked(status) && !_planLockedOffersReminder(status);
+
+  String get _planLockedReminderNote => _text(
+      'โพสต์อัตโนมัติต้องสมัครแพ็กเกจ ใช้การแจ้งเตือนให้โพสต์ได้ฟรี',
+      'Automatic posting needs a paid plan. Reminders to post are free.');
+
   String get _planChangedNote => _text(
       'แพ็กเกจของคุณเปลี่ยนแล้ว เชื่อมต่ออีกครั้งเพื่อโพสต์ต่อ',
       'Your plan changed. Connect again to keep posting.');
@@ -23,7 +43,11 @@ extension _ConnectionsPlanLock on _ConnectedPlatformsCardState {
   /// The line under a channel's name that says why it cannot post now, or
   /// null when it can (or is simply not connected).
   String? _channelNote(SocialConnectionResult? status) {
-    if (_planLocked(status)) return _planLockedNote;
+    if (_planLocked(status)) {
+      return _planLockedOffersReminder(status)
+          ? _planLockedReminderNote
+          : _planLockedNote;
+    }
     if (status?.needsPlanChangeReconnect ?? false) return _planChangedNote;
     if (status?.needsReconnect ?? false) return _reconnectNote;
     return null;
@@ -116,6 +140,32 @@ extension _ConnectionsPlanLock on _ConnectedPlatformsCardState {
         actionLabel: _seePlansLabel,
         onAction: () => unawaited(_openPlans()),
       ));
+    unawaited(_loadConnections());
+  }
+
+  Future<void> _openPlans() async {
+    final open = widget.openPlans;
+    var purchased = false;
+    void subscribed(String _) => purchased = true;
+    if (open != null) {
+      await open(context);
+    } else {
+      // The website channels page opens Plans as a full-width page beside
+      // the sidebar, with this page in its breadcrumb. A purchase made there
+      // is explained here, so the plans do not open another Connect channels.
+      await Navigator.of(context).push<void>(widget.webLayout
+          ? PostDeeWebPageRoute<void>(
+              builder: (context) => PaywallScreen(
+                  onSubscribed: subscribed,
+                  reconnectAfterPurchase: false,
+                  webParentTitle:
+                      _connectionsText(context, 'ช่องทาง', 'Channels')))
+          : MaterialPageRoute<void>(
+              builder: (_) => PaywallScreen(
+                  onSubscribed: subscribed, reconnectAfterPurchase: false)));
+    }
+    if (!mounted) return;
+    if (purchased) _updateState(() => _planChangeIntro = true);
     unawaited(_loadConnections());
   }
 }

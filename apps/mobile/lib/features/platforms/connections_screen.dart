@@ -13,6 +13,9 @@ import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../billing/paywall_screen.dart';
+import '../notifications/notification_permission_state.dart';
+import '../reminders/reminder_channel_name_sheet.dart';
+import '../reminders/reminder_status.dart';
 import '../billing/store_extra_account_sets_service.dart';
 import '../shared/postdee_card.dart';
 import '../shared/postdee_date_format.dart';
@@ -46,6 +49,7 @@ part 'connections_connect_choice.dart';
 part 'connections_facebook_page_hint.dart';
 part 'connections_instagram_sign_in_hint.dart';
 part 'connections_plan_lock.dart';
+part 'connections_reminder_channels.dart';
 part 'connections_web_layout.dart';
 part 'connections_youtube_channel_hint.dart';
 
@@ -466,6 +470,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   // the warning push never arrived.
   List<SocialAccountSetCleanupWarning> _cleanupWarnings = const [];
   int? _selectedSetNumber;
+  bool _reminderChannelsEnabled = false;
   // The member's extra account sets, read only while the connections answer
   // carries the extra-sets fields. Null keeps today's screen.
   ExtraAccountSetsStatus? _extraSetsStatus;
@@ -716,6 +721,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     _statuses = {for (final result in results) result.platform: result};
     _cleanupWarnings =
         results is SocialConnectionList ? results.cleanupWarnings : const [];
+    _reminderChannelsEnabled =
+        results is SocialConnectionList && results.reminderChannelsEnabled;
     final sets = socialAccountSetsOf(results);
     _accountSets = sets;
     if (sets == null || !sets.extraSetsEnabled) {
@@ -965,31 +972,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     ));
   }
 
-  Future<void> _openPlans() async {
-    final open = widget.openPlans;
-    var purchased = false;
-    void subscribed(String _) => purchased = true;
-    if (open != null) {
-      await open(context);
-    } else {
-      // The website channels page opens Plans as a full-width page beside
-      // the sidebar, with this page in its breadcrumb. A purchase made there
-      // is explained here, so the plans do not open another Connect channels.
-      await Navigator.of(context).push<void>(widget.webLayout
-          ? PostDeeWebPageRoute<void>(
-              builder: (context) => PaywallScreen(
-                  onSubscribed: subscribed,
-                  reconnectAfterPurchase: false,
-                  webParentTitle:
-                      _connectionsText(context, 'ช่องทาง', 'Channels')))
-          : MaterialPageRoute<void>(
-              builder: (_) => PaywallScreen(
-                  onSubscribed: subscribed, reconnectAfterPurchase: false)));
-    }
-    if (!mounted) return;
-    if (purchased) setState(() => _planChangeIntro = true);
-    unawaited(_loadConnections());
-  }
+  /// For the part files' extensions, which may not call [setState].
+  void _updateState(VoidCallback update) => setState(update);
 
   /// Forgets the seller's connect attempt and stops any automatic check for
   /// it. Callers rebuild afterwards.
@@ -1895,7 +1879,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       ));
     }
 
-    if (!connected && _planLocked(status)) {
+    if (!connected && _showsPlansInsteadOfConnect(status)) {
       return _buildPlanLockedAction(platform);
     }
 
@@ -2015,7 +1999,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     // Button chrome as set in _actionStyle and the connect button below.
     final action = _platformUnavailable(platform)
         ? measure(_unavailableLabel, buttonText) + 2 * 14 + 2
-        : !connected && _planLocked(status)
+        : !connected && _showsPlansInsteadOfConnect(status)
         ? measure(_seePlansLabel, buttonText) + 2 * 14 + 2 + 16 + 8
         : connected && !reconnect
         ? measure(_text('ตัดการเชื่อมต่อ', 'Disconnect'), buttonText) + 2 * 14 + 2
@@ -2039,6 +2023,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
 
   Widget _buildRow(BuildContext context, SocialPlatform platform) {
     final status = _statusFor(platform);
+    if (status != null && status.isReminder) return _buildReminderRow(platform, status);
     final connected = status?.connected ?? false;
     // Saved through the earlier publishing service: still named, but it
     // cannot post until it is connected again.

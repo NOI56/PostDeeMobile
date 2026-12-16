@@ -46,13 +46,14 @@ const double _labelPadding = 16;
 
 /// Whether [label] fits on one line in a button whose label area is [width].
 bool _labelFitsOneLine(BuildContext context, String label, double width) {
-  if (width <= 0) return false;
+  if (width <= 1) return false;
   final painter = TextPainter(
     text: TextSpan(text: label, style: _buttonLabelStyle()),
     textDirection: Directionality.of(context),
     textScaler: MediaQuery.textScalerOf(context),
+    locale: Localizations.maybeLocaleOf(context),
     maxLines: 1,
-  )..layout(maxWidth: width);
+  )..layout(maxWidth: width - 1); // 1 px slack for rounding in the button
   try {
     return !painter.didExceedMaxLines;
   } finally {

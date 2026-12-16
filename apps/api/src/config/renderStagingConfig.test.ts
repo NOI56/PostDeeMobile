@@ -124,6 +124,8 @@ describe('render.staging.yaml isolated staging config', () => {
     expectEnvValue(source, 'SOCIAL_PUBLISHER', 'disabled');
     expectEnvValue(source, 'SOCIAL_PUBLISH_REQUIRE_EMPTY_BACKLOG', '"true"');
     expectEnvValue(source, 'PUBLISH_QUEUE', 'memory');
+    // Reminder channels stay off until the owner approves them.
+    expectEnvValue(source, 'REMINDER_CHANNELS', '"off"');
     expect(source).toMatch(/numInstances: 1/);
   });
 });

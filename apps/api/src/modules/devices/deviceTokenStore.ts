@@ -7,6 +7,9 @@ export type DeviceToken = {
   token: string;
   platform?: DevicePlatform;
   language: AppLanguage | null;
+  // What the installed app can show (POST /devices `capabilities`), e.g.
+  // "reminders". Empty for apps that send none.
+  capabilities?: string[];
   updatedAt: string;
 };
 
@@ -19,6 +22,8 @@ export type RegisterDeviceTokenInput = {
   token: string;
   platform?: DevicePlatform;
   language?: AppLanguage | null;
+  // Replaces the stored list; missing stores none.
+  capabilities?: string[];
 };
 
 export type DeviceTokenStore = {
@@ -41,12 +46,13 @@ export const createInMemoryDeviceTokenStore = ({
   const tokens = new Map<string, DeviceToken>();
 
   return {
-    register: async ({ userId, token, platform, language }) => {
+    register: async ({ userId, token, platform, language, capabilities }) => {
       const record: DeviceToken = {
         userId,
         token,
         platform,
         language: language ?? null,
+        capabilities: [...(capabilities ?? [])],
         updatedAt: now()
       };
 

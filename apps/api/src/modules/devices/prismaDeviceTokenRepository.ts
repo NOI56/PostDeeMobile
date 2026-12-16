@@ -11,6 +11,8 @@ type PrismaDeviceToken = {
   token: string;
   platform: string | null;
   language: string | null;
+  // Optional so rows from older test doubles read as none.
+  capabilities?: string[];
   updatedAt: Date;
 };
 
@@ -19,6 +21,7 @@ type DeviceTokenSelect = {
   token: true;
   platform: true;
   language: true;
+  capabilities: true;
   updatedAt: true;
 };
 
@@ -28,8 +31,8 @@ type DeviceTokenDelegate = {
   }) => Promise<{ count: number }>;
   upsert: (args: {
     where: { token: string };
-    update: { userId: string; platform?: string | null; language: AppLanguage | null };
-    create: { userId: string; token: string; platform?: string | null; language: AppLanguage | null };
+    update: { userId: string; platform?: string | null; language: AppLanguage | null; capabilities: string[] };
+    create: { userId: string; token: string; platform?: string | null; language: AppLanguage | null; capabilities: string[] };
     select: DeviceTokenSelect;
   }) => Promise<PrismaDeviceToken>;
   findMany: (args: {
@@ -50,6 +53,7 @@ const deviceTokenSelect = {
   token: true,
   platform: true,
   language: true,
+  capabilities: true,
   updatedAt: true
 } satisfies DeviceTokenSelect;
 
@@ -58,6 +62,7 @@ const mapToken = (record: PrismaDeviceToken): DeviceToken => ({
   token: record.token,
   platform: (record.platform ?? undefined) as DevicePlatform | undefined,
   language: normalizeAppLanguage(record.language),
+  capabilities: [...(record.capabilities ?? [])],
   updatedAt: record.updatedAt.toISOString()
 });
 
@@ -66,11 +71,12 @@ export const createPrismaDeviceTokenRepository = ({
 }: {
   prisma: PrismaDeviceTokenClient;
 }): DeviceTokenStore => ({
-  register: async ({ userId, token, platform, language }) => {
+  register: async ({ userId, token, platform, language, capabilities }) => {
+    const capabilityList = [...(capabilities ?? [])];
     const record = await prisma.deviceToken.upsert({
       where: { token },
-      update: { userId, platform: platform ?? null, language: language ?? null },
-      create: { userId, token, platform: platform ?? null, language: language ?? null },
+      update: { userId, platform: platform ?? null, language: language ?? null, capabilities: capabilityList },
+      create: { userId, token, platform: platform ?? null, language: language ?? null, capabilities: capabilityList },
       select: deviceTokenSelect
     });
     // upsert refreshes updatedAt, so everything past the newest N is stale.

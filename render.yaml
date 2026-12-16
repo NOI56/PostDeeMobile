@@ -126,6 +126,11 @@ services:
       # dry_run, then on, only with the owner's approval.
       - key: SOCIAL_GROUP_CLEANUP
         value: "off"
+      # Reminder channels (Instagram personal accounts, Facebook profiles and
+      # groups the member posts to after a push) stay off until the owner
+      # approves switching them on.
+      - key: REMINDER_CHANNELS
+        value: "off"
       # Publishing key of the free plan on PostPeer; account deletion also
       # removes PostPeer profiles with it.
       - key: POSTPEER_API_KEY

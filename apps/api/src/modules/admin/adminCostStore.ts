@@ -112,7 +112,9 @@ export const createPrismaCostUsageSource = (prisma: PrismaClient): AdminCostUsag
         SELECT DISTINCT p."userId" FROM "Post" p WHERE p."createdAt" >= ${from} AND p."createdAt" < ${until}
       ), deliveries AS (
         SELECT p."userId",
-          count(*) FILTER (WHERE p."publishProvider" IS DISTINCT FROM 'POSTPROXY') AS free,
+          -- Reminder posts (posted by the member) cost no provider delivery.
+          count(*) FILTER (WHERE p."publishProvider" IS DISTINCT FROM 'POSTPROXY'
+            AND p."publishProvider" IS DISTINCT FROM 'REMINDER') AS free,
           count(*) FILTER (WHERE p."publishProvider" = 'POSTPROXY') AS paid
         FROM "PlatformPublish" d JOIN "Post" p ON p.id = d."postId"
         WHERE d.status = 'PUBLISHED' AND d."createdAt" >= ${from} AND d."createdAt" < ${until}

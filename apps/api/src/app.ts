@@ -179,8 +179,17 @@ import {
   createAccountSetNumberReader,
   createPrimaryAccountSetReader,
   createPostProxySocialAccountTargetResolver,
-  createSocialAccountTargetResolver
+  createReminderAccountTargetResolver,
+  createSocialAccountTargetResolver,
+  readReminderTargetPlatforms
 } from './modules/socialConnections/socialAccountTargets.js';
+import { createPostReminderNotifier } from './modules/notifications/reminderNotifier.js';
+import {
+  createReminderPostSettler,
+  createReminderPublishing,
+  type ReminderPublishing
+} from './modules/reminders/reminderPublishing.js';
+import { registerReminderRoutes } from './modules/reminders/reminderRoutes.js';
 import type { PrismaPostClient } from './modules/posts/prismaPostRepository.js';
 import {
   createInMemoryPlatformPublishStore,
@@ -1027,7 +1036,11 @@ export const createApp = (options: AppOptions = {}) => {
       ? createPrismaPlatformPublishRepository({
           prisma: prismaClient as unknown as PrismaPlatformPublishClient
         })
-      : createInMemoryPlatformPublishStore());
+      // Reminder posts: the memory store claims the post through the memory
+      // post store (the Prisma store does it in one statement).
+      : createInMemoryPlatformPublishStore(
+          postStore.claimReminderPost ? { claimReminderPost: postStore.claimReminderPost } : {}
+        ));
   const socialConnectionStore =
     options.socialConnectionStore ??
     createSocialConnectionStore({
@@ -1338,6 +1351,13 @@ export const createApp = (options: AppOptions = {}) => {
       readAccountSetNumbers: createAccountSetNumberReader(socialConnectionStore),
       // Basic's post allowance.
       freeWelcome,
+      // Reminder channels: detected whatever the switch, so a post to one
+      // made while REMINDER_CHANNELS was on is refused clearly once it is off.
+      reminderChannels: {
+        enabled: config.reminderChannels === 'on',
+        readReminderPlatforms: (input) => readReminderTargetPlatforms(socialConnectionStore, input),
+        resolvePlatformTarget: createReminderAccountTargetResolver(socialConnectionStore)
+      },
       resolveTikTokCreatorInfo: async ({ userId, target }) => {
         // The TikTok account this post is bound to, in any account set.
         const connection = (await socialConnectionStore.listConnections({ userId, platform: 'TIKTOK' }))
@@ -1588,6 +1608,49 @@ export const createApp = (options: AppOptions = {}) => {
       })
     : undefined;
   app.locals.tikTokPublishing = tikTokPublishing;
+  // Reminder channels: reminder posts get one push at their time and wait
+  // for the member's answer (modules/reminders). Built whatever
+  // REMINDER_CHANNELS says: reminders already scheduled still fire after the
+  // switch is turned off. Without reminder rows each poll reads two empty
+  // index ranges.
+  const reminderStore = platformPublishStore.reminder;
+  const settleReminderPost = reminderStore && postStore.finalizeProviderPublish
+    ? createReminderPostSettler({
+        postStore, reminderStore, onPostSettled: (postId) => publishQueue.remove(postId)
+      })
+    : undefined;
+  let reminderPushSender: PushSender | undefined;
+  const reminderPublishing: ReminderPublishing | undefined = reminderStore && settleReminderPost
+    ? createReminderPublishing({
+        postStore,
+        reminderStore,
+        socialConnectionStore,
+        // The sender is built on first use, so a misconfigured sender cannot
+        // stop boot.
+        notify: createPostReminderNotifier({
+          deviceTokenStore,
+          pushSender: { send: (message) => (reminderPushSender ??= createPushSenderFromConfig({ config })).send(message) }
+        }),
+        settlePost: settleReminderPost,
+        assertOwnerActive,
+        runWithOwnerLifetime,
+        readOwnerPlan: scheduledPublishPlanReader,
+        multiAccountEnabled: config.socialMultiAccountEnabled === true,
+        ...(readScheduledPublishAccountSetLimit ? { readAccountSetLimit: readScheduledPublishAccountSetLimit } : {}),
+        ...(options.now ? { now: options.now } : {})
+      })
+    : undefined;
+  app.locals.reminderPublishing = reminderPublishing;
+  if (reminderStore && settleReminderPost) {
+    registerReminderRoutes(router, accountAwareAuthMiddleware, {
+      postStore,
+      reminderStore,
+      socialConnectionStore,
+      settlePost: settleReminderPost,
+      createMediaDownloadUrl,
+      ...(options.now ? { now: options.now } : {})
+    });
+  }
   // Plan-end and locked account-set checks for waiting PostProxy posts, which
   // used to run when a scheduled post came due.
   const postProxyScheduleGuard: PostProxyScheduleGuard | undefined =
@@ -1827,6 +1890,7 @@ export const createApp = (options: AppOptions = {}) => {
     readAccountSetAllowance: readMemberSocialAccountSets,
     ...(accountSetMax ? { accountSetMax } : {}),
     groupCleanupWarningsEnabled: config.socialGroupCleanup === 'on',
+    reminderChannelsEnabled: config.reminderChannels === 'on',
     ...(memberPosting ? { memberPosting } : {}),
     ...(config.postPeerTikTokAppId ? { postPeerTikTokAppId: config.postPeerTikTokAppId } : {})
   });
@@ -1947,10 +2011,16 @@ export const createApp = (options: AppOptions = {}) => {
   if (config.publishQueue === 'memory') {
     // PostProxy's outbox, sweeps and schedule guard for one poll. Its own
     // failures are reported inside; the guard never marks the poll unhealthy.
+    // Reminder posts (reminder channels): their failures are reported inside
+    // and never mark the poll unhealthy.
+    const runReminderWork = reminderPublishing
+      ? () => reminderPublishing.runOnce().catch(() => undefined)
+      : undefined;
     const runPostProxyWork = postProxyPublishing ? async () => {
-      // Direct TikTok sends run next to PostProxy's work; their failures are
-      // reported inside and never mark the poll unhealthy.
+      // Direct TikTok sends and reminder pushes run next to PostProxy's work;
+      // their failures are reported inside and never mark the poll unhealthy.
       const tikTokRun = tikTokPublishing?.runOnce().catch(() => undefined);
+      const reminderRun = runReminderWork?.();
       try {
         await postProxyPublishing.runOnce();
       } finally {
@@ -1958,6 +2028,7 @@ export const createApp = (options: AppOptions = {}) => {
           reportMonitoringError(error, { operation: 'postproxy.scheduleGuard' });
         });
         await tikTokRun;
+        await reminderRun;
       }
     } : undefined;
     app.locals.publishScheduler = createPublishScheduler({
@@ -1994,9 +2065,10 @@ export const createApp = (options: AppOptions = {}) => {
       // the same pair: the due-post loop sends the free members' PostPeer
       // posts and the PostProxy work the paid members' posts. The two run
       // side by side, so slow PostPeer publishes never delay paid posts.
+      // Without PostProxy the reminder work runs alone beside the loop.
       ...(runPostProxyWork
         ? postProxyMode && !freePlanOnPostPeer ? { runDueWork: runPostProxyWork } : { runSideWork: runPostProxyWork }
-        : {})
+        : runReminderWork ? { runSideWork: async () => { await runReminderWork(); } } : {})
     });
   }
 

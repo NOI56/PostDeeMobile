@@ -94,7 +94,9 @@ export const createPrismaHealthSource = (prisma: PrismaClient): AdminHealthSourc
       WITH stuck AS (
         SELECT p.id, p."userId", p."updatedAt" AS at, p."selectedPlatforms"::text[] AS platforms
         FROM "Post" p
+        -- Reminder posts wait for the member for up to 7 days by design.
         WHERE p.status = 'PUBLISHING' AND p."publishProvider" IS DISTINCT FROM 'POSTPROXY'
+          AND p."publishProvider" IS DISTINCT FROM 'REMINDER'
           AND p."updatedAt" < ${stuckBefore} AND p."createdAt" <= ${at}
         UNION ALL
         SELECT p.id, p."userId", min(d."providerDueAt"), array_agg(d.platform::text ORDER BY d.platform)

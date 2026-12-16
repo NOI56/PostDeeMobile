@@ -79,7 +79,7 @@ export const createFirebasePushSender = ({
   let messagingPromise: Promise<Messaging> | undefined;
 
   return {
-    send: async ({ tokens, title, body, data }: PushMessage): Promise<PushSendResult> => {
+    send: async ({ tokens, title, body, data, androidPriority }: PushMessage): Promise<PushSendResult> => {
       if (tokens.length === 0) {
         return { invalidTokens: [] };
       }
@@ -105,7 +105,7 @@ export const createFirebasePushSender = ({
           notification: { title, body },
           // Ask for the device's default notification sound. Without it iOS
           // shows the push silently; the phone's silent mode still applies.
-          android: { notification: { sound: 'default' } },
+          android: { ...(androidPriority ? { priority: androidPriority } : {}), notification: { sound: 'default' } },
           apns: { payload: { aps: { sound: 'default' } } },
           data
         });

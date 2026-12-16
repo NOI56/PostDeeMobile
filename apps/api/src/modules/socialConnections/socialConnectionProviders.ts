@@ -15,6 +15,9 @@ import {
  * - TIKTOK_PUBLISHER=direct: TikTok needs a TIKTOK row with stored tokens; a
  *   TikTok row saved through PostProxy, or one whose tokens are gone, reads
  *   "reconnect needed". YouTube, Instagram and Facebook keep PostProxy.
+ * - A reminder channel (REMINDER) is always active: no provider posts to it,
+ *   so it never reads "reconnect needed". Posting resolvers never take it as
+ *   an automatic target (socialAccountTargets.ts).
  */
 export type SocialProviderRules = {
   tikTokDirect: boolean;
@@ -33,6 +36,7 @@ export const createSocialProviderRules = ({ tikTokDirect = false, tikTokCredenti
     tikTokDirect,
     activeProvider,
     isActive: async (connection) => {
+      if (readConnectionProvider(connection) === 'REMINDER') return true;
       const expected = activeProvider(connection.platform);
       if (readConnectionProvider(connection) !== expected) return false;
       if (expected !== 'TIKTOK') return true;

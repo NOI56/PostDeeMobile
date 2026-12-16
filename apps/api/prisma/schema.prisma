@@ -545,6 +545,10 @@ model Post {
   // False for posts counted against a monthly allowance and for rows written
   // before this column, which keep counting in their calendar month.
   freeWelcome       Boolean           @default(false)
+  // True when the post counts no monthly post unit: a reminder-channel post
+  // (publishProvider REMINDER) created on Pro or Business. Basic and Starter
+  // reminder posts, and every other post, keep false and count as before.
+  unitFree          Boolean           @default(false)
   user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   platformPublishes PlatformPublish[]
   createdAt         DateTime          @default(now())
@@ -659,7 +663,17 @@ model PlatformPublish {
   // it; PostProxy's outbox, result checks, webhooks, schedule guard and sync
   // skip it, but its 24-hour give-up still fails it (with a refund) after a
   // rollback. providerPostId then holds TikTok's publish_id.
+  //
+  // 'REMINDER' (reminder channels, modules/reminders): nobody posts it; at
+  // the post time PostDee pushes a reminder and the member posts in the
+  // Instagram or Facebook app, then answers in PostDee. providerNextAttemptAt
+  // then holds when an unanswered reminder expires.
   deliveryProvider      String?
+  // Reminder rows only: when the reminder push was sent (the row became due),
+  // when the member answered, and the answer: POSTED, NOT_POSTED or EXPIRED.
+  memberNotifiedAt      DateTime?
+  memberConfirmedAt     DateTime?
+  memberResult          String?
   post           Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
   statsDays      PlatformPublishStatsDay[]
   createdAt      DateTime      @default(now())
@@ -798,6 +812,9 @@ model DeviceToken {
   token     String   @unique
   platform  String?
   language  String?
+  // What the installed app can show, e.g. "reminders" (reminder-channel
+  // screen). Empty for builds that send none.
+  capabilities String[] @default([])
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -820,9 +837,13 @@ model SocialConnection {
   connectedAt       DateTime @default(now())
   // Account set ("account 1", "account 2", ...); one account per platform per set.
   setNumber         Int      @default(1)
-  // POSTPEER | POSTPROXY. Rows of the provider that is not active read as
-  // "reconnect needed".
+  // POSTPEER | POSTPROXY | TIKTOK | REMINDER. Rows of a posting provider
+  // that is not active read as "reconnect needed". REMINDER rows (reminder
+  // channels) were saved by name only; nothing posts to them, PostDee pushes
+  // a reminder instead. Their postPeerAccountId is "reminder:<uuid>".
   provider          String   @default("POSTPEER")
+  // REMINDER rows only: PERSONAL (Instagram), PROFILE or GROUP (Facebook).
+  accountKind       String?
   // PostProxy Facebook: the chosen Page (placement) id used as page_id.
   providerPlacementId String?
   // Set when PostProxy reported the profile disconnected after the platform

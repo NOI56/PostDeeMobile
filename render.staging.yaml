@@ -116,6 +116,10 @@ services:
         sync: false
       - key: PUSH_SENDER
         value: mock
+      # Reminder channels stay off until the owner approves switching them on
+      # (a real reminder push also needs PUSH_SENDER=firebase).
+      - key: REMINDER_CHANNELS
+        value: "off"
       - key: BILLING_PROVIDER
         value: revenuecat
       - key: REVENUECAT_WEBHOOK_AUTH_TOKEN

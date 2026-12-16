@@ -306,6 +306,7 @@ describe('readServerConfig', () => {
       postProxyWebhookSecret: undefined,
       socialGroupCleanup: 'off',
       postStatsSync: 'off',
+      reminderChannels: 'off',
       tikTokPublisher: 'postproxy',
       tikTokAppAudited: false,
       tikTokClientKey: undefined,
@@ -1067,6 +1068,19 @@ describe('readServerConfig', () => {
       expect(readServerConfig({ SOCIAL_GROUP_CLEANUP: 'on' }).socialGroupCleanup).toBe('on');
       expect(() => readServerConfig({ SOCIAL_GROUP_CLEANUP: 'true' }))
         .toThrow('SOCIAL_GROUP_CLEANUP must be off, dry_run, or on');
+    });
+
+    it('reads REMINDER_CHANNELS as off by default, refuses unknown values and needs the memory queue when on', () => {
+      expect(readServerConfig({}).reminderChannels).toBe('off');
+      expect(readServerConfig({ REMINDER_CHANNELS: ' ' }).reminderChannels).toBe('off');
+      expect(readServerConfig({ REMINDER_CHANNELS: ' off ' }).reminderChannels).toBe('off');
+      expect(readServerConfig({ REMINDER_CHANNELS: ' on ' }).reminderChannels).toBe('on');
+      expect(() => readServerConfig({ REMINDER_CHANNELS: 'true' })).toThrow('REMINDER_CHANNELS must be off or on');
+      expect(() => readServerConfig({
+        REMINDER_CHANNELS: 'on', PUBLISH_QUEUE: 'bullmq', POST_STORE: 'prisma',
+        DATABASE_URL: 'postgresql://postdee:postdee@localhost:5432/postdee'
+      }))
+        .toThrow('REMINDER_CHANNELS=on requires PUBLISH_QUEUE=memory');
     });
 
     it('reads POST_STATS_SYNC as off by default, refuses unknown values and needs PostProxy when on', () => {

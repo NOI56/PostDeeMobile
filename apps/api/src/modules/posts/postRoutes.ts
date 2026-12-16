@@ -40,6 +40,11 @@ import type { ReadOwnerSocialAccountSetLimit } from '../subscriptions/socialAcco
 import type { AccountSetNumberLookup } from '../socialConnections/socialAccountTargets.js';
 import { isTikTokDirectAccountId } from '../socialConnections/socialConnectionProviders.js';
 import {
+  dropReminderPlatformItems, ensureReminderRows, readPublicReminderPost, readPublicReminderResult,
+  readReminderPostUnitFields, routeReminderPost, type ReminderPostChannels
+} from '../reminders/reminderPostRouting.js';
+import { facebookPageDraftUnavailableResponse, socialAccountLockedResponse } from './postRouteResponses.js';
+import {
   planPlatformNotIncludedResponse,
   readPlanLockedPlatforms,
   type ReadMemberPostPublishing
@@ -356,25 +361,11 @@ const accountSetInvalidResponse = (max = 3) => ({
   message: `accountSet must be a whole number from 1 to ${Math.max(3, max)} when provided`
 } as const);
 
-const socialAccountLockedResponse = {
-  status: 'error',
-  code: 'SOCIAL_ACCOUNT_LOCKED',
-  message: 'The chosen account set is over your plan. Choose another set or upgrade.'
-} as const;
-
 // SOCIAL_PUBLISHER=postproxy: the chosen account was saved through PostPeer.
 const socialAccountReconnectRequiredResponse = {
   status: 'error',
   code: 'SOCIAL_ACCOUNT_RECONNECT_REQUIRED',
   message: 'Connect this account again before posting to it.'
-} as const;
-
-// SOCIAL_PUBLISHER=postproxy publishes Facebook Reels at once; there is no
-// unpublished Page draft.
-const facebookPageDraftUnavailableResponse = {
-  status: 'error',
-  code: 'FACEBOOK_PAGE_DRAFT_UNAVAILABLE',
-  message: 'Facebook Page drafts are not available. Publish the Reel instead.'
 } as const;
 
 // The member's own account names per platform; provider ids stay internal.
@@ -453,17 +444,19 @@ const toPublicPost = ({ platformTargets, mediaContentFingerprint: _mediaContentF
     ...post,
     ...readPlatformAccountNames(platformTargets),
     ...(accountSet !== undefined ? { accountSet } : {}),
-    changeRules: readPostChangeRules({ ...(publishProvider ? { publishProvider } : {}) }, heldAtProvider)
+    changeRules: readPostChangeRules({ ...(publishProvider ? { publishProvider } : {}) }, heldAtProvider),
+    ...readPublicReminderPost(publishProvider)
   };
 };
 // `refunded`: the platform never reached the social platform and its post
-// unit was returned.
+// unit was returned. A reminder row adds its member step.
 const toPublicPlatformResult = (
-  { providerPostId: _providerPostId, ...result }: RecordedPlatformPublish,
+  { providerPostId: _providerPostId, reminder, ...result }: RecordedPlatformPublish,
   post: Pick<QueuedPost, 'refundedPlatforms'>
 ) => ({
   ...result,
-  ...(post.refundedPlatforms?.includes(result.platform) ? { refunded: true as const } : {})
+  ...(post.refundedPlatforms?.includes(result.platform) ? { refunded: true as const } : {}),
+  ...readPublicReminderResult(result.status, reminder)
 });
 
 const readOptionalCoverImageKey = (value: unknown) => {
@@ -675,6 +668,9 @@ export const registerPostRoutes = (
     // only post allowance of the free plan. Missing: an in-memory grant store
     // (tests and local runs); the app passes the shared service.
     freeWelcome?: FreeWelcomeService;
+    // Reminder channels (reminders/reminderPostRouting.ts). Missing: no post
+    // is a reminder post.
+    reminderChannels?: ReminderPostChannels;
     now?: () => Date;
   } = {}
 ) => {
@@ -771,7 +767,8 @@ export const registerPostRoutes = (
     post.platforms.includes('TIKTOK') && isTikTokDirectAccountId(post.platformTargets?.TIKTOK?.accountId);
 
   const ensureProviderRows = async (post: QueuedPost) => {
-    if (post.publishProvider !== 'POSTPROXY' || post.status !== 'QUEUED') return;
+    if (post.status !== 'QUEUED' || await ensureReminderRows(platformPublishStore.reminder, post, now()) ||
+        post.publishProvider !== 'POSTPROXY') return;
     const nowIso = now().toISOString();
     await platformPublishStore.provider?.ensurePending({
       postId: post.id, userId: post.userId, platforms: post.platforms, nextAttemptAt: nowIso,
@@ -1219,6 +1216,11 @@ export const registerPostRoutes = (
     }
 
     const plan = await subscriptionStore.getPlan(authUser);
+    const accountLimit = options.readSocialAccountSetLimit
+      ? await options.readSocialAccountSetLimit(authUser.id, plan)
+      : readSocialAccountSetLimit(plan, options.socialMultiAccountEnabled);
+    // Reminder channels are exempt from the daily limits.
+    if (!await dropReminderPlatformItems(options.reminderChannels, { userId: authUser.id, items, accountLimit }, response)) return;
     // The free plan on PostPeer: the same platform refusal POST /posts gives.
     if (options.readMemberPublishing &&
         items.some((item) => readPlanLockedPlatforms(plan, item.platforms).length > 0)) {
@@ -1228,9 +1230,6 @@ export const registerPostRoutes = (
     const resolvePlatformTarget = options.readMemberPublishing
       ? (await options.readMemberPublishing({ userId: authUser.id, plan })).resolvePlatformTarget
       : options.resolvePlatformTarget;
-    const accountLimit = options.readSocialAccountSetLimit
-      ? await options.readSocialAccountSetLimit(authUser.id, plan)
-      : readSocialAccountSetLimit(plan, options.socialMultiAccountEnabled);
     const planned: PlannedPlatformPost[] = [];
     for (const item of items) {
       let platformTargets: PlatformTargets | undefined;
@@ -1727,26 +1726,33 @@ export const registerPostRoutes = (
       return;
     }
 
-    // The free plan on PostPeer: the plan's platforms, then the member's
-    // provider for the account lookup and the stored post.
-    if (options.readMemberPublishing && readPlanLockedPlatforms(subscriptionPlan, platforms).length > 0) {
-      response.status(403).json(planPlatformNotIncludedResponse);
-      return;
-    }
-    const memberPublishing = options.readMemberPublishing
-      ? await options.readMemberPublishing({ userId: authUser.id, plan: subscriptionPlan })
-      : undefined;
-    if (memberPublishing?.publishProvider === 'POSTPROXY' && refusePostProxyOnlySettings()) {
-      return;
-    }
-    const publishProvider = memberPublishing ? memberPublishing.publishProvider : options.publishProvider;
-    const resolvePlatformTarget = memberPublishing ? memberPublishing.resolvePlatformTarget : options.resolvePlatformTarget;
-
     // Included sets plus counted bought extra sets (socialAccountSetLimit.ts);
     // without a reader the plan's limit as before.
     const socialAccountLimit = options.readSocialAccountSetLimit
       ? await options.readSocialAccountSetLimit(authUser.id, subscriptionPlan)
       : readSocialAccountSetLimit(subscriptionPlan, options.socialMultiAccountEnabled);
+
+    const reminderRoute = await routeReminderPost(options.reminderChannels, { request, userId: authUser.id, platforms,
+      accountSet, accountLimit: socialAccountLimit, platformSettings }, response);
+    if (!reminderRoute) return;
+    const reminderPost = reminderRoute.reminder !== undefined;
+
+    // The free plan on PostPeer: the plan's platforms, then the member's
+    // provider for the account lookup and the stored post.
+    if (!reminderPost && options.readMemberPublishing && readPlanLockedPlatforms(subscriptionPlan, platforms).length > 0) {
+      response.status(403).json(planPlatformNotIncludedResponse);
+      return;
+    }
+    const memberPublishing = !reminderPost && options.readMemberPublishing
+      ? await options.readMemberPublishing({ userId: authUser.id, plan: subscriptionPlan })
+      : undefined;
+    if (memberPublishing?.publishProvider === 'POSTPROXY' && refusePostProxyOnlySettings()) {
+      return;
+    }
+    const routed = reminderRoute.reminder ?? memberPublishing;
+    const publishProvider = routed ? routed.publishProvider : options.publishProvider;
+    const resolvePlatformTarget = routed ? routed.resolvePlatformTarget : options.resolvePlatformTarget;
+
     let platformTargets: PlatformTargets | undefined;
     if (resolvePlatformTarget) {
       try {
@@ -2026,6 +2032,7 @@ export const registerPostRoutes = (
           createResult = await store.createWithinMonthlyLimit({
             ...idempotentInput,
             ...(postAccountSet !== undefined ? { accountSet: postAccountSet } : {}),
+            ...readReminderPostUnitFields(reminderPost, subscriptionPlan),
             userId: user.id,
             now: now().toISOString()
           });

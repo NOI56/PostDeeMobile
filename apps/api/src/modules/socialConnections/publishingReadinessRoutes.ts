@@ -9,8 +9,10 @@ import { ManagedUploadServiceError } from '../uploads/managedUploadService.js';
 import type { MemberPostingProvider } from './memberPostingProvider.js';
 import type { PostPeerConnectClient } from './postPeerConnectClient.js';
 import { connectionKey, type SocialProviderRules } from './socialConnectionProviders.js';
-import { listSocialConnectionPlatforms, readClientListsThreads } from './socialPlatformListing.js';
+import { listSocialConnectionPlatforms, readClientKnowsReminders, readClientListsThreads } from './socialPlatformListing.js';
+import type { ReminderAccountKind } from '../reminders/reminderChannels.js';
 import {
+  isReminderConnection,
   isSocialAccountSetLocked,
   listSocialAccountSetNumbers,
   primarySocialAccountSet,
@@ -28,6 +30,10 @@ export type PublishingReadiness = {
   connectionRevision?: string;
   state: 'ready' | 'connected' | 'reconnect_required' | 'permission_missing' | 'not_connected' | 'unavailable';
   reasonCode?: 'NOT_CONNECTED' | 'PROVIDER_PROFILE_MISSING' | 'PROVIDER_INTEGRATION_MISSING' | 'PROVIDER_RECONNECT_REQUIRED' | 'PUBLISH_PERMISSION_MISSING' | 'PUBLISH_CAPABILITY_UNCONFIRMED';
+  // Reminder channels, only for an app that sends the REMINDER token: always
+  // ready (nothing posts to them). Absent means an automatic channel.
+  deliveryMode?: 'REMINDER';
+  accountKind?: ReminderAccountKind;
 };
 
 // Readiness of one account set's platforms (THREADS only for an app that
@@ -182,8 +188,11 @@ export const registerPublishingReadinessRoutes = (
           const connections = await store.listConnections({ userId: user.id });
           const sets = await store.listAccountSets(user.id);
           // This endpoint never creates, discovers, synchronizes, or repairs a
-          // provider profile. It only reads integrations in the stored owner scope.
-          const integrations = !postProxyClient && profileId && connections.length > 0
+          // provider profile. It only reads integrations in the stored owner
+          // scope. Reminder channels are never a provider's: alone, they need
+          // no read.
+          const integrations = !postProxyClient && profileId &&
+            connections.some((connection) => !isReminderConnection(connection))
             ? await client.listIntegrations({ profileId, publishingReadiness: true }) : [];
           // PostProxy: one profile list per group that holds a PostProxy row.
           const profilesByGroup = new Map<string, PostProxyProfile[]>();
@@ -233,11 +242,22 @@ export const registerPublishingReadinessRoutes = (
           const listedPlatforms = listSocialConnectionPlatforms({
             clientListsThreads: readClientListsThreads(request), postProxy: Boolean(postProxyClient), connections
           });
+          // Reminder channels: ready for an app that knows them, else not
+          // connected (older builds cannot post to them).
+          const reminders = readClientKnowsReminders(request);
           const readinessOf = (setNumber: number): PublishingReadiness[] => listedPlatforms.map((platform) => {
             const connection = connections.find((candidate) =>
               candidate.platform === platform && readConnectionSetNumber(candidate) === setNumber);
-            if (!connection) return { platform, state: 'not_connected', reasonCode: 'NOT_CONNECTED' };
+            if (!connection || (!reminders && isReminderConnection(connection))) {
+              return { platform, state: 'not_connected', reasonCode: 'NOT_CONNECTED' };
+            }
             const identity = { platform, ...(connection.id ? { connectionId: connection.id } : {}), connectionRevision: revision(user.id, connection) };
+            if (isReminderConnection(connection)) {
+              return {
+                ...identity, state: 'ready', deliveryMode: 'REMINDER',
+                ...(connection.accountKind ? { accountKind: connection.accountKind } : {})
+              };
+            }
             if (directTikTok && platform === 'TIKTOK') {
               return directTikTok.has(connectionKey(connection))
                 ? { ...identity, state: 'ready' }

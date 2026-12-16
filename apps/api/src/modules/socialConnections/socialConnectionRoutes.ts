@@ -23,6 +23,7 @@ import {
 import { completeLostPostPeerAttempts } from './lostPostPeerConnectAttempts.js';
 import {
   createPostProxyConnectionFlow,
+  isPostProxyInstagramLogin,
   postProxyReturnPath,
   readPostProxyReturnQuery,
   renderPostProxyReturnPage,
@@ -146,6 +147,21 @@ const movedAwayNoticeLifetimeMs = 30 * 24 * 60 * 60 * 1_000;
 const noncePattern = /^[A-Za-z0-9_-]{43}$/;
 const hashNonce = (nonce: string): string =>
   createHash('sha256').update(nonce).digest('hex');
+
+// 400: the connect request's instagramLogin is not instagram or facebook.
+const instagramLoginInvalidResponse = {
+  status: 'error',
+  code: 'SOCIAL_CONNECTION_LOGIN_INVALID',
+  message: 'instagramLogin must be instagram or facebook when provided'
+} as const;
+
+// 409: Facebook sign-in for Instagram where the member connects through
+// PostPeer (free plan), which has only Instagram's own sign-in.
+const instagramLoginNotAvailableResponse = {
+  status: 'error',
+  code: 'SOCIAL_CONNECTION_LOGIN_NOT_AVAILABLE',
+  message: 'Connecting Instagram through Facebook is not available for this account'
+} as const;
 
 const sendAttemptExpired = (response: Response) => {
   response.status(409).json({
@@ -444,7 +460,11 @@ export const registerSocialConnectionRoutes = (
               : {})
           }
         : status.platform === 'FACEBOOK_REELS' ? { ...status, pageDraftEnabled: !postProxyShape }
-          : status;
+          // Instagram can also be connected through Facebook sign-in (an
+          // account linked to a Page) where PostProxy connects it
+          // (2026-12-16): the connect request's `instagramLogin`.
+          : status.platform === 'INSTAGRAM_REELS' ? { ...status, facebookLoginAvailable: postProxyShape }
+            : status;
     // With the PostProxy publisher an account the provider rules do not
     // accept cannot post: one saved through PostPeer, or with direct TikTok a
     // TikTok account saved through PostProxy or without stored tokens. It
@@ -782,6 +802,17 @@ export const registerSocialConnectionRoutes = (
         returnTarget === undefined ? undefined : postPeerReturnUriByTarget[returnTarget];
       if (returnTarget !== undefined) trace.set({ returnTarget });
 
+      // Optional Instagram sign-in for this attempt (2026-12-16): `facebook`
+      // connects through Facebook sign-in, `instagram` through Instagram's
+      // own. Only Instagram uses it; other platforms ignore it.
+      const instagramLogin = payload.instagramLogin;
+      if (instagramLogin !== undefined && !isPostProxyInstagramLogin(instagramLogin)) {
+        trace.set({ outcome: 'invalid_instagram_login' });
+        response.status(400).json(instagramLoginInvalidResponse);
+        return;
+      }
+      const requestedInstagramLogin = platform === 'INSTAGRAM_REELS' ? instagramLogin : undefined;
+
       // Optional account set (account 1, 2, ...). The completed connect saves
       // into it and replaces that set's previous account of the platform.
       const setNumberResult = readSetNumber(payload.setNumber, accountSetMax);
@@ -826,11 +857,19 @@ export const registerSocialConnectionRoutes = (
             authUser,
             platform,
             setNumber: connectSet.setNumber,
-            ...(isSocialConnectReturnTarget(returnTarget) ? { returnTarget } : {})
+            ...(isSocialConnectReturnTarget(returnTarget) ? { returnTarget } : {}),
+            ...(requestedInstagramLogin ? { instagramLogin: requestedInstagramLogin } : {})
           });
           trace.set({ ...issued.trace, outcome: 'connect_url_issued' });
           response.set('Cache-Control', 'private, no-store');
           response.json({ status: 'ok', connectUrl: issued.connectUrl, nonce: issued.nonce, expiresAt: issued.expiresAt });
+          return;
+        }
+
+        // PostPeer has only Instagram's own sign-in.
+        if (requestedInstagramLogin === 'facebook') {
+          trace.set({ outcome: 'instagram_login_not_available' });
+          response.status(409).json(instagramLoginNotAvailableResponse);
           return;
         }
 

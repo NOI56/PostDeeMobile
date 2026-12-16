@@ -314,6 +314,9 @@ extension _UploaderStepNavigation on _UploaderScreenState {
   /// [askedSettings] are the channels whose sheet this attempt has opened.
   Future<void> _enterReview(
       {Set<SocialPlatform> askedSettings = const {}}) async {
+    // Review waits for the AI caption (owner 2026-12-16); Next and the
+    // header's review step are off meanwhile.
+    if (_isGeneratingCaption) return;
     final from = _currentStep;
     if (_channelsRefusal() case final refusal?) {
       await _refuseOnTheWayToReview(refusal, from);

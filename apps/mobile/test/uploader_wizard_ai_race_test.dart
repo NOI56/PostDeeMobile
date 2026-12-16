@@ -498,6 +498,52 @@ void main() {
         findsOneWidget);
   });
 
+  // Owner report 2026-12-16: text typed while AI wrote the caption let Next
+  // open review before the AI answered. Review waits for the AI instead.
+  testWidgets('Next and the review step wait while AI writes the caption',
+      (tester) async {
+    final gate = Completer<RealClipCaptionResult>();
+    final fixture = _AiFixture(captionGate: gate);
+    await tester.pumpWidget(fixture.app());
+    await tester.pumpAndSettle();
+    await _generate(tester);
+    expect(fixture.captionsGenerated, 1);
+    await _enterCaption(tester, 'ข้อความที่พิมพ์ระหว่างรอ');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await _pumpUi(tester);
+
+    final next = find.byKey(const ValueKey('uploader-wizard-next'));
+    final reviewStep = find.byKey(const ValueKey('uploader-progress-3'));
+    expect(tester.widget<FilledButton>(next).onPressed, isNull);
+    expect(tester.widget<TextButton>(reviewStep).onPressed, isNull);
+    await tester.tap(next, warnIfMissed: false);
+    await _pumpUi(tester);
+    await tester.ensureVisible(reviewStep);
+    await tester.tap(reviewStep, warnIfMissed: false);
+    await _pumpUi(tester);
+    // The step title may sit just above the viewport; it is still mounted.
+    for (final (key, count) in [
+      ('uploader-step-caption', findsOneWidget),
+      ('uploader-step-platforms', findsNothing),
+      ('uploader-step-review', findsNothing),
+    ]) {
+      expect(find.byKey(ValueKey(key), skipOffstage: false), count);
+    }
+    // Earlier steps stay open while the AI writes.
+    expect(
+        tester
+            .widget<TextButton>(
+                find.byKey(const ValueKey('uploader-progress-0')))
+            .onPressed,
+        isNotNull);
+
+    gate.complete(_aiResult());
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(next).onPressed, isNotNull);
+    expect(tester.widget<TextButton>(reviewStep).onPressed, isNotNull);
+    expect(fixture.postsCreated, 0);
+  });
+
   testWidgets(
       'settings cannot change AI guidance while generation is pending',
       (tester) async {

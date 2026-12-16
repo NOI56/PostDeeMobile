@@ -27,6 +27,28 @@
   (`E:/PostDeeWork/sim-stack-tools`) at 1600, 1366 and 1024 px, Thai and
   English, a new account and one with posts.
 
+## Instagram through Facebook, and connecting on a computer (2026-12-16)
+
+- Owner request 2026-12-16, after a POCO M6 Pro test showed the Instagram
+  app taking over Instagram's sign-in page and a look at how competitors
+  connect: offer Instagram's second way in, and point phones to the website
+  when connecting there fails.
+- The Instagram guide shows "เชื่อมผ่าน Facebook" under Continue, with a note
+  that it is for an Instagram account linked to a Facebook Page the seller
+  manages, only when the connection list says `facebookLoginAvailable`
+  (members connected through PostProxy). It asks the API for the link with
+  `instagramLogin: "facebook"`.
+- After an Instagram attempt that ends without an account, the hint offers
+  "เชื่อมผ่าน Facebook" (no second guide); after a Facebook attempt it says
+  the account must be a professional one linked to a Page and offers
+  "เชื่อมผ่าน Instagram" (through the guide). The phone app's Instagram and
+  Threads hint also says to sign in to the same PostDee account on a computer
+  at postdee.app (staging.postdee.link in Staging builds) and connect there.
+  The website does not show that line.
+- New copy in all seven languages (`postdee_copy_instagram_sign_in.dart`).
+  Tests: `connections_instagram_sign_in_hint_test.dart`. Not yet tried on a
+  phone or against real PostProxy.
+
 ## Odd Thai wording fixed across the app (2026-12-16)
 
 - Owner request 2026-12-16, after "ตัดต่อต่อ": check the whole app for text

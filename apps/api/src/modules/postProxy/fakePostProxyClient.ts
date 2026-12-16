@@ -58,6 +58,7 @@ export type FakePostProxyClient = PostProxyClient & {
     platform: PostProxyPlatform;
     redirectUrl: string;
     refreshConnection?: boolean;
+    onboarding?: 'instagram' | 'facebook';
   }>;
 };
 
@@ -236,12 +237,14 @@ export const createFakePostProxyClient = ({
       }
       return 'deleted';
     },
-    initializeConnection: async ({ groupId, platform, redirectUrl, refreshConnection, idempotencyKey }) => {
+    initializeConnection: async ({ groupId, platform, redirectUrl, refreshConnection, onboarding, idempotencyKey }) => {
       enter('initializeConnection');
       if (!postProxyPlatforms.includes(platform)) throw validation('initializeConnection', 'Unsupported platform');
       readGroup('initializeConnection', groupId);
       connectionRequests.push({
-        groupId, platform, redirectUrl, ...(refreshConnection !== undefined ? { refreshConnection } : {})
+        groupId, platform, redirectUrl,
+        ...(refreshConnection !== undefined ? { refreshConnection } : {}),
+        ...(onboarding !== undefined ? { onboarding } : {})
       });
       return replay('initializeConnection', idempotencyKey, () => ({
         url: `https://app.postproxy.dev/connect/${encodeURIComponent(groupId)}/${platform}`

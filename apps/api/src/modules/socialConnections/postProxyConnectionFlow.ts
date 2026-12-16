@@ -52,8 +52,9 @@ export type PostProxyConnectionSettings = {
   nameSecret: string;
   // POSTPROXY_INSTAGRAM_ONBOARDING: which sign-in PostProxy uses for an
   // Instagram connect. `facebook` signs in through Facebook (an Instagram
-  // account linked to a Page the member manages); `instagram` or unset uses
-  // Instagram's own sign-in. Added 2026-12-16: on phones with the Instagram
+  // account linked to a Page the member manages); `instagram` uses
+  // Instagram's own sign-in; unset leaves the choice to PostProxy (on
+  // 2026-12-16 that was Instagram's own sign-in). Added 2026-12-16: on phones with the Instagram
   // app, Instagram's own sign-in hands the step after the password to that
   // app and the connect never returns.
   instagramOnboarding?: 'instagram' | 'facebook';

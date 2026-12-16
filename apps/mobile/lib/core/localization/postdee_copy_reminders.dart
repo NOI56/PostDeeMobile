@@ -86,7 +86,7 @@ const remindersUiTranslations = <String, (String, String)>{
     'Alisin ang reminder channel na {name}?'
   ),
   'Posts still waiting for a reminder on this channel will not be reminded, and their credit comes back. Posts you already made stay as they are.': (
-    'Các bài đăng còn chờ nhắc trên kênh này sẽ không được nhắc và được hoàn lại tín dụng. Các bài bạn đã đăng vẫn giữ nguyên.',
+    'Các bài đăng còn chờ nhắc trên kênh này sẽ không được nhắc và được hoàn lại lượt đăng. Các bài bạn đã đăng vẫn giữ nguyên.',
     'Hindi na ipapaalala ang mga post na naghihintay pa ng paalala sa channel na ito, at ibabalik ang credit nila. Mananatili ang mga post na nagawa mo na.'
   ),
   'Remove': ('Xóa', 'Alisin'),
@@ -132,7 +132,7 @@ const remindersUiTranslations = <String, (String, String)>{
     'Kumpirmahing hindi ka nag-post?'
   ),
   "PostDee will record that this post didn't go up on {app}. You can't change this later, and the credit used does not come back.": (
-    'PostDee sẽ ghi nhận bài này không được đăng lên {app}. Bạn không thể đổi câu trả lời sau này, và tín dụng đã dùng sẽ không được hoàn lại.',
+    'PostDee sẽ ghi nhận bài này không được đăng lên {app}. Bạn không thể đổi câu trả lời sau này, và lượt đăng đã dùng sẽ không được hoàn lại.',
     'Itatala ng PostDee na hindi na-post ito sa {app}. Hindi mo na ito mababago mamaya, at hindi na babalik ang nagamit na credit.'
   ),
   "Yes, I didn't post": (

@@ -8830,6 +8830,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 platformScheduledAt: _separateScheduledAt,
                                 platformSettings: _resolvedPlatformSettings,
                                 connectionDisplayNames: _reviewIdentities,
+                                reminderPlatforms: _reminderChannelPlatforms,
                                 tiktokDraftCaptionIncluded:
                                     _tikTokDraftCaptionIncluded,
                                 coverResult: _coverResult,
@@ -9320,7 +9321,9 @@ class _UploaderScreenState extends State<UploaderScreen>
     final quota = _postQuota;
     return quota == null
         ? const SizedBox.shrink()
-        : PostQuotaStrip(subscription: quota);
+        : PostQuotaStrip(
+            subscription: quota,
+            reminderChannelsOnly: _selectionIsReminderOnly);
   }
 
   // Shown under "สไตล์การเขียน" on the AI settings sheet: the tone and the

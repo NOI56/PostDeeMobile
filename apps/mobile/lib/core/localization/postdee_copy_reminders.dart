@@ -301,6 +301,50 @@ const remindersUiTranslations = <String, (String, String)>{
     'Tự động đăng cần gói trả phí. Nhắc đăng bài thì miễn phí.',
     'Kailangan ng bayad na plan para sa awtomatikong pag-post. Libre ang mga paalala para mag-post.'
   ),
+  // Owner's emulator walk, 2026-12-17: review, the send result, the
+  // finish screen and the clip step's credit line.
+  'PostDee will remind you when it is time. Then you post it in the {app} app yourself.': (
+    'PostDee sẽ nhắc bạn khi đến giờ. Sau đó bạn tự đăng trong ứng dụng {app}.',
+    'Paaalalahanan ka ng PostDee kapag oras na. Pagkatapos, ikaw ang mag-post sa {app} app.'
+  ),
+  'Ready for you to post': ('Sẵn sàng để bạn đăng', 'Handa na para i-post mo'),
+  'PostDee will remind you to post to {count} channel.': (
+    'PostDee sẽ nhắc bạn đăng lên {count} kênh.',
+    'Paaalalahanan ka ng PostDee na mag-post sa {count} channel.'
+  ),
+  'PostDee will remind you to post to {count} channels.': (
+    'PostDee sẽ nhắc bạn đăng lên {count} kênh.',
+    'Paaalalahanan ka ng PostDee na mag-post sa {count} channel.'
+  ),
+  'Send the clip and caption to the app, then post it yourself.': (
+    'Gửi clip và chú thích sang ứng dụng, rồi tự đăng.',
+    'Ipadala ang clip at caption sa app, saka ikaw ang mag-post.'
+  ),
+  'Will remind you on {when}': (
+    'Sẽ nhắc bạn lúc {when}',
+    'Paaalalahanan ka sa {when}'
+  ),
+  'PostDee will remind you to post to {apps} yourself when it is time.': (
+    'PostDee sẽ nhắc bạn tự đăng lên {apps} khi đến giờ.',
+    'Paaalalahanan ka ng PostDee na ikaw mismo ang mag-post sa {apps} kapag oras na.'
+  ),
+  'PostDee is getting your post ready. One moment.': (
+    'PostDee đang chuẩn bị bài đăng của bạn. Vui lòng chờ một chút.',
+    'Inihahanda ng PostDee ang post mo. Sandali lang.'
+  ),
+  "PostDee will record that this post didn't go up on {app}. You can't change this later.": (
+    'PostDee sẽ ghi nhận bài này không được đăng lên {app}. Bạn không thể đổi câu trả lời sau này.',
+    'Itatala ng PostDee na hindi na-post ito sa {app}. Hindi mo na ito mababago mamaya.'
+  ),
+  "{app} isn't on this phone. Install {app} and try again, or send the clip to another app.": (
+    'Không tìm thấy ứng dụng {app} trên điện thoại này. Hãy cài {app} rồi thử lại, hoặc gửi clip sang ứng dụng khác.',
+    'Walang {app} app sa phone na ito. I-install ang {app} at subukang muli, o ipadala ang clip sa ibang app.'
+  ),
+  'Send the clip again': ('Gửi lại clip', 'Ipadala muli ang clip'),
+  '· Reminder channels use no post credits': (
+    '· Kênh nhắc đăng không dùng lượt đăng',
+    '· Walang post credit na nagagamit ang mga reminder channel'
+  ),
 };
 
 const remindersJapaneseUiTranslations = <String, String>{
@@ -429,6 +473,27 @@ const remindersJapaneseUiTranslations = <String, String>{
       '自動投稿には有料プランが必要です。プランを見る',
   'Automatic posting needs a paid plan. Reminders to post are free.':
       '自動投稿には有料プランが必要です。投稿のお知らせは無料です。',
+  'PostDee will remind you when it is time. Then you post it in the {app} app yourself.':
+      '時間になるとPostDeeがお知らせします。そのあと{app}アプリでご自身で投稿してください。',
+  'Ready for you to post': '投稿の準備ができました',
+  'PostDee will remind you to post to {count} channel.':
+      'PostDeeが{count}件のチャンネルへの投稿をお知らせします。',
+  'PostDee will remind you to post to {count} channels.':
+      'PostDeeが{count}件のチャンネルへの投稿をお知らせします。',
+  'Send the clip and caption to the app, then post it yourself.':
+      '動画とキャプションをアプリに送り、ご自身で投稿してください。',
+  'Will remind you on {when}': '{when}にお知らせします',
+  'PostDee will remind you to post to {apps} yourself when it is time.':
+      '時間になると、{apps}にご自身で投稿するようPostDeeがお知らせします。',
+  'PostDee is getting your post ready. One moment.':
+      'PostDeeが投稿を準備しています。少々お待ちください。',
+  "PostDee will record that this post didn't go up on {app}. You can't change this later.":
+      'この投稿は{app}に投稿されなかったとPostDeeに記録されます。あとから変更できません。',
+  "{app} isn't on this phone. Install {app} and try again, or send the clip to another app.":
+      'このスマホに{app}アプリが見つかりません。{app}をインストールしてもう一度試すか、動画を別のアプリに送ってください。',
+  'Send the clip again': '動画をもう一度送る',
+  '· Reminder channels use no post credits':
+      '・リマインダーチャンネルはクレジットを使いません',
 };
 
 const remindersSpanishUiTranslations = <String, String>{
@@ -566,6 +631,27 @@ const remindersSpanishUiTranslations = <String, String>{
       'Publicar automáticamente requiere un plan de pago. Ver planes',
   'Automatic posting needs a paid plan. Reminders to post are free.':
       'Publicar automáticamente requiere un plan de pago. Los recordatorios para publicar son gratis.',
+  'PostDee will remind you when it is time. Then you post it in the {app} app yourself.':
+      'PostDee te avisará cuando sea la hora. Luego publícalo tú en la app de {app}.',
+  'Ready for you to post': 'Listo para que publiques',
+  'PostDee will remind you to post to {count} channel.':
+      'PostDee te recordará publicar en {count} canal.',
+  'PostDee will remind you to post to {count} channels.':
+      'PostDee te recordará publicar en {count} canales.',
+  'Send the clip and caption to the app, then post it yourself.':
+      'Envía el clip y la descripción a la app, y publícalo tú.',
+  'Will remind you on {when}': 'Te avisará el {when}',
+  'PostDee will remind you to post to {apps} yourself when it is time.':
+      'PostDee te avisará cuando sea la hora de publicar tú en {apps}.',
+  'PostDee is getting your post ready. One moment.':
+      'PostDee está preparando tu publicación. Un momento.',
+  "PostDee will record that this post didn't go up on {app}. You can't change this later.":
+      'PostDee registrará que esta publicación no salió en {app}. No podrás cambiarlo después.',
+  "{app} isn't on this phone. Install {app} and try again, or send the clip to another app.":
+      '{app} no está en este teléfono. Instala {app} e inténtalo de nuevo, o envía el clip a otra app.',
+  'Send the clip again': 'Enviar el clip de nuevo',
+  '· Reminder channels use no post credits':
+      '· Los canales de recordatorio no usan créditos',
 };
 
 const remindersPortugueseUiTranslations = <String, String>{
@@ -703,4 +789,25 @@ const remindersPortugueseUiTranslations = <String, String>{
       'Publicar automaticamente exige um plano pago. Ver planos',
   'Automatic posting needs a paid plan. Reminders to post are free.':
       'Publicar automaticamente exige um plano pago. Os lembretes para publicar são grátis.',
+  'PostDee will remind you when it is time. Then you post it in the {app} app yourself.':
+      'O PostDee vai avisar quando for a hora. Depois, publique você mesmo no app do {app}.',
+  'Ready for you to post': 'Pronto para você publicar',
+  'PostDee will remind you to post to {count} channel.':
+      'O PostDee vai lembrar você de publicar em {count} canal.',
+  'PostDee will remind you to post to {count} channels.':
+      'O PostDee vai lembrar você de publicar em {count} canais.',
+  'Send the clip and caption to the app, then post it yourself.':
+      'Envie o clipe e a legenda para o app e publique você mesmo.',
+  'Will remind you on {when}': 'Vai avisar em {when}',
+  'PostDee will remind you to post to {apps} yourself when it is time.':
+      'O PostDee vai lembrar você de publicar em {apps} na hora certa.',
+  'PostDee is getting your post ready. One moment.':
+      'O PostDee está preparando sua publicação. Só um momento.',
+  "PostDee will record that this post didn't go up on {app}. You can't change this later.":
+      'O PostDee vai registrar que esta publicação não foi para o {app}. Não dá para mudar depois.',
+  "{app} isn't on this phone. Install {app} and try again, or send the clip to another app.":
+      'O {app} não está neste celular. Instale o {app} e tente de novo, ou envie o clipe para outro app.',
+  'Send the clip again': 'Enviar o clipe de novo',
+  '· Reminder channels use no post credits':
+      '· Canais de lembrete não usam créditos',
 };

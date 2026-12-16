@@ -164,6 +164,7 @@ class QueuedPostResult {
     this.idempotentReplay = false,
     this.platformResults = const [],
     this.platformVideoS3Keys = const {},
+    this.deliveryMode,
   });
 
   final String id;
@@ -172,6 +173,18 @@ class QueuedPostResult {
   final String status;
   final bool idempotentReplay;
   final List<PostPlatformResult> platformResults;
+
+  /// `REMINDER` for a post to reminder channels (API 2026-12-16): PostDee
+  /// only reminds the member to post it by hand. Null otherwise and from
+  /// older servers.
+  final String? deliveryMode;
+
+  /// A post the member posts by hand: the server says so, or every row is a
+  /// reminder row.
+  bool get isReminder =>
+      deliveryMode == reminderDeliveryMode ||
+      (platformResults.isNotEmpty &&
+          platformResults.every((result) => result.isReminder));
 
   /// The post's per-platform copies when the server echoes them; empty from
   /// older APIs and for posts without copies.
@@ -203,6 +216,9 @@ class QueuedPostResult {
                   entry.key as String: entry.value as String,
             }
           : const {},
+      deliveryMode: json['deliveryMode'] == reminderDeliveryMode
+          ? reminderDeliveryMode
+          : null,
     );
   }
 }

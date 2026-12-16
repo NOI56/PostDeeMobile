@@ -25,6 +25,13 @@ extension _UploaderReminderChannels on _UploaderScreenState {
       {for (final platform in _connectedPlatforms)
         if (_isReminderChannel(platform)) platform};
 
+  /// Every chosen channel is a reminder channel: the clip step's credit line
+  /// then says that Pro and Business use no post credit for it.
+  bool get _selectionIsReminderOnly {
+    final selection = _scheduleSelection;
+    return selection.isNotEmpty && selection.every(_isReminderChannel);
+  }
+
   /// The choice holds reminder channels and automatic ones.
   bool get _selectionMixesReminderChannels {
     final selection = _scheduleSelection;

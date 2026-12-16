@@ -237,6 +237,8 @@ void main() {
           clip: _clip, caption: 'Hi', target: ReminderTarget.instagram);
       expect(result.path, ReminderHandOffPath.systemChooser);
       expect(result.app, isNull);
+      // The screen then says Instagram is missing instead of "choose it".
+      expect(result.targetInstalled, isFalse);
       expect(phone.calls, ['installedTargets', 'shareVideo']);
     });
 
@@ -246,6 +248,8 @@ void main() {
       final result = await android().handOff(
           clip: _clip, caption: 'Hi', target: ReminderTarget.instagram);
       expect(result.path, ReminderHandOffPath.systemChooser);
+      // Installed but refused: the member picks it from the sheet.
+      expect(result.targetInstalled, isTrue);
       expect(phone.calls, [
         'installedTargets',
         'shareVideo:com.instagram.android',
@@ -270,6 +274,7 @@ void main() {
           clip: _clip, caption: 'Hi', target: ReminderTarget.facebook);
       expect(result.path, ReminderHandOffPath.failed);
       expect(result.captionCopied, isTrue);
+      expect(result.targetInstalled, isFalse);
     });
 
     test('platform errors on every step end in failed, not a throw',

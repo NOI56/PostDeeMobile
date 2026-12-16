@@ -72,6 +72,24 @@ class _Api extends PostDeeApiClient {
   var loads = 0;
   final answers = <(String, ReminderResult)>[];
 
+  /// The member's plan; null fails the read, as when offline.
+  String? plan = 'STARTER';
+  var planReads = 0;
+
+  @override
+  Future<SubscriptionStatusResult> loadCurrentSubscription() async {
+    planReads++;
+    final value = plan;
+    if (value == null) throw const ApiException('offline');
+    return SubscriptionStatusResult(
+        userId: 'owner-a',
+        plan: value,
+        status: 'ACTIVE',
+        canSchedule: true,
+        canUseAiCaptions: true,
+        canUseAnalytics: false);
+  }
+
   @override
   Future<PostReminders> loadPostReminders(String postId) async {
     loads++;
@@ -101,10 +119,12 @@ class _Api extends PostDeeApiClient {
 }
 
 class _Share extends ReminderShareChannel {
-  _Share(this.path, {this.app}) : super(isWeb: false, isAndroid: () => true);
+  _Share(this.path, {this.app, this.targetInstalled = true})
+      : super(isWeb: false, isAndroid: () => true);
 
   ReminderHandOffPath path;
   ReminderTargetApp? app;
+  bool targetInstalled;
   final handOffs = <({File clip, String caption, ReminderTarget target})>[];
 
   @override
@@ -114,7 +134,8 @@ class _Share extends ReminderShareChannel {
     required ReminderTarget target,
   }) async {
     handOffs.add((clip: clip, caption: caption, target: target));
-    return ReminderHandOff(path, app: app, captionCopied: true);
+    return ReminderHandOff(path,
+        app: app, captionCopied: true, targetInstalled: targetInstalled);
   }
 }
 
@@ -172,6 +193,7 @@ Future<void> _open(WidgetTester tester,
     ReminderShareChannel? share,
     _Downloader? downloader,
     DateTime? scheduledAt,
+    bool waitForDue = false,
     Locale locale = const Locale('th')}) async {
   tester.view.physicalSize = const Size(420, 1400);
   tester.view.devicePixelRatio = 1;
@@ -184,7 +206,8 @@ Future<void> _open(WidgetTester tester,
           apiClient: api,
           shareChannel: share ?? _Share(ReminderHandOffPath.sharedToApp),
           downloader: downloader ?? _Downloader(),
-          scheduledAt: scheduledAt),
+          scheduledAt: scheduledAt,
+          waitForDue: waitForDue),
       locale: locale));
   await tester.pumpAndSettle();
 }
@@ -277,6 +300,28 @@ void main() {
       });
     }
 
+    testWidgets('the default name shows once, a name of their own twice',
+        (tester) async {
+      PostReminder named(String? name) => PostReminder(
+            platform: 'INSTAGRAM_REELS',
+            caption: 'แคปชั่น',
+            state: ReminderState.due,
+            displayName: name,
+            accountKind: ReminderAccountKind.personal,
+          );
+      // The name the name sheet starts with is the kind itself.
+      await _open(tester, api: _Api([named('Instagram ส่วนตัว')]));
+      final card = _key('reminder-finish-card-INSTAGRAM_REELS');
+      expect(find.descendant(of: card, matching: find.text('Instagram ส่วนตัว')),
+          findsOneWidget);
+
+      await _open(tester, api: _Api([named('ร้านของฉัน')]));
+      expect(find.descendant(of: card, matching: find.text('ร้านของฉัน')),
+          findsOneWidget);
+      expect(find.descendant(of: card, matching: find.text('Instagram ส่วนตัว')),
+          findsOneWidget);
+    });
+
     testWidgets('Facebook goes to the Facebook apps', (tester) async {
       final share = _Share(ReminderHandOffPath.sharedToApp,
           app: ReminderTargetApp.facebookLite);
@@ -293,6 +338,47 @@ void main() {
       expect(_key('reminder-finish-next-sharedToApp-FACEBOOK_REELS'),
           findsOneWidget);
     });
+
+    for (final locale in const [Locale('th'), Locale('en')]) {
+      testWidgets(
+          'a missing Instagram app says so and offers to send again '
+          '(${locale.languageCode})', (tester) async {
+        final share = _Share(ReminderHandOffPath.systemChooser,
+            targetInstalled: false);
+        await _open(tester, api: _Api([_due]), share: share, locale: locale);
+        await _tap(tester, _key('reminder-finish-hand-off-INSTAGRAM_REELS'));
+        final next =
+            _key('reminder-finish-next-systemChooser-INSTAGRAM_REELS');
+        final thai = locale.languageCode == 'th';
+        expect(
+            find.descendant(
+                of: next,
+                matching: _textContaining(thai
+                    ? 'ไม่พบแอป Instagram ในเครื่องนี้ ติดตั้ง Instagram แล้วลองอีกครั้ง หรือส่งคลิปไปแอปอื่น'
+                    : "Instagram isn't on this phone. Install Instagram and try again, or send the clip to another app."),
+                matchRoot: true),
+            findsOneWidget);
+        expect(
+            find.descendant(
+                of: next,
+                matching: _textContaining(
+                    thai ? 'แคปชั่นคัดลอกไว้แล้ว' : 'The caption is copied.'),
+                matchRoot: true),
+            findsOneWidget);
+        expect(
+            _textContaining(thai
+                ? 'เลือก Instagram จากรายการแอป'
+                : 'Choose Instagram from the list of apps.'),
+            findsNothing);
+        expect(_textContaining(thai ? 'ส่งคลิปอีกครั้ง' : 'Send the clip again'),
+            findsOneWidget);
+        expect(
+            _textContaining(
+                thai ? 'เปิด Instagram อีกครั้ง' : 'Open Instagram again'),
+            findsNothing);
+        expect(share.handOffs, hasLength(1));
+      });
+    }
 
     testWidgets('shows progress while the clip downloads', (tester) async {
       final downloader = _Downloader()..gate = Completer<void>();
@@ -378,6 +464,51 @@ void main() {
       expect(_key('reminder-finish-not-posted'), findsOneWidget);
     });
 
+    for (final (plan, credit) in const [
+      ('PRO', false),
+      ('BUSINESS', false),
+      ('STARTER', true),
+      ('BASIC', true),
+      (null, true),
+    ]) {
+      testWidgets(
+          '"I didn\'t post" on ${plan ?? 'an unknown plan'} '
+          '${credit ? 'warns' : 'says nothing'} about the credit',
+          (tester) async {
+        final api = _Api([_due])..plan = plan;
+        await _open(tester, api: api);
+        await _tap(tester, _key('reminder-finish-not-posted-INSTAGRAM_REELS'));
+        final message = _plain(tester
+            .widget<Text>(_key('reminder-not-posted-message'))
+            .data!);
+        expect(message,
+            startsWith('PostDee จะบันทึกว่าโพสต์นี้ไม่ได้ขึ้น Instagram'));
+        expect(message.contains('เครดิต'), credit);
+        // The plan is read once, when a due reminder is on screen.
+        expect(api.planReads, 1);
+      });
+    }
+
+    testWidgets('the English question leaves out the credit on Pro',
+        (tester) async {
+      final api = _Api([_due])..plan = 'PRO';
+      await _open(tester, api: api, locale: const Locale('en'));
+      await _tap(tester, _key('reminder-finish-not-posted-INSTAGRAM_REELS'));
+      expect(
+          _plain(tester
+              .widget<Text>(_key('reminder-not-posted-message'))
+              .data!),
+          "PostDee will record that this post didn't go up on Instagram. "
+          "You can't change this later.");
+    });
+
+    testWidgets('a reminder not yet due does not read the plan',
+        (tester) async {
+      final api = _Api([_row(ReminderState.waiting)]);
+      await _open(tester, api: api);
+      expect(api.planReads, 0);
+    });
+
     testWidgets('an answer already given elsewhere reads the post again',
         (tester) async {
       final api = _Api([_due])
@@ -415,6 +546,69 @@ void main() {
         expect(_key('reminder-finish-state-${state.apiValue}'), findsOneWidget);
         expect(_key('reminder-finish-posted-INSTAGRAM_REELS'), findsNothing);
       }
+    });
+
+    testWidgets(
+        'opened just after a send, a waiting reminder is read again until '
+        'it is due', (tester) async {
+      final api = _Api([_row(ReminderState.waiting)]);
+      await _open(tester, api: api, waitForDue: true);
+      expect(_textContaining('PostDee กำลังเตรียมโพสต์ รอสักครู่'),
+          findsOneWidget);
+      expect(_key('reminder-finish-hand-off-INSTAGRAM_REELS'), findsNothing);
+      expect(api.loads, 1);
+
+      await tester.pump(reminderDueCheckInterval);
+      await tester.pumpAndSettle();
+      expect(api.loads, 2);
+      expect(_key('reminder-finish-waiting'), findsOneWidget);
+
+      api.rows = [_due];
+      await tester.pump(reminderDueCheckInterval);
+      await tester.pumpAndSettle();
+      expect(api.loads, 3);
+      expect(_key('reminder-finish-state-DUE'), findsOneWidget);
+      expect(_key('reminder-finish-hand-off-INSTAGRAM_REELS'), findsOneWidget);
+
+      // Due: nothing more is read.
+      await tester.pump(reminderDueCheckInterval * 3);
+      await tester.pumpAndSettle();
+      expect(api.loads, 3);
+    });
+
+    testWidgets('the reads stop after their limit and say the reminder comes',
+        (tester) async {
+      final api = _Api([_row(ReminderState.waiting)]);
+      await _open(tester, api: api, waitForDue: true);
+      for (var i = 0; i < reminderDueCheckLimit; i++) {
+        await tester.pump(reminderDueCheckInterval);
+        await tester.pumpAndSettle();
+      }
+      expect(api.loads, 1 + reminderDueCheckLimit);
+      expect(_textContaining('PostDee จะเตือนเมื่อถึงเวลาโพสต์'), findsOneWidget);
+      await tester.pump(reminderDueCheckInterval * 3);
+      await tester.pumpAndSettle();
+      expect(api.loads, 1 + reminderDueCheckLimit);
+    });
+
+    testWidgets('opened any other way, a waiting reminder is read once',
+        (tester) async {
+      final api = _Api([_row(ReminderState.waiting)]);
+      await _open(tester, api: api);
+      await tester.pump(reminderDueCheckInterval * 3);
+      await tester.pumpAndSettle();
+      expect(api.loads, 1);
+      expect(_textContaining('PostDee จะเตือนเมื่อถึงเวลาโพสต์'), findsOneWidget);
+    });
+
+    testWidgets('English copy while a just-sent reminder is getting ready',
+        (tester) async {
+      await _open(tester,
+          api: _Api([_row(ReminderState.waiting)]),
+          waitForDue: true,
+          locale: const Locale('en'));
+      expect(_textContaining('PostDee is getting your post ready. One moment.'),
+          findsOneWidget);
     });
 
     testWidgets('a failed load offers to try again', (tester) async {

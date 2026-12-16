@@ -4,6 +4,7 @@ import '../../core/localization/postdee_text.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../billing/free_welcome_copy.dart';
+import '../reminders/reminder_status.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_rolling_count.dart';
 import 'uploader_localizations.dart';
@@ -12,9 +13,15 @@ class PostQuotaStrip extends StatelessWidget {
   const PostQuotaStrip({
     super.key = const ValueKey('uploader-post-quota-strip'),
     required this.subscription,
+    this.reminderChannelsOnly = false,
   });
 
   final SubscriptionStatusResult subscription;
+
+  /// Every chosen channel is a reminder channel. On Pro and Business such a
+  /// post uses no post credit (reminder channels, 2026-12-16), so the
+  /// per-channel cost line says so instead.
+  final bool reminderChannelsOnly;
 
   String get _planLabel => switch (subscription.plan.toUpperCase()) {
         'STARTER' => 'Starter',
@@ -170,10 +177,18 @@ class PostQuotaStrip extends StatelessWidget {
                 fontWeight: FontWeight.w600,
               )
             : secondaryStyle);
-    final unitHint = Text(
-        uploaderText(context, '· ช่องทางละ 1 เครดิต', '· 1 credit per channel'),
-        key: const ValueKey('uploader-post-quota-unit-hint'),
-        style: secondaryStyle);
+    final unitHint = reminderChannelsOnly &&
+            reminderPostsFreeOnPlan(subscription.plan)
+        ? Text(
+            uploaderText(context, '· ช่องทางแจ้งเตือนไม่ใช้เครดิต',
+                '· Reminder channels use no post credits'),
+            key: const ValueKey('uploader-post-quota-reminder-free'),
+            style: secondaryStyle)
+        : Text(
+            uploaderText(
+                context, '· ช่องทางละ 1 เครดิต', '· 1 credit per channel'),
+            key: const ValueKey('uploader-post-quota-unit-hint'),
+            style: secondaryStyle);
     // The total rolls to a new balance while the strip stays on screen.
     final total = PostDeeRollingCount(
         value: available,

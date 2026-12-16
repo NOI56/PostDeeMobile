@@ -3,8 +3,11 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
+import 'package:postdee_mobile/features/shared/postdee_line_breaks.dart';
 import 'package:postdee_mobile/features/uploader/cover_image_processor.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_settings.dart';
 import 'package:postdee_mobile/features/uploader/publish_review_screen.dart';
@@ -28,9 +31,24 @@ void main() {
     PlatformPublishSettings platformSettings = const PlatformPublishSettings(),
     VoidCallback? onPreview,
     bool tiktokDraftCaptionIncluded = true,
+    Set<SocialPlatform> reminderPlatforms = const {},
+    Locale? locale,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
+        // Without a locale the app's localizations stay out, as before.
+        locale: locale,
+        supportedLocales: locale == null
+            ? const [Locale('en', 'US')]
+            : PostDeeLocalizations.supportedLocales,
+        localizationsDelegates: locale == null
+            ? null
+            : const [
+                PostDeeLocalizations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
         home: Scaffold(
           body: SingleChildScrollView(
             child: PublishReviewSummary(
@@ -46,6 +64,7 @@ void main() {
               coverResult: coverResult,
               onPreview: onPreview,
               tiktokDraftCaptionIncluded: tiktokDraftCaptionIncluded,
+              reminderPlatforms: reminderPlatforms,
             ),
           ),
         ),
@@ -53,6 +72,75 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  String outcomeOf(WidgetTester tester, SocialPlatform platform) => tester
+      .widget<Text>(find.descendant(
+          of: find.byKey(ValueKey('publish-review-outcome-${platform.apiValue}')),
+          matching: find.byType(Text)))
+      .data!
+      .replaceAll(postDeeWordJoiner, '');
+
+  // Reminder channels (2026-12-16): PostDee only reminds the member to post
+  // them, so their review rows drop the automatic-post settings.
+  group('reminder channels', () {
+    const names = {
+      SocialPlatform.instagramReels: 'Instagram ส่วนตัว',
+      SocialPlatform.facebookReels: 'กลุ่มแม่ค้า',
+    };
+    const settings = PlatformPublishSettings(
+        facebookPublishMode: FacebookPublishMode.publish);
+
+    testWidgets('show one reminder line instead of the settings',
+        (tester) async {
+      await pumpSummary(tester,
+          platforms: const [
+            SocialPlatform.instagramReels,
+            SocialPlatform.facebookReels,
+          ],
+          connectionDisplayNames: names,
+          platformSettings: settings,
+          reminderPlatforms: const {
+            SocialPlatform.instagramReels,
+            SocialPlatform.facebookReels,
+          });
+      expect(outcomeOf(tester, SocialPlatform.instagramReels),
+          'PostDee จะเตือนเมื่อถึงเวลา แล้วคุณกดโพสต์ในแอป Instagram เอง');
+      expect(outcomeOf(tester, SocialPlatform.facebookReels),
+          'PostDee จะเตือนเมื่อถึงเวลา แล้วคุณกดโพสต์ในแอป Facebook เอง');
+      expect(find.text('Reels + ฟีด'), findsNothing);
+      expect(find.text('เผยแพร่บนเพจ'), findsNothing);
+      expect(find.textContaining('สร้างโดย AI'), findsNothing);
+      expect(find.textContaining('ตั้งเป็นส่วนตัวรายโพสต์ไม่ได้'), findsNothing);
+      // Still confirmable: both rows carry the check.
+      expect(find.byIcon(Icons.check_circle), findsNWidgets(2));
+      expect(find.byKey(const ValueKey('publish-review-unknown-outcome')),
+          findsNothing);
+    });
+
+    testWidgets('an automatic Instagram row keeps its settings',
+        (tester) async {
+      await pumpSummary(tester,
+          platforms: const [SocialPlatform.instagramReels],
+          connectionDisplayNames: const {
+            SocialPlatform.instagramReels: '@shop',
+          },
+          reminderPlatforms: const {SocialPlatform.facebookReels});
+      expect(find.text('Reels + ฟีด'), findsOneWidget);
+      expect(find.textContaining('สร้างโดย AI'), findsOneWidget);
+      expect(find.textContaining('ตั้งเป็นส่วนตัวรายโพสต์ไม่ได้'), findsOneWidget);
+    });
+
+    testWidgets('English reminder line', (tester) async {
+      await pumpSummary(tester,
+          platforms: const [SocialPlatform.instagramReels],
+          connectionDisplayNames: names,
+          reminderPlatforms: const {SocialPlatform.instagramReels},
+          locale: const Locale('en'));
+      expect(outcomeOf(tester, SocialPlatform.instagramReels),
+          'PostDee will remind you when it is time. '
+          'Then you post it in the Instagram app yourself.');
+    });
+  });
 
   testWidgets('a picker id clip name is left out of the summary',
       (tester) async {

@@ -24,13 +24,15 @@ const createFixture = ({
   client: overrideClient,
   wrapStore,
   groupCleanupWarningsEnabled,
-  memberPosting
+  memberPosting,
+  instagramOnboarding
 }: {
   limit?: number;
   client?: (fake: FakePostProxyClient) => PostProxyClient;
   wrapStore?: (store: SocialConnectionStore) => SocialConnectionStore;
   groupCleanupWarningsEnabled?: boolean;
   memberPosting?: MemberPostingReader;
+  instagramOnboarding?: 'instagram' | 'facebook';
 } = {}) => {
   let clock = Date.parse('2026-11-22T01:00:00.000Z');
   const baseStore = createInMemorySocialConnectionStore({ now: () => new Date(clock).toISOString() });
@@ -70,7 +72,8 @@ const createFixture = ({
     postProxy: {
       client: overrideClient ? overrideClient(fake) : fake,
       publicApiBaseUrl: 'https://api.postdee.test',
-      nameSecret: 'test-secret'
+      nameSecret: 'test-secret',
+      ...(instagramOnboarding ? { instagramOnboarding } : {})
     }
   });
   app.use(router);
@@ -341,6 +344,52 @@ describe('PostProxy connect', () => {
       client: (fake) => ({ ...fake, initializeConnection: async () => ({ url }) })
     });
     expect((await connect('TIKTOK')).status).toBe(status);
+  });
+
+  // 2026-12-16 POCO: Instagram's own sign-in handed the step after the
+  // password to the Instagram app, so the connect never came back.
+  // POSTPROXY_INSTAGRAM_ONBOARDING picks the sign-in for Instagram only.
+  it('asks PostProxy for the set Instagram sign-in and only for Instagram', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    try {
+      const { connect, fake } = createFixture({ instagramOnboarding: 'facebook' });
+      expect((await connect('INSTAGRAM_REELS')).status).toBe(200);
+      expect(fake.connectionRequests.at(-1)).toMatchObject({ platform: 'instagram', onboarding: 'facebook' });
+      const traces = () => info.mock.calls.filter(([label]) => label === 'Social connection trace')
+        .map(([, line]) => JSON.parse(String(line)) as Record<string, unknown>);
+      await vi.waitFor(() => expect(traces()).toHaveLength(1));
+      expect(traces()[0]).toMatchObject({ platform: 'INSTAGRAM_REELS', outcome: 'connect_url_issued', onboarding: 'facebook' });
+      expect((await connect('TIKTOK')).status).toBe(200);
+      expect(fake.connectionRequests.at(-1)).not.toHaveProperty('onboarding');
+    } finally {
+      info.mockRestore();
+    }
+  });
+
+  it("uses the member's Instagram sign-in for that attempt over the default", async () => {
+    const { connect, fake } = createFixture({ instagramOnboarding: 'instagram' });
+    expect((await connect('INSTAGRAM_REELS', { body: { instagramLogin: 'facebook' } })).status).toBe(200);
+    expect(fake.connectionRequests.at(-1)).toMatchObject({ platform: 'instagram', onboarding: 'facebook' });
+    expect((await connect('INSTAGRAM_REELS')).status).toBe(200);
+    expect(fake.connectionRequests.at(-1)).toMatchObject({ platform: 'instagram', onboarding: 'instagram' });
+    // Other platforms ignore it.
+    expect((await connect('TIKTOK', { body: { instagramLogin: 'facebook' } })).status).toBe(200);
+    expect(fake.connectionRequests.at(-1)).not.toHaveProperty('onboarding');
+  });
+
+  it('refuses an Instagram sign-in that is not instagram or facebook', async () => {
+    const { connect, fake } = createFixture();
+    const refused = await connect('INSTAGRAM_REELS', { body: { instagramLogin: 'Facebook' } });
+    expect(refused.status).toBe(400);
+    expect(refused.body.code).toBe('SOCIAL_CONNECTION_LOGIN_INVALID');
+    expect(fake.connectionRequests).toHaveLength(0);
+  });
+
+  it('sends no Instagram sign-in when none is set', async () => {
+    const { connect, fake } = createFixture();
+    expect((await connect('INSTAGRAM_REELS')).status).toBe(200);
+    expect(fake.connectionRequests.at(-1)).toMatchObject({ platform: 'instagram' });
+    expect(fake.connectionRequests.at(-1)).not.toHaveProperty('onboarding');
   });
 
   it('maps PostProxy failures to the usual connect errors', async () => {

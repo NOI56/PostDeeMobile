@@ -1797,6 +1797,7 @@ export const createApp = (options: AppOptions = {}) => {
         publicApiBaseUrl: config.publicApiBaseUrl,
         // A dedicated subkey: the API key itself is never an HMAC key.
         nameSecret: derivePostProxyNameSecret(config.postProxyApiKey),
+        ...(config.postProxyInstagramOnboarding ? { instagramOnboarding: config.postProxyInstagramOnboarding } : {}),
         returnRateLimit: socialConnectReturnRateLimit
       }
     } : {}),

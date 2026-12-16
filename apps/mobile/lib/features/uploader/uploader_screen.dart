@@ -9085,7 +9085,11 @@ class _UploaderScreenState extends State<UploaderScreen>
     return _press(
         TextButton(
           key: ValueKey('uploader-progress-$index'),
-          onPressed: _formBusy ? null : () => _goToStep(index),
+          // Review waits for the AI caption, as Next does.
+          onPressed: _formBusy ||
+                  (_isGeneratingCaption && index == UploaderStep.review)
+              ? null
+              : () => _goToStep(index),
           style: TextButton.styleFrom(
             padding: EdgeInsets.symmetric(
                 horizontal: 2, vertical: buttonPadding),

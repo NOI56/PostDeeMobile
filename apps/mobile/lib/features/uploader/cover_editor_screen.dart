@@ -255,7 +255,9 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
     unawaited(_initializeVideo());
   }
 
-  void _selectFrame(Duration position) {
+  /// [scrub] marks a frame of a drag still under way: the player's
+  /// scrubbing mode shows it sooner; the drag's end lands on the exact frame.
+  void _selectFrame(Duration position, {bool scrub = false}) {
     final milliseconds = clampCoverFrameTimeMs(
       position.inMilliseconds,
       durationMs: _durationMs,
@@ -263,7 +265,8 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
     setState(() {
       _design = _design.copyWith(coverFrameTimeMs: milliseconds);
     });
-    _seeks.want(_videoSourceId, Duration(milliseconds: milliseconds));
+    _seeks.want(_videoSourceId, Duration(milliseconds: milliseconds),
+        scrub: scrub);
     unawaited(_seeks.drain());
   }
 
@@ -366,7 +369,8 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
                   unawaited(_videoController?.pause());
                   _selectFrame(position);
                 },
-                onSeekChanged: _selectFrame,
+                onSeekChanged: (position) =>
+                    _selectFrame(position, scrub: true),
                 onSeekEnd: _selectFrame,
               ),
               const SizedBox(height: 16),

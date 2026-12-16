@@ -11,6 +11,7 @@ import androidx.browser.customtabs.CustomTabsIntent
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugins.videoplayer.VideoPlayerPlugin
 
 class MainActivity : FlutterActivity() {
     private var clipPicker: ClipPicker? = null
@@ -104,6 +105,14 @@ class MainActivity : FlutterActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             VideoStills.CHANNEL,
         ).setMethodCallHandler(stills::onMethodCall)
+        // ExoPlayer's scrubbing mode while a frame strip is dragged.
+        val scrubbing = VideoScrubbing {
+            flutterEngine.plugins.get(VideoPlayerPlugin::class.java)
+        }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            VideoScrubbing.CHANNEL,
+        ).setMethodCallHandler(scrubbing::onMethodCall)
         val sounds = ResultSounds(this)
         resultSounds = sounds
         MethodChannel(

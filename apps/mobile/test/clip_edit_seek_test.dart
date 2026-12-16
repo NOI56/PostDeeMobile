@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/features/uploader/clip_edit_seek.dart';
+import 'package:postdee_mobile/features/uploader/video_scrubbing.dart';
 import 'package:video_player/video_player.dart';
 
 const _grace = Duration(milliseconds: 50);
@@ -35,13 +36,14 @@ class _FakePlayer extends ValueNotifier<VideoPlayerValue>
 }
 
 class _Setup {
-  _Setup(this.tester) {
+  _Setup(this.tester, {this.scrubbing}) {
     for (final name in ['a', 'b']) {
       players[name] = _FakePlayer(seeks)..name = name;
     }
   }
 
   final WidgetTester tester;
+  final VideoScrubbingSwitch? scrubbing;
   final seeks = <String>[];
   final players = <String, _FakePlayer>{};
   var drained = false;
@@ -50,6 +52,7 @@ class _Setup {
     isActive: () => true,
     startGrace: _grace,
     pictureLimit: _limit,
+    scrubbing: scrubbing,
   );
 
   void drain() => unawaited(queue.drain().then((_) => drained = true));
@@ -164,5 +167,80 @@ void main() {
     await tester.pump();
     expect(setup.drained, isTrue);
     expect(setup.seeks, ['a 1']);
+  });
+
+  group('scrubbing mode', () {
+    // Owner, 2026-12-16: dragging the frames back and forth did not feel
+    // smooth. A drag's seeks run with the player's scrubbing mode on; the
+    // last, exact seek runs with it off.
+    _Setup scrubbingSetup(WidgetTester tester, {bool works = true}) {
+      late _Setup setup;
+      setup = _Setup(tester, scrubbing: (player, on) async {
+        final name = setup.players.entries
+            .firstWhere((entry) => identical(entry.value, player))
+            .key;
+        setup.seeks.add('${on ? 'on' : 'off'} $name');
+        return works;
+      });
+      return setup;
+    }
+
+    testWidgets('is on for a drag and off before the exact frame',
+        (tester) async {
+      final setup = scrubbingSetup(tester);
+      final queue = setup.queue;
+
+      queue.want('a', _s(1), scrub: true);
+      setup.drain();
+      await tester.pump(_grace * 2);
+      queue.want('a', _s(2), scrub: true);
+      setup.drain();
+      await tester.pump(_grace * 2);
+      queue.want('a', _s(3));
+      setup.drain();
+      await tester.pump(_grace * 2);
+      expect(setup.seeks, ['on a', 'a 1', 'a 2', 'off a', 'a 3']);
+    });
+
+    testWidgets('moves to the clip under the finger', (tester) async {
+      final setup = scrubbingSetup(tester);
+      final queue = setup.queue;
+
+      queue.want('a', _s(1), scrub: true);
+      setup.drain();
+      await tester.pump(_grace * 2);
+      queue.want('b', _s(4), scrub: true);
+      setup.drain();
+      await tester.pump(_grace * 2);
+      await queue.stopScrubbing();
+      expect(setup.seeks, ['on a', 'a 1', 'off a', 'on b', 'b 4', 'off b']);
+    });
+
+    testWidgets('a player without it is not asked again', (tester) async {
+      final setup = scrubbingSetup(tester, works: false);
+      final queue = setup.queue;
+
+      queue.want('a', _s(1), scrub: true);
+      setup.drain();
+      await tester.pump(_grace * 2);
+      queue.want('a', _s(2), scrub: true);
+      setup.drain();
+      await tester.pump(_grace * 2);
+      queue.want('a', _s(3));
+      setup.drain();
+      await tester.pump(_grace * 2);
+      expect(setup.seeks, ['on a', 'a 1', 'a 2', 'a 3']);
+    });
+
+    testWidgets('a phone without the switch seeks as before', (tester) async {
+      final setup = _Setup(tester);
+      final queue = setup.queue;
+
+      queue.want('a', _s(1), scrub: true);
+      setup.drain();
+      await tester.pump(_grace * 2);
+      await queue.stopScrubbing();
+      expect(setup.seeks, ['a 1']);
+    });
   });
 }

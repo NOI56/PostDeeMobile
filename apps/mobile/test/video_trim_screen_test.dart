@@ -14,6 +14,7 @@ import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/shared/postdee_line_breaks.dart';
 import 'package:postdee_mobile/features/uploader/channel_trim.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_preflight.dart';
+import 'package:postdee_mobile/features/uploader/video_scrubbing.dart';
 import 'package:postdee_mobile/features/uploader/video_trim_screen.dart';
 // Reuses video_player's existing platform fake; no native player is started.
 // ignore: depend_on_referenced_packages
@@ -543,6 +544,34 @@ void main() {
     expect(h.platform.seeks.last, const Duration(seconds: 10));
     await h.close();
     expect(h.platform.disposeCounts[1], 1);
+  });
+
+  testWidgets('a handle drag seeks in scrubbing mode, then exactly',
+      (tester) async {
+    // Owner, 2026-12-16: dragging the frames did not feel smooth.
+    final switches = <bool>[];
+    final previous = videoScrubbingSwitch;
+    videoScrubbingSwitch = (player, on) async {
+      switches.add(on);
+      return true;
+    };
+    addTearDown(() => videoScrubbingSwitch = previous);
+    final h = VideoTrimHarness(tester);
+    await h.open(rules: _shorts, initialRanges: {
+      SocialPlatform.youtubeShorts:
+          const ChannelTrimRange(startSeconds: 10, endSeconds: 100),
+    });
+    expect(switches, isEmpty);
+
+    await h.drag('video-trim-handle-end', -30);
+    // On for the drag, off for the start frame shown when it ends.
+    expect(switches, [true, false]);
+    expect(h.platform.seeks.last, const Duration(seconds: 10));
+
+    await h.tap('video-trim-play');
+    expect(h.platform.played, [1]);
+    expect(switches, [true, false]);
+    await h.close();
   });
 
   testWidgets('a preview that cannot open leaves the trimmer working',

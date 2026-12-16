@@ -73,6 +73,11 @@ cd apps/mobile
 .\tool\device_benchmark.ps1 -Devices 'a06:35','RE58C2:35','a15:34'
 ```
 
+`-Benchmark scrub` times a drag's seeks with and without the player's
+scrubbing mode (`integration_test/frame_scrub_benchmark_test.dart`), with the
+same clips as `-Benchmark strips` (it uses the bench clips and the screen
+recordings).
+
 `-Benchmark strips` runs the frame strip benchmark instead
 (`integration_test/frame_strip_benchmark_test.dart`): it needs
 `postdee-bench-4k-20s.mp4` and `postdee-bench-hevc-30s.mp4` beside the
@@ -102,6 +107,31 @@ and moves to the Developer Device Platform on Google Cloud; the test itself
 ## Results
 
 Newest first. Times are seconds.
+
+### 2026-12-16: dragging the frames, plain seeks against scrubbing mode
+
+Branch `claude/smooth-frame-scrub`, `.\tool\device_benchmark.ps1 -Benchmark
+scrub` (`integration_test/frame_scrub_benchmark_test.dart`), run
+`postdee-scrub-20261216-043502` on the virtual phone (`MediumPhone.arm:34`),
+Staging project. Each drag is 59 seeks across 40 % of the clip and back, one
+at a time as `ClipEditSeekQueue` sends them (each waits for its picture), with
+the player on screen. "Plain" is how drags seeked before; "scrubbing mode"
+switches ExoPlayer's scrubbing mode on through `VideoScrubbing.kt`. Fewer
+milliseconds a picture means more pictures behind the finger.
+
+| Clip | Plain (ms a picture) | Scrubbing mode | Plain again |
+| --- | ---: | ---: | ---: |
+| Screen recording, 720x1600 | 277 | 116 | 258 |
+| 4K 20 s | 866 | 555 | 826 |
+| HEVC 30 s | 400 | 282 | 322 |
+| 1080p 60 s, keyframe every second | 259 | 238 | 238 |
+
+- The switch reached the plugin's own player on every clip, on and off.
+- The gain is largest where keyframes are far apart (screen recordings):
+  scrubbing mode keeps decoding forward instead of starting again from the
+  keyframe for every seek. The last, exact seek after the drag took
+  0.03-0.13 s.
+- A virtual phone decodes in software; real phones have not run it yet.
 
 ### 2026-12-16: frame strip stills, FFmpeg against the phone's own pipeline
 

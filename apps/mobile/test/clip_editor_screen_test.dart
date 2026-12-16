@@ -237,6 +237,43 @@ void main() {
     expect(result.video.path, _video.path);
   });
 
+  testWidgets('while playing, the strip runs on between the player reports',
+      (tester) async {
+    // Owner, 2026-12-16: the strip stepped a tenth of a second at a time
+    // while the clip played (the player reports its position ten times a
+    // second).
+    final harness = _Harness(tester);
+    await harness.open();
+    final scroll = tester
+        .state<ScrollableState>(find.descendant(
+            of: harness.key('clip-editor-strip'),
+            matching: find.byType(Scrollable)))
+        .position;
+
+    await tester.tap(harness.key('clip-editor-play'));
+    await tester.pump();
+    await tester.pump();
+    final player = harness.platform.played.last;
+    harness.platform.positions[player] = const Duration(seconds: 5);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump();
+    final atReport = scroll.pixels;
+    expect(harness.time, '0:05 / 1:00');
+
+    // No new report: the strip still moves on, frame by frame.
+    await tester.pump(const Duration(milliseconds: 16));
+    final next = scroll.pixels;
+    expect(next, greaterThan(atReport));
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(scroll.pixels, greaterThan(next));
+
+    await tester.tap(harness.key('clip-editor-play'));
+    await tester.pumpAndSettle();
+    final paused = scroll.pixels;
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(scroll.pixels, paused);
+  });
+
   testWidgets(
       'without a reader of its own the strip asks the phone for small stills',
       (tester) async {

@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../core/auth/auth_session.dart';
@@ -17,6 +18,7 @@ import '../shared/postdee_system_bars.dart';
 import 'channel_trim.dart';
 import 'clip_crop_screen.dart';
 import 'clip_edit_export.dart';
+import 'clip_edit_playhead.dart';
 import 'clip_edit_project.dart';
 import 'clip_edit_seek.dart';
 import 'clip_edit_stage.dart';
@@ -218,7 +220,7 @@ const _firstSourceId = 's0';
 const _lengthTolerance = 0.000001;
 
 class _ClipEditorScreenState extends State<ClipEditorScreen>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   late final AuthSessionBinding _owner;
   ClipEditHistory? _history;
   String? _loadError;
@@ -236,6 +238,14 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
 
   // The strip.
   final _scroll = ScrollController();
+
+  // While playing, the play line runs on between the player's reports every
+  // frame (see [ClipEditPlayheadGlide]); [_clockTick] redraws the clock alone
+  // (a counter: the time itself may come back to a value it had before).
+  final _playhead = ClipEditPlayheadGlide();
+  Duration _glideElapsed = Duration.zero;
+  Ticker? _glideTicker; // made on the first play
+  final _clockTick = ValueNotifier<int>(0);
   double? _pixelsPerSecond;
   bool _userScrolling = false;
 
@@ -303,6 +313,8 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     WidgetsBinding.instance.removeObserver(this);
     PostDeeAuthSessionStore.instance.removeListener(_sessionChanged);
     _toastTimer?.cancel();
+    _glideTicker?.dispose();
+    _clockTick.dispose();
     _scroll.dispose();
     _seeks.dispose();
     for (final controller in _players.values) {
@@ -568,6 +580,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
         (!value.isPlaying &&
             position >= value.duration.inMicroseconds / 1e6 - 0.1);
     if (position >= piece.endSeconds - 0.04 || sourceEnded) {
+      _playhead.reset();
       if (index + 1 < project.pieces.length) {
         _time = project.startOf(index + 1);
         unawaited(_startPieceAt(_time));
@@ -576,13 +589,35 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
         _pause();
       }
     } else if (position >= piece.startSeconds - 0.25) {
-      _time = project.startOf(index) +
-          (position - piece.startSeconds)
-              .clamp(0.0, piece.durationSeconds)
-              .toDouble();
+      _time = _playhead.report(
+          project.startOf(index) +
+              (position - piece.startSeconds)
+                  .clamp(0.0, piece.durationSeconds)
+                  .toDouble(),
+          _now);
     }
     _followTime();
     setState(() {});
+  }
+
+  /// The glide's clock: the time of the latest frame since playing began.
+  double get _now =>
+      _glideElapsed.inMicroseconds / Duration.microsecondsPerSecond;
+
+  /// Moves the play line on by this frame's share between two reports.
+  void _glideFrame() {
+    final history = _history;
+    if (!_playing || _userScrolling || history == null || !_current) return;
+    final project = history.current;
+    final index = project.indexOfPiece(_activePieceId ?? '');
+    if (index < 0) return;
+    final limit =
+        project.startOf(index) + project.pieces[index].durationSeconds;
+    final shown = _playhead.at(_now, limit: limit);
+    if (shown == null || shown == _time) return;
+    _time = shown;
+    _followTime();
+    _clockTick.value++;
   }
 
   Future<void> _togglePlay() async {
@@ -593,6 +628,17 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     final project = _history!.current;
     if (_time >= project.durationSeconds - 0.05) _time = 0;
     setState(() => _playing = true);
+    _playhead.reset();
+    // The ticker's clock starts again from zero with it.
+    _glideElapsed = Duration.zero;
+    final glide = _glideTicker ??= createTicker((elapsed) {
+      _glideElapsed = elapsed;
+      _glideFrame();
+    });
+    if (!glide.isActive) unawaited(glide.start());
+    // Scrubbing mode skips the sound: off before playing.
+    await _seeks.stopScrubbing();
+    if (!_current || !_playing) return;
     await _startPieceAt(_time);
   }
 
@@ -626,6 +672,8 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
 
   void _pause() {
     _playing = false;
+    _playhead.reset();
+    if (!_disposed && (_glideTicker?.isActive ?? false)) _glideTicker!.stop();
     for (final controller in _players.values) {
       if (controller.value.isPlaying) {
         unawaited(controller.pause().catchError((_) {}));
@@ -638,8 +686,9 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
       microseconds:
           (math.max(0, seconds) * Duration.microsecondsPerSecond).round());
 
-  /// Shows the picture at timeline [time] without playing.
-  Future<void> _showFrameAt(double time) async {
+  /// Shows the picture at timeline [time] without playing. [scrub] marks a
+  /// picture of a drag still under way (see [ClipEditSeekQueue]).
+  Future<void> _showFrameAt(double time, {bool scrub = false}) async {
     final project = _history?.current;
     if (project == null) return;
     final position = project.positionAt(time);
@@ -648,16 +697,18 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     _activeSourceId = source.id;
     _activePieceId = piece.id;
     _seeks.want(
-        source.id, _duration(piece.startSeconds + position.offsetSeconds));
+        source.id, _duration(piece.startSeconds + position.offsetSeconds),
+        scrub: scrub);
     final controller = await _player(source);
     if (controller == null || !_current) return;
     await _seeks.drain();
   }
 
+  /// Shows a trim handle's edge while it is dragged.
   void _showSourceTime(ClipEditPiece piece, double sourceSeconds) {
     final source = _project.sourceOf(piece);
     _activeSourceId = source.id;
-    _seeks.want(source.id, _duration(sourceSeconds));
+    _seeks.want(source.id, _duration(sourceSeconds), scrub: true);
     unawaited(() async {
       final controller = await _player(source);
       if (controller == null || !_current) return;
@@ -704,8 +755,27 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     if (!_userScrolling || _history == null || _dragProject != null) return;
     final time = _layout(_project).timeAt(_scroll.offset);
     if (time == _time) return;
-    setState(() => _time = time);
-    unawaited(_showFrameAt(time));
+    // Redraw the whole screen only when more than the clock changes, so the
+    // strip keeps up with the finger.
+    final look = _timeLook();
+    _time = time;
+    if (_timeLook() == look) {
+      _clockTick.value++;
+    } else {
+      setState(() {});
+    }
+    unawaited(_showFrameAt(time, scrub: true));
+  }
+
+  /// What the screen shows from the play line, besides the clock: the piece
+  /// under it, whether it can be split there, and the still shown while the
+  /// piece's player loads.
+  Object _timeLook() {
+    final project = _project;
+    final position = project.positionAt(_time);
+    final source = project.sourceOf(project.pieces[position.index]);
+    final ready = _playerReady.contains(source.id);
+    return (position.index, _canSplit, ready ? null : _time);
   }
 
   // ---- Editing --------------------------------------------------------------
@@ -1651,13 +1721,17 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
               child: Padding(
                 padding:
                     const EdgeInsets.symmetric(horizontal: AppTheme.spaceSm),
-                child: PostDeeBalancedWrap(child: Text(
-                  '${formatTrimClock(_time)} / ${formatTrimClock(project.durationSeconds)}',
-                  key: const ValueKey('clip-editor-time'),
-                  style: AppTheme.sectionTitle.copyWith(
-                      color: ClipEditStyle.text,
-                      fontFeatures: const [FontFeature.tabularFigures()]),
-                )),
+                child: ValueListenableBuilder<int>(
+                  valueListenable: _clockTick,
+                  builder: (context, _, __) => PostDeeBalancedWrap(
+                      child: Text(
+                    '${formatTrimClock(_time)} / ${formatTrimClock(project.durationSeconds)}',
+                    key: const ValueKey('clip-editor-time'),
+                    style: AppTheme.sectionTitle.copyWith(
+                        color: ClipEditStyle.text,
+                        fontFeatures: const [FontFeature.tabularFigures()]),
+                  )),
+                ),
               ),
             ),
           ),

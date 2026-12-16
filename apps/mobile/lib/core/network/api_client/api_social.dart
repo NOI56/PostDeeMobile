@@ -275,6 +275,7 @@ class SocialConnectionResult {
     this.directPostPublicOnly = false,
     this.inboxDraftCaptionIncluded = true,
     this.pageDraftEnabled = true,
+    this.facebookLoginAvailable = false,
     this.reconnectRequired = false,
     this.reconnectReason,
     this.planLocked = false,
@@ -312,6 +313,13 @@ class SocialConnectionResult {
   /// Only an explicit `false` turns it off: older servers that do not send
   /// the field kept offering Page drafts.
   final bool pageDraftEnabled;
+
+  /// INSTAGRAM_REELS only (API 2026-12-16): Instagram can also be connected
+  /// by signing in through Facebook, for an account linked to a Facebook
+  /// Page the seller manages
+  /// ([PostDeeApiClient.createInstagramConnectionLinkThroughFacebook]).
+  /// Fails closed: older servers and the free plan's provider say nothing.
+  final bool facebookLoginAvailable;
 
   /// Whether this connected account was saved through the earlier publishing
   /// service and must be connected again before it can post. Sent as `true`
@@ -369,6 +377,7 @@ class SocialConnectionResult {
         directPostPublicOnly: json['directPostPublicOnly'] == true,
         inboxDraftCaptionIncluded: json['inboxDraftCaptionIncluded'] != false,
         pageDraftEnabled: json['pageDraftEnabled'] != false,
+        facebookLoginAvailable: json['facebookLoginAvailable'] == true,
         reconnectRequired: json['reconnectRequired'] == true,
         reconnectReason: _readReconnectReason(json['reconnectReason']),
         planLocked: json['planLocked'] == true,

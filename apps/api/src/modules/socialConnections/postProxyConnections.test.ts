@@ -366,6 +366,25 @@ describe('PostProxy connect', () => {
     }
   });
 
+  it("uses the member's Instagram sign-in for that attempt over the default", async () => {
+    const { connect, fake } = createFixture({ instagramOnboarding: 'instagram' });
+    expect((await connect('INSTAGRAM_REELS', { body: { instagramLogin: 'facebook' } })).status).toBe(200);
+    expect(fake.connectionRequests.at(-1)).toMatchObject({ platform: 'instagram', onboarding: 'facebook' });
+    expect((await connect('INSTAGRAM_REELS')).status).toBe(200);
+    expect(fake.connectionRequests.at(-1)).toMatchObject({ platform: 'instagram', onboarding: 'instagram' });
+    // Other platforms ignore it.
+    expect((await connect('TIKTOK', { body: { instagramLogin: 'facebook' } })).status).toBe(200);
+    expect(fake.connectionRequests.at(-1)).not.toHaveProperty('onboarding');
+  });
+
+  it('refuses an Instagram sign-in that is not instagram or facebook', async () => {
+    const { connect, fake } = createFixture();
+    const refused = await connect('INSTAGRAM_REELS', { body: { instagramLogin: 'Facebook' } });
+    expect(refused.status).toBe(400);
+    expect(refused.body.code).toBe('SOCIAL_CONNECTION_LOGIN_INVALID');
+    expect(fake.connectionRequests).toHaveLength(0);
+  });
+
   it('sends no Instagram sign-in when none is set', async () => {
     const { connect, fake } = createFixture();
     expect((await connect('INSTAGRAM_REELS')).status).toBe(200);

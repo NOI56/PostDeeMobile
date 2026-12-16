@@ -34,6 +34,10 @@ export type SocialConnectionTraceOutcome =
   | 'attempt_consume_failed'
   | 'invalid_nonce'
   | 'invalid_return_target'
+  // The connect request's instagramLogin was not instagram or facebook, or
+  // asked for facebook where only Instagram's own sign-in exists.
+  | 'invalid_instagram_login'
+  | 'instagram_login_not_available'
   | 'unsupported_platform'
   // Threads outside the PostProxy publisher.
   | 'platform_not_available'

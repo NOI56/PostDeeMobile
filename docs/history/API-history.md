@@ -15,6 +15,28 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Instagram through Facebook sign-in, per attempt and as a default (2026-12-16, local candidate)
+
+- On 2026-12-16 a POCO M6 Pro test showed why Instagram connects stall on
+  phones: after the seller signs in on instagram.com, Chrome hands the
+  `www.instagram.com` page to the Instagram app (a verified Android App Link),
+  the app swallows the sign-in, and the connection page never returns.
+  Competitors (Buffer, Metricool, Sprout and others) offer both Instagram's own
+  sign-in and a Facebook Page route.
+- `POSTPROXY_INSTAGRAM_ONBOARDING` (`instagram` or `facebook`, unset by
+  default) sets the default PostProxy `onboarding` for Instagram connects;
+  unset leaves the choice to PostProxy as before.
+- The connect body's new `instagramLogin` picks the sign-in for one attempt
+  and wins over that default. `400 SOCIAL_CONNECTION_LOGIN_INVALID` for other
+  values; `409 SOCIAL_CONNECTION_LOGIN_NOT_AVAILABLE` for `facebook` where the
+  member connects through PostPeer.
+- The connection list's `INSTAGRAM_REELS` entries carry
+  `facebookLoginAvailable`, so the app offers "connect through Facebook" only
+  where it works. Older builds ignore the field and never send `instagramLogin`.
+- No schema change. The Facebook route has not been tried against real
+  PostProxy yet; it needs a Staging test with an Instagram account linked to a
+  Facebook Page.
+
 ## Post stats sync finds a post deleted at PostProxy instead of skipping its batch (2026-12-16, local candidate)
 
 - On 2026-12-15 (18:25 UTC) the Staging stats sync reported

@@ -33,11 +33,23 @@ const _threadsGuideThai =
     'บัญชี Instagram ต้องมีโปรไฟล์ Threads ถ้ายังไม่มี ให้เปิดแอป Threads เพื่อสร้างก่อน\n'
     'เข้าสู่ระบบด้วยชื่อผู้ใช้และรหัสผ่าน Instagram ซึ่งเป็นคนละรหัสกับ Facebook\n'
     'ถ้าเคยสมัคร Instagram ด้วย Facebook หรือจำรหัสไม่ได้ ให้กด "ลืมรหัสผ่าน" ในหน้านั้นเพื่อตั้งรหัสก่อน';
-const _instagramHintThai = 'ยังเชื่อม Instagram ไม่สำเร็จ\n$_instagramGuideThai';
-const _threadsHintThai = 'ยังเชื่อม Threads ไม่สำเร็จ\n$_threadsGuideThai';
+// 2026-12-16: on a phone Instagram's page can hand the seller to the
+// Instagram app, so the phone app's hint also points to the website on a
+// computer. The website itself does not say it.
+const _computerThai =
+    'ถ้าเชื่อมบนมือถือไม่สำเร็จ ให้เข้าสู่ระบบบัญชี PostDee เดียวกันบนคอมพิวเตอร์ที่ postdee.app แล้วเชื่อมที่นั่น จากนั้นโพสต์จากมือถือได้ตามปกติ';
+const _instagramHintThaiWeb = 'ยังเชื่อม Instagram ไม่สำเร็จ\n$_instagramGuideThai';
+const _instagramHintThai = '$_instagramHintThaiWeb\n$_computerThai';
+const _threadsHintThai =
+    'ยังเชื่อม Threads ไม่สำเร็จ\n$_threadsGuideThai\n$_computerThai';
+const _facebookHintThai = 'ยังเชื่อม Instagram ผ่าน Facebook ไม่สำเร็จ\n'
+    'บัญชี Instagram ต้องเป็นบัญชีมืออาชีพที่ผูกกับเพจ Facebook ที่คุณดูแล ถ้ายังไม่ได้ผูก ให้เชื่อมด้วยชื่อผู้ใช้และรหัสผ่าน Instagram แทน\n'
+    '$_computerThai';
 
 List<SocialConnectionResult> _connections(
-        {bool instagram = false, bool threads = false}) =>
+        {bool instagram = false,
+        bool threads = false,
+        bool facebookLogin = false}) =>
     [
       const SocialConnectionResult(
           platform: 'TIKTOK', connected: true, displayName: 'Engkarat'),
@@ -46,7 +58,8 @@ List<SocialConnectionResult> _connections(
       SocialConnectionResult(
           platform: 'INSTAGRAM_REELS',
           connected: instagram,
-          displayName: instagram ? 'shop.ig' : null),
+          displayName: instagram ? 'shop.ig' : null,
+          facebookLoginAvailable: facebookLogin),
       const SocialConnectionResult(platform: 'FACEBOOK_REELS', connected: false),
       SocialConnectionResult(
           platform: 'THREADS',
@@ -93,6 +106,19 @@ class _Api extends PostDeeApiClient {
     linkRequests.add(platform);
     return SocialConnectLinkResult(
         connectUrl: 'https://app.postproxy.dev/connect/$platform',
+        nonce: _nonce,
+        expiresAt: DateTime.now().add(const Duration(minutes: 10)));
+  }
+
+  /// Instagram links asked for through Facebook sign-in, as their count.
+  int facebookLinkRequests = 0;
+
+  @override
+  Future<SocialConnectLinkResult> createInstagramConnectionLinkThroughFacebook(
+      {String? returnTarget, int? setNumber}) async {
+    facebookLinkRequests++;
+    return SocialConnectLinkResult(
+        connectUrl: 'https://app.postproxy.dev/connect/facebook',
         nonce: _nonce,
         expiresAt: DateTime.now().add(const Duration(minutes: 10)));
   }
@@ -353,7 +379,8 @@ void main() {
         findDisplayText('Instagram is not connected yet.\n'
             "A personal account cannot connect. You can switch to a professional account for free in the Instagram app's settings.\n"
             "Sign in with your Instagram username and password, which is not your Facebook password. Don't use the Facebook button: the page can get stuck there.\n"
-            'If you signed up for Instagram with Facebook or forgot the password, tap "Forgot password" on that page to set one first.'),
+            'If you signed up for Instagram with Facebook or forgot the password, tap "Forgot password" on that page to set one first.\n'
+            'If connecting on your phone does not work, sign in to the same PostDee account on a computer at postdee.app and connect there. Then post from your phone as usual.'),
         findsOneWidget);
   });
 
@@ -523,8 +550,103 @@ void main() {
       await _tap(tester, _key('connections-web-done'));
 
       expect(_hint, findsOneWidget);
-      expect(findDisplayText(_instagramHintThai), findsOneWidget);
+      expect(findDisplayText(_instagramHintThaiWeb), findsOneWidget);
       expect(_proCheckInHint, findsOneWidget);
+    });
+  });
+
+  // 2026-12-16: where the server allows it, Instagram can also be connected
+  // by signing in through Facebook (an account linked to a Facebook Page).
+  group('Facebook sign-in for Instagram', () {
+    final facebookInGuide = _key('connect-guide-instagram-facebook-login');
+    final facebookInHint = _key('connections-instagram-facebook-login');
+    final instagramInHint = _key('connections-instagram-own-login');
+
+    testWidgets('the guide offers it, and it asks for a Facebook link',
+        (tester) async {
+      final api = _Api(_connections(facebookLogin: true));
+      await tester.pumpWidget(_app(api));
+      await tester.pumpAndSettle();
+
+      await _tap(tester, _key('profile-platform-connect-INSTAGRAM_REELS'));
+      expect(facebookInGuide, findsOneWidget);
+      expect(
+          findDisplayText(
+              'ถ้าบัญชี Instagram ผูกกับเพจ Facebook ที่คุณดูแลอยู่แล้ว เชื่อมผ่าน Facebook แทนได้ โดยเข้าสู่ระบบด้วยบัญชี Facebook ของคุณ'),
+          findsOneWidget);
+      await _tap(tester, facebookInGuide);
+      expect(_key('connect-guide-sheet'), findsNothing);
+      expect(api.facebookLinkRequests, 1);
+      expect(api.linkRequests, isEmpty);
+
+      // The attempt comes back empty: the Facebook hint, and a way back to
+      // Instagram's own sign-in, which opens the guide first.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(findDisplayText(_facebookHintThai), findsOneWidget);
+      expect(facebookInHint, findsNothing);
+      expect(_proCheckInHint, findsOneWidget);
+      await _tap(tester, instagramInHint);
+      await _tap(tester, _key('connect-guide-continue'));
+      expect(api.linkRequests, ['INSTAGRAM_REELS']);
+      expect(api.facebookLinkRequests, 1);
+    });
+
+    testWidgets(
+        'the hint after an Instagram sign-in offers Facebook without the guide',
+        (tester) async {
+      final api = _Api(_connections(facebookLogin: true));
+      await tester.pumpWidget(_app(api));
+      await tester.pumpAndSettle();
+      await _connectAndReturn(tester, 'INSTAGRAM_REELS');
+      expect(findDisplayText(_instagramHintThai), findsOneWidget);
+      expect(instagramInHint, findsNothing);
+
+      await _tap(tester, facebookInHint);
+      expect(_key('connect-guide-sheet'), findsNothing);
+      expect(api.facebookLinkRequests, 1);
+      expect(_hint, findsNothing);
+    });
+
+    testWidgets('not offered where the server says nothing, nor for Threads',
+        (tester) async {
+      final api = _Api(_connections());
+      await tester.pumpWidget(_app(api));
+      await tester.pumpAndSettle();
+
+      await _tap(tester, _key('profile-platform-connect-INSTAGRAM_REELS'));
+      expect(facebookInGuide, findsNothing);
+      await _tap(tester, _key('connect-guide-continue'));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(_hint, findsOneWidget);
+      expect(facebookInHint, findsNothing);
+
+      api.connections = _connections(facebookLogin: true);
+      await _tap(tester, _key('profile-platforms-refresh'));
+      await _tap(tester, _key('profile-platform-connect-THREADS'));
+      expect(facebookInGuide, findsNothing);
+      await _tap(tester, _key('connect-guide-close'));
+      expect(api.facebookLinkRequests, 0);
+    });
+
+    testWidgets('English and Japanese', (tester) async {
+      await tester.pumpWidget(_app(_Api(_connections(facebookLogin: true)),
+          locale: const Locale('en')));
+      await tester.pumpAndSettle();
+      await _tap(tester, _key('profile-platform-connect-INSTAGRAM_REELS'));
+      expect(findDisplayText('Connect through Facebook'), findsOneWidget);
+      await _tap(tester, _key('connect-guide-close'));
+
+      await tester.pumpWidget(_app(_Api(_connections(facebookLogin: true)),
+          locale: const Locale('ja')));
+      await tester.pumpAndSettle();
+      await _tap(tester, _key('profile-platform-connect-INSTAGRAM_REELS'));
+      expect(findDisplayText('Facebook経由で連携'), findsOneWidget);
     });
   });
 

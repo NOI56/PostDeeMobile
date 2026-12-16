@@ -482,6 +482,33 @@ describe('Facebook Page draft availability', () => {
   });
 });
 
+describe('Instagram through Facebook sign-in', () => {
+  // 2026-12-16: Instagram's own sign-in handed phones to the Instagram app,
+  // so the app offers Facebook sign-in where PostProxy connects Instagram.
+  it('is offered with the PostProxy publisher and refused where PostPeer connects', async () => {
+    const harness = await createChangesApp();
+    const postProxy = await harness.as('get', '/social-connections').expect(200);
+    const instagramOf = (body: { connections: Array<{ platform: string }>; accountSets: Array<{ connections: Array<{ platform: string }> }> }) => [
+      body.connections.find((status) => status.platform === 'INSTAGRAM_REELS'),
+      body.accountSets[0]!.connections.find((status) => status.platform === 'INSTAGRAM_REELS')
+    ];
+    expect(instagramOf(postProxy.body)).toEqual([
+      expect.objectContaining({ facebookLoginAvailable: true }), expect.objectContaining({ facebookLoginAvailable: true })
+    ]);
+    expect(postProxy.body.connections.find((status: { platform: string }) => status.platform === 'TIKTOK'))
+      .not.toHaveProperty('facebookLoginAvailable');
+
+    const other = createApp({ config: readServerConfig({}), socialConnectionStore: createInMemorySocialConnectionStore() });
+    const legacy = await request(other).get('/social-connections').set('x-postdee-user-id', seller).expect(200);
+    expect(instagramOf(legacy.body)).toEqual([
+      expect.objectContaining({ facebookLoginAvailable: false }), expect.objectContaining({ facebookLoginAvailable: false })
+    ]);
+    const refused = await request(other).post('/social-connections/INSTAGRAM_REELS/connect')
+      .set('x-postdee-user-id', seller).send({ instagramLogin: 'facebook' }).expect(409);
+    expect(refused.body.code).toBe('SOCIAL_CONNECTION_LOGIN_NOT_AVAILABLE');
+  });
+});
+
 describe('PostProxy schedule guard wiring', () => {
   it('runs on the scheduler poll in postproxy mode only', async () => {
     const harness = await createChangesApp();

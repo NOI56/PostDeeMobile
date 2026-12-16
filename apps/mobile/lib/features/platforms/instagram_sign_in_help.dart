@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../core/config/app_config.dart';
 import '../../core/localization/postdee_text.dart';
 import 'social_platform.dart';
 
@@ -79,3 +80,44 @@ String instagramSignInHint(BuildContext context, SocialPlatform platform) {
   return '$notConnected\n${_accountNeed(context, platform)}\n'
       '${_signIn(context, platform)}';
 }
+
+// Signing in through Facebook (2026-12-16). On a phone Instagram's own
+// sign-in page can hand the seller to the Instagram app, which never returns
+// to the connection page (POCO M6 Pro, 2026-12-16). Competitors also offer
+// connecting through a Facebook Page and connecting on a computer, so the
+// guide offers Facebook where the server allows it, and an attempt that ends
+// without an account points to the website on a computer.
+
+/// The guide's note above its "Connect through Facebook" button.
+String instagramFacebookLoginNote(BuildContext context) => postDeeText(
+    context,
+    'ถ้าบัญชี Instagram ผูกกับเพจ Facebook ที่คุณดูแลอยู่แล้ว เชื่อมผ่าน Facebook แทนได้ โดยเข้าสู่ระบบด้วยบัญชี Facebook ของคุณ',
+    'If your Instagram account is linked to a Facebook Page you manage, you can connect through Facebook instead and sign in with your Facebook account.');
+
+String instagramFacebookLoginLabel(BuildContext context) => postDeeText(
+    context, 'เชื่อมผ่าน Facebook', 'Connect through Facebook');
+
+/// The button that goes back to Instagram's own sign-in after a Facebook
+/// attempt.
+String instagramOwnLoginLabel(BuildContext context) => postDeeText(
+    context, 'เชื่อมผ่าน Instagram', 'Connect through Instagram');
+
+/// What Connect channels says after an Instagram attempt through Facebook
+/// ended without an account.
+String instagramFacebookSignInHint(BuildContext context) =>
+    '${postDeeText(context, 'ยังเชื่อม Instagram ผ่าน Facebook ไม่สำเร็จ', 'Instagram did not connect through Facebook.')}\n'
+    '${postDeeText(context, 'บัญชี Instagram ต้องเป็นบัญชีมืออาชีพที่ผูกกับเพจ Facebook ที่คุณดูแล ถ้ายังไม่ได้ผูก ให้เชื่อมด้วยชื่อผู้ใช้และรหัสผ่าน Instagram แทน', 'The Instagram account must be a professional account linked to a Facebook Page you manage. If it is not linked, connect with your Instagram username and password instead.')}';
+
+/// The website this build signs in to: Staging builds use the Staging
+/// accounts, so they name the Staging site.
+String get postDeeWebsiteHost =>
+    AppConfig.isStagingBuild ? 'staging.postdee.link' : 'postdee.app';
+
+/// The phone app's line under an Instagram or Threads attempt that ended
+/// without an account: connect on a computer instead, then post from the
+/// phone. The website does not show it.
+String connectOnComputerHint(BuildContext context) => postDeeText(
+        context,
+        'ถ้าเชื่อมบนมือถือไม่สำเร็จ ให้เข้าสู่ระบบบัญชี PostDee เดียวกันบนคอมพิวเตอร์ที่ {site} แล้วเชื่อมที่นั่น จากนั้นโพสต์จากมือถือได้ตามปกติ',
+        'If connecting on your phone does not work, sign in to the same PostDee account on a computer at {site} and connect there. Then post from your phone as usual.')
+    .replaceAll('{site}', postDeeWebsiteHost);

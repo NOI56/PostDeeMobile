@@ -31,6 +31,45 @@ import 'youtube_channel_help.dart';
 /// [connectsAnotherAccountSet] is true when the account joins account 2 or
 /// later; the guide then says to use another social account and how to
 /// switch on the platform's page.
+/// How the seller went on from [showConnectGuideChoice].
+enum ConnectGuideChoice {
+  connect,
+
+  /// Instagram only: sign in through Facebook ([instagramFacebookLoginNote]).
+  connectThroughFacebook,
+}
+
+/// [showConnectGuideSheet] that may also offer Instagram's sign-in through
+/// Facebook ([offersFacebookLogin], Instagram only). Null when the seller
+/// closed the sheet.
+Future<ConnectGuideChoice?> showConnectGuideChoice({
+  required BuildContext context,
+  required SocialPlatform platform,
+  required bool returnsAutomatically,
+  bool opensInBrowserTab = false,
+  bool connectsAnotherAccountSet = false,
+  bool offersFacebookLogin = false,
+}) async {
+  var throughFacebook = false;
+  final continued = await showPostDeeSheet<bool>(
+    context: context,
+    builder: (_) => ConnectGuideSheet(
+      platform: platform,
+      returnsAutomatically: returnsAutomatically,
+      opensInBrowserTab: opensInBrowserTab,
+      connectsAnotherAccountSet: connectsAnotherAccountSet,
+      onConnectThroughFacebook:
+          offersFacebookLogin && platform == SocialPlatform.instagramReels
+              ? () => throughFacebook = true
+              : null,
+    ),
+  );
+  if (continued != true) return null;
+  return throughFacebook
+      ? ConnectGuideChoice.connectThroughFacebook
+      : ConnectGuideChoice.connect;
+}
+
 Future<bool> showConnectGuideSheet({
   required BuildContext context,
   required SocialPlatform platform,
@@ -62,6 +101,7 @@ class ConnectGuideSheet extends StatefulWidget {
     required this.returnsAutomatically,
     this.opensInBrowserTab = false,
     this.connectsAnotherAccountSet = false,
+    this.onConnectThroughFacebook,
   });
 
   final SocialPlatform platform;
@@ -73,6 +113,11 @@ class ConnectGuideSheet extends StatefulWidget {
 
   /// The account joins account 2 or later ([showConnectGuideSheet]).
   final bool connectsAnotherAccountSet;
+
+  /// Instagram only: shows "Connect through Facebook" under Continue. Called
+  /// when the seller taps it, just before the sheet closes as Continue does
+  /// ([showConnectGuideChoice]).
+  final VoidCallback? onConnectThroughFacebook;
 
   @override
   State<ConnectGuideSheet> createState() => _ConnectGuideSheetState();
@@ -154,6 +199,34 @@ class _ConnectGuideSheetState extends State<ConnectGuideSheet>
     final connect = await showInstagramProAccountGuide(context);
     if (connect && mounted) Navigator.of(context).pop(true);
   }
+
+  /// Instagram's second way in (2026-12-16): sign in through Facebook, for an
+  /// account linked to a Facebook Page.
+  Widget _facebookLoginOption(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(
+            AppTheme.spaceLg, AppTheme.spaceMd, AppTheme.spaceLg, 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PostDeeNotice(
+              key: const ValueKey('connect-guide-instagram-facebook-note'),
+              message: keepWordsTogether(instagramFacebookLoginNote(context)),
+              icon: Icons.info_outline,
+              subtle: true,
+            ),
+            const SizedBox(height: AppTheme.spaceXs),
+            OutlinedButton(
+              key: const ValueKey('connect-guide-instagram-facebook-login'),
+              onPressed: () {
+                widget.onConnectThroughFacebook?.call();
+                Navigator.of(context).pop(true);
+              },
+              child: PostDeeBalancedWrap(
+                  child: Text(instagramFacebookLoginLabel(context))),
+            ),
+          ],
+        ),
+      );
 
   /// A link under a note that opens the platform's own page for making what
   /// the note asks for (owner request 2026-12-15); the guide stays open.
@@ -407,6 +480,9 @@ class _ConnectGuideSheetState extends State<ConnectGuideSheet>
                 ),
               ),
             ),
+            if (widget.onConnectThroughFacebook != null &&
+                platform == SocialPlatform.instagramReels)
+              _facebookLoginOption(context),
           ],
         ),
       ),

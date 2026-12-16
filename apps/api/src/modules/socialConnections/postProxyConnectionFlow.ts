@@ -57,8 +57,15 @@ export type PostProxyConnectionSettings = {
   // 2026-12-16 that was Instagram's own sign-in). Added 2026-12-16: on phones with the Instagram
   // app, Instagram's own sign-in hands the step after the password to that
   // app and the connect never returns.
-  instagramOnboarding?: 'instagram' | 'facebook';
+  instagramOnboarding?: PostProxyInstagramLogin;
 };
+
+/** How PostProxy signs a member in to connect Instagram (its `onboarding`). */
+export type PostProxyInstagramLogin = 'instagram' | 'facebook';
+
+/** The connect request's optional `instagramLogin`, when it is one of the two. */
+export const isPostProxyInstagramLogin = (value: unknown): value is PostProxyInstagramLogin =>
+  value === 'instagram' || value === 'facebook';
 
 export const postProxyReturnPath = '/social-connections/postproxy/return';
 
@@ -443,11 +450,13 @@ export const createPostProxyConnectionFlow = ({
     }
   };
 
-  const connectInGroup = async ({ authUser, platform, setNumber, returnTarget, groupId }: {
+  const connectInGroup = async ({ authUser, platform, setNumber, returnTarget, instagramLogin, groupId }: {
     authUser: AuthUser;
     platform: SocialConnectionPlatform;
     setNumber: number;
     returnTarget?: SocialConnectReturnTarget;
+    // The member's pick for this Instagram attempt; wins over the default.
+    instagramLogin?: PostProxyInstagramLogin;
     groupId: string;
   }) => {
     const slug = postProxyPlatformBySocialPlatform[platform];
@@ -483,7 +492,7 @@ export const createPostProxyConnectionFlow = ({
       ...(returnTarget ? { returnTarget } : {})
     });
 
-    const onboarding = platform === 'INSTAGRAM_REELS' ? settings.instagramOnboarding : undefined;
+    const onboarding = platform === 'INSTAGRAM_REELS' ? instagramLogin ?? settings.instagramOnboarding : undefined;
     try {
       const { url } = await client.initializeConnection({
         groupId,
@@ -518,6 +527,7 @@ export const createPostProxyConnectionFlow = ({
     platform: SocialConnectionPlatform;
     setNumber: number;
     returnTarget?: SocialConnectReturnTarget;
+    instagramLogin?: PostProxyInstagramLogin;
   }) => {
     const groupId = await ensureGroup(input.authUser, input.setNumber);
     try {

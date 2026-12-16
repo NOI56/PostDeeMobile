@@ -6,6 +6,7 @@ import type {
   CreatePostWithinMonthlyLimitResult,
   FindIdempotentPostInput,
   Platform,
+  PostPublishProvider,
   PostStatus,
   PostStore,
   QueuedPost,
@@ -73,7 +74,13 @@ type PrismaPost = {
   publishProvider?: string | null;
   refundedPlatforms?: Platform[] | null;
   freeWelcome?: boolean;
+  unitFree?: boolean;
 };
+
+// The stored publishProvider values the app knows; anything else reads as a
+// legacy post.
+const readPublishProvider = (value: string | null | undefined): { publishProvider?: PostPublishProvider } =>
+  value === 'POSTPROXY' || value === 'REMINDER' ? { publishProvider: value } : {};
 
 // Publish fields only: the scheduler never needs the media fingerprint or the
 // add-on allocation of a due post.
@@ -113,8 +120,12 @@ type PostDelegate = {
       scheduledAt?: null | { not: null } | { gte?: Date; lte: Date } | { gte: Date };
       createdAt?: { gte: Date; lt: Date };
       freeWelcome?: false;
+      unitFree?: false;
       OR?:
         | Array<{ scheduledAt: null } | { scheduledAt: { lte: Date } }>
+        // Reminder posts never count as publishing work of the in-process
+        // publisher (listPublishing). An explicit OR keeps NULL providers.
+        | [{ publishProvider: null }, { publishProvider: { not: 'REMINDER' } }]
         | [{ scheduledAt: { gt: Date } }, { id: { gt: string } }]
         | [{ createdAt: { lt: Date } }, { createdAt: Date; id: { lt: string } }];
       AND?: [{
@@ -156,11 +167,15 @@ type PostDelegate = {
       addonPostUnits?: number;
       publishProvider?: string;
       freeWelcome?: true;
+      unitFree?: true;
       // PostProxy posts: one waiting result row per platform, written in the
-      // same transaction as the post (the outbox picks them up).
+      // same transaction as the post (the outbox picks them up). Reminder
+      // posts: one waiting reminder row per platform, without a next attempt
+      // (the reminder runner reads the post's time).
       platformPublishes?: {
         create: Array<{
-          platform: Platform; status: 'PENDING'; providerNextAttemptAt: Date; providerDueAt: Date; deliveryProvider?: 'TIKTOK';
+          platform: Platform; status: 'PENDING'; providerNextAttemptAt?: Date; providerDueAt: Date;
+          deliveryProvider?: 'TIKTOK' | 'REMINDER';
         }>;
       };
     };
@@ -175,6 +190,9 @@ type PostDelegate = {
       userId?: string;
       status: PrismaPostStatus;
       OR?: Array<{ scheduledAt: null } | { scheduledAt: Date }>;
+      // The publish claim never takes a reminder post (an explicit OR keeps
+      // legacy posts, whose publishProvider is NULL).
+      AND?: [{ OR: [{ publishProvider: null }, { publishProvider: { not: 'REMINDER' } }] }];
       scheduledAt?: Date | null | { not: null };
       updatedAt?: Date;
       platformPublishes?: { none: DeliveredPlatformPublishFilter };
@@ -259,7 +277,7 @@ const mapPost = (post: PrismaPost): QueuedPost => {
     ...(post.updatedAt ? { updatedAt: post.updatedAt.toISOString() } : {}),
     ...(post.addonPostUnits ? { addonPostUnits: post.addonPostUnits } : {}),
     ...(post.mediaDeletedAt ? { mediaDeletedAt: post.mediaDeletedAt.toISOString() } : {}),
-    ...(post.publishProvider === 'POSTPROXY' ? { publishProvider: 'POSTPROXY' as const } : {}),
+    ...readPublishProvider(post.publishProvider),
     ...(post.refundedPlatforms?.length ? { refundedPlatforms: [...post.refundedPlatforms] } : {})
   };
 };
@@ -290,7 +308,7 @@ const mapPlatformDailyLimitPost = (post: PrismaPost): PlatformDailyLimitPost => 
     ...(post.scheduledAt ? { scheduledAt: post.scheduledAt.toISOString() } : {}),
     ...(post.publishedAt ? { publishedAt: post.publishedAt.toISOString() } : {}),
     ...(post.updatedAt ? { updatedAt: post.updatedAt.toISOString() } : {}),
-    ...(post.publishProvider === 'POSTPROXY' ? { publishProvider: 'POSTPROXY' as const } : {}),
+    ...readPublishProvider(post.publishProvider),
     ...(post.refundedPlatforms?.length ? { refundedPlatforms: [...post.refundedPlatforms] } : {})
   };
 };
@@ -343,6 +361,18 @@ const createPost = async (
       status: 'QUEUED' as const,
       ...(addonPostUnits > 0 ? { addonPostUnits } : {}),
       ...(freeWelcome ? { freeWelcome: true as const } : {}),
+      ...(input.unitFree === true ? { unitFree: true as const } : {}),
+      ...(input.publishProvider === 'REMINDER'
+        ? {
+            publishProvider: input.publishProvider,
+            platformPublishes: {
+              create: [...new Set(input.platforms)].map((platform) => ({
+                platform, status: 'PENDING' as const, providerDueAt: new Date(input.scheduledAt ?? now),
+                deliveryProvider: 'REMINDER' as const
+              }))
+            }
+          }
+        : {}),
       ...(input.publishProvider === 'POSTPROXY'
         ? {
             publishProvider: input.publishProvider,
@@ -416,8 +446,12 @@ const countMonthlyUnits = async (
   const { start, end } = quotaWindow
     ? { start: new Date(quotaWindow.start), end: new Date(quotaWindow.end) }
     : month;
+  // A unit-free post (Post.unitFree) counts in neither.
   const posts = await client.post.findMany({
-    where: { userId, createdAt: { gte: start, lt: end }, ...(quotaWindow ? {} : { freeWelcome: false as const }) },
+    where: {
+      userId, createdAt: { gte: start, lt: end }, unitFree: false as const,
+      ...(quotaWindow ? {} : { freeWelcome: false as const })
+    },
     select: { createdAt: true, selectedPlatforms: true, addonPostUnits: true, refundedPlatforms: true }
   });
   return countAllowancePostUnits(
@@ -557,9 +591,11 @@ const createWithinMonthlyLimit = async (
               { monthlyAddonPurchase: transaction.monthlyAddonPurchase }, input.userId, input.now
             )).postUnits;
           }
-          // Unlimited (Business): nothing to count, and no add-on unit is taken.
+          // Unlimited: nothing to count, and no add-on unit is taken. A
+          // unit-free post (a reminder post on Pro or Business) is the same.
           // A welcome-grant window gives nothing once `now` is outside it.
-          const monthlyLimit = readWindowedPostUnitLimit(input.monthlyPostUnitLimit, input.now, input.quotaWindow);
+          const monthlyLimit = input.unitFree === true
+            ? null : readWindowedPostUnitLimit(input.monthlyPostUnitLimit, input.now, input.quotaWindow);
           const usedPostUnits = monthlyLimit === null ? 0 : await countMonthlyUnits(transaction, input);
           const usedAddonUnits = input.includeMonthlyAddons ? await countAddonUnits(transaction.post, input.userId) : 0;
           const neededAddonUnits = monthlyLimit === null ? 0
@@ -581,7 +617,7 @@ const createWithinMonthlyLimit = async (
                 : undefined,
               neededAddonUnits,
               input.now,
-              input.quotaWindow !== undefined
+              input.quotaWindow !== undefined && input.unitFree !== true
             ),
             created: true
           };
@@ -628,7 +664,7 @@ export const createPrismaPostRepository = ({
 }): PostStore => ({
   listPublishing: async () => {
     const posts = await prisma.post.findMany({
-      where: { status: 'PUBLISHING' },
+      where: { status: 'PUBLISHING', OR: [{ publishProvider: null }, { publishProvider: { not: 'REMINDER' } }] },
       select: { id: true, selectedPlatforms: true },
       orderBy: { createdAt: 'desc' }
     });
@@ -951,6 +987,7 @@ export const createPrismaPostRepository = ({
       SET "status" = 'PUBLISHING', "updatedAt" = timezone('UTC', now())
       WHERE "id" = ${postId}
         AND "status" = 'QUEUED'
+        AND "publishProvider" IS DISTINCT FROM 'REMINDER'
         AND ("scheduledAt" IS NULL OR "scheduledAt" = timezone('UTC', ${expectedRunAt}::timestamptz))
       RETURNING "scheduledAt"`);
     const row = rows[0];
@@ -962,7 +999,8 @@ export const createPrismaPostRepository = ({
       where: {
         id: postId,
         status: 'QUEUED',
-        OR: [{ scheduledAt: null }, { scheduledAt: new Date(expectedRunAt) }]
+        OR: [{ scheduledAt: null }, { scheduledAt: new Date(expectedRunAt) }],
+        AND: [{ OR: [{ publishProvider: null }, { publishProvider: { not: 'REMINDER' } }] }]
       },
       data: { status: 'PUBLISHING' }
     });
@@ -1110,7 +1148,7 @@ export const createPrismaPostRepository = ({
     const rows = await prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
       UPDATE "Post"
       SET "status" = ${status}::"PostStatus", "updatedAt" = timezone('UTC', now())${setPublishedAt}
-      WHERE "id" = ${postId} AND "publishProvider" = 'POSTPROXY'
+      WHERE "id" = ${postId} AND "publishProvider" IN ('POSTPROXY', 'REMINDER')
         AND "status" IN ('QUEUED', 'PUBLISHING')
       RETURNING "id"`);
     return rows.length === 1;
@@ -1134,6 +1172,8 @@ export const createPrismaPostRepository = ({
             SELECT "id" AS "postId", "createdAt" AS "postCreatedAt", "addonPostUnits" AS "addonUnitsBefore",
               "freeWelcome" AS "freeWelcomeBefore"
             FROM "Post" WHERE "id" = ${postId} AND "userId" = ${userId}
+              -- A unit-free post used no unit: nothing goes back.
+              AND NOT "unitFree"
           ), "refunded" AS (
             UPDATE "Post"
             SET "refundedPlatforms" = array_append(${refunded}, ${platform}::"Platform"),

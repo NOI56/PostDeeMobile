@@ -83,7 +83,9 @@ export type QueuedPost = {
   // finished (post media retention). Absent while the files are kept.
   mediaDeletedAt?: string;
   // POSTPROXY: handed to PostProxy (SOCIAL_PUBLISHER=postproxy), which holds
-  // the schedule. Absent: legacy post sent by the in-process scheduler.
+  // the schedule. REMINDER: a reminder post (modules/reminders): at its time
+  // PostDee pushes a reminder and the member posts it by hand. Absent: legacy
+  // post sent by the in-process scheduler.
   publishProvider?: PostPublishProvider;
   // Internal: platforms whose post unit was returned because the post never
   // reached them (refundProviderPlatform). Public responses show it as
@@ -91,7 +93,7 @@ export type QueuedPost = {
   refundedPlatforms?: Platform[];
 };
 
-export type PostPublishProvider = 'POSTPROXY';
+export type PostPublishProvider = 'POSTPROXY' | 'REMINDER';
 
 // A finished post whose files may be deleted, with the files it uses.
 export type ExpiredPostMedia = { postId: string; userId: string; storageKeys: string[] };
@@ -218,6 +220,10 @@ export type CreatePostInput = {
   // app and waits for the post's time. The memory store keeps no rows; the
   // route's ensurePending adds them.
   tikTokDirectDelivery?: boolean;
+  // Not part of the publishing intent (reminder posts on Pro or Business,
+  // owner decision 2026-12-16): the post counts no monthly post unit and
+  // takes no add-on unit (Post.unitFree). Every other post counts as before.
+  unitFree?: boolean;
 };
 
 export type CreatePostWithinMonthlyLimitInput = CreatePostInput & {
@@ -372,6 +378,8 @@ export type InterruptedPublishCursor = { claimedAt: string; id: string };
 
 export type PostStore = {
   // Internal startup recovery reads ids and platforms, never private content.
+  // Reminder posts are left out: they wait for the member for days, and the
+  // reminder runner settles them.
   listPublishing: () => Promise<Array<Pick<QueuedPost, 'id' | 'platforms'>>>;
   // The in-process result recovery (workers/inProcessPublishResults.ts):
   // PUBLISHING posts without a publishProvider claimed before
@@ -462,7 +470,8 @@ export type PostStore = {
   // media deleted, or the deletion of one of these released files started.
   hasDeletedMedia?: (input: { userId: string; storageKeys: string[] }) => Promise<boolean>;
   // Atomically moves a still-queued post into PUBLISHING before calling an
-  // external publisher. Returns false for missing, already-running, or finished posts.
+  // external publisher. Returns false for missing, already-running, or
+  // finished posts, and always for reminder posts (nobody posts them).
   claimForPublish: (input: ClaimPostForPublishInput) => Promise<boolean>;
   // Same claim as claimForPublish in one atomic step, reporting whether the
   // claimed row was still scheduled at expectedRunAt or had been switched to
@@ -488,16 +497,24 @@ export type PostStore = {
   // Hard-deletes every post owned by userId. Used by account deletion. Optional
   // because the Prisma store relies on the User cascade instead.
   deleteAllForUser?: (userId: string) => Promise<void>;
-  // PostProxy posts: one compare-and-set from QUEUED or PUBLISHING to the
-  // final status once every platform has its result. False when the post is
-  // missing, not a PostProxy post, or already final (another result won).
+  // PostProxy and reminder posts: one compare-and-set from QUEUED or
+  // PUBLISHING to the final status once every platform has its result. False
+  // when the post is missing, not a PostProxy or reminder post, or already
+  // final (another result won).
   finalizeProviderPublish?: (input: FinalizeInterruptedPublishInput) => Promise<boolean>;
+  // Reminder posts (memory store only; the Prisma reminder store claims the
+  // post and its rows in one statement): QUEUED -> PUBLISHING while still at
+  // `expectedScheduledAt` and due at `now`; the post's platforms when it did.
+  claimReminderPost?: (input: {
+    postId: string; userId: string; expectedScheduledAt?: string; now: string;
+  }) => Promise<Platform[] | undefined>;
   // PostProxy publishing, and the in-process publisher (unsentPostUnits.ts):
   // returns the post unit one platform used because the post never reached
   // that platform. At most once per platform (it joins
   // refundedPlatforms in the same step); an add-on unit is returned first,
   // like a platform removal. A monthly unit (no add-on unit left on the post,
   // not a welcome-grant post) is also recorded with the time it was returned
+  // (a unit-free post, Post.unitFree, has nothing to return: false).
   // (MonthlyPostUnitReturn), so it counts in that month even when the post
   // was created in an earlier one. Under the owner lock, like post creation.
   // True only for the call that returned it; false when the post is missing,
@@ -551,11 +568,13 @@ export const createPostStore = ({
   const monthlyUnitReturns: Array<MonthlyPostUnitReturn & { userId: string }> = [];
   // Posts paid for by the free plan's welcome grant (Post.freeWelcome).
   const freeWelcomePostIds = new Set<string>();
+  // Posts that count no unit (Post.unitFree).
+  const unitFreePostIds = new Set<string>();
   // Units used in the welcome window when given; else in the UTC month of
   // `now`, without welcome-grant posts and less units older posts returned
   // this month.
   const countUsedUnits = (userId: string, now: string, quotaWindow?: PostQuotaWindow) => {
-    const owned = posts.filter((post) => post.userId === userId);
+    const owned = posts.filter((post) => post.userId === userId && !unitFreePostIds.has(post.id));
     return quotaWindow
       ? countAllowancePostUnits(owned, new Date(now), quotaWindow)
       : countAllowancePostUnits(owned.filter((post) => !freeWelcomePostIds.has(post.id)), new Date(now), undefined,
@@ -622,6 +641,7 @@ export const createPostStore = ({
 
     posts.push(post);
     if (freeWelcome) freeWelcomePostIds.add(id); else freeWelcomePostIds.delete(id);
+    if (input.unitFree === true) unitFreePostIds.add(id); else unitFreePostIds.delete(id);
     return post;
   };
 
@@ -637,7 +657,7 @@ export const createPostStore = ({
 
   return {
     listPublishing: async () => posts
-      .filter((post) => post.status === 'PUBLISHING')
+      .filter((post) => post.status === 'PUBLISHING' && post.publishProvider !== 'REMINDER')
       .map((post) => ({ id: post.id, platforms: [...post.platforms] })),
     listInterruptedPublishes: async ({ claimedBefore, limit, after }) => {
       const before = Date.parse(claimedBefore);
@@ -733,8 +753,10 @@ export const createPostStore = ({
       }
       // There is no await between counting and inserting: concurrent memory
       // reservations share the same combined allowance without overspending it.
+      // A unit-free post counts nothing, so it needs no allowance.
       const usedPostUnits = countUsedUnits(input.userId, input.now, input.quotaWindow);
-      const unitLimit = readWindowedPostUnitLimit(input.monthlyPostUnitLimit, input.now, input.quotaWindow);
+      const unitLimit = input.unitFree === true
+        ? null : readWindowedPostUnitLimit(input.monthlyPostUnitLimit, input.now, input.quotaWindow);
 
       const addonUsed = posts.filter(post => post.userId === input.userId)
         .reduce((total, post) => total + (post.addonPostUnits ?? 0), 0);
@@ -756,7 +778,7 @@ export const createPostStore = ({
               })
             : randomUUID(),
           neededAddonUnits,
-          input.quotaWindow !== undefined
+          input.quotaWindow !== undefined && input.unitFree !== true
         ),
         created: true
       };
@@ -840,7 +862,7 @@ export const createPostStore = ({
     claimForPublishWithSchedule: async ({ postId, expectedRunAt }) => {
       const post = posts.find((candidate) => candidate.id === postId);
 
-      if (!post || post.status !== 'QUEUED' ||
+      if (!post || post.status !== 'QUEUED' || post.publishProvider === 'REMINDER' ||
         (post.scheduledAt !== undefined && post.scheduledAt !== expectedRunAt)) {
         return undefined;
       }
@@ -852,7 +874,8 @@ export const createPostStore = ({
     claimForPublish: async ({ postId, expectedRunAt }) => {
       const post = posts.find((candidate) => candidate.id === postId);
 
-      if (!post || post.status !== 'QUEUED') {
+      // Nobody posts a reminder post; the reminder runner claims it.
+      if (!post || post.status !== 'QUEUED' || post.publishProvider === 'REMINDER') {
         return false;
       }
 
@@ -941,6 +964,7 @@ export const createPostStore = ({
 
       const [removed] = posts.splice(index, 1);
       freeWelcomePostIds.delete(removed!.id);
+      unitFreePostIds.delete(removed!.id);
       const releasedAt = new Date().toISOString();
       for (const storageKey of postFileStorageKeys(removed!)) {
         const fileKey = releasedFileKey(userId, storageKey);
@@ -983,6 +1007,7 @@ export const createPostStore = ({
       for (let index = posts.length - 1; index >= 0; index -= 1) {
         if (posts[index].userId === userId) {
           freeWelcomePostIds.delete(posts[index].id);
+          unitFreePostIds.delete(posts[index].id);
           posts.splice(index, 1);
         }
       }
@@ -995,7 +1020,7 @@ export const createPostStore = ({
     },
     finalizeProviderPublish: async ({ postId, status, publishedAt }) => {
       const post = posts.find((candidate) => candidate.id === postId &&
-        candidate.publishProvider === 'POSTPROXY' &&
+        (candidate.publishProvider === 'POSTPROXY' || candidate.publishProvider === 'REMINDER') &&
         (candidate.status === 'QUEUED' || candidate.status === 'PUBLISHING'));
       if (!post) return false;
       post.status = status;
@@ -1003,9 +1028,22 @@ export const createPostStore = ({
       if (publishedAt) post.publishedAt = publishedAt;
       return true;
     },
+    claimReminderPost: (input) => runWithActiveOwner(input.userId, async () => {
+      // No await between the check and the write.
+      const post = posts.find((candidate) => candidate.id === input.postId && candidate.userId === input.userId &&
+        candidate.status === 'QUEUED' && candidate.publishProvider === 'REMINDER' &&
+        candidate.scheduledAt === input.expectedScheduledAt &&
+        (candidate.scheduledAt === undefined || Date.parse(candidate.scheduledAt) <= Date.parse(input.now)));
+      if (!post) return undefined;
+      post.status = 'PUBLISHING';
+      post.updatedAt = nextPostUpdatedAt(post.updatedAt);
+      return [...post.platforms];
+    }),
     refundProviderPlatform: async ({ postId, userId, platform }) => {
       const post = posts.find((candidate) => candidate.id === postId && candidate.userId === userId);
       if (!post || !post.platforms.includes(platform) || post.refundedPlatforms?.includes(platform)) return false;
+      // A unit-free post used no unit, so nothing goes back.
+      if (unitFreePostIds.has(post.id)) return false;
       // No await between the check and the write.
       const monthlyUnit = !post.addonPostUnits && !freeWelcomePostIds.has(post.id);
       post.refundedPlatforms = [...(post.refundedPlatforms ?? []), platform];

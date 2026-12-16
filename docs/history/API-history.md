@@ -15,6 +15,49 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Reminder channels (2026-12-16, local candidate)
+
+- Meta's APIs cannot post to an Instagram personal account, a Facebook
+  personal profile or a Facebook group. A reminder channel is such an account,
+  added by name only; at the post's time PostDee pushes a reminder instead of
+  posting, and the member posts by hand and then marks the result. See
+  "Reminder channels" in the root `API.md`.
+- New switch `REMINDER_CHANNELS` (`off` by default, pinned `off` in both
+  Blueprints; `on` needs `PUBLISH_QUEUE=memory`). While off, new reminder
+  channels and posts to them answer `409 REMINDER_CHANNELS_DISABLED`; reminders
+  already scheduled still fire.
+- New routes: `POST` and `PATCH /social-connections/:platform/reminder`,
+  `GET /posts/:id/reminders`, `POST /posts/:id/reminders/:platform/result`.
+  `DELETE /social-connections/:platform` removes a reminder channel without a
+  provider call.
+- New `X-PostDee-Platforms` token `REMINDER`. Without it a reminder channel
+  lists as not connected and `POST /posts` to one answers
+  `409 REMINDER_CHANNEL_APP_UPDATE_REQUIRED`. With it statuses add
+  `deliveryMode`/`accountKind` and the connection payload adds
+  `reminderChannelsEnabled`.
+- `POST /posts`: `409 REMINDER_CHANNEL_SEPARATE_POST` for posts that mix
+  reminder and automatic accounts; reminder posts are stored with
+  `publishProvider = 'REMINDER'`, open to every plan, unit-free on Pro and
+  Business (`Post.unitFree`), and exempt from the daily per-platform limits.
+- Post answers add `deliveryMode` and, per platform result, `memberAction`,
+  `memberNotifiedAt` and `memberConfirmedAt`. New result codes
+  `REMINDER_NOT_POSTED` and `REMINDER_EXPIRED` (unit kept),
+  `REMINDER_CHANNEL_REMOVED` and `REMINDER_NOT_SENT` (unit returned).
+- `POST /devices` accepts optional `capabilities` (`400
+  DEVICE_CAPABILITIES_INVALID`); new push type `post_reminder` (Android high
+  priority).
+- Additive migration `20261216120000_reminder_channels`:
+  `SocialConnection.accountKind`, `Post.unitFree`,
+  `PlatformPublish.memberNotifiedAt`/`memberConfirmedAt`/`memberResult`,
+  `DeviceToken.capabilities`. Deploy order: API first with the switch off,
+  then Mobile, then the switch (owner).
+- Real PostgreSQL: `src/modules/reminders/reminderChannels.database.test.ts`
+  (fixture `POSTDEE_TEST_DATABASE_URL`) covers the reminder slot, unit-free
+  posts and their monthly count, the push claim compare-and-set, member
+  results, the settle sweep, finalization, the refund statement, the
+  posting workers' claims and reads that must skip reminder posts, and
+  device capabilities.
+
 ## Instagram through Facebook sign-in, per attempt and as a default (2026-12-16, local candidate)
 
 - On 2026-12-16 a POCO M6 Pro test showed why Instagram connects stall on

@@ -11,6 +11,7 @@ import {
   activeSelectionTimestamps,
   assertCredentialMatchesProvider,
   buildSocialConnectionStatus,
+  createReminderAccountId,
   defaultSocialAccountSet,
   findPrimarySetConnection,
   isMatchingSocialConnectAttempt,
@@ -18,6 +19,7 @@ import {
   isExpectedSocialConnectionHolder,
   isSocialConnectReturnTarget,
   isPostProxyGroupCleanupReason,
+  isReminderConnection,
   isSocialConnectionProvider,
   readConnectionSetNumber,
   type PostProxyConnectErrorCode,
@@ -38,6 +40,7 @@ import {
   isSocialConnectionPlatform,
   supportedSocialConnectionPlatforms
 } from './socialConnectionStore.js';
+import { isReminderAccountKind } from '../reminders/reminderChannels.js';
 import { lockActiveOwner, runActiveOwnerTransaction, type PrismaOwnerLifecycleTransaction } from '../account/ownerLifecycle.js';
 import { retryOwnerSerializationConflict } from '../account/ownerSerializationRetry.js';
 
@@ -54,6 +57,8 @@ type PrismaSocialConnection = {
   providerPlacementId?: string | null;
   // Optional so rows from older test doubles read as not disconnected.
   providerDisconnectedAt?: Date | null;
+  // Optional so rows from older test doubles read as automatic accounts.
+  accountKind?: string | null;
   connectedAt: Date;
   updatedAt: Date;
 };
@@ -69,6 +74,7 @@ type SocialConnectionSelect = {
   externalAccountId: true;
   providerPlacementId: true;
   providerDisconnectedAt: true;
+  accountKind: true;
   connectedAt: true;
   updatedAt: true;
 };
@@ -79,6 +85,8 @@ type SocialConnectionWriteData = {
   displayName: string | null;
   externalAccountId: string | null;
   providerPlacementId: string | null;
+  // Written by every save: the reminder channel's kind, else null.
+  accountKind: string | null;
   // Left out only by a refresh that renames the same profile, so a
   // provider-side disconnect still stands; every other save clears it.
   providerDisconnectedAt?: null;
@@ -305,6 +313,7 @@ const socialConnectionSelect = {
   externalAccountId: true,
   providerPlacementId: true,
   providerDisconnectedAt: true,
+  accountKind: true,
   connectedAt: true,
   updatedAt: true
 } satisfies SocialConnectionSelect;
@@ -344,11 +353,13 @@ const mapConnection = (
     platform: record.platform,
     setNumber: record.setNumber ?? defaultSocialAccountSet,
     // POSTPEER (the default) is left out, like setNumber's older rows.
-    ...(record.provider === 'POSTPROXY' || record.provider === 'TIKTOK' ? { provider: record.provider } : {}),
+    ...(record.provider === 'POSTPROXY' || record.provider === 'TIKTOK' || record.provider === 'REMINDER'
+      ? { provider: record.provider } : {}),
     postPeerAccountId: record.postPeerAccountId,
     ...(displayName ? { displayName } : {}),
     ...(externalAccountId ? { externalAccountId } : {}),
     ...(providerPlacementId ? { providerPlacementId } : {}),
+    ...(record.provider === 'REMINDER' && isReminderAccountKind(record.accountKind) ? { accountKind: record.accountKind } : {}),
     ...(record.providerDisconnectedAt ? { providerDisconnectedAt: record.providerDisconnectedAt.toISOString() } : {}),
     connectedAt: record.connectedAt.toISOString(),
     updatedAt: record.updatedAt.toISOString()
@@ -376,7 +387,8 @@ const writeData = ({
   postPeerAccountId,
   displayName,
   externalAccountId,
-  providerPlacementId
+  providerPlacementId,
+  accountKind
 }: UpsertSocialConnectionInput, {
   keepProviderDisconnected = false
 }: { keepProviderDisconnected?: boolean } = {}): SocialConnectionWriteData => ({
@@ -385,6 +397,7 @@ const writeData = ({
   displayName: normalizeOptionalMetadata(displayName) ?? null,
   externalAccountId: normalizeOptionalMetadata(externalAccountId) ?? null,
   providerPlacementId: normalizeOptionalMetadata(providerPlacementId) ?? null,
+  accountKind: provider === 'REMINDER' ? accountKind ?? null : null,
   ...(keepProviderDisconnected ? {} : { providerDisconnectedAt: null })
 });
 
@@ -575,6 +588,23 @@ export const createPrismaSocialConnectionRepository = ({
       return await runActiveOwnerTransaction(prisma, input.userId, (transaction) => upsertConnection(transaction, input));
     } catch (error) { return mapAccountConflict(error); }
   },
+  saveReminderConnection: async (input) => runActiveOwnerTransaction(prisma, input.userId, async (transaction) => {
+    // Under the owner lock every connection write of the member waits, so the
+    // slot cannot change between this read and the write.
+    const record = await transaction.socialConnection.findUnique({
+      where: { userId_platform_setNumber: { userId: input.userId, platform: input.platform, setNumber: input.setNumber } },
+      select: socialConnectionSelect
+    });
+    const slot = record ? mapConnection(record) : undefined;
+    if (slot && !isReminderConnection(slot)) return { status: 'occupied' as const };
+    if (!slot && input.mode === 'update') return { status: 'not_found' as const };
+    const connection = await upsertConnection(transaction, {
+      userId: input.userId, platform: input.platform, setNumber: input.setNumber, provider: 'REMINDER',
+      postPeerAccountId: slot?.postPeerAccountId ?? createReminderAccountId(),
+      displayName: input.displayName, accountKind: input.accountKind
+    });
+    return { status: 'saved' as const, connection, created: !slot };
+  }),
   reconcileExistingConnection: async (input) => {
     try {
       return await runActiveOwnerTransaction(prisma, input.userId, async (transaction) => {

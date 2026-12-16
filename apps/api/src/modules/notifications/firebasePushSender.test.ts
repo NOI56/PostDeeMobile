@@ -116,6 +116,16 @@ describe('Firebase push sender', () => {
     });
   });
 
+  it('asks Android for high priority only when the message does (reminder pushes)', async () => {
+    const sender = createFirebasePushSender({ serviceAccountJson });
+
+    await sender.send({ ...message, androidPriority: 'high' });
+
+    expect(firebase.sendEachForMulticast).toHaveBeenLastCalledWith(expect.objectContaining({
+      android: { priority: 'high', notification: { sound: 'default' } }
+    }));
+  });
+
   it('reuses the named auth app without requiring a default app', async () => {
     firebase.getApps.mockReturnValue([{ name: 'unrelated-app' }, firebase.app]);
     firebase.getApp.mockImplementation(() => {

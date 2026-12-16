@@ -1,10 +1,12 @@
 import { buildPlatformTarget, type PlatformTarget, type ResolveCurrentPlatformTarget } from '../posts/platformTargets.js';
 import type { Platform } from '../posts/postStore.js';
+import { isReminderPlatform } from '../reminders/reminderChannels.js';
 import { createSocialProviderRules, type SocialProviderRules } from './socialConnectionProviders.js';
 import {
   SocialAccountLockedError,
   SocialAccountReconnectRequiredError,
   isPublishableSocialPlatform,
+  isReminderConnection,
   readConnectionProvider,
   isSocialAccountSetLocked,
   primarySocialAccountSet,
@@ -84,11 +86,47 @@ export const assertPostPeerPublishableAccount = (account: SocialConnection | und
   return account;
 };
 
+// A reminder channel is never an automatic target: the post routes send
+// posts to it as reminder posts (modules/reminders). Reaching one here means
+// the slot changed since the route looked, so the target reads as gone.
 export const createSocialAccountTargetResolver = (
   store: AccountTargetReader
 ): ResolveCurrentPlatformTarget => async (input): Promise<PlatformTarget | undefined> => {
-  const account = assertPostPeerPublishableAccount(await findSocialAccountForTarget(store, input));
+  const found = await findSocialAccountForTarget(store, input);
+  if (found && isReminderConnection(found)) return undefined;
+  const account = assertPostPeerPublishableAccount(found);
   return account ? buildPlatformTarget(account) : undefined;
+};
+
+// Reminder posts: the platform's account must be a reminder channel; any
+// other account (or none) reads as gone. Locked sets throw like the
+// automatic resolvers.
+export const createReminderAccountTargetResolver = (
+  store: AccountTargetReader
+): ResolveCurrentPlatformTarget => async (input): Promise<PlatformTarget | undefined> => {
+  const account = await findSocialAccountForTarget(store, input);
+  return account && isReminderConnection(account) ? buildPlatformTarget(account) : undefined;
+};
+
+// The platforms whose account (the chosen set, else the primary set) is a
+// reminder channel, in the given order. Only Instagram and Facebook can be
+// one, so other platforms cost no read. Locked sets throw
+// SocialAccountLockedError.
+export const readReminderTargetPlatforms = async (
+  store: AccountTargetReader,
+  input: { userId: string; platforms: Platform[]; accountSet?: number; accountLimit?: number }
+): Promise<Platform[]> => {
+  const reminders: Platform[] = [];
+  for (const platform of input.platforms) {
+    if (!isReminderPlatform(platform)) continue;
+    const account = await findSocialAccountForTarget(store, {
+      userId: input.userId, platform,
+      ...(input.accountSet !== undefined ? { accountSet: input.accountSet } : {}),
+      ...(input.accountLimit !== undefined ? { accountLimit: input.accountLimit } : {})
+    });
+    if (account && isReminderConnection(account)) reminders.push(platform);
+  }
+  return reminders;
 };
 
 // SOCIAL_PUBLISHER=postproxy: the same lookup, but an account the provider
@@ -102,6 +140,7 @@ export const createPostProxySocialAccountTargetResolver = (
   rules: SocialProviderRules = createSocialProviderRules()
 ): ResolveCurrentPlatformTarget => async (input): Promise<PlatformTarget | undefined> => {
   const account = await findSocialAccountForTarget(store, input);
+  if (account && isReminderConnection(account)) return undefined;
   if (account && !(await rules.isActive(account))) throw new SocialAccountReconnectRequiredError();
   return account ? buildPlatformTarget(account) : undefined;
 };

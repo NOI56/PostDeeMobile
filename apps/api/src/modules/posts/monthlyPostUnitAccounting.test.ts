@@ -156,7 +156,7 @@ describe('Prisma store: returned units and welcome-grant posts', () => {
     const repository = createPrismaPostRepository({ prisma: withPostRepositoryFixture({ post: { findMany }, $queryRaw }) });
     await expect(repository.countMonthlyPostUnits({ userId: 'seller', now: dec5 })).resolves.toBe(2);
     expect(findMany).toHaveBeenCalledWith({
-      where: { userId: 'seller', createdAt: { gte: new Date('2026-12-01T00:00:00.000Z'), lt: new Date('2027-01-01T00:00:00.000Z') },
+      where: { userId: 'seller', createdAt: { gte: new Date('2026-12-01T00:00:00.000Z'), lt: new Date('2027-01-01T00:00:00.000Z') }, unitFree: false,
         freeWelcome: false },
       select: { createdAt: true, selectedPlatforms: true, addonPostUnits: true, refundedPlatforms: true }
     });
@@ -177,7 +177,7 @@ describe('Prisma store: returned units and welcome-grant posts', () => {
     await expect(repository.countMonthlyPostUnits({ userId: 'seller', now: dec5, quotaWindow })).resolves.toBe(3);
     expect($queryRaw).not.toHaveBeenCalled();
     expect(findMany).toHaveBeenLastCalledWith(expect.objectContaining({
-      where: { userId: 'seller', createdAt: { gte: new Date(quotaWindow.start), lt: new Date(quotaWindow.end) } }
+      where: { userId: 'seller', createdAt: { gte: new Date(quotaWindow.start), lt: new Date(quotaWindow.end) }, unitFree: false }
     }));
   });
 

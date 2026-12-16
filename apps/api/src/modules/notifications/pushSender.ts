@@ -3,6 +3,9 @@ export type PushMessage = {
   title: string;
   body: string;
   data?: Record<string, string>;
+  // 'high' asks Android to deliver at once even in battery saving (the
+  // reminder push of a reminder post). Missing keeps the default.
+  androidPriority?: 'high';
 };
 
 export type PushSendResult = {

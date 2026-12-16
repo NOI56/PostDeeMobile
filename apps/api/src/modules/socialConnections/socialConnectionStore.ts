@@ -8,6 +8,11 @@ import {
 import { buildPlatformTarget } from '../posts/platformTargets.js';
 import { buildTikTokConnectionRevision } from '../posts/tikTokDirectSettings.js';
 import type { Platform } from '../posts/postStore.js';
+import {
+  reminderAccountIdPrefix,
+  type ReminderAccountKind,
+  type ReminderPlatform
+} from '../reminders/reminderChannels.js';
 
 export type SocialConnectionPlatform =
   | 'TIKTOK'
@@ -49,10 +54,16 @@ export const isSocialAccountSetNumber = (value: unknown, max: number = maxSocial
 // Which provider holds a saved connection. Rows of the provider that is not
 // active (SOCIAL_PUBLISHER, and TIKTOK_PUBLISHER for TikTok) read as
 // "reconnect needed". TIKTOK: PostDee's own TikTok app (TIKTOK_PUBLISHER=direct).
-export type SocialConnectionProvider = 'POSTPEER' | 'POSTPROXY' | 'TIKTOK';
+// REMINDER: a reminder channel saved by name only (modules/reminders); no
+// provider posts to it, so it never reads "reconnect needed".
+export type SocialConnectionProvider = 'POSTPEER' | 'POSTPROXY' | 'TIKTOK' | 'REMINDER';
 
 export const isSocialConnectionProvider = (value: unknown): value is SocialConnectionProvider =>
-  value === 'POSTPEER' || value === 'POSTPROXY' || value === 'TIKTOK';
+  value === 'POSTPEER' || value === 'POSTPROXY' || value === 'TIKTOK' || value === 'REMINDER';
+
+// A reminder channel (provider REMINDER).
+export const isReminderConnection = (connection: Pick<SocialConnection, 'provider'>) =>
+  connection.provider === 'REMINDER';
 
 export type SocialConnection = {
   id?: string;
@@ -73,6 +84,8 @@ export type SocialConnection = {
   // the platform rejected its credentials. The account reads "reconnect
   // needed" until a reconnect (or any other save into the slot) clears it.
   providerDisconnectedAt?: string;
+  // REMINDER rows only: PERSONAL, PROFILE or GROUP.
+  accountKind?: ReminderAccountKind;
   connectedAt: string;
   updatedAt: string;
 };
@@ -99,7 +112,33 @@ export type SocialConnectionStatus = {
   displayName?: string;
   externalAccountId?: string;
   connectedAt?: string;
+  // Reminder channels, only for apps that send the REMINDER token
+  // (socialPlatformListing.ts): `deliveryMode` REMINDER and the account kind.
+  // Absent means an automatic channel.
+  deliveryMode?: 'REMINDER';
+  accountKind?: ReminderAccountKind;
 };
+
+// Saves the member's reminder channel into one slot (platform and set),
+// under the owner lock. `create` saves into an empty slot or renames the
+// slot's reminder channel (keeping its id, so waiting posts stay bound to
+// it); `update` changes only an existing reminder channel. A slot holding an
+// automatic account is never touched.
+export type SaveReminderConnectionInput = {
+  userId: string;
+  platform: ReminderPlatform;
+  setNumber: number;
+  displayName: string;
+  accountKind: ReminderAccountKind;
+  mode: 'create' | 'update';
+};
+
+export type SaveReminderConnectionResult =
+  | { status: 'saved'; connection: SocialConnection; created: boolean }
+  // The slot holds an automatic account.
+  | { status: 'occupied' }
+  // update: the slot holds no reminder channel.
+  | { status: 'not_found' };
 
 export class PostPeerProfileOwnershipConflictError extends Error {
   constructor() {
@@ -144,6 +183,8 @@ export type UpsertSocialConnectionInput = {
   displayName?: string;
   externalAccountId?: string;
   providerPlacementId?: string;
+  // REMINDER rows only; any other save clears it.
+  accountKind?: ReminderAccountKind;
 };
 
 type SocialConnectionIntegrationInput = Omit<UpsertSocialConnectionInput, 'userId' | 'platform' | 'setNumber'>;
@@ -539,6 +580,9 @@ export type SocialConnectionStore = {
   // instances only one tells the member). With null: clears it, true when a
   // row changed. Owner-fenced like every connection write.
   setProviderDisconnected?: (input: SetProviderDisconnectedInput) => Promise<boolean>;
+  // Reminder channels (SaveReminderConnectionInput). Optional so older test
+  // doubles still fit; the reminder routes need it.
+  saveReminderConnection?: (input: SaveReminderConnectionInput) => Promise<SaveReminderConnectionResult>;
   deleteAllForUser?: (userId: string) => Promise<void>;
 };
 
@@ -562,6 +606,7 @@ const connectedConnection = ({
   displayName,
   externalAccountId,
   providerPlacementId,
+  accountKind,
   connectedAt,
   updatedAt,
   id
@@ -569,6 +614,7 @@ const connectedConnection = ({
   userId: string;
   platform: SocialConnectionPlatform;
   setNumber: number;
+  accountKind?: ReminderAccountKind;
   connectedAt: string;
   updatedAt: string;
   id: string;
@@ -583,13 +629,14 @@ const connectedConnection = ({
     platform,
     setNumber,
     // Only the non-default provider is written out, like the Prisma mapping.
-    ...(provider === 'POSTPROXY' || provider === 'TIKTOK' ? { provider } : {}),
+    ...(provider === 'POSTPROXY' || provider === 'TIKTOK' || provider === 'REMINDER' ? { provider } : {}),
     postPeerAccountId,
     ...(normalizedDisplayName ? { displayName: normalizedDisplayName } : {}),
     ...(normalizedExternalAccountId
       ? { externalAccountId: normalizedExternalAccountId }
       : {}),
     ...(normalizedPlacementId ? { providerPlacementId: normalizedPlacementId } : {}),
+    ...(provider === 'REMINDER' && accountKind ? { accountKind } : {}),
     connectedAt,
     updatedAt
   };
@@ -601,11 +648,15 @@ const copyAttempt = (attempt: SocialConnectAttempt): SocialConnectAttempt => ({
   ...(attempt.providerResult ? { providerResult: { ...attempt.providerResult } } : {})
 });
 
+// `reminders`: the app knows reminder channels (the REMINDER token). Without
+// it a reminder channel reads as not connected, so older builds never offer
+// it as a destination.
 export const buildSocialConnectionStatus = (
   platform: SocialConnectionPlatform,
-  connection?: SocialConnection
+  connection?: SocialConnection,
+  { reminders = false }: { reminders?: boolean } = {}
 ): SocialConnectionStatus => {
-  if (!connection) {
+  if (!connection || (!reminders && isReminderConnection(connection))) {
     return { platform, connected: false };
   }
 
@@ -616,7 +667,10 @@ export const buildSocialConnectionStatus = (
     connectionRevision: buildTikTokConnectionRevision({ userId: connection.userId, target: buildPlatformTarget(connection) }),
     displayName: connection.displayName,
     externalAccountId: connection.externalAccountId,
-    connectedAt: connection.connectedAt
+    connectedAt: connection.connectedAt,
+    ...(isReminderConnection(connection)
+      ? { deliveryMode: 'REMINDER' as const, ...(connection.accountKind ? { accountKind: connection.accountKind } : {}) }
+      : {})
   };
 };
 
@@ -625,10 +679,14 @@ export const buildSocialAccountSetStatuses = (
   connections: SocialConnection[],
   setNumber: number,
   // The platforms to list (socialPlatformListing.ts); every platform by default.
-  platforms: readonly SocialConnectionPlatform[] = supportedSocialConnectionPlatforms
+  platforms: readonly SocialConnectionPlatform[] = supportedSocialConnectionPlatforms,
+  options: { reminders?: boolean } = {}
 ): SocialConnectionStatus[] => platforms.map((platform) =>
   buildSocialConnectionStatus(platform, connections.find((connection) =>
-    connection.platform === platform && readConnectionSetNumber(connection) === setNumber)));
+    connection.platform === platform && readConnectionSetNumber(connection) === setNumber), options));
+
+// A new reminder channel's provider account id.
+export const createReminderAccountId = () => `${reminderAccountIdPrefix}${randomUUID()}`;
 
 export const findPrimarySetConnection = (
   connections: SocialConnection[],
@@ -726,6 +784,7 @@ export const createInMemorySocialConnectionStore = ({
       displayName: input.displayName,
       externalAccountId: input.externalAccountId,
       ...(input.providerPlacementId ? { providerPlacementId: input.providerPlacementId } : {}),
+      ...(input.accountKind ? { accountKind: input.accountKind } : {}),
       id: slot?.id ?? randomUUID(),
       connectedAt: slot?.connectedAt ?? timestamp,
       updatedAt: timestamp
@@ -757,6 +816,19 @@ export const createInMemorySocialConnectionStore = ({
       return connection ? { ...connection } : undefined;
     },
     upsert: async (input) => upsertConnection(input),
+    saveReminderConnection: async (input) => {
+      // No await between reading the slot and writing it.
+      const slot = connectionsOf(input.userId).find((connection) =>
+        connection.platform === input.platform && readConnectionSetNumber(connection) === input.setNumber);
+      if (slot && !isReminderConnection(slot)) return { status: 'occupied' };
+      if (!slot && input.mode === 'update') return { status: 'not_found' };
+      const saved = upsertConnection({
+        userId: input.userId, platform: input.platform, setNumber: input.setNumber, provider: 'REMINDER',
+        postPeerAccountId: slot?.postPeerAccountId ?? createReminderAccountId(),
+        displayName: input.displayName, accountKind: input.accountKind
+      });
+      return { status: 'saved', connection: { ...saved }, created: !slot };
+    },
     reconcileExistingConnection: async (input) => {
       const current = connectionsOf(input.userId).find((connection) =>
         connection.platform === input.platform && connection.postPeerAccountId === input.expectedPostPeerAccountId);

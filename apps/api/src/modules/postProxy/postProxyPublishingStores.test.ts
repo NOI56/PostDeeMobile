@@ -87,7 +87,8 @@ describe('post stores with PostProxy posts', () => {
     })).resolves.toBe(true);
     await expect(repository.finalizeProviderPublish!({ postId: 'post-proxy', status: 'FAILED' })).resolves.toBe(false);
     const sql = ($queryRaw.mock.calls[0]![0] as Prisma.Sql).sql;
-    expect(sql).toContain(`"publishProvider" = 'POSTPROXY'`);
+    // Reminder posts settle through the same compare-and-set.
+    expect(sql).toContain(`"publishProvider" IN ('POSTPROXY', 'REMINDER')`);
     expect(sql).toContain(`"status" IN ('QUEUED', 'PUBLISHING')`);
     expect(sql).toContain('"publishedAt"');
     expect(($queryRaw.mock.calls[1]![0] as Prisma.Sql).sql).not.toContain('"publishedAt"');
@@ -386,6 +387,8 @@ describe('platform publish stores with PostProxy state', () => {
     expect(platformPublish.findMany).toHaveBeenLastCalledWith(expect.objectContaining({
       where: {
         status: 'PENDING', providerPostId: null, providerDueAt: { lte: new Date('2026-11-21T10:00:00.000Z') },
+        // Reminder rows never: an explicit OR, since a bare `not` drops NULL.
+        OR: [{ deliveryProvider: null }, { deliveryProvider: { not: 'REMINDER' } }],
         post: { status: 'QUEUED', publishProvider: 'POSTPROXY' }
       },
       orderBy: { providerDueAt: 'asc' },

@@ -34,6 +34,7 @@ export type SocialFreePlanPublisherKind = 'off' | 'postpeer';
 // Automatic PostProxy group cleanup: off, log what would happen, or act.
 export type SocialGroupCleanupMode = 'off' | 'dry_run' | 'on';
 export type PostStatsSyncMode = 'off' | 'on';
+export type ReminderChannelsMode = 'off' | 'on';
 // Who handles TikTok: PostProxy like every other platform (default), or
 // PostDee's own TikTok for Developers app (Login Kit + Content Posting API).
 export type TikTokPublisherKind = 'postproxy' | 'direct';
@@ -257,6 +258,13 @@ export type ServerConfig = {
   // hourly and opens /post-stats/*; needs SOCIAL_PUBLISHER=postproxy.
   // Missing means off.
   postStatsSync?: PostStatsSyncMode;
+  // REMINDER_CHANNELS (default off): reminder channels (Instagram personal
+  // accounts, Facebook profiles and groups saved by name only, posted by the
+  // member after a push; modules/reminders). `on` lets members save them and
+  // create posts to them; reminders already scheduled still go out when it
+  // is off. Needs PUBLISH_QUEUE=memory (the in-process scheduler runs the
+  // reminders). Missing means off.
+  reminderChannels?: ReminderChannelsMode;
   // TIKTOK_PUBLISHER (default postproxy). `direct` connects TikTok through
   // PostDee's own TikTok app while the other platforms stay on PostProxy.
   // Posting to a direct TikTok account is delivered in a later step; until
@@ -709,6 +717,16 @@ const readSocialGroupCleanup = (env: EnvSource): SocialGroupCleanupMode => {
 
   if (value !== 'off' && value !== 'dry_run' && value !== 'on') {
     throw new Error('SOCIAL_GROUP_CLEANUP must be off, dry_run, or on');
+  }
+
+  return value;
+};
+
+const readReminderChannels = (env: EnvSource): ReminderChannelsMode => {
+  const value = readOptional(env, 'REMINDER_CHANNELS') ?? 'off';
+
+  if (value !== 'off' && value !== 'on') {
+    throw new Error('REMINDER_CHANNELS must be off or on');
   }
 
   return value;
@@ -1186,6 +1204,7 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
     postProxyWebhookSecret: readOptional(env, 'POSTPROXY_WEBHOOK_SECRET'),
     socialGroupCleanup: readSocialGroupCleanup(env),
     postStatsSync: readPostStatsSync(env),
+    reminderChannels: readReminderChannels(env),
     tikTokPublisher: readTikTokPublisher(env),
     tikTokAppAudited: readBoolean(env, 'TIKTOK_APP_AUDITED', false),
     tikTokClientKey: readOptional(env, 'TIKTOK_CLIENT_KEY'),
@@ -1274,8 +1293,17 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
   assertPostProxyConfig(config);
   assertTikTokDirectConfig(config);
   assertPostStatsConfig(config);
+  assertReminderChannelsConfig(config);
   assertFreePlanPublisherConfig(config);
   return config;
+};
+
+// Reminders are sent by the in-process scheduler, which runs only with the
+// memory publish queue.
+const assertReminderChannelsConfig = (config: ServerConfig) => {
+  if (config.reminderChannels === 'on' && config.publishQueue !== 'memory') {
+    throw new Error('REMINDER_CHANNELS=on requires PUBLISH_QUEUE=memory');
+  }
 };
 
 // Post stats are read from PostProxy only.

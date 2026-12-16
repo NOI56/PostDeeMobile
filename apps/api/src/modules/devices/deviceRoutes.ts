@@ -13,6 +13,24 @@ const isDeviceTokenShaped = (token: string) =>
 const readPlatform = (value: unknown): DevicePlatform | undefined =>
   value === 'IOS' || value === 'ANDROID' || value === 'WEB' ? value : undefined;
 
+// What the installed app can show (e.g. "reminders": the reminder screen of
+// reminder channels). Optional; lowercase words of 1-40 letters, digits,
+// '_' or '-', at most 16, kept once each.
+const maxDeviceCapabilities = 16;
+const capabilityPattern = /^[a-z0-9_-]{1,40}$/;
+const readCapabilities = (value: unknown): { ok: true; value: string[] } | { ok: false } => {
+  if (value === undefined || value === null) return { ok: true, value: [] };
+  if (!Array.isArray(value) || value.length > maxDeviceCapabilities) return { ok: false };
+  const capabilities: string[] = [];
+  for (const item of value) {
+    if (typeof item !== 'string') return { ok: false };
+    const capability = item.trim().toLowerCase();
+    if (!capabilityPattern.test(capability)) return { ok: false };
+    if (!capabilities.includes(capability)) capabilities.push(capability);
+  }
+  return { ok: true, value: capabilities };
+};
+
 /**
  * Registers `POST /devices`, which stores the caller's FCM device token so a
  * (future) backend sender can target the user's devices with push
@@ -70,12 +88,23 @@ export const registerDeviceRoutes = (
       return;
     }
 
+    const capabilities = readCapabilities(request.body?.capabilities);
+    if (!capabilities.ok) {
+      response.status(400).json({
+        status: 'error',
+        code: 'DEVICE_CAPABILITIES_INVALID',
+        message: 'capabilities must be a list of at most 16 short lowercase words'
+      });
+      return;
+    }
+
     const user = await userStore.ensure(authUser);
     await deviceTokenStore.register({
       userId: user.id,
       token,
       platform: readPlatform(request.body?.platform),
-      language: normalizeAppLanguage(request.body?.language)
+      language: normalizeAppLanguage(request.body?.language),
+      capabilities: capabilities.value
     });
 
     response.json({ status: 'ok' });

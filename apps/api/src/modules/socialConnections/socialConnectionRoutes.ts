@@ -37,6 +37,7 @@ import {
   defaultSocialAccountSet,
   isSocialAccountSetLocked,
   isSocialAccountSetNumber,
+  isReminderConnection,
   isSocialConnectReturnTarget,
   isSocialConnectionPlatform,
   listSocialAccountSetNumbers,
@@ -65,7 +66,8 @@ import {
   type MemberPostingReader
 } from './memberPostingProvider.js';
 import { socialConnectionErrorTrace, startSocialConnectionTrace, traceProviderCode } from './socialConnectionTrace.js';
-import { listSocialConnectionPlatforms, readClientListsThreads } from './socialPlatformListing.js';
+import { listSocialConnectionPlatforms, readClientKnowsReminders, readClientListsThreads } from './socialPlatformListing.js';
+import { registerReminderConnectionRoutes } from './reminderConnectionRoutes.js';
 import { platformNotAvailableResponse } from '../posts/threadsPlatform.js';
 import { socialAccountSetMaxWithoutExtras, type SocialAccountSetAllowance } from '../subscriptions/socialAccountSetLimit.js';
 
@@ -138,6 +140,10 @@ export type SocialConnectionRouteDependencies = {
   // POSTPEER_TIKTOK_APP_ID: PostPeer TikTok connect URLs carry `appId`
   // (PostDee's own TikTok app saved at PostPeer). Missing sends none.
   postPeerTikTokAppId?: string;
+  // REMINDER_CHANNELS=on: members may save reminder channels (the reminder
+  // routes, reminderConnectionRoutes.ts). Off (the default) refuses new ones
+  // and renames; saved ones still list, and can be removed.
+  reminderChannelsEnabled?: boolean;
 };
 
 // PostPeer connect URLs are single-use and expire after 10 minutes.
@@ -381,7 +387,8 @@ export const registerSocialConnectionRoutes = (
     legacyPostProxyClient,
     tikTokDirect: tikTokDirectSettings,
     memberPosting: memberPostingSettings,
-    postPeerTikTokAppId
+    postPeerTikTokAppId,
+    reminderChannelsEnabled = false
   }: SocialConnectionRouteDependencies
 ) => {
   // Direct TikTok needs the PostProxy publisher for the other platforms.
@@ -438,6 +445,9 @@ export const registerSocialConnectionRoutes = (
     const listedPlatforms = listSocialConnectionPlatforms({
       clientListsThreads: readClientListsThreads(request), postProxy: Boolean(postProxy), connections
     });
+    // Reminder channels only for an app that knows them; older builds see
+    // them as not connected (socialPlatformListing.ts).
+    const reminders = readClientKnowsReminders(request);
     // With the free plan on PostPeer: the member's plan and provider. A
     // member on PostPeer gets PostPeer's shape below.
     const member = memberPosting ? await memberPosting.read(authUser, { connections }) : undefined;
@@ -472,8 +482,10 @@ export const registerSocialConnectionRoutes = (
     // connect replaces it in the same slot). Other modes keep today's shape.
     // With the free plan on PostPeer the member's provider is the active one,
     // and the flag carries why: the plan changed.
+    // A reminder channel never needs a reconnect: nothing posts to it.
     const reconnectKeys = member?.provider === 'POSTPEER'
-      ? new Set(connections.filter((connection) => readConnectionProvider(connection) !== 'POSTPEER').map(connectionKey))
+      ? new Set(connections.filter((connection) => readConnectionProvider(connection) !== 'POSTPEER' &&
+        !isReminderConnection(connection)).map(connectionKey))
       : postProxy ? await readReconnectRequiredKeys(providerRules, connections) : new Set<string>();
     // A PostProxy account PostProxy reported disconnected (the platform
     // rejected its credentials) also needs a reconnect, unless the member
@@ -491,12 +503,15 @@ export const registerSocialConnectionRoutes = (
         : status;
     };
     // BASIC with the free plan on PostPeer: platforms the plan does not include.
+    // A reminder channel is open to every plan (owner decision 2026-12-16).
     const withPlanLock = <Status extends SocialConnectionStatus>(status: Status) =>
-      member && isPlanLockedPlatform(member.plan, status.platform) ? { ...status, planLocked: true } : status;
+      member && status.deliveryMode !== 'REMINDER' && isPlanLockedPlatform(member.plan, status.platform)
+        ? { ...status, planLocked: true } : status;
     const since = new Date(now().getTime() - movedAwayNoticeLifetimeMs).toISOString();
     // Newest first, so find() picks the latest move for each platform.
     const notices = store.listMovedAway ? await store.listMovedAway({ userId, since }) : [];
-    const legacy = buildSocialAccountSetStatuses(connections, primary, listedPlatforms).map(withDirectPost).map(withReconnect(primary))
+    const legacy = buildSocialAccountSetStatuses(connections, primary, listedPlatforms, { reminders })
+      .map(withDirectPost).map(withReconnect(primary))
       .map(withPlanLock).map((status) => {
       const notice = status.connected ? undefined : notices.find(({ platform }) => platform === status.platform);
       return notice ? {
@@ -539,9 +554,11 @@ export const registerSocialConnectionRoutes = (
         name: sets.find((set) => set.setNumber === setNumber)?.name ?? null,
         locked: isSocialAccountSetLocked(ranked, setNumber, accountSetLimit),
         primary: setNumber === primary,
-        connections: buildSocialAccountSetStatuses(connections, setNumber, listedPlatforms).map(withDirectPost).map(withReconnect(setNumber))
-          .map(withPlanLock)
-      }))
+        connections: buildSocialAccountSetStatuses(connections, setNumber, listedPlatforms, { reminders })
+          .map(withDirectPost).map(withReconnect(setNumber)).map(withPlanLock)
+      })),
+      // Whether the member may add reminder channels now (REMINDER_CHANNELS).
+      ...(reminders ? { reminderChannelsEnabled } : {})
     };
   };
 
@@ -717,6 +734,14 @@ export const registerSocialConnectionRoutes = (
         response.type('html').send(renderPostProxyReturnPage(nonce));
       });
   }
+
+  registerReminderConnectionRoutes(router, authMiddleware, {
+    store,
+    enabled: reminderChannelsEnabled,
+    accountSetMax,
+    readConnectSet,
+    connectionsPayload
+  });
 
   router.get('/social-connections', authMiddleware, async (request, response) => {
     const authUser = readAuthUser(response.locals);
@@ -1512,6 +1537,21 @@ export const registerSocialConnectionRoutes = (
       if (!connection) {
         await cancelCapturedAttempt();
         trace.set({ outcome: 'not_connected' });
+        response.json({ status: 'ok' });
+        return;
+      }
+
+      // A reminder channel exists only here: its row goes, with no provider
+      // call. Waiting posts bound to it fail at their time with the unit
+      // returned (modules/reminders).
+      if (isReminderConnection(connection)) {
+        await store.reconcileExistingConnection({
+          ...connectionInput,
+          expectedPostPeerAccountId: connection.postPeerAccountId,
+          expectedExternalAccountId: connection.externalAccountId
+        });
+        await cancelCapturedAttempt();
+        trace.set({ outcome: 'disconnected', providerCleanup: 'skipped' });
         response.json({ status: 'ok' });
         return;
       }

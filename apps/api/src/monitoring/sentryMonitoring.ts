@@ -20,6 +20,7 @@ export const monitoringOperations: ReadonlySet<string> = new Set([
   'billing.extraSets.readiness',
   'billing.freeWelcome', 'posts.freeWelcome', 'captions.freeWelcome',
   'tiktok.client', 'tiktok.sync.lateSend',
+  'reminders.notify', 'reminders.expire', 'reminders.settle', 'reminders.refund', 'reminders.push',
   'postStats.postDetail', 'postStats.sync', 'postStats.sync.getPostStats', 'postStats.sync.plan',
   'postStats.sync.record',
   'postpeer.refresh.lostAttempt', 'postproxy.refresh.lostAttempt', 'postproxy.refresh.providerDisconnected',

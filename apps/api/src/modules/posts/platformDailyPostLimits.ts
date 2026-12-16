@@ -1,3 +1,4 @@
+import { isReminderAccountId } from '../reminders/reminderChannels.js';
 import type { PlatformSettings } from './platformSettings.js';
 import type { PlatformTarget, PlatformTargets } from './platformTargets.js';
 import type { Platform, QueuedPost } from './postStore.js';
@@ -58,12 +59,19 @@ const platformLabels: Record<Platform, string> = {
 export const isTikTokInboxDraft = (platformSettings: PlatformSettings | undefined, platform: Platform) =>
   platform === 'TIKTOK' && platformSettings?.TIKTOK?.publishMode === 'INBOX_DRAFT';
 
+// A reminder channel's post (modules/reminders): the member posts it by hand,
+// so it is exempt from these limits (owner decision 2026-12-16). Known from
+// the account snapshot, so stored and planned posts read the same.
+const isReminderTarget = (target: PlatformTarget | undefined) => isReminderAccountId(target?.accountId);
+
 // A platform of a stored post counts unless it never reached the platform:
 // its post unit was returned (refundedPlatforms), or the whole post failed
 // with the in-process (PostPeer) publisher, which records no per-platform
-// proof. Cancelled and deleted posts are gone from the store.
+// proof. Cancelled and deleted posts are gone from the store. Reminder posts
+// never count.
 export const countsTowardPlatformDailyLimit = (post: PlatformDailyLimitPost, platform: Platform) =>
   post.platforms.includes(platform) &&
+  post.publishProvider !== 'REMINDER' && !isReminderTarget(post.platformTargets?.[platform]) &&
   !(post.refundedPlatforms?.includes(platform) ?? false) &&
   !(post.status === 'FAILED' && post.publishProvider !== 'POSTPROXY');
 
@@ -129,6 +137,7 @@ export const findPlatformDailyLimitBreach = ({
     if (!Number.isFinite(timeMs)) continue;
     for (const platform of post.platforms) {
       const target = post.platformTargets?.[platform];
+      if (isReminderTarget(target)) continue;
       const draft = isTikTokInboxDraft(post.platformSettings, platform);
       const times = (draftsOnly: boolean): number[] => [
         ...stored.filter((candidate) => countsTowardPlatformDailyLimit(candidate, platform) &&
@@ -136,6 +145,7 @@ export const findPlatformDailyLimitBreach = ({
           (!draftsOnly || isTikTokInboxDraft(candidate.platformSettings, platform)))
           .map((candidate) => readPlatformDailyLimitTimeMs(candidate, nowMs)),
         ...planned.filter((candidate) => candidate.platforms.includes(platform) &&
+          !isReminderTarget(candidate.platformTargets?.[platform]) &&
           isSameAccount(candidate.platformTargets?.[platform], target) &&
           (!draftsOnly || isTikTokInboxDraft(candidate.platformSettings, platform)))
           .map((candidate) => readPlannedTimeMs(candidate, nowMs))

@@ -1,5 +1,6 @@
 import type { PlatformPublishResult } from '../../workers/publishWorker.js';
 import type { Platform } from '../posts/postStore.js';
+import type { ReminderMemberResult } from '../reminders/reminderChannels.js';
 
 export type DeliveryOutcome = 'LIVE' | 'PRIVATE' | 'UNLISTED' | 'DRAFT';
 
@@ -14,6 +15,17 @@ export type RecordedPlatformPublish = {
   publishedAt?: string;
   views: number;
   likes: number;
+  // Internal, reminder rows only (deliveryProvider REMINDER): when the
+  // reminder was pushed, when and how the member answered. Public answers
+  // map it to `deliveryMode`, `memberAction`, `memberNotifiedAt` and
+  // `memberConfirmedAt` (postRoutes.ts) and never return it as it is.
+  reminder?: ReminderRecord;
+};
+
+export type ReminderRecord = {
+  notifiedAt?: string;
+  confirmedAt?: string;
+  result?: ReminderMemberResult;
 };
 
 export type RecordPlatformPublishResultsInput = {
@@ -34,6 +46,75 @@ export type PlatformPublishStore = {
   // while the provider was still working on them. Optional: without it the
   // in-process scheduler fails an unfinished result as unknown, as before.
   inProcess?: InProcessPublishStore;
+  // Reminder rows (modules/reminders). Optional so older test doubles still
+  // fit; reminder posts need it.
+  reminder?: ReminderPublishStore;
+};
+
+/**
+ * One platform row of a reminder post (publishProvider REMINDER, row
+ * deliveryProvider REMINDER). Nobody posts it: at the post's time PostDee
+ * pushes a reminder (`notifiedAt`; `expiresAt` = 7 days later, stored in
+ * providerNextAttemptAt), and the member answers POSTED or NOT_POSTED, or it
+ * expires. PostProxy's outbox, webhooks, result checks, schedule guard and
+ * settle sweep never read these rows: they read only rows of POSTPROXY posts.
+ */
+export type ReminderPublishRow = {
+  postId: string;
+  userId: string;
+  platform: Platform;
+  status: RecordedPlatformPublish['status'];
+  notifiedAt?: string;
+  confirmedAt?: string;
+  result?: ReminderMemberResult;
+  expiresAt?: string;
+  refundable: boolean;
+};
+
+// Moves a reminder post QUEUED -> PUBLISHING while it is still at
+// `expectedScheduledAt` (undefined: publish now) and its time has come
+// (`now`); the post's platforms when it did, else undefined. The memory
+// platform publish store needs it from the memory post store; the Prisma
+// store writes the post and its rows in one statement.
+export type ClaimReminderPost = (input: {
+  postId: string; userId: string; expectedScheduledAt?: string; now: string;
+}) => Promise<Platform[] | undefined>;
+
+export type ReminderPublishStore = {
+  // Adds a waiting row for every platform without a row (creation writes
+  // them with the post; this heals a replayed request and the memory store).
+  ensurePending: (input: { postId: string; userId: string; platforms: Platform[]; dueAt: string }) => Promise<void>;
+  // Waiting rows not pushed yet, oldest first. The Prisma store also requires
+  // a QUEUED reminder post whose time has come; the memory store does not
+  // know posts and lists every such row (the runner checks the post).
+  listDue: (input: { now: string; limit: number }) => Promise<ReminderPublishRow[]>;
+  // Pushed rows still waiting for the member whose 7 days ended at or before
+  // `now`, earliest first.
+  listExpired: (input: { now: string; limit: number }) => Promise<ReminderPublishRow[]>;
+  // The one compare-and-set before the push: the post moves QUEUED ->
+  // PUBLISHING (ClaimReminderPost) and, in the same step, its waiting rows of
+  // the post's platforms get `notifiedAt` and expire at `expiresAt`. The
+  // platforms marked; empty when the post changed meanwhile (rescheduled,
+  // cancelled, already claimed), so nothing is pushed.
+  markNotified: (input: {
+    postId: string; userId: string; expectedScheduledAt?: string; now: string; expiresAt: string;
+  }) => Promise<Platform[]>;
+  // A row not pushed yet fails (refundable: the unit goes back, the member
+  // never got the reminder). Compare-and-set.
+  failUnsent: (input: { postId: string; platform: Platform; errorMessage: string; lastError?: string }) => Promise<boolean>;
+  // A pushed row gets its final result: POSTED (PUBLISHED at `at`, LIVE),
+  // NOT_POSTED or EXPIRED (FAILED with `errorMessage`, not refundable).
+  // Compare-and-set from a pushed, still waiting row.
+  finish: (input: {
+    postId: string; platform: Platform; result: ReminderMemberResult; at: string; errorMessage?: string;
+  }) => Promise<boolean>;
+  // Removes a waiting row not pushed yet (its post or platform is gone).
+  deletePending: (input: { postId: string; platform: Platform }) => Promise<boolean>;
+  listForPost: (postId: string) => Promise<ReminderPublishRow[]>;
+  // Reminder posts not final yet whose every selected platform has a final
+  // row and that have a row finished at or after `finishedSince` (a crash
+  // between a row result and the post status). The memory store returns none.
+  listSettleablePosts: (input: { finishedSince: string; limit: number }) => Promise<Array<{ postId: string; userId: string }>>;
 };
 
 /**
@@ -109,8 +190,11 @@ export type ReadablePlatformPublishStore = PlatformPublishStore & {
  * rollback. Before acceptance it waits until its due time
  * (`providerNextAttemptAt` = `providerDueAt`), because nobody else holds the
  * schedule.
+ * `deliveryProvider` 'REMINDER' (reminder channels): a reminder row
+ * (ReminderPublishStore). Only rows of reminder posts carry it, and every
+ * PostProxy read requires a POSTPROXY post, so the outbox never sees one.
  */
-export type ProviderDeliveryProvider = 'TIKTOK';
+export type ProviderDeliveryProvider = 'TIKTOK' | 'REMINDER';
 
 export type ProviderPublishRow = {
   postId: string;
@@ -288,13 +372,27 @@ type MemoryInProcessState = {
   refundable?: true;
 };
 
-export const createInMemoryPlatformPublishStore = (): ReadablePlatformPublishStore & {
+type MemoryReminderState = {
+  userId: string;
+  expiresAt?: string;
+  refundable?: true;
+};
+
+// `claimReminderPost`: the memory post store's claim (PostStore.claimReminderPost),
+// needed only for reminder posts.
+export const createInMemoryPlatformPublishStore = ({
+  claimReminderPost
+}: { claimReminderPost?: ClaimReminderPost } = {}): ReadablePlatformPublishStore & {
   provider: ProviderPublishStore;
   inProcess: InProcessPublishStore;
+  reminder: ReminderPublishStore;
 } => {
   const records = new Map<string, RecordedPlatformPublish>();
   // Kept apart from the records, which listForPostIds returns as they are.
   const providerStates = new Map<string, MemoryProviderState>();
+  // Reminder rows; never in providerStates or inProcessStates, so PostProxy's
+  // and the in-process publisher's reads and writes cannot see them.
+  const reminderStates = new Map<string, MemoryReminderState>();
   // In-process waiting rows; never in providerStates, so PostProxy's reads
   // and writes cannot see them.
   const inProcessStates = new Map<string, MemoryInProcessState>();
@@ -551,9 +649,102 @@ export const createInMemoryPlatformPublishStore = (): ReadablePlatformPublishSto
     }
   };
 
+  const readReminderRow = (key: string): ReminderPublishRow | undefined => {
+    const record = records.get(key);
+    const state = reminderStates.get(key);
+    if (!record || !state) return undefined;
+    return {
+      postId: record.postId, userId: state.userId, platform: record.platform, status: record.status,
+      ...(record.reminder?.notifiedAt ? { notifiedAt: record.reminder.notifiedAt } : {}),
+      ...(record.reminder?.confirmedAt ? { confirmedAt: record.reminder.confirmedAt } : {}),
+      ...(record.reminder?.result ? { result: record.reminder.result } : {}),
+      ...(state.expiresAt ? { expiresAt: state.expiresAt } : {}),
+      refundable: state.refundable === true
+    };
+  };
+  const reminderRows = () => [...reminderStates.keys()]
+    .map(readReminderRow)
+    .filter((row): row is ReminderPublishRow => Boolean(row));
+
+  const reminder: ReminderPublishStore = {
+    ensurePending: async ({ postId, userId, platforms }) => {
+      for (const platform of new Set(platforms)) {
+        const key = keyOf({ postId, platform });
+        if (records.has(key)) continue;
+        records.set(key, { postId, platform, status: 'PENDING', views: 0, likes: 0, reminder: {} });
+        reminderStates.set(key, { userId });
+      }
+    },
+    listDue: async ({ limit }) => reminderRows()
+      .filter((row) => row.status === 'PENDING' && !row.notifiedAt)
+      .slice(0, limit),
+    listExpired: async ({ now, limit }) => reminderRows()
+      .filter((row) => row.status === 'PENDING' && row.notifiedAt && row.expiresAt &&
+        Date.parse(row.expiresAt) <= Date.parse(now))
+      .sort((left, right) => Date.parse(left.expiresAt!) - Date.parse(right.expiresAt!))
+      .slice(0, limit),
+    markNotified: async ({ postId, userId, expectedScheduledAt, now, expiresAt }) => {
+      if (!claimReminderPost) throw new Error('Reminder posts need the memory post store claim');
+      const platforms = await claimReminderPost({
+        postId, userId, now, ...(expectedScheduledAt !== undefined ? { expectedScheduledAt } : {})
+      });
+      if (!platforms) return [];
+      // No await from here on: the rows change together with the claim.
+      const marked: Platform[] = [];
+      for (const platform of platforms) {
+        const key = keyOf({ postId, platform });
+        const record = records.get(key);
+        const state = reminderStates.get(key);
+        if (!record || !state || record.status !== 'PENDING' || record.reminder?.notifiedAt) continue;
+        records.set(key, { ...record, reminder: { ...record.reminder, notifiedAt: now } });
+        reminderStates.set(key, { ...state, expiresAt });
+        marked.push(platform);
+      }
+      return marked;
+    },
+    failUnsent: async ({ postId, platform, errorMessage }) => {
+      const key = keyOf({ postId, platform });
+      const record = records.get(key);
+      const state = reminderStates.get(key);
+      if (!record || !state || record.status !== 'PENDING' || record.reminder?.notifiedAt) return false;
+      records.set(key, {
+        postId, platform, status: 'FAILED', errorMessage, views: 0, likes: 0, reminder: { ...record.reminder }
+      });
+      reminderStates.set(key, { userId: state.userId, refundable: true });
+      return true;
+    },
+    finish: async ({ postId, platform, result, at, errorMessage }) => {
+      const key = keyOf({ postId, platform });
+      const record = records.get(key);
+      const state = reminderStates.get(key);
+      if (!record || !state || record.status !== 'PENDING' || !record.reminder?.notifiedAt) return false;
+      const reminderRecord = {
+        notifiedAt: record.reminder.notifiedAt, result, ...(result === 'EXPIRED' ? {} : { confirmedAt: at })
+      };
+      records.set(key, result === 'POSTED'
+        ? { postId, platform, status: 'PUBLISHED', deliveryOutcome: 'LIVE', publishedAt: at, views: 0, likes: 0,
+            reminder: reminderRecord }
+        : { postId, platform, status: 'FAILED', errorMessage: errorMessage ?? result, views: 0, likes: 0,
+            reminder: reminderRecord });
+      reminderStates.set(key, { userId: state.userId });
+      return true;
+    },
+    deletePending: async ({ postId, platform }) => {
+      const key = keyOf({ postId, platform });
+      const record = records.get(key);
+      if (!record || !reminderStates.has(key) || record.status !== 'PENDING' || record.reminder?.notifiedAt) return false;
+      records.delete(key);
+      reminderStates.delete(key);
+      return true;
+    },
+    listForPost: async (postId) => reminderRows().filter((row) => row.postId === postId),
+    listSettleablePosts: async () => []
+  };
+
   return {
     provider,
     inProcess,
+    reminder,
     recordResults: async ({ postId, results }) => {
       const recordedResults = results.map((result) => mapResult(postId, result));
 
@@ -579,6 +770,7 @@ export const createInMemoryPlatformPublishStore = (): ReadablePlatformPublishSto
           records.delete(key);
           providerStates.delete(key);
           inProcessStates.delete(key);
+          reminderStates.delete(key);
         }
       }
     }

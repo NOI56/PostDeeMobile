@@ -16,10 +16,20 @@ extension _UploaderActionBar on _UploaderScreenState {
     final canConfirm = reviewController == null
         ? _destinationsReady && _postTextValidationError() == null
         : reviewController.canSubmit || reviewController.isComplete;
+    // Null on the first step, which has no Back button.
+    final previousStep = _previousWizardStep;
+    final nextStep = _returnsToReview
+        ? UploaderStep.review
+        : UploaderStepOrder.next(_currentStep);
     VoidCallback? primaryCallback;
     if (!_formBusy) {
       if (_currentStep != 3) {
-        primaryCallback = _nextStep;
+        // Review waits for the AI caption (owner 2026-12-16), so Next stays
+        // off while it writes; a clip set does not change step meanwhile.
+        if (!_isGeneratingCaption ||
+            (_clipCaptionComposer == null && nextStep != UploaderStep.review)) {
+          primaryCallback = _nextStep;
+        }
       } else if (!_isGeneratingCaption && reviewController != null) {
         if (reviewController.isComplete) {
           primaryCallback = () {
@@ -36,11 +46,6 @@ extension _UploaderActionBar on _UploaderScreenState {
         primaryCallback = _reviewThenPost;
       }
     }
-    // Null on the first step, which has no Back button.
-    final previousStep = _previousWizardStep;
-    final nextStep = _returnsToReview
-        ? UploaderStep.review
-        : UploaderStepOrder.next(_currentStep);
     final backAction = _press(
         PostDeePressFeedback(child: OutlinedButton(
           key: const ValueKey('uploader-wizard-back'),

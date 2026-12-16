@@ -59,7 +59,7 @@ class _WebHomeChannelsCard extends StatelessWidget {
       );
     } else if (!loaded) {
       body = Semantics(
-        label: text('กำลังตรวจสอบช่องทาง', 'Checking channels'),
+        label: text('กำลังโหลดช่องทาง', 'Loading channels'),
         child: Column(children: [
           for (final platform in listed)
             _row(

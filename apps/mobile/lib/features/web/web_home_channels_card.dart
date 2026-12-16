@@ -45,7 +45,7 @@ class _WebHomeChannelsCard extends StatelessWidget {
     final error = PostDeeNotice(
       key: const ValueKey('web-home-channels-error'),
       icon: Icons.cloud_off,
-      message: text('ตรวจสอบช่องทางไม่ได้', 'Could not check channels'),
+      message: text('ตรวจช่องทางไม่ได้', 'Could not check channels'),
       color: Theme.of(context).colorScheme.error,
       actionLabel: text('ลองใหม่', 'Try again'),
       onAction: onRetry,

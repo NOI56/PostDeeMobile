@@ -52,6 +52,9 @@ class _WebHomeFirstPostCard extends StatelessWidget {
     final art = PostDeeClipChannelsArt(
       key: const ValueKey('web-home-first-post-art'),
       height: _artHeight,
+      // Plays once when Home is first shown and again each time it comes
+      // back on screen (it rests while another page is in front).
+      playToken: isActive ? 1 : 0,
       playOnMount: isActive,
       animate: isActive,
     );

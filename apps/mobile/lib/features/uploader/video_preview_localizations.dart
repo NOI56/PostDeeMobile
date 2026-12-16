@@ -42,7 +42,7 @@ const _messages = <String, String>{
   'พรีวิว': 'Preview',
   'เล่นคลิป': 'Play video',
   'หยุดคลิป': 'Pause video',
-  'เริ่มคลิปใหม่': 'Restart video',
+  'เล่นตั้งแต่ต้น': 'Restart video',
   'เลื่อนเวลาคลิป': 'Seek video',
   'ปรับเสียงพรีวิว': 'Adjust preview volume',
   'เปิดเสียงพรีวิว': 'Unmute preview',

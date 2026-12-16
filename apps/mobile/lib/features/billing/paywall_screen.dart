@@ -1154,7 +1154,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
       (context) => AlertDialog(
         key: const ValueKey('paywall-change-scheduled-dialog'),
         backgroundColor: AppTheme.charcoal,
-        title: const _PaywallText('ตั้งเปลี่ยนแพ็กเกจแล้ว'),
+        title: const _PaywallText('ตั้งเวลาเปลี่ยนแพ็กเกจแล้ว'),
         content: const _PaywallText(
             'แพ็กเกจใหม่จะเริ่มเมื่อรอบที่จ่ายแล้วหมด ระหว่างนี้ใช้แพ็กเกจเดิมได้ตามปกติ'),
         actions: [
@@ -2494,7 +2494,7 @@ const _englishPaywallMessages = <String, String>{
       'Switching between monthly and yearly, or to a lower plan, starts when your paid period ends. Upgrades apply at once.',
   'เปลี่ยนเป็นแพ็กเกจที่เล็กลงจะเริ่มเมื่อรอบที่จ่ายแล้วหมด อัปเกรดมีผลทันที':
       'A lower plan starts when your paid period ends. Upgrades apply at once.',
-  'ตั้งเปลี่ยนแพ็กเกจแล้ว': 'Plan change scheduled',
+  'ตั้งเวลาเปลี่ยนแพ็กเกจแล้ว': 'Plan change scheduled',
   'แพ็กเกจใหม่จะเริ่มเมื่อรอบที่จ่ายแล้วหมด ระหว่างนี้ใช้แพ็กเกจเดิมได้ตามปกติ':
       'Your new plan starts when your current paid period ends. Until then, your current plan stays active.',
   'กรุณากู้คืนการซื้อ หรือตรวจสอบแพ็กเกจที่สมัครไว้ในร้านค้าแอปที่ใช้ซื้อ ก่อนเปลี่ยนแพ็กเกจ':

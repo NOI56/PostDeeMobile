@@ -161,7 +161,7 @@ void main() {
               ? 'แคปชั่นจาก AI ทั้ง 4 ช่องทาง'
               : 'แคปชั่นจาก AI $count ช่องทาง'),
           findsOneWidget);
-      expect(find.text(count == 4 ? 'ใช้ทั้ง 4 แคปชั่น' : 'ใช้ $count แคปชั่น'),
+      expect(find.text('ใช้ $count แคปชั่น'),
           findsOneWidget);
       for (final platform in captionPlatforms) {
         expect(find.text('ข้อความ ${platform.apiValue}'),

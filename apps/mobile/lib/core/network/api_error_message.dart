@@ -15,7 +15,7 @@ const apiTimeoutMessage = 'ระบบตอบกลับช้าเกิ�
 /// on a card with a plans button (launch audit B9).
 const postLimitReachedCode = 'POST_LIMIT_REACHED';
 const postCreditShortageMessage =
-    'เครดิตโพสต์ไม่พอสำหรับช่องทางที่เลือก 1 ช่องทางใช้ 1 เครดิต ลดช่องทาง หรืออัปเกรดแพ็กเกจ';
+    'เครดิตโพสต์ไม่พอสำหรับช่องทางที่เลือก (ช่องทางละ 1 เครดิต) ลดช่องทาง หรืออัปเกรดแพ็กเกจ';
 const postCreditShortageEnglishMessage =
     'Not enough post credits for the selected channels. Each channel uses 1 credit. Choose fewer channels or upgrade your plan.';
 
@@ -23,7 +23,7 @@ const postCreditShortageEnglishMessage =
 /// says to wait for next month's credits instead of upgrading (release
 /// review 2026-12-10).
 const postCreditShortageBusinessMessage =
-    'เครดิตโพสต์ไม่พอสำหรับช่องทางที่เลือก 1 ช่องทางใช้ 1 เครดิต ลดช่องทาง หรือรอเครดิตเดือนถัดไป';
+    'เครดิตโพสต์ไม่พอสำหรับช่องทางที่เลือก (ช่องทางละ 1 เครดิต) ลดช่องทาง หรือรอเครดิตเดือนถัดไป';
 const postCreditShortageBusinessEnglishMessage =
     "Not enough post credits for the selected channels. Each channel uses 1 credit. Choose fewer channels or wait for next month's credits.";
 

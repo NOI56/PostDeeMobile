@@ -7945,7 +7945,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   /// pixel limits, so TikTok cannot take this clip at all.
   void _setTikTokVideoShapeStatus() {
     const body =
-        'วิดีโอมีสัดส่วนกว้างหรือสูงเกินไป จึงปรับขนาดให้ TikTok รับไม่ได้ กรุณาเลือกวิดีโอใหม่';
+        'วิดีโอนี้กว้างหรือสูงเกินกว่าจะปรับให้ TikTok รับได้ กรุณาเลือกวิดีโออื่น';
     _pendingInlineError = _withSeparatePartialPrefix(body);
     _pendingStatusSheet = PostDeeStatusSheetData(
       icon: Icons.aspect_ratio_rounded,
@@ -8255,7 +8255,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       if (!mounted || !isCurrent() || savedForm != _formSnapshot) return;
       ScaffoldMessenger.of(context).showSnackBar(postDeeToast(
           const ChannelText(
-              'ใช้การตั้งค่ากับคลิปนี้แล้ว แต่จำค่าไว้ครั้งถัดไปไม่สำเร็จ'),
+              'ใช้การตั้งค่ากับคลิปนี้แล้ว แต่จำค่าไว้ใช้ครั้งถัดไปไม่สำเร็จ'),
           tone: PostDeeToastTone.error,
           margin: postDeeToastAboveButtonsMargin));
     }
@@ -9248,7 +9248,7 @@ class _UploaderScreenState extends State<UploaderScreen>
             PostDeePressFeedback(child: OutlinedButton(
               key: const ValueKey('uploader-shared-ai-undo'),
               onPressed: _formBusy || _isGeneratingCaption ? null : _undoSharedAiCaption,
-              child: const CaptionText('คืนข้อความก่อนใช้ AI'),
+              child: const CaptionText('กลับไปใช้ข้อความเดิม'),
             )),
           if (_captionNeedsReview) ...[
             const SizedBox(height: 10),
@@ -9305,7 +9305,7 @@ class _UploaderScreenState extends State<UploaderScreen>
               PostDeePressFeedback(child: OutlinedButton(
                 key: const ValueKey('uploader-platform-ai-undo'),
                 onPressed: _formBusy || _isGeneratingCaption ? null : undo,
-                child: const CaptionText('คืนข้อความก่อนใช้ AI'),
+                child: const CaptionText('กลับไปใช้ข้อความเดิม'),
               )),
           ],
           _buildCaptionQuotaStatus(context),
@@ -10893,7 +10893,7 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
               context,
               _profile.rememberEdits
                   ? 'แก้แคปชั่นที่ AI เขียนแล้วกดถัดไป ตัวอย่างจะขึ้นที่นี่'
-                  : 'ปิดการจำอยู่ เพิ่มตัวอย่างของคุณเองได้ด้านล่าง'),
+                  : 'การจำปิดอยู่ เพิ่มตัวอย่างของคุณเองได้ด้านล่าง'),
         ),
         ..._addExampleControls(context, examples.length),
         const SizedBox(height: AppTheme.spaceSm),
@@ -10904,7 +10904,7 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
             subtle: true,
             icon: Icons.info_outline,
             message: localizeCaptionMessage(
-                context, 'ปิดการจำอยู่ ตัวอย่างเหล่านี้จะไม่ถูกส่งให้ AI'),
+                context, 'การจำปิดอยู่ ตัวอย่างเหล่านี้จะไม่ถูกส่งให้ AI'),
           ),
           const SizedBox(height: AppTheme.spaceSm),
         ],

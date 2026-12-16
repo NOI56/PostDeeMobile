@@ -66,6 +66,6 @@ class ClipEditorPart {
   /// Why Next waits while the part is in more than one piece.
   static String onePieceText(BuildContext context) => clipEditText(
       context,
-      'ตอนหนึ่งเก็บได้ช่วงเดียว ลบส่วนที่เกินก่อน',
+      'แต่ละตอนเก็บได้ช่วงเดียว ลบส่วนที่เกินก่อน',
       'A part keeps only one section. Delete the extra piece first.');
 }

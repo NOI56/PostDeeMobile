@@ -316,7 +316,7 @@ void main() {
       await tester.pumpWidget(_app(_previewLauncher(captions, results.add,
           fallback: true, charged: charged)));
       await _tap(tester, find.text('Open preview'));
-      expect(find.text('Check the captions written without the video (all 4 channels)'),
+      expect(find.text('Check the captions written without the video (4 channels)'),
           findsOneWidget);
       expect(find.textContaining('No AI credits used'),
           charged ? findsNothing : findsOneWidget);
@@ -482,8 +482,8 @@ void main() {
                 scale: 2));
             await _tap(tester, find.text('Open preview'));
             final title = fallback
-                ? 'Check the captions written without the video (${count == 4 ? 'all 4 channels' : '1 channel'})'
-                : 'AI captions for ${count == 4 ? 'all 4 channels' : '1 channel'}';
+                ? 'Check the captions written without the video (${count == 4 ? '4 channels' : '1 channel'})'
+                : 'AI captions for ${count == 4 ? '4 channels' : '1 channel'}';
             _readable(tester, find.text(title));
             final body = fallback
                 ? 'AI could not analyze the video. Review the text for $count ${count == 1 ? 'channel' : 'channels'} before use.${charged ? '' : ' No AI credits used.'}'

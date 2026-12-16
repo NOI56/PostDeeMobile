@@ -22,7 +22,7 @@ String localizeAuthMessage(BuildContext context, String message) {
 const _authMessages = <String, (String, String)>{
   // One wording for "sign-in does not work right now"; the keys are the
   // messages the setup code and sign-in services produce.
-  'ระบบเข้าสู่ระบบยังไม่พร้อม กรุณาลองใหม่ภายหลัง': (
+  'การเข้าสู่ระบบยังไม่พร้อม กรุณาลองใหม่ภายหลัง': (
     'ยังเข้าสู่ระบบไม่ได้ กรุณาลองใหม่ภายหลัง',
     'Sign-in is not available right now. Please try again later.',
   ),

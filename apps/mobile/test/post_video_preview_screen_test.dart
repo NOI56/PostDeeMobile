@@ -450,7 +450,7 @@ void main() {
     expect(_seekBar, findsOneWidget);
     expect(tester.getRect(canvas).bottom - tester.getRect(_seekBar).bottom,
         lessThan(48));
-    expect(find.byTooltip('เริ่มคลิปใหม่'), findsNothing);
+    expect(find.byTooltip('เล่นตั้งแต่ต้น'), findsNothing);
     expect(find.text('0:00 / 0:30'), findsNothing);
     expect(platform.played, isEmpty);
     final tap = find.byKey(const ValueKey('post-video-preview-play'));
@@ -867,7 +867,7 @@ void main() {
     expect(find.byKey(const ValueKey('preview-tiktok-social-rail')),
         findsOneWidget);
     expect(_seekBar, findsOneWidget);
-    expect(find.byTooltip('เริ่มคลิปใหม่'), findsNothing);
+    expect(find.byTooltip('เล่นตั้งแต่ต้น'), findsNothing);
     expect(find.text('คลิปสินค้าของฉัน.mp4'), findsNothing);
     expect(find.byKey(const ValueKey('fake-preview-video-1')), findsOneWidget);
     final ratio = tester.widget<AspectRatio>(find.byType(AspectRatio));

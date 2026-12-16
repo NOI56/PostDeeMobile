@@ -21,7 +21,7 @@ const _thaiError = 'ฉบับร่างนี้มีช่องทาง
 const _englishError =
     'This draft includes channels that are not connected: Instagram Reels. '
     'Connect them or remove them from this post.';
-const _thaiHint = 'ฉบับร่างเลือกไว้แต่ยังไม่ได้เชื่อม: Instagram Reels';
+const _thaiHint = 'ช่องทางในร่างที่ยังไม่ได้เชื่อม: Instagram Reels';
 const _englishHint = 'Selected in this draft but not connected: Instagram Reels';
 const _expiredThai =
     'เวลาเดิมผ่านไปแล้ว เลือกเวลาใหม่หรือเลือกโพสต์เลยก่อนยืนยัน';

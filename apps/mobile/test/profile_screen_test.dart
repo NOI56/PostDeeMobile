@@ -190,7 +190,7 @@ void main() {
         availablePostUnits: 3, canSchedule: false, canUseAiCaptions: false, canUseAnalytics: false));
     await tester.pumpWidget(_hostProfile(apiClient: apiClient));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('เครดิตยังอยู่ ใช้ได้เมื่อสมัคร Starter หรือ Pro'), 200);
+    await tester.scrollUntilVisible(find.text('เครดิตยังอยู่ ใช้ได้เมื่อสมัคร Starter, Pro หรือ Business'), 200);
     expect(find.text('ซื้อเพิ่ม: โพสต์ 100, AI 50'), findsOneWidget);
     expect(find.text('เหลือ 3 เครดิตโพสต์'), findsOneWidget);
     expect(find.textContaining('โพสต์ได้รวม'), findsNothing);

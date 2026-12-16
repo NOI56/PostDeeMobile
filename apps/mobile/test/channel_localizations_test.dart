@@ -113,7 +113,7 @@ void main() {
         'Could not check connected channels. Please try again.');
     expect(
         localizeChannelMessage(context,
-            'ใช้การตั้งค่ากับคลิปนี้แล้ว แต่จำค่าไว้ครั้งถัดไปไม่สำเร็จ'),
+            'ใช้การตั้งค่ากับคลิปนี้แล้ว แต่จำค่าไว้ใช้ครั้งถัดไปไม่สำเร็จ'),
         'Settings applied to this video, but they could not be remembered for next time.');
     expect(
         localizeChannelMessage(context,

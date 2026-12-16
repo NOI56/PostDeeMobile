@@ -53,7 +53,7 @@ void main() {
       'พรีวิว': 'Preview',
       'เล่นคลิป': 'Play video',
       'หยุดคลิป': 'Pause video',
-      'เริ่มคลิปใหม่': 'Restart video',
+      'เล่นตั้งแต่ต้น': 'Restart video',
       'ระดับเสียงพรีวิว': 'Preview volume',
       'ปรับเสียงพรีวิว': 'Adjust preview volume',
       'เปิดเสียงพรีวิว': 'Unmute preview',

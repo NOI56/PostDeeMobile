@@ -1138,7 +1138,7 @@ class FfmpegTikTokVideoPreparer {
               uploadMaxBytes: request.uploadMaxBytes);
       if (spec == null) {
         throw const TikTokVideoPreparationException(
-            'วิดีโอมีสัดส่วนกว้างหรือสูงเกินไป จึงปรับขนาดให้ TikTok รับไม่ได้ กรุณาเลือกวิดีโอใหม่');
+            'วิดีโอนี้กว้างหรือสูงเกินกว่าจะปรับให้ TikTok รับได้ กรุณาเลือกวิดีโออื่น');
       }
       if (spec.variant == PublishVideoVariant.main &&
           request.allowPassthrough &&

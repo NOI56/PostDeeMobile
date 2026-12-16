@@ -403,7 +403,7 @@ void main() {
     await _openPicker(tester);
     expect(_key('profile-account-set-add'), findsNothing);
     expect(_key('profile-account-set-subscribe'), findsNothing);
-    expect(findDisplayText('ครบ 2 บัญชีแล้ว จัดการการซื้อ'), findsOneWidget);
+    expect(findDisplayText('ครบ 2 บัญชีแล้ว · จัดการการซื้อ'), findsOneWidget);
     await _tap(tester, _key('profile-account-set-manage'));
     expect(launched.single.host, 'play.google.com');
   });
@@ -432,7 +432,7 @@ void main() {
     );
     final launched = await _show(tester, api, service: service);
     await _openPicker(tester);
-    expect(findDisplayText('ครบ 6 บัญชีแล้ว จัดการการซื้อ'), findsOneWidget);
+    expect(findDisplayText('ครบ 6 บัญชีแล้ว · จัดการการซื้อ'), findsOneWidget);
     await _tap(tester, _key('profile-account-set-manage'));
     expect(launched, isEmpty);
     expect(_key('extra-account-sets-stepper'), findsOneWidget);
@@ -714,7 +714,7 @@ void main() {
     }
     // At the most accounts there is nothing to buy.
     expect(_key('profile-account-set-add'), findsNothing);
-    expect(findDisplayText('ครบ 10 บัญชีแล้ว จัดการการซื้อ'), findsOneWidget);
+    expect(findDisplayText('ครบ 10 บัญชีแล้ว · จัดการการซื้อ'), findsOneWidget);
     await _tap(tester, _key('profile-account-set-10'));
     expect(find.text('@shop_10'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -1059,7 +1059,7 @@ void main() {
       ),
       ('ใช้อยู่ 2 จาก 3 บัญชี', 'Using 2 of 3 accounts'),
       ('ซื้อบัญชีเพิ่ม', 'Buy more accounts'),
-      ('ครบ 10 บัญชีแล้ว จัดการการซื้อ', 'You have all 10 accounts · Manage purchase'),
+      ('ครบ 10 บัญชีแล้ว · จัดการการซื้อ', 'You have all 10 accounts · Manage purchase'),
       (
         'สมัคร Pro ขึ้นไปเพื่อซื้อบัญชีเพิ่ม',
         'Subscribe to Pro or higher to buy more accounts'
@@ -1213,7 +1213,7 @@ void main() {
       ('ซื้อบัญชีเพิ่มไม่ได้', 'Cannot buy more accounts'),
       ('ซื้อบัญชีเพิ่มได้ 1 บัญชี', 'Buy up to 1 more account'),
       ('ซื้อบัญชีเพิ่มได้ 5 บัญชี', 'Buy up to 5 more accounts'),
-      ('ครบสูงสุด 10 บัญชีแล้ว', 'You have the maximum: 10 accounts.'),
+      ('ครบจำนวนสูงสุด 10 บัญชีแล้ว', 'You have the maximum: 10 accounts.'),
       ('กำลังโหลดข้อมูลบัญชี', 'Loading accounts'),
       ('จำนวนที่ซื้อเพิ่ม', 'Extra accounts to buy'),
       ('ลดจำนวน', 'Fewer accounts'),
@@ -1238,7 +1238,7 @@ void main() {
       ('สมัคร', 'Subscribe'),
       ('เปลี่ยนจำนวนบัญชี', 'Change number of accounts'),
       (
-        'ต่ออายุอัตโนมัติทุกเดือนจนกว่าจะยกเลิก ยกเลิกได้ทุกเมื่อในร้านค้าแอป เพิ่มจำนวนมีผลทันทีและร้านค้าแอปคิดเฉพาะส่วนต่าง ลดจำนวนจะเริ่มในรอบบิลถัดไป',
+        'ต่ออายุอัตโนมัติทุกเดือนจนกว่าคุณจะยกเลิก โดยยกเลิกได้ทุกเมื่อในร้านค้าแอป เพิ่มจำนวนมีผลทันทีและร้านค้าแอปคิดเฉพาะส่วนต่าง ลดจำนวนจะเริ่มในรอบบิลถัดไป',
         'Renews automatically every month until you cancel. Cancel any time in the app store. More accounts start now and the app store charges only the difference; fewer accounts start at your next renewal.'
       ),
       ('จัดการในร้านค้าแอป', 'Manage in the app store'),

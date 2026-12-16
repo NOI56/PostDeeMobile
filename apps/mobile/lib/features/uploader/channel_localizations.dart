@@ -120,7 +120,7 @@ String draftUnavailableChannelsMessage(Iterable<String> labels) =>
 /// shared by the channels step and the quiet hint on the video step.
 String draftUnavailableChannelsHint(
         BuildContext context, Iterable<String> labels) =>
-    channelText(context, 'ฉบับร่างเลือกไว้แต่ยังไม่ได้เชื่อม: ',
+    channelText(context, 'ช่องทางในร่างที่ยังไม่ได้เชื่อม: ',
         'Selected in this draft but not connected: ') +
     labels.join(', ');
 
@@ -184,7 +184,7 @@ const _messages = <String, String>{
   ..._readiness,
   'ตรวจสอบช่องทางที่เชื่อมต่อไม่สำเร็จ ลองใหม่อีกครั้ง':
       'Could not check connected channels. Please try again.',
-  'ใช้การตั้งค่ากับคลิปนี้แล้ว แต่จำค่าไว้ครั้งถัดไปไม่สำเร็จ':
+  'ใช้การตั้งค่ากับคลิปนี้แล้ว แต่จำค่าไว้ใช้ครั้งถัดไปไม่สำเร็จ':
       'Settings applied to this video, but they could not be remembered for next time.',
   'โหลดค่าที่จำไว้ไม่สำเร็จ กรุณาเปิดตั้งค่าช่องทางเพื่อตรวจสอบก่อน':
       'Could not load remembered settings. Open channel settings to review them first.',

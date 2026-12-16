@@ -220,7 +220,7 @@ void main() {
     await tester.tap(find.byKey(_selectAll));
     await tester.pumpAndSettle();
     expect(find.text('ลบ (4)'), findsOneWidget);
-    expect(find.text('ล้างที่เลือก'), findsOneWidget);
+    expect(find.text('เลิกเลือกทั้งหมด'), findsOneWidget);
     await tester.tap(find.byKey(_selectAll));
     await tester.pumpAndSettle();
     expect(find.text('ลบ (0)'), findsOneWidget);

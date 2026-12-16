@@ -199,7 +199,7 @@ const _englishMessages = <String, String>{
   'เขียนเอง หรือเลือกช่องทางที่ต้องการให้ AI เขียน':
       'Write your own captions, or choose channels for AI to write for',
   'เขียนแคปชั่นแยกแต่ละช่องทาง': 'Write separate captions for each channel',
-  'คืนข้อความก่อนใช้ AI': 'Restore text from before AI',
+  'กลับไปใช้ข้อความเดิม': 'Restore text from before AI',
   'แคปชั่น': 'Caption',
   'ดูคลิป': 'Watch video',
   'เล่าเรื่องคลิปหรือสิ่งที่อยากบอกลูกค้า...':
@@ -279,7 +279,7 @@ const _englishMessages = <String, String>{
   'ลบตัวอย่างนี้': 'Delete this example',
   'แก้แคปชั่นที่ AI เขียนแล้วกดถัดไป ตัวอย่างจะขึ้นที่นี่':
       'Edit an AI caption and tap Next. Your examples will appear here.',
-  'ปิดการจำอยู่ ตัวอย่างเหล่านี้จะไม่ถูกส่งให้ AI':
+  'การจำปิดอยู่ ตัวอย่างเหล่านี้จะไม่ถูกส่งให้ AI':
       'Remembering is off. These examples are not sent to the AI.',
   'เลิกทำ': 'Undo',
   'เพิ่มตัวอย่างของฉัน': 'Add my own example',
@@ -300,7 +300,7 @@ const _englishMessages = <String, String>{
           'external AI provider each time you generate a caption.',
   'ปักหมุดครบ 3 อันแล้ว ระบบจะไม่จำข้อความใหม่จนกว่าจะเลิกปักหมุด':
       'All 3 examples are pinned. New edits are not remembered until you unpin one.',
-  'ปิดการจำอยู่ เพิ่มตัวอย่างของคุณเองได้ด้านล่าง':
+  'การจำปิดอยู่ เพิ่มตัวอย่างของคุณเองได้ด้านล่าง':
       'Remembering is off. You can still add your own example below.',
   'เลิกปักหมุด': 'Unpin',
   'โหลดสไตล์การเขียนไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่':

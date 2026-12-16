@@ -524,7 +524,7 @@ void main() {
         scrollable: uploaderScroll);
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('ฉบับร่างเลือกไว้แต่ยังไม่ได้เชื่อม:'),
+    expect(find.textContaining('ช่องทางในร่างที่ยังไม่ได้เชื่อม:'),
         findsNothing);
     expect(find.textContaining('ยังตรวจสอบช่องทางที่ฉบับร่างเลือกไว้ไม่ได้:'),
         findsOneWidget);

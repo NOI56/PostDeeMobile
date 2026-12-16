@@ -333,7 +333,7 @@ void main() {
     // At ten accounts "+" stops and says so.
     expect(_stepButton(tester, 'increase').onPressed, isNull);
     expect(_textIn(tester, _key('extra-account-sets-at-max')),
-        'ครบสูงสุด 10 บัญชีแล้ว');
+        'ครบจำนวนสูงสุด 10 บัญชีแล้ว');
     expect(_buyButton(tester).onPressed, isNotNull);
     await _tap(tester, _key('extra-account-sets-buy'));
     expect(h.gateway.bought, [_id(9)]);
@@ -350,7 +350,7 @@ void main() {
     expect(_stepButton(tester, 'decrease').onPressed, isNull);
     expect(find.text('สมัคร'), findsOneWidget);
     expect(_textIn(tester, _key('extra-account-sets-terms')),
-        contains('ต่ออายุอัตโนมัติทุกเดือนจนกว่าจะยกเลิก'));
+        contains('ต่ออายุอัตโนมัติทุกเดือนจนกว่าคุณจะยกเลิก'));
     await _tap(tester, _key('extra-account-sets-buy'));
     expect(h.gateway.bought, [_id(1)]);
     expect(h.result?.timing, SubscriptionChangeTiming.immediate);
@@ -497,7 +497,7 @@ void main() {
     ),
     // Starter cannot buy extra accounts since 2026-12-09.
     ('PLAN_LIMIT', 'แพ็กเกจ Starter ซื้อบัญชีเพิ่มไม่ได้ อัปเกรดเป็น Pro ขึ้นไปก่อน'),
-    ('AT_MAXIMUM', 'ครบสูงสุด 10 บัญชีแล้ว'),
+    ('AT_MAXIMUM', 'ครบจำนวนสูงสุด 10 บัญชีแล้ว'),
   ]) {
     testWidgets('$reason explains why nothing is on sale', (tester) async {
       final h = _Harness(_status(eligible: false, reason: reason));
@@ -523,7 +523,7 @@ void main() {
     expect(_textIn(tester, _key('extra-account-sets-quantity')), '5');
     expect(_key('extra-account-sets-current'), findsOneWidget);
     expect(_textIn(tester, _key('extra-account-sets-at-max')),
-        'ครบสูงสุด 6 บัญชีแล้ว');
+        'ครบจำนวนสูงสุด 6 บัญชีแล้ว');
     expect(_stepButton(tester, 'increase').onPressed, isNull);
     expect(_stepButton(tester, 'decrease').onPressed, isNotNull);
     expect(_buyButton(tester).onPressed, isNull);
@@ -586,7 +586,7 @@ void main() {
           _atMaximum(included: 1, paid: 5, maxSets: 6, listed: listed));
       await h.open(tester);
       expect(_textIn(tester, _key('extra-account-sets-ineligible')),
-          contains('ครบสูงสุด 6 บัญชีแล้ว'));
+          contains('ครบจำนวนสูงสุด 6 บัญชีแล้ว'));
       expect(_key('extra-account-sets-stepper'), findsNothing);
       expect(_key('extra-account-sets-buy'), findsNothing);
       expect(_key('extra-account-sets-manage'), findsOneWidget);
@@ -594,7 +594,7 @@ void main() {
   }
 
   for (final (code, label) in [
-    ('th', 'ปิดรับซื้อบัญชีเพิ่มชั่วคราว'),
+    ('th', 'ปิดขายบัญชีเพิ่มชั่วคราว'),
     ('en', 'Extra accounts paused for now'),
     ('vi', 'Tạm ngừng mua thêm tài khoản'),
     ('tl', 'Nakahinto muna ang dagdag na account'),
@@ -615,7 +615,7 @@ void main() {
   }
 
   for (final (code, message) in [
-    ('th', 'ตอนนี้ปิดรับซื้อบัญชีเพิ่มชั่วคราว ยังไม่ได้ตัดเงิน'),
+    ('th', 'ตอนนี้ปิดขายบัญชีเพิ่มชั่วคราว ยังไม่ได้ตัดเงิน'),
     ('en', 'Extra accounts are paused for now. You have not been charged.'),
   ]) {
     testWidgets('a pause at tap time says nothing was charged ($code)',

@@ -2168,7 +2168,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       return (
         footer: AccountSetSheetFooter(
           key: const ValueKey('profile-account-set-manage'),
-          label: _text('ครบ $max บัญชีแล้ว จัดการการซื้อ',
+          label: _text('ครบ $max บัญชีแล้ว · จัดการการซื้อ',
               'You have all $max accounts · Manage purchase'),
         ),
         // Google Play's subscription page can only cancel, so a member

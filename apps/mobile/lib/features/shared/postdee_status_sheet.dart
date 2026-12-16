@@ -38,6 +38,32 @@ class PostDeeStatusSheetData {
   final Key? secondaryKey;
 }
 
+/// Space between the two buttons when they sit side by side.
+const double _buttonGap = 10;
+
+/// Left and right padding inside each button.
+const double _labelPadding = 16;
+
+/// Whether [label] fits on one line in a button whose label area is [width].
+bool _labelFitsOneLine(BuildContext context, String label, double width) {
+  if (width <= 1) return false;
+  final painter = TextPainter(
+    text: TextSpan(text: label, style: _buttonLabelStyle()),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    locale: Localizations.maybeLocaleOf(context),
+    maxLines: 1,
+  )..layout(maxWidth: width - 1); // 1 px slack for rounding in the button
+  try {
+    return !painter.didExceedMaxLines;
+  } finally {
+    painter.dispose();
+  }
+}
+
+TextStyle _buttonLabelStyle() =>
+    AppTheme.uiFont(fontSize: AppTheme.fontBody, fontWeight: FontWeight.w700);
+
 Future<bool?> showPostDeeStatusSheet(
   BuildContext context, {
   required PostDeeStatusSheetData data,
@@ -57,7 +83,11 @@ Future<bool?> showPostDeeStatusSheet(
             18,
             18,
             18,
-            18 + MediaQuery.viewInsetsOf(sheetContext).bottom,
+            // Above the keyboard, and above the phone's own buttons or
+            // gesture bar, which draw over the app on edge-to-edge Android.
+            18 +
+                MediaQuery.viewInsetsOf(sheetContext).bottom +
+                MediaQuery.paddingOf(sheetContext).bottom,
           ),
           child: DecoratedBox(
             key: const ValueKey('postdee-system-status-sheet'),
@@ -111,8 +141,10 @@ Future<bool?> showPostDeeStatusSheet(
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(22, 20, 22, 22),
-                  // The buttons grow with large text instead of clipping it,
-                  // and stack on a narrow screen with large text.
+                  // The buttons grow with large text instead of clipping it.
+                  // They sit side by side only while both labels fit on one
+                  // line; otherwise each takes the full width, one above the
+                  // other, so no label breaks in two.
                   child: LayoutBuilder(builder: (context, constraints) {
                     final secondary = viewData.secondaryLabel == null
                         ? null
@@ -124,19 +156,19 @@ Future<bool?> showPostDeeStatusSheet(
                               onPressed: () =>
                                   Navigator.of(sheetContext).pop(false),
                               style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: _labelPadding),
                                 foregroundColor: AppTheme.textPrimary,
                                 side: BorderSide(color: AppTheme.border),
                                 shape: RoundedRectangleBorder(
                                   borderRadius:
                                       BorderRadius.circular(AppTheme.radiusMd),
                                 ),
-                                textStyle: AppTheme.uiFont(
-                                  fontSize: AppTheme.fontBody,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                                textStyle: _buttonLabelStyle(),
                               ),
                               child: PostDeeBalancedWrap(
-                                  child: Text(viewData.secondaryLabel!)),
+                                  child: Text(viewData.secondaryLabel!,
+                                      textAlign: TextAlign.center)),
                             )),
                           );
                     final primary = ConstrainedBox(
@@ -146,6 +178,8 @@ Future<bool?> showPostDeeStatusSheet(
                         key: viewData.primaryKey,
                         onPressed: () => Navigator.of(sheetContext).pop(true),
                         style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: _labelPadding),
                           backgroundColor: viewData.destructive
                               ? AppTheme.dangerFill
                               : AppTheme.actionBackground,
@@ -154,17 +188,24 @@ Future<bool?> showPostDeeStatusSheet(
                             borderRadius:
                                 BorderRadius.circular(AppTheme.radiusMd),
                           ),
-                          textStyle: AppTheme.uiFont(
-                            fontSize: AppTheme.fontBody,
-                            fontWeight: FontWeight.w700,
-                          ),
+                          textStyle: _buttonLabelStyle(),
                         ),
                         child: PostDeeBalancedWrap(
-                            child: Text(viewData.primaryLabel)),
+                            child: Text(viewData.primaryLabel,
+                                textAlign: TextAlign.center)),
                       )),
                     );
-                    final stack = constraints.maxWidth < 400 &&
-                        MediaQuery.textScalerOf(context).scale(14) > 20;
+                    final halfLabelWidth =
+                        (constraints.maxWidth - _buttonGap) / 2 -
+                            2 * _labelPadding;
+                    final secondaryLabel = viewData.secondaryLabel;
+                    final stack = (constraints.maxWidth < 400 &&
+                            MediaQuery.textScalerOf(context).scale(14) > 20) ||
+                        (secondaryLabel != null &&
+                            !(_labelFitsOneLine(context, viewData.primaryLabel,
+                                    halfLabelWidth) &&
+                                _labelFitsOneLine(
+                                    context, secondaryLabel, halfLabelWidth)));
                     if (stack) {
                       return Column(
                         mainAxisSize: MainAxisSize.min,
@@ -172,7 +213,7 @@ Future<bool?> showPostDeeStatusSheet(
                         children: [
                           if (secondary != null) ...[
                             secondary,
-                            const SizedBox(height: 10),
+                            const SizedBox(height: _buttonGap),
                           ],
                           primary,
                         ],
@@ -184,7 +225,7 @@ Future<bool?> showPostDeeStatusSheet(
                         children: [
                           if (secondary != null) ...[
                             Expanded(child: secondary),
-                            const SizedBox(width: 10),
+                            const SizedBox(width: _buttonGap),
                           ],
                           Expanded(child: primary),
                         ],

@@ -46,7 +46,7 @@ void main() {
         'Connect your channels once');
     expect(
         localizeOnboardingMessage(context,
-            'เลือกวิดีโอหนึ่งคลิป แล้วส่งขึ้นทุกช่องทางพร้อมกัน พร้อม AI ช่วยเขียนแคปชั่น'),
+            'เลือกวิดีโอหนึ่งคลิป แล้วส่งขึ้นทุกช่องทางพร้อมกัน มี AI ช่วยเขียนแคปชั่นให้'),
         'Choose one video and send it to all your channels, with AI to help write captions.');
   });
   testWidgets('English typed step label and action remain localized',
@@ -188,7 +188,7 @@ const _messages = <String, String>{
   'เชื่อม TikTok, YouTube Shorts, Instagram Reels และ Facebook Reels บนเพจ ไม่ต้องสลับหลายแอป':
       'Connect TikTok, YouTube Shorts, Instagram Reels, and Facebook Page Reels without switching between apps.',
   'คลิปเดียว โพสต์ได้ทุกที่': 'One video. Every channel.',
-  'เลือกวิดีโอหนึ่งคลิป แล้วส่งขึ้นทุกช่องทางพร้อมกัน พร้อม AI ช่วยเขียนแคปชั่น':
+  'เลือกวิดีโอหนึ่งคลิป แล้วส่งขึ้นทุกช่องทางพร้อมกัน มี AI ช่วยเขียนแคปชั่นให้':
       'Choose one video and send it to all your channels, with AI to help write captions.',
   'วางแผนโพสต์ในที่เดียว': 'Plan posts in one place',
   'วางแผนโพสต์ในปฏิทิน และตรวจสอบสถานะการส่งแต่ละช่องทางในที่เดียว':

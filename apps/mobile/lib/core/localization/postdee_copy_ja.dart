@@ -170,8 +170,8 @@ const japaneseUiTranslations = <String, String>{
       '今月の残り投稿クレジット：{remaining}/{total}',
   'Purchased: {posts} post · {ai} AI':
       '購入済み：投稿{posts} · AI {ai}',
-  'Your credits are kept. You can use them with Starter or Pro.':
-      'クレジットは保持されます。StarterまたはProで使えます。',
+  'Your credits are kept. You can use them with Starter, Pro or Business.':
+      'クレジットは保持されます。Starter、Pro、Businessで使えます。',
   'This cannot be undone. Your PostDee account data is permanently deleted, scheduled posts are canceled and connected channels are disconnected. Drafts and files on this device (and device backups) may remain; delete drafts yourself or clear the app data.':
       'この操作は取り消せません。PostDeeアカウントのデータは完全に削除され、予約投稿はキャンセルされ、連携済みのチャンネルは連携が解除されます。この端末上の下書きやファイル（および端末のバックアップ）は残る場合があります。下書きはご自身で削除するか、アプリのデータを消去してください。',
   'Any purchased credits remaining cannot be used after account deletion. Check your balance before confirming.':

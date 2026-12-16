@@ -619,7 +619,7 @@ void main() {
               TikTokVideoPreparationRequest(
                   inputFile: input, fileName: 'extreme.mp4')),
           throwsA(isA<TikTokVideoPreparationException>().having(
-              (error) => error.message, 'message', contains('สัดส่วน'))),
+              (error) => error.message, 'message', contains('กว้างหรือสูงเกิน'))),
         );
 
         expect(commands, isEmpty);

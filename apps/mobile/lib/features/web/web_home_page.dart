@@ -536,7 +536,7 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
     final channels = window?.deliveredChannels ?? 0;
     final delivered = _StatTile(
       key: const ValueKey('web-home-tile-delivered'),
-      label: _text('ส่งสำเร็จ 7 วันนี้', 'Delivered in the last 7 days'),
+      label: _text('ส่งสำเร็จใน 7 วันล่าสุด', 'Delivered in the last 7 days'),
       value: window == null ? null : count(window.delivered),
       detail: window == null || window.delivered == 0
           ? null
@@ -549,7 +549,7 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
     final failedCount = window?.failed ?? 0;
     final failed = _StatTile(
       key: const ValueKey('web-home-tile-failed'),
-      label: _text('ส่งไม่สำเร็จ 7 วันนี้', 'Failed in the last 7 days'),
+      label: _text('ส่งไม่สำเร็จใน 7 วันล่าสุด', 'Failed in the last 7 days'),
       value: window == null ? null : count(failedCount),
       detail: window == null
           ? null

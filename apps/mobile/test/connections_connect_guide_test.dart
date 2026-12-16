@@ -15,6 +15,8 @@ import 'package:postdee_mobile/features/shared/postdee_line_breaks.dart';
 // ignore: depend_on_referenced_packages
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
+import 'support/line_break_expectations.dart';
+
 // Option A of the in-app connect work (owner, 2026-11-27): a guide sheet says
 // what happens before the connection page opens, and the seller's own attempt
 // ends with a "connected" message when they come back.
@@ -227,18 +229,59 @@ void main() {
     await tester.pumpWidget(_app(api));
     await tester.pumpAndSettle();
 
+    await _tap(tester, _key('profile-platform-connect-YOUTUBE_SHORTS'));
+    expect(_stepText(tester, 2), contains('บัญชี Google'));
+    await _tap(tester, _key('connect-guide-close'));
+
+    // Instagram and Facebook ask for the account type instead (2026-12-16);
+    // the kind that connects says what to do on the platform's page.
     final expected = {
-      'YOUTUBE_SHORTS': 'บัญชี Google',
-      'INSTAGRAM_REELS': 'บัญชีธุรกิจหรือครีเอเตอร์',
-      'FACEBOOK_REELS': 'เลือกเพจ',
+      'INSTAGRAM_REELS': (
+        'connect-account-type-professional',
+        'เข้าสู่ระบบด้วยชื่อผู้ใช้และรหัสผ่าน Instagram แล้วกดอนุญาต'
+      ),
+      'FACEBOOK_REELS': (
+        'connect-account-type-page',
+        'เข้าสู่ระบบด้วย Facebook ที่ดูแลเพจ แล้วเลือกเพจ'
+      ),
     };
     for (final entry in expected.entries) {
       await _tap(tester, _key('profile-platform-connect-${entry.key}'));
-      expect(_stepText(tester, 2), contains(entry.value));
-      await _tap(tester, _key('connect-guide-close'));
+      expect(_key('connect-guide-sheet'), findsNothing, reason: entry.key);
+      expect(_key('connect-account-type-sheet'), findsOneWidget,
+          reason: entry.key);
+      await _tap(tester, _key('connect-account-type-details'));
+      expect(
+          find.descendant(
+              of: _key(entry.value.$1),
+              matching: findDisplayText(entry.value.$2)),
+          findsOneWidget,
+          reason: entry.key);
+      await _tap(tester, _key('connect-account-type-close'));
     }
     expect(api.linkRequests, isEmpty);
   });
+
+  for (final (platform, choice) in [
+    ('INSTAGRAM_REELS', 'connect-account-type-professional'),
+    ('FACEBOOK_REELS', 'connect-account-type-page'),
+  ]) {
+    testWidgets('$platform connects after its account type', (tester) async {
+      final api = _Api(_allOff());
+      final launches = <Uri>[];
+      await tester.pumpWidget(_app(api, launches: launches));
+      await tester.pumpAndSettle();
+
+      await _tap(tester, _key('profile-platform-connect-$platform'));
+      expect(api.linkRequests, isEmpty);
+      expect(launches, isEmpty);
+      await _tap(tester, _key(choice));
+      expect(_key('connect-account-type-sheet'), findsNothing);
+      expect(api.linkRequests, [platform]);
+      expect(launches.single.toString(),
+          'https://app.postproxy.dev/connect/$platform');
+    });
+  }
 
   testWidgets('coming back connected says so once', (tester) async {
     final api = _Api(_allOff())
@@ -482,22 +525,29 @@ void main() {
     }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
   });
 
+  // The guide's longest copy is YouTube's (channel note and link); the
+  // account type sheet's longest is Instagram's.
   for (final scale in [1.3, 2.0]) {
-    testWidgets('the guide fits a 360 dp phone at ${scale}x text',
-        (tester) async {
-      tester.view.physicalSize = const Size(360, 640);
-      tester.view.devicePixelRatio = 1;
-      tester.platformDispatcher.textScaleFactorTestValue = scale;
-      addTearDown(tester.view.reset);
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      final api = _Api(_allOff());
-      await tester.pumpWidget(_app(api));
-      await tester.pumpAndSettle();
-      await _tap(tester, _key('profile-platform-connect-INSTAGRAM_REELS'));
-      expect(tester.takeException(), isNull);
-      await tester.ensureVisible(_key('connect-guide-continue'));
-      await tester.pumpAndSettle();
-      expect(_key('connect-guide-continue').hitTestable(), findsOneWidget);
-    });
+    for (final (platform, last) in [
+      ('YOUTUBE_SHORTS', 'connect-guide-continue'),
+      ('INSTAGRAM_REELS', 'connect-account-type-where'),
+    ]) {
+      testWidgets('the $platform sheet fits a 360 dp phone at ${scale}x text',
+          (tester) async {
+        tester.view.physicalSize = const Size(360, 640);
+        tester.view.devicePixelRatio = 1;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final api = _Api(_allOff());
+        await tester.pumpWidget(_app(api));
+        await tester.pumpAndSettle();
+        await _tap(tester, _key('profile-platform-connect-$platform'));
+        expect(tester.takeException(), isNull);
+        await tester.ensureVisible(_key(last));
+        await tester.pumpAndSettle();
+        expect(_key(last).hitTestable(), findsOneWidget);
+      });
+    }
   }
 }

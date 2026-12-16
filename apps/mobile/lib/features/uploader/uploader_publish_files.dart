@@ -276,9 +276,9 @@ const _publishVideoFormatUnsupportedCode = 'PUBLISH_VIDEO_FORMAT_UNSUPPORTED';
 /// are the strict ones, so the line names it; otherwise it names no channel,
 /// so it reads right whether or not TikTok was chosen.
 const _instagramQualityLimitMessage =
-    'วิดีโอนี้มีขนาดหรือคุณภาพสูงกว่าที่ Instagram รับได้ และเครื่องนี้ลดลงไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่ หรือเลือกวิดีโออื่นสำหรับ Instagram';
+    'วิดีโอนี้มีขนาดหรือคุณภาพสูงกว่าที่ Instagram รับได้ และเครื่องนี้ลดขนาดไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่ หรือเลือกวิดีโออื่นสำหรับ Instagram';
 const _channelQualityLimitMessage =
-    'วิดีโอนี้มีขนาดหรือคุณภาพสูงกว่าที่ช่องทางที่เลือกรับได้ และเครื่องนี้ลดลงไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่ หรือเลือกคลิปที่สั้นลง';
+    'วิดีโอนี้มีขนาดหรือคุณภาพสูงกว่าที่ช่องทางที่เลือกรับได้ และเครื่องนี้ลดขนาดไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่ หรือเลือกคลิปที่สั้นลง';
 
 /// Turns one source file into the files its destinations receive, for the
 /// whole-clip send and for each trimmed part alike.

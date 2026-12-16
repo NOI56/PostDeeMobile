@@ -240,7 +240,7 @@ void main() {
     expect(calls.last, [
       'stop',
       {
-        'noticeTitle': 'PostDee หยุดส่งโพสต์นี้',
+        'noticeTitle': 'PostDee หยุดส่งโพสต์นี้แล้ว',
         'noticeText': 'แตะเพื่อเปิดและดูรายละเอียด',
         'noticeNeedsAttention': true,
       }

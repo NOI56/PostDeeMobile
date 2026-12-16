@@ -722,7 +722,7 @@ extension _UploaderTrimSend on _UploaderScreenState {
       );
       if (publishFiles.mainUnsupported) {
         throw const TikTokVideoPreparationException(
-            'วิดีโอมีสัดส่วนกว้างหรือสูงเกินไป จึงปรับขนาดให้ TikTok รับไม่ได้ กรุณาเลือกวิดีโอใหม่');
+            'วิดีโอนี้กว้างหรือสูงเกินกว่าจะปรับให้ TikTok รับได้ กรุณาเลือกวิดีโออื่น');
       }
       final tikTok = publishFiles.tikTok;
       if (publishFiles.mainSizeBytes != null) {

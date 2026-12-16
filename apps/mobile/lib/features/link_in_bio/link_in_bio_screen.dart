@@ -1702,7 +1702,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                       required isFocused, required maxLength}) =>
                       _infoCounter('name', currentLength, maxLength, isFocused),
                   textInputAction: TextInputAction.next,
-                  decoration: _infoInputDecoration('เช่น ร้านมินาขายดี'))),
+                  decoration: _infoInputDecoration('เช่น ร้านมีนาขายดี'))),
               const SizedBox(height: 16),
               Row(children: [
                 Expanded(child: LinkInBioText('แนะนำร้านสั้น ๆ', style: TextStyle(

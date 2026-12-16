@@ -243,7 +243,7 @@ void main() {
         findDisplayText(
             'แพ็กเกจ Pro ที่เลือกจ่ายทีหลังยังรอชำระเงินอยู่ ถ้าซื้อตอนนี้แล้วไปจ่ายรายการแรกภายหลังด้วย อาจถูกเก็บเงินซ้ำ'),
         findsOneWidget);
-    expect(find.text('ซื้อต่อ'), findsOneWidget);
+    expect(find.text('ซื้อเลย'), findsOneWidget);
     expect(find.text('ยกเลิก'), findsOneWidget);
   });
 

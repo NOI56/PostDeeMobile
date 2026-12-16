@@ -740,7 +740,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(fixture.billing.operations, [_proYearly]);
       expect(fixture.subscribed, isEmpty);
-      expect(find.text('ตั้งเปลี่ยนแพ็กเกจแล้ว'), findsOneWidget);
+      expect(find.text('ตั้งเวลาเปลี่ยนแพ็กเกจแล้ว'), findsOneWidget);
       expect(
           find.text(
               'แพ็กเกจใหม่จะเริ่มเมื่อรอบที่จ่ายแล้วหมด ระหว่างนี้ใช้แพ็กเกจเดิมได้ตามปกติ'),
@@ -770,7 +770,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(fixture.billing.operations, ['retry']);
       expect(fixture.subscribed, isEmpty);
-      expect(find.text('ตั้งเปลี่ยนแพ็กเกจแล้ว'), findsOneWidget);
+      expect(find.text('ตั้งเวลาเปลี่ยนแพ็กเกจแล้ว'), findsOneWidget);
       expect(find.text('ยืนยันการซื้อสำเร็จ'), findsNothing);
     });
 

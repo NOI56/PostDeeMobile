@@ -172,9 +172,9 @@ const accountUiTranslations = <String, (String, String)>{
     'Đã mua: {posts} lượt đăng · {ai} lượt AI',
     'Binili: {posts} post credit · {ai} AI credit'
   ),
-  'Your credits are kept. You can use them with Starter or Pro.': (
-    'Lượt của bạn vẫn còn. Dùng được khi đăng ký Starter hoặc Pro.',
-    'Nandiyan pa ang credit mo. Magagamit ito sa Starter o Pro.'
+  'Your credits are kept. You can use them with Starter, Pro or Business.': (
+    'Lượt của bạn vẫn còn. Dùng được khi đăng ký Starter, Pro hoặc Business.',
+    'Nandiyan pa ang credit mo. Magagamit ito sa Starter, Pro o Business.'
   ),
   'This cannot be undone. Your PostDee account data is permanently deleted, scheduled posts are canceled and connected channels are disconnected. Drafts and files on this device (and device backups) may remain; delete drafts yourself or clear the app data.':
       (

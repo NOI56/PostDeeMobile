@@ -381,7 +381,7 @@ class _ExtraAccountSetsSheetState extends State<ExtraAccountSetsSheet> {
             'แพ็กเกจ Starter ซื้อบัญชีเพิ่มไม่ได้ อัปเกรดเป็น Pro ขึ้นไปก่อน',
             'The Starter plan cannot buy more accounts. Upgrade to Pro or higher first.'),
         ExtraAccountSetsIneligibleReason.atMaximum => _text(
-            'ครบสูงสุด ${status.maxSets} บัญชีแล้ว',
+            'ครบจำนวนสูงสุด ${status.maxSets} บัญชีแล้ว',
             'You have the maximum: ${status.maxSets} accounts.'),
         _ => _unavailableText,
       };
@@ -541,7 +541,7 @@ class _ExtraAccountSetsSheetState extends State<ExtraAccountSetsSheet> {
       if (status.lowerOnly ||
           (index == products.length - 1 && shown.totalSets >= status.maxSets))
         PostDeeBalancedWrap(child: Text(
-            keepWordsTogether(_text('ครบสูงสุด ${status.maxSets} บัญชีแล้ว',
+            keepWordsTogether(_text('ครบจำนวนสูงสุด ${status.maxSets} บัญชีแล้ว',
                 'You have the maximum: ${status.maxSets} accounts.')),
             key: const ValueKey('extra-account-sets-at-max'),
             style:
@@ -810,7 +810,7 @@ class _ExtraAccountSetsSheetState extends State<ExtraAccountSetsSheet> {
       const SizedBox(height: AppTheme.spaceMd),
       PostDeeBalancedWrap(child: Text(
         keepWordsTogether(_text(
-            'ต่ออายุอัตโนมัติทุกเดือนจนกว่าจะยกเลิก ยกเลิกได้ทุกเมื่อในร้านค้าแอป เพิ่มจำนวนมีผลทันทีและร้านค้าแอปคิดเฉพาะส่วนต่าง ลดจำนวนจะเริ่มในรอบบิลถัดไป',
+            'ต่ออายุอัตโนมัติทุกเดือนจนกว่าคุณจะยกเลิก โดยยกเลิกได้ทุกเมื่อในร้านค้าแอป เพิ่มจำนวนมีผลทันทีและร้านค้าแอปคิดเฉพาะส่วนต่าง ลดจำนวนจะเริ่มในรอบบิลถัดไป',
             'Renews automatically every month until you cancel. Cancel any time in the app store. More accounts start now and the app store charges only the difference; fewer accounts start at your next renewal.')),
         key: const ValueKey('extra-account-sets-terms'),
         style: AppTheme.captionText,

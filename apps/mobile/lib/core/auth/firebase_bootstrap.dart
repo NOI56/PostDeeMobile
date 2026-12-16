@@ -99,7 +99,7 @@ Future<FirebaseBootstrapResult> initializeFirebaseForPostDee({
       debugPrint('Firebase initialization failed: $error');
     }
     return const FirebaseBootstrapResult.setupError(
-      'ระบบเข้าสู่ระบบยังไม่พร้อม กรุณาลองใหม่ภายหลัง',
+      'การเข้าสู่ระบบยังไม่พร้อม กรุณาลองใหม่ภายหลัง',
     );
   }
 

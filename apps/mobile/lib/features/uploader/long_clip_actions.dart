@@ -45,9 +45,9 @@ class LongClipActions extends StatelessWidget {
       ValueKey<String>(guideCopy ? copy : real);
 
   String _heading(BuildContext context) => overLengthCount == 1
-      ? trimText(context, 'คลิปนี้ยาวเกิน 1 ช่องทาง',
+      ? trimText(context, 'คลิปนี้ยาวเกินที่ 1 ช่องทางรับได้',
           'This video is too long for 1 channel')
-      : trimText(context, 'คลิปนี้ยาวเกิน $overLengthCount ช่องทาง',
+      : trimText(context, 'คลิปนี้ยาวเกินที่ $overLengthCount ช่องทางรับได้',
           'This video is too long for $overLengthCount channels');
 
   @override

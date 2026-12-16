@@ -128,7 +128,7 @@ const _unitHint = '1 เครดิตโพสต์ = โพสต์ 1 ช�
 // Two separate lines, not one "·"-joined line (owner decision 2026-12-01).
 const _paidRule = 'เครดิตซื้อเพิ่มไม่หมดอายุ';
 const _paidRuleSecond = 'ใช้เครดิตรายเดือนก่อน';
-const _basicRetained = 'เครดิตยังอยู่ ใช้ได้เมื่อสมัคร Starter หรือ Pro';
+const _basicRetained = 'เครดิตยังอยู่ ใช้ได้เมื่อสมัคร Starter, Pro หรือ Business';
 
 void main() {
   setUp(() => PostDeeAuthSessionStore.instance

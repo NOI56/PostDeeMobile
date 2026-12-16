@@ -470,7 +470,7 @@ void main() {
     expect(find.text('Purchased: 100 post, 50 AI'), findsOneWidget);
     expect(
         find.text(
-            'Your credits are kept. You can use them with Starter or Pro.'),
+            'Your credits are kept. You can use them with Starter, Pro or Business.'),
         findsOneWidget);
     expect(find.textContaining('Total available:'), findsNothing);
     _expectEnglish(tester);

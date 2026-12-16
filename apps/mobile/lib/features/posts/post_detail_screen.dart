@@ -653,13 +653,13 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     }
     final localized = switch (message) {
       _paidPlanRequiredError => _text(
-          'แพ็กเกจหมดอายุก่อนถึงเวลาโพสต์ โพสต์นี้จึงไม่ถูกส่ง ต่ออายุแพ็กเกจแล้วสร้างโพสต์ใหม่',
+          'แพ็กเกจหมดอายุก่อนถึงเวลาที่ตั้งไว้ โพสต์นี้จึงไม่ถูกส่ง ต่ออายุแพ็กเกจแล้วสร้างโพสต์ใหม่',
           'Your paid plan expired before the scheduled time, so this post was not sent. Renew your plan and create a new post.'),
       _socialAccountLockedError => _text(
           'ไม่ได้ส่ง: แพ็กเกจของคุณใช้บัญชีนี้ไม่ได้ อัปเกรด หรือสลับมาใช้บัญชีนี้ในหน้า "เชื่อมต่อช่องทาง" แล้วส่งใหม่',
           'Not sent: your plan does not cover this account. Upgrade, or switch to this account on the Connect channels screen, then post again.'),
       _reconnectRequiredError => _text(
-          'ไม่ได้ส่ง: บัญชีนี้หลุดการเชื่อมต่อ เชื่อมต่ออีกครั้งในหน้า "เชื่อมต่อช่องทาง" แล้วส่งใหม่',
+          'ไม่ได้ส่ง: บัญชีนี้หลุดการเชื่อมต่อ กรุณาไปที่หน้า "เชื่อมต่อช่องทาง" เพื่อเชื่อมอีกครั้ง แล้วส่งใหม่',
           'Not sent: this account needs to be connected again. Reconnect it on the Connect channels screen, then post again.'),
       'TikTok did not accept this post. Check the TikTok account and the video before trying again.' =>
         _text('TikTok ไม่รับโพสต์นี้ กรุณาตรวจบัญชี TikTok และคลิปก่อนลองอีกครั้ง',
@@ -707,11 +707,11 @@ class _PostDetailScreenState extends State<PostDetailScreen>
             message),
       'TikTok publishing options could not be checked. No video was sent to TikTok. Review the settings before trying again.' =>
         _text(
-            'ตรวจสอบสิทธิ์การโพสต์ TikTok ไม่ได้ ยังไม่ได้ส่งคลิปไปยัง TikTok กรุณาทบทวนการตั้งค่าแล้วลองใหม่',
+            'ตรวจสอบสิทธิ์การโพสต์ TikTok ไม่ได้ คลิปนี้จึงยังไม่ถูกส่ง กรุณาทบทวนการตั้งค่าแล้วลองใหม่',
             message),
       'TikTok Direct Post is not available right now. No video was sent to TikTok. Send it to TikTok as a draft instead.' =>
         _text(
-            'ตอนนี้ยังโพสต์ตรงไป TikTok ไม่ได้ ยังไม่ได้ส่งคลิปไปยัง TikTok กรุณาส่งเป็นร่างเข้า TikTok แทน',
+            'ตอนนี้ยังโพสต์ตรงไป TikTok ไม่ได้ คลิปนี้จึงยังไม่ถูกส่ง กรุณาส่งเป็นร่างเข้า TikTok แทน',
             message),
       'Publishing result could not be confirmed. Check the platform before trying again.' =>
         _text(
@@ -943,7 +943,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                     key: ValueKey('post-detail-reconnect-${platform.apiValue}'),
                     onPressed: _openConnections,
                     child: PostDeeBalancedWrap(child: Text(
-                        _text('เชื่อมต่อบัญชีใหม่', 'Reconnect account'))),
+                        _text('เชื่อมต่ออีกครั้ง', 'Reconnect account'))),
                   )
                 else if (!paidPlanEnded &&
                     (result?.status.toUpperCase() == 'FAILED' ||
@@ -1003,7 +1003,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
       return;
     }
     final confirmed = await _confirm(
-      title: 'โพสต์เลยตอนนี้?',
+      title: 'โพสต์ตอนนี้เลยไหม',
       englishTitle: 'Post now?',
       body: 'โพสต์นี้จะถูกส่งไปทุกช่องทางที่เลือกทันที',
       englishBody:
@@ -1046,7 +1046,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
       setState(() => _isWorking = false);
       ScaffoldMessenger.of(context).showSnackBar(
         postDeeToast(
-            Text(_text('โพสต์เลยไม่สำเร็จ ลองใหม่อีกครั้ง',
+            Text(_text('โพสต์ทันทีไม่สำเร็จ ลองใหม่อีกครั้ง',
                 'Could not post now. Please try again.')),
             tone: PostDeeToastTone.error),
       );
@@ -1075,7 +1075,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
       publishQueueUnavailableCode => _text(
           'ตอนนี้ยังส่งโพสต์ไม่ได้ชั่วคราว กรุณาลองใหม่ภายหลัง',
           'Posting is temporarily unavailable. Please try again later.'),
-      _ => _text('โพสต์เลยไม่สำเร็จ ลองใหม่อีกครั้ง',
+      _ => _text('โพสต์ทันทีไม่สำเร็จ ลองใหม่อีกครั้ง',
           'Could not post now. Please try again.'),
     };
   }

@@ -45,8 +45,8 @@ void _setWidth(WidgetTester tester, double width) {
 void main() {
   group('heading', () {
     for (final (english, count, text) in const [
-      (false, 1, 'คลิปนี้ยาวเกิน 1 ช่องทาง'),
-      (false, 3, 'คลิปนี้ยาวเกิน 3 ช่องทาง'),
+      (false, 1, 'คลิปนี้ยาวเกินที่ 1 ช่องทางรับได้'),
+      (false, 3, 'คลิปนี้ยาวเกินที่ 3 ช่องทางรับได้'),
       (true, 1, 'This video is too long for 1 channel'),
       (true, 2, 'This video is too long for 2 channels'),
     ]) {

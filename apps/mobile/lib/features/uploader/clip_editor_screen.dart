@@ -1117,7 +1117,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
             body: clipEditText(
                 context, 'คลิปจะกลับเป็นแบบเดิม', 'The clip stays as it was.'),
             primaryLabel: clipEditText(context, 'ทิ้ง', 'Discard'),
-            secondaryLabel: clipEditText(context, 'ตัดต่อต่อ', 'Keep editing'),
+            secondaryLabel: clipEditText(context, 'แก้ไขต่อ', 'Keep editing'),
             destructive: true,
             primaryKey: const ValueKey('clip-editor-discard'),
             secondaryKey: const ValueKey('clip-editor-keep-editing'),
@@ -1285,7 +1285,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
               'Splitting, deleting, cropping or adding clips makes a new clip. It replaces the original on every channel in this post, not only $channels.')),
           primaryLabel:
               clipEditText(context, 'ใช้กับทุกช่องทาง', 'Use on every channel'),
-          secondaryLabel: clipEditText(context, 'ตัดต่อต่อ', 'Keep editing'),
+          secondaryLabel: clipEditText(context, 'แก้ไขต่อ', 'Keep editing'),
           primaryKey: const ValueKey('clip-editor-every-channel-confirm'),
           secondaryKey: const ValueKey('clip-editor-every-channel-cancel'),
         );
@@ -1755,7 +1755,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
               key: const ValueKey('clip-editor-undo'),
               icon: Icons.undo_rounded,
               iconSize: 22,
-              tooltip: clipEditText(context, 'ย้อนกลับ', 'Undo'),
+              tooltip: clipEditText(context, 'เลิกทำ', 'Undo'),
               onPressed: history.canUndo && _dragProject == null ? _undo : null,
             ),
           ),

@@ -68,7 +68,7 @@ const _unconfirmed = (
 );
 const _reconnect = (
   'Not sent: this account needs to be connected again. Reconnect it on the Connect channels screen, then post again.',
-  'ไม่ได้ส่ง: บัญชีนี้หลุดการเชื่อมต่อ เชื่อมต่ออีกครั้งในหน้า "เชื่อมต่อช่องทาง" แล้วส่งใหม่'
+  'ไม่ได้ส่ง: บัญชีนี้หลุดการเชื่อมต่อ กรุณาไปที่หน้า "เชื่อมต่อช่องทาง" เพื่อเชื่อมอีกครั้ง แล้วส่งใหม่'
 );
 const _generic = (
   'Publishing to this platform failed. Please try again later.',
@@ -281,7 +281,7 @@ void main() {
           find.descendant(
               of: reconnect,
               matching: find.text(postDeeTextForLocale(
-                  language, 'เชื่อมต่อบัญชีใหม่', 'Reconnect account'))),
+                  language, 'เชื่อมต่ออีกครั้ง', 'Reconnect account'))),
           findsOneWidget);
       // Reviewing cannot fix it, so the review action is not offered.
       expect(find.byKey(const ValueKey('post-detail-review-TIKTOK')),

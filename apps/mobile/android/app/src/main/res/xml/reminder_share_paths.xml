@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Files ReminderShareFileProvider may hand to another app: only the
+     reminder_clips folder inside the app's files folder (Context.getFilesDir,
+     which is what Flutter's getApplicationSupportDirectory returns on
+     Android). Keep in step with reminderClipsFolder in
+     lib/features/reminders/reminder_share_channel.dart. -->
+<paths>
+    <files-path
+        name="reminder_clips"
+        path="reminder_clips/" />
+</paths>

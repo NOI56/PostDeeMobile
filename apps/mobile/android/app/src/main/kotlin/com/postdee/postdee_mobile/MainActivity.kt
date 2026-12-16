@@ -20,6 +20,7 @@ class MainActivity : FlutterActivity() {
     private var fileDigest: FileDigest? = null
     private var resultSounds: ResultSounds? = null
     private var videoStills: VideoStills? = null
+    private var reminderShare: ReminderShare? = null
 
     companion object {
         private const val SECURE_CUSTOM_TABS_CHANNEL =
@@ -65,6 +66,7 @@ class MainActivity : FlutterActivity() {
         clipPicker?.dispose()
         resultSounds?.dispose()
         videoStills?.dispose()
+        reminderShare?.dispose()
         // The Flutter engine doing a send ends with this activity, so its
         // sending notification must not stay behind.
         BackgroundSendService.stop(this)
@@ -125,6 +127,13 @@ class MainActivity : FlutterActivity() {
         ).setMethodCallHandler { call, result ->
             BackgroundSendService.handle(this, call, result)
         }
+        // Reminder posts: hands a clip to the Instagram or Facebook app.
+        val share = ReminderShare(this)
+        reminderShare = share
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            ReminderShare.CHANNEL,
+        ).setMethodCallHandler(share::onMethodCall)
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             TikTokAdMeasurement.CHANNEL,

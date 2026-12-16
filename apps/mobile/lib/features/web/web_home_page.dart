@@ -13,6 +13,8 @@ import '../link_in_bio/link_in_bio_publication_status.dart';
 import '../platforms/connections_screen.dart'
     show connectablePlatforms, listedConnectablePlatforms;
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_logo.dart';
+import '../shared/postdee_clip_art.dart';
 import '../shared/postdee_copy_feedback.dart';
 import '../shared/postdee_date_format.dart';
 import '../shared/post_send_group_sheet.dart';
@@ -27,9 +29,15 @@ import 'web_post_table.dart';
 import 'web_posts_page.dart';
 import 'web_shell_scope.dart';
 
-/// The website's Home destination: four numbers from the seller's own posts
-/// and channels, the latest posts as a table, the next scheduled posts and
-/// the store link.
+part 'web_home_channels_card.dart';
+part 'web_home_first_post_card.dart';
+
+/// The website's Home destination, in two columns (owner's pick 2026-12-16,
+/// "แบบ 3"): the main column holds the seller's posts (three numbers in one
+/// card, or the first-post card while the account has no posts, then the
+/// latest posts as a table); the side column holds what is around them (the
+/// next scheduled posts, each channel with its state, the store link). Below
+/// [_WebHomeBodyState._twoColumnMinWidth] the side column moves under.
 ///
 /// It reads the same sources as the phone's Home ([WebShellScope]'s loaders,
 /// or the API when a loader is null) and keeps its states: skeletons while
@@ -214,8 +222,9 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
   bool _windowFailed = false;
 
   List<SocialPlatform>? _connected;
-  // The channels the count is out of (Threads only where the API lists it).
+  // The channels the side column lists (Threads only where the API lists it).
   List<SocialPlatform> _listed = connectablePlatforms;
+  Map<String, SocialConnectionResult> _connectionResults = const {};
   bool _connectionsFailed = false;
 
   LinkInBioProfileResult? _profile;
@@ -380,6 +389,9 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
           .toSet();
       setState(() {
         _listed = listedConnectablePlatforms(results);
+        _connectionResults = {
+          for (final result in results) result.platform: result,
+        };
         _connected = connectablePlatforms
             .where((platform) => usable.contains(platform.apiValue))
             .toList(growable: false);
@@ -448,17 +460,51 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
   String _text(String thai, String english) =>
       postDeeText(context, thai, english);
 
+  /// The account has no posts at all: the latest-posts read came back empty.
+  bool get _firstPost => _recentLoaded && !_recentFailed && _recent.isEmpty;
+
   @override
   Widget build(BuildContext context) {
     final scope = WebShellScope.of(context);
+    final firstPost = _firstPost;
     return PostDeeWebPageBody(
       child: LayoutBuilder(builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final latest = _buildLatestCard(scope, width);
-        final side = Column(
+        final twoColumns = width >= _twoColumnMinWidth;
+        final mainWidth = twoColumns ? width - _railWidth - _gap : width;
+        final main = Column(
+          key: const ValueKey('web-home-main'),
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _buildUpNextCard(scope),
+            if (firstPost)
+              _WebHomeFirstPostCard(
+                isActive: scope.isActive(WebDestination.home),
+                onCreate: () => unawaited(scope.openComposer()),
+              )
+            else
+              _buildTiles(scope),
+            const SizedBox(height: _gap),
+            _buildLatestCard(scope, mainWidth),
+          ],
+        );
+        final rail = Column(
+          key: const ValueKey('web-home-rail'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Nothing can be scheduled before the first post.
+            if (!firstPost) ...[
+              _buildUpNextCard(scope),
+              const SizedBox(height: _gap),
+            ],
+            _WebHomeChannelsCard(
+              listed: _listed,
+              results: _connectionResults,
+              loaded: _connected != null,
+              failed: _connectionsFailed,
+              animate: scope.isActive(WebDestination.home),
+              onRetry: () => unawaited(_loadConnections()),
+              onOpenChannels: () => scope.open(WebDestination.channels),
+            ),
             const SizedBox(height: _gap),
             _buildLinkCard(scope),
           ],
@@ -466,27 +512,27 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _buildTiles(scope, columns: width >= 640 ? 4 : 2),
+            // A service notice is about the whole page, so it sits above
+            // both columns.
             HomeServiceStatusBanner(
               isActive: scope.isActive(WebDestination.home),
               loadStatus: widget.loadServiceStatus,
               now: widget.now,
             ),
-            const SizedBox(height: _gap),
-            if (width >= _twoColumnMinWidth)
+            if (twoColumns)
               Row(
                 key: const ValueKey('web-home-two-columns'),
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(flex: 2, child: latest),
+                  Expanded(child: main),
                   const SizedBox(width: _gap),
-                  Expanded(child: side),
+                  SizedBox(width: _railWidth, child: rail),
                 ],
               )
             else ...[
-              latest,
+              main,
               const SizedBox(height: _gap),
-              side,
+              rail,
             ],
           ],
         );
@@ -496,12 +542,16 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
 
   static const _gap = 20.0;
 
-  /// Below this body width the latest posts and the side cards stack.
+  /// The side column's width beside the main column.
+  static const _railWidth = 340.0;
+
+  /// Below this body width the side column moves under the main column, so
+  /// the latest-posts table keeps room for its columns.
   static const _twoColumnMinWidth = 1000.0;
 
   // ------------------------------------------------------------------ tiles
 
-  Widget _buildTiles(WebShellScope scope, {required int columns}) {
+  Widget _buildTiles(WebShellScope scope) {
     final window = _window;
     if (_windowFailed && window == null) {
       return PostDeeNotice(
@@ -523,11 +573,10 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
       key: const ValueKey('web-home-tile-pending'),
       label: _text('รอส่ง', 'Waiting to send'),
       value: window == null ? null : count(window.upcoming.length),
-      detail: window == null
+      // Up next already says when nothing is scheduled.
+      detail: window == null || next == null
           ? null
-          : next == null
-              ? _text('ไม่มีโพสต์ที่รอส่ง', 'No posts waiting')
-              : _text(
+          : _text(
                   'ถัดไป ${postDeeDateTime(next.scheduledAt!, languageCode: languageCode, now: _now())}',
                   'Next: ${postDeeDateTime(next.scheduledAt!, languageCode: languageCode, now: _now())}'),
       loading: loading,
@@ -560,43 +609,33 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
       loading: loading,
       onTap: () => openWebPostsWithStatus(scope, 'FAILED'),
     );
-    final connected = _connected;
-    final missing = connected == null
-        ? null
-        : _listed
-            .where((platform) => !connected.contains(platform))
-            .firstOrNull;
-    final channelTile = _StatTile(
-      key: const ValueKey('web-home-tile-channels'),
-      label: _text('ช่องทางที่เชื่อม', 'Connected channels'),
-      value: connected == null
-          ? (_connectionsFailed ? '–' : null)
-          : '${connected.length} / ${_listed.length}',
-      detail: connected == null
-          ? (_connectionsFailed
-              ? _text('ตรวจช่องทางไม่ได้', 'Could not check channels')
-              : null)
-          : missing == null
-              ? _text('เชื่อมครบทุกช่องทางแล้ว', 'All channels connected')
-              : _text('เชื่อม ${missing.label}', 'Connect ${missing.label}'),
-      detailIsLink: connected != null && missing != null,
-      loading: connected == null && !_connectionsFailed,
-      onTap: () => scope.open(WebDestination.channels),
-    );
-    final tiles = [pending, delivered, failed, channelTile];
-    Widget row(List<Widget> items) => IntrinsicHeight(
+    final tiles = [pending, delivered, failed];
+    // The three numbers share one card, split by hairlines.
+    final summary = DecoratedBox(
+      key: const ValueKey('web-home-tiles'),
+      decoration: BoxDecoration(
+        color: AppTheme.glass,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        border: Border.all(color: AppTheme.border),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd - 1),
+        child: IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (var index = 0; index < items.length; index++) ...[
-                if (index > 0) const SizedBox(width: AppTheme.spaceLg),
-                Expanded(child: items[index]),
+              for (var index = 0; index < tiles.length; index++) ...[
+                if (index > 0)
+                  VerticalDivider(
+                      width: 1, thickness: 1, color: AppTheme.border),
+                Expanded(child: tiles[index]),
               ],
             ],
           ),
-        );
+        ),
+      ),
+    );
     return Column(
-      key: const ValueKey('web-home-tiles'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (_windowFailed) ...[
@@ -611,13 +650,7 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
           ),
           const SizedBox(height: AppTheme.spaceMd),
         ],
-        if (columns >= 4)
-          row(tiles)
-        else ...[
-          row(tiles.sublist(0, 2)),
-          const SizedBox(height: AppTheme.spaceLg),
-          row(tiles.sublist(2)),
-        ],
+        summary,
       ],
     );
   }
@@ -627,8 +660,7 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
   Widget _buildLatestCard(WebShellScope scope, double width) {
     final l10n = PostDeeLocalizations.of(context);
     final isThai = l10n.locale.languageCode == 'th';
-    final columns = WebPostTableColumns.forWidth(
-        width >= _twoColumnMinWidth ? (width - _gap) * 2 / 3 : width);
+    final columns = WebPostTableColumns.forWidth(width);
     final isActive = scope.isActive(WebDestination.home);
     // Posts sent together at the same time share one row, as on the phone.
     final rows = groupPostsBySend(_recent);
@@ -656,28 +688,24 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
         ),
       );
     } else if (_recent.isEmpty) {
-      body = Padding(
+      // The first-post card above has the create button; the empty table
+      // only says where the posts will be.
+      body = Column(
         key: const ValueKey('web-home-latest-empty'),
-        padding: const EdgeInsets.fromLTRB(AppTheme.spaceLg, AppTheme.spaceSm,
-            AppTheme.spaceLg, AppTheme.spaceXl),
-        child: Column(children: [
-          PostDeeBalancedWrap(child: Text(_text('ยังไม่มีโพสต์', 'No posts yet'),
-              textAlign: TextAlign.center, style: AppTheme.bodyStrong)),
-          const SizedBox(height: AppTheme.spaceXs),
-          PostDeeBalancedWrap(child: Text(
-              _text('โพสต์ที่สร้างจะแสดงที่นี่', 'Your posts will appear here'),
-              textAlign: TextAlign.center,
-              style: AppTheme.labelText)),
-          const SizedBox(height: AppTheme.spaceMd),
-          PostDeePressFeedback(
-              child: FilledButton(
-            key: const ValueKey('web-home-empty-create-post'),
-            onPressed: () => unawaited(scope.openComposer()),
-            style: FilledButton.styleFrom(
-                minimumSize: const Size(0, _buttonHeight)),
-            child: PostDeeBalancedWrap(child: Text(_text('สร้างโพสต์', 'Create post'))),
-          )),
-        ]),
+        children: [
+          WebPostTableHeader(columns: columns),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(AppTheme.spaceLg,
+                AppTheme.spaceXl, AppTheme.spaceLg, AppTheme.spaceXl),
+            child: PostDeeBalancedWrap(
+              child: Text(
+                _text('โพสต์ที่สร้างจะแสดงที่นี่', 'Your posts will appear here'),
+                textAlign: TextAlign.center,
+                style: AppTheme.labelText,
+              ),
+            ),
+          ),
+        ],
       );
     } else {
       final clock = _now();
@@ -864,25 +892,35 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
           )),
         ]),
       );
-    } else {
-      body = Text(
-        profile == null
-            ? _text('สร้างลิงก์ร้าน', 'Create your store link')
-            : _text('ลิงก์ร้านยังไม่เผยแพร่', 'Your store link is not published yet'),
-        style: AppTheme.labelText,
+    } else if (profile == null) {
+      // Not created yet: the badge says so and the one button creates it.
+      body = PostDeePressFeedback(
+        child: OutlinedButton(
+          key: const ValueKey('web-home-open-store-link'),
+          onPressed: () => scope.open(WebDestination.storeLink),
+          style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(_buttonHeight)),
+          child: PostDeeOneLine(
+              child: Text(_text('สร้างลิงก์ร้าน', 'Create your store link'))),
+        ),
       );
+    } else {
+      // Not published (or its state is unknown): the badge says which, so
+      // only the edit link follows.
+      body = const SizedBox.shrink();
     }
+    final created = !(_profileLoaded && !_profileFailed && profile == null);
     return _Card(
       key: const ValueKey('web-home-link'),
       title: _text('ลิงก์ร้าน', 'Store link'),
       action: badge,
-      footer: _CardLink(
-        key: const ValueKey('web-home-open-store-link'),
-        label: profile == null && _profileLoaded
-            ? _text('สร้างลิงก์ร้าน', 'Create your store link')
-            : _text('แก้ไขลิงก์ร้าน', 'Edit store link'),
-        onPressed: () => scope.open(WebDestination.storeLink),
-      ),
+      footer: created
+          ? _CardLink(
+              key: const ValueKey('web-home-open-store-link'),
+              label: _text('แก้ไขลิงก์ร้าน', 'Edit store link'),
+              onPressed: () => scope.open(WebDestination.storeLink),
+            )
+          : null,
       child: body,
     );
   }
@@ -1027,8 +1065,9 @@ class _StatusBadge extends StatelessWidget {
   }
 }
 
-/// One of Home's four numbers: a label, the number and a short line under
-/// it. The whole tile is a button to the place the number comes from.
+/// One of Home's three numbers: a label, the number and a short line under
+/// it, a cell of the summary card. The whole cell is a button to the place
+/// the number comes from.
 class _StatTile extends StatelessWidget {
   const _StatTile({
     super.key,
@@ -1038,7 +1077,6 @@ class _StatTile extends StatelessWidget {
     required this.loading,
     required this.onTap,
     this.problem = false,
-    this.detailIsLink = false,
   });
 
   final String label;
@@ -1049,11 +1087,8 @@ class _StatTile extends StatelessWidget {
   final bool loading;
   final VoidCallback onTap;
 
-  /// Tints the hairline and label red (failed posts to look at).
+  /// Tints the label red (failed posts to look at).
   final bool problem;
-
-  /// Draws [detail] as a link (the channel to connect next).
-  final bool detailIsLink;
 
   @override
   Widget build(BuildContext context) {
@@ -1066,15 +1101,7 @@ class _StatTile extends StatelessWidget {
       excludeSemantics: true,
       child: PostDeePressFeedback(
         child: Material(
-          color: AppTheme.glass,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-            side: BorderSide(
-                color: problem
-                    ? AppTheme.danger.withValues(alpha: 0.3)
-                    : AppTheme.border),
-          ),
-          clipBehavior: Clip.antiAlias,
+          color: Colors.transparent,
           child: InkWell(
             onTap: onTap,
             hoverColor: AppTheme.glassDeep,
@@ -1112,11 +1139,7 @@ class _StatTile extends StatelessWidget {
                       detail,
                       style: AppTheme.uiFont(
                         fontSize: AppTheme.fontCaption,
-                        fontWeight:
-                            detailIsLink ? FontWeight.w600 : FontWeight.w400,
-                        color: detailIsLink
-                            ? AppTheme.accentCyanInk
-                            : AppTheme.textSecondary,
+                        color: AppTheme.textSecondary,
                       ),
                     )),
                 ],

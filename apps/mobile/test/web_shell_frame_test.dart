@@ -256,8 +256,11 @@ void main() {
       expect(
           tester.getSize(find.byKey(const ValueKey('web-nav-create'))).height,
           44);
-      expect(find.text('All posts'), findsOneWidget);
-      expect(find.text('Channels'), findsOneWidget);
+      // Home's own cards may use the same words, so read the sidebar's.
+      expect(find.descendant(of: _sidebar, matching: find.text('All posts')),
+          findsOneWidget);
+      expect(find.descendant(of: _sidebar, matching: find.text('Channels')),
+          findsOneWidget);
 
       final account = find.byKey(const ValueKey('web-nav-account'));
       expect(tester.getRect(account).top, greaterThan(previousTop));

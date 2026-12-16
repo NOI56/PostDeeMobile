@@ -34,32 +34,62 @@ extension _ConnectionsInstagramSignInHint on _ConnectedPlatformsCardState {
       platform == SocialPlatform.youtubeShorts ||
       (platform != null && signsInWithInstagram(platform));
 
+  /// Whether the guide and this hint offer Instagram's sign-in through
+  /// Facebook: only where the server says it can (2026-12-16).
+  bool _offersFacebookLogin(SocialPlatform platform) =>
+      platform == SocialPlatform.instagramReels &&
+      (_statusFor(platform)?.facebookLoginAvailable ?? false);
+
   Widget _buildInstagramSignInHint(SocialPlatform platform) {
+    final throughFacebook = platform == SocialPlatform.instagramReels &&
+        _lastAttemptThroughFacebook;
+    final message = [
+      throughFacebook
+          ? instagramFacebookSignInHint(context)
+          : instagramSignInHint(context, platform),
+      // The website is the computer this line points to.
+      if (!PostDeeLayout.isWeb) connectOnComputerHint(context),
+    ].join('\n');
     final notice = PostDeeNotice(
       key: const ValueKey('connections-instagram-sign-in-hint'),
-      message: keepWordsTogether(instagramSignInHint(context, platform)),
+      message: keepWordsTogether(message),
       icon: Icons.info_outline,
       color: AppTheme.warning,
     );
     // Threads has no professional-account step, so only Instagram gets the
-    // check (owner pick 2026-12-14).
+    // check (owner pick 2026-12-14), and only Instagram has a second way in.
     if (platform != SocialPlatform.instagramReels) return notice;
+    Widget action(String key, String label, VoidCallback onPressed) =>
+        TextButton(
+          key: ValueKey(key),
+          onPressed: onPressed,
+          child: PostDeeBalancedWrap(child: Text(keepWordsTogether(label))),
+        );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         notice,
         const SizedBox(height: AppTheme.spaceXs),
-        Align(
-          alignment: AlignmentDirectional.centerEnd,
-          child: TextButton(
-            key: const ValueKey('connections-instagram-pro-check'),
-            onPressed: _openInstagramProAccountGuide,
-            child: PostDeeBalancedWrap(
-              child: Text(keepWordsTogether(_text(
-                  'ดูวิธีเปลี่ยนเป็นบัญชีมืออาชีพ',
-                  'How to switch to a professional account'))),
-            ),
-          ),
+        Wrap(
+          alignment: WrapAlignment.end,
+          spacing: AppTheme.spaceXs,
+          children: [
+            if (throughFacebook)
+              action('connections-instagram-own-login',
+                  instagramOwnLoginLabel(context),
+                  () => unawaited(_connect(SocialPlatform.instagramReels)))
+            else if (_offersFacebookLogin(platform))
+              action(
+                  'connections-instagram-facebook-login',
+                  instagramFacebookLoginLabel(context),
+                  () => unawaited(_connect(SocialPlatform.instagramReels,
+                      throughFacebook: true))),
+            action(
+                'connections-instagram-pro-check',
+                _text('ดูวิธีเปลี่ยนเป็นบัญชีมืออาชีพ',
+                    'How to switch to a professional account'),
+                _openInstagramProAccountGuide),
+          ],
         ),
       ],
     );

@@ -1038,6 +1038,23 @@ class PostDeeApiClient {
     return SocialConnectLinkResult.fromJson(response);
   }
 
+  /// Like [createSocialConnectionLink] for Instagram, but the seller signs in
+  /// through Facebook: for an Instagram account linked to a Facebook Page
+  /// they manage. Only where [SocialConnectionResult.facebookLoginAvailable].
+  Future<SocialConnectLinkResult> createInstagramConnectionLinkThroughFacebook({
+    String? returnTarget,
+    int? setNumber,
+  }) async {
+    final response =
+        await _postJson('/social-connections/INSTAGRAM_REELS/connect', {
+      'instagramLogin': 'facebook',
+      if (returnTarget != null) 'returnTarget': returnTarget,
+      if (setNumber != null) 'setNumber': setNumber,
+    });
+
+    return SocialConnectLinkResult.fromJson(response);
+  }
+
   /// Without [connectionId] the primary set's account is disconnected, as
   /// before; with it, only that account (in any set).
   Future<void> disconnectSocialConnection(String platform,

@@ -34,6 +34,10 @@ export type SocialConnectionTraceOutcome =
   | 'attempt_consume_failed'
   | 'invalid_nonce'
   | 'invalid_return_target'
+  // The connect request's instagramLogin was not instagram or facebook, or
+  // asked for facebook where only Instagram's own sign-in exists.
+  | 'invalid_instagram_login'
+  | 'instagram_login_not_available'
   | 'unsupported_platform'
   // Threads outside the PostProxy publisher.
   | 'platform_not_available'
@@ -91,6 +95,9 @@ export type SocialConnectionTraceFields = {
   // PostProxy: whether connect re-authorized the set's account, the failure
   // code the return URL reported, and how many Facebook Pages were offered.
   refreshConnection?: boolean;
+  // PostProxy Instagram connect: the sign-in route asked for
+  // (POSTPROXY_INSTAGRAM_ONBOARDING); missing means PostProxy's default.
+  onboarding?: 'instagram' | 'facebook';
   providerError?: PostProxyConnectErrorCode;
   // PostProxy (2026-12-06): what PostProxy itself said when PostDee could
   // not use the attempt, through traceProviderCode. `providerErrorCode` is

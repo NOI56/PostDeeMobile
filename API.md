@@ -1015,6 +1015,8 @@ These come from `GET /social-connections/TIKTOK/publishing-options` and from
 | `SOCIAL_ACCOUNT_SET_INVALID` | 400 | `POST /social-connections/:platform/connect` (`setNumber`) and `PATCH /social-connections/account-sets/:setNumber`: the set number is not an integer from 1 to 3 (1 to 10 while paid extra account sets are on; the message names the cap) |
 | `SOCIAL_ACCOUNT_SET_LOCKED` | 409 | `POST /social-connections/:platform/connect`: the chosen account set is locked for the plan; the body adds `accountSetLimit` |
 | `PLAN_PLATFORM_NOT_INCLUDED` | 403 | `SOCIAL_FREE_PLAN_PUBLISHER=postpeer` only (since 2026-12-01, local candidate). `POST /social-connections/:platform/connect`: a Basic (free) member asked to connect `INSTAGRAM_REELS` or `FACEBOOK_REELS`. Fixed message `This platform needs a paid plan`; no attempt is created and no provider is called |
+| `SOCIAL_CONNECTION_LOGIN_INVALID` | 400 | `POST /social-connections/:platform/connect`: `instagramLogin` is present but not `instagram` or `facebook`; nothing is created (since 2026-12-16) |
+| `SOCIAL_CONNECTION_LOGIN_NOT_AVAILABLE` | 409 | `POST /social-connections/INSTAGRAM_REELS/connect` with `instagramLogin: "facebook"` for a member who connects through PostPeer, which has only Instagram's own sign-in; nothing is created (since 2026-12-16) |
 | `SOCIAL_CONNECTION_RETURN_TARGET_INVALID` | 400 | `POST /social-connections/:platform/connect`: `returnTarget` is present but not `android`, `android-staging`, `ios` or `ios-staging`; nothing is created. APIs from before 2026-11-28 also refuse `ios` and `ios-staging` |
 | `SOCIAL_CONNECTION_ID_INVALID` | 400 | `DELETE /social-connections/:platform` and `GET /social-connections/TIKTOK/publishing-options`: `connectionId` is present but empty or longer than 256 characters |
 | `SOCIAL_ACCOUNT_SETS_INVALID` | 400 | `PUT /social-connections/account-sets/active`: `setNumbers` is not 1 to `accountSetLimit` unique integers from 1 to 3 (while paid extra account sets are on: listed sets, 1..max(3, `accountSetLimit`) or a set that holds an account or was chosen before) |
@@ -2878,6 +2880,14 @@ Facebook Page draft, so `POST /posts` refuses `PAGE_DRAFT`), `true` otherwise.
 Clients hide the Page draft choice when it is `false` and treat a missing field
 as `true`.
 
+The `INSTAGRAM_REELS` entry always carries `facebookLoginAvailable: true|false`,
+connected or not, in the legacy list and in every account set (since
+2026-12-16, local candidate): `true` where the member connects through
+PostProxy (`SOCIAL_PUBLISHER=postproxy`, and not a member who posts through
+PostPeer), `false` otherwise. `true` means the connect route below accepts
+`instagramLogin: "facebook"`. Clients offer "connect through Facebook" only when
+it is `true` and treat a missing field as `false`.
+
 Since 2026-12-01 (local candidate), only with
 `SOCIAL_FREE_PLAN_PUBLISHER=postpeer` (see "Free plan on PostPeer"), two
 additive fields appear in the legacy list and in every account set of every
@@ -4134,6 +4144,20 @@ public-only content built from the saved connection, and PostPeer is never
 called (see "PostProxy connections").
 
 ### `POST /social-connections/:platform/connect`
+
+Since 2026-12-16 (local candidate) the optional JSON body also accepts
+`instagramLogin`: `"instagram"` (Instagram's own sign-in) or `"facebook"`
+(signing in through Facebook, for an Instagram professional account linked to
+a Facebook Page the member manages). It applies to `INSTAGRAM_REELS` only;
+other platforms ignore it. Any other value answers
+`400 SOCIAL_CONNECTION_LOGIN_INVALID` before anything is created. With
+PostProxy it is sent as the connection's `onboarding` and wins over the
+`POSTPROXY_INSTAGRAM_ONBOARDING` default; without it the default applies, and
+with neither PostProxy chooses. A member who connects through PostPeer has only
+Instagram's own sign-in: `"facebook"` answers
+`409 SOCIAL_CONNECTION_LOGIN_NOT_AVAILABLE` and creates no attempt, and
+`"instagram"` changes nothing. The list's `facebookLoginAvailable` (above)
+says which applies. The trace line carries `onboarding` when one was sent.
 
 With `SOCIAL_FREE_PLAN_PUBLISHER=postpeer` the provider follows the member's
 plan (see "Free plan on PostPeer"), a Basic member's Instagram or Facebook

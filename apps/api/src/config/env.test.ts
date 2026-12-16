@@ -150,6 +150,13 @@ describe('readServerConfig', () => {
     expect(() => readServerConfig({ TIKTOK_DIRECT_POST_ENABLED: 'yes' }))
       .toThrow('TIKTOK_DIRECT_POST_ENABLED must be true or false');
   });
+  it('leaves the Instagram sign-in route to PostProxy unless one is set', () => {
+    expect(readServerConfig({}).postProxyInstagramOnboarding).toBeUndefined();
+    expect(readServerConfig({ POSTPROXY_INSTAGRAM_ONBOARDING: 'facebook' }).postProxyInstagramOnboarding).toBe('facebook');
+    expect(readServerConfig({ POSTPROXY_INSTAGRAM_ONBOARDING: 'instagram' }).postProxyInstagramOnboarding).toBe('instagram');
+    expect(() => readServerConfig({ POSTPROXY_INSTAGRAM_ONBOARDING: 'Facebook' }))
+      .toThrow('POSTPROXY_INSTAGRAM_ONBOARDING must be instagram or facebook');
+  });
   it('ignores the removed AI video editing settings instead of rejecting them', () => {
     const config = readServerConfig({
       AI_EDITING_ENABLED: 'yes',

@@ -481,6 +481,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   bool _facebookPageHint = false;
   // See [_ConnectionsInstagramSignInHint]. Cleared with [_attemptNotice].
   SocialPlatform? _instagramSignInHint;
+  // The latest attempt signed in to Instagram through Facebook.
+  bool _lastAttemptThroughFacebook = false;
   // The website's "Done connecting" asked for the next check.
   bool _webDoneCheck = false;
   String? _busyPlatform;
@@ -1040,7 +1042,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         : socialAccountSetDefaultLabel(context, setNumber);
   }
 
-  Future<void> _connect(SocialPlatform platform) async {
+  /// [throughFacebook]: the Instagram hint's button chose Facebook sign-in,
+  /// so the guide (read before) does not open again.
+  Future<void> _connect(SocialPlatform platform,
+      {bool throughFacebook = false}) async {
     if (_actionsLocked) return;
     final isWeb = PostDeeLayout.isWeb;
     final returnTarget = socialConnectReturnTarget(isWeb: isWeb);
@@ -1048,14 +1053,18 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     // the guide leaves no connection link or attempt behind.
     final guideGeneration = _operationGeneration;
     final guideOwner = _ownerUserId;
-    final continued = await showConnectGuideSheet(
-      context: context,
-      platform: platform,
-      returnsAutomatically: returnTarget != null,
-      opensInBrowserTab: isWeb,
-      connectsAnotherAccountSet: (_selectedSet?.setNumber ?? 1) > 1,
-    );
-    if (!continued ||
+    final choice = throughFacebook
+        ? ConnectGuideChoice.connectThroughFacebook
+        : await showConnectGuideChoice(
+            context: context,
+            platform: platform,
+            returnsAutomatically: returnTarget != null,
+            opensInBrowserTab: isWeb,
+            connectsAnotherAccountSet: (_selectedSet?.setNumber ?? 1) > 1,
+            offersFacebookLogin: _offersFacebookLogin(platform),
+          );
+    final viaFacebook = choice == ConnectGuideChoice.connectThroughFacebook;
+    if (choice == null ||
         !_operationIsCurrent(guideGeneration, guideOwner) ||
         _actionsLocked) {
       return;
@@ -1075,6 +1084,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
           await _createConnectLink(
         platform,
         returnTarget: returnTarget,
+        throughFacebook: viaFacebook,
         isCurrent: () => _operationIsCurrent(generation, owner),
       );
       if (!_operationIsCurrent(generation, owner)) return;
@@ -1097,6 +1107,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       _pendingConnectNonce = nonce;
       _pendingConnectExpiresAt = expiresAt;
       _pendingConnectPlatform = platform;
+      _lastAttemptThroughFacebook = viaFacebook;
       final bool launched;
       if (isWeb) {
         // The guide and the link request ran after the seller's Connect
@@ -1199,12 +1210,16 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       _createConnectLink(
     SocialPlatform platform, {
     required String? returnTarget,
+    bool throughFacebook = false,
     required bool Function() isCurrent,
   }) async {
     // The new account joins the selected set; without sets the request
     // stays exactly as before.
     final setNumber = _selectedSet?.setNumber;
-    Future<SocialConnectLinkResult> create(String? target) => setNumber == null
+    Future<SocialConnectLinkResult> create(String? target) => throughFacebook
+        ? _apiClient.createInstagramConnectionLinkThroughFacebook(
+            returnTarget: target, setNumber: setNumber)
+        : setNumber == null
         ? _apiClient.createSocialConnectionLink(
             platform.apiValue,
             returnTarget: target,

@@ -23,6 +23,7 @@ import 'postdee_copy_instagram_pro_account.dart';
 import 'postdee_copy_instagram_sign_in.dart';
 import 'postdee_copy_youtube_channel.dart';
 import 'postdee_copy_connect_other_account.dart';
+import 'postdee_copy_connect_account_type.dart';
 import 'postdee_copy_profile_photo.dart';
 import 'postdee_copy_connect_again.dart';
 import 'postdee_copy_clip_group_retime.dart';
@@ -37,6 +38,7 @@ const japaneseUiTranslations = <String, String>{
   ...instagramSignInJapaneseUiTranslations,
   ...instagramProAccountJapaneseUiTranslations,
   ...connectOtherAccountJapaneseUiTranslations,
+  ...connectAccountTypeJapaneseUiTranslations,
   ...cloudClipJapaneseUiTranslations,
   ...clipGalleryJapaneseUiTranslations,
   ...postStatsJapaneseTranslations,
@@ -4338,10 +4340,6 @@ const japaneseUiTranslations = <String, String>{
       '{platform}にログインしてPostDeeを許可します',
   'Choose the Google account of your channel and allow PostDee':
       'チャンネルのGoogleアカウントを選んでPostDeeを許可します',
-  'Sign in to Instagram with a business or creator account and allow PostDee':
-      'ビジネスまたはクリエイターアカウントでInstagramにログインしてPostDeeを許可します',
-  'Sign in to Facebook and choose the Page PostDee posts to':
-      'Facebookにログインして、PostDeeが投稿するページを選びます',
   'PostDee comes back on its own when you are done':
       '完了するとPostDeeに自動で戻ります',
   'When you are done, come back to PostDee':

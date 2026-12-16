@@ -9,8 +9,6 @@ import '../shared/postdee_sheet.dart';
 import '../shared/postdee_spring_motion.dart';
 import '../shared/postdee_toast.dart';
 import 'connect_guide_art.dart';
-import 'facebook_page_help.dart';
-import 'instagram_pro_account_guide.dart';
 import 'instagram_sign_in_help.dart';
 import 'social_platform.dart';
 import 'social_platform_logo.dart';
@@ -19,6 +17,8 @@ import 'youtube_channel_help.dart';
 /// Tells the seller what happens before PostDee opens [platform]'s connection
 /// page: the page opens, they approve PostDee there, and they come back.
 /// Returns true when they tap Continue, false when they close the sheet.
+/// Instagram and Facebook ask for the account type instead
+/// (`connect_account_type_sheet.dart`, 2026-12-16).
 ///
 /// [returnsAutomatically] is true where the connection page hands the seller
 /// back to PostDee by itself (Android's Custom Tab or the iPhone's in-app
@@ -31,45 +31,6 @@ import 'youtube_channel_help.dart';
 /// [connectsAnotherAccountSet] is true when the account joins account 2 or
 /// later; the guide then says to use another social account and how to
 /// switch on the platform's page.
-/// How the seller went on from [showConnectGuideChoice].
-enum ConnectGuideChoice {
-  connect,
-
-  /// Instagram only: sign in through Facebook ([instagramFacebookLoginNote]).
-  connectThroughFacebook,
-}
-
-/// [showConnectGuideSheet] that may also offer Instagram's sign-in through
-/// Facebook ([offersFacebookLogin], Instagram only). Null when the seller
-/// closed the sheet.
-Future<ConnectGuideChoice?> showConnectGuideChoice({
-  required BuildContext context,
-  required SocialPlatform platform,
-  required bool returnsAutomatically,
-  bool opensInBrowserTab = false,
-  bool connectsAnotherAccountSet = false,
-  bool offersFacebookLogin = false,
-}) async {
-  var throughFacebook = false;
-  final continued = await showPostDeeSheet<bool>(
-    context: context,
-    builder: (_) => ConnectGuideSheet(
-      platform: platform,
-      returnsAutomatically: returnsAutomatically,
-      opensInBrowserTab: opensInBrowserTab,
-      connectsAnotherAccountSet: connectsAnotherAccountSet,
-      onConnectThroughFacebook:
-          offersFacebookLogin && platform == SocialPlatform.instagramReels
-              ? () => throughFacebook = true
-              : null,
-    ),
-  );
-  if (continued != true) return null;
-  return throughFacebook
-      ? ConnectGuideChoice.connectThroughFacebook
-      : ConnectGuideChoice.connect;
-}
-
 Future<bool> showConnectGuideSheet({
   required BuildContext context,
   required SocialPlatform platform,
@@ -101,7 +62,6 @@ class ConnectGuideSheet extends StatefulWidget {
     required this.returnsAutomatically,
     this.opensInBrowserTab = false,
     this.connectsAnotherAccountSet = false,
-    this.onConnectThroughFacebook,
   });
 
   final SocialPlatform platform;
@@ -113,11 +73,6 @@ class ConnectGuideSheet extends StatefulWidget {
 
   /// The account joins account 2 or later ([showConnectGuideSheet]).
   final bool connectsAnotherAccountSet;
-
-  /// Instagram only: shows "Connect through Facebook" under Continue. Called
-  /// when the seller taps it, just before the sheet closes as Continue does
-  /// ([showConnectGuideChoice]).
-  final VoidCallback? onConnectThroughFacebook;
 
   @override
   State<ConnectGuideSheet> createState() => _ConnectGuideSheetState();
@@ -193,43 +148,6 @@ class _ConnectGuideSheetState extends State<ConnectGuideSheet>
   String _text(BuildContext context, String thai, String english) =>
       postDeeText(context, thai, english);
 
-  /// Opens the professional-account check over the guide; connecting from
-  /// there continues like Continue does.
-  Future<void> _openProAccountGuide() async {
-    final connect = await showInstagramProAccountGuide(context);
-    if (connect && mounted) Navigator.of(context).pop(true);
-  }
-
-  /// Instagram's second way in (2026-12-16): sign in through Facebook, for an
-  /// account linked to a Facebook Page.
-  Widget _facebookLoginOption(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(
-            AppTheme.spaceLg, AppTheme.spaceMd, AppTheme.spaceLg, 0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            PostDeeNotice(
-              key: const ValueKey('connect-guide-instagram-facebook-note'),
-              message: keepWordsTogether(instagramFacebookLoginNote(context)),
-              icon: Icons.info_outline,
-              subtle: true,
-            ),
-            const SizedBox(height: AppTheme.spaceXs),
-            PostDeePressFeedback(
-              child: OutlinedButton(
-                key: const ValueKey('connect-guide-instagram-facebook-login'),
-                onPressed: () {
-                  widget.onConnectThroughFacebook?.call();
-                  Navigator.of(context).pop(true);
-                },
-                child: PostDeeBalancedWrap(
-                    child: Text(instagramFacebookLoginLabel(context))),
-              ),
-            ),
-          ],
-        ),
-      );
-
   /// A link under a note that opens the platform's own page for making what
   /// the note asks for (owner request 2026-12-15); the guide stays open.
   Widget _createLink(BuildContext context,
@@ -261,14 +179,6 @@ class _ConnectGuideSheetState extends State<ConnectGuideSheet>
             context,
             'เลือกบัญชี Google ของช่อง แล้วกดอนุญาต',
             'Choose the Google account of your channel and allow PostDee'),
-        SocialPlatform.instagramReels => _text(
-            context,
-            'เข้าสู่ระบบ Instagram ด้วยบัญชีธุรกิจหรือครีเอเตอร์ แล้วกดอนุญาต',
-            'Sign in to Instagram with a business or creator account and allow PostDee'),
-        SocialPlatform.facebookReels => _text(
-            context,
-            'เข้าสู่ระบบ Facebook แล้วเลือกเพจที่จะให้ PostDee โพสต์',
-            'Sign in to Facebook and choose the Page PostDee posts to'),
         SocialPlatform.threads => _text(
             context,
             'เข้าสู่ระบบ Threads ด้วยบัญชี Instagram ที่ใช้กับ Threads แล้วกดอนุญาต',
@@ -277,38 +187,11 @@ class _ConnectGuideSheetState extends State<ConnectGuideSheet>
             'Sign in to ${platform.label} and allow PostDee'),
       };
 
-  /// Account 2 or later needs a social account that no other account holds,
-  /// but the platform's page reuses the account the browser is signed in to
-  /// (owner request 2026-12-10). Says how to switch on each platform's page;
-  /// null for the future destinations, which cannot be connected yet.
-  String? _otherAccountNote(BuildContext context) => switch (platform) {
-        SocialPlatform.tiktok => _text(
-            context,
-            'ใช้บัญชี TikTok ที่ยังไม่ได้เชื่อมในบัญชีอื่นของคุณ ถ้าหน้าเชื่อมเลือกบัญชีเดิมให้เอง ให้ออกจากระบบ TikTok ในเบราว์เซอร์ก่อน แล้วเชื่อมอีกครั้ง',
-            'Use a TikTok account that is not connected in your other accounts. If the page picks your other TikTok account by itself, sign out of TikTok in your browser first, then connect again.'),
-        SocialPlatform.youtubeShorts => _text(
-            context,
-            'ใช้บัญชี Google ที่ยังไม่ได้เชื่อมในบัญชีอื่นของคุณ ถ้าหน้าขึ้นบัญชีเดิม ให้เลือกใช้บัญชีอื่น',
-            'Use a Google account that is not connected in your other accounts. If the page shows your other account, choose to use another account.'),
-        SocialPlatform.instagramReels => _text(
-            context,
-            'ใช้บัญชี Instagram ที่ยังไม่ได้เชื่อมในบัญชีอื่นของคุณ ถ้าหน้าขึ้นบัญชีเดิม ให้กดเปลี่ยนบัญชีในหน้านั้น หรือออกจากระบบ Instagram ในเบราว์เซอร์ก่อน',
-            'Use an Instagram account that is not connected in your other accounts. If the page shows your other account, switch accounts on that page or sign out of Instagram in your browser first.'),
-        SocialPlatform.facebookReels => _text(
-            context,
-            'เลือกเพจที่ยังไม่ได้เชื่อมในบัญชีอื่นของคุณ ถ้าเพจอยู่ใน Facebook อีกบัญชี ให้กดเปลี่ยนบัญชีในหน้านั้น หรือออกจากระบบ Facebook ในเบราว์เซอร์ก่อน',
-            'Choose a Page that is not connected in your other accounts. If the Page belongs to another Facebook account, switch accounts on that page or sign out of Facebook in your browser first.'),
-        SocialPlatform.threads => _text(
-            context,
-            'ใช้บัญชี Threads ที่ยังไม่ได้เชื่อมในบัญชีอื่นของคุณ ถ้าหน้าขึ้นบัญชีเดิม ให้กดเปลี่ยนบัญชีในหน้านั้น หรือออกจากระบบ Threads ในเบราว์เซอร์ก่อน',
-            'Use a Threads account that is not connected in your other accounts. If the page shows your other account, switch accounts on that page or sign out of Threads in your browser first.'),
-        _ => null,
-      };
-
   @override
   Widget build(BuildContext context) {
-    final otherAccountNote =
-        widget.connectsAnotherAccountSet ? _otherAccountNote(context) : null;
+    final otherAccountNote = widget.connectsAnotherAccountSet
+        ? connectOtherAccountNote(context, platform)
+        : null;
     final instagramNote = instagramSignInGuideNote(context, platform);
     // A browser tab has no app to come back to, so the website names the
     // tabs instead of PostDee.
@@ -395,31 +278,6 @@ class _ConnectGuideSheetState extends State<ConnectGuideSheet>
                       context,
                       'เปิดหน้าสร้างช่อง YouTube ไม่ได้ กรุณาลองใหม่อีกครั้ง',
                       'Could not open the YouTube channel page. Please try again.')),
-            // PostDee posts only to a Facebook Page, never to a personal
-            // profile (owner request 2026-12-15).
-            if (platform == SocialPlatform.facebookReels) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(AppTheme.spaceLg,
-                    AppTheme.spaceXs, AppTheme.spaceLg, 0),
-                child: PostDeeNotice(
-                  key: const ValueKey('connect-guide-facebook-page-note'),
-                  message: keepWordsTogether(_text(
-                      context,
-                      'ต้องมีเพจ Facebook ที่คุณดูแลอยู่ โปรไฟล์ส่วนตัวโพสต์ไม่ได้ ถ้ายังไม่มีเพจ ให้สร้างเพจก่อนกดไปต่อ',
-                      'You need a Facebook Page that you manage. A personal profile cannot post. If you have no Page yet, create one before you continue.')),
-                  color: AppTheme.warning,
-                  subtle: true,
-                ),
-              ),
-              _createLink(context,
-                  key: const ValueKey('connect-guide-facebook-create-page'),
-                  label: _text(context, 'สร้างเพจ Facebook', 'Create a Facebook Page'),
-                  open: launchFacebookPageCreation,
-                  failure: _text(
-                      context,
-                      'เปิดหน้าสร้างเพจ Facebook ไม่ได้ กรุณาลองใหม่อีกครั้ง',
-                      'Could not open Facebook to create a Page. Please try again.')),
-            ],
             // Instagram's pages refuse a personal account and often ask for
             // the password again; Threads signs in through them too (owner
             // question 2026-12-13, see instagram_sign_in_help.dart).
@@ -432,26 +290,6 @@ class _ConnectGuideSheetState extends State<ConnectGuideSheet>
                   message: keepWordsTogether(instagramNote),
                   color: AppTheme.warning,
                   subtle: true,
-                ),
-              ),
-            // The professional-account check (owner pick 2026-12-14): how to
-            // tell a personal account and how to switch.
-            if (platform == SocialPlatform.instagramReels)
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: AppTheme.spaceSm),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: TextButton(
-                    key: const ValueKey('connect-guide-instagram-pro-check'),
-                    onPressed: _openProAccountGuide,
-                    child: PostDeeBalancedWrap(
-                      child: Text(keepWordsTogether(_text(
-                          context,
-                          'ดูวิธีเปลี่ยนเป็นบัญชีมืออาชีพ',
-                          'How to switch to a professional account'))),
-                    ),
-                  ),
                 ),
               ),
             // TikTok's permission page may name the partner company that
@@ -482,15 +320,43 @@ class _ConnectGuideSheetState extends State<ConnectGuideSheet>
                 ),
               ),
             ),
-            if (widget.onConnectThroughFacebook != null &&
-                platform == SocialPlatform.instagramReels)
-              _facebookLoginOption(context),
           ],
         ),
       ),
     );
   }
 }
+
+/// Account 2 or later needs a social account that no other account holds,
+/// but the platform's page reuses the account the browser is signed in to
+/// (owner request 2026-12-10). Says how to switch on each platform's page;
+/// null for the future destinations, which cannot be connected yet. Shared
+/// by the connect guide and the account type sheet.
+String? connectOtherAccountNote(
+        BuildContext context, SocialPlatform platform) =>
+    switch (platform) {
+      SocialPlatform.tiktok => postDeeText(
+          context,
+          'ใช้บัญชี TikTok ที่ยังไม่ได้เชื่อมในบัญชีอื่นของคุณ ถ้าหน้าเชื่อมเลือกบัญชีเดิมให้เอง ให้ออกจากระบบ TikTok ในเบราว์เซอร์ก่อน แล้วเชื่อมอีกครั้ง',
+          'Use a TikTok account that is not connected in your other accounts. If the page picks your other TikTok account by itself, sign out of TikTok in your browser first, then connect again.'),
+      SocialPlatform.youtubeShorts => postDeeText(
+          context,
+          'ใช้บัญชี Google ที่ยังไม่ได้เชื่อมในบัญชีอื่นของคุณ ถ้าหน้าขึ้นบัญชีเดิม ให้เลือกใช้บัญชีอื่น',
+          'Use a Google account that is not connected in your other accounts. If the page shows your other account, choose to use another account.'),
+      SocialPlatform.instagramReels => postDeeText(
+          context,
+          'ใช้บัญชี Instagram ที่ยังไม่ได้เชื่อมในบัญชีอื่นของคุณ ถ้าหน้าขึ้นบัญชีเดิม ให้กดเปลี่ยนบัญชีในหน้านั้น หรือออกจากระบบ Instagram ในเบราว์เซอร์ก่อน',
+          'Use an Instagram account that is not connected in your other accounts. If the page shows your other account, switch accounts on that page or sign out of Instagram in your browser first.'),
+      SocialPlatform.facebookReels => postDeeText(
+          context,
+          'เลือกเพจที่ยังไม่ได้เชื่อมในบัญชีอื่นของคุณ ถ้าเพจอยู่ใน Facebook อีกบัญชี ให้กดเปลี่ยนบัญชีในหน้านั้น หรือออกจากระบบ Facebook ในเบราว์เซอร์ก่อน',
+          'Choose a Page that is not connected in your other accounts. If the Page belongs to another Facebook account, switch accounts on that page or sign out of Facebook in your browser first.'),
+      SocialPlatform.threads => postDeeText(
+          context,
+          'ใช้บัญชี Threads ที่ยังไม่ได้เชื่อมในบัญชีอื่นของคุณ ถ้าหน้าขึ้นบัญชีเดิม ให้กดเปลี่ยนบัญชีในหน้านั้น หรือออกจากระบบ Threads ในเบราว์เซอร์ก่อน',
+          'Use a Threads account that is not connected in your other accounts. If the page shows your other account, switch accounts on that page or sign out of Threads in your browser first.'),
+      _ => null,
+    };
 
 /// Website only: the connection link is ready, and the seller opens it in a
 /// new tab with their own tap. Browsers block a tab opened later than the

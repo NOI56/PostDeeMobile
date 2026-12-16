@@ -142,10 +142,15 @@ Future<void> _tap(WidgetTester tester, Finder target) async {
   await tester.pumpAndSettle();
 }
 
-/// Connect [platform] through the guide, leave for its page and come back.
+/// Connect [platform] through its guide (or Facebook's account type sheet,
+/// choosing a Page), leave for its page and come back.
 Future<void> _connectAndReturn(WidgetTester tester, String platform) async {
   await _tap(tester, _key('profile-platform-connect-$platform'));
-  await _tap(tester, _key('connect-guide-continue'));
+  await _tap(
+      tester,
+      platform == 'FACEBOOK_REELS'
+          ? _key('connect-account-type-page')
+          : _key('connect-guide-continue'));
   tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
   await tester.pump();
   tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);

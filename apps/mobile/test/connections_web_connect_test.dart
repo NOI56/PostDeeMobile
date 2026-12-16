@@ -138,10 +138,18 @@ Future<void> _switchTabAndBack(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// Connect, then Continue on the guide, which leaves the open step showing.
+/// Connect, then go on from the sheet before the connection page (the
+/// guide's Continue, or the account type sheet's professional account or
+/// Page for Instagram and Facebook), which leaves the open step showing.
 Future<void> _startConnect(WidgetTester tester, String platform) async {
   await _tap(tester, _key('profile-platform-connect-$platform'));
-  await _tap(tester, _key('connect-guide-continue'));
+  await _tap(
+      tester,
+      switch (platform) {
+        'INSTAGRAM_REELS' => _key('connect-account-type-professional'),
+        'FACEBOOK_REELS' => _key('connect-account-type-page'),
+        _ => _key('connect-guide-continue'),
+      });
 }
 
 String _plain(String text) =>
@@ -437,6 +445,28 @@ void main() {
     expect(translatePostDeeEnglish('tl', 'Waiting for TikTok to connect'),
         contains('TikTok'));
   });
+
+  // 2026-12-16: Instagram and Facebook ask the account type before the
+  // link is requested; the website's open step follows as before.
+  for (final (platform, choice) in [
+    ('INSTAGRAM_REELS', 'connect-account-type-professional'),
+    ('FACEBOOK_REELS', 'connect-account-type-page'),
+  ]) {
+    testWidgets('$platform goes from its account type to the open step',
+        (tester) async {
+      final api = _Api(_allOff());
+      await tester.pumpWidget(_app(api));
+      await tester.pumpAndSettle();
+      await _tap(tester, _key('profile-platform-connect-$platform'));
+      expect(_key('connect-account-type-sheet'), findsOneWidget);
+      expect(_key('connect-guide-sheet'), findsNothing);
+      await _tap(tester, _key(choice));
+      expect(_key('connect-account-type-sheet'), findsNothing);
+      expect(_key('connect-web-open-sheet'), findsOneWidget);
+      await _tap(tester, _key('connect-web-open'));
+      expect(_key('connections-web-waiting'), findsOneWidget);
+    });
+  }
 
   for (final scale in [1.3, 2.0]) {
     testWidgets('the open step and the wait fit 360 dp at ${scale}x text',

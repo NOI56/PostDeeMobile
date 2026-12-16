@@ -270,6 +270,47 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    // Instagram and Facebook ask the account type first (2026-12-16); that
+    // sheet carries the same note on account 2.
+    testWidgets('Instagram and Facebook carry the note on account 2 only',
+        (tester) async {
+      final typeNote = find.byKey(
+          const ValueKey('connect-account-type-other-account-note'));
+      final close =
+          find.byKey(const ValueKey('connect-account-type-close'));
+      await _showConnections(tester, _twoSets());
+
+      for (final platform in ['INSTAGRAM_REELS', 'FACEBOOK_REELS']) {
+        await _tap(tester,
+            find.byKey(ValueKey('profile-platform-connect-$platform')));
+        expect(find.byKey(const ValueKey('connect-account-type-sheet')),
+            findsOneWidget,
+            reason: platform);
+        expect(typeNote, findsNothing, reason: platform);
+        await _tap(tester, close);
+      }
+
+      await _tap(tester,
+          find.byKey(const ValueKey('profile-account-set-selector')));
+      await _tap(tester, find.byKey(const ValueKey('profile-account-set-2')));
+
+      for (final (platform, social) in [
+        ('INSTAGRAM_REELS', SocialPlatform.instagramReels),
+        ('FACEBOOK_REELS', SocialPlatform.facebookReels),
+      ]) {
+        await _tap(tester,
+            find.byKey(ValueKey('profile-platform-connect-$platform')));
+        expect(typeNote, findsOneWidget, reason: platform);
+        expect(
+            find.descendant(
+                of: typeNote, matching: findDisplayText(_thai[social]!)),
+            findsOneWidget,
+            reason: platform);
+        await _tap(tester, close);
+      }
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('a member without account sets sees the guide as before',
         (tester) async {
       await _showConnections(tester, [

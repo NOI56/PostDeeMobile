@@ -17,14 +17,17 @@ import 'support/connect_guide.dart';
 import 'support/line_break_expectations.dart';
 
 // Owner request 2026-12-15: PostDee posts only to a Facebook Page, so the
-// Facebook connect guide says a Page is needed, with a link to Facebook's
+// Facebook connect sheet says a Page is needed, with a link to Facebook's
 // page for creating one, and Connect channels says it again, with the same
 // link, when an attempt shares no Page. The YouTube guide gets the same kind
-// of link for creating a channel.
+// of link for creating a channel. Since 2026-12-16 Facebook's sheet is the
+// account type sheet: a personal profile and a group "cannot post
+// automatically", and it links to Facebook to create a Page.
 const _nonce = 'abcdefghijklmnopqrstuvwxyz0123456789_-ABCDE';
 
-const _guideNoteThai =
-    'ต้องมีเพจ Facebook ที่คุณดูแลอยู่ โปรไฟล์ส่วนตัวโพสต์ไม่ได้ ถ้ายังไม่มีเพจ ให้สร้างเพจก่อนกดไปต่อ';
+const _cannotPostThai = 'โพสต์อัตโนมัติไม่ได้';
+const _pageOnlyThai =
+    'Facebook ไม่เปิดให้แอปอื่นโพสต์ลงโปรไฟล์ส่วนตัวหรือกลุ่ม สร้างเพจได้ฟรี ใช้เวลาไม่กี่นาที แล้วกลับมาเชื่อมเพจที่นี่';
 const _hintThai =
     'ต้องมีเพจ Facebook ที่คุณดูแลอยู่ ถ้ายังไม่มี ให้สร้างเพจก่อน แล้วกดเชื่อมต่ออีกครั้งและเลือกเพจนั้น';
 const _missingToastThai =
@@ -144,8 +147,10 @@ final _refreshButton = _key('profile-platforms-refresh');
 final _connectFacebook = _key('profile-platform-connect-FACEBOOK_REELS');
 final _hint = _key('connections-facebook-page-hint');
 final _hintButton = _key('connections-facebook-create-page');
-final _guideNote = _key('connect-guide-facebook-page-note');
-final _guideLink = _key('connect-guide-facebook-create-page');
+final _sheetPage = _key('connect-account-type-page');
+final _sheetProfile = _key('connect-account-type-profile');
+final _sheetLink = _key('connect-account-type-create-page');
+final _sheetClose = _key('connect-account-type-close');
 
 Future<void> _tap(WidgetTester tester, Finder target) async {
   await tester.ensureVisible(target);
@@ -194,31 +199,34 @@ void main() {
   });
 
   testWidgets(
-      'the Facebook guide says a Page is needed and opens Facebook to make one',
+      'the Facebook sheet says a Page is needed and opens Facebook to make one',
       (tester) async {
     final api = _Api();
     await tester.pumpWidget(_app(api));
     await tester.pumpAndSettle();
 
     await _tap(tester, _connectFacebook);
-    expect(_guideNote, findsOneWidget);
-    expect(findDisplayText(_guideNoteThai), findsOneWidget);
+    // A personal profile and a group cannot post; only a Page goes on.
+    expect(_sheetPage, findsOneWidget);
+    expect(_sheetProfile, findsOneWidget);
+    expect(findDisplayText(_cannotPostThai), findsNWidgets(2));
+    expect(findDisplayText('ยังไม่มีเพจ สร้างเพจ Facebook'), findsOneWidget);
 
-    await _tap(tester, _guideLink);
+    await _tap(tester, _sheetLink);
     expect(urlLauncher.launches, [
       (facebookCreatePageUri.toString(), PreferredLaunchMode.externalApplication)
     ]);
     expect(facebookCreatePageUri.toString(),
         'https://www.facebook.com/pages/create');
-    // The guide stays open and nothing was connected.
-    expect(connectGuideContinue, findsOneWidget);
+    // The sheet stays open and nothing was connected.
+    expect(_sheetPage, findsOneWidget);
     expect(api.linkRequests, isEmpty);
-    await _tap(tester, _key('connect-guide-close'));
+    await _tap(tester, _sheetClose);
 
-    // Other channels have no Page note.
+    // Other channels have no Page link.
     await _tap(tester, _key('profile-platform-connect-TIKTOK'));
-    expect(_guideNote, findsNothing);
-    expect(_guideLink, findsNothing);
+    expect(_sheetLink, findsNothing);
+    expect(findDisplayText(_cannotPostThai), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -235,21 +243,21 @@ void main() {
       (youTubeCreateChannelUri.toString(), PreferredLaunchMode.inAppBrowserView)
     ]);
     expect(connectGuideContinue, findsOneWidget);
-    expect(_guideLink, findsNothing);
+    expect(_sheetLink, findsNothing);
   });
 
-  testWidgets('a guide link that cannot open says so and keeps the guide',
+  testWidgets('a sheet link that cannot open says so and keeps the sheet',
       (tester) async {
     urlLauncher.opens = false;
     await tester.pumpWidget(_app(_Api()));
     await tester.pumpAndSettle();
 
     await _tap(tester, _connectFacebook);
-    await _tap(tester, _guideLink);
+    await _tap(tester, _sheetLink);
 
     await _expectSnackBar(
         tester, 'เปิดหน้าสร้างเพจ Facebook ไม่ได้ กรุณาลองใหม่อีกครั้ง');
-    expect(connectGuideContinue, findsOneWidget);
+    expect(_sheetPage, findsOneWidget);
   });
 
   testWidgets(
@@ -339,12 +347,10 @@ void main() {
     await tester.pumpAndSettle();
 
     await _tap(tester, _connectFacebook);
-    expect(
-        findDisplayText(
-            'You need a Facebook Page that you manage. A personal profile cannot post. If you have no Page yet, create one before you continue.'),
+    expect(findDisplayText("Can't post automatically"), findsNWidgets(2));
+    expect(findDisplayText('No Page yet? Create a Facebook Page'),
         findsOneWidget);
-    expect(find.text('Create a Facebook Page'), findsOneWidget);
-    await _tap(tester, _key('connect-guide-close'));
+    await _tap(tester, _sheetClose);
 
     await _connectAndCheck(tester);
     expect(
@@ -358,9 +364,9 @@ void main() {
     await tester.pumpAndSettle();
 
     await _tap(tester, _connectFacebook);
-    expect(_guideNote, findsOneWidget);
-    expect(find.textContaining('You need a Facebook Page'), findsNothing);
-    expect(find.text('Create a Facebook Page'), findsNothing);
+    expect(_sheetLink, findsOneWidget);
+    expect(find.textContaining("Can't post automatically"), findsNothing);
+    expect(find.textContaining('Create a Facebook Page'), findsNothing);
   });
 
   for (final (width, scale) in [(393.0, 1.0), (360.0, 1.3), (320.0, 2.0)]) {
@@ -385,11 +391,13 @@ void main() {
       await tester.pumpAndSettle();
 
       await _tap(tester, _connectFacebook);
+      expect(tester.takeException(), isNull);
+      await _tap(tester, _sheetProfile);
       for (final word in ['Facebook', 'โปรไฟล์', 'ส่วนตัว']) {
-        expectWordOnOneLine(tester, findDisplayText(_guideNoteThai), word);
+        expectWordOnOneLine(tester, findDisplayText(_pageOnlyThai), word);
       }
       expect(tester.takeException(), isNull);
-      await _tap(tester, _key('connect-guide-close'));
+      await _tap(tester, _sheetClose);
 
       await _connectAndCheck(tester);
       for (final word in ['Facebook', 'เชื่อมต่อ']) {

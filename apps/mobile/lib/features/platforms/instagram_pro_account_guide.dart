@@ -19,27 +19,42 @@ import 'social_platform_logo.dart';
 /// how to switch to a professional account in five drawn steps; with it, it
 /// lists the other common causes. Returns true when the seller taps connect,
 /// false when they close the sheet.
-Future<bool> showInstagramProAccountGuide(BuildContext context) async {
+///
+/// [initialPage] opens it on another page than the question: the account
+/// type sheet opens the five steps directly for a personal account
+/// (2026-12-16). Back still goes to the question.
+Future<bool> showInstagramProAccountGuide(BuildContext context,
+    {InstagramProAccountGuidePage initialPage =
+        InstagramProAccountGuidePage.ask}) async {
   final connect = await showPostDeeSheet<bool>(
     context: context,
-    builder: (_) => const InstagramProAccountGuide(),
+    builder: (_) => InstagramProAccountGuide(initialPage: initialPage),
   );
   return connect ?? false;
 }
 
+/// The pages of [InstagramProAccountGuide]: the question, the five steps of
+/// switching to a professional account, and the tips for one that already
+/// is.
+enum InstagramProAccountGuidePage { ask, steps, tips }
+
 /// The sheet body of [showInstagramProAccountGuide]; public for its tests.
 class InstagramProAccountGuide extends StatefulWidget {
-  const InstagramProAccountGuide({super.key});
+  const InstagramProAccountGuide(
+      {super.key, this.initialPage = InstagramProAccountGuidePage.ask});
+
+  /// The page the sheet opens on.
+  final InstagramProAccountGuidePage initialPage;
 
   @override
   State<InstagramProAccountGuide> createState() =>
       _InstagramProAccountGuideState();
 }
 
-enum _GuidePage { ask, steps, tips }
+typedef _GuidePage = InstagramProAccountGuidePage;
 
 class _InstagramProAccountGuideState extends State<InstagramProAccountGuide> {
-  var _page = _GuidePage.ask;
+  late var _page = widget.initialPage;
 
   String _text(String thai, String english) =>
       postDeeText(context, thai, english);

@@ -34,8 +34,8 @@ extension _ConnectionsInstagramSignInHint on _ConnectedPlatformsCardState {
       platform == SocialPlatform.youtubeShorts ||
       (platform != null && signsInWithInstagram(platform));
 
-  /// Whether the guide and this hint offer Instagram's sign-in through
-  /// Facebook: only where the server says it can (2026-12-16).
+  /// Whether the account type sheet and this hint offer Instagram's sign-in
+  /// through Facebook: only where the server says it can (2026-12-16).
   bool _offersFacebookLogin(SocialPlatform platform) =>
       platform == SocialPlatform.instagramReels &&
       (_statusFor(platform)?.facebookLoginAvailable ?? false);
@@ -75,9 +75,11 @@ extension _ConnectionsInstagramSignInHint on _ConnectedPlatformsCardState {
           spacing: AppTheme.spaceXs,
           children: [
             if (throughFacebook)
-              action('connections-instagram-own-login',
+              action(
+                  'connections-instagram-own-login',
                   instagramOwnLoginLabel(context),
-                  () => unawaited(_connect(SocialPlatform.instagramReels)))
+                  () => unawaited(_connect(SocialPlatform.instagramReels,
+                      throughFacebook: false)))
             else if (_offersFacebookLogin(platform))
               action(
                   'connections-instagram-facebook-login',
@@ -96,12 +98,14 @@ extension _ConnectionsInstagramSignInHint on _ConnectedPlatformsCardState {
   }
 
   /// The professional-account check; connecting from there starts a new
-  /// Instagram connect, guide first, like the channel's Connect button.
+  /// Instagram connect with Instagram's own sign-in. The check already
+  /// settled the account type, so the account type sheet does not open
+  /// again (2026-12-16).
   Future<void> _openInstagramProAccountGuide() async {
     final connect = await showInstagramProAccountGuide(context);
     if (!connect || !mounted) return;
     // A check that finished while the sheet was open may have connected it.
     if (_statusFor(SocialPlatform.instagramReels)?.usable ?? false) return;
-    await _connect(SocialPlatform.instagramReels);
+    await _connect(SocialPlatform.instagramReels, throughFacebook: false);
   }
 }

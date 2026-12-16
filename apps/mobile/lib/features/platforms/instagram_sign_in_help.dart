@@ -85,14 +85,8 @@ String instagramSignInHint(BuildContext context, SocialPlatform platform) {
 // sign-in page can hand the seller to the Instagram app, which never returns
 // to the connection page (POCO M6 Pro, 2026-12-16). Competitors also offer
 // connecting through a Facebook Page and connecting on a computer, so the
-// guide offers Facebook where the server allows it, and an attempt that ends
-// without an account points to the website on a computer.
-
-/// The guide's note above its "Connect through Facebook" button.
-String instagramFacebookLoginNote(BuildContext context) => postDeeText(
-    context,
-    'ถ้าบัญชี Instagram ผูกกับเพจ Facebook ที่คุณดูแลอยู่แล้ว เชื่อมผ่าน Facebook แทนได้ โดยเข้าสู่ระบบด้วยบัญชี Facebook ของคุณ',
-    'If your Instagram account is linked to a Facebook Page you manage, you can connect through Facebook instead and sign in with your Facebook account.');
+// account type sheet offers Facebook where the server allows it, and an
+// attempt that ends without an account points to the website on a computer.
 
 String instagramFacebookLoginLabel(BuildContext context) => postDeeText(
     context, 'เชื่อมผ่าน Facebook', 'Connect through Facebook');

@@ -496,15 +496,6 @@ const commonUiTranslations = <String, (String, String)>{
     'Chọn tài khoản Google của kênh và cho phép PostDee',
     'Piliin ang Google account ng iyong channel at payagan ang PostDee'
   ),
-  'Sign in to Instagram with a business or creator account and allow PostDee':
-      (
-    'Đăng nhập Instagram bằng tài khoản doanh nghiệp hoặc nhà sáng tạo và cho phép PostDee',
-    'Mag-sign in sa Instagram gamit ang business o creator account at payagan ang PostDee'
-  ),
-  'Sign in to Facebook and choose the Page PostDee posts to': (
-    'Đăng nhập Facebook và chọn Trang mà PostDee sẽ đăng lên',
-    'Mag-sign in sa Facebook at piliin ang Page na pagpo-postan ng PostDee'
-  ),
   'PostDee comes back on its own when you are done': (
     'Khi xong, PostDee sẽ tự mở lại',
     'Kapag tapos na, kusang babalik ang PostDee'

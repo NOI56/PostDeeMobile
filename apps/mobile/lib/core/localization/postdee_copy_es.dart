@@ -24,6 +24,7 @@ import 'postdee_copy_instagram_pro_account.dart';
 import 'postdee_copy_instagram_sign_in.dart';
 import 'postdee_copy_youtube_channel.dart';
 import 'postdee_copy_connect_other_account.dart';
+import 'postdee_copy_connect_account_type.dart';
 import 'postdee_copy_profile_photo.dart';
 import 'postdee_copy_connect_again.dart';
 import 'postdee_copy_clip_group_retime.dart';
@@ -48,6 +49,7 @@ const spanishUiTranslations = <String, String>{
   ...instagramSignInSpanishUiTranslations,
   ...instagramProAccountSpanishUiTranslations,
   ...connectOtherAccountSpanishUiTranslations,
+  ...connectAccountTypeSpanishUiTranslations,
   ...cloudClipSpanishUiTranslations,
   ...clipGallerySpanishUiTranslations,
   'Privacy Policy':
@@ -376,10 +378,6 @@ const spanishUiTranslations = <String, String>{
       'Inicia sesión en {platform} y autoriza a PostDee',
   'Choose the Google account of your channel and allow PostDee':
       'Elige la cuenta de Google de tu canal y autoriza a PostDee',
-  'Sign in to Instagram with a business or creator account and allow PostDee':
-      'Inicia sesión en Instagram con una cuenta de empresa o de creador y autoriza a PostDee',
-  'Sign in to Facebook and choose the Page PostDee posts to':
-      'Inicia sesión en Facebook y elige la página donde publica PostDee',
   'PostDee comes back on its own when you are done':
       'Volverás a PostDee automáticamente cuando termines',
   'When you are done, come back to PostDee':

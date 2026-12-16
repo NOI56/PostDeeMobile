@@ -100,6 +100,10 @@ LinkInBioProfileResult _profile({bool published = true}) =>
 Finder _inTile(String tile, String text) => find.descendant(
     of: find.byKey(ValueKey('web-home-tile-$tile')), matching: find.text(text));
 
+Finder _inChannel(String platform, String text) => find.descendant(
+    of: find.byKey(ValueKey('web-home-channel-$platform')),
+    matching: find.text(text));
+
 Future<void> _pump(
   WidgetTester tester, {
   required WebScopeLog log,
@@ -134,7 +138,7 @@ Future<void> _pump(
 void main() {
   tearDown(debugResetWebPostsStatusRequest);
 
-  testWidgets('the four tiles count the seller\'s own posts and channels',
+  testWidgets('the summary counts the seller\'s own posts in one card',
       (tester) async {
     final log = WebScopeLog();
     await _pump(tester, log: log);
@@ -148,9 +152,82 @@ void main() {
     expect(_inTile('delivered', 'On 2 channels'), findsOneWidget);
     expect(_inTile('failed', '1'), findsOneWidget);
     expect(_inTile('failed', 'Open to see why'), findsOneWidget);
-    expect(_inTile('channels', '2 / 4'), findsOneWidget);
-    expect(_inTile('channels', 'Connect Instagram Reels'), findsOneWidget);
+    // The channels moved to the side column, one row each.
+    expect(find.byKey(const ValueKey('web-home-tile-channels')), findsNothing);
+    final summary = tester.getRect(find.byKey(const ValueKey('web-home-tiles')));
+    final first =
+        tester.getRect(find.byKey(const ValueKey('web-home-tile-pending')));
+    for (final tile in ['pending', 'delivered', 'failed']) {
+      final rect =
+          tester.getRect(find.byKey(ValueKey('web-home-tile-$tile')));
+      expect(rect.top, first.top, reason: tile);
+      expect(summary.contains(rect.center), isTrue, reason: tile);
+    }
+    expect(find.byKey(const ValueKey('web-home-first-post')), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the side column lists each channel with its state',
+      (tester) async {
+    final log = WebScopeLog();
+    await _pump(tester, log: log);
+
+    final rail = find.byKey(const ValueKey('web-home-rail'));
+    final channels = find.byKey(const ValueKey('web-home-channels'));
+    expect(find.descendant(of: rail, matching: channels), findsOneWidget);
+    expect(_inChannel('TIKTOK', 'Connected'), findsOneWidget);
+    expect(_inChannel('YOUTUBE_SHORTS', 'Connected'), findsOneWidget);
+    // Connected but must be connected again: not counted as connected.
+    expect(_inChannel('INSTAGRAM_REELS', 'Reconnect'), findsOneWidget);
+    expect(_inChannel('INSTAGRAM_REELS', 'Connected'), findsNothing);
+    expect(_inChannel('FACEBOOK_REELS', 'Connect'), findsOneWidget);
+    // Threads is listed only where the API lists it.
+    expect(find.byKey(const ValueKey('web-home-channel-THREADS')), findsNothing);
+
+    await tester.tap(
+        find.byKey(const ValueKey('web-home-channel-action-FACEBOOK_REELS')));
+    await tester.tap(
+        find.byKey(const ValueKey('web-home-channel-action-INSTAGRAM_REELS')));
+    await tester.tap(find.byKey(const ValueKey('web-home-open-channels')));
+    await tester.pump();
+    expect(log.opened, [
+      WebDestination.channels,
+      WebDestination.channels,
+      WebDestination.channels,
+    ]);
+    expect(find.byKey(const ValueKey('web-home-channel-action-TIKTOK')),
+        findsNothing);
+  });
+
+  testWidgets('a failed channels read offers a retry', (tester) async {
+    var calls = 0;
+    useWebWindow(tester, const Size(1440, 900));
+    await tester.pumpWidget(webScopeApp(
+      WebHomePage(
+        loadLinkProfile: () async => _profile(),
+        loadServiceStatus: () async => const [],
+        now: () => _now,
+      ),
+      log: WebScopeLog(),
+      loadRecentPosts: () async => _recent(),
+      loadCalendarPosts: () async => _week(),
+      loadSocialConnections: () async {
+        calls++;
+        if (calls == 1) throw const ApiException('offline');
+        return _connections;
+      },
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('web-home-channels-error')),
+        findsOneWidget);
+    expect(find.text('Could not check channels'), findsOneWidget);
+
+    await tester.tap(find.descendant(
+        of: find.byKey(const ValueKey('web-home-channels-error')),
+        matching: find.text('Try again')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('web-home-channels-error')), findsNothing);
+    expect(_inChannel('TIKTOK', 'Connected'), findsOneWidget);
   });
 
   testWidgets('tiles open the right destinations', (tester) async {
@@ -158,12 +235,10 @@ void main() {
     await _pump(tester, log: log);
 
     await tester.tap(find.byKey(const ValueKey('web-home-tile-failed')));
-    await tester.tap(find.byKey(const ValueKey('web-home-tile-channels')));
     await tester.tap(find.byKey(const ValueKey('web-home-tile-pending')));
     await tester.pump();
     expect(log.opened, [
       WebDestination.posts,
-      WebDestination.channels,
       WebDestination.posts,
     ]);
 
@@ -171,7 +246,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('web-home-open-calendar')));
     await tester.tap(find.byKey(const ValueKey('web-home-open-store-link')));
     await tester.pump();
-    expect(log.opened.skip(3), [
+    expect(log.opened.skip(2), [
       WebDestination.posts,
       WebDestination.calendar,
       WebDestination.storeLink,
@@ -241,23 +316,78 @@ void main() {
   });
 
   testWidgets('an unpublished store link has no link to copy', (tester) async {
-    await _pump(tester, log: WebScopeLog(), profile: _profile(published: false));
+    final log = WebScopeLog();
+    await _pump(tester, log: log, profile: _profile(published: false));
     expect(find.text('Not published'), findsOneWidget);
     expect(find.byKey(const ValueKey('web-home-link-copy')), findsNothing);
+    // The badge says it once; no line under it repeats it.
+    expect(find.text('Your store link is not published yet'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('web-home-open-store-link')));
+    await tester.pump();
+    expect(log.opened, [WebDestination.storeLink]);
   });
 
-  testWidgets('no posts yet offers to create one', (tester) async {
+  testWidgets('a missing store link says "create" once, as its button',
+      (tester) async {
+    final log = WebScopeLog();
+    useWebWindow(tester, const Size(1440, 900));
+    await tester.pumpWidget(webScopeApp(
+      WebHomePage(
+        loadLinkProfile: () async => null,
+        loadServiceStatus: () async => const [],
+        now: () => _now,
+      ),
+      log: log,
+      loadRecentPosts: () async => _recent(),
+      loadCalendarPosts: () async => _week(),
+      loadSocialConnections: () async => _connections,
+    ));
+    await tester.pumpAndSettle();
+    final card = find.byKey(const ValueKey('web-home-link'));
+    expect(find.descendant(of: card, matching: find.text('Not created yet')),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: card, matching: find.text('Create your store link')),
+        findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('web-home-open-store-link')));
+    await tester.pump();
+    expect(log.opened, [WebDestination.storeLink]);
+  });
+
+  testWidgets('a new account sees the first-post card instead of zeros',
+      (tester) async {
     final log = WebScopeLog();
     await _pump(tester,
         log: log, loadRecentPosts: () async => const [], week: () => const []);
+    expect(find.byKey(const ValueKey('web-home-first-post')), findsOneWidget);
+    expect(find.text('Create your first post'), findsOneWidget);
+    expect(find.byKey(const ValueKey('web-home-tiles')), findsNothing);
+    // Nothing is scheduled, so Up next waits for the first post.
+    expect(find.byKey(const ValueKey('web-home-up-next')), findsNothing);
     expect(find.byKey(const ValueKey('web-home-latest-empty')), findsOneWidget);
-    expect(find.text('No posts yet'), findsOneWidget);
+    expect(find.text('Your posts will appear here'), findsOneWidget);
     expect(find.byKey(const ValueKey('web-home-view-all')), findsNothing);
-    expect(find.byKey(const ValueKey('web-home-up-next-empty')), findsOneWidget);
+    // The channels still show what to connect.
+    expect(find.byKey(const ValueKey('web-home-channels')), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('web-home-empty-create-post')));
+    await tester.tap(find.byKey(const ValueKey('web-home-first-post-create')));
     await tester.pump();
     expect(log.composerOpens, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('posts with nothing scheduled keep an empty Up next',
+      (tester) async {
+    await _pump(tester,
+        log: WebScopeLog(),
+        week: () =>
+            _week().where((post) => post.status != 'QUEUED').toList());
+    expect(find.byKey(const ValueKey('web-home-up-next-empty')), findsOneWidget);
+    expect(_inTile('pending', '0'), findsOneWidget);
+    // Up next already says nothing is scheduled; the tile does not repeat it.
+    expect(_inTile('pending', 'No posts waiting'), findsNothing);
+    expect(find.byKey(const ValueKey('web-home-first-post')), findsNothing);
   });
 
   testWidgets('a failed read shows a retry that reads again', (tester) async {
@@ -277,6 +407,33 @@ void main() {
     expect(find.byKey(const ValueKey('web-post-row-d1')), findsOneWidget);
   });
 
+  testWidgets('at 1440 px the side column keeps its own width',
+      (tester) async {
+    await _pump(tester, log: WebScopeLog());
+    expect(tester.takeException(), isNull);
+    final latest = tester.getRect(find.byKey(const ValueKey('web-home-latest')));
+    final rail = tester.getRect(find.byKey(const ValueKey('web-home-rail')));
+    final summary = tester.getRect(find.byKey(const ValueKey('web-home-tiles')));
+    expect(rail.width, 340);
+    expect(rail.left, greaterThan(latest.right));
+    // Both columns start at the same line under the header.
+    expect(rail.top, summary.top);
+    expect(latest.left, summary.left);
+    expect(latest.width, summary.width);
+  });
+
+  testWidgets('a new account at 1440 px has no overflow', (tester) async {
+    await _pump(tester,
+        log: WebScopeLog(),
+        loadRecentPosts: () async => const [],
+        week: () => const []);
+    expect(tester.takeException(), isNull);
+    final card =
+        tester.getRect(find.byKey(const ValueKey('web-home-first-post')));
+    final rail = tester.getRect(find.byKey(const ValueKey('web-home-rail')));
+    expect(card.top, rail.top);
+  });
+
   testWidgets('at 1024 px the columns stack without overflowing',
       (tester) async {
     await _pump(tester, log: WebScopeLog(), window: const Size(1024, 768));
@@ -287,12 +444,27 @@ void main() {
         tester.getRect(find.byKey(const ValueKey('web-home-up-next')));
     expect(upNext.top, greaterThan(latest.bottom));
     expect(latest.width, upNext.width);
-    // The four tiles stay on one row.
+    // The three numbers stay on one row.
     final first =
         tester.getRect(find.byKey(const ValueKey('web-home-tile-pending')));
     final last =
-        tester.getRect(find.byKey(const ValueKey('web-home-tile-channels')));
+        tester.getRect(find.byKey(const ValueKey('web-home-tile-failed')));
     expect(last.top, first.top);
+  });
+
+  testWidgets('a new account at 1024 px stacks without overflowing',
+      (tester) async {
+    await _pump(tester,
+        log: WebScopeLog(),
+        window: const Size(1024, 768),
+        loadRecentPosts: () async => const [],
+        week: () => const []);
+    expect(tester.takeException(), isNull);
+    final card =
+        tester.getRect(find.byKey(const ValueKey('web-home-first-post')));
+    final channels =
+        tester.getRect(find.byKey(const ValueKey('web-home-channels')));
+    expect(channels.top, greaterThan(card.bottom));
   });
 
   testWidgets('Thai shows the approved Home words', (tester) async {
@@ -312,9 +484,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('หน้าหลัก'), findsOneWidget);
     expect(find.text('รอส่ง'), findsWidgets);
-    expect(find.text('ส่งสำเร็จ 7 วันนี้'), findsOneWidget);
-    expect(find.text('ช่องทางที่เชื่อม'), findsOneWidget);
-    expect(find.text('เชื่อม Instagram Reels'), findsOneWidget);
+    expect(find.text('ส่งสำเร็จใน 7 วันล่าสุด'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('web-home-channels')),
+            matching: find.text('ช่องทาง')),
+        findsOneWidget);
+    expect(find.text('เชื่อมต่อแล้ว'), findsNWidgets(2));
+    expect(find.text('เชื่อมต่อใหม่'), findsOneWidget);
+    expect(find.text('เชื่อมต่อ'), findsOneWidget);
+    expect(find.text('จัดการ'), findsOneWidget);
     expect(find.text('โพสต์ล่าสุด'), findsOneWidget);
     expect(find.text('ดูทั้งหมด'), findsOneWidget);
     expect(find.text('ถัดไป'), findsOneWidget);
@@ -327,15 +506,16 @@ void main() {
       'Đã gửi trong 7 ngày qua',
       'Tiếp theo: 30 Thg 11 · 18:00',
       'Trên 2 kênh',
-      'Kết nối Instagram Reels',
+      'Đã kết nối',
+      'Kết nối lại',
       'Sắp tới',
     ]),
     ('tl', [
       'Naipadala sa nakaraang 7 araw',
       'Susunod: 30 Nob · 18:00',
       'Sa 2 channel',
-      'Ikonekta ang Instagram Reels',
-      'Mga nakakonektang channel',
+      'Nakakonekta',
+      'Ikonekta muli',
     ]),
   ]) {
     testWidgets('$code shows the Home tiles in its own words', (tester) async {

@@ -61,6 +61,21 @@ Core items:
   `platform: 'facebook'` with `platformSpecificData.contentType: 'reel'`, with no
   Page feed fallback. Real-account E2E remains pending. Direct platform API
   integrations are deferred until post-launch.
+- Reminder channels (owner decisions 2026-12-16, built 2026-12-16, off until
+  the owner turns on `REMINDER_CHANNELS`): Instagram personal accounts and
+  Facebook personal profiles or groups, which no provider can post to, are
+  added by name only. At the post time PostDee sends a push; the Android app
+  downloads the clip, copies the caption and hands the clip to the Instagram
+  or Facebook app (gallery or share-menu fallback), and the member posts there
+  and answers "posted" or "didn't post" within 7 days. Every plan, Basic
+  included (automatic Instagram and Facebook stay paid-only); one Instagram
+  and one Facebook per account set, automatic or reminder. The website and
+  iPhone show the caption and ask to finish on an Android phone. Not verified
+  yet: the hand-off to the real Instagram and Facebook apps on phones
+  (Instagram's own Feed/Reels chooser, the Facebook composer and groups,
+  Facebook Lite), a real reminder push (Staging pins `PUSH_SENDER=mock`), and
+  iPhone (no hand-off built). Shopee Video, Lemon8, Lazada Video and LINE
+  VOOM may follow as further reminder targets later.
 - Social post analytics is retired; retained persistence is for publishing
   compatibility and historical account cleanup.
 
@@ -727,6 +742,7 @@ quota) were removed on 2026-12-16 and remain in git history.
 
 | Plan file | Status | Notes |
 | --- | --- | --- |
+| `docs/superpowers/plans/2026-12-16-reminder-channels.md` | ทำบางส่วน | Reminder channels for Instagram personal accounts and Facebook profiles or groups: name-only connect, push at the post time, Android hand-off of clip and caption, member answer within 7 days; every plan, unit-free on Pro and Business, behind `REMINDER_CHANNELS` (off on Staging and Production). Built: API (PR #718) and app. Open: owner switches Staging on (and a real push), a Staging build on a real phone, Production API with the switch off, a Play build, then the owner switches Production on. |
 | `docs/superpowers/plans/2026-12-04-plan-sales-limits-and-capacity-alerts.md` | ทำบางส่วน | Owner-set sales switch per paid plan (open, closed, capped at N paying members) and for extra account sets, on the admin page "ความจุและการขาย"; every plan open by default; member routes fail open. Capacity alerts on every channel every 15 minutes (push to owners and viewers, rows on the health page). Built: API, admin page, app label and readiness `plan`/`salesProtocol`. Open: Staging device check, Production (owner), the optional "tell me when it opens" list (not approved). |
 | `docs/superpowers/plans/2026-12-01-threads.md` | ทำบางส่วน | Threads through PostProxy (paid plans): connect, posting with an optional topic, 500-character caption, 5-minute limit, copy in five languages. Open: a real Threads account test on Staging, legal/store copy with Production. |
 | `docs/superpowers/plans/2026-12-01-post-stats.md` | ทำบางส่วน | Views, likes, comments and shares for paid members' PostProxy posts behind `POST_STATS_SYNC` (default `off`), Home card design B, stats screen, post detail numbers. Open: TikTok numbers need the `video.list` and `user.info.stats` scopes and a second TikTok review; the `platform_post.insights` webhook (owner); Production. |
@@ -860,6 +876,16 @@ Package rules:
   504, 583, 662, 741 THB); only 1–5 are offered now, and 6–9 stay for members
   already billed (never delete or repurpose them). The products were created by the owner first;
   design in `docs/superpowers/plans/2026-11-22-postproxy-switch.md` §6.
+- Reminder channels (owner decisions 2026-12-16, off until `REMINDER_CHANNELS`
+  is on): every plan may add and post to them, Basic included. On Pro and
+  Business a reminder post uses no post unit (stored on the post at creation,
+  `Post.unitFree`, so a later plan change never rewrites past months); on
+  Basic (welcome credits) and Starter it counts like any post, one unit per
+  platform. "Didn't post" and no answer within 7 days keep the unit; a
+  reminder PostDee could not send (channel removed, set locked, owner
+  unavailable, scheduled post no longer allowed by the plan) returns it.
+  Reminder posts are exempt from the daily per-platform limit. Basic cannot
+  schedule, so its reminder posts remind at once.
 - Starter can schedule up to 10 days ahead, Pro up to 15 days and Business up
   to 30 days (owner decision 2026-12-09; Starter 14 and Pro 30 before).
   Previously accepted schedules retain their time after this policy change or
@@ -1106,3 +1132,12 @@ To ensure the app passes store review guidelines, the following must be implemen
     switch Staging to `SOCIAL_PUBLISHER=postproxy`, reconnect test accounts
     and run `postdee-publish-e2e` on all four platforms with the owner's
     approval. Paid extra sets wait for the owner's 9 store products.
+11. Reminder channels (`docs/superpowers/plans/2026-12-16-reminder-channels.md`):
+    merge the API (PR #718) and deploy it to Staging with `REMINDER_CHANNELS`
+    off; the owner approves switching Staging on (and a real push, since
+    Staging pins `PUSH_SENDER=mock`); install a Staging build on a real
+    Android phone and check the hand-off into Instagram and Facebook (posting
+    to a real account is the owner's own action); then the Production API
+    with the switch off, a Play build, and the owner's OK to switch
+    Production on. Server always before app; turn the switch off before any
+    rollback.

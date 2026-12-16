@@ -11,9 +11,9 @@ const remindersUiTranslations = <String, (String, String)>{
     'Hiện chưa dùng được kênh nhắc đăng. Vui lòng thử lại sau.',
     'Hindi pa magagamit ang mga reminder channel ngayon. Pakisubukang muli mamaya.'
   ),
-  'Reminder channels must be sent separately from automatic channels. Choose channels of one kind, then send again.': (
-    'Kênh nhắc đăng phải gửi riêng với kênh đăng tự động. Hãy chọn các kênh cùng một loại rồi gửi lại.',
-    'Dapat ipadala nang hiwalay ang mga reminder channel sa mga automatic channel. Pumili ng mga channel na iisang uri, saka ipadala muli.'
+  'Reminder channels must be posted separately from automatic channels. Choose channels of one kind only.': (
+    'Kênh nhắc đăng phải đăng riêng với kênh đăng tự động. Chỉ chọn các kênh cùng một loại.',
+    'Dapat i-post nang hiwalay ang mga reminder channel sa mga automatic channel. Pumili lang ng mga channel na iisang uri.'
   ),
   'Update PostDee to post to reminder channels.': (
     'Hãy cập nhật PostDee để đăng lên kênh nhắc đăng.',
@@ -306,8 +306,8 @@ const remindersUiTranslations = <String, (String, String)>{
 const remindersJapaneseUiTranslations = <String, String>{
   'Reminder channels are not available right now. Please try again later.':
       'リマインダーチャンネルは現在使えません。しばらくしてからもう一度お試しください。',
-  'Reminder channels must be sent separately from automatic channels. Choose channels of one kind, then send again.':
-      'リマインダーチャンネルは自動投稿のチャンネルと別々に送る必要があります。同じ種類のチャンネルを選んで、もう一度送ってください。',
+  'Reminder channels must be posted separately from automatic channels. Choose channels of one kind only.':
+      'リマインダーチャンネルは自動投稿のチャンネルと別々に投稿する必要があります。同じ種類のチャンネルだけを選んでください。',
   'Update PostDee to post to reminder channels.':
       'リマインダーチャンネルに投稿するには、PostDeeを更新してください。',
   'This account already has this channel connected for automatic posting. Disconnect it first, or add it to another account.':
@@ -434,8 +434,8 @@ const remindersJapaneseUiTranslations = <String, String>{
 const remindersSpanishUiTranslations = <String, String>{
   'Reminder channels are not available right now. Please try again later.':
       'Los canales de recordatorio no están disponibles ahora. Inténtalo más tarde.',
-  'Reminder channels must be sent separately from automatic channels. Choose channels of one kind, then send again.':
-      'Los canales de recordatorio se envían aparte de los canales automáticos. Elige canales de un solo tipo y vuelve a enviar.',
+  'Reminder channels must be posted separately from automatic channels. Choose channels of one kind only.':
+      'Los canales de recordatorio se publican aparte de los canales automáticos. Elige canales de un solo tipo.',
   'Update PostDee to post to reminder channels.':
       'Actualiza PostDee para publicar en canales de recordatorio.',
   'This account already has this channel connected for automatic posting. Disconnect it first, or add it to another account.':
@@ -571,8 +571,8 @@ const remindersSpanishUiTranslations = <String, String>{
 const remindersPortugueseUiTranslations = <String, String>{
   'Reminder channels are not available right now. Please try again later.':
       'Os canais de lembrete não estão disponíveis agora. Tente de novo mais tarde.',
-  'Reminder channels must be sent separately from automatic channels. Choose channels of one kind, then send again.':
-      'Os canais de lembrete são enviados separados dos canais automáticos. Escolha canais de um só tipo e envie de novo.',
+  'Reminder channels must be posted separately from automatic channels. Choose channels of one kind only.':
+      'Os canais de lembrete são publicados separados dos canais automáticos. Escolha canais de um só tipo.',
   'Update PostDee to post to reminder channels.':
       'Atualize o PostDee para publicar em canais de lembrete.',
   'This account already has this channel connected for automatic posting. Disconnect it first, or add it to another account.':

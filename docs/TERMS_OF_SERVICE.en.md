@@ -35,6 +35,7 @@ PostDee is a tool to:
 - Choose a cover and preview the video on your device
 - Connect social accounts through the external social connection and publishing provider
 - Post immediately or schedule posts to the platforms the system supports and that you have connected
+- Get reminders to post by yourself to accounts PostDee cannot post to automatically (reminder channels, when turned on; see section 7)
 - See the Calendar, post status and quota
 - Create and publish a public Store link page
 - Contact the team through the in-app support chat (sending messages in the chat is part of the paid plans; on the free plan, contact the team by email at `postdee.support@gmail.com`), and receive service status notices
@@ -88,6 +89,8 @@ The formats currently shown before you confirm are the following. TikTok: you ch
 
 The word "draft" for TikTok or Facebook means the post is sent to be kept as a draft on that platform after you confirm. It is therefore uploaded, enters the queue, uses quota and its data is sent to providers. This is different from PostDee's local drafts, which have not started any of those steps.
 
+**Reminder channels (when turned on)**: Instagram personal accounts, Facebook profiles and Facebook groups are destinations PostDee cannot post to automatically. You can add these accounts as reminder channels with a name only, on every plan, the free plan included (automatic posting to Instagram and Facebook is still part of the paid plans). One account set can hold one Instagram account, either for automatic posting or as a reminder channel, and the same goes for Facebook. When it is time to post (right after you send the post, on a plan that cannot schedule), PostDee sends you a reminder; it does not post for you. You post it yourself in the Instagram or Facebook app and are responsible for what you post under section 5, then answer in PostDee within 7 days of the reminder that you posted or did not post. PostDee does not check whether the post actually went up; the posted status comes from your answer, and the answer cannot be changed later. Handing the clip and caption to the destination app works in the Android app; the website and the iPhone app show the caption and ask you to finish on an Android phone. A reminder may be late or not arrive when notifications are turned off or the device is not connected to the internet; the waiting post still shows on the app's Home page.
+
 Connecting and actually posting through the social connection provider requires a user account that is connected successfully. If the social connection provider is not available or the account is not connected, the system may refuse the request instead of posting through a central account.
 
 ## 8. Plans, payment and cancellation
@@ -115,6 +118,8 @@ The quota included in each paid plan is a monthly quota. It starts again at the 
 Saving a local draft does not use post credits. The system checks and counts credits by the number of platforms when you confirm creating a real post.
 
 Every plan, including Business, is subject to a daily limit. On every plan, each connected account can post up to 15 times per day per platform (TikTok, YouTube, Instagram, Facebook and Threads), counted over any 24-hour period, and TikTok accepts at most 5 drafts per account in the same period, as TikTok requires. This keeps posting within the destination platforms' limits. The system refuses to create, reschedule or publish a post that would go over this limit. We may adjust the numbers when a platform changes its rules, and the app shows the numbers that apply.
+
+Posts to reminder channels (when turned on, section 7) use no post credits on Pro and Business. On Basic (free welcome credits) and Starter they use post credits like any other post, one credit per platform. The system decides this by the plan when the post is created. The credit used is not returned when you answer that you did not post, or do not answer within 7 days of the reminder. If PostDee could not send the reminder (for example the reminder channel was removed before the time, the account set is locked, or the plan no longer allows that scheduled post), the system returns the post's credit. Posts to reminder channels do not count toward the daily limit above.
 
 We may change quotas or plans for future billing periods. We must show the actual details before you buy, and give notice of changes as required by law and store rules.
 

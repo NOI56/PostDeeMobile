@@ -321,9 +321,9 @@ void main() {
       expect(error, isA<ApiException>());
       expect((error! as ApiException).code, reminderChannelSeparatePostCode);
       expect(apiErrorMessage(error, languageCode: 'th'),
-          startsWith('ช่องทางที่แจ้งเตือนให้โพสต์เอง'));
+          reminderMixedSendMessage);
       expect(apiErrorMessage(error, languageCode: 'en'),
-          startsWith('Reminder channels must be sent separately'));
+          reminderMixedSendEnglishMessage);
       for (final language in ['vi', 'tl', 'ja', 'es', 'pt']) {
         expect(apiErrorMessage(error, languageCode: language),
             isNot(startsWith('Reminder channels')),

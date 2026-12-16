@@ -277,6 +277,15 @@ int? _leadingLimit(String message) {
   return value != null && value > 0 ? value : null;
 }
 
+/// Why reminder channels and automatic channels cannot go in one post:
+/// the answer to `409 REMINDER_CHANNEL_SEPARATE_POST`, and what create post
+/// says where it cannot send such a choice as one post per channel (a clip
+/// set, or a draft whose clip was already uploaded for one combined post).
+const reminderMixedSendMessage =
+    'ช่องทางแบบแจ้งเตือนต้องโพสต์แยกจากช่องทางอัตโนมัติ เลือกช่องทางแบบใดแบบหนึ่งเท่านั้น';
+const reminderMixedSendEnglishMessage =
+    'Reminder channels must be posted separately from automatic channels. Choose channels of one kind only.';
+
 /// Reminder channels (API 2026-12-16): answers of the reminder channel
 /// routes, of `POST /posts` and of the member's reminder routes. Each is
 /// one of the codes in `api_reminders.dart`.
@@ -286,8 +295,8 @@ const _reminderErrorMessages = <String, (String, String)>{
     'Reminder channels are not available right now. Please try again later.'
   ),
   reminderChannelSeparatePostCode: (
-    'ช่องทางที่แจ้งเตือนให้โพสต์เองต้องส่งแยกจากช่องทางที่โพสต์อัตโนมัติ เลือกช่องทางแบบเดียวกันแล้วส่งอีกครั้ง',
-    'Reminder channels must be sent separately from automatic channels. Choose channels of one kind, then send again.'
+    reminderMixedSendMessage,
+    reminderMixedSendEnglishMessage
   ),
   reminderChannelAppUpdateRequiredCode: (
     'อัปเดต PostDee เพื่อโพสต์ลงช่องทางแจ้งเตือน',

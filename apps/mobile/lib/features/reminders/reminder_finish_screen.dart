@@ -133,9 +133,6 @@ class _ReminderFinishScreenState extends State<ReminderFinishScreen> {
         _reminders = reminders;
         _loadFailed = false;
       });
-      for (final reminder in reminders.reminders) {
-        if (reminder.state.isFinal) unawaited(_forgetClip(reminder.platform));
-      }
     } catch (_) {
       if (!_current || generation != _generation) return;
       // A quiet refresh keeps what is on screen.
@@ -145,15 +142,6 @@ class _ReminderFinishScreenState extends State<ReminderFinishScreen> {
         setState(() => _loading = false);
       }
     }
-  }
-
-  /// The clip of a finished channel is not needed again.
-  Future<void> _forgetClip(String platform) async {
-    final work = _work[platform];
-    final clip = work?.clip;
-    if (work == null || clip == null) return;
-    work.clip = null;
-    await _downloader.delete(clip);
   }
 
   Future<void> _copyCaption(PostReminder reminder) async {
@@ -286,9 +274,11 @@ class _ReminderFinishScreenState extends State<ReminderFinishScreen> {
           fallback: result == ReminderResult.posted
               ? ReminderState.posted
               : ReminderState.notPosted);
-      // Home, All posts and Calendar read the post's status again.
+      // Home, All posts and Calendar read the post's status again. The
+      // downloaded clip stays: Instagram or Facebook may still be reading
+      // the shared file while it uploads in the background, and the next
+      // download removes folders older than reminderClipStaleAfter.
       PostResultSignal.instance.notify(widget.postId, ownerUserId: _owner);
-      unawaited(_forgetClip(reminder.platform));
       ScaffoldMessenger.of(context).showSnackBar(postDeeToast(
           Text(result == ReminderResult.posted
               ? _text('บันทึกแล้ว ว่าคุณโพสต์แล้ว', 'Saved: you posted it.')

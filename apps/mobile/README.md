@@ -1,5 +1,73 @@
 # PostDee Mobile
 
+## Reminder channels for Instagram personal and Facebook profiles or groups (2026-12-16)
+
+- Owner request 2026-12-16 ("ทำระบบ IG กับเฟซ"), plan
+  `docs/superpowers/plans/2026-12-16-reminder-channels.md`. No provider can
+  post to an Instagram personal account, a Facebook personal profile or a
+  Facebook group, so the member adds one as a reminder channel
+  ("ช่องทางแจ้งเตือน") and posts it by hand when PostDee reminds them. Shown
+  only while the connection list says `reminderChannelsEnabled`, which follows
+  the server switch `REMINDER_CHANNELS` (off on Staging and Production), so
+  installed builds see nothing new until the owner turns it on.
+- Connect: on the account type sheet, Instagram "ส่วนตัว" and Facebook
+  "โปรไฟล์ส่วนตัว" / "กลุ่ม" open a page that says PostDee cannot post there
+  automatically, offers "ใช้การแจ้งเตือนให้โพสต์" and keeps the automatic way
+  out (switch to a professional account, or connect a Page)
+  (`connect_account_type_reminder.dart`). On the free plan the sheet opens for
+  Instagram and Facebook too: the reminder works, and the automatic rows say a
+  paid plan is needed and link to the plans. The name sheet
+  (`reminders/reminder_channel_name_sheet.dart`, 1 to 60 characters, "ชื่อนี้
+  แสดงเฉพาะใน PostDee ไม่ต้องเข้าสู่ระบบ") saves it; a slot that already holds
+  an automatic account, or a locked set, gets its own message.
+- Connections (phone and website): a reminder channel shows its name, kind
+  ("Instagram ส่วนตัว", "โปรไฟล์ Facebook", "กลุ่ม Facebook") and a "แจ้งเตือน" ("Reminder")
+  badge, with rename and remove; removing it warns that waiting posts will not
+  be reminded and get their credit back. If notifications are off, the row
+  says to turn them on (`connections_reminder_channels.dart`).
+- Create post: reminder rows have no settings ("แจ้งเตือนให้โพสต์เอง"). A
+  choice of reminder channels only is one post; a mix with automatic channels
+  is sent as one post per channel in one send group at the shared time, one
+  upload (`uploader_reminder_channels.dart`); the website sends the automatic
+  channels and the reminder channels as two posts
+  (`web_composer_reminder_split.dart`). The free plan cannot schedule, so its
+  reminder posts remind at once.
+- At the post time a `post_reminder` push arrives (routing moved from
+  `postdee_shell.dart` to `shell/shell_push_wiring.dart`); the push, its entry
+  in Notifications, the post detail card (`reminder_post_card.dart`) or the
+  Home card ("มี N โพสต์รอคุณโพสต์เอง", `reminder_home_card.dart`, the
+  backstop when notifications are off) opens the finish screen
+  (`reminder_finish_screen.dart`). Per channel: the caption with copy,
+  "คัดลอกแคปชั่นแล้วเปิด Instagram/Facebook", which downloads the clip
+  (`reminder_clip_downloader.dart`, kept-work folder `reminder_clips`, kept
+  after an answer so the app can finish uploading, stale after 8 days), copies the caption and hands the clip
+  to the app (`reminder_share_channel.dart` + `ReminderShare.kt`; fallbacks:
+  save to the gallery under Movies/PostDee and open the app, then the phone's
+  share menu), then "โพสต์ใน ... แล้วหรือยัง?" with "โพสต์แล้ว" and "ยังไม่ได้
+  โพสต์" (confirmed, since the credit does not come back). The website and
+  iPhone show the caption and "open PostDee on an Android phone".
+- Statuses (`reminder_status.dart`, `post_status.dart`): waiting for the time
+  ("รอเวลาเตือน"), waiting for you ("รอคุณโพสต์"), "คุณโพสต์แล้ว", "ไม่ได้
+  โพสต์", "หมดเวลาโพสต์" (no answer in 7 days), "ส่งการแจ้งเตือนไม่ได้"
+  (credit returned) and "โพสต์แล้วบางช่องทาง". Nothing reads as published before
+  the member's answer. Server errors have their own messages
+  (`api_error_message.dart`).
+- Copy in seven languages (`postdee_copy_reminders.dart` plus its Japanese,
+  Spanish and Portuguese maps); customer text names only Instagram and
+  Facebook. The app sends `REMINDER` in `X-PostDee-Platforms` and
+  `capabilities: ["reminders"]` to `POST /devices`
+  (`api_client/api_reminders.dart`).
+- Checks: `test/reminder_api_client_test.dart`,
+  `reminder_connect_test.dart`, `reminder_composer_test.dart`,
+  `reminder_finish_screen_test.dart`, `reminder_share_channel_test.dart`,
+  `reminder_status_test.dart` and `reminder_channels_preview_test.dart`
+  (local renders of the sheets, Connections, the finish screen and the Home
+  card in `artifacts/reminder-channels-2026-12-16`).
+- Not verified: the hand-off into the real Instagram and Facebook apps on a
+  phone (Instagram's Feed/Reels chooser, the Facebook composer and groups,
+  Facebook Lite), the FileProvider on real devices, a real reminder push, and
+  iPhone (no hand-off built). Needs the API from PR #718 deployed first.
+
 ## Instagram and Facebook ask the account type first (2026-12-16)
 
 - Owner request 2026-12-16, after trying a competitor app whose connect step

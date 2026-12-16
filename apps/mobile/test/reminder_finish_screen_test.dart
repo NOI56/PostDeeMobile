@@ -341,7 +341,9 @@ void main() {
   });
 
   group('answers', () {
-    testWidgets('"I posted it" is saved and the clip is removed',
+    testWidgets(
+        '"I posted it" is saved and the clip stays for the app still '
+        'uploading it',
         (tester) async {
       final api = _Api([_due]);
       final downloader = _Downloader();
@@ -353,7 +355,9 @@ void main() {
       expect(_key('reminder-finish-state-POSTED'), findsOneWidget);
       expect(_key('reminder-finish-posted'), findsOneWidget);
       expect(_key('reminder-finish-posted-INSTAGRAM_REELS'), findsNothing);
-      expect(downloader.deleted, hasLength(1));
+      // Instagram may still read the shared file; the 8-day cleanup of the
+      // next download removes it.
+      expect(downloader.deleted, isEmpty);
       expect(find.text('บันทึกแล้ว ว่าคุณโพสต์แล้ว'), findsOneWidget);
     });
 

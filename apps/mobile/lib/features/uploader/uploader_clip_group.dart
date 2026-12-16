@@ -572,6 +572,12 @@ extension _UploaderClipGroups on _UploaderScreenState {
       final subscription = await _loadSubscription();
       guard();
       final pending = group.activeItems.where((item) => !item.isAccepted).toList();
+      // A part with reminder channels and automatic ones would go as one
+      // post the server refuses; the channels step already refuses that.
+      if (pending.any((item) => _platformValuesMixReminderChannels(
+          group.effectivePlatformApiValues(item)))) {
+        throw const ClipGroupDraftException(reminderMixedSendMessage);
+      }
       var freshUnits = 0;
       var hasReceipt = false;
       for (final item in pending) {

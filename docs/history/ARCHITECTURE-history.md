@@ -14,6 +14,30 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Reminder channels (2026-12-16, local candidate)
+
+- New REMINDER provider that never calls a posting service: reminder channels
+  are `SocialConnection` rows with `provider = 'REMINDER'` and `accountKind`
+  on the existing Instagram and Facebook platforms (no new `Platform` value);
+  reminder posts carry `publishProvider = 'REMINDER'` and rows
+  `deliveryProvider = 'REMINDER'`. `modules/reminders/` (runner, routes,
+  post routing) and `modules/notifications/reminderNotifier.ts` push once at
+  the due time behind a compare-and-set; the member's answer finishes each
+  row; 7 days without one expires it. Additive migration
+  `20261216120000_reminder_channels` (`SocialConnection.accountKind`,
+  `Post.unitFree`, `PlatformPublish.memberNotifiedAt`/`memberConfirmedAt`/
+  `memberResult`, `DeviceToken.capabilities`). Switch `REMINDER_CHANNELS`
+  (default `off`). API in PR #718.
+- Mobile: `features/reminders/` (finish screen, Home and post cards, clip
+  downloader into the kept-work folder `reminder_clips`, statuses), the
+  account type sheet's reminder page and name sheet, Connections rows, the
+  composer split (`uploader_reminder_channels.dart`,
+  `web_composer_reminder_split.dart`), push wiring moved from
+  `postdee_shell.dart` to `shell_push_wiring.dart`, and the native
+  `ReminderShare.kt` MethodChannel with its own FileProvider
+  (`reminder_share_paths.xml`) and `<queries>` for Instagram, Facebook and
+  Facebook Lite.
+
 ## AI captions look at the first 10 minutes (2026-12-15, local candidate)
 
 - Owner decision 2026-12-15: AI captions look at the first 10 minutes of a clip at most, up from 5 (2026-12-12). `aiCaptionMaxSourceSeconds` is 600, so the Standard sound file and the Smart preview stop at `-t 600`, the stills spread over the first 10 minutes, a small clip is sent whole up to 10 minutes, and a split set is windowed only when its clip is over 10 minutes. The windows of a split set still share 5 minutes (`aiCaptionWindowsMaxSeconds`, at most 30 s a part), exactly as before: their joined preview cannot be stopped at a size without leaving later parts unseen, and 10 minutes of busy pictures with sound could pass the AI media limit.

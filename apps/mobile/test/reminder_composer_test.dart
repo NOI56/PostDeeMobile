@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
+import 'package:postdee_mobile/core/network/api_error_message.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
@@ -63,6 +64,7 @@ class _Fixture extends VideoEnglishFixture {
   List<SocialConnectionResult> connections;
   final posts = <CreatePostRequest>[];
   var postNumber = 0;
+  Object? postError;
 
   @override
   UploaderScreen screen() => UploaderScreen(
@@ -99,6 +101,7 @@ class _Fixture extends VideoEnglishFixture {
       uploadVideoFile: (_, __) async {},
       createPost: (request) async {
         posts.add(request);
+        if (postError case final error?) throw error;
         postNumber++;
         return QueuedPostResult(
             id: 'post-$postNumber',
@@ -238,6 +241,29 @@ void main() {
     expect(fixture.posts.single.platforms,
         unorderedEquals(['INSTAGRAM_REELS', 'FACEBOOK_REELS']));
     expect(fixture.posts.single.clientRequestId, isNot(contains(':')));
+  });
+
+  testWidgets(
+      'a server refusal for mixing explains that reminder channels go '
+      'separately', (tester) async {
+    final fixture = _Fixture([
+      _reminder('INSTAGRAM_REELS', 'rem-ig'),
+    ])
+      ..postError = const ApiException('separate',
+          statusCode: 409, code: 'REMINDER_CHANNEL_SEPARATE_POST');
+    await _openChannels(tester, fixture);
+    await _tap(tester, _key('uploader-platform-INSTAGRAM_REELS'));
+    await goToUploaderStep(tester, 3);
+    await _tap(tester, _key('publish-review-confirm'));
+    await tester.pumpAndSettle();
+
+    expect(fixture.posts, hasLength(1));
+    final drawn = [
+      for (final widget in tester.widgetList<RichText>(find.byType(RichText)))
+        widget.text.toPlainText().replaceAll(postDeeWordJoiner, ''),
+    ];
+    expect(drawn, contains(reminderMixedSendMessage), reason: '$drawn');
+    expect(tester.takeException(), isNull);
   });
 
   group('plan', () {

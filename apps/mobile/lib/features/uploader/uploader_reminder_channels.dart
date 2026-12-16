@@ -52,6 +52,31 @@ extension _UploaderReminderChannels on _UploaderScreenState {
     return _selectionMixesReminderChannels;
   }
 
+  /// A mixed choice that would still go as one combined post, which the
+  /// server refuses: where separate posts are not available (a clip set,
+  /// its shared caption, the set editor) or a draft's clip was already
+  /// uploaded for one combined post. The channels step refuses it with
+  /// [reminderMixedSendMessage] ([_selectedReadinessIssue]); splitting a
+  /// clip set per channel would change how its parts are sent and receipted.
+  bool get _reminderMixBlocked =>
+      _selectionMixesReminderChannels && _separateSendPlan == null;
+
+  /// Whether [platformApiValues] (a clip set part's channels) mix reminder
+  /// channels and automatic ones.
+  bool _platformValuesMixReminderChannels(Iterable<String> platformApiValues) {
+    var reminders = 0;
+    var automatic = 0;
+    for (final value in platformApiValues) {
+      final platform = _platformFromApiValue(value);
+      if (platform != null && _isReminderChannel(platform)) {
+        reminders++;
+      } else {
+        automatic++;
+      }
+    }
+    return reminders > 0 && automatic > 0;
+  }
+
   /// The per-channel plan of a mixed send: every channel at the shared
   /// time, plus what was already started or accepted.
   PlatformSchedulePlan get _reminderSplitPlan {

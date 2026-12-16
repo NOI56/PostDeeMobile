@@ -14,6 +14,24 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Reminder channels (2026-12-16, local candidate)
+
+- Owner request 2026-12-16 ("ทำระบบ IG กับเฟซ") after trying a competitor's
+  "notify me" publishing. Plan:
+  `docs/superpowers/plans/2026-12-16-reminder-channels.md`.
+- Built: the API (PR #718: name-only reminder channels on Instagram and
+  Facebook, a REMINDER provider that never calls a posting service, one push
+  at the post time, the member's answer within 7 days, unit-free on Pro and
+  Business, refund only when PostDee could not send the reminder) and the app
+  (account type sheet, name sheet, Connections, create-post split, finish
+  screen with the Android hand-off, Home card, statuses, seven languages).
+- Off until the owner turns on `REMINDER_CHANNELS` (off on Staging and
+  Production). Remaining: Staging deploy with the switch off, the owner's OK to
+  switch Staging on and to send a real push, a Staging build on a real
+  Android phone, then Production API, a Play build and the owner's OK to
+  switch Production on. Not verified: the real hand-off into Instagram and
+  Facebook (Feed/Reels chooser, groups, Facebook Lite), a real push, iPhone.
+
 ## Scissors on split parts removed (2026-12-11, local candidate)
 
 - Owner decision the same day, after seeing them in Staging test build 12324

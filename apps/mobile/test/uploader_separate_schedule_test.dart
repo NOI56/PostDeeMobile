@@ -10,6 +10,7 @@ import 'package:postdee_mobile/core/network/api_error_message.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/shared/postdee_date_format.dart';
+import 'package:postdee_mobile/features/shared/postdee_line_breaks.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_settings.dart';
 import 'package:postdee_mobile/features/uploader/platform_schedule_plan.dart';
@@ -137,6 +138,9 @@ class _Harness {
     ..writeAsBytesSync(List<int>.filled(512, 1));
   String plan = 'PRO';
   int units = 250;
+
+  /// Instagram is a reminder channel (reminder channels, 2026-12-16).
+  bool reminderInstagram = false;
   int optionLoads = 0;
   bool tikTokDirect = false;
   bool fullSavesOnly = false;
@@ -278,11 +282,17 @@ class _Harness {
                 connectionId: tikTokDirect ? 'local-tiktok' : null,
                 connectionRevision: tikTokDirect ? _revision : null,
               ),
-              const SocialConnectionResult(
+              SocialConnectionResult(
                   platform: 'INSTAGRAM_REELS',
                   connected: true,
                   displayName: 'IG shop',
-                  externalAccountId: 'ig-seller'),
+                  externalAccountId: reminderInstagram ? null : 'ig-seller',
+                  connectionId: reminderInstagram ? 'reminder-ig' : null,
+                  deliveryMode:
+                      reminderInstagram ? reminderDeliveryMode : null,
+                  accountKind: reminderInstagram
+                      ? ReminderAccountKind.personal
+                      : null),
               const SocialConnectionResult(
                   platform: 'FACEBOOK_REELS',
                   connected: true,
@@ -379,6 +389,12 @@ Future<_Harness> _harness(WidgetTester tester) async {
   addTearDown(() => tester.binding.setSurfaceSize(null));
   return _Harness(root);
 }
+
+/// Every drawn text, without the line breaker's word joiners.
+List<String> _plainTexts(WidgetTester tester) => [
+      for (final widget in tester.widgetList<RichText>(find.byType(RichText)))
+        widget.text.toPlainText().replaceAll(postDeeWordJoiner, ''),
+    ];
 
 String _texts(WidgetTester tester) => tester
     .widgetList<Text>(find.byType(Text))
@@ -584,6 +600,80 @@ void main() {
     expect(find.byKey(_switchKey, skipOffstage: false), findsNothing);
     expect(harness.posts, isEmpty);
     expect(tester.takeException(), isNull);
+  });
+
+  group('reminder channels with automatic ones', () {
+    // The server takes them only as separate posts
+    // (REMINDER_CHANNEL_SEPARATE_POST). Where create post cannot split them,
+    // the channels step refuses the mix instead of sending one post.
+
+    testWidgets('a clip set refuses the mix on the channels step',
+        (tester) async {
+      final harness = await _harness(tester)..reminderInstagram = true;
+      await harness.seedClipGroup();
+      await harness.mount(tester);
+      // The set opens on its caption; going on to review runs the channels
+      // step's check, which takes the seller back there with the reason.
+      expect(find.byKey(const ValueKey('uploader-step-caption')),
+          findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('uploader-wizard-next')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('clip-group-embedded-review')),
+          findsNothing);
+      expect(find.byKey(const ValueKey('uploader-step-platforms')),
+          findsOneWidget);
+      expect(_plainTexts(tester), contains(reminderMixedSendMessage),
+          reason: _texts(tester));
+      expect(harness.uploads, isEmpty);
+      expect(harness.posts, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the same clip set with automatic channels only goes on',
+        (tester) async {
+      final harness = await _harness(tester);
+      await harness.seedClipGroup();
+      await harness.mount(tester);
+      for (var step = 0; step < 3; step++) {
+        final next = find.byKey(const ValueKey('uploader-wizard-next'));
+        if (next.evaluate().isEmpty) break;
+        await tester.tap(next);
+        await tester.pumpAndSettle();
+      }
+      expect(find.byKey(const ValueKey('clip-group-embedded-review')),
+          findsOneWidget);
+      expect(_plainTexts(tester), isNot(contains(reminderMixedSendMessage)));
+    });
+
+    testWidgets(
+        'a draft uploaded for one combined post refuses the mix, '
+        'a fresh one splits it', (tester) async {
+      final harness = await _harness(tester)..reminderInstagram = true;
+      await harness.seed(
+          platforms: {'TIKTOK', 'INSTAGRAM_REELS'}, receipt: true);
+      await harness.mount(tester);
+      await goToUploaderStep(tester, 2);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('uploader-wizard-next')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('uploader-step-platforms')),
+          findsOneWidget);
+      expect(_plainTexts(tester), contains(reminderMixedSendMessage),
+          reason: _texts(tester));
+      expect(harness.posts, isEmpty);
+
+      final base =
+          await harness.seed(platforms: {'TIKTOK', 'INSTAGRAM_REELS'});
+      await harness.mount(tester);
+      await goToUploaderStep(tester, 2);
+      await tester.pumpAndSettle();
+      expect(_plainTexts(tester), isNot(contains(reminderMixedSendMessage)));
+      await _openReview(tester);
+      await _confirm(tester);
+      expect(harness.posts.map((request) => request.clientRequestId).toSet(),
+          {'$base:TIKTOK', '$base:INSTAGRAM_REELS'});
+      expect(tester.takeException(), isNull);
+    });
   });
 
   testWidgets('a plan without scheduling keeps the switch off',

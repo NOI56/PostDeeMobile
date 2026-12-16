@@ -25,6 +25,16 @@ back by signed webhook. The owner's decisions and the remaining switch steps
 are in
 [docs/superpowers/plans/2026-11-22-postproxy-switch.md](docs/superpowers/plans/2026-11-22-postproxy-switch.md).
 
+Reminder channels (built 2026-12-16, off until the owner turns on
+`REMINDER_CHANNELS`): no provider can post to an Instagram personal account,
+a Facebook personal profile or a Facebook group, so a member adds one by name
+only. At the post time PostDee sends a push instead of posting; the Android app
+downloads the clip, copies the caption and hands the clip to the Instagram or
+Facebook app, and the member posts there and answers "posted" or "didn't
+post" within 7 days. No posting provider is called. Every plan may use them,
+the free plan included; see "Reminder channels" in `API.md` and
+[docs/superpowers/plans/2026-12-16-reminder-channels.md](docs/superpowers/plans/2026-12-16-reminder-channels.md).
+
 Shopee Video and Lazada Video are future targets. Checks that are still open
 before launch, including real-account publishing, are listed under
 [Current Limits](#current-limits).
@@ -1078,6 +1088,20 @@ Current mobile pieces:
   sets `TIKTOK_APP_ID` with its `TIKTOK_APP_SECRET`, never runs in Staging, iOS or the website, and starts
   only after a signed-in member passes the age confirmation. The app shows no
   ads. See `ARCHITECTURE.md`, "System Overview".
+- Reminder channels (2026-12-16, off until `REMINDER_CHANNELS` is on): the
+  Instagram and Facebook account type sheet offers "use reminders to post"
+  for an Instagram personal account or a Facebook profile or group (the free
+  plan too), a name sheet saves it, and Connections lists it as "Reminder".
+  Create post sends reminder channels as their own post in the send group
+  (phone: one post per channel; website: one post for the automatic channels
+  and one for the reminder channels). A `post_reminder` push, its notification
+  or the Home card opens the finish screen, which downloads the clip, copies
+  the caption and hands the clip to the Instagram or Facebook app (fallbacks:
+  save to the gallery under Movies/PostDee and open the app, or the phone's
+  share menu); the member then taps "I posted it" or "I didn't post". Nothing
+  reads as published before that answer. The website and iPhone show the
+  caption and ask to finish on an Android phone. See "Reminder channels" in
+  `apps/mobile/README.md`.
 - Home dashboard with a compact current-plan row, an owner-local saved-draft or
   new-post action, supported-channel connection summary, the earliest future
   queued post, recent posts and the server-confirmed store-link state. Load
@@ -1603,6 +1627,11 @@ none); Business has 700 post units a month since 2026-12-09 (unlimited from
 2026-11-24; AI captions 220/month); add-on packs
 are no longer sold; every plan may post at most 15 posts per connected account
 per platform in any rolling 24 hours (TikTok inbox drafts at most 5 of those).
+Posts to reminder channels (off until `REMINDER_CHANNELS` is on) are open to
+every plan, use no post unit on Pro and Business (Basic and Starter count them
+like any post), and are exempt from that daily limit; "didn't post" or no
+answer within 7 days keeps the unit, a reminder PostDee could not send returns
+it.
 See "Package rules (2026-11-24)" in `API.md`. Local splitting/grouped review has emulator evidence, while real
 publishing, EP link comments, hashtag radar, AI comment center, viral alerts,
 and team access retain their separate release gates.
@@ -1666,6 +1695,9 @@ public SDK key, and signed AAB are prepared, but Play Console app/subscriptions,
 internal testing, service credentials, and a real Google Play purchase remain
 blocked until the developer account is verified with a physical Android device;
 the Emulator cannot complete that verification.
+Reminder channels are off in every environment; the hand-off to the real
+Instagram and Facebook apps on phones (including Facebook Lite and groups), a
+real reminder push and any iPhone hand-off are not verified yet.
 Sentry activation/native-crash acceptance remains a release gate. Social post
 analytics and AI video editing are retired and are not pending launch features.
 See `docs/GO_LIVE.md` and

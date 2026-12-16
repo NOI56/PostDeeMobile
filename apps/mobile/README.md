@@ -1,5 +1,28 @@
 # PostDee Mobile
 
+## Confirm card buttons: one line each, centred, above the phone's buttons (2026-12-16)
+
+- Owner report 2026-12-16 (two POCO screenshots of the clip editor's
+  "ทิ้งการตัดต่อนี้ไหม" and "ใช้คลิปนี้กับทุกช่องทางไหม" cards): the button
+  "ตัดต่อต่อ" repeats "ต่อ", and the green "ใช้กับทุกช่องทาง" broke into two
+  lines hugging the left edge of its button.
+- Causes: the Thai label for "Keep editing" was "ตัดต่อต่อ"; in the shared
+  confirm card (`postdee_status_sheet.dart`) a wrapped label kept the default
+  start alignment, and `PostDeeBalancedWrap` then moved the narrower
+  balanced text to the left; the two buttons always shared one row unless the
+  screen was narrow and the text large.
+- Now: the clip editor's two cards say "แก้ไขต่อ", as the caption editor
+  already does (the English key "Keep editing" and the other languages are
+  unchanged). In every confirm card the labels are centred; the buttons sit
+  side by side only while both labels fit on one line, otherwise each takes
+  the full width, the secondary above the primary. The card also keeps clear
+  of the phone's own navigation buttons or gesture bar
+  (`MediaQuery.paddingOf(...).bottom`): on the POCO's 3-button navigation the
+  buttons were drawn over the bottom of the card.
+- Tests: `test/postdee_status_sheet_test.dart` (side by side, stacked,
+  centred, above a 3-button inset); three of the four fail on the old card.
+- Device check: see the entry below this one when done.
+
 ## Dragging the frames feels smooth (2026-12-16)
 
 - Owner report 2026-12-16 (screenshot of the clip editor's strip): dragging

@@ -710,7 +710,7 @@ void main() {
       final readsBefore = api.reads.length;
       await tester.pumpWidget(_app(detail, locale: const Locale('th')));
       await tester.pumpAndSettle();
-      expect(find.text(cancel ? 'ยกเลิกโพสต์นี้?' : 'โพสต์เลยตอนนี้?'),
+      expect(find.text(cancel ? 'ยกเลิกโพสต์นี้?' : 'โพสต์ตอนนี้เลยไหม'),
           findsOneWidget);
       expect(_dialogText(cancel ? 'ไม่ยกเลิก' : 'ไม่'), findsOneWidget);
       expect(api.reads.length, readsBefore);

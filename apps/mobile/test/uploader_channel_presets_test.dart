@@ -89,7 +89,7 @@ List<SocialConnectionResult> _withTikTok({bool directPost = true}) =>
 
 /// TikTok's per-clip line after a Direct Post preset (2026-11-15).
 const _tiktokLineTh =
-    'TikTok: เลือกใครดูได้และการโต้ตอบเองทุกคลิปตามกฎของ TikTok';
+    'TikTok: เลือกว่าใครดูได้และการโต้ตอบเองทุกคลิป ตามกฎของ TikTok';
 
 /// One account per channel: account sets off, as before sets existed.
 final _singleAccounts = [_instagramA, _facebookA, _youtubeA];
@@ -893,7 +893,7 @@ void main() {
     expect(_key('uploader-channel-preset-save'), findsNothing);
     expect(
         find.text(
-            'บันทึกได้สูงสุด 3 ชุด ลบหรือบันทึกทับชุดเดิมได้ในจัดการ'),
+            'บันทึกได้สูงสุด 3 ชุด ลบหรือบันทึกทับชุดเดิมได้ที่ปุ่ม "จัดการ"'),
         findsOneWidget);
     await _tap(tester, _key('uploader-channel-presets-manage'));
     expect(find.text('3 จาก 3 ชุด'), findsOneWidget);
@@ -926,7 +926,7 @@ void main() {
       expect(_key('uploader-channel-preset-p$i'), findsOneWidget);
     }
     expect(_key('uploader-channel-preset-save'), findsNothing);
-    const fullLine = 'บันทึกได้สูงสุด 3 ชุด ลบหรือบันทึกทับชุดเดิมได้ในจัดการ';
+    const fullLine = 'บันทึกได้สูงสุด 3 ชุด ลบหรือบันทึกทับชุดเดิมได้ที่ปุ่ม "จัดการ"';
     expect(find.text(fullLine), findsOneWidget);
 
     // The fifth set still applies.
@@ -969,7 +969,7 @@ void main() {
   });
 
   for (final (code, count, full) in [
-    ('th', '4 ชุด', 'บันทึกได้สูงสุด 3 ชุด ลบหรือบันทึกทับชุดเดิมได้ในจัดการ'),
+    ('th', '4 ชุด', 'บันทึกได้สูงสุด 3 ชุด ลบหรือบันทึกทับชุดเดิมได้ที่ปุ่ม "จัดการ"'),
     (
       'en',
       '4 channel sets',

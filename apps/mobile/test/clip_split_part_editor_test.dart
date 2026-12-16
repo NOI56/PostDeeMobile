@@ -342,7 +342,7 @@ void main() {
       expect(harness.results, isEmpty);
       expect(_key('clip-editor-every-channel-confirm'), findsNothing,
           reason: 'a part is never turned into a new clip');
-      expect(find.text('ตอนหนึ่งเก็บได้ช่วงเดียว ลบส่วนที่เกินก่อน'),
+      expect(find.text('แต่ละตอนเก็บได้ช่วงเดียว ลบส่วนที่เกินก่อน'),
           findsOneWidget);
       await tester.pump(const Duration(seconds: 2));
     });

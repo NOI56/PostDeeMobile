@@ -849,7 +849,7 @@ void main() {
     expect(find.text('ดูตัวอย่างตอนที่เลือก'), findsOneWidget);
     expect(_key('post-video-preview-subtitle'), findsOneWidget);
     expect(find.byType(FilledButton), findsNothing);
-    await tester.tap(find.byTooltip('เล่นตอนนี้'));
+    await tester.tap(find.byTooltip('เล่นตัวอย่าง'));
     await tester.pump();
     final pauses = platform.paused.length;
     platform.positions[1] = const Duration(seconds: 270);
@@ -902,7 +902,7 @@ void main() {
       expect(platform.seeks.last, const Duration(milliseconds: 202500));
       expect(find.text('1:07'), findsOneWidget);
       expect(platform.played, isEmpty);
-      await tester.tap(find.byTooltip('เล่นตอนนี้'));
+      await tester.tap(find.byTooltip('เล่นตัวอย่าง'));
       await tester.pump();
       expect(platform.played, [1]);
       expect(platform.seeks.last, const Duration(milliseconds: 202500));
@@ -917,7 +917,7 @@ void main() {
       addTearDown(() => tester.binding
           .handleAppLifecycleStateChanged(AppLifecycleState.resumed));
       await tester.pump();
-      await tester.tap(find.byTooltip('เล่นตอนนี้'));
+      await tester.tap(find.byTooltip('เล่นตัวอย่าง'));
       await tester.pump();
       expect(platform.played, [1]);
       expect(find.byTooltip('หยุดตัวอย่าง'), findsOneWidget);
@@ -927,7 +927,7 @@ void main() {
     testWidgets('a part that never moves after play explains the call',
         (tester) async {
       await openSecondPart(tester);
-      await tester.tap(find.byTooltip('เล่นตอนนี้'));
+      await tester.tap(find.byTooltip('เล่นตัวอย่าง'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 4));
       await tester.pump();
@@ -935,7 +935,7 @@ void main() {
           find.text(
               'คลิปยังไม่เล่น ถ้ากำลังคุยสายอยู่ ให้วางสายแล้วกดเล่นอีกครั้ง'),
           findsOneWidget);
-      expect(find.byTooltip('เล่นตอนนี้'), findsOneWidget);
+      expect(find.byTooltip('เล่นตัวอย่าง'), findsOneWidget);
       await close(tester);
     });
   });
@@ -1005,7 +1005,7 @@ void main() {
         frameSource: (_, __) async => null);
     await openParts(tester, SocialPlatform.facebookReels);
     await tap(tester, 'clip-split-preview-0');
-    await tester.tap(find.byTooltip('เล่นตอนนี้'));
+    await tester.tap(find.byTooltip('เล่นตัวอย่าง'));
     await tester.pump();
     PostDeeAuthSessionStore.instance.signIn(
         AuthSession.authenticated(userId: 'new-owner', idToken: 'new-token'));

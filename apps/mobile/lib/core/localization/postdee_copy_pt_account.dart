@@ -132,8 +132,8 @@ const portugueseAccountUiTranslations = <String, String>{
       'Créditos de post mensais restantes: {remaining} de {total}',
   'Purchased: {posts} post · {ai} AI':
       'Comprados: {posts} de post · {ai} de IA',
-  'Your credits are kept. You can use them with Starter or Pro.':
-      'Seus créditos continuam guardados. Você pode usá-los com Starter ou Pro.',
+  'Your credits are kept. You can use them with Starter, Pro or Business.':
+      'Seus créditos continuam guardados. Você pode usá-los com Starter, Pro ou Business.',
   'This cannot be undone. Your PostDee account data is permanently deleted, scheduled posts are canceled and connected channels are disconnected. Drafts and files on this device (and device backups) may remain; delete drafts yourself or clear the app data.':
       'Isso não pode ser desfeito. Os dados da sua conta PostDee são excluídos permanentemente, os posts agendados são cancelados e os canais conectados são desconectados. Rascunhos e arquivos neste dispositivo (e nos backups do dispositivo) podem continuar; exclua os rascunhos manualmente ou limpe os dados do app.',
   'Any purchased credits remaining cannot be used after account deletion. Check your balance before confirming.':

@@ -312,7 +312,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('หน้าหลัก'), findsOneWidget);
     expect(find.text('รอส่ง'), findsWidgets);
-    expect(find.text('ส่งสำเร็จ 7 วันนี้'), findsOneWidget);
+    expect(find.text('ส่งสำเร็จใน 7 วันล่าสุด'), findsOneWidget);
     expect(find.text('ช่องทางที่เชื่อม'), findsOneWidget);
     expect(find.text('เชื่อม Instagram Reels'), findsOneWidget);
     expect(find.text('โพสต์ล่าสุด'), findsOneWidget);

@@ -380,7 +380,7 @@ void main() {
 
   group('the long-clip box', () {
     for (final (locale, heading) in const [
-      ('th', 'คลิปนี้ยาวเกิน 1 ช่องทาง'),
+      ('th', 'คลิปนี้ยาวเกินที่ 1 ช่องทางรับได้'),
       ('en', 'This video is too long for 1 channel'),
     ]) {
       testWidgets('$locale: above the card, counting the connected channel',
@@ -455,7 +455,7 @@ void main() {
       expect(
           find.descendant(
               of: _key('uploader-long-clip-heading'),
-              matching: findDisplayText('คลิปนี้ยาวเกิน 1 ช่องทาง'),
+              matching: findDisplayText('คลิปนี้ยาวเกินที่ 1 ช่องทางรับได้'),
               matchRoot: true),
           findsOneWidget);
       expect(_key('video-duration-YOUTUBE_SHORTS'), findsNothing);

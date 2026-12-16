@@ -820,7 +820,7 @@ void main() {
     );
     await _showAiPanel(tester, fixture);
     await _openStyle(tester);
-    const offNote = 'ปิดการจำอยู่ ตัวอย่างเหล่านี้จะไม่ถูกส่งให้ AI';
+    const offNote = 'การจำปิดอยู่ ตัวอย่างเหล่านี้จะไม่ถูกส่งให้ AI';
     expect(find.text(offNote), findsOneWidget);
     await _tapStyleAction(tester, find.byKey(_rememberSwitch));
     expect(find.text(offNote), findsNothing);
@@ -1014,7 +1014,7 @@ void main() {
         const CaptionWritingStyleProfile(rememberEdits: false);
     await _showAiPanel(tester, fixture);
     await _openStyle(tester);
-    expect(find.text('ปิดการจำอยู่ เพิ่มตัวอย่างของคุณเองได้ด้านล่าง'),
+    expect(find.text('การจำปิดอยู่ เพิ่มตัวอย่างของคุณเองได้ด้านล่าง'),
         findsOneWidget);
     expect(find.text('แก้แคปชั่นที่ AI เขียนแล้วกดถัดไป ตัวอย่างจะขึ้นที่นี่'),
         findsNothing);

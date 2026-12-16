@@ -32,7 +32,7 @@ String _platformList(Iterable<SocialPlatform> platforms) =>
 /// rules leave who can view and interactions to each clip (2026-11-15).
 String channelPresetTikTokChoicesLine(BuildContext context) => _t(
     context,
-    'TikTok: เลือกใครดูได้และการโต้ตอบเองทุกคลิปตามกฎของ TikTok',
+    'TikTok: เลือกว่าใครดูได้และการโต้ตอบเองทุกคลิป ตามกฎของ TikTok',
     "TikTok: choose who can view and interactions for every clip (TikTok's rules)");
 
 /// The line shown after a preset was applied: what happened, why channels
@@ -242,7 +242,7 @@ class ChannelPresetBar extends StatelessWidget {
           PostDeeBalancedWrap(child: Text(
             _filled(
                 context,
-                'บันทึกได้สูงสุด {limit} ชุด ลบหรือบันทึกทับชุดเดิมได้ในจัดการ',
+                'บันทึกได้สูงสุด {limit} ชุด ลบหรือบันทึกทับชุดเดิมได้ที่ปุ่ม "จัดการ"',
                 'You can keep up to {limit} sets. Delete one or replace one in Manage.',
                 {'limit': '$limit'}),
             style: AppTheme.captionText,
@@ -456,7 +456,7 @@ class _ChannelPresetRow extends StatelessWidget {
               PopupMenuItem(
                 key: const ValueKey('channel-preset-action-replace'),
                 value: ChannelPresetAction.replace,
-                child: Text(_t(menuContext, 'บันทึกทับด้วยช่องทางตอนนี้',
+                child: Text(_t(menuContext, 'บันทึกทับด้วยช่องทางที่เลือกอยู่',
                     'Replace with current channels')),
               ),
             PopupMenuItem(

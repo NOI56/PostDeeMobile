@@ -1755,7 +1755,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
               key: const ValueKey('clip-editor-undo'),
               icon: Icons.undo_rounded,
               iconSize: 22,
-              tooltip: clipEditText(context, 'ย้อนกลับ', 'Undo'),
+              tooltip: clipEditText(context, 'เลิกทำ', 'Undo'),
               onPressed: history.canUndo && _dragProject == null ? _undo : null,
             ),
           ),

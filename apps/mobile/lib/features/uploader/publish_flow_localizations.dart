@@ -118,7 +118,7 @@ const publishSendingNotificationTitle = 'PostDee กำลังส่งโพ�
 const publishDoneNoticeText = 'แตะเพื่อดูผลการส่ง';
 const publishFailedNoticeText =
     'ร่างยังอยู่ในเครื่อง แตะเพื่อเปิดแล้วลองอีกครั้ง';
-const publishStoppedNoticeTitle = 'PostDee หยุดส่งโพสต์นี้';
+const publishStoppedNoticeTitle = 'PostDee หยุดส่งโพสต์นี้แล้ว';
 const publishStoppedNoticeText = 'แตะเพื่อเปิดและดูรายละเอียด';
 
 String _channels(String count) =>

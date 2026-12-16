@@ -398,7 +398,7 @@ class _PostStatsScreenState extends State<PostStatsScreen> {
             'Each app counts views in its own way'),
       ),
       const SizedBox(height: AppTheme.spaceXl),
-      PostDeeBalancedWrap(child: Text(_text('โพสต์ยอดวิวสูงสุด', 'Top posts by views'),
+      PostDeeBalancedWrap(child: Text(_text('โพสต์ที่มียอดวิวสูงสุด', 'Top posts by views'),
           style: AppTheme.sectionTitle)),
       const SizedBox(height: AppTheme.spaceSm),
       if (posts.posts.isEmpty)

@@ -234,7 +234,7 @@ const _englishMessages = <String, String>{
   'ลบโลโก้': 'Remove logo',
   'ลบรูป': 'Remove image',
   'ชื่อร้าน': 'Store name',
-  'เช่น ร้านมินาขายดี': 'For example, Mina Shop',
+  'เช่น ร้านมีนาขายดี': 'For example, Mina Shop',
   'แนะนำร้านสั้น ๆ': 'Short store description',
   'ไม่บังคับ': 'Optional',
   'ร้านของคุณขายอะไร มีอะไรน่าสนใจ':

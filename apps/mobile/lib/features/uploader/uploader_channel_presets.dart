@@ -223,7 +223,7 @@ extension _UploaderChannelPresets on _UploaderScreenState {
   }
 
   String get _channelPresetLimitMessage => _channelPresetText(
-      'บันทึกได้สูงสุด {limit} ชุด ลบหรือบันทึกทับชุดเดิมได้ในจัดการ',
+      'บันทึกได้สูงสุด {limit} ชุด ลบหรือบันทึกทับชุดเดิมได้ที่ปุ่ม "จัดการ"',
       'You can keep up to {limit} sets. Delete one or replace one in Manage.',
       {'limit': '$_channelPresetLimit'});
 

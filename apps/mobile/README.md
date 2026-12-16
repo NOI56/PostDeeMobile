@@ -1,5 +1,33 @@
 # PostDee Mobile
 
+## Odd Thai wording fixed across the app (2026-12-16)
+
+- Owner request 2026-12-16, after "ตัดต่อต่อ": check the whole app for text
+  that reads oddly like that. All 3,188 Thai texts in `lib/` were read (a
+  doubled-word scan plus a read-through by area).
+- Fixed: doubled or stammering words ("ระบบเข้าสู่ระบบ", "พร้อมกัน พร้อม",
+  "ยกเลิก ยกเลิก", "เวลาโพสต์ โพสต์นี้", "เชื่อมต่อ เชื่อมต่อ", "ไม่ได้ ยังไม่ได้",
+  "PostDee PostDee" in the terms summary); wrong words ("ลดลง" for shrinking a
+  file, "ปิดรับซื้อ" for "not on sale", "7 วันนี้", "ล้างที่เลือก", "เล่นตอนนี้",
+  "ตั้งเปลี่ยนแพ็กเกจ", "เชื่อมต่อบัญชีใหม่" for reconnect, "เริ่มคลิปใหม่" for
+  replay, "ย้อนกลับ" for the clip editor's undo, now "เลิกทำ" like the rest of
+  the app); broken sentences (the TikTok ratio error, "ยาวเกิน 1 ช่องทาง",
+  "ได้ในจัดการ", "ตอนหนึ่ง…", the credit shortage run-on, "hook" in the AI
+  consent); the privacy summary line that read as if PostDee did not keep
+  account sets (Thai and English now say it keeps them and does not keep
+  passwords, as `docs/PRIVACY_POLICY.md` says); the free plan's leftover
+  credits line now names Business too (all seven languages), since Business
+  uses leftover credits from 2026-12-09; the AI caption sheet no longer says
+  "ทั้ง 4" when Threads makes five channels possible.
+- Thai changed only: the English text and the other languages stay, except
+  the leftover-credits line and the privacy line. Error texts that drafts or
+  clip sets may have saved keep their old Thai key in
+  `publish_submission_localizations.dart` and `clip_group_localizations.dart`,
+  so saved messages still translate.
+- Left for the owner or later (wording taste, not wrong): mixed terms such as
+  ฉบับร่าง/ร่าง, ปก/หน้าปก, พรีวิว/ตัวอย่าง, แชต/แชท, and "Inbox" or
+  "Paid partnership" kept in English where TikTok's own Thai screens differ.
+
 ## Confirm card buttons: one line each, centred, above the phone's buttons (2026-12-16)
 
 - Owner report 2026-12-16 (two POCO screenshots of the clip editor's

@@ -113,7 +113,7 @@ class AiCaptionConsentDialog extends StatelessWidget {
       text('ภาพนิ่งที่คัดจากคลิป', 'Still frames taken from the clip'),
       text('วิดีโอตัวอย่างของคลิป เมื่อใช้โหมดฉลาดพิเศษ',
           'A preview video of the clip in Smart mode'),
-      text('ข้อความที่คุณบอก AI ภาษา และช่องทางที่คุณเลือก',
+      text('ข้อความที่คุณบอก AI รวมถึงภาษาและช่องทางที่คุณเลือก',
           'Your instructions to AI, language and chosen channels'),
     ];
     return AlertDialog(
@@ -126,7 +126,7 @@ class AiCaptionConsentDialog extends StatelessWidget {
         children: [
           PostDeeBalancedWrap(child: Text(
             text(
-                'เพื่อเขียนแคปชั่น แฮชแท็ก และ hook PostDee จะส่งข้อมูลจากคลิปนี้ไปยังผู้ให้บริการ AI ภายนอก ซึ่งรวมถึง Google และอาจส่งเสียงไปยังผู้ให้บริการถอดเสียงภายนอกเป็นทางสำรอง',
+                'PostDee จะส่งข้อมูลจากคลิปนี้ไปยังผู้ให้บริการ AI ภายนอก ซึ่งรวมถึง Google เพื่อเขียนแคปชั่น แฮชแท็ก และประโยคเปิด และอาจส่งเสียงไปยังผู้ให้บริการถอดเสียงภายนอกเป็นทางสำรอง',
                 'To write captions, hashtags and hooks, PostDee sends data from this clip to an external AI provider, including Google. Audio may also go to an external transcription provider as a backup.'),
             style: bodyStyle,
           )),

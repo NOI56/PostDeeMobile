@@ -540,7 +540,7 @@ class PlatformCaptionPreviewSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final platforms = captionPlatforms.where(captions.containsKey).toList();
     final count = platforms.length;
-    final countLabel = count == 4 ? 'ทั้ง 4 ช่องทาง' : '$count ช่องทาง';
+    final countLabel = '$count ช่องทาง';
     return SizedBox(
       key: const ValueKey('uploader-platform-ai-preview'),
       height: MediaQuery.sizeOf(context).height * .85,
@@ -611,7 +611,7 @@ class PlatformCaptionPreviewSheet extends StatelessWidget {
                 onPressed:
                     count > 0 ? () => Navigator.pop(context, true) : null,
                 child: CaptionText(
-                    count == 4 ? 'ใช้ทั้ง 4 แคปชั่น' : 'ใช้ $count แคปชั่น'),
+                    'ใช้ $count แคปชั่น'),
               )),
             ),
           ),

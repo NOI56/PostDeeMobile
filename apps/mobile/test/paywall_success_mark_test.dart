@@ -187,7 +187,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('paywall-change-scheduled-dialog')),
         findsOneWidget);
-    expect(find.text('ตั้งเปลี่ยนแพ็กเกจแล้ว'), findsOneWidget);
+    expect(find.text('ตั้งเวลาเปลี่ยนแพ็กเกจแล้ว'), findsOneWidget);
     expect(find.byType(PostDeeSuccessMark), findsNothing);
   });
 

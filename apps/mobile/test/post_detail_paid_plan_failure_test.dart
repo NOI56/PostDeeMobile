@@ -4,7 +4,7 @@ import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/features/posts/post_detail_screen.dart';
 
 const _paidPlanReason =
-    'สาเหตุ: แพ็กเกจหมดอายุก่อนถึงเวลาโพสต์ โพสต์นี้จึงไม่ถูกส่ง ต่ออายุแพ็กเกจแล้วสร้างโพสต์ใหม่';
+    'สาเหตุ: แพ็กเกจหมดอายุก่อนถึงเวลาที่ตั้งไว้ โพสต์นี้จึงไม่ถูกส่ง ต่ออายุแพ็กเกจแล้วสร้างโพสต์ใหม่';
 
 PostSummaryResult _failedPost(List<PostPlatformResult> results) =>
     PostSummaryResult(

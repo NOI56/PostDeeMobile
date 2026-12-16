@@ -325,7 +325,7 @@ class _ClipSplitRangePreviewScreenState
               widget.owner.isCurrent,
           playbackLabel: clipSplitText(
               context,
-              value?.isPlaying ?? false ? 'หยุดตัวอย่าง' : 'เล่นตอนนี้',
+              value?.isPlaying ?? false ? 'หยุดตัวอย่าง' : 'เล่นตัวอย่าง',
               value?.isPlaying ?? false ? 'Pause preview' : 'Play this part'),
           onTogglePlayback: () => unawaited(_togglePlayback()),
           hasStartedPlayback: value?.isPlaying ?? false,

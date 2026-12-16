@@ -243,7 +243,7 @@ void main() {
         ('I-edit ang AI caption at i-tap ang Susunod. Lalabas dito ang mga '
             'halimbawa mo.'),
       ],
-      'ปิดการจำอยู่ ตัวอย่างเหล่านี้จะไม่ถูกส่งให้ AI': [
+      'การจำปิดอยู่ ตัวอย่างเหล่านี้จะไม่ถูกส่งให้ AI': [
         'Remembering is off. These examples are not sent to the AI.',
         'Đang tắt ghi nhớ. Các ví dụ này sẽ không được gửi cho AI.',
         'Naka-off ang pagtanda. Hindi ipapadala sa AI ang mga halimbawang ito.',
@@ -306,7 +306,7 @@ void main() {
         ("Naka-pin ang lahat ng 3 halimbawa. Hindi tatandaan ang mga bagong edit "
             "hangga't hindi mo inaalis ang pin sa isa."),
       ],
-      'ปิดการจำอยู่ เพิ่มตัวอย่างของคุณเองได้ด้านล่าง': [
+      'การจำปิดอยู่ เพิ่มตัวอย่างของคุณเองได้ด้านล่าง': [
         'Remembering is off. You can still add your own example below.',
         'Đang tắt ghi nhớ. Bạn vẫn có thể thêm ví dụ của mình bên dưới.',
         ('Naka-off ang pagtanda. Puwede ka pa ring magdagdag ng sarili mong '

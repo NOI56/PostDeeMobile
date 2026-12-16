@@ -1346,8 +1346,8 @@ class _WebPlanColumns extends StatelessWidget {
             PostDeeBalancedWrap(child: Text(
                 keepWordsTogether(_profileText(
                     context,
-                    'เครดิตยังอยู่ ใช้ได้เมื่อสมัคร Starter หรือ Pro',
-                    'Your credits are kept. You can use them with Starter or Pro.')),
+                    'เครดิตยังอยู่ ใช้ได้เมื่อสมัคร Starter, Pro หรือ Business',
+                    'Your credits are kept. You can use them with Starter, Pro or Business.')),
                 style: AppTheme.captionText)),
           ],
         ],

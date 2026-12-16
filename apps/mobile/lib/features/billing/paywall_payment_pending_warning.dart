@@ -33,7 +33,7 @@ Future<bool> confirmPurchaseWhilePaymentPending(
         TextButton(
           key: const ValueKey('paywall-payment-pending-buy'),
           onPressed: () => Navigator.of(dialogContext).pop(true),
-          child: Text(postDeeText(dialogContext, 'ซื้อต่อ', 'Buy anyway')),
+          child: Text(postDeeText(dialogContext, 'ซื้อเลย', 'Buy anyway')),
         ),
       ],
     ),

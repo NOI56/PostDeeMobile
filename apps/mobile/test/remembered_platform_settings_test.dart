@@ -809,7 +809,7 @@ void main() {
     await completeYouTube(tester, synthetic: true);
     await tapKey(tester, _saveKey);
     expect(
-        find.text('ใช้การตั้งค่ากับคลิปนี้แล้ว แต่จำค่าไว้ครั้งถัดไปไม่สำเร็จ'),
+        find.text('ใช้การตั้งค่ากับคลิปนี้แล้ว แต่จำค่าไว้ใช้ครั้งถัดไปไม่สำเร็จ'),
         findsOneWidget);
     expect(find.textContaining('private-storage-error'), findsNothing);
     await openSettings(tester);

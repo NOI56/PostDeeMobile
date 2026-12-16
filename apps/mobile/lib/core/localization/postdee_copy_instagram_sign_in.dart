@@ -37,10 +37,6 @@ const instagramSignInUiTranslations = <String, (String, String)>{
     'Kung nag-sign up ka sa Instagram gamit ang Facebook o nakalimutan mo ang password, i-tap ang "Forgot password" sa page na iyon para gumawa muna ng password.'
   ),
   // Facebook sign-in for Instagram and connecting on a computer (2026-12-16).
-  'If your Instagram account is linked to a Facebook Page you manage, you can connect through Facebook instead and sign in with your Facebook account.': (
-    'Nếu tài khoản Instagram của bạn đã liên kết với Trang Facebook do bạn quản lý, bạn có thể kết nối qua Facebook và đăng nhập bằng tài khoản Facebook của mình.',
-    'Kung naka-link ang Instagram account mo sa Facebook Page na pinamamahalaan mo, puwede kang kumonekta sa pamamagitan ng Facebook at mag-sign in gamit ang Facebook account mo.'
-  ),
   'Connect through Facebook': (
     'Kết nối qua Facebook',
     'Kumonekta gamit ang Facebook'
@@ -77,8 +73,6 @@ const instagramSignInJapaneseUiTranslations = <String, String>{
   'If you signed up for Instagram with Facebook or forgot the password, tap "Forgot password" on that page to set one first.':
       'Facebookを使ってInstagramに登録した場合やパスワードを忘れた場合は、そのページで「パスワードを忘れた場合」をタップして、先にパスワードを設定してください。',
   // Facebook sign-in for Instagram and connecting on a computer (2026-12-16).
-  'If your Instagram account is linked to a Facebook Page you manage, you can connect through Facebook instead and sign in with your Facebook account.':
-      'Instagramアカウントが、あなたが管理するFacebookページにリンクされている場合は、Facebook経由で連携し、Facebookアカウントでログインすることもできます。',
   'Connect through Facebook':
       'Facebook経由で連携',
   'Connect through Instagram':
@@ -106,8 +100,6 @@ const instagramSignInSpanishUiTranslations = <String, String>{
   'If you signed up for Instagram with Facebook or forgot the password, tap "Forgot password" on that page to set one first.':
       'Si te registraste en Instagram con Facebook u olvidaste la contraseña, toca "¿Olvidaste tu contraseña?" en esa página para crear una primero.',
   // Facebook sign-in for Instagram and connecting on a computer (2026-12-16).
-  'If your Instagram account is linked to a Facebook Page you manage, you can connect through Facebook instead and sign in with your Facebook account.':
-      'Si tu cuenta de Instagram está vinculada a una página de Facebook que administras, también puedes conectarla a través de Facebook e iniciar sesión con tu cuenta de Facebook.',
   'Connect through Facebook':
       'Conectar con Facebook',
   'Connect through Instagram':
@@ -135,8 +127,6 @@ const instagramSignInPortugueseUiTranslations = <String, String>{
   'If you signed up for Instagram with Facebook or forgot the password, tap "Forgot password" on that page to set one first.':
       'Se você criou o Instagram com o Facebook ou esqueceu a senha, toque em "Esqueceu a senha?" nessa página para criar uma primeiro.',
   // Facebook sign-in for Instagram and connecting on a computer (2026-12-16).
-  'If your Instagram account is linked to a Facebook Page you manage, you can connect through Facebook instead and sign in with your Facebook account.':
-      'Se a sua conta do Instagram estiver vinculada a uma Página do Facebook que você gerencia, você também pode conectar pelo Facebook e entrar com a sua conta do Facebook.',
   'Connect through Facebook':
       'Conectar pelo Facebook',
   'Connect through Instagram':

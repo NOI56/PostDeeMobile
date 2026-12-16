@@ -1,5 +1,32 @@
 # PostDee Mobile
 
+## Instagram and Facebook ask the account type first (2026-12-16)
+
+- Owner request 2026-12-16, after trying a competitor app whose connect step
+  explains professional, personal and Facebook-Page accounts. Mockups were
+  approved from `test/connect_type_picker_preview_test.dart` (now a capture
+  test of the real sheets; renders in
+  `artifacts/connect-type-picker-2026-12-16`).
+- Connect or Reconnect on Instagram Reels or Facebook Reels (Connections, phone
+  and website) opens `connect_account_type_sheet.dart` instead of the connect
+  guide. Instagram: "มืออาชีพ" goes to Instagram's own sign-in, "ส่วนตัว" opens
+  the professional-account steps (`InstagramProAccountGuidePage.steps`), and
+  "ผ่าน Facebook" (only while the server sends `facebookLoginAvailable`) goes
+  to the Facebook sign-in. Facebook: "เพจ" connects; "โปรไฟล์ส่วนตัว" and
+  "กลุ่ม" explain that PostDee posts only to Pages, with a create-page link. A
+  "ดูว่าแต่ละแบบทำอะไรได้" toggle shows what each kind does; account set 2 or
+  later shows the use-another-account note. TikTok, YouTube Shorts and Threads
+  keep the connect guide.
+- The after-failure hint's own-login and professional-check buttons now go
+  straight to Instagram's sign-in (the seller already chose). Copy in seven
+  languages (`postdee_copy_connect_account_type.dart`); the replaced guide
+  notes and their copy were removed.
+- Reminder posting for personal Instagram and Facebook profiles or groups is
+  planned in `docs/superpowers/plans/2026-12-16-reminder-channels.md`; the
+  personal rows get their reminder choice only when that ships.
+- Checked: `test/connect_account_type_sheet_test.dart` and the updated connect
+  tests, guards and copy catalogs, `flutter analyze`. Not checked on a phone.
+
 ## Website Home in two columns (2026-12-16)
 
 - Owner request 2026-12-16 (a screenshot of the website Home): the page looked

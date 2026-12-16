@@ -42,6 +42,10 @@ const _instagramHintThaiWeb = 'ยังเชื่อม Instagram ไม่�
 const _instagramHintThai = '$_instagramHintThaiWeb\n$_computerThai';
 const _threadsHintThai =
     'ยังเชื่อม Threads ไม่สำเร็จ\n$_threadsGuideThai\n$_computerThai';
+// 2026-12-16: Instagram's Connect asks the account type first instead of
+// opening the guide; its sheet keeps the forgotten-password line.
+const _instagramForgotThai =
+    'จำรหัส Instagram ไม่ได้ ให้กด "ลืมรหัสผ่าน" ในหน้าเข้าสู่ระบบเพื่อตั้งรหัสใหม่';
 const _facebookHintThai = 'ยังเชื่อม Instagram ผ่าน Facebook ไม่สำเร็จ\n'
     'บัญชี Instagram ต้องเป็นบัญชีมืออาชีพที่ผูกกับเพจ Facebook ที่คุณดูแล ถ้ายังไม่ได้ผูก ให้เชื่อมด้วยชื่อผู้ใช้และรหัสผ่าน Instagram แทน\n'
     '$_computerThai';
@@ -168,6 +172,25 @@ Finder _key(String value) => find.byKey(ValueKey(value));
 final _hint = _key('connections-instagram-sign-in-hint');
 final _instagramGuideNote = _key('connect-guide-instagram-sign-in-note');
 final _proCheckInHint = _key('connections-instagram-pro-check');
+final _typeSheet = _key('connect-account-type-sheet');
+final _typeSheetClose = _key('connect-account-type-close');
+final _professional = _key('connect-account-type-professional');
+final _forgotNote = _key('connect-account-type-forgot-password');
+
+/// The tap that goes on from the sheet that opens before [platform]'s
+/// connection page: the account type sheet's professional account or Page
+/// for Instagram and Facebook, the guide's Continue for the rest.
+Finder _continueFor(String platform) => switch (platform) {
+      'INSTAGRAM_REELS' => _professional,
+      'FACEBOOK_REELS' => _key('connect-account-type-page'),
+      _ => _key('connect-guide-continue'),
+    };
+
+/// The close button of the sheet open for [platform].
+Finder _closeFor(String platform) =>
+    const {'INSTAGRAM_REELS', 'FACEBOOK_REELS'}.contains(platform)
+        ? _typeSheetClose
+        : _key('connect-guide-close');
 
 /// The message text of the notice found by [notice], not its icon.
 Finder _messageOf(Finder notice) => find.descendant(
@@ -182,10 +205,11 @@ Future<void> _tap(WidgetTester tester, Finder target) async {
   await tester.pumpAndSettle();
 }
 
-/// Connect [platform] through the guide, leave for its page and come back.
+/// Connect [platform] through its guide or account type sheet, leave for
+/// its page and come back.
 Future<void> _connectAndReturn(WidgetTester tester, String platform) async {
   await _tap(tester, _key('profile-platform-connect-$platform'));
-  await _tap(tester, _key('connect-guide-continue'));
+  await _tap(tester, _continueFor(platform));
   tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
   await tester.pump();
   tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -205,15 +229,21 @@ void main() {
   });
 
   testWidgets(
-      'the Instagram and Threads guides say what their sign-in needs; others do not',
+      'the Instagram and Threads sheets say what their sign-in needs; others do not',
       (tester) async {
     await tester.pumpWidget(_app(_Api(_connections())));
     await tester.pumpAndSettle();
 
+    // Instagram asks the account type (2026-12-16): personal cannot connect,
+    // and a forgotten password is reset on the sign-in page.
     await _tap(tester, _key('profile-platform-connect-INSTAGRAM_REELS'));
-    expect(_instagramGuideNote, findsOneWidget);
-    expect(findDisplayText(_instagramGuideThai), findsOneWidget);
-    await _tap(tester, _key('connect-guide-close'));
+    expect(_typeSheet, findsOneWidget);
+    expect(_instagramGuideNote, findsNothing);
+    expect(findDisplayText('ยังเชื่อมไม่ได้ เปลี่ยนเป็นมืออาชีพได้ฟรี'),
+        findsOneWidget);
+    expect(_forgotNote, findsOneWidget);
+    expect(findDisplayText(_instagramForgotThai), findsOneWidget);
+    await _tap(tester, _typeSheetClose);
 
     await _tap(tester, _key('profile-platform-connect-THREADS'));
     expect(_instagramGuideNote, findsOneWidget);
@@ -225,7 +255,8 @@ void main() {
       if (connect.evaluate().isEmpty) continue;
       await _tap(tester, connect);
       expect(_instagramGuideNote, findsNothing, reason: platform);
-      await _tap(tester, _key('connect-guide-close'));
+      expect(_forgotNote, findsNothing, reason: platform);
+      await _tap(tester, _closeFor(platform));
     }
   });
 
@@ -280,7 +311,7 @@ void main() {
     expect(_hint, findsOneWidget);
 
     await _tap(tester, _key('profile-platform-connect-INSTAGRAM_REELS'));
-    await _tap(tester, _key('connect-guide-continue'));
+    await _tap(tester, _professional);
     expect(_hint, findsNothing);
   });
 
@@ -365,11 +396,13 @@ void main() {
     await _tap(tester, _key('profile-platform-connect-INSTAGRAM_REELS'));
     expect(
         findDisplayText(
-            "A personal account cannot connect. You can switch to a professional account for free in the Instagram app's settings.\n"
-            "Sign in with your Instagram username and password, which is not your Facebook password. Don't use the Facebook button: the page can get stuck there.\n"
-            'If you signed up for Instagram with Facebook or forgot the password, tap "Forgot password" on that page to set one first.'),
+            "Can't connect yet. Switching to professional is free."),
         findsOneWidget);
-    await _tap(tester, _key('connect-guide-continue'));
+    expect(
+        findDisplayText(
+            'Forgot your Instagram password? Tap "Forgot password" on the sign-in page to set a new one.'),
+        findsOneWidget);
+    await _tap(tester, _professional);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     await tester.pump();
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -396,7 +429,7 @@ void main() {
     expect(find.textContaining('Threads'), findsWidgets);
   });
 
-  testWidgets('the Instagram guide keeps "ครีเอเตอร์" on one line',
+  testWidgets('the Instagram sheet keeps "ครีเอเตอร์" on one line',
       (tester) async {
     tester.view.physicalSize = const Size(393, 852);
     tester.view.devicePixelRatio = 1;
@@ -418,9 +451,8 @@ void main() {
     expectWordOnOneLine(
         tester,
         find.descendant(
-            of: _key('connect-guide-step-2'),
-            matching: find.byWidgetPredicate((widget) =>
-                widget is Text && (widget.data ?? '').contains('Instagram'))),
+            of: _professional,
+            matching: findDisplayText('บัญชีธุรกิจหรือครีเอเตอร์')),
         'ครีเอเตอร์');
   });
 
@@ -446,10 +478,20 @@ void main() {
       await tester.pumpAndSettle();
 
       await _tap(tester, _key('profile-platform-connect-INSTAGRAM_REELS'));
-      for (final word in ['มืออาชีพ', 'ชื่อผู้ใช้', 'รหัสผ่าน', 'Facebook']) {
-        expectWordOnOneLine(tester, _messageOf(_instagramGuideNote), word);
+      await _tap(tester, _key('connect-account-type-details'));
+      expectWordOnOneLine(tester,
+          findDisplayText('ยังเชื่อมไม่ได้ เปลี่ยนเป็นมืออาชีพได้ฟรี'), 'มืออาชีพ');
+      for (final word in ['ชื่อผู้ใช้', 'รหัสผ่าน', 'Instagram']) {
+        expectWordOnOneLine(
+            tester,
+            findDisplayText(
+                'เข้าสู่ระบบด้วยชื่อผู้ใช้และรหัสผ่าน Instagram แล้วกดอนุญาต'),
+            word);
       }
-      await _tap(tester, _key('connect-guide-continue'));
+      for (final word in ['Instagram', 'ลืมรหัสผ่าน']) {
+        expectWordOnOneLine(tester, _messageOf(_forgotNote), word);
+      }
+      await _tap(tester, _professional);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
       await tester.pump();
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -497,7 +539,7 @@ void main() {
 
     Future<void> openInstagramTab(WidgetTester tester) async {
       await _tap(tester, _key('profile-platform-connect-INSTAGRAM_REELS'));
-      await _tap(tester, _key('connect-guide-continue'));
+      await _tap(tester, _professional);
       await _tap(tester, _key('connect-web-open'));
     }
 
@@ -558,29 +600,33 @@ void main() {
   // 2026-12-16: where the server allows it, Instagram can also be connected
   // by signing in through Facebook (an account linked to a Facebook Page).
   group('Facebook sign-in for Instagram', () {
-    final facebookInGuide = _key('connect-guide-instagram-facebook-login');
+    final facebookInSheet = _key('connect-account-type-through-facebook');
     final facebookInHint = _key('connections-instagram-facebook-login');
     final instagramInHint = _key('connections-instagram-own-login');
 
-    testWidgets('the guide offers it, and it asks for a Facebook link',
+    testWidgets('the account type sheet offers it, and it asks for a Facebook link',
         (tester) async {
       final api = _Api(_connections(facebookLogin: true));
       await tester.pumpWidget(_app(api));
       await tester.pumpAndSettle();
 
       await _tap(tester, _key('profile-platform-connect-INSTAGRAM_REELS'));
-      expect(facebookInGuide, findsOneWidget);
+      expect(facebookInSheet, findsOneWidget);
+      expect(findDisplayText('หรือเชื่อมด้วยวิธีอื่น'), findsOneWidget);
       expect(
-          findDisplayText(
-              'ถ้าบัญชี Instagram ผูกกับเพจ Facebook ที่คุณดูแลอยู่แล้ว เชื่อมผ่าน Facebook แทนได้ โดยเข้าสู่ระบบด้วยบัญชี Facebook ของคุณ'),
+          find.descendant(
+              of: facebookInSheet,
+              matching:
+                  findDisplayText('สำหรับ Instagram ที่ผูกกับเพจ Facebook')),
           findsOneWidget);
-      await _tap(tester, facebookInGuide);
-      expect(_key('connect-guide-sheet'), findsNothing);
+      await _tap(tester, facebookInSheet);
+      expect(_typeSheet, findsNothing);
       expect(api.facebookLinkRequests, 1);
       expect(api.linkRequests, isEmpty);
 
       // The attempt comes back empty: the Facebook hint, and a way back to
-      // Instagram's own sign-in, which opens the guide first.
+      // Instagram's own sign-in. That button already says how to sign in,
+      // so it goes straight to it without asking the account type again.
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
       await tester.pump();
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -589,13 +635,14 @@ void main() {
       expect(facebookInHint, findsNothing);
       expect(_proCheckInHint, findsOneWidget);
       await _tap(tester, instagramInHint);
-      await _tap(tester, _key('connect-guide-continue'));
+      expect(_typeSheet, findsNothing);
+      expect(_key('connect-guide-sheet'), findsNothing);
       expect(api.linkRequests, ['INSTAGRAM_REELS']);
       expect(api.facebookLinkRequests, 1);
     });
 
     testWidgets(
-        'the hint after an Instagram sign-in offers Facebook without the guide',
+        'the hint after an Instagram sign-in offers Facebook without a sheet',
         (tester) async {
       final api = _Api(_connections(facebookLogin: true));
       await tester.pumpWidget(_app(api));
@@ -606,6 +653,7 @@ void main() {
 
       await _tap(tester, facebookInHint);
       expect(_key('connect-guide-sheet'), findsNothing);
+      expect(_typeSheet, findsNothing);
       expect(api.facebookLinkRequests, 1);
       expect(_hint, findsNothing);
     });
@@ -617,8 +665,9 @@ void main() {
       await tester.pumpAndSettle();
 
       await _tap(tester, _key('profile-platform-connect-INSTAGRAM_REELS'));
-      expect(facebookInGuide, findsNothing);
-      await _tap(tester, _key('connect-guide-continue'));
+      expect(facebookInSheet, findsNothing);
+      expect(findDisplayText('หรือเชื่อมด้วยวิธีอื่น'), findsNothing);
+      await _tap(tester, _professional);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
       await tester.pump();
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -629,7 +678,9 @@ void main() {
       api.connections = _connections(facebookLogin: true);
       await _tap(tester, _key('profile-platforms-refresh'));
       await _tap(tester, _key('profile-platform-connect-THREADS'));
-      expect(facebookInGuide, findsNothing);
+      expect(_key('connect-guide-sheet'), findsOneWidget);
+      expect(_typeSheet, findsNothing);
+      expect(facebookInSheet, findsNothing);
       await _tap(tester, _key('connect-guide-close'));
       expect(api.facebookLinkRequests, 0);
     });
@@ -639,14 +690,15 @@ void main() {
           locale: const Locale('en')));
       await tester.pumpAndSettle();
       await _tap(tester, _key('profile-platform-connect-INSTAGRAM_REELS'));
-      expect(findDisplayText('Connect through Facebook'), findsOneWidget);
-      await _tap(tester, _key('connect-guide-close'));
+      expect(findDisplayText('Through Facebook'), findsOneWidget);
+      await _tap(tester, _typeSheetClose);
 
       await tester.pumpWidget(_app(_Api(_connections(facebookLogin: true)),
           locale: const Locale('ja')));
       await tester.pumpAndSettle();
       await _tap(tester, _key('profile-platform-connect-INSTAGRAM_REELS'));
-      expect(findDisplayText('Facebook経由で連携'), findsOneWidget);
+      expect(findDisplayText('Facebook経由'), findsOneWidget);
+      expect(find.text('Through Facebook'), findsNothing);
     });
   });
 
@@ -654,44 +706,47 @@ void main() {
   // professional account open the check that asks whether the profile shows
   // the professional dashboard, then shows how to switch or what else to try.
   group('professional-account check', () {
-    final proCheckInGuide = _key('connect-guide-instagram-pro-check');
+    // Since 2026-12-16 the Instagram account type sheet opens it from
+    // "ดูประเภทบัญชีของฉันได้จากที่ไหน", and its personal row opens the steps.
+    final proCheckInSheet = _key('connect-account-type-where');
     final proGuide = _key('instagram-pro-guide');
     final connectGuide = _key('connect-guide-sheet');
 
-    testWidgets('the Instagram guide opens it, and connecting there continues',
+    testWidgets('the Instagram sheet opens it, and connecting there continues',
         (tester) async {
       final api = _Api(_connections());
       await tester.pumpWidget(_app(api));
       await tester.pumpAndSettle();
 
       await _tap(tester, _key('profile-platform-connect-INSTAGRAM_REELS'));
-      expect(proCheckInGuide, findsOneWidget);
-      expect(findDisplayText('ดูวิธีเปลี่ยนเป็นบัญชีมืออาชีพ'), findsOneWidget);
-      await _tap(tester, proCheckInGuide);
+      expect(proCheckInSheet, findsOneWidget);
+      expect(findDisplayText('ดูประเภทบัญชีของฉันได้จากที่ไหน'), findsOneWidget);
+      await _tap(tester, proCheckInSheet);
       expect(proGuide, findsOneWidget);
 
       await _tap(tester, _key('instagram-pro-guide-professional'));
       await _tap(tester, _key('instagram-pro-guide-connect'));
       expect(proGuide, findsNothing);
+      expect(_typeSheet, findsNothing);
       expect(connectGuide, findsNothing);
       expect(api.linkRequests, ['INSTAGRAM_REELS']);
     });
 
-    testWidgets('closing it leaves the guide open and asks for nothing',
+    testWidgets('closing it leaves the sheet open and asks for nothing',
         (tester) async {
       final api = _Api(_connections());
       await tester.pumpWidget(_app(api));
       await tester.pumpAndSettle();
 
       await _tap(tester, _key('profile-platform-connect-INSTAGRAM_REELS'));
-      await _tap(tester, proCheckInGuide);
+      await _tap(tester, proCheckInSheet);
       await _tap(tester, _key('instagram-pro-guide-close'));
       expect(proGuide, findsNothing);
-      expect(connectGuide, findsOneWidget);
+      expect(_typeSheet, findsOneWidget);
       expect(api.linkRequests, isEmpty);
     });
 
-    testWidgets('only the Instagram guide has it', (tester) async {
+    testWidgets('only the Instagram sheet has it', (tester) async {
       await tester.pumpWidget(_app(_Api(_connections())));
       await tester.pumpAndSettle();
 
@@ -704,8 +759,10 @@ void main() {
         final connect = _key('profile-platform-connect-$platform');
         if (connect.evaluate().isEmpty) continue;
         await _tap(tester, connect);
-        expect(proCheckInGuide, findsNothing, reason: platform);
-        await _tap(tester, _key('connect-guide-close'));
+        expect(proCheckInSheet, findsNothing, reason: platform);
+        expect(_key('connect-account-type-personal'), findsNothing,
+            reason: platform);
+        await _tap(tester, _closeFor(platform));
       }
     });
 
@@ -722,9 +779,10 @@ void main() {
       await _tap(tester, _key('instagram-pro-guide-personal'));
       await _tap(tester, _key('instagram-pro-guide-connect'));
       expect(proGuide, findsNothing);
-      // A new connect starts with its guide, like the channel's button.
-      expect(connectGuide, findsOneWidget);
-      await _tap(tester, _key('connect-guide-continue'));
+      // The check settled the account type, so the new connect goes
+      // straight to Instagram's own sign-in (2026-12-16).
+      expect(_typeSheet, findsNothing);
+      expect(connectGuide, findsNothing);
       expect(api.linkRequests, ['INSTAGRAM_REELS', 'INSTAGRAM_REELS']);
     });
 

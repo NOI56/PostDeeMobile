@@ -25,6 +25,7 @@ import '../shared/postdee_success_mark.dart';
 import '../shared/postdee_toast.dart';
 import '../web/web_page_header.dart';
 import '../web/web_shell_scope.dart';
+import 'connect_account_type_sheet.dart';
 import 'connect_guide_sheet.dart';
 import 'extra_account_sets_sheet.dart';
 import 'facebook_page_choice_sheet.dart';
@@ -41,6 +42,7 @@ import 'youtube_channel_help.dart';
 export 'threads_availability.dart' show threadsListedOut;
 
 part 'connections_attempt_errors.dart';
+part 'connections_connect_choice.dart';
 part 'connections_facebook_page_hint.dart';
 part 'connections_instagram_sign_in_hint.dart';
 part 'connections_plan_lock.dart';
@@ -1042,29 +1044,20 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         : socialAccountSetDefaultLabel(context, setNumber);
   }
 
-  /// [throughFacebook]: the Instagram hint's button chose Facebook sign-in,
-  /// so the guide (read before) does not open again.
-  Future<void> _connect(SocialPlatform platform,
-      {bool throughFacebook = false}) async {
+  /// [throughFacebook] null asks first ([_askBeforeConnect]); the Instagram
+  /// hint's buttons already chose how to sign in, so nothing opens again.
+  Future<void> _connect(SocialPlatform platform, {bool? throughFacebook}) async {
     if (_actionsLocked) return;
     final isWeb = PostDeeLayout.isWeb;
     final returnTarget = socialConnectReturnTarget(isWeb: isWeb);
-    // Say what is about to happen before anything is requested, so closing
-    // the guide leaves no connection link or attempt behind.
+    // Ask before anything is requested, so closing the sheet leaves no
+    // connection link or attempt behind.
     final guideGeneration = _operationGeneration;
     final guideOwner = _ownerUserId;
-    final choice = throughFacebook
-        ? ConnectGuideChoice.connectThroughFacebook
-        : await showConnectGuideChoice(
-            context: context,
-            platform: platform,
-            returnsAutomatically: returnTarget != null,
-            opensInBrowserTab: isWeb,
-            connectsAnotherAccountSet: (_selectedSet?.setNumber ?? 1) > 1,
-            offersFacebookLogin: _offersFacebookLogin(platform),
-          );
-    final viaFacebook = choice == ConnectGuideChoice.connectThroughFacebook;
-    if (choice == null ||
+    final viaFacebook = throughFacebook ??
+        await _askBeforeConnect(platform,
+            returnsAutomatically: returnTarget != null, isWeb: isWeb);
+    if (viaFacebook == null ||
         !_operationIsCurrent(guideGeneration, guideOwner) ||
         _actionsLocked) {
       return;

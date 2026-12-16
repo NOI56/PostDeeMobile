@@ -119,7 +119,8 @@ describe('createPrismaPostRepository', () => {
       { id: 'post-recovery', platforms: ['TIKTOK'] }
     ]);
     expect(findMany).toHaveBeenCalledWith({
-      where: { status: 'PUBLISHING' },
+      // Reminder posts wait for the member, not for startup recovery.
+      where: { status: 'PUBLISHING', OR: [{ publishProvider: null }, { publishProvider: { not: 'REMINDER' } }] },
       select: { id: true, selectedPlatforms: true },
       orderBy: { createdAt: 'desc' }
     });
@@ -160,7 +161,9 @@ describe('createPrismaPostRepository', () => {
           lt: new Date('2026-07-01T00:00:00.000Z')
         },
         // A paid month never counts welcome-grant posts (2026-12-10).
-        freeWelcome: false
+        freeWelcome: false,
+        // Unit-free reminder posts never count (2026-12-16).
+        unitFree: false
       },
       select: { createdAt: true, selectedPlatforms: true, addonPostUnits: true, refundedPlatforms: true }
     });
@@ -180,7 +183,7 @@ describe('createPrismaPostRepository', () => {
     await expect(repository.countMonthlyPostUnits({ userId: 'seller-window', now: '2027-01-05T00:00:00.000Z', quotaWindow }))
       .resolves.toBe(3);
     expect(findMany).toHaveBeenCalledWith({
-      where: { userId: 'seller-window', createdAt: { gte: new Date(quotaWindow.start), lt: new Date(quotaWindow.end) } },
+      where: { userId: 'seller-window', createdAt: { gte: new Date(quotaWindow.start), lt: new Date(quotaWindow.end) }, unitFree: false },
       select: { createdAt: true, selectedPlatforms: true, addonPostUnits: true, refundedPlatforms: true }
     });
   });
@@ -209,7 +212,7 @@ describe('createPrismaPostRepository', () => {
     await expect(repository.createWithinMonthlyLimit({ ...input, platforms: ['TIKTOK', 'YOUTUBE_SHORTS'],
       now: '2027-01-05T00:00:00.000Z' })).resolves.toMatchObject({ ok: true, created: true });
     expect(transactionPost.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { userId: 'seller-window', createdAt: { gte: new Date(quotaWindow.start), lt: new Date(quotaWindow.end) } }
+      where: { userId: 'seller-window', createdAt: { gte: new Date(quotaWindow.start), lt: new Date(quotaWindow.end) }, unitFree: false }
     }));
     // At or after the window's end nothing is left, whatever was used.
     transactionPost.findMany.mockResolvedValue([]);
@@ -557,7 +560,9 @@ describe('createPrismaPostRepository', () => {
         OR: [
           { scheduledAt: null },
           { scheduledAt: new Date('2026-06-01T01:00:00.000Z') }
-        ]
+        ],
+        // Nobody publishes a reminder post.
+        AND: [{ OR: [{ publishProvider: null }, { publishProvider: { not: 'REMINDER' } }] }]
       },
       data: { status: 'PUBLISHING' }
     });
@@ -633,7 +638,9 @@ describe('createPrismaPostRepository', () => {
           lt: new Date('2026-07-01T00:00:00.000Z')
         },
         // A paid month never counts welcome-grant posts (2026-12-10).
-        freeWelcome: false
+        freeWelcome: false,
+        // Unit-free reminder posts never count (2026-12-16).
+        unitFree: false
       },
       select: { createdAt: true, selectedPlatforms: true, addonPostUnits: true, refundedPlatforms: true }
     });

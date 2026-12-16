@@ -301,6 +301,7 @@ describe('createPrismaSocialConnectionRepository', () => {
         externalAccountId: true,
         providerPlacementId: true,
         providerDisconnectedAt: true,
+        accountKind: true,
         connectedAt: true,
         updatedAt: true
       }
@@ -385,7 +386,9 @@ describe('createPrismaSocialConnectionRepository', () => {
         displayName: 'Seller TikTok',
         externalAccountId: '@seller-1',
         providerPlacementId: null,
-        providerDisconnectedAt: null
+        providerDisconnectedAt: null,
+        // Only reminder channels keep a kind; any other save clears it.
+        accountKind: null
       },
       create: {
         userId: 'seller-1',
@@ -396,7 +399,9 @@ describe('createPrismaSocialConnectionRepository', () => {
         displayName: 'Seller TikTok',
         externalAccountId: '@seller-1',
         providerPlacementId: null,
-        providerDisconnectedAt: null
+        providerDisconnectedAt: null,
+        // Only reminder channels keep a kind; any other save clears it.
+        accountKind: null
       },
       select: {
         id: true,
@@ -409,6 +414,7 @@ describe('createPrismaSocialConnectionRepository', () => {
         externalAccountId: true,
         providerPlacementId: true,
         providerDisconnectedAt: true,
+        accountKind: true,
         connectedAt: true,
         updatedAt: true
       }
@@ -463,7 +469,9 @@ describe('createPrismaSocialConnectionRepository', () => {
         displayName: null,
         externalAccountId: null,
         providerPlacementId: null,
-        providerDisconnectedAt: null
+        providerDisconnectedAt: null,
+        // Only reminder channels keep a kind; any other save clears it.
+        accountKind: null
       },
       create: {
         userId: 'seller-1',
@@ -474,7 +482,9 @@ describe('createPrismaSocialConnectionRepository', () => {
         displayName: null,
         externalAccountId: null,
         providerPlacementId: null,
-        providerDisconnectedAt: null
+        providerDisconnectedAt: null,
+        // Only reminder channels keep a kind; any other save clears it.
+        accountKind: null
       },
       select: {
         id: true,
@@ -487,6 +497,7 @@ describe('createPrismaSocialConnectionRepository', () => {
         externalAccountId: true,
         providerPlacementId: true,
         providerDisconnectedAt: true,
+        accountKind: true,
         connectedAt: true,
         updatedAt: true
       }
@@ -1000,7 +1011,7 @@ describe('Prisma PostProxy connection state', () => {
     expect(upsert).toHaveBeenCalledWith(expect.objectContaining({
       update: {
         provider: 'POSTPROXY', postPeerAccountId: 'prof_1', displayName: 'Shop', externalAccountId: 'page-1',
-        providerPlacementId: 'page-1', providerDisconnectedAt: null
+        providerPlacementId: 'page-1', providerDisconnectedAt: null, accountKind: null
       }
     }));
   });

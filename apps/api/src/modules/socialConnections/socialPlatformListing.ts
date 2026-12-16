@@ -5,6 +5,7 @@ import {
   type SocialConnection,
   type SocialConnectionPlatform
 } from './socialConnectionStore.js';
+import { reminderClientToken } from '../reminders/reminderChannels.js';
 
 /**
  * Which platforms the connection lists (GET /social-connections, the refresh,
@@ -22,10 +23,21 @@ import {
  */
 export const socialPlatformsHeader = 'X-PostDee-Platforms';
 
-export const readClientListsThreads = (request: Pick<Request, 'get'> | undefined) =>
+const readClientTokens = (request: Pick<Request, 'get'> | undefined) =>
   (request?.get(socialPlatformsHeader) ?? '')
     .split(',')
-    .some((value) => value.trim().toUpperCase() === 'THREADS');
+    .map((value) => value.trim().toUpperCase());
+
+export const readClientListsThreads = (request: Pick<Request, 'get'> | undefined) =>
+  readClientTokens(request).includes('THREADS');
+
+// Reminder channels (modules/reminders, 2026-12-16): an app that knows them
+// sends the token `REMINDER` in the same header (for example
+// `THREADS,REMINDER`) on the connection lists, publishing readiness and
+// POST /posts. Without it a reminder channel reads as not connected and a
+// post to one is refused with 409 REMINDER_CHANNEL_APP_UPDATE_REQUIRED.
+export const readClientKnowsReminders = (request: Pick<Request, 'get'> | undefined) =>
+  readClientTokens(request).includes(reminderClientToken);
 
 export const listSocialConnectionPlatforms = ({
   clientListsThreads,

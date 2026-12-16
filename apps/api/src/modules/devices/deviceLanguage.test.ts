@@ -59,8 +59,9 @@ describe('device language', () => {
     expect(await store.register({ userId: 'member', token: 'token', language: 'en' }))
       .toMatchObject({ language: 'en' });
     expect(prisma.deviceToken.upsert).toHaveBeenCalledWith(expect.objectContaining({
-      create: { userId: 'member', token: 'token', platform: null, language: 'en' },
-      update: { userId: 'member', platform: null, language: 'en' },
+      // An app that sends no capabilities stores none (reminder channels).
+      create: { userId: 'member', token: 'token', platform: null, language: 'en', capabilities: [] },
+      update: { userId: 'member', platform: null, language: 'en', capabilities: [] },
       select: expect.objectContaining({ language: true })
     }));
     expect(await store.listForUser('member')).toMatchObject([{ language: 'en' }]);

@@ -9,8 +9,11 @@ import {
   type ProviderPublishStore,
   type ReadablePlatformPublishStore,
   type RecordPlatformPublishResultsInput,
-  type RecordedPlatformPublish
+  type RecordedPlatformPublish,
+  type ReminderPublishRow,
+  type ReminderPublishStore
 } from './platformPublishStore.js';
+import { isReminderMemberResult, type ReminderMemberResult } from '../reminders/reminderChannels.js';
 
 type PlatformPublishUpsertArgs = {
   where: {
@@ -58,6 +61,11 @@ type PlatformPublishDelegate = {
       publishedAt: Date | null;
       views: number;
       likes: number;
+      // Optional so older test doubles still fit.
+      deliveryProvider?: string | null;
+      memberNotifiedAt?: Date | null;
+      memberConfirmedAt?: Date | null;
+      memberResult?: string | null;
     }>
   >;
 };
@@ -94,6 +102,7 @@ type ProviderRowWhere = {
   providerDueAt?: { lte: Date };
   // Null: the post's provider (PostProxy); 'TIKTOK': the direct TikTok runner.
   deliveryProvider?: string | null;
+  OR?: [{ deliveryProvider: null }, { deliveryProvider: { not: 'REMINDER' } }];
   post?: {
     status?: 'QUEUED';
     publishProvider: 'POSTPROXY';
@@ -215,7 +224,8 @@ const toProviderRow = (row: ProviderRowRecord): ProviderPublishRow => ({
   ...(row.providerDueAt ? { providerDueAt: row.providerDueAt.toISOString() } : {}),
   providerGeneration: row.providerGeneration,
   refundable: row.providerRefundable === true,
-  ...(row.deliveryProvider === 'TIKTOK' ? { deliveryProvider: 'TIKTOK' as const } : {})
+  ...(row.deliveryProvider === 'TIKTOK' || row.deliveryProvider === 'REMINDER'
+    ? { deliveryProvider: row.deliveryProvider } : {})
 });
 
 // Timestamps are UTC without time zone, like every Prisma DateTime here.
@@ -276,10 +286,13 @@ const createPrismaProviderPublishStore = (
     },
     listOutbox: (input) => listDue(input, false),
     // A range of the (status, providerDueAt) index: only rows past the cap.
+    // Reminder rows are left out twice over: they belong to REMINDER posts,
+    // and the explicit OR keeps NULL rows (a bare `not` would drop them).
     listOverdueOutbox: async ({ dueBefore, limit }) =>
       (await delegate().findMany({
         where: {
           status: 'PENDING', providerPostId: null, providerDueAt: { lte: new Date(dueBefore) },
+          OR: [{ deliveryProvider: null }, { deliveryProvider: { not: 'REMINDER' } }],
           post: { status: 'QUEUED', publishProvider: 'POSTPROXY' }
         },
         orderBy: { providerDueAt: 'asc' },
@@ -412,6 +425,196 @@ const createPrismaProviderPublishStore = (
         ORDER BY p."id"
         LIMIT ${limit}`);
     }
+  };
+};
+
+// Reminder rows (deliveryProvider REMINDER) of reminder posts only.
+type ReminderRowWhere = {
+  postId?: string;
+  platform?: RecordedPlatformPublish['platform'];
+  status?: 'PENDING';
+  deliveryProvider: 'REMINDER';
+  memberNotifiedAt?: null | { not: null };
+  providerNextAttemptAt?: null | { lte: Date };
+  post?: { status: 'QUEUED'; publishProvider: 'REMINDER'; OR: [{ scheduledAt: null }, { scheduledAt: { lte: Date } }] };
+};
+
+const reminderRowSelect = {
+  postId: true, platform: true, status: true, memberNotifiedAt: true, memberConfirmedAt: true, memberResult: true,
+  providerNextAttemptAt: true, providerRefundable: true, post: { select: { userId: true } }
+} as const;
+
+type ReminderRowRecord = {
+  postId: string;
+  platform: RecordedPlatformPublish['platform'];
+  status: RecordedPlatformPublish['status'];
+  memberNotifiedAt: Date | null;
+  memberConfirmedAt: Date | null;
+  memberResult: string | null;
+  providerNextAttemptAt: Date | null;
+  providerRefundable: boolean;
+  post: { userId: string };
+};
+
+type ReminderPlatformPublishDelegate = {
+  createMany: (args: {
+    data: Array<{
+      postId: string; platform: RecordedPlatformPublish['platform']; status: 'PENDING';
+      providerDueAt: Date; deliveryProvider: 'REMINDER';
+    }>;
+    skipDuplicates: true;
+  }) => Promise<{ count: number }>;
+  findMany: (args: {
+    where: ReminderRowWhere;
+    orderBy?: { providerNextAttemptAt: 'asc' } | { createdAt: 'asc' };
+    take?: number;
+    select: typeof reminderRowSelect;
+  }) => Promise<ReminderRowRecord[]>;
+  updateMany: (args: {
+    where: ReminderRowWhere;
+    data: {
+      status?: 'PUBLISHED' | 'FAILED';
+      deliveryOutcome?: 'LIVE';
+      publishedAt?: Date;
+      errorMessage?: string | null;
+      memberConfirmedAt?: Date;
+      memberResult?: ReminderMemberResult;
+      providerNextAttemptAt?: null;
+      providerRefundable?: true;
+      providerLastError?: string;
+    };
+  }) => Promise<{ count: number }>;
+  deleteMany: (args: { where: ReminderRowWhere }) => Promise<{ count: number }>;
+};
+
+const toReminderRow = (row: ReminderRowRecord): ReminderPublishRow => ({
+  postId: row.postId,
+  userId: row.post.userId,
+  platform: row.platform,
+  status: row.status,
+  ...(row.memberNotifiedAt ? { notifiedAt: row.memberNotifiedAt.toISOString() } : {}),
+  ...(row.memberConfirmedAt ? { confirmedAt: row.memberConfirmedAt.toISOString() } : {}),
+  ...(isReminderMemberResult(row.memberResult) ? { result: row.memberResult } : {}),
+  // A pushed row's expiry; a waiting row has none.
+  ...(row.memberNotifiedAt && row.providerNextAttemptAt ? { expiresAt: row.providerNextAttemptAt.toISOString() } : {}),
+  refundable: row.providerRefundable === true
+});
+
+const createPrismaReminderPublishStore = (prisma: PrismaPlatformPublishClient): ReminderPublishStore => {
+  const delegate = (): ReminderPlatformPublishDelegate => {
+    const { createMany, findMany, updateMany, deleteMany } =
+      prisma.platformPublish as unknown as Partial<ReminderPlatformPublishDelegate>;
+    if (!createMany || !findMany || !updateMany || !deleteMany) {
+      throw new Error('Reminder posts require the full platform publish delegate');
+    }
+    return { createMany, findMany, updateMany, deleteMany };
+  };
+  const rawQuery = <T>(query: Prisma.Sql): Promise<T> => {
+    if (!prisma.$queryRaw) throw new Error('Reminder posts require raw queries');
+    return prisma.$queryRaw<T>(query);
+  };
+  const updated = async (args: Parameters<ReminderPlatformPublishDelegate['updateMany']>[0]) =>
+    (await delegate().updateMany(args)).count === 1;
+  return {
+    ensurePending: async ({ postId, platforms, dueAt }) => {
+      await delegate().createMany({
+        data: [...new Set(platforms)].map((platform) => ({
+          postId, platform, status: 'PENDING' as const, providerDueAt: new Date(dueAt), deliveryProvider: 'REMINDER' as const
+        })),
+        skipDuplicates: true
+      });
+    },
+    // The (deliveryProvider, status, providerNextAttemptAt) index: waiting
+    // rows not pushed yet (no expiry), of posts whose time has come.
+    listDue: async ({ now, limit }) =>
+      (await delegate().findMany({
+        where: {
+          status: 'PENDING', deliveryProvider: 'REMINDER', memberNotifiedAt: null, providerNextAttemptAt: null,
+          post: { status: 'QUEUED', publishProvider: 'REMINDER', OR: [{ scheduledAt: null }, { scheduledAt: { lte: new Date(now) } }] }
+        },
+        orderBy: { createdAt: 'asc' },
+        take: limit,
+        select: reminderRowSelect
+      })).map(toReminderRow),
+    listExpired: async ({ now, limit }) =>
+      (await delegate().findMany({
+        where: {
+          status: 'PENDING', deliveryProvider: 'REMINDER', memberNotifiedAt: { not: null },
+          providerNextAttemptAt: { lte: new Date(now) }
+        },
+        orderBy: { providerNextAttemptAt: 'asc' },
+        take: limit,
+        select: reminderRowSelect
+      })).map(toReminderRow),
+    // One statement: the post moves QUEUED -> PUBLISHING only while it is
+    // still at the expected time, and only then are its waiting rows marked.
+    markNotified: async ({ postId, userId, expectedScheduledAt, now, expiresAt }) => {
+      const schedule = expectedScheduledAt === undefined
+        ? Prisma.sql`"scheduledAt" IS NULL`
+        : Prisma.sql`"scheduledAt" = ${utc(expectedScheduledAt)} AND "scheduledAt" <= ${utc(now)}`;
+      const rows = await rawQuery<Array<{ platform: RecordedPlatformPublish['platform'] }>>(Prisma.sql`
+        WITH claimed AS (
+          UPDATE "Post" SET "status" = 'PUBLISHING', "updatedAt" = timezone('UTC', now())
+          WHERE "id" = ${postId} AND "userId" = ${userId} AND "status" = 'QUEUED'
+            AND "publishProvider" = 'REMINDER' AND ${schedule}
+          RETURNING "id", "selectedPlatforms"
+        )
+        UPDATE "PlatformPublish" pp
+        SET "memberNotifiedAt" = ${utc(now)}, "providerNextAttemptAt" = ${utc(expiresAt)},
+          "updatedAt" = timezone('UTC', now())
+        FROM claimed
+        WHERE pp."postId" = claimed."id" AND pp."status" = 'PENDING' AND pp."deliveryProvider" = 'REMINDER'
+          AND pp."memberNotifiedAt" IS NULL AND pp."platform" = ANY(claimed."selectedPlatforms")
+        RETURNING pp."platform"::text AS "platform"`);
+      return rows.map((row) => row.platform);
+    },
+    failUnsent: ({ postId, platform, errorMessage, lastError }) => {
+      const error = sanitizeProviderLastError(lastError);
+      return updated({
+        where: { postId, platform, status: 'PENDING', deliveryProvider: 'REMINDER', memberNotifiedAt: null },
+        data: { status: 'FAILED', errorMessage, providerRefundable: true, ...(error ? { providerLastError: error } : {}) }
+      });
+    },
+    finish: ({ postId, platform, result, at, errorMessage }) => updated({
+      where: { postId, platform, status: 'PENDING', deliveryProvider: 'REMINDER', memberNotifiedAt: { not: null } },
+      data: result === 'POSTED'
+        ? {
+            status: 'PUBLISHED', deliveryOutcome: 'LIVE', publishedAt: new Date(at), errorMessage: null,
+            memberConfirmedAt: new Date(at), memberResult: result, providerNextAttemptAt: null
+          }
+        : {
+            status: 'FAILED', errorMessage: errorMessage ?? result, memberResult: result, providerNextAttemptAt: null,
+            ...(result === 'EXPIRED' ? {} : { memberConfirmedAt: new Date(at) })
+          }
+    }),
+    deletePending: async ({ postId, platform }) =>
+      (await delegate().deleteMany({
+        where: { postId, platform, status: 'PENDING', deliveryProvider: 'REMINDER', memberNotifiedAt: null }
+      })).count === 1,
+    listForPost: async (postId) =>
+      (await delegate().findMany({ where: { postId, deliveryProvider: 'REMINDER' }, select: reminderRowSelect }))
+        .map(toReminderRow),
+    // Candidates through the PlatformPublish (status, updatedAt) index: rows
+    // finished recently; then the post must still wait with every selected
+    // platform final.
+    listSettleablePosts: async ({ finishedSince, limit }) => rawQuery<Array<{ postId: string; userId: string }>>(Prisma.sql`
+      WITH candidates AS (
+        SELECT DISTINCT pp."postId" AS "id" FROM "PlatformPublish" pp
+        WHERE pp."status" IN ('PUBLISHED', 'FAILED') AND pp."updatedAt" >= ${utc(finishedSince)}
+          AND pp."deliveryProvider" = 'REMINDER'
+      )
+      SELECT p."id" AS "postId", p."userId"
+      FROM "Post" p
+      JOIN candidates c ON c."id" = p."id"
+      WHERE p."status" IN ('QUEUED', 'PUBLISHING') AND p."publishProvider" = 'REMINDER'
+        AND NOT EXISTS (
+          SELECT 1 FROM unnest(p."selectedPlatforms") AS selected(platform)
+          WHERE NOT EXISTS (
+            SELECT 1 FROM "PlatformPublish" pp
+            WHERE pp."postId" = p."id" AND pp."platform" = selected.platform
+              AND pp."status" IN ('PUBLISHED', 'FAILED')))
+      ORDER BY p."id"
+      LIMIT ${limit}`)
   };
 };
 
@@ -590,7 +793,16 @@ const toRecordedRow = (
   ...(row.errorMessage ? { errorMessage: row.errorMessage } : {}),
   ...(row.publishedAt ? { publishedAt: row.publishedAt.toISOString() } : {}),
   views: row.views,
-  likes: row.likes
+  likes: row.likes,
+  ...(row.deliveryProvider === 'REMINDER'
+    ? {
+        reminder: {
+          ...(row.memberNotifiedAt ? { notifiedAt: row.memberNotifiedAt.toISOString() } : {}),
+          ...(row.memberConfirmedAt ? { confirmedAt: row.memberConfirmedAt.toISOString() } : {}),
+          ...(isReminderMemberResult(row.memberResult) ? { result: row.memberResult } : {})
+        }
+      }
+    : {})
 });
 
 export const createPrismaPlatformPublishRepository = ({
@@ -600,6 +812,7 @@ export const createPrismaPlatformPublishRepository = ({
 }): ReadablePlatformPublishStore => ({
   provider: createPrismaProviderPublishStore(prisma),
   inProcess: createPrismaInProcessPublishStore(prisma),
+  reminder: createPrismaReminderPublishStore(prisma),
   recordResults: async (input) => {
     const records = toRecordedResult(input);
 

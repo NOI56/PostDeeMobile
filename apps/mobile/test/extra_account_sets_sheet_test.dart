@@ -350,7 +350,7 @@ void main() {
     expect(_stepButton(tester, 'decrease').onPressed, isNull);
     expect(find.text('สมัคร'), findsOneWidget);
     expect(_textIn(tester, _key('extra-account-sets-terms')),
-        contains('ต่ออายุอัตโนมัติทุกเดือนจนกว่าจะยกเลิก'));
+        contains('ต่ออายุอัตโนมัติทุกเดือนจนกว่าคุณจะยกเลิก'));
     await _tap(tester, _key('extra-account-sets-buy'));
     expect(h.gateway.bought, [_id(1)]);
     expect(h.result?.timing, SubscriptionChangeTiming.immediate);

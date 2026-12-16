@@ -215,14 +215,16 @@ class _ConnectGuideSheetState extends State<ConnectGuideSheet>
               subtle: true,
             ),
             const SizedBox(height: AppTheme.spaceXs),
-            OutlinedButton(
-              key: const ValueKey('connect-guide-instagram-facebook-login'),
-              onPressed: () {
-                widget.onConnectThroughFacebook?.call();
-                Navigator.of(context).pop(true);
-              },
-              child: PostDeeBalancedWrap(
-                  child: Text(instagramFacebookLoginLabel(context))),
+            PostDeePressFeedback(
+              child: OutlinedButton(
+                key: const ValueKey('connect-guide-instagram-facebook-login'),
+                onPressed: () {
+                  widget.onConnectThroughFacebook?.call();
+                  Navigator.of(context).pop(true);
+                },
+                child: PostDeeBalancedWrap(
+                    child: Text(instagramFacebookLoginLabel(context))),
+              ),
             ),
           ],
         ),

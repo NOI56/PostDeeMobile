@@ -1,5 +1,32 @@
 # PostDee Mobile
 
+## Website Home in two columns (2026-12-16)
+
+- Owner request 2026-12-16 (a screenshot of the website Home): the page looked
+  confusing and out of proportion. Three layouts were drawn on a design
+  canvas; the owner picked "แบบ 3" ("เอาแบบ 3 เริ่มเลย").
+- Wide windows now show a main column and a 340 px side column
+  (`web_home_page.dart`). Main column: the three post numbers (waiting, sent
+  and failed in the last 7 days) in one card split by hairlines, then the
+  latest posts table. While the account has no posts the numbers give way to
+  a first-post card (`web_home_first_post_card.dart`: the phone Home's
+  "เริ่มโพสต์แรกของคุณ" title and "สร้างโพสต์แรก" button beside the shared
+  clip-and-channels art, no gray line), and the empty table only says where
+  posts will appear. Side column: Up next (hidden before the first post), a
+  channels card with each channel's state (`web_home_channels_card.dart`:
+  "เชื่อมต่อแล้ว", or an outlined "เชื่อมต่อ" / "เชื่อมต่อใหม่" / "จัดการ" that
+  opens the Channels page) in place of the "connected x / y" tile, and the
+  store link card, which now says "not created" or "not published" once (the
+  badge) with one button.
+- Below a 1000 px body the side column moves under the main column. The
+  page frame (white header bar, left-aligned body up to 1320 px) is the same
+  as every other website page. No new copy: every text already had its seven
+  languages.
+- Checked: `test/web_home_page_test.dart` (21), the website test files,
+  guards and copy catalogs; the built website on a simulated server
+  (`E:/PostDeeWork/sim-stack-tools`) at 1600, 1366 and 1024 px, Thai and
+  English, a new account and one with posts.
+
 ## Instagram through Facebook, and connecting on a computer (2026-12-16)
 
 - Owner request 2026-12-16, after a POCO M6 Pro test showed the Instagram

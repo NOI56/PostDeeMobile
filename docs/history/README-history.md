@@ -14,6 +14,22 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## First comment checks, TikTok pin and the not-posted push (2026-12-18, local candidate)
+
+- Owner 2026-12-18 ("ทำอันนี้เลย"): pin the first comment on TikTok and tell
+  the seller when it did not go up.
+- The API checks PostProxy's comment list under each published post that
+  carries an automatic first comment (growing gaps, up to 6 hours, 48 hours
+  on TikTok), pins it on TikTok, and pushes the member when PostProxy marks
+  it failed ("did not go up") or it was never found ("check your first
+  comment"). No webhook subscription change and no new setting.
+- Post detail shows the first comment with a copy button and one result line
+  per channel (waiting, up, up and pinned, pin failed, did not go up, not
+  found). Tapping either push opens the post.
+- Privacy policy (th + en): other people's comments are read only to find
+  the member's own and are never stored.
+- Not checked: real posts on any channel and a device walk.
+
 ## Automatic first comment on TikTok, YouTube Shorts and Threads (2026-12-17, local candidate)
 
 - Owner 2026-12-17: build round 3 before the real-post test, then test every

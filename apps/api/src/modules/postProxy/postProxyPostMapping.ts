@@ -49,7 +49,8 @@ export const buildPostProxyIdempotencyKey = ({ postId, platform, generation }: {
 // after publishing, under a YouTube Short once YouTube has processed it, and
 // under a TikTok Direct Post once TikTok's moderation made it public (max
 // 2,196 characters on Instagram, 150 on TikTok, 500 on Threads). No webhook
-// reports a comment that failed. A caption edit or a new time sends no
+// reports a comment that failed, so PostDee checks it itself once the row is
+// published (postProxyFirstCommentChecks.ts). A caption edit or a new time sends no
 // platform parameters except YouTube's, which leave it out
 // (postProxyPostSync.ts), and PostProxy merges update parameters, so it
 // keeps it; publish now creates the post again from the stored settings.

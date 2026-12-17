@@ -1116,7 +1116,11 @@ Current mobile pieces:
   the post is created. Round 3 (2026-12-17) adds TikTok (Direct Post with
   comments allowed, at most 150 characters, after TikTok's moderation),
   YouTube Shorts (not made for kids) and Threads (at most 500 characters);
-  the box's limit is the smallest of the chosen channels'. The website and iPhone show the
+  the box's limit is the smallest of the chosen channels'. Since 2026-12-18
+  the API checks the post's comments after it goes up, pins the comment on
+  TikTok, and pushes the member when it did not go up or could not be found;
+  post detail shows the first comment with a copy button and its result per
+  channel. The website and iPhone show the
   caption and ask to finish on an Android phone. See "Reminder channels" in
   `apps/mobile/README.md`.
 - Home dashboard with a compact current-plan row, an owner-local saved-draft or

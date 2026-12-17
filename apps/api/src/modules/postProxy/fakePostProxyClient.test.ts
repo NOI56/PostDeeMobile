@@ -107,6 +107,62 @@ describe('createFakePostProxyClient', () => {
     }
   });
 
+  it('records a created post\'s first comment and lists, pages and pins comments like PostProxy', async () => {
+    let current = new Date('2026-12-18T10:00:00.000Z');
+    const fake = createFakePostProxyClient({ now: () => current });
+    await fake.createProfileGroup({ name: 'g', idempotencyKey: 'g' });
+    const tikTok = fake.simulateConnection({ groupId: 'grp_1', platform: 'tiktok' });
+    const instagram = fake.simulateConnection({ groupId: 'grp_1', platform: 'instagram' });
+    const directPost = { privacy_status: 'PUBLIC_TO_EVERYONE', disable_comment: false, first_comment: 'Hi there' };
+    const tikTokPost = await fake.createPost({
+      groupId: 'grp_1', body: 'b', profileIds: [tikTok.id], mediaUrls: ['https://m.test/v.mp4'],
+      platforms: { tiktok: directPost }, idempotencyKey: 'k1'
+    });
+    // A replay records nothing more.
+    await fake.createPost({
+      groupId: 'grp_1', body: 'b', profileIds: [tikTok.id], mediaUrls: ['https://m.test/v.mp4'],
+      platforms: { tiktok: directPost }, idempotencyKey: 'k1'
+    });
+    expect(fake.readComments(tikTokPost.id)).toEqual([
+      { id: 'cmt_1', body: 'Hi there', status: 'published', pinned: false, providerNote: false, replies: [] }
+    ]);
+
+    current = new Date('2026-12-18T11:00:00.000Z');
+    fake.addComment(tikTokPost.id, { body: 'Nice', replies: [{ body: 'Thanks' }] });
+    const page = await fake.listPostComments({ postId: tikTokPost.id, profileId: tikTok.id, perPage: 1, page: 2 });
+    expect(page).toMatchObject({ total: 2, page: 2, perPage: 1, comments: [{ id: 'cmt_2', status: 'synced' }] });
+    expect(page.comments[0]!.replies).toEqual([{ id: 'cmt_3', body: 'Thanks', status: 'synced', providerNote: false, replies: [] }]);
+    await expect(fake.listPostComments({ postId: tikTokPost.id, profileId: tikTok.id, from: '2026-12-18T10:30:00.000Z' }))
+      .resolves.toMatchObject({ total: 1, comments: [{ id: 'cmt_2' }] });
+    await expect(fake.listPostComments({ postId: tikTokPost.id, profileId: instagram.id })).rejects.toMatchObject({ status: 404 });
+
+    await expect(fake.pinComment({ postId: tikTokPost.id, commentId: 'cmt_1', profileId: tikTok.id }))
+      .resolves.toEqual({ accepted: true });
+    expect(fake.readComments(tikTokPost.id)[0]).toMatchObject({ pinned: true });
+    fake.setPinConfirms(false);
+    await fake.pinComment({ postId: tikTokPost.id, commentId: 'cmt_2', profileId: tikTok.id });
+    expect(fake.readComments(tikTokPost.id).map((comment) => comment.pinned)).toEqual([true, false]);
+    expect(fake.commentRequests.map((request) => request.operation))
+      .toEqual(['listPostComments', 'listPostComments', 'listPostComments', 'pinComment', 'pinComment']);
+
+    fake.setFirstCommentStatus('absent');
+    const instagramPost = await fake.createPost({
+      groupId: 'grp_1', body: 'b', profileIds: [instagram.id], mediaUrls: ['https://m.test/v.mp4'],
+      platforms: { instagram: { format: 'reel', first_comment: 'Hello' } }, idempotencyKey: 'k2'
+    });
+    expect(fake.readComments(instagramPost.id)).toEqual([]);
+    const id = fake.addComment(instagramPost.id, { body: 'Hello', status: 'failed' });
+    fake.updateComment(instagramPost.id, id, { providerNote: true });
+    expect(fake.readComments(instagramPost.id)[0]).toMatchObject({ status: 'failed', providerNote: true });
+    await expect(fake.pinComment({ postId: instagramPost.id, commentId: id, profileId: instagram.id }))
+      .rejects.toMatchObject({ status: 405 });
+    const unavailable = new PostProxyApiError({ operation: 'listPostComments', status: 503, kind: 'unavailable' });
+    fake.failCommentsFor(instagramPost.id, unavailable);
+    await expect(fake.listPostComments({ postId: instagramPost.id, profileId: instagram.id })).rejects.toBe(unavailable);
+    fake.failCommentsFor(instagramPost.id, undefined);
+    await expect(fake.listPostComments({ postId: instagramPost.id, profileId: instagram.id })).resolves.toMatchObject({ total: 1 });
+  });
+
   it('can fail the next call once', async () => {
     const fake = createFakePostProxyClient();
     fake.failNext(new PostProxyApiError({ operation: 'createProfileGroup', status: 503, kind: 'unavailable' }));

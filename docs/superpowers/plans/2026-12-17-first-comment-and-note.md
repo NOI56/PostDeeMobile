@@ -1,9 +1,10 @@
 # First comment and private note (plan, 2026-12-17)
 
-Status: rounds 1 and 2 shipped to Staging on 2026-12-17 (PR #731, #732,
-#733); round 3 built on 2026-12-17 after the owner asked for it before the
-real-post test ("ทำขั้นตอนที่3ก่อนเลย"), which now covers every channel at
-the end. The owner asked for a plan after comparing Buffer's Instagram "notify
+Status: rounds 1 to 3 shipped to Staging on 2026-12-17 (PR #731 to #734;
+the owner asked for round 3 before the real-post test, "ทำขั้นตอนที่3ก่อนเลย",
+which now covers every channel at the end). The comment checks, TikTok pin
+and the not-posted push were built on 2026-12-18 at the owner's request
+("ทำอันนี้เลย"). The owner asked for a plan after comparing Buffer's Instagram "notify
 me" composer (stickers as reminder notes, product tags, first comment).
 
 ## What Buffer does (checked 2026-12-17)
@@ -104,6 +105,26 @@ message. Pinning on TikTok is not built: it needs the comments API after
 TikTok's moderation (a `comment.created` webhook subscription or a polling
 job), a later step for the owner to approve, as is reporting a comment that
 failed (`comment.failed`).
+
+### Comment checks and TikTok pin (2026-12-18)
+
+The owner asked for both later steps on 2026-12-18. Neither needs a PostProxy
+webhook subscription: the API polls PostProxy's per-post comment list on its
+existing PostProxy scheduler, starting a few minutes after the platform row
+is published (TikTok later) with growing gaps, until 6 hours after publishing
+(48 hours on TikTok, whose moderation comes first). PostProxy's reference
+does not say whether its own `first_comment` is listed as an outgoing comment
+or only once synced from the platform, so a comment whose text matches counts
+either way. A matching comment that is `published` or `synced` marks the
+first comment as up, and on TikTok the API pins it (and checks
+`platform_data.pinned`, re-pinning at most three times). A `failed` one
+pushes the member "the first comment did not go up". None found by the
+deadline pushes "check your first comment" instead, because the API cannot
+tell a missing comment from one the list never showed. A profile or post
+whose comments cannot be listed (405/404/422) is left unchecked without a
+push. Post detail shows the first comment with a copy button and one result
+line per channel. Other people's comments are read only to find the member's
+own and are never stored.
 
 ## Not planned
 

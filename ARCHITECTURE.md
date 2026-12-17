@@ -386,7 +386,10 @@ Current mobile pieces:
   same `firstComment` also goes in the `INSTAGRAM_REELS` / `FACEBOOK_REELS`
   settings when the connection says `firstCommentEnabled`, and since round 3
   in `TIKTOK` (Direct Post, comments allowed), `YOUTUBE_SHORTS` (not made for
-  kids) and `THREADS`; the API maps it to PostProxy's `first_comment`) and splits a mixed choice into one post per channel in one send
+  kids) and `THREADS`; the API maps it to PostProxy's `first_comment`, and
+  since 2026-12-18 checks it through PostProxy's per-post comment list on the
+  PostProxy scheduler, pins it on TikTok and pushes `first_comment_not_posted`
+  or `first_comment_unconfirmed`; post results carry `firstComment.status`) and splits a mixed choice into one post per channel in one send
   group (`uploader_reminder_channels.dart`; the website splits automatic and
   reminder channels into two posts, `web_composer_reminder_split.dart`). A
   `post_reminder` push (`shell_push_wiring.dart`, moved out of

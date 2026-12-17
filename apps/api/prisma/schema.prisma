@@ -681,6 +681,20 @@ model PlatformPublish {
   memberNotifiedAt      DateTime?
   memberConfirmedAt     DateTime?
   memberResult          String?
+  // Automatic first comment checks (PostProxy rows whose settings carry a
+  // firstComment, 2026-12-18): PostDee looks for the comment through
+  // PostProxy's comments list after the row is PUBLISHED, pins it on TikTok
+  // and pushes the member when it did not go up. State (CHECKING, POSTED,
+  // PIN_REQUESTED, PINNED, PIN_FAILED, NOT_POSTED, UNCONFIRMED or UNCHECKED;
+  // null: nothing to check), when the next check is due (null: none), list
+  // checks made (or pin requests made once the comment was found), the
+  // matched comment's PostProxy id, and when the check last wrote a result.
+  // No comment text or author is stored.
+  firstCommentState      String?
+  firstCommentCheckAt    DateTime?
+  firstCommentChecks     Int       @default(0)
+  firstCommentProviderId String?
+  firstCommentUpdatedAt  DateTime?
   post           Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
   statsDays      PlatformPublishStatsDay[]
   createdAt      DateTime      @default(now())
@@ -700,6 +714,8 @@ model PlatformPublish {
   @@index([deliveryProvider, status, providerNextAttemptAt])
   // Post stats sync: published rows by publish time (read for 30 days).
   @@index([status, publishedAt])
+  // First comment checks: rows whose next check is due.
+  @@index([firstCommentCheckAt])
 }
 
 // One platform post's stats totals at the last PostProxy snapshot of a UTC

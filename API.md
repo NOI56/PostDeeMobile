@@ -1960,6 +1960,30 @@ numbers. Entries without stats, Basic members and the switch off answer
 exactly as before (no `stats` key). A failed stats read never fails the post
 read. See "Post Stats".
 
+First comment status (2026-12-18, local candidate): a `PUBLISHED` entry of a
+PostProxy platform whose settings carry an automatic `firstComment` gains an
+additive `firstComment` object once PostDee checks it (see "First comment
+checks" under "PostProxy publishing"). `GET /posts` answers the same field:
+
+```json
+{ "platform": "TIKTOK", "status": "PUBLISHED", "firstComment": { "status": "PINNED" } }
+```
+
+| `status` | Meaning |
+| --- | --- |
+| `WAITING` | Still looking for the comment under the post |
+| `POSTED` | The comment is up (on TikTok also while its pin is being asked for) |
+| `PINNED` | TikTok only: the comment is up and pinned |
+| `PIN_FAILED` | TikTok only: the comment is up but could not be pinned |
+| `NOT_POSTED` | The comment did not go up; the member can copy it and paste it under the post |
+| `UNCONFIRMED` | The comment was not found when the checks ended; the member should look and paste it if it is missing |
+
+The key is absent for a platform without a first comment, a reminder,
+PostPeer or direct TikTok platform, a platform that is not `PUBLISHED`, a
+platform published before this change, and a platform whose comments PostProxy
+cannot list (`UNCHECKED` internally). Older apps ignore it. No comment text is
+ever returned here (the text stays in `post.platformSettings`).
+
 Missing and foreign IDs both return `404` with
 `{ "status": "error", "code": "POST_NOT_FOUND", "message": "Post not found" }`.
 Mobile treats only that explicit code as an unavailable record. A generic 404
@@ -2314,9 +2338,11 @@ Each object accepts only these keys:
   late 2026-11, so no older profile is expected. It cannot be changed after
   the post is created: `PATCH /posts/:id/caption` keeps editing only reminder
   first comments, and every edit, new time and publish now keeps it.
-  PostProxy sends no webhook for a comment that failed, so a post's result
-  says nothing about its comment. Pinning the TikTok comment is not part of
-  this. Deploy order: this API before app builds that send it; an older API
+  PostProxy sends no webhook for a comment that failed, so since 2026-12-18
+  (local candidate) PostDee checks it itself after the platform is
+  published, pins it on TikTok, answers `firstComment.status` on the
+  platform result and pushes the member when it did not go up (see "First
+  comment checks" under "PostProxy publishing"). Deploy order: this API before app builds that send it; an older API
   build cannot read stored posts whose automatic platform settings hold
   `firstComment` (`INSTAGRAM_REELS` and `FACEBOOK_REELS` before the round-2
   build, also `TIKTOK`, `YOUTUBE_SHORTS` and `THREADS` before the round-3
@@ -2898,10 +2924,13 @@ Not Disturb settings still decide whether it is heard. `data` always carries
 | `social_account_set_cleanup` | The member, from automatic PostProxy group cleanup (2026-11-23); adds `setNumber` (a string), `stage` (`warning` or `removed`) and `reason` (`set_locked`, `inactive` or `connections_unhealthy`) |
 | `post_reminder` | The owner of a reminder post when it is due (reminder channels, 2026-12-16); adds `postId` and `platforms` (comma-separated reminder platforms). Android high priority; a device without the `reminder_platforms` capability (since 2026-12-18) is asked to update PostDee. Names only Instagram and Facebook, each once |
 | `social_connection_disconnected` | The member, once per disconnect, when PostProxy reports that a platform rejected a connected account's sign-in (`profile.disconnected` with `origin: automated`, 2026-12-15); adds `platform` and `setNumber` (a string). The text names the platform, the account name and, for a set other than 1 or a named set, the set; never a publishing service |
+| `first_comment_not_posted` | The post's owner, once per platform, when the first comment check finds PostProxy's first comment `failed` (2026-12-18, local candidate; see "First comment checks"); adds `postId` and `platform`. The text (for example `First comment not posted on Facebook` / `Your first comment didn't go up on Facebook. Tap to open the post and copy it to paste it yourself.`) names the platform (TikTok, YouTube, Instagram, Facebook or Threads), never the comment or a publishing service |
+| `first_comment_unconfirmed` | The post's owner, once per platform, when the first comment was still not found (or still in progress) as the checks ended, 6 hours after publishing (TikTok 48 hours) (2026-12-18, local candidate); adds `postId` and `platform`. The text (for example `Check your first comment on TikTok` / `We couldn't find your first comment under the post on TikTok. Tap to open the post; if it's missing, copy it and paste it yourself.`) never says the comment failed |
 | `team_capacity_alert` | Each configured owner and viewer administrator, from the capacity alert monitor (2026-12-04; see `docs/ADMIN_CONSOLE.md`, "Capacity and sales page"); adds `checkId` (for example `posts:YOUTUBE_SHORTS:PAID`, `credits:FREE`, `failures:THREADS`, `planCap:PRO`) and `level` (`WATCH` or `PROBLEM`). Follows the owner's push mode (`POST /admin/api/capacity/alert-push`): `ALL` sends both levels, `PROBLEM_ONLY` only `PROBLEM`, `OFF` none. Names a channel or plan and a number, never a member, post or publishing service |
 
 When the member taps a push, or its row in the in-app notification list,
-Mobile opens the post for a `postId`, the support chat for
+Mobile opens the post for a `postId` (`first_comment_not_posted` and
+`first_comment_unconfirmed` included, since 2026-12-18), the support chat for
 `support_reply` (since 2026-11-22; a chat already on screen is not opened
 twice) and Connect channels for `social_account_set_cleanup` (since
 2026-11-23) and `social_connection_disconnected` (since 2026-12-15; earlier
@@ -3751,6 +3780,65 @@ run in this mode). Request shapes are unchanged; responses gain the additive
   set (a crash in between) are finished by the settle sweep; it reads only
   posts already due (or set to publish now) and posts with a platform that
   became final in the last 6 hours, never every queued post.
+- **First comment checks** (2026-12-18, local candidate). PostProxy posts the
+  automatic first comment itself and sends no result for it, so PostDee
+  checks it through PostProxy's Comments API. When a platform row whose
+  stored settings carry a `firstComment` becomes `PUBLISHED` (webhook or
+  reconciler; never a TikTok inbox draft, a reminder, PostPeer or direct
+  TikTok row), the same write sets the internal state `CHECKING` with the
+  first check 5 minutes after the publish time (TikTok 15). The scheduler
+  poll runs due checks at most once a minute, up to 25 rows per run and 4
+  accounts at once (one account's rows one after another inside its owner
+  lifetime; an account being deleted is skipped), and not while PostProxy
+  calls are paused. Each due row is first claimed by moving its check time
+  10 minutes ahead (compare-and-set), so two runs never check one row and a
+  check that crashed runs again later; its result is written only while the
+  row is still at that claim, and a push follows only that write, so each
+  push is sent once per row. A check reads `GET /api/posts/:id/comments?
+  profile_id=` for the row's PostProxy post and the profile bound to the
+  post (`per_page=50`, `from` = 10 minutes before PostProxy accepted the
+  post, up to 3 pages, replies included) and looks for a comment whose text,
+  Unicode-composed with white space collapsed and trimmed, equals the first
+  comment. PostProxy's reference does not say whether its own first comment
+  is listed as an outgoing comment or only as `synced` once fetched from the
+  platform, so `published` and `synced` both mean it is up (a live copy wins
+  over an in-progress or failed one):
+  - Up: `POSTED`, final except on TikTok, where it is then pinned (`POST
+    /api/posts/:id/comments/:commentId/pin`, asynchronous): `{accepted: true}`
+    keeps it `POSTED` for the member while the next look reads
+    `platform_data.pinned` (`true` or absent: `PINNED`; `false`: pin again).
+    At most 3 pin requests in all, then `PIN_FAILED`; a comment already
+    pinned is `PINNED` without a request; a `4xx` answer to the pin (`405`
+    for TikTok profiles connected before 2026-09-30, `403`, `404`, `422`) is
+    `PIN_FAILED` at once; `429`, `5xx` and network failures are tried again at
+    the next look and count toward the 3. A comment no longer listed during
+    the pin looks stays `POSTED`.
+  - `failed`: `NOT_POSTED`, and the `first_comment_not_posted` push. A failed
+    comment that carries PostProxy's `error_details.postproxy_note` (it may
+    have been delivered after all) counts as still in progress, so the
+    member is never told to paste a comment that may be there.
+  - `pending`, `failed_waiting_for_retry`, `delivery_unconfirmed`, any other
+    value, or not found: looked for again 10, 15, 30 and 60 minutes later,
+    then hourly, until 6 hours after the publish time (TikTok 48 hours,
+    because TikTok adds the comment only after moderation); the last look is
+    at that deadline. Then `UNCONFIRMED` and the `first_comment_unconfirmed`
+    push, never the "did not go up" one.
+  - The list answers `404`, `405`, `422`, another `4xx`, `403` or an answer
+    that cannot be read (comments not available for that profile or post):
+    `UNCHECKED`, nothing shown, no push (an unreadable answer is reported to
+    monitoring). `401` pauses PostProxy calls as elsewhere; `429` ends the
+    run; `429`, `5xx`, timeouts and network failures are tried again at the
+    next gap and count toward the deadline.
+  - A row whose post is gone, that is no longer `PUBLISHED`, that is
+    delivered by someone else, or whose post no longer carries the first
+    comment stops (no next check; `UNCHECKED` while still looking, `POSTED`
+    while a pin was waiting).
+  Members read the result as `platformResults[].firstComment.status` (see
+  `GET /posts/:id`). Other people's comments are read only to find the
+  member's own: no comment text or author is stored or logged; only the
+  state, the matched comment's PostProxy id and the check times are kept on
+  the platform row. No webhook subscription or environment variable is
+  involved.
 - **Legacy posts** queued before the switch (no `publishProvider`) are never
   sent: when due they fail with `SOCIAL_ACCOUNT_RECONNECT_REQUIRED` (or
   `PAID_PLAN_REQUIRED`, as before), with the usual post status and push, and
@@ -3934,7 +4022,17 @@ run in this mode). Request shapes are unchanged; responses gain the additive
   table `PostProxyPendingDelete`; and indexes on `PlatformPublish (status,
   providerNextAttemptAt)`, `(providerPostId)`, `(status, providerDueAt)`,
   `(status, updatedAt)`, `Post (userId, status)` and
-  `PostProxyPendingDelete (nextAttemptAt)`.
+  `PostProxyPendingDelete (nextAttemptAt)`. Migration
+  `20261218120000_first_comment_checks` (2026-12-18, additive, local
+  candidate): on `PlatformPublish` the nullable `firstCommentState`,
+  `firstCommentCheckAt`, `firstCommentProviderId` (the matched comment's
+  PostProxy id) and `firstCommentUpdatedAt`, `firstCommentChecks` (default
+  0), and an index on `(firstCommentCheckAt)`. No backfill: rows published
+  before it are never checked. Older API builds never read or write these
+  columns, so rolling back the code needs no data change. Deploy order: this
+  API (the migration runs with the deploy: Production in `preDeployCommand`,
+  Staging at the start of `startCommand`) before app builds that read
+  `firstComment.status`.
 
 ### PostProxy group cleanup (`SOCIAL_GROUP_CLEANUP`, 2026-11-23, local candidate)
 

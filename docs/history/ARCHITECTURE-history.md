@@ -32,6 +32,14 @@ Dated delivery records that used to sit at the top of the root
   closing it leaves Next to open the full sheet as before. Review shows
   TikTok's declaration ("เมื่อโพสต์ ถือว่าคุณยอมรับเงื่อนไขการใช้เพลงของ TikTok")
   in place of "confirmed". No API or stored-data change.
+- It also runs silently when a draft is restored; `_setUpChannel` folds that
+  automatic change into the saved and autosaved snapshots when the post had
+  no unsaved edit, so it neither autosaves nor prompts on leaving. It skips
+  clip sets (`clipGroupEditor`, `_clipCaptionComposer`), a post whose media
+  was already uploaded and sent (`_activeDraftUploadedMedia`, so recovery
+  still matches each part's earlier request), and any moment
+  `_platformSettingsSheetOpen` is set (a sheet opened during the
+  remembered-settings read stayed usable only this way). PR #725.
 
 ## Reminder channels (2026-12-16, local candidate)
 

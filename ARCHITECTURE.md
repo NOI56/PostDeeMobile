@@ -240,6 +240,9 @@ Current mobile pieces:
   question, who can view (`tiktok_audience_quick_sheet.dart`), which closes
   on the answer. TikTok's music declaration is shown there and on review.
   Next still opens a channel's sheet for whatever could not be set up.
+  The set-up also runs silently when a draft is restored, without counting
+  as an unsaved edit; it skips clip sets, posts already uploaded and sent,
+  and any moment a channel's settings sheet is open.
   Picking another clip keeps every channel's answers; only a typed
   YouTube title goes back to following the caption. Every post
   goes out public (owner decision 2026-12-15): after every state change the

@@ -412,6 +412,37 @@ This is useful for development only. Production must use Firebase ID tokens.
 - The Home screen can send and confirm Firebase Phone OTP codes after the user signs in with Google.
 - The backend unlocks the Basic 3-post free quota only when the authenticated user has a verified phone number.
 
+## Email and SMS templates (language and sender)
+
+Firebase itself sends the password reset email, the email verification email
+and the phone sign-in SMS code; PostDee has no email service of its own.
+
+- **Language (app, 2026-12-17):** start-up calls
+  `followAppLanguageInFirebaseAuth` (`features/auth/firebase_auth_language.dart`),
+  which sets the Firebase Auth language to the member's interface language and
+  follows every change: `th`, `en`, `vi`, `fil`, `ja`, `es-419`, `pt-BR`. A
+  language Firebase has no template for falls back to the console's
+  "Template language" (English).
+- **Keep the default subject and message.** Firebase translates only its own
+  default text; it asks for a template to be reset to the default before its
+  language changes. Change the sender, not the wording.
+- **Console state read on 2026-12-17 (Production `postdee-3c163`, read only):**
+  Template language English; email templates at Firebase's default text;
+  Sender name not provided; From `noreply@postdee-3c163.firebaseapp.com`;
+  Reply to `noreply`. The project's **Public-facing name is
+  `project-121898224944`**, and every template prints it through
+  `%APP_NAME%`: the subjects ("Reset your password for %APP_NAME%"), the
+  sign-off ("Your %APP_NAME% team") and the SMS ("%LOGIN_CODE% is your
+  verification code for %APP_NAME%."). The Support email is the owner's
+  personal Gmail. The Staging project was not checked.
+- **Owner-only console changes** (Production Firebase settings; each needs
+  the owner's yes, and each can be changed back in the same place):
+  1. Project settings > General > Public-facing name: `PostDee`.
+  2. Authentication > Templates > each email > Sender name: `PostDee`.
+  3. Optional, later: Customize domain, so the mail comes from a
+     `postdee.link` address. It needs DNS records in Cloudflare, so it is a
+     DNS change as well, and mail can land in spam until they are right.
+
 ## Sign-In Recovery
 
 - Google initialization and the account picker may take up to 120 seconds. After

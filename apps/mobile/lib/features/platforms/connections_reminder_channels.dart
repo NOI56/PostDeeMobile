@@ -152,10 +152,17 @@ extension _ConnectionsReminderChannels on _ConnectedPlatformsCardState {
   }
 
   /// The kind and what PostDee does for a reminder channel, for example
-  /// "Instagram ส่วนตัว · แจ้งเตือนให้โพสต์เอง".
-  String _reminderChannelDetail(SocialConnectionResult status) =>
-      '${reminderKindLabel(postDeeLanguageCode(context), status.accountKind, platform: status.platform)}'
-      ' · ${_text('แจ้งเตือนให้โพสต์เอง', 'Reminds you to post')}';
+  /// "Instagram ส่วนตัว · แจ้งเตือนให้โพสต์เอง". A name that only repeats the
+  /// kind (the default name) is already shown above, so the kind is left out.
+  String _reminderChannelDetail(SocialConnectionResult status) {
+    final kind = reminderKindLabel(
+        postDeeLanguageCode(context), status.accountKind,
+        platform: status.platform);
+    final does = _text('แจ้งเตือนให้โพสต์เอง', 'Reminds you to post');
+    return reminderNameRepeats(status.displayName, kind)
+        ? does
+        : '$kind · $does';
+  }
 
   TextStyle get _reminderDetailStyle => TextStyle(
       fontSize: AppTheme.fontCaption,

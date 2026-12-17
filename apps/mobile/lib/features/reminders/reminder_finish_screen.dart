@@ -42,6 +42,7 @@ class ReminderFinishScreen extends StatefulWidget {
     this.shareChannel,
     this.downloader,
     this.scheduledAt,
+    this.waitForDue = false,
   });
 
   final String postId;
@@ -52,9 +53,23 @@ class ReminderFinishScreen extends StatefulWidget {
   /// When a reminder still waiting goes out, when the caller knows it.
   final DateTime? scheduledAt;
 
+  /// Opened right after a post-now send (the send result's "โพสต์ตอนนี้"):
+  /// the server marks the reminder due on its next poll, a few seconds
+  /// later, so a reminder still waiting is read again every
+  /// [reminderDueCheckInterval], at most [reminderDueCheckLimit] times.
+  final bool waitForDue;
+
   @override
   State<ReminderFinishScreen> createState() => _ReminderFinishScreenState();
 }
+
+/// How often a just-sent reminder is read again while it still waits for
+/// the server ([ReminderFinishScreen.waitForDue]).
+const reminderDueCheckInterval = Duration(seconds: 3);
+
+/// How many times it is read again before the screen says the reminder
+/// will come (the server polls about every 5 seconds).
+const reminderDueCheckLimit = 10;
 
 /// One channel's work on this screen.
 class _ChannelWork {
@@ -83,6 +98,15 @@ class _ReminderFinishScreenState extends State<ReminderFinishScreen> {
   final _work = <String, _ChannelWork>{};
   String? _copiedPlatform;
   Timer? _copiedTimer;
+  Timer? _dueCheck;
+  int _dueChecks = 0;
+
+  /// Whether this post's reminders used no post credit, from the member's
+  /// plan; null while unknown. The app is not told per post
+  /// (`Post.unitFree` stays on the server), so the plan read now stands in.
+  bool? _remindersFree;
+  Future<void>? _planLoad;
+  bool _confirming = false;
 
   String _text(String thai, String english) =>
       postDeeText(context, thai, english);
@@ -104,12 +128,14 @@ class _ReminderFinishScreenState extends State<ReminderFinishScreen> {
   void dispose() {
     _sessions.removeListener(_handleSessionChanged);
     _copiedTimer?.cancel();
+    _dueCheck?.cancel();
     super.dispose();
   }
 
   void _handleSessionChanged() {
     if (_owner == _sessions.session.stableUserId || _ownerChanged) return;
     _generation++;
+    _dueCheck?.cancel();
     setState(() {
       _ownerChanged = true;
       _reminders = null;
@@ -133,6 +159,10 @@ class _ReminderFinishScreenState extends State<ReminderFinishScreen> {
         _reminders = reminders;
         _loadFailed = false;
       });
+      // Only a due reminder can be answered "didn't post".
+      if (reminders.reminders.any((r) => r.state == ReminderState.due)) {
+        _planLoad ??= _loadPlan();
+      }
     } catch (_) {
       if (!_current || generation != _generation) return;
       // A quiet refresh keeps what is on screen.
@@ -140,8 +170,51 @@ class _ReminderFinishScreenState extends State<ReminderFinishScreen> {
     } finally {
       if (_current && generation == _generation) {
         setState(() => _loading = false);
+        _scheduleDueCheck();
       }
     }
+  }
+
+  /// Still reading a just-sent reminder again ([ReminderFinishScreen.waitForDue]).
+  bool get _awaitingDue =>
+      widget.waitForDue && _dueChecks < reminderDueCheckLimit;
+
+  void _scheduleDueCheck() {
+    _dueCheck?.cancel();
+    _dueCheck = null;
+    final reminders = _reminders;
+    if (!_awaitingDue ||
+        reminders == null ||
+        !reminders.reminders.any((r) => r.state == ReminderState.waiting)) {
+      return;
+    }
+    _dueCheck = Timer(reminderDueCheckInterval, () {
+      _dueCheck = null;
+      if (!_current) return;
+      _dueChecks++;
+      unawaited(_load(quiet: true));
+    });
+  }
+
+  Future<void> _loadPlan() async {
+    try {
+      final subscription = await _api.loadCurrentSubscription();
+      if (_current) _remindersFree = reminderPostsFreeOnPlan(subscription.plan);
+    } catch (_) {
+      // Unknown: the "didn't post" question keeps its credit sentence.
+    }
+  }
+
+  /// Whether the "didn't post" question may leave out the credit sentence.
+  /// Waits briefly for the plan when it is still being read.
+  Future<bool> _answerUsesNoCredit() async {
+    final load = _planLoad ??= _loadPlan();
+    try {
+      await load.timeout(const Duration(seconds: 2));
+    } on TimeoutException {
+      // Still unknown: keep the sentence.
+    }
+    return _remindersFree == true;
   }
 
   Future<void> _copyCaption(PostReminder reminder) async {
@@ -219,7 +292,21 @@ class _ReminderFinishScreenState extends State<ReminderFinishScreen> {
   }
 
   Future<bool> _confirmNotPosted(PostReminder reminder) async {
+    if (_confirming) return false;
+    _confirming = true;
+    try {
+      return await _askNotPosted(reminder);
+    } finally {
+      _confirming = false;
+    }
+  }
+
+  Future<bool> _askNotPosted(PostReminder reminder) async {
     final app = reminderAppName(reminder.platform);
+    // Pro and Business reminder posts used no credit, so the question says
+    // nothing about one (owner's emulator walk, 2026-12-17).
+    final noCredit = await _answerUsesNoCredit();
+    if (!mounted || !_current) return false;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
@@ -231,9 +318,15 @@ class _ReminderFinishScreenState extends State<ReminderFinishScreen> {
               child: Text(text('ยืนยันว่ายังไม่ได้โพสต์?',
                   "Confirm you didn't post?"))),
           content: PostDeeBalancedWrap(
-              child: Text(keepWordsTogether(text(
-                  'PostDee จะบันทึกว่าโพสต์นี้ไม่ได้ขึ้น $app เปลี่ยนคำตอบภายหลังไม่ได้ และเครดิตที่ใช้ไปไม่คืน',
-                  "PostDee will record that this post didn't go up on $app. You can't change this later, and the credit used does not come back.")))),
+              child: Text(
+                  key: const ValueKey('reminder-not-posted-message'),
+                  keepWordsTogether(noCredit
+                      ? text(
+                          'PostDee จะบันทึกว่าโพสต์นี้ไม่ได้ขึ้น $app เปลี่ยนคำตอบภายหลังไม่ได้',
+                          "PostDee will record that this post didn't go up on $app. You can't change this later.")
+                      : text(
+                          'PostDee จะบันทึกว่าโพสต์นี้ไม่ได้ขึ้น $app เปลี่ยนคำตอบภายหลังไม่ได้ และเครดิตที่ใช้ไปไม่คืน',
+                          "PostDee will record that this post didn't go up on $app. You can't change this later, and the credit used does not come back.")))),
           actions: [
             TextButton(
                 key: const ValueKey('reminder-not-posted-cancel'),
@@ -437,7 +530,10 @@ class _ReminderFinishScreenState extends State<ReminderFinishScreen> {
     final languageCode = postDeeLanguageCode(context);
     final kind = reminderKindLabel(languageCode, reminder.accountKind,
         platform: reminder.platform);
-    final name = reminder.displayName;
+    // The default name repeats the kind: show it once.
+    final name = reminderNameRepeats(reminder.displayName, kind)
+        ? null
+        : reminder.displayName;
     return PostDeeCard(
       key: ValueKey('reminder-finish-card-${reminder.platform}'),
       child: Column(
@@ -565,11 +661,15 @@ class _ReminderFinishScreenState extends State<ReminderFinishScreen> {
         return [
           line(
               key: const ValueKey('reminder-finish-waiting'),
-              at == null
-                  ? _text('PostDee จะเตือนเมื่อถึงเวลาโพสต์',
-                      'PostDee will remind you when it is time to post.')
-                  : _text('PostDee จะเตือนเวลา ${_dateTime(at)}',
-                      'PostDee will remind you at ${_dateTime(at)}.')),
+              // Just sent: the server marks it due in a few seconds.
+              _awaitingDue
+                  ? _text('PostDee กำลังเตรียมโพสต์ รอสักครู่',
+                      'PostDee is getting your post ready. One moment.')
+                  : at == null
+                      ? _text('PostDee จะเตือนเมื่อถึงเวลาโพสต์',
+                          'PostDee will remind you when it is time to post.')
+                      : _text('PostDee จะเตือนเวลา ${_dateTime(at)}',
+                          'PostDee will remind you at ${_dateTime(at)}.')),
         ];
       case ReminderState.due:
         return _dueSection(reminder, line);
@@ -651,7 +751,10 @@ class _ReminderFinishScreenState extends State<ReminderFinishScreen> {
                       : handOff == null
                           ? _text('คัดลอกแคปชั่นแล้วเปิด $app',
                               'Copy caption and open $app')
-                          : _text('เปิด $app อีกครั้ง', 'Open $app again')))),
+                          : handOff.targetInstalled
+                              ? _text('เปิด $app อีกครั้ง', 'Open $app again')
+                              : _text('ส่งคลิปอีกครั้ง',
+                                  'Send the clip again')))),
             ),
           ),
         if (work.downloadFailed)
@@ -666,7 +769,9 @@ class _ReminderFinishScreenState extends State<ReminderFinishScreen> {
                   'reminder-finish-next-${handOff.path.name}-${reminder.platform}'),
               color: handOff.path == ReminderHandOffPath.failed
                   ? AppTheme.statusProblemInk
-                  : null),
+                  : !handOff.targetInstalled
+                      ? AppTheme.statusWaitingInk
+                      : null),
       ],
       const SizedBox(height: AppTheme.spaceLg),
       PostDeeBalancedWrap(
@@ -726,6 +831,10 @@ class _ReminderFinishScreenState extends State<ReminderFinishScreen> {
       ReminderHandOffPath.savedAndOpenedApp =>
         '${_text('บันทึกคลิปลงคลังรูปแล้ว ใน $app เลือกคลิปล่าสุดจากคลังรูป',
             'The clip is saved to your gallery. In $app, pick the newest clip from your gallery.')} $paste $back',
+      // The share sheet opened because the app is missing: say so instead
+      // of asking the member to find it in the list.
+      ReminderHandOffPath.systemChooser when !handOff.targetInstalled =>
+        '${_text('ไม่พบแอป $app ในเครื่องนี้ ติดตั้ง $app แล้วลองอีก$postDeeWordJoinerครั้ง หรือส่งคลิปไปแอปอื่น', "$app isn't on this phone. Install $app and try again, or send the clip to another app.")} $paste $back',
       ReminderHandOffPath.systemChooser =>
         '${_text('เลือก $app จากรายการแอป', 'Choose $app from the list of apps.')} $paste $back',
       ReminderHandOffPath.failed => _text(

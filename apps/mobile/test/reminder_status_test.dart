@@ -66,6 +66,29 @@ Widget _app(Widget child) {
 void main() {
   tearDown(() => AppTheme.applyThemeMode(ThemeMode.dark));
 
+  group('names and plans', () {
+    test('a name that only repeats the kind is shown once', () {
+      expect(reminderNameRepeats('Instagram ส่วนตัว', 'Instagram ส่วนตัว'),
+          isTrue);
+      // Trimmed, any case, blind to the joiners the app inserts.
+      expect(reminderNameRepeats('  facebook⁠  GROUP ', 'Facebook group'),
+          isTrue);
+      expect(reminderNameRepeats('ร้านของฉัน', 'Instagram ส่วนตัว'), isFalse);
+      expect(reminderNameRepeats('Instagram ส่วนตัว 2', 'Instagram ส่วนตัว'),
+          isFalse);
+      expect(reminderNameRepeats(null, 'Instagram ส่วนตัว'), isFalse);
+      expect(reminderNameRepeats('   ', ''), isFalse);
+    });
+
+    test('Pro and Business reminder posts use no post credit', () {
+      expect(reminderPostsFreeOnPlan('PRO'), isTrue);
+      expect(reminderPostsFreeOnPlan('business'), isTrue);
+      expect(reminderPostsFreeOnPlan('STARTER'), isFalse);
+      expect(reminderPostsFreeOnPlan('BASIC'), isFalse);
+      expect(reminderPostsFreeOnPlan(null), isFalse);
+    });
+  });
+
   group('post status', () {
     test('a due reminder says it waits for the member, not sending', () {
       final post = _post('PUBLISHING',

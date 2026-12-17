@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../shared/post_status.dart';
+import '../shared/postdee_line_breaks.dart';
 
 // How reminder posts read everywhere (reminder channels, 2026-12-16). A
 // reminder row stays PENDING until the member says they posted, and the
@@ -32,6 +33,31 @@ String reminderKindLabel(
 /// The app a reminder post is finished in.
 String reminderAppName(String platform) =>
     platform == 'FACEBOOK_REELS' ? 'Facebook' : 'Instagram';
+
+final _invisibleCharacters = RegExp('[$postDeeWordJoiner​‌‍﻿]');
+final _spaces = RegExp(r'\s+');
+
+/// Whether a reminder channel's [name] only repeats [label], such as the
+/// default name "Instagram ส่วนตัว" next to the kind "Instagram ส่วนตัว", so
+/// a screen shows it once (owner's emulator walk, 2026-12-17). Trimmed,
+/// case-insensitive and blind to the invisible joiners the app inserts; a
+/// name of the member's own always shows.
+bool reminderNameRepeats(String? name, String label) {
+  String plain(String value) => value
+      .replaceAll(_invisibleCharacters, '')
+      .replaceAll(_spaces, ' ')
+      .trim()
+      .toLowerCase();
+  return name != null && plain(name).isNotEmpty && plain(name) == plain(label);
+}
+
+/// Whether a reminder post on [plan] uses no post credit: Pro and Business
+/// (owner decision 2026-12-16; the server fixes `Post.unitFree` from the plan
+/// when the post is made). Basic and Starter use one per channel.
+bool reminderPostsFreeOnPlan(String? plan) {
+  final value = plan?.trim().toUpperCase();
+  return value == 'PRO' || value == 'BUSINESS';
+}
 
 /// One reminder row's step in a few words: before its time, waiting for the
 /// member, or how it ended. Thai or English; callers translate the English.

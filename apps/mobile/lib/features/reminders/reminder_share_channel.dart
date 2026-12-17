@@ -95,9 +95,15 @@ class ReminderHandOff {
     this.app,
     this.captionCopied = false,
     this.galleryUri,
+    this.targetInstalled = true,
   });
 
   final ReminderHandOffPath path;
+
+  /// False when no app of the [ReminderTarget] is installed on the phone, so
+  /// the phone's share sheet opened because Instagram or Facebook is
+  /// missing, not because it refused the clip.
+  final bool targetInstalled;
 
   /// The app that received or opened, for [ReminderHandOffPath.sharedToApp]
   /// and [ReminderHandOffPath.savedAndOpenedApp].
@@ -112,7 +118,7 @@ class ReminderHandOff {
   @override
   String toString() =>
       'ReminderHandOff($path, app: $app, captionCopied: $captionCopied, '
-      'galleryUri: $galleryUri)';
+      'galleryUri: $galleryUri, targetInstalled: $targetInstalled)';
 }
 
 /// Dart side of ReminderShare.kt: hands a downloaded reminder clip to the
@@ -232,10 +238,14 @@ class ReminderShareChannel {
     }
     if (await shareVideo(clip, null)) {
       return ReminderHandOff(ReminderHandOffPath.systemChooser,
-          captionCopied: captionCopied, galleryUri: galleryUri);
+          captionCopied: captionCopied,
+          galleryUri: galleryUri,
+          targetInstalled: apps.isNotEmpty);
     }
     return ReminderHandOff(ReminderHandOffPath.failed,
-        captionCopied: captionCopied, galleryUri: galleryUri);
+        captionCopied: captionCopied,
+        galleryUri: galleryUri,
+        targetInstalled: apps.isNotEmpty);
   }
 
   Future<bool> _copyCaption(String caption) async {

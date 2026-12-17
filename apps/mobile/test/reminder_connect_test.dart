@@ -516,6 +516,32 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('the default name is not repeated under itself',
+        (tester) async {
+      _tallView(tester);
+      final api = _Api(_nothingConnected());
+      await tester.pumpWidget(_app(ConnectionsScreen(
+          apiClient: api, launchConnectUrl: (_) async => true)));
+      await tester.pumpAndSettle();
+
+      await _tap(tester, _key('profile-platform-connect-INSTAGRAM_REELS'));
+      await _tap(tester, _key('connect-account-type-personal'));
+      await _tap(tester, _key('connect-account-type-reminder-use'));
+      // Keep the name the sheet starts with: the kind.
+      await _tap(tester, _key('reminder-channel-name-save'));
+
+      expect(api.created.single.name, 'Instagram ส่วนตัว');
+      final row = _key('reminder-channel-row-INSTAGRAM_REELS');
+      expect(find.descendant(of: row, matching: _text('Instagram ส่วนตัว')),
+          findsOneWidget);
+      expect(
+          _plain(tester
+              .widget<Text>(_key('reminder-channel-detail-INSTAGRAM_REELS'))
+              .data!),
+          'แจ้งเตือนให้โพสต์เอง');
+      expect(_text('Instagram ส่วนตัว · แจ้งเตือนให้โพสต์เอง'), findsNothing);
+    });
+
     testWidgets('renames and removes a reminder channel', (tester) async {
       _tallView(tester);
       final api = _Api(_withReminderGroup());
@@ -610,6 +636,35 @@ void main() {
                 of: card,
                 matching: _key('profile-platform-disconnect-FACEBOOK_REELS')),
             findsNothing);
+      });
+
+      testWidgets('a card with the default name says it once', (tester) async {
+        _tallView(tester, size: const Size(1440, 1200));
+        await tester.pumpWidget(_app(
+            ConnectionsScreen(
+                apiClient: _Api(const [
+                  SocialConnectionResult(platform: 'TIKTOK', connected: false),
+                  SocialConnectionResult(
+                      platform: 'YOUTUBE_SHORTS', connected: false),
+                  SocialConnectionResult(
+                      platform: 'INSTAGRAM_REELS', connected: false),
+                  SocialConnectionResult(
+                      platform: 'FACEBOOK_REELS',
+                      connected: true,
+                      // Another case and a joiner still read as the default.
+                      displayName: 'facebook   GROUP\u2060',
+                      connectionId: 'rem-fb',
+                      deliveryMode: reminderDeliveryMode,
+                      accountKind: ReminderAccountKind.group),
+                ]),
+                webLayout: true),
+            locale: const Locale('en')));
+        await tester.pumpAndSettle();
+        expect(
+            _plain(tester
+                .widget<Text>(_key('web-channel-detail-FACEBOOK_REELS'))
+                .data!),
+            'Reminds you to post');
       });
     });
   });

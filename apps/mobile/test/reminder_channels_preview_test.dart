@@ -196,6 +196,10 @@ class _FinishApi extends PostDeeApiClient {
       PostReminders(postId: postId, postStatus: 'PUBLISHING', reminders: rows);
 
   @override
+  Future<SubscriptionStatusResult> loadCurrentSubscription() async =>
+      throw const ApiException('offline');
+
+  @override
   Future<ReminderResultAnswer> sendReminderResult(
           String postId, String platform, ReminderResult result) async =>
       ReminderResultAnswer(

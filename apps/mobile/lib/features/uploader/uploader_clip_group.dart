@@ -242,6 +242,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
           ownerSession: session,
           connectionDisplayNames: Map.of(_reviewIdentities),
           tiktokDraftCaptionIncluded: _tikTokDraftCaptionIncluded,
+          reminderPlatforms: Set.of(_reminderChannelPlatforms),
           onOpenPost: (postId) {
             if (mounted && session.isCurrent) _openOriginalPost(postId);
           },

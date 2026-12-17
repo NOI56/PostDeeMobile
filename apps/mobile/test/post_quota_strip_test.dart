@@ -247,6 +247,45 @@ void main() {
       }
     });
   }
+
+  // Reminder channels (2026-12-16): on Pro and Business a post to reminder
+  // channels only uses no post credit, so the cost line says so.
+  group('reminder channels only', () {
+    for (final (code, free, cost) in const [
+      ('th', '· ช่องทางแจ้งเตือนไม่ใช้เครดิต', '· ช่องทางละ 1 เครดิต'),
+      ('en', '· Reminder channels use no post credits', '· 1 credit per channel'),
+      ('vi', '· Kênh nhắc đăng không dùng lượt đăng', '· Mỗi kênh 1 lượt đăng'),
+    ]) {
+      for (final plan in const ['PRO', 'BUSINESS']) {
+        testWidgets('$plan says they use no credit ($code)', (tester) async {
+          await tester.pumpWidget(_host(
+              _subscription(plan: plan, limit: 250, used: 8, remaining: 242),
+              locale: Locale(code),
+              reminderChannelsOnly: true));
+          await tester.pumpAndSettle();
+          expect(find.text(free), findsOneWidget);
+          expect(find.text(cost), findsNothing);
+          expect(tester.takeException(), isNull);
+        });
+      }
+
+      testWidgets('Starter still pays per channel ($code)', (tester) async {
+        await tester.pumpWidget(_host(_subscription(plan: 'STARTER'),
+            locale: Locale(code), reminderChannelsOnly: true));
+        await tester.pumpAndSettle();
+        expect(find.text(cost), findsOneWidget);
+        expect(find.text(free), findsNothing);
+      });
+    }
+
+    testWidgets('a choice with an automatic channel keeps the cost on Pro',
+        (tester) async {
+      await tester.pumpWidget(_host(
+          _subscription(plan: 'PRO', limit: 250, used: 8, remaining: 242)));
+      expect(find.text('· ช่องทางละ 1 เครดิต'), findsOneWidget);
+      expect(find.text('· ช่องทางแจ้งเตือนไม่ใช้เครดิต'), findsNothing);
+    });
+  });
 }
 
 SubscriptionStatusResult _subscription({
@@ -281,6 +320,7 @@ Widget _host(
   TextScaler textScaler = TextScaler.noScaling,
   ThemeMode themeMode = ThemeMode.light,
   Locale locale = const Locale('th'),
+  bool reminderChannelsOnly = false,
 }) {
   AppTheme.applyThemeMode(themeMode);
   return MaterialApp(
@@ -304,6 +344,8 @@ Widget _host(
             alignment: Alignment.topCenter,
             child: SizedBox(
                 width: width,
-                child: PostQuotaStrip(subscription: subscription)))),
+                child: PostQuotaStrip(
+                    subscription: subscription,
+                    reminderChannelsOnly: reminderChannelsOnly)))),
   );
 }

@@ -11,6 +11,7 @@ import {
   isReminderAccountKind,
   isReminderPlatform,
   readReminderMemberAction,
+  reminderKindByPlatform,
   reminderNotPostedError,
   type ReminderAccountKind,
   type ReminderMemberAction
@@ -96,8 +97,11 @@ export const registerReminderRoutes = (
       ? connections.find((candidate) => candidate.platform === row.platform && candidate.postPeerAccountId === target.accountId)
       : undefined;
     const displayName = connection?.displayName ?? target?.displayName;
-    const accountKind: ReminderAccountKind | undefined = isReminderAccountKind(connection?.accountKind)
-      ? connection.accountKind : undefined;
+    // The platform's kind (every reminder row is on a reminder platform since
+    // 2026-12-18); a stored kind only as a fallback.
+    const accountKind: ReminderAccountKind | undefined = isReminderPlatform(row.platform)
+      ? reminderKindByPlatform[row.platform]
+      : isReminderAccountKind(connection?.accountKind) ? connection.accountKind : undefined;
     const state = readState(row);
     const downloadUrl = withMedia ? await readDownloadUrl(post, row.platform) : undefined;
     return {
@@ -162,7 +166,7 @@ export const registerReminderRoutes = (
       response.status(400).json({
         status: 'error',
         code: 'REMINDER_CHANNEL_PLATFORM_UNSUPPORTED',
-        message: 'Reminder posts exist only for Instagram and Facebook'
+        message: 'Reminder posts exist only for INSTAGRAM_PERSONAL, FACEBOOK_PROFILE and FACEBOOK_GROUP'
       });
       return;
     }

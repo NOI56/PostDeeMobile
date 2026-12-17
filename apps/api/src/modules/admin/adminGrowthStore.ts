@@ -12,7 +12,8 @@ export const createMemoryGrowthSource = (snapshot: GrowthSnapshot | ((input: Gro
   read: async input => structuredClone(typeof snapshot === 'function' ? snapshot(input) : snapshot)
 });
 
-const platforms: readonly string[] = ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS', 'SHOPEE_VIDEO', 'LAZADA_VIDEO', 'THREADS'];
+const platforms: readonly string[] = ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS', 'SHOPEE_VIDEO', 'LAZADA_VIDEO', 'THREADS',
+  'INSTAGRAM_PERSONAL', 'FACEBOOK_PROFILE', 'FACEBOOK_GROUP'];
 const count = (value: unknown) => {
   const parsed = typeof value === 'bigint' ? Number(value) : value;
   if (typeof parsed !== 'number' || !Number.isSafeInteger(parsed) || parsed < 0) throw new Error('Growth read returned an invalid count');

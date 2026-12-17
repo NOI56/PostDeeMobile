@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { AutomaticPlatform } from '../reminders/reminderChannels.js';
 
 import { readServerConfig } from '../../config/env.js';
 import { createScheduledPublishPlanReader } from '../../workers/scheduledPublishPlan.js';
@@ -29,10 +30,11 @@ import {
 
 const startedAt = '2026-11-22T10:00:00.000Z';
 const seller = 'seller';
-const slugs: Record<Platform, PostProxyPlatform> = {
+// Automatic platforms only.
+const slugs = {
   TIKTOK: 'tiktok', YOUTUBE_SHORTS: 'youtube', INSTAGRAM_REELS: 'instagram', FACEBOOK_REELS: 'facebook',
   THREADS: 'threads'
-};
+} as Record<Platform, PostProxyPlatform>;
 const settings = {
   TIKTOK: { publishMode: 'INBOX_DRAFT' as const },
   INSTAGRAM_REELS: { shareToFeed: true }

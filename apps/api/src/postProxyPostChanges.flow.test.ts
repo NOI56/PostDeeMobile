@@ -1,4 +1,5 @@
 import request from 'supertest';
+import type { AutomaticPlatform } from './modules/reminders/reminderChannels.js';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createApp } from './app.js';
@@ -38,13 +39,14 @@ const videoStorage = (): VideoStorage => ({
 });
 
 const slugs = { TIKTOK: 'tiktok', YOUTUBE_SHORTS: 'youtube', INSTAGRAM_REELS: 'instagram', FACEBOOK_REELS: 'facebook', THREADS: 'threads' } as const;
-const settingsFor: Record<Platform, Record<string, unknown>> = {
+// Automatic platforms only.
+const settingsFor = {
   TIKTOK: { publishMode: 'INBOX_DRAFT' },
   YOUTUBE_SHORTS: { title: 'First title', visibility: 'public', madeForKids: false, containsSyntheticMedia: false },
   INSTAGRAM_REELS: { shareToFeed: true },
   FACEBOOK_REELS: { publishMode: 'PUBLISH' },
   THREADS: {}
-};
+} satisfies Record<AutomaticPlatform, Record<string, unknown>> as Partial<Record<Platform, Record<string, unknown>>>;
 
 const transient = () => new PostProxyRequestError({ operation: 'test', kind: 'network' });
 const refused = () => new PostProxyApiError({ operation: 'test', status: 422, kind: 'validation' });
@@ -66,7 +68,7 @@ const createChangesApp = async (env: Record<string, string> = {}) => {
   const group = await fake.createProfileGroup({ name: 'set 1', idempotencyKey: 'changes-group' });
   await socialConnectionStore.savePostProxyGroup!({ userId: seller, setNumber: 1, groupId: group.id });
   const profiles: Partial<Record<Platform, string>> = {};
-  const connect = async (platform: Platform) => {
+  const connect = async (platform: AutomaticPlatform) => {
     const slug = slugs[platform];
     const profile = fake.simulateConnection({ groupId: group.id, platform: slug, platformId: `${slug}-1` });
     profiles[platform] = profile.id;

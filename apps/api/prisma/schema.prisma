@@ -16,6 +16,13 @@ enum Platform {
   LAZADA_VIDEO
   // Threads posts go only through PostProxy (SOCIAL_PUBLISHER=postproxy).
   THREADS
+  // Reminder platforms (2026-12-18, modules/reminders): an Instagram
+  // personal account, a Facebook personal profile and a Facebook group.
+  // Nothing posts to them; PostDee pushes a reminder and the member posts by
+  // hand. Values are only ever appended (ALTER TYPE ... ADD VALUE).
+  INSTAGRAM_PERSONAL
+  FACEBOOK_PROFILE
+  FACEBOOK_GROUP
 }
 
 enum PostStatus {
@@ -835,14 +842,20 @@ model SocialConnection {
   // the chosen Page id, so one Page belongs to one member.
   externalAccountId String?
   connectedAt       DateTime @default(now())
-  // Account set ("account 1", "account 2", ...); one account per platform per set.
+  // Account set ("account 1", "account 2", ...); one account per platform per
+  // set. The reminder platforms are their own platforms, so a set holds one
+  // automatic Instagram and one Instagram personal account, and one Facebook
+  // Page, one profile and one group.
   setNumber         Int      @default(1)
   // POSTPEER | POSTPROXY | TIKTOK | REMINDER. Rows of a posting provider
   // that is not active read as "reconnect needed". REMINDER rows (reminder
-  // channels) were saved by name only; nothing posts to them, PostDee pushes
-  // a reminder instead. Their postPeerAccountId is "reminder:<uuid>".
+  // channels, on INSTAGRAM_PERSONAL, FACEBOOK_PROFILE or FACEBOOK_GROUP since
+  // 2026-12-18) were saved by name only; nothing posts to them, PostDee
+  // pushes a reminder instead. Their postPeerAccountId is "reminder:<uuid>".
   provider          String   @default("POSTPEER")
   // REMINDER rows only: PERSONAL (Instagram), PROFILE or GROUP (Facebook).
+  // Written from the platform; the API reads the platform and this column
+  // only as a fallback (older API builds read it).
   accountKind       String?
   // PostProxy Facebook: the chosen Page (placement) id used as page_id.
   providerPlacementId String?

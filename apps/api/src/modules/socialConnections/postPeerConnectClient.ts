@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
-import type { SocialConnectionPlatform, SocialConnectReturnTarget } from './socialConnectionStore.js';
+import type { AutomaticPlatform } from '../reminders/reminderChannels.js';
+import type { SocialConnectReturnTarget } from './socialConnectionStore.js';
 
 type FetchResponse = {
   ok: boolean;
@@ -32,14 +33,14 @@ const wait = async (delayMs: number): Promise<void> =>
 
 // PostPeer platform slugs used in /v1/connect/{slug} and the integrations list.
 // PostPeer has no Threads: THREADS connects only through PostProxy.
-const postPeerPlatformSlug: Record<Exclude<SocialConnectionPlatform, 'THREADS'>, string> = {
+const postPeerPlatformSlug: Record<Exclude<AutomaticPlatform, 'THREADS'>, string> = {
   TIKTOK: 'tiktok',
   YOUTUBE_SHORTS: 'youtube',
   INSTAGRAM_REELS: 'instagram',
   FACEBOOK_REELS: 'facebook'
 };
 
-const socialPlatformBySlug: Record<string, SocialConnectionPlatform> = {
+const socialPlatformBySlug: Record<string, AutomaticPlatform> = {
   tiktok: 'TIKTOK',
   youtube: 'YOUTUBE_SHORTS',
   instagram: 'INSTAGRAM_REELS',
@@ -47,7 +48,7 @@ const socialPlatformBySlug: Record<string, SocialConnectionPlatform> = {
 };
 
 const connectHostnameRootsByPlatform: Record<
-  SocialConnectionPlatform,
+  AutomaticPlatform,
   readonly string[]
 > = {
   TIKTOK: ['tiktok.com'],
@@ -66,7 +67,7 @@ const isHostnameWithinRoot = (hostname: string, root: string): boolean =>
 // the PostProxy connect flow, which passes its own provider root.
 export const isTrustedSocialConnectUrl = (
   connectUrl: string,
-  platform: SocialConnectionPlatform,
+  platform: AutomaticPlatform,
   providerHostnameRoot: string
 ): boolean => {
   if (!/^https:\/\//i.test(connectUrl) || connectUrl.includes('\\')) {
@@ -127,7 +128,7 @@ export class PostPeerConnectProviderError extends Error {
 
 export type PostPeerIntegration = {
   id: string;
-  platform?: SocialConnectionPlatform;
+  platform?: AutomaticPlatform;
   platformUserId?: string;
   displayName?: string;
   reconnectRequired?: boolean;
@@ -152,7 +153,7 @@ export type PostPeerConnectClient = {
   findProfile?: (input: { userId: string }) => Promise<{ profileId: string } | undefined>;
   createProfile: (input: { userId: string }) => Promise<{ profileId: string }>;
   createConnectUrl: (input: {
-    platform: SocialConnectionPlatform;
+    platform: AutomaticPlatform;
     profileId: string;
     redirectUri?: string;
     // PostPeer BYOK: the app the connection uses (POSTPEER_TIKTOK_APP_ID for

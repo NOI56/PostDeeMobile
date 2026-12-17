@@ -17,8 +17,9 @@
   const DAY = 86400000;
   const CAP = 10000;
   const PLAN_LABELS = { BASIC: 'ฟรี', STARTER: 'Starter', PRO: 'Pro', BUSINESS: 'Business' };
-  const PLATFORMS = ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS', 'THREADS'];
-  const PLATFORM_LABELS = { TIKTOK: 'TikTok', YOUTUBE_SHORTS: 'YouTube Shorts', INSTAGRAM_REELS: 'Instagram Reels', FACEBOOK_REELS: 'Facebook Reels', THREADS: 'Threads' };
+  const PLATFORMS = ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS', 'THREADS', 'INSTAGRAM_PERSONAL', 'FACEBOOK_PROFILE', 'FACEBOOK_GROUP'];
+  const PLATFORM_LABELS = { TIKTOK: 'TikTok', YOUTUBE_SHORTS: 'YouTube Shorts', INSTAGRAM_REELS: 'Instagram Reels', FACEBOOK_REELS: 'Facebook Reels', THREADS: 'Threads',
+    INSTAGRAM_PERSONAL: 'IG ส่วนตัว (แจ้งเตือน)', FACEBOOK_PROFILE: 'FB โปรไฟล์ส่วนตัว (แจ้งเตือน)', FACEBOOK_GROUP: 'FB กลุ่ม (แจ้งเตือน)' };
   // Select filters in display order: [key, caption, [[value, label]...], words for the summary line].
   const SELECTS = [
     ['plan', 'แพ็กเกจที่ซื้อ', Object.entries(PLAN_LABELS), label => `แพ็กเกจ ${label}`],

@@ -1,5 +1,6 @@
 import type { DeviceTokenStore } from '../devices/deviceTokenStore.js';
 import type { AppLanguage } from '../shared/appLanguage.js';
+import { readBrandPlatform, type AutomaticPlatform } from '../reminders/reminderChannels.js';
 import type { SocialConnectionPlatform } from '../socialConnections/socialConnectionStore.js';
 import { sendLocalizedPush } from './localizedPush.js';
 import { type PushSender, createMockPushSender } from './pushSender.js';
@@ -10,7 +11,8 @@ export type NotifySocialConnectionMoved = (input: {
   displayName?: string;
 }) => Promise<void>;
 
-const platformLabels: Record<SocialConnectionPlatform, string> = {
+// By brand: a reminder platform reads as its social platform.
+const platformLabels: Record<AutomaticPlatform, string> = {
   TIKTOK: 'TikTok',
   YOUTUBE_SHORTS: 'YouTube',
   INSTAGRAM_REELS: 'Instagram',
@@ -23,7 +25,7 @@ export const socialConnectionMovedMessage = (
   platform: SocialConnectionPlatform,
   displayName?: string
 ) => {
-  const label = platformLabels[platform];
+  const label = platformLabels[readBrandPlatform(platform)];
   const name = displayName?.trim();
   if (language === 'vi') {
     return {

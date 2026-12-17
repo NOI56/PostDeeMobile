@@ -66,9 +66,10 @@ import {
   type MemberPostingReader
 } from './memberPostingProvider.js';
 import { socialConnectionErrorTrace, startSocialConnectionTrace, traceProviderCode } from './socialConnectionTrace.js';
-import { listSocialConnectionPlatforms, readClientKnowsReminders, readClientListsThreads } from './socialPlatformListing.js';
+import { listSocialConnectionPlatforms, readClientListsThreads, readClientReminderPlatforms } from './socialPlatformListing.js';
 import { registerReminderConnectionRoutes } from './reminderConnectionRoutes.js';
 import { platformNotAvailableResponse } from '../posts/threadsPlatform.js';
+import { isAutomaticPlatform } from '../reminders/reminderChannels.js';
 import { socialAccountSetMaxWithoutExtras, type SocialAccountSetAllowance } from '../subscriptions/socialAccountSetLimit.js';
 
 // The member's account sets for these routes; `purchasable` is true when the
@@ -441,13 +442,13 @@ export const registerSocialConnectionRoutes = (
     ]);
     const ranked = rankSocialAccountSets(sets, connections, accountSetLimit);
     const primary = primarySocialAccountSet(ranked);
-    // THREADS only for an app that knows it (socialPlatformListing.ts).
+    // THREADS and the reminder platforms only for an app that names them
+    // (socialPlatformListing.ts).
+    const clientReminderPlatforms = readClientReminderPlatforms(request);
     const listedPlatforms = listSocialConnectionPlatforms({
-      clientListsThreads: readClientListsThreads(request), postProxy: Boolean(postProxy), connections
+      clientListsThreads: readClientListsThreads(request), clientReminderPlatforms,
+      postProxy: Boolean(postProxy), connections
     });
-    // Reminder channels only for an app that knows them; older builds see
-    // them as not connected (socialPlatformListing.ts).
-    const reminders = readClientKnowsReminders(request);
     // With the free plan on PostPeer: the member's plan and provider. A
     // member on PostPeer gets PostPeer's shape below.
     const member = memberPosting ? await memberPosting.read(authUser, { connections }) : undefined;
@@ -491,7 +492,7 @@ export const registerSocialConnectionRoutes = (
     // rejected its credentials) also needs a reconnect, unless the member
     // posts through PostPeer; a reason above wins.
     const withReconnect = (setNumber: number) => (status: SocialConnectionStatus) => {
-      if (!postProxy || !status.connected) return status;
+      if (!postProxy || !status.connected || status.deliveryMode === 'REMINDER') return status;
       const saved = connections.find((connection) =>
         connection.platform === status.platform && readConnectionSetNumber(connection) === setNumber);
       if (!saved) return status;
@@ -510,7 +511,7 @@ export const registerSocialConnectionRoutes = (
     const since = new Date(now().getTime() - movedAwayNoticeLifetimeMs).toISOString();
     // Newest first, so find() picks the latest move for each platform.
     const notices = store.listMovedAway ? await store.listMovedAway({ userId, since }) : [];
-    const legacy = buildSocialAccountSetStatuses(connections, primary, listedPlatforms, { reminders })
+    const legacy = buildSocialAccountSetStatuses(connections, primary, listedPlatforms)
       .map(withDirectPost).map(withReconnect(primary))
       .map(withPlanLock).map((status) => {
       const notice = status.connected ? undefined : notices.find(({ platform }) => platform === status.platform);
@@ -554,11 +555,12 @@ export const registerSocialConnectionRoutes = (
         name: sets.find((set) => set.setNumber === setNumber)?.name ?? null,
         locked: isSocialAccountSetLocked(ranked, setNumber, accountSetLimit),
         primary: setNumber === primary,
-        connections: buildSocialAccountSetStatuses(connections, setNumber, listedPlatforms, { reminders })
+        connections: buildSocialAccountSetStatuses(connections, setNumber, listedPlatforms)
           .map(withDirectPost).map(withReconnect(setNumber)).map(withPlanLock)
       })),
-      // Whether the member may add reminder channels now (REMINDER_CHANNELS).
-      ...(reminders ? { reminderChannelsEnabled } : {})
+      // Whether the member may add reminder channels now (REMINDER_CHANNELS),
+      // for an app that names at least one reminder platform.
+      ...(clientReminderPlatforms.length > 0 ? { reminderChannelsEnabled } : {})
     };
   };
 
@@ -794,7 +796,9 @@ export const registerSocialConnectionRoutes = (
         return;
       }
 
-      if (!isSocialConnectionPlatform(platform)) {
+      // A reminder platform is added by name (reminderConnectionRoutes.ts),
+      // never through a provider sign-in.
+      if (!isAutomaticPlatform(platform)) {
         trace.set({ outcome: 'unsupported_platform' });
         sendUnsupportedPlatform(response);
         return;

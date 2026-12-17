@@ -29,8 +29,9 @@ export type PostStatsTotals = Record<PostStatsMetric, number>;
 
 export const emptyPostStatsTotals = (): PostStatsTotals => ({ views: 0, likes: 0, comments: 0, shares: 0 });
 
-// Numbers a platform never reports (shown as "—").
-export const unavailablePostStatsMetrics: Record<Platform, readonly PostStatsMetric[]> = {
+// Numbers a platform never reports (shown as "—"). Reminder platforms have
+// no stats (only PostProxy rows are read).
+export const unavailablePostStatsMetrics: Readonly<Partial<Record<Platform, readonly PostStatsMetric[]>>> = {
   TIKTOK: [],
   YOUTUBE_SHORTS: ['shares'],
   INSTAGRAM_REELS: [],

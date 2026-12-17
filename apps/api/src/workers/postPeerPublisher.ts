@@ -1,4 +1,5 @@
 import type { Platform } from '../modules/posts/postStore.js';
+import { isReminderPlatform, type AutomaticPlatform } from '../modules/reminders/reminderChannels.js';
 import { PlatformNotAvailableError } from '../modules/posts/threadsPlatform.js';
 import {
   isExplicitYoutubeSettings,
@@ -177,9 +178,13 @@ const unwrapPostPeerPayload = (payload: PostPeerPublishResponse): PostPeerResolv
 };
 
 // Platforms PostPeer can send. Threads is offered only through PostProxy
-// (threadsPlatform.ts); a THREADS row here fails with PLATFORM_NOT_AVAILABLE
+// (threadsPlatform.ts), and nothing posts to a reminder platform
+// (modules/reminders); such a row here fails with PLATFORM_NOT_AVAILABLE
 // before any provider call.
-type PostPeerPlatform = Exclude<Platform, 'THREADS'>;
+type PostPeerPlatform = Exclude<AutomaticPlatform, 'THREADS'>;
+
+const isPostPeerPlatform = (platform: Platform): platform is PostPeerPlatform =>
+  platform !== 'THREADS' && !isReminderPlatform(platform);
 
 // PostPeer platform identifiers. Confirm exact values against PostPeer docs
 // when activating real publishing.
@@ -672,7 +677,7 @@ export const createPostPeerPublisher = ({
   // saved as waiting: the same reading of PostPeer's status as the wait in
   // `publish`. A failed or unreadable read throws ("try again later").
   checkResult: async ({ platform, providerPostId, platformSettings }): Promise<PlatformPublishResultCheck> => {
-    if (platform === 'THREADS') throw new PlatformNotAvailableError(platform);
+    if (!isPostPeerPlatform(platform)) throw new PlatformNotAvailableError(platform);
     const normalizedPlatformSettings = readPlatformSettingsForPublish({ platform, platformSettings });
     const requestedDeliveryOutcome = readRequestedDeliveryOutcome({ platform, platformSettings });
     const requireTikTokDirectProof = platform === 'TIKTOK' &&
@@ -701,7 +706,7 @@ export const createPostPeerPublisher = ({
     platformTargets,
     onProviderAccepted
   }) => {
-    if (platform === 'THREADS') throw new PlatformNotAvailableError(platform);
+    if (!isPostPeerPlatform(platform)) throw new PlatformNotAvailableError(platform);
     const normalizedPlatformSettings = readPlatformSettingsForPublish({
       platform,
       platformSettings

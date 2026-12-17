@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { AutomaticPlatform } from '../reminders/reminderChannels.js';
 
 import { createInMemoryPlatformPublishStore } from '../platformPublishes/platformPublishStore.js';
 import { buildPlatformTarget } from '../posts/platformTargets.js';
@@ -26,10 +27,11 @@ import { createInMemoryProviderWebhookEventStore } from './providerWebhookEventS
 const startedAt = '2026-11-22T10:00:00.000Z';
 const seller = 'seller';
 
-const slugs: Record<Platform, PostProxyPlatform> = {
+// Automatic platforms only.
+const slugs = {
   TIKTOK: 'tiktok', YOUTUBE_SHORTS: 'youtube', INSTAGRAM_REELS: 'instagram', FACEBOOK_REELS: 'facebook',
   THREADS: 'threads'
-};
+} as Record<Platform, PostProxyPlatform>;
 
 const explicitSettings: PlatformSettings = {
   TIKTOK: { publishMode: 'INBOX_DRAFT' },

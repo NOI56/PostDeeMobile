@@ -426,22 +426,23 @@ and the phone sign-in SMS code; PostDee has no email service of its own.
 - **Keep the default subject and message.** Firebase translates only its own
   default text; it asks for a template to be reset to the default before its
   language changes. Change the sender, not the wording.
-- **Console state read on 2026-12-17 (Production `postdee-3c163`, read only):**
-  Template language English; email templates at Firebase's default text;
-  Sender name not provided; From `noreply@postdee-3c163.firebaseapp.com`;
-  Reply to `noreply`. The project's **Public-facing name is
-  `project-121898224944`**, and every template prints it through
-  `%APP_NAME%`: the subjects ("Reset your password for %APP_NAME%"), the
-  sign-off ("Your %APP_NAME% team") and the SMS ("%LOGIN_CODE% is your
-  verification code for %APP_NAME%."). The Support email is the owner's
-  personal Gmail. The Staging project was not checked.
-- **Owner-only console changes** (Production Firebase settings; each needs
-  the owner's yes, and each can be changed back in the same place):
-  1. Project settings > General > Public-facing name: `PostDee`.
-  2. Authentication > Templates > each email > Sender name: `PostDee`.
-  3. Optional, later: Customize domain, so the mail comes from a
-     `postdee.link` address. It needs DNS records in Cloudflare, so it is a
-     DNS change as well, and mail can land in spam until they are right.
+- **Production `postdee-3c163` now (changed 2026-12-17 with the owner's
+  yes):** Project settings > General > **Public-facing name `PostDee`**,
+  which every template prints through `%APP_NAME%`: the subjects ("Reset
+  your password for %APP_NAME%"), the sign-off ("Your %APP_NAME% team") and
+  the SMS ("%LOGIN_CODE% is your verification code for %APP_NAME%.").
+  Authentication > Templates > all four emails (verification, password
+  reset, email change, multi-factor enrollment): **Sender name `PostDee`**.
+  Unchanged: Template language English; subjects and messages at Firebase's
+  default text; From `noreply@postdee-3c163.firebaseapp.com`; Reply to
+  `noreply`; the Support email is the owner's personal Gmail.
+- **Before 2026-12-17** the public-facing name was `project-121898224944`
+  and no sender name was set, so emails and SMS codes named the project
+  number instead of PostDee. To undo, set those two fields back in the same
+  places. The Staging project was not checked or changed.
+- **Not done (owner decision needed):** Customize domain, so the mail comes
+  from a `postdee.link` address. It needs DNS records in Cloudflare, so it
+  is a DNS change as well, and mail can land in spam until they are right.
 
 ## Sign-In Recovery
 

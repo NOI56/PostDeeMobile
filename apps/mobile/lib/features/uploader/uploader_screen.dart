@@ -130,6 +130,7 @@ import 'picture_fit_switch.dart';
 import 'publish_video_plan.dart';
 import 'post_video_preview_screen.dart';
 import 'tiktok_video_preparer.dart';
+import 'tiktok_audience_quick_sheet.dart';
 import 'tiktok_publishing_settings_sheet.dart';
 import 'uploader_localizations.dart';
 import 'uploader_plan_locked_channels.dart';
@@ -186,6 +187,7 @@ part 'uploader_public_posting.dart';
 part 'uploader_cover_upload.dart';
 part 'uploader_reminder_channels.dart';
 part 'uploader_post_quota.dart';
+part 'uploader_channel_ready.dart';
 
 typedef UploaderSubscriptionLoader = Future<SubscriptionStatusResult>
     Function();
@@ -3702,6 +3704,8 @@ class _UploaderScreenState extends State<UploaderScreen>
           }
         });
         unawaited(_loadTikTokDurationLimit());
+        _readyChosenChannels(_selectedPlatforms.toList(),
+            tell: false, ask: false);
       }
     }
   }
@@ -6277,6 +6281,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     }
     unawaited(_loadVideoPoster());
     unawaited(_readSelectedVideoDuration());
+    _readyChosenChannels(_selectedPlatforms.toList(), tell: false, ask: false);
   }
 
   Future<bool> _deleteDraftAndConfirmAbsent(
@@ -8030,19 +8035,6 @@ class _UploaderScreenState extends State<UploaderScreen>
     }
   }
 
-  void _setPlatformSelected(SocialPlatform platform, bool isSelected) {
-    if (widget.clipGroupEditor) return;
-    _changeChannelChoice(() {
-      if (isSelected && _connectedPlatforms.contains(platform)) {
-        _selectedPlatforms.add(platform);
-        _draftUnavailablePlatforms.remove(platform);
-      } else {
-        _selectedPlatforms.remove(platform);
-        _draftUnavailablePlatforms.remove(platform);
-      }
-    });
-  }
-
   /// [beforeClip]: opened on the channels step, which asks every answer the
   /// channel needs ([PlatformPublishSettings.channelStepMessage]), TikTok's
   /// agreements included (owner decision 2026-12-16).
@@ -8319,21 +8311,6 @@ class _UploaderScreenState extends State<UploaderScreen>
         setState(() => _isLoadingPlatformDefaults = false);
       }
     }
-  }
-
-  void _selectAllConnectedPlatforms() {
-    if (widget.clipGroupEditor) return;
-    _changeChannelChoice(() {
-      _selectedPlatforms.addAll(_connectedPlatforms);
-    });
-  }
-
-  void _clearSelectedPlatforms() {
-    if (widget.clipGroupEditor) return;
-    _changeChannelChoice(() {
-      _selectedPlatforms.clear();
-      _draftUnavailablePlatforms.clear();
-    });
   }
 
   String get _draftUnavailablePlatformsError => draftUnavailableChannelsMessage(

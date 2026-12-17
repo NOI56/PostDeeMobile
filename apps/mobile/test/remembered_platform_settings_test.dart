@@ -15,6 +15,7 @@ import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/channel_ready_test_actions.dart';
 import 'support/publish_preflight_fixtures.dart';
 import 'support/test_publish_draft_store.dart';
 import 'support/uploader_wizard_test_navigation.dart';
@@ -283,11 +284,15 @@ void main() {
         findsNothing);
   }
 
+  /// Nothing about the content carried over: the AI question was answered
+  /// "no" when YouTube was chosen, as every unanswered YouTube question is
+  /// (owner decision 2026-12-17), so Save is ready.
   void expectFreshYouTubeContent(WidgetTester tester, String title) {
     expectFreshYouTubeTitle(tester, title);
     expect(selected(tester, 'uploader-youtube-synthetic-yes'), isFalse);
-    expect(selected(tester, 'uploader-youtube-synthetic-no'), isFalse);
-    expect(tester.widget<FilledButton>(find.byKey(_saveKey)).onPressed, isNull);
+    expect(selected(tester, 'uploader-youtube-synthetic-no'), isTrue);
+    expect(tester.widget<FilledButton>(find.byKey(_saveKey)).onPressed,
+        isNotNull);
   }
 
   testWidgets(
@@ -363,12 +368,14 @@ void main() {
     await tester.pumpWidget(uploader());
     await selectPlatform(tester, 'YOUTUBE_SHORTS');
     await openSettings(tester);
-    // The older private choice comes out public; the audience answer stays.
+    // The older private choice comes out public; the audience answer stays,
+    // ahead of the "no" given to unanswered questions when YouTube is chosen
+    // (owner decision 2026-12-17).
     expectPublicYouTube(tester);
     expect(selected(tester, 'uploader-youtube-made-for-kids-yes'), isTrue);
-    // No AI answer was stored then, so the member answers it for this clip.
+    expect(selected(tester, 'uploader-youtube-made-for-kids-no'), isFalse);
+    // No AI answer was stored then, so it starts as "no" for this clip.
     expectFreshYouTubeContent(tester, 'คลิปใหม่ของร้าน');
-    await tapKey(tester, const ValueKey('uploader-youtube-synthetic-no'));
     await tapKey(tester, _saveKey);
     expect(defaults.saves.single.value.toJson()['values'], {
       'visibility': 'public',
@@ -404,13 +411,19 @@ void main() {
     await tester.pumpWidget(uploader());
     await selectPlatform(tester, 'YOUTUBE_SHORTS');
     await openSettings(tester);
-    await completeYouTube(tester);
+    // Both questions start as "no" when YouTube is chosen (owner decision
+    // 2026-12-17); both are changed, then the sheet is closed.
+    await tapKey(tester, const ValueKey('uploader-youtube-made-for-kids-yes'));
+    await tapKey(tester, const ValueKey('uploader-youtube-synthetic-yes'));
     await tester.tap(find.byTooltip('ปิด').last);
     await tester.pumpAndSettle();
     expect(defaults.saves, isEmpty);
     await freshUploader(tester);
     expectPublicYouTube(tester);
-    expect(selected(tester, 'uploader-youtube-made-for-kids-no'), isFalse);
+    // Nothing was remembered: the next clip starts from "no" again.
+    expect(selected(tester, 'uploader-youtube-made-for-kids-yes'), isFalse);
+    expect(selected(tester, 'uploader-youtube-synthetic-yes'), isFalse);
+    expect(selected(tester, 'uploader-youtube-made-for-kids-no'), isTrue);
   });
 
   for (final platform in ['INSTAGRAM_REELS', 'FACEBOOK_REELS']) {
@@ -626,6 +639,10 @@ void main() {
             tiktokPublishMode: TikTokPublishMode.directPost));
     await tester.pumpWidget(uploader());
     await selectPlatform(tester, 'TIKTOK');
+    // Choosing TikTok asks who can view (owner decision 2026-12-17); closed
+    // unanswered, TikTok stays unfinished.
+    expect(tikTokAudienceQuestion, findsOneWidget);
+    await closeTikTokAudienceQuestion(tester);
     // Review opens TikTok's settings in place, still in Direct Post, with no
     // way to send a draft instead (owner decision 2026-12-15).
     await tapKey(tester, const ValueKey('uploader-progress-3'));
@@ -674,6 +691,9 @@ void main() {
             tiktokPublishMode: TikTokPublishMode.directPost));
     await tester.pumpWidget(uploader());
     await selectPlatform(tester, 'TIKTOK');
+    // Who can view, asked when TikTok is chosen (owner decision 2026-12-17),
+    // is left unanswered.
+    await closeTikTokAudienceQuestion(tester);
     // A second, ready channel must keep its normal settings button.
     await tapKey(tester, const ValueKey('uploader-platform-INSTAGRAM_REELS'));
     await tapKey(tester, const ValueKey('uploader-progress-3'));
@@ -1016,13 +1036,19 @@ void main() {
         ));
     await tester.pumpWidget(uploader());
     await selectPlatform(tester, 'TIKTOK');
+    // Choosing TikTok asks only who can view (owner decision 2026-12-17);
+    // it is closed unanswered, so the settings below still ask everything.
+    expect(tikTokAudienceQuestion, findsOneWidget);
+    await closeTikTokAudienceQuestion(tester);
     await openSettings(tester, 'TIKTOK');
     // Direct Post, the only way while TikTok offers it (2026-12-15).
     expect(find.byKey(const ValueKey('uploader-tiktok-mode-direct')),
         findsNothing);
     expect(find.byKey(const ValueKey('uploader-tiktok-mode-inbox')),
         findsNothing);
-    expect(creatorLoads, 1);
+    // Read once when TikTok was chosen (for its question) and again for
+    // these settings.
+    expect(creatorLoads, 2);
     expect(
         tester
             .state<FormFieldState<TikTokPrivacyLevel>>(
@@ -1083,7 +1109,8 @@ void main() {
   });
 
   testWidgets(
-      'review switches remembered TikTok Direct to the draft without saving it',
+      'choosing TikTok switches remembered TikTok Direct to the draft without '
+      'saving it',
       (tester) async {
     phoneSize(tester);
     connections = directPostClosed();
@@ -1091,10 +1118,13 @@ void main() {
         SocialPlatform.tiktok, rememberedDirect);
     await tester.pumpWidget(uploader());
     await selectPlatform(tester, 'TIKTOK');
-    expect(find.byKey(const ValueKey('uploader-platform-note-TIKTOK')),
-        findsNothing);
-    await goToUploaderStep(tester, 3);
+    // Remembered choices are applied when the channel is chosen (owner
+    // decision 2026-12-17), so the switch to the draft shows at once.
     expect(defaults.loads, isNotEmpty);
+    expect(find.byKey(const ValueKey('uploader-platform-note-TIKTOK')),
+        findsOneWidget);
+    expect(tikTokAudienceQuestion, findsNothing);
+    await goToUploaderStep(tester, 3);
     expect(find.byKey(const ValueKey('publish-review-confirm')), findsOneWidget);
     await goToUploaderStep(tester, 2);
     expect(find.byKey(const ValueKey('uploader-platform-note-TIKTOK')),
@@ -1138,7 +1168,11 @@ void main() {
     await tester.pumpWidget(uploader());
     await selectPlatform(tester, 'YOUTUBE_SHORTS');
     await openSettings(tester);
-    await completeYouTube(tester, synthetic: true);
+    // "Yes" to both, so they cannot be mistaken for the "no" every
+    // unanswered YouTube question gets when chosen (owner decision
+    // 2026-12-17).
+    await tapKey(tester, const ValueKey('uploader-youtube-made-for-kids-yes'));
+    await tapKey(tester, const ValueKey('uploader-youtube-synthetic-yes'));
     await tapKey(tester, _saveKey);
     final originalScope = defaults.saves.single.scope;
     connections = [
@@ -1161,8 +1195,9 @@ void main() {
     await openSettings(tester);
     expect(defaults.loads.last, isNot(originalScope));
     expectPublicYouTube(tester);
-    expect(selected(tester, 'uploader-youtube-made-for-kids-no'), isFalse);
+    // The other channel starts again from "no".
     expect(selected(tester, 'uploader-youtube-made-for-kids-yes'), isFalse);
+    expect(selected(tester, 'uploader-youtube-made-for-kids-no'), isTrue);
     expectFreshYouTubeContent(tester, 'คลิปใหม่ของร้าน');
     expect(defaults.saves, hasLength(1));
   });

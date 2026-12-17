@@ -340,7 +340,7 @@ void main() {
     expect(find.text('โปรโมตแบรนด์ตนเอง: ไม่ใช่'), findsOneWidget);
     expect(find.text('เนื้อหาที่มีผู้สนับสนุน: ใช่'), findsOneWidget);
     expect(find.text('สร้างโดย AI: ใช่'), findsOneWidget);
-    expect(find.text('ข้อกำหนดการใช้เพลง TikTok: ยืนยันแล้ว'), findsOneWidget);
+    expect(find.text('เมื่อโพสต์ ถือว่าคุณยอมรับเงื่อนไขการใช้เพลงของ TikTok'), findsOneWidget);
     expect(
         find.text('นโยบายเนื้อหาที่มีผู้สนับสนุน: ยืนยันแล้ว'), findsOneWidget);
     expect(tester.takeException(), isNull);

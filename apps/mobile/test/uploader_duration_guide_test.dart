@@ -8,6 +8,7 @@ import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_duration_guide.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/channel_ready_test_actions.dart';
 import 'support/publish_preflight_fixtures.dart';
 import 'support/uploader_wizard_test_navigation.dart';
 import 'uploader_video_english_test.dart';
@@ -388,12 +389,23 @@ void main() {
     await tester.enterText(caption, 'คลิปสำหรับตรวจเกณฑ์เวลา');
     await goToUploaderStep(tester, 2);
     await _tap(tester, 'uploader-platform-TIKTOK');
-    expect(fixture.directOptionLoads, 0);
+    // Choosing TikTok sets it up (owner decision 2026-12-17) from its own
+    // Direct Post options, read once now, not from the advisory read. The
+    // account lets the seller pick who can view, so TikTok asks only that,
+    // with nothing picked in advance.
+    expect(fixture.directOptionLoads, 1);
+    expect(tikTokAudienceQuestion, findsOneWidget);
+    // The question shows TikTok's music declaration, which is recorded only
+    // with the seller's answer. Closed unanswered: nothing is chosen or
+    // agreed for the seller.
+    expect(find.byKey(const ValueKey('tiktok-quick-audience-music-line')),
+        findsOneWidget);
+    await closeTikTokAudienceQuestion(tester);
     // With Direct Post open the sheet opens in Direct Post and loads its
     // options at once.
     await _tap(tester, 'uploader-platform-settings-TIKTOK');
 
-    expect(fixture.directOptionLoads, 1,
+    expect(fixture.directOptionLoads, 2,
         reason: 'Direct settings must load their own fresh capabilities');
     expect(
         tester

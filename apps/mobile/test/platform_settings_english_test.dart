@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -46,10 +48,15 @@ class _Defaults implements PlatformPublishDefaultsStore {
   /// build had remembered it.
   PlatformPublishDefaults? remembered;
 
+  /// Holds every read until completed, as a slow phone storage would.
+  Completer<void>? readGate;
+
   @override
   Future<PlatformPublishDefaults?> load(
-          PlatformPublishDefaultsScope scope) async =>
-      values[scope.storageKey] ?? remembered;
+      PlatformPublishDefaultsScope scope) async {
+    await readGate?.future;
+    return values[scope.storageKey] ?? remembered;
+  }
 
   @override
   Future<void> save(
@@ -152,8 +159,7 @@ Future<void> _tap(WidgetTester tester, String key) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _mount(WidgetTester tester, _Fixture fixture, String platform,
-    {String caption = 'ภาพปก'}) async {
+void _phone(WidgetTester tester, _Fixture fixture) {
   addTearDown(fixture.dispose);
   tester.view.physicalSize = const Size(393, 852);
   tester.view.devicePixelRatio = 1;
@@ -164,6 +170,11 @@ Future<void> _mount(WidgetTester tester, _Fixture fixture, String platform,
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
   });
+}
+
+Future<void> _mount(WidgetTester tester, _Fixture fixture, String platform,
+    {String caption = 'ภาพปก'}) async {
+  _phone(tester, fixture);
   await fixture.mount(tester);
   await goToUploaderStep(tester, 1);
   await tester.enterText(
@@ -171,6 +182,47 @@ Future<void> _mount(WidgetTester tester, _Fixture fixture, String platform,
   await goToUploaderStep(tester, 2);
   await _tap(tester, 'uploader-platform-$platform');
   await _tap(tester, 'uploader-platform-settings-$platform');
+}
+
+/// The stale notice an open sheet shows when the post changed under it.
+const _sheetChanged = 'The account or video has changed. Reopen settings.';
+
+/// YouTube's two questions are answered "no" the moment YouTube is chosen
+/// (owner decision 2026-12-17), so its settings normally open with nothing
+/// missing. They still open unanswered when the seller opens them while this
+/// device's remembered settings are being read: that set-up then leaves the
+/// open sheet alone, and Save waits for both answers.
+Future<void> _mountUnansweredYouTube(
+    WidgetTester tester, _Fixture fixture) async {
+  _phone(tester, fixture);
+  final read = Completer<void>();
+  fixture.defaults.readGate = read;
+  await fixture.mount(tester);
+  await goToUploaderStep(tester, 1);
+  await tester.enterText(
+      find.byKey(const ValueKey('uploader-caption-field')), 'ภาพปก');
+  await goToUploaderStep(tester, 2);
+  await _tap(tester, 'uploader-platform-YOUTUBE_SHORTS');
+  // Opened while the read started by choosing YouTube is still pending; the
+  // sheet waits for its own read (a spinner, so no pumpAndSettle).
+  final settings =
+      find.byKey(const ValueKey('uploader-platform-settings-YOUTUBE_SHORTS'));
+  await tester.ensureVisible(settings);
+  await tester.pumpAndSettle();
+  await tester.tap(settings);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+  expect(find.byKey(const ValueKey('uploader-platform-defaults-loading')),
+      findsOneWidget);
+  read.complete();
+  await tester.pumpAndSettle();
+  expect(find.byKey(const ValueKey('uploader-platform-settings-sheet')),
+      findsOneWidget);
+  expect(find.text(_sheetChanged), findsNothing);
+  expect(_selected('uploader-youtube-made-for-kids-yes'), isFalse);
+  expect(_selected('uploader-youtube-made-for-kids-no'), isFalse);
+  expect(_selected('uploader-youtube-synthetic-yes'), isFalse);
+  expect(_selected('uploader-youtube-synthetic-no'), isFalse);
 }
 
 bool _selected(String key) => find
@@ -257,8 +309,12 @@ void main() {
                 find.byKey(const ValueKey('uploader-youtube-title-preview')))
             .data,
         'ภาพปก');
+    // Both questions were answered "no" when YouTube was chosen (owner
+    // decision 2026-12-17), so nothing is missing.
+    expect(_selected('uploader-youtube-made-for-kids-no'), isTrue);
+    expect(_selected('uploader-youtube-synthetic-no'), isTrue);
     expect(find.text('Indicate whether this YouTube video is made for kids.'),
-        findsOneWidget);
+        findsNothing);
     expect(fixture.defaults.saved, isEmpty);
     expect(fixture.posts, isEmpty);
     expect(tester.takeException(), isNull);
@@ -412,7 +468,14 @@ void main() {
   testWidgets('YouTube required answers keep Save disabled until both answered',
       (tester) async {
     final fixture = _Fixture();
-    await _mount(tester, fixture, 'YOUTUBE_SHORTS');
+    await _mountUnansweredYouTube(tester, fixture);
+    expect(find.text('Indicate whether this YouTube video is made for kids.'),
+        findsOneWidget);
+    expect(
+        tester
+            .widget<FilledButton>(find.byKey(const ValueKey(_save)))
+            .onPressed,
+        isNull);
     await _tap(tester, 'uploader-youtube-made-for-kids-no');
     expect(
         find.text(
@@ -436,6 +499,55 @@ void main() {
     await _tap(tester, _cancel);
     expect(fixture.defaults.saved, isEmpty);
     expect(fixture.posts, isEmpty);
+  });
+
+  // Found 2026-12-17: the set-up when YouTube is chosen changed the post
+  // under a sheet opened before its remembered-settings read finished, so
+  // the sheet only said the account or video had changed. It now leaves an
+  // open sheet alone.
+  testWidgets(
+      'YouTube settings opened during the remembered read stay usable and save',
+      (tester) async {
+    final fixture = _Fixture();
+    await _mountUnansweredYouTube(tester, fixture);
+    final row =
+        find.byKey(const ValueKey('uploader-platform-row-YOUTUBE_SHORTS'));
+    expect(find.descendant(of: row, matching: find.text('Settings required')),
+        findsOneWidget);
+    // "Yes" to both, so they cannot be mistaken for the automatic "no".
+    await _tap(tester, 'uploader-youtube-made-for-kids-yes');
+    await _tap(tester, 'uploader-youtube-synthetic-yes');
+    expect(find.text(_sheetChanged), findsNothing);
+    await _tap(tester, _save);
+    expect(find.byKey(const ValueKey('uploader-platform-settings-sheet')),
+        findsNothing);
+    expect(find.descendant(of: row, matching: find.text('Public')),
+        findsOneWidget);
+    expect(find.descendant(of: row, matching: find.text('Settings required')),
+        findsNothing);
+    expect(fixture.defaults.saved.single.toJson()['values'], {
+      'visibility': 'public',
+      'madeForKids': true,
+      'containsSyntheticMedia': true,
+    });
+    // Opened again, it shows the saved answers.
+    await _tap(tester, 'uploader-platform-settings-YOUTUBE_SHORTS');
+    expect(_selected('uploader-youtube-made-for-kids-yes'), isTrue);
+    expect(_selected('uploader-youtube-synthetic-yes'), isTrue);
+    await _tap(tester, _cancel);
+    await goToUploaderStep(tester, 3);
+    expect(find.text('Made for kids: Yes'), findsOneWidget);
+    expect(find.text('AI-made images or audio that look real: Yes'),
+        findsOneWidget);
+    await _tap(tester, 'publish-review-confirm');
+    expect(fixture.posts.single.platformSettings['YOUTUBE_SHORTS'], {
+      'title': 'ภาพปก',
+      'visibility': 'public',
+      'madeForKids': true,
+      'containsSyntheticMedia': true,
+    });
+    expect(fixture.defaults.saved, hasLength(1));
+    expect(tester.takeException(), isNull);
   });
 
   for (final (code, question, help, missing, memory) in [
@@ -471,7 +583,8 @@ void main() {
     testWidgets('YouTube AI question reads in $code without a tick',
         (tester) async {
       final fixture = _Fixture(locale: Locale(code));
-      await _mount(tester, fixture, 'YOUTUBE_SHORTS');
+      // Unanswered, so the missing-answer line can be read too.
+      await _mountUnansweredYouTube(tester, fixture);
       expect(find.text(question), findsOneWidget);
       expect(
           tester

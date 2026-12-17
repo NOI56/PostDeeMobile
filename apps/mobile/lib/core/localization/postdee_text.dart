@@ -5,6 +5,7 @@ import 'postdee_copy_business_credits.dart';
 import 'postdee_copy_catalog_gaps.dart';
 import 'postdee_copy_clip_file_gone.dart';
 import 'postdee_copy_facebook_page.dart';
+import 'postdee_copy_channel_ready.dart';
 import 'postdee_copy_clip_gallery.dart';
 import 'postdee_copy_cloud_clip.dart';
 import 'postdee_copy_clip_edit.dart';
@@ -112,6 +113,7 @@ final postDeeUiTranslations = Map<String, (String, String)>.unmodifiable({
   ...backgroundSendUiTranslations,
   ...clipFileGoneUiTranslations,
   ...facebookPageUiTranslations,
+  ...channelReadyUiTranslations,
   ...youTubeChannelUiTranslations,
   ...instagramSignInUiTranslations,
   ...instagramProAccountUiTranslations,

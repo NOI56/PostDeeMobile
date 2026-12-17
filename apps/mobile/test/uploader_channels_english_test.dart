@@ -9,6 +9,7 @@ import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/channel_ready_test_actions.dart';
 import 'support/publish_preflight_fixtures.dart';
 import 'support/uploader_wizard_test_navigation.dart';
 import 'uploader_video_english_test.dart'
@@ -64,6 +65,10 @@ class ChannelsEnglishFixture extends VideoEnglishFixture {
   Future<List<SocialConnectionResult>> Function()? respondConnections;
   int readinessReads = 0;
 
+  /// TikTok's account options, for a test whose TikTok posts directly;
+  /// null keeps the app's own loader, as before.
+  TikTokPublishingOptionsResult? tikTokOptions;
+
   @override
   UploaderScreen screen() => UploaderScreen(
       fullScreen: true,
@@ -115,6 +120,10 @@ class ChannelsEnglishFixture extends VideoEnglishFixture {
             ? List.of(readiness)
             : await readinessGate!;
       },
+      loadTikTokPublishingOptions:
+          tikTokOptions == null ? null : () async => tikTokOptions!,
+      loadTikTokDurationOptions:
+          tikTokOptions == null ? null : () async => tikTokOptions!,
       createUpload: (_) async {
         apiWrites++;
         throw StateError('Unexpected upload');
@@ -759,16 +768,46 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       final fixture = ChannelsEnglishFixture(dark: dark, scale: 2);
+      // TikTok posts directly on an account that lets the seller pick who
+      // can view, the one answer a channel cannot be set up with when chosen
+      // (owner decision 2026-12-17), so it gives a validation to read.
+      final revision = 'a' * 64;
+      bool tikTok(SocialConnectionResult connection) =>
+          connection.platform == 'TIKTOK';
       fixture.connections = [
         for (final connection in channelEnglishConnections)
           SocialConnectionResult(
               platform: connection.platform,
               connected: true,
               connectionId: connection.connectionId,
+              connectionRevision: tikTok(connection) ? revision : null,
+              directPostEnabled: tikTok(connection),
               externalAccountId: connection.externalAccountId,
               displayName:
                   '${connection.displayName} ชื่อบัญชีลูกค้ายาวที่ต้องอ่านได้ครบ')
       ];
+      fixture.readiness = [
+        for (final connection in fixture.connections)
+          SocialPublishingConnectionReadiness(
+              platform: connection.platform,
+              state: SocialPublishingState.connected,
+              connectionId: tikTok(connection) ? connection.connectionId : null,
+              connectionRevision: connection.connectionRevision)
+      ];
+      fixture.tikTokOptions = TikTokPublishingOptionsResult(
+        connectionId: 'tiktok-local',
+        creatorInfoRevision: revision,
+        creatorInfo: const TikTokCreatorInfo(
+          creatorAvatarUrl: '',
+          creatorUsername: 'tiktok-owner',
+          creatorNickname: 'ร้าน TikTok ของฉัน',
+          privacyLevelOptions: [TikTokPrivacyLevel.selfOnly],
+          commentDisabled: false,
+          duetDisabled: false,
+          stitchDisabled: false,
+          maxVideoPostDurationSec: 600,
+        ),
+      );
       addTearDown(fixture.dispose);
       addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
       await fixture.mount(tester);
@@ -791,6 +830,10 @@ void main() {
                 : find.descendant(of: readiness, matching: find.byType(Text)));
       }
       await tapVideoEnglishControl(tester, 'uploader-select-all-platforms');
+      // Every chosen channel is set up at once; TikTok asks who can view,
+      // closed unanswered here.
+      expect(tikTokAudienceQuestion, findsOneWidget);
+      await closeTikTokAudienceQuestion(tester);
       for (final platform
           in channelEnglishConnections.map((value) => value.platform)) {
         final settings =
@@ -802,10 +845,17 @@ void main() {
             find.descendant(
                 of: settings, matching: find.text('Channel settings')));
       }
+      expect(channelEnglishIsSelected(tester, 'TIKTOK'), isTrue);
       expect(channelEnglishIsSelected(tester, 'YOUTUBE_SHORTS'), isTrue);
       expect(channelEnglishIsSelected(tester, 'FACEBOOK_REELS'), isTrue);
-      // Channels' own Next opens the missing YouTube answer, and closing
-      // it unsaved keeps the seller here with that answer revealed.
+      // YouTube was set up with its two answers when chosen, so nothing
+      // marks it.
+      expect(
+          find.byKey(
+              const ValueKey('uploader-platform-validation-YOUTUBE_SHORTS')),
+          findsNothing);
+      // Channels' own Next opens TikTok's missing answer, and closing it
+      // unsaved keeps the seller here with that answer revealed.
       await tapVideoEnglishControl(tester, 'uploader-wizard-next');
       expect(find.byKey(const ValueKey('uploader-platform-settings-sheet')),
           findsOneWidget);
@@ -813,21 +863,19 @@ void main() {
           find.byKey(const ValueKey('uploader-platform-settings-cancel')));
       expect(find.byKey(const ValueKey('uploader-step-body-2')),
           findsOneWidget);
-      final validation = find
-          .byKey(const ValueKey('uploader-platform-validation-YOUTUBE_SHORTS'));
+      final validation =
+          find.byKey(const ValueKey('uploader-platform-validation-TIKTOK'));
       expect(
           tester.widget<Semantics>(validation).properties.liveRegion, isTrue);
       await channelEnglishExpectReadable(
-          tester, 'Indicate whether this YouTube video is made for kids.');
-      await channelEnglishTap(
-          tester,
-          find.byKey(
-              const ValueKey('uploader-platform-settings-YOUTUBE_SHORTS')));
+          tester, 'Choose who can view this TikTok video.');
+      await channelEnglishTap(tester,
+          find.byKey(const ValueKey('uploader-platform-settings-TIKTOK')));
       expect(find.byKey(const ValueKey('uploader-platform-settings-sheet')),
           findsOneWidget);
       await channelEnglishTap(tester,
           find.byKey(const ValueKey('uploader-platform-settings-cancel')));
-      expect(channelEnglishIsSelected(tester, 'YOUTUBE_SHORTS'), isTrue);
+      expect(channelEnglishIsSelected(tester, 'TIKTOK'), isTrue);
       await tapVideoEnglishControl(tester, 'uploader-clear-all-platforms');
       expect(tester.takeException(), isNull);
     });

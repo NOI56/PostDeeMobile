@@ -6,6 +6,8 @@ import 'package:postdee_mobile/features/captions/caption_episode_memory_store.da
 import 'package:postdee_mobile/features/captions/caption_settings_guide_store.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/uploader/long_clip_guide_store.dart';
+import 'package:postdee_mobile/features/uploader/uploader_screen.dart'
+    show debugChannelReadyToasts;
 import 'package:postdee_mobile/features/uploader/uploader_step_order.dart';
 
 import 'support/short_line_audit.dart';
@@ -37,6 +39,11 @@ import 'support/short_line_audit.dart';
 /// need not choose a channel first. `uploader_channels_first_test.dart`
 /// turns the rule back on to test it.
 ///
+/// Choosing a channel sets it up and says so in a toast that leaves by
+/// itself (owner decision 2026-12-17). The toast is off here so it covers
+/// nothing a test taps next; `uploader_channels_first_test.dart` turns it on
+/// to test it.
+///
 /// `support/short_line_audit.dart` adds an opt-in check for text that ends on
 /// a lone short line; it does nothing unless the run asks for it.
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
@@ -46,6 +53,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   debugCaptionAiTargetMemoryStoreOverride = const _NoAiTargetMemoryStore();
   debugCaptionEpisodeMemoryStoreOverride = const _EpisodesOnStore();
   debugUploaderChannelsSkippable = true;
+  debugChannelReadyToasts = false;
   installShortLineAudit();
   await testMain();
 }

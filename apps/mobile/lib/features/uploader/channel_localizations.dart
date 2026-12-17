@@ -237,6 +237,14 @@ const _messages = <String, String>{
   'เลือกทั้งหมดที่รับคลิปนี้ได้': 'Select all that fit this clip',
   'ล้างทั้งหมด': 'Clear all',
   'ตั้งค่าช่องทาง': 'Channel settings',
+  'แก้ไข': 'Edit',
+  'ตั้งค่า TikTok ให้แล้ว': 'TikTok is set up.',
+  'ตั้งค่า YouTube ให้แล้ว': 'YouTube is set up.',
+  'ตั้งค่า Facebook ให้แล้ว': 'Facebook is set up.',
+  'ตั้งค่าช่องทางที่เลือกให้แล้ว แก้ได้ที่ “ตั้งค่าช่องทาง”':
+      'Your chosen channels are set up. Change them with “Channel settings”.',
+  'เลือกครั้งเดียว ค่าอื่นของ TikTok ตั้งให้แล้ว แก้ได้ทีหลัง':
+      'Choose once. TikTok’s other options are set for you, and you can change them later.',
   'กรุณารอสักครู่': 'Please wait',
   'กำลังตรวจสอบช่องทางที่เชื่อมต่อ กรุณารอสักครู่':
       'Checking connected channels. Please wait.',

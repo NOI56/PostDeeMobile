@@ -16,6 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'support/publish_preflight_fixtures.dart';
 import 'support/test_publish_draft_store.dart';
 import 'support/uploader_wizard_test_navigation.dart';
+import 'support/channel_ready_test_actions.dart';
 
 const _revision =
     'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -210,6 +211,10 @@ void main() {
     await tester.ensureVisible(platform);
     await tester.tap(platform);
     await tester.pumpAndSettle();
+    // These tests go through TikTok's full settings, not the one question
+    // asked when TikTok is chosen (owner decision 2026-12-17).
+    await closeTikTokAudienceQuestion(tester);
+    await waitForChannelReadyToast(tester);
     final settings =
         find.byKey(const ValueKey('uploader-platform-settings-TIKTOK'));
     await tester.ensureVisible(settings);
@@ -332,7 +337,9 @@ void main() {
             .onPressed,
         isNull);
     expect(find.text('คนขายทดสอบ'), findsWidgets);
-    expect(optionLoads, 1, reason: 'opening Direct reads creator info once');
+    // One read when TikTok is chosen (owner decision 2026-12-17), one when
+    // the sheet opens.
+    expect(optionLoads, 2, reason: 'opening Direct reads creator info once');
   });
 
   testWidgets(
@@ -510,7 +517,8 @@ void main() {
     await saveSettings(tester);
     await submit(tester);
     expect(events, ['prepare', 'upload', 'file', 'post']);
-    expect(optionLoads, 4);
+    // The first read is the one when TikTok is chosen.
+    expect(optionLoads, 5);
     expect(requests.single.platformSettings['TIKTOK'], {
       'publishMode': 'DIRECT_POST',
       'privacyLevel': 'SELF_ONLY',
@@ -575,7 +583,8 @@ void main() {
       await openSettings(tester, captionText: caption);
       await chooseDirect(tester);
       await saveSettings(tester);
-      expect(optionLoads, 1,
+      // Once when TikTok is chosen and once in its sheet.
+      expect(optionLoads, 2,
           reason: 'choosing Direct reads creator info exactly once');
       await requestReview(tester);
       expect(find.byKey(const ValueKey('publish-review-confirm')), findsNothing);
@@ -585,7 +594,7 @@ void main() {
           scrollable: uploaderMainScroll);
       await tester.pumpAndSettle();
       expect(tester.widget<TextField>(captionField).controller!.text, caption);
-      expect(optionLoads, 1,
+      expect(optionLoads, 2,
           reason: 'blocked review must not request creator info');
       expect(events, isEmpty);
       expect(requests, isEmpty);
@@ -605,20 +614,22 @@ void main() {
     await submit(tester);
     expect(requests.single.caption, caption);
     expect(events, ['prepare', 'upload', 'file', 'post']);
-    expect(optionLoads, 4);
+    // The first read is the one when TikTok is chosen.
+    expect(optionLoads, 5);
   });
 
   testWidgets('latest privacy restrictions stop before preparation and upload',
       (tester) async {
+    // Reads 1 (TikTok chosen) and 2 (its sheet) still offer everyone.
     await tester.pumpWidget(app(
-        options: () async => optionLoads == 1
+        options: () async => optionLoads <= 2
             ? _options()
             : _options(privacy: const [TikTokPrivacyLevel.selfOnly])));
     await openSettings(tester);
     await chooseDirect(tester, privacy: 'ทุกคน');
     await saveSettings(tester);
     await submit(tester);
-    expect(optionLoads, 2);
+    expect(optionLoads, 3);
     expect(events, isEmpty);
     expect(requests, isEmpty);
     expect(store.drafts, hasLength(1));
@@ -655,7 +666,9 @@ void main() {
       await openSettings(tester);
       expect(durationLoads, 1);
 
-      expect(optionLoads, 1);
+      // The read when TikTok was chosen is still waiting too, so no
+      // question opened; the sheet makes the second read.
+      expect(optionLoads, 2);
       expect(find.byKey(const ValueKey('uploader-tiktok-privacy')),
           findsOneWidget);
       expect(
@@ -691,7 +704,9 @@ void main() {
       // The latest load is still running, so its progress bar never settles.
       await openSettings(tester, settleSheet: false);
 
-      expect(optionLoads, 1);
+      // The read when TikTok was chosen is still waiting too, so no
+      // question opened; the sheet makes the second read.
+      expect(optionLoads, 2);
       expect(find.byKey(const ValueKey('uploader-tiktok-privacy')),
           findsNothing);
       expect(find.text('รอข้อมูลบัญชี TikTok ล่าสุดก่อนตั้งค่าโพสต์ตรง'),
@@ -835,8 +850,10 @@ void main() {
   for (final gate in [3, 4]) {
     testWidgets('connection revision change at gate $gate cannot create a post',
         (tester) async {
+      // Gates count from the sheet's read; the read when TikTok is chosen
+      // (owner decision 2026-12-17) comes first.
       await tester.pumpWidget(app(
-          options: () async => optionLoads == gate
+          options: () async => optionLoads == gate + 1
               ? _options(
                   revision:
                       'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb')
@@ -855,8 +872,10 @@ void main() {
 
   testWidgets('owner change during fresh options prevents all remote effects',
       (tester) async {
+    // Read 3 is the first one of the submission: 1 is when TikTok is chosen
+    // and 2 is its sheet.
     await tester.pumpWidget(app(options: () async {
-      if (optionLoads == 2) {
+      if (optionLoads == 3) {
         PostDeeAuthSessionStore.instance
             .signIn(const AuthSession(userId: 'other-owner'));
       }
@@ -888,12 +907,16 @@ void main() {
     expect(requests.last.platformSettings, requests.first.platformSettings);
     expect(events.where((event) => event == 'prepare'), hasLength(1));
     expect(events.where((event) => event == 'upload'), hasLength(1));
-    expect(optionLoads, 6);
+    // The first read is the one when TikTok is chosen.
+    expect(optionLoads, 7);
     final saved = store.drafts.values.single;
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
     await tester.pumpWidget(app(initialDraftId: saved.id));
     await tester.pumpAndSettle();
+    // A post already uploaded and sent keeps the settings it was sent
+    // with: opening it sets nothing up (owner decision 2026-12-17), so
+    // review asks TikTok's agreements again.
     await expectFreshConsentRequired(tester);
     expect(requests, hasLength(2), reason: 'restoring cannot restore consent');
     expect(store.drafts[saved.id]!.uploadedMedia!.videoDurationSeconds, 1.25);
@@ -1003,9 +1026,14 @@ void main() {
       await openChannels(tester);
       expect(find.byKey(const ValueKey('uploader-platform-note-TIKTOK')),
           findsNothing);
-      // "Post again" carries who can view, not TikTok's agreements, so the
-      // channels step still asks for them before the clip.
-      expect(find.text('ต้องตั้งค่าโพสต์ตรง'), findsOneWidget);
+      // "Post again" carries who can view, which the account still offers,
+      // so TikTok is set up as soon as the connections load, without a
+      // question (owner decision 2026-12-17); its music declaration is
+      // shown on review instead of a tick.
+      expect(find.text('ต้องตั้งค่าโพสต์ตรง'), findsNothing);
+      expect(find.text('โพสต์ตรง · เฉพาะฉัน'), findsOneWidget);
+      expect(tikTokAudienceQuestion, findsNothing);
+      expect(optionLoads, 1);
     });
 
     for (final (code, switched, draftLabel) in const [
@@ -1059,13 +1087,17 @@ void main() {
         await tester.pumpWidget(app(
             locale: english ? const Locale('en') : null,
             options: () async {
+              // Direct Post is still open when TikTok is chosen (owner
+              // decision 2026-12-17: its options are read then) and closes
+              // before the sheet reads them.
+              if (optionLoads == 1) return _options();
               directPostEnabled = false;
               throw const ApiException('server text',
                   statusCode: 403, code: 'TIKTOK_DIRECT_POST_DISABLED');
             }));
         // The sheet opens in Direct Post and its first load finds it closed.
         await openSettings(tester);
-        expect(optionLoads, 1);
+        expect(optionLoads, 2);
         expect(find.byKey(const ValueKey('uploader-tiktok-privacy')),
             findsNothing);
         expect(find.byKey(const ValueKey('uploader-tiktok-direct-closed')),
@@ -1133,8 +1165,9 @@ void main() {
 
     testWidgets('options refused before upload stop the submission',
         (tester) async {
+      // Reads 1 (TikTok chosen) and 2 (its sheet) still find Direct Post.
       await tester.pumpWidget(app(options: () async {
-        if (optionLoads == 1) return _options();
+        if (optionLoads <= 2) return _options();
         directPostEnabled = false;
         throw const ApiException('server text',
             statusCode: 403, code: 'TIKTOK_DIRECT_POST_DISABLED');

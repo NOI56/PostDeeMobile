@@ -1,5 +1,48 @@
 # PostDee Mobile
 
+## Channels set up when chosen (2026-12-17)
+
+- Owner request 2026-12-17: TikTok's settings popping up on "ถัดไป: เลือกคลิป"
+  confused sellers ("ทำไมอยู่ดีๆ TikTok เด้งขึ้นมา"), so choosing a channel now
+  sets it up at once, the same way on every plan, and a toast that leaves by
+  itself after 3 seconds says so ("ตั้งค่า TikTok ให้แล้ว", with "แก้ไข" opening
+  the channel's settings; "ตั้งค่าช่องทางที่เลือกให้แล้ว แก้ได้ที่ “ตั้งค่าช่องทาง”"
+  when several are chosen at once).
+- What the app answers for the seller (`uploader_channel_ready.dart`):
+  remembered answers apply first; YouTube's made-for-kids and realistic-AI
+  questions become "no"; TikTok reads the account's details, keeps comments,
+  Duet and Stitch off, nothing commercial or AI-made, and records TikTok's
+  music declaration, which review now shows as "เมื่อโพสต์
+  ถือว่าคุณยอมรับเงื่อนไขการใช้เพลงของ TikTok" before sending. Facebook publishes
+  on the Page as before; Instagram and Threads have nothing to answer.
+- TikTok does not let an app choose the audience for the seller, so where
+  the account lets the seller pick it (the free plan's connection, which is
+  not `directPostPublicOnly`) a small sheet asks only "ใครดูวิดีโอนี้ได้" and
+  closes on the answer (`tiktok_audience_quick_sheet.dart`). Paid plans post
+  publicly and are asked nothing. Closed unanswered, Next opens TikTok's full
+  settings as before.
+- Also runs after "select all", a channel set, another account set, and
+  silently (no question, no toast) after the connections load and after a
+  draft is restored, so a restored draft or "post again" is ready too where
+  nothing needs asking. That silent set-up does not count as an edit of an
+  opened draft, so leaving it asks nothing and nothing is autosaved.
+- It never runs on a clip set (each part keeps its own settings), never on a
+  post that was already uploaded and sent (checking its earlier result must
+  find every part with the settings it was sent with), and never changes
+  settings while a channel's settings sheet is open (a sheet opened during
+  the remembered-settings read would otherwise go stale).
+- Copy in seven languages (`postdee_copy_channel_ready.dart`). Tests:
+  `uploader_channels_first_test.dart` is the spec; other tests turn the toast
+  off through `debugChannelReadyToasts` in `flutter_test_config.dart`.
+- Checked on the Pixel_8 emulator with Staging profile build 12346
+  (`e1ddc903`, sha256 `357cb626…`) on a Pro account: TikTok and YouTube each
+  showed their toast, which left by itself; "แก้ไข" opened YouTube's settings
+  with both answers "ไม่ใช่"; a Facebook profile reminder channel showed no
+  toast; Next went straight to the clip step; review showed TikTok's
+  interactions off and the music declaration, and YouTube's two "no"
+  answers. Nothing was sent. The free plan's audience question and a
+  Facebook Page were not seen on a device (that account has neither).
+
 ## Sign-in emails and SMS codes follow the app language (2026-12-17)
 
 - Owner request 2026-12-17 (step 1 of "look more professional by email").

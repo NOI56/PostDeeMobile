@@ -15,6 +15,7 @@ import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/channel_ready_test_actions.dart';
 import 'support/publish_preflight_fixtures.dart';
 import 'support/test_publish_draft_store.dart';
 import 'support/uploader_wizard_test_navigation.dart';
@@ -148,6 +149,10 @@ class _Fixture {
   int cancels = 0;
   double textScale = 1;
   List<SocialConnectionResult> connections = const [];
+
+  /// The account details of a TikTok that can post directly
+  /// ([_directTikTok]); null for every other test.
+  TikTokPublishingOptionsResult? tikTokOptions;
   // Per-channel captions need the AI credit balance; the other tests keep
   // the unloaded balance they were written with.
   bool loadQuota = false;
@@ -162,7 +167,17 @@ class _Fixture {
         home: Scaffold(
           body: UploaderScreen(
             probePublishMedia: probeValidPublishMedia,
-            loadSocialPublishingReadiness: connectedPublishingReadinessForTests,
+            // A Direct Post TikTok is checked against its own connection.
+            loadSocialPublishingReadiness: tikTokOptions == null
+                ? connectedPublishingReadinessForTests
+                : () async => [
+                      for (final connection in connections)
+                        SocialPublishingConnectionReadiness(
+                            platform: connection.platform,
+                            state: SocialPublishingState.connected,
+                            connectionId: connection.connectionId,
+                            connectionRevision: connection.connectionRevision),
+                    ],
             draftStore: draftStore,
             captionWritingStyleStore: store,
             loadCaptionQuota: loadQuota
@@ -173,6 +188,10 @@ class _Fixture {
                     )
                 : null,
             loadSocialConnections: () async => connections,
+            loadTikTokPublishingOptions:
+                tikTokOptions == null ? null : () async => tikTokOptions!,
+            loadTikTokDurationOptions:
+                tikTokOptions == null ? null : () async => tikTokOptions!,
             loadSubscription: () async => const SubscriptionStatusResult(
               userId: 'owner-a',
               plan: 'STARTER',
@@ -245,13 +264,40 @@ SocialConnectionResult _connection(String platform) => SocialConnectionResult(
     displayName: 'ร้าน $platform',
     externalAccountId: 'owner-a-$platform');
 
+const _tikTokRevision =
+    'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+
+/// A TikTok that can post directly, so who can view must be answered.
+const _directTikTok = SocialConnectionResult(
+    platform: 'TIKTOK',
+    connected: true,
+    directPostEnabled: true,
+    connectionId: 'local-TIKTOK',
+    connectionRevision: _tikTokRevision,
+    displayName: 'ร้าน TIKTOK',
+    externalAccountId: 'owner-a-TIKTOK');
+
+const _directTikTokOptions = TikTokPublishingOptionsResult(
+    connectionId: 'local-TIKTOK',
+    creatorInfoRevision: _tikTokRevision,
+    creatorInfo: TikTokCreatorInfo(
+        creatorAvatarUrl: '',
+        creatorUsername: 'seller',
+        creatorNickname: 'ร้าน TIKTOK',
+        privacyLevelOptions: [TikTokPrivacyLevel.selfOnly],
+        commentDisabled: false,
+        duetDisabled: false,
+        stitchDisabled: false,
+        maxVideoPostDurationSec: 600));
+
 Finder get _review => find.byKey(const ValueKey('uploader-step-review'));
 
 /// Opens the caption step. With [select], that channel is connected (unless
 /// the fixture connects others) and chosen on the first step, so caption
 /// Next can reach review, where an edited AI caption is remembered.
+/// [afterSelect] answers or closes what choosing it opens.
 Future<void> _showAiPanel(WidgetTester tester, _Fixture fixture,
-    {String? select}) async {
+    {String? select, Future<void> Function(WidgetTester)? afterSelect}) async {
   if (select != null && fixture.connections.isEmpty) {
     fixture.connections = [_connection(select)];
   }
@@ -260,6 +306,7 @@ Future<void> _showAiPanel(WidgetTester tester, _Fixture fixture,
   await tester.pumpWidget(fixture.app());
   await tester.pumpAndSettle();
   if (select != null) await _tap(tester, 'uploader-platform-$select');
+  await afterSelect?.call(tester);
   await goToUploaderStep(tester, 1);
 }
 
@@ -1179,35 +1226,37 @@ void main() {
   testWidgets(
       'caption Next sent back for a channel setting remembers nothing until '
       'review is reached', (tester) async {
-    // YouTube: Facebook needs no answer any more (2026-12-15).
-    final fixture = _Fixture()..connections = [_connection('YOUTUBE_SHORTS')];
-    await _showAiPanel(tester, fixture, select: 'YOUTUBE_SHORTS');
+    // TikTok Direct Post with who can view left unanswered: YouTube is
+    // answered "no" when chosen (owner decision 2026-12-17) and Facebook
+    // needs no answer (2026-12-15).
+    final fixture = _Fixture()
+      ..connections = [_directTikTok]
+      ..tikTokOptions = _directTikTokOptions;
+    await _showAiPanel(tester, fixture, select: 'TIKTOK',
+        afterSelect: (tester) async {
+      // Asked when TikTok is chosen, and left unanswered.
+      expect(tikTokAudienceQuestion, findsOneWidget);
+      await closeTikTokAudienceQuestion(tester);
+    });
     await _generate(tester);
     await _editAndNext(tester, 'ข้อความที่ฉันแก้ให้เป็นตัวเอง');
-    // YouTube's answers are not given yet, so review opens its settings;
-    // closed unsaved, the seller is sent to the channels step and nothing is
-    // remembered.
+    // TikTok is not finished, so review opens its settings; closed unsaved,
+    // the seller is sent to the channels step and nothing is remembered.
     expect(find.byKey(const ValueKey('uploader-platform-settings-sheet')),
         findsOneWidget);
     expect(fixture.store.saves, isEmpty);
     await _tap(tester, 'uploader-platform-settings-cancel');
     expect(
         find.byKey(const ValueKey('uploader-step-platforms')), findsOneWidget);
-    expect(
-        find.byKey(
-            const ValueKey('uploader-platform-validation-YOUTUBE_SHORTS')),
+    expect(find.byKey(const ValueKey('uploader-platform-validation-TIKTOK')),
         findsOneWidget);
     expect(fixture.store.saves, isEmpty);
     expect(find.byKey(const ValueKey('postdee-undo-toast')), findsNothing);
 
-    for (final key in [
-      'uploader-platform-settings-YOUTUBE_SHORTS',
-      'uploader-youtube-made-for-kids-no',
-      'uploader-youtube-synthetic-no',
-      'uploader-platform-settings-save',
-    ]) {
-      await _tap(tester, key);
-    }
+    await _tap(tester, 'uploader-platform-settings-TIKTOK');
+    await answerChannelSettingsSheets(tester);
+    expect(find.byKey(const ValueKey('uploader-platform-settings-sheet')),
+        findsNothing);
     await goToUploaderStep(tester, 3);
     expect(_review, findsOneWidget);
     expect(fixture.store.saves.single.profile.style.examples,

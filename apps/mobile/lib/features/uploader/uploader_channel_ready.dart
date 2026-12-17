@@ -68,9 +68,12 @@ extension _UploaderChannelReady on _UploaderScreenState {
   /// ups the seller did not start with a tap.
   void _readyChosenChannels(Iterable<SocialPlatform> added,
       {bool tell = true, bool ask = true}) {
-    // A clip set keeps each part's settings and asks for them its own way.
+    // A clip set keeps each part's settings and asks for them its own way;
+    // a post already uploaded and sent keeps the settings it was sent with,
+    // so checking its earlier result still finds every part.
     if (widget.clipGroupEditor ||
         _clipCaptionComposer != null ||
+        _activeDraftUploadedMedia != null ||
         _currentStep != UploaderStep.channels) {
       return;
     }

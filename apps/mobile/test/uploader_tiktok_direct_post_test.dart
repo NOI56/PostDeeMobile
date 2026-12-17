@@ -282,6 +282,22 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// Review opens TikTok's settings in place without the old consent; the
+  /// sheet is left open.
+  Future<void> expectFreshConsentRequired(WidgetTester tester) async {
+    await requestReview(tester);
+    expect(find.byKey(const ValueKey('publish-review-confirm')), findsNothing);
+    expect(find.byKey(const ValueKey('uploader-platform-settings-sheet')),
+        findsOneWidget);
+    expect(settingChecked(tester, 'music-consent'), isFalse);
+    expect(
+        tester
+            .widget<FilledButton>(find.byKey(
+                const ValueKey('uploader-platform-settings-save')))
+            .onPressed,
+        isNull);
+  }
+
   testWidgets('Direct starts without privacy, interactions or consent selected',
       (tester) async {
     await tester.pumpWidget(app());
@@ -874,8 +890,7 @@ void main() {
   });
 
   testWidgets(
-      'retry reuses verified duration and the same request without upload, '
-      'and the restored draft sets TikTok up again',
+      'retry reuses verified duration and the same request without upload',
       (tester) async {
     await tester.pumpWidget(app(post: (request) async {
       requests.add(request);
@@ -899,20 +914,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pumpWidget(app(initialDraftId: saved.id));
     await tester.pumpAndSettle();
-    // Opening the draft sets TikTok up again with the account's latest
-    // details (owner decision 2026-12-17): the draft's own audience still
-    // stands, TikTok's music declaration is shown on review, and nothing is
-    // asked or sent by itself.
-    expect(optionLoads, greaterThan(7));
-    await requestReview(tester);
-    expect(find.byKey(const ValueKey('uploader-platform-settings-sheet')),
-        findsNothing);
-    expect(find.byKey(const ValueKey('publish-review-confirm')), findsOneWidget);
-    expect(
-        find.text('เมื่อโพสต์ ถือว่าคุณยอมรับเงื่อนไขการใช้เพลงของ TikTok',
-            skipOffstage: false),
-        findsOneWidget);
-    expect(requests, hasLength(2), reason: 'restoring sends nothing');
+    // A post already uploaded and sent keeps the settings it was sent
+    // with: opening it sets nothing up (owner decision 2026-12-17), so
+    // review asks TikTok's agreements again.
+    await expectFreshConsentRequired(tester);
+    expect(requests, hasLength(2), reason: 'restoring cannot restore consent');
     expect(store.drafts[saved.id]!.uploadedMedia!.videoDurationSeconds, 1.25);
     expect(
         store.drafts[saved.id]!.submissionRequestId, saved.submissionRequestId);

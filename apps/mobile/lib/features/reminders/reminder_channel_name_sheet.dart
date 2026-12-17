@@ -5,6 +5,7 @@ import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
@@ -63,11 +64,9 @@ class _ReminderChannelNameSheetState extends State<ReminderChannelNameSheet> {
 
   bool get _renaming => widget.initialName != null;
 
-  /// The brand whose logo the sheet shows: both Facebook kinds are
-  /// Facebook.
-  SocialPlatform get _platform => widget.kind == ReminderAccountKind.personal
-      ? SocialPlatform.instagramReels
-      : SocialPlatform.facebookReels;
+  /// The kind's own platform (2026-12-17); its logo is its brand's.
+  SocialPlatform get _platform =>
+      socialPlatformFromApiValue(widget.kind.platform)!;
 
   String _text(String thai, String english) =>
       postDeeText(context, thai, english);
@@ -126,11 +125,12 @@ class _ReminderChannelNameSheetState extends State<ReminderChannelNameSheet> {
 
   String _saveErrorText(Object error) {
     final language = postDeeLanguageCode(context);
+    // The account set already has this kind (one of each kind per set
+    // since 2026-12-18), for example added on another device meanwhile.
     if (error is ApiException && error.code == socialSlotOccupiedCode) {
-      final app = reminderAppName(widget.kind.platform);
       return _text(
-          'บัญชีนี้เชื่อม $app แบบโพสต์อัตโนมัติไว้แล้ว ตัดการเชื่อมต่อก่อน หรือเพิ่มในบัญชีอื่น',
-          'This account already has $app connected for automatic posting. Disconnect it first, or add it to another account.');
+          'บัญชีนี้มี ${reminderKindLabel('th', widget.kind, platform: widget.kind.platform)} แล้ว แต่ละบัญชีเพิ่มได้อย่างละ 1 ถ้าต้องการเพิ่มอีก ใช้บัญชีอื่น',
+          '${reminderKindLabel(language, widget.kind, platform: widget.kind.platform)} is already in this account. Each account can have one of each. To add another, use another account.');
     }
     if (error is ApiException && error.code == 'SOCIAL_ACCOUNT_SET_LOCKED') {
       return _text('บัญชีนี้เกินแพ็กเกจ จึงเพิ่มช่องทางไม่ได้ เลือกบัญชีอื่นหรืออัปเกรดแพ็กเกจ',

@@ -2116,9 +2116,10 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   }
 
   Widget _successView(BuildContext context, _WebComposerOutcome result) {
-    final channels = result.platforms.map((p) => p.label).join(', ');
-    final at = result.scheduledAt;
     final language = postDeeLanguageCode(context);
+    final channels =
+        result.platforms.map((p) => p.localizedLabel(language)).join(', ');
+    final at = result.scheduledAt;
     final when = at == null
         ? null
         : postDeeDateTime(at, languageCode: language, now: widget.now());

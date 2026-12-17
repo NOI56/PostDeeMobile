@@ -5,7 +5,9 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../../core/auth/auth_session.dart';
+import '../../core/localization/postdee_text.dart';
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import 'channel_trim.dart';
 import 'clip_editor_screen.dart';
 import 'clip_split_localizations.dart';
@@ -60,7 +62,12 @@ Future<ClipSplitPlan?> openClipSplitPartEditor(
       ownerSession: owner,
       poster: poster == null ? null : MemoryImage(poster),
       section: ClipEditorSection(
-        channels: [for (final platform in platforms) platform.label],
+        // Named in the member's language: a reminder kind has no English
+        // name in a Thai sentence.
+        channels: [
+          for (final platform in platforms)
+            platform.localizedLabel(postDeeLanguageCode(context)),
+        ],
         initialRange: ChannelTrimRange(
             startSeconds: segment.startSeconds,
             endSeconds: segment.endSeconds),

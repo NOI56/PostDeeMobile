@@ -72,6 +72,29 @@ Map<String, SocialConnectionResult> connectionsByBrand(
   return byBrand;
 }
 
+/// The name of [platform] inside a Thai source message that a localizer
+/// translates later, such as "เพิ่มแคปชั่น {name} ก่อนโพสต์": the platform
+/// name for an automatic platform, the Thai kind for a reminder kind
+/// ("Instagram ส่วนตัว"), never the English fallback [SocialPlatform.label].
+String thaiChannelLabel(SocialPlatform platform) =>
+    platform.localizedLabel('th');
+
+/// Every name [thaiChannelLabel] gives, for the localizers' patterns.
+Iterable<String> get thaiChannelLabels =>
+    SocialPlatform.values.map(thaiChannelLabel);
+
+/// A channel [label] read from a Thai source message ([thaiChannelLabel]),
+/// in [languageCode]: a reminder kind's Thai name becomes its name in that
+/// language; a platform name stays as it is.
+String channelLabelInLanguage(String label, String languageCode) {
+  for (final platform in SocialPlatform.values) {
+    if (platform.isReminder && label == thaiChannelLabel(platform)) {
+      return platform.localizedLabel(languageCode);
+    }
+  }
+  return label;
+}
+
 extension SocialPlatformKinds on SocialPlatform {
   /// A reminder kind: PostDee reminds the member instead of posting.
   bool get isReminder => switch (this) {

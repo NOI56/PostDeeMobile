@@ -698,7 +698,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
                     for (final entry
                         in c.settings[item.draftId]?.platformCaptions.entries ??
                             <MapEntry<SocialPlatform, String>>[])
-                      '${entry.key.label}: ${entry.value}',
+                      '${entry.key.localizedLabel(postDeeLanguageCode(context))}: ${entry.value}',
                   ].join('\n')))),
           ],
         ),
@@ -772,8 +772,8 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
                 c.settings[item.draftId]!.youtubeTitle.trim().isNotEmpty)) {
           return uploaderText(
               context,
-              'เพิ่มแคปชั่น ${platform.label} ก่อนโพสต์',
-              'Add a ${platform.label} caption before posting');
+              'เพิ่มแคปชั่น ${thaiChannelLabel(platform)} ก่อนโพสต์',
+              'Add a ${platform.localizedLabel(postDeeLanguageCode(context))} caption before posting');
         }
       }
       final issue = validatePlatformPublishPreflight(

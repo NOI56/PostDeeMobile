@@ -1,5 +1,15 @@
 # PostDee Staging
 
+## API Staging: Instagram ส่วนตัว โปรไฟล์ และกลุ่ม Facebook เป็นแพลตฟอร์มของตัวเอง (PR #721) — 17 ธ.ค. 2026
+
+- **ที่มา:** เจ้าของอยากให้ชุดบัญชีหนึ่งชุดมีได้พร้อมกันทั้ง IG มืออาชีพ (อัตโนมัติ) กับ IG ส่วนตัว (แจ้งเตือน) และเพจ (อัตโนมัติ) โปรไฟล์ กับกลุ่ม Facebook (แจ้งเตือน) แบบละ 1 ต่อชุด แล้วอนุญาตล่วงหน้าให้ทำจนเสร็จ ทดสอบบนมือถือจำลอง และรวมโดยไม่ต้องถาม ("ไม่ต้องถามฉันนะ ฉันอนุญาตล่วงหน้าเลย")
+- **ตัวที่ deploy:** main `3b324e8d` (merge PR #721 เท่ากับ head `4b3ba659` ที่ทดสอบ ซึ่งมี main `a9834412` อยู่แล้ว); workflow CI ยังปิดอยู่ จึงใช้ผลรันขั้น Backend API ทุกขั้นของ `ci.yml` บนเครื่อง ([หลักฐานใน PR](https://github.com/NOI56/PostDeeMobile/pull/721#issuecomment-7789979096)): ผ่าน 15 ขั้น, API ผ่าน 7,139 ข้อ ข้าม 250; งาน Flutter ข้ามตามที่ออกแบบเพราะ PR แก้แค่ `apps/api/` กับเอกสาร
+- **Deploy:** [`dep-dchiekbl550s73dj5ta0`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dchiekbl550s73dj5ta0) Live 07:07 น. (17 ธ.ค. 00:07 UTC) แทน `dep-dchg2tavcj2c73c5qk0g` (`7ce21e1a`); migration `20261218100000_reminder_platform_values` และ `20261218100100_reminder_platform_backfill` ลงสำเร็จ ("All migrations have been successfully applied") ช่อง IG ส่วนตัวที่ทดสอบไว้ย้ายเป็น `INSTAGRAM_PERSONAL`
+- **ย้อนกลับ:** ต้องรัน `apps/api/prisma/rollback/20261218_reminder_platform_values_reverse.sql` กับฐานข้อมูล Staging ก่อน แล้วจึง deploy `7ce21e1a` (ดู API-history)
+- **ตรวจหลัง deploy:** `/health` 200; `/ready` 200 database และ queue `ok` พร้อม `Cache-Control: no-store`; `GET /posts` และ `POST /social-connections/INSTAGRAM_PERSONAL/reminder` ไม่ล็อกอินได้ 401; log ช่วง deploy ไม่มี error หรือ warning
+- **แอปที่ติดตั้งอยู่:** มือถือจำลองรุ่น 12343 (x86_64 profile, `--build-number=8343`, SHA-256 `9ba039499b29e226f8a7f849a865945e8a249da3260545f6c5307096ae16fdea`, จาก `265798ae` ของ PR #720) ผ่านการเดินทดสอบข้อความ 6 จุดก่อน deploy นี้ (บัญชี Pro: เพิ่ม IG ส่วนตัว, โพสต์เลย, หน้าโพสต์ตามการแจ้งเตือน, เครื่องไม่มีแอป IG, ยืนยันยังไม่ได้โพสต์) และเจอคำว่า "อีกครั้ง" ถูกตัดบรรทัด ซึ่งแก้ใน PR #720 แล้ว หลัง deploy นี้รุ่น 12342, 12343 และ POCO 10342 จะไม่เห็นช่องทางแจ้งเตือนจนกว่าจะติดตั้งแอปรุ่นใหม่ (ตั้งใจ)
+- **ไม่ได้ทำ:** Production ไม่เปลี่ยน; เว็บ Staging ยังไม่ได้อัปโหลดใหม่; `render.staging.yaml` ยังตั้ง `REMINDER_CHANNELS` เป็น `"off"` (ค่าจริงใน Dashboard เป็น `on`); ยังค้างรัน `ci.yml` บน main หนึ่งรอบเมื่อเปิด workflow กลับ (ครอบคลุมถึง #721)
+
 ## API Staging: เปิดสวิตช์ช่องทางแบบแจ้งเตือน และแอปฝั่งแจ้งเตือน (PR #719) — 17 ธ.ค. 2026
 
 - **ที่มา:** เจ้าของอนุมัติ ("โอเคอนุมัติ") ให้รวมงานฝั่งแอป เปิดสวิตช์ระบบแจ้งเตือนบนเซิร์ฟเวอร์ Staging สร้างแอป Staging ลงมือถือ และลองส่งคลิปเข้า IG จริง ต่อมาสั่ง "ทดสอบบนแอปจำลองก่อน"

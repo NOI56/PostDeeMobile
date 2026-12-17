@@ -302,9 +302,10 @@ const _reminderErrorMessages = <String, (String, String)>{
     'อัปเดต PostDee เพื่อโพสต์ลงช่องทางแจ้งเตือน',
     'Update PostDee to post to reminder channels.'
   ),
+  // The set already has an account of this kind (since 2026-12-18).
   socialSlotOccupiedCode: (
-    'บัญชีนี้เชื่อมช่องทางนี้แบบโพสต์อัตโนมัติไว้แล้ว ตัดการเชื่อมต่อก่อน หรือเพิ่มในบัญชีอื่น',
-    'This account already has this channel connected for automatic posting. Disconnect it first, or add it to another account.'
+    'บัญชีนี้มีช่องทางแบบนี้แล้ว ลบอันเดิมก่อน หรือเพิ่มในบัญชีอื่น',
+    'This account already has this kind of channel. Remove it first, or add it to another account.'
   ),
   reminderChannelNameInvalidCode: (
     'ตั้งชื่อยาว 1 ถึง 60 ตัวอักษร',

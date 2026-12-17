@@ -5,30 +5,22 @@ part of 'connections_screen.dart';
 /// An Instagram personal account or a Facebook profile or group cannot be
 /// posted to automatically. While the server offers reminder channels the
 /// account type sheet lets the seller add one by name only
-/// ([_addReminderChannel]); its row then says PostDee reminds them to post
+/// ([_addReminderChannel]); its row in the brand's group
+/// (connections_kind_groups.dart) then says PostDee reminds them to post
 /// instead of "connected", and offers rename and remove instead of
 /// disconnect. Reminder channels already saved keep their row while the
 /// switch is off.
-/// The status a brand's row shows: its automatic account, else the first
-/// reminder kind the set has added (each kind is a platform of its own since
-/// 2026-12-17), else its own entry. One row per brand, as before.
-SocialConnectionResult? _brandRowStatus(SocialPlatform platform,
-    SocialConnectionResult? Function(String platform) read) {
-  final own = read(platform.apiValue);
-  if (own?.connected ?? false) return own;
-  for (final kind in kindsOf(platform).where((kind) => kind.isReminder)) {
-    final status = read(kind.apiValue);
-    if (status != null && status.connected) return status;
-  }
-  return own;
-}
-
+///
+/// Since 2026-12-18 each kind is a platform of its own
+/// ([SocialPlatformKinds.isReminder]): every call here names the kind's
+/// platform (`INSTAGRAM_PERSONAL`, `FACEBOOK_PROFILE`, `FACEBOOK_GROUP`),
+/// never its brand, and a set holds one of each kind.
 extension _ConnectionsReminderChannels on _ConnectedPlatformsCardState {
-  /// Names and saves a reminder channel of [kind] into the selected
-  /// account set.
-  Future<void> _addReminderChannel(
-      SocialPlatform platform, ReminderAccountKind kind) async {
-    if (_actionsLocked) return;
+  /// Names and saves a reminder channel of [kind] (a reminder platform) into
+  /// the selected account set.
+  Future<void> _addReminderChannel(SocialPlatform kind) async {
+    final accountKind = kind.reminderKind;
+    if (_actionsLocked || accountKind == null) return;
     final generation = ++_operationGeneration;
     final owner = _ownerUserId;
     final setNumber = _selectedSet?.setNumber;
@@ -37,16 +29,25 @@ extension _ConnectionsReminderChannels on _ConnectedPlatformsCardState {
     try {
       final saved = await showReminderChannelNameSheet(
         context: context,
-        kind: kind,
+        kind: accountKind,
         save: (name) async {
-          final result = await _apiClient.createReminderChannel(
-              platform.apiValue,
-              displayName: name,
-              accountKind: kind,
-              setNumber: setNumber);
-          if (!_operationIsCurrent(generation, owner)) return;
-          _updateState(() => _applyConnections(result.connections));
-          widget.onConnectionsChanged?.call(_reportedConnectedCount);
+          try {
+            final result = await _apiClient.createReminderChannel(
+                kind.apiValue,
+                displayName: name,
+                setNumber: setNumber);
+            if (!_operationIsCurrent(generation, owner)) return;
+            _updateState(() => _applyConnections(result.connections));
+            widget.onConnectionsChanged?.call(_reportedConnectedCount);
+          } on ApiException catch (error) {
+            // The set already has this kind (added on another device
+            // meanwhile): the sheet says so and the list shows it.
+            if (error.code == socialSlotOccupiedCode &&
+                _operationIsCurrent(generation, owner)) {
+              unawaited(_loadConnections());
+            }
+            rethrow;
+          }
         },
       );
       if (saved && _operationIsCurrent(generation, owner)) {
@@ -60,26 +61,22 @@ extension _ConnectionsReminderChannels on _ConnectedPlatformsCardState {
     }
   }
 
-  /// Renames the reminder channel of [platform] in the selected set.
+  /// Renames the reminder channel of [kind] in the selected set.
   Future<void> _renameReminderChannel(
-      SocialPlatform platform, SocialConnectionResult status) async {
-    if (_actionsLocked) return;
+      SocialPlatform kind, SocialConnectionResult status) async {
+    final accountKind = kind.reminderKind;
+    if (_actionsLocked || accountKind == null) return;
     final generation = ++_operationGeneration;
     final owner = _ownerUserId;
     final setNumber = _selectedSet?.setNumber;
     try {
       await showReminderChannelNameSheet(
         context: context,
-        kind: status.accountKind ??
-            (platform == SocialPlatform.instagramReels
-                ? ReminderAccountKind.personal
-                : ReminderAccountKind.profile),
+        kind: accountKind,
         initialName: status.displayName ?? '',
         save: (name) async {
-          final result = await _apiClient.updateReminderChannel(
-              status.platform,
-              displayName: name,
-              setNumber: setNumber);
+          final result = await _apiClient.updateReminderChannel(kind.apiValue,
+              displayName: name, setNumber: setNumber);
           if (!_operationIsCurrent(generation, owner)) return;
           _updateState(() => _applyConnections(result.connections));
         },
@@ -89,18 +86,24 @@ extension _ConnectionsReminderChannels on _ConnectedPlatformsCardState {
     }
   }
 
-  /// Removes the reminder channel of [platform] after the seller agrees.
-  /// Posts still waiting for its reminder then are not sent, and their
-  /// credit comes back (API: `REMINDER_CHANNEL_REMOVED`).
+  /// The name a reminder channel goes by in a sentence: the member's name
+  /// for it, else its kind.
+  String _reminderChannelName(
+          SocialPlatform kind, SocialConnectionResult status) =>
+      status.displayName ?? kind.localizedLabel(postDeeLanguageCode(context));
+
+  /// Removes the reminder channel of [kind] after the seller agrees. Posts
+  /// still waiting for its reminder then are not sent, and their credit
+  /// comes back (API: `REMINDER_CHANNEL_REMOVED`).
   Future<void> _removeReminderChannel(
-      SocialPlatform platform, SocialConnectionResult status) async {
+      SocialPlatform kind, SocialConnectionResult status) async {
     if (_actionsLocked) return;
     final generation = ++_operationGeneration;
     final owner = _ownerUserId;
     final connectionId = _selectedSet != null ? status.connectionId : null;
-    final name = status.displayName ?? platform.label;
+    final name = _reminderChannelName(kind, status);
     _updateState(() {
-      _busyPlatform = platform.apiValue;
+      _busyPlatform = kind.apiValue;
       _isDisconnectConfirmationOpen = true;
     });
     try {
@@ -142,11 +145,10 @@ extension _ConnectionsReminderChannels on _ConnectedPlatformsCardState {
       );
       if (confirmed != true || !_operationIsCurrent(generation, owner)) return;
       _updateState(() => _isDisconnectConfirmationOpen = false);
-      // The kind's own platform: since 2026-12-17 it is not the brand's.
       if (connectionId == null) {
-        await _apiClient.disconnectSocialConnection(status.platform);
+        await _apiClient.disconnectSocialConnection(kind.apiValue);
       } else {
-        await _apiClient.disconnectSocialConnection(status.platform,
+        await _apiClient.disconnectSocialConnection(kind.apiValue,
             connectionId: connectionId);
       }
       if (!_operationIsCurrent(generation, owner)) return;
@@ -166,18 +168,9 @@ extension _ConnectionsReminderChannels on _ConnectedPlatformsCardState {
     }
   }
 
-  /// The kind and what PostDee does for a reminder channel, for example
-  /// "Instagram ส่วนตัว · แจ้งเตือนให้โพสต์เอง". A name that only repeats the
-  /// kind (the default name) is already shown above, so the kind is left out.
-  String _reminderChannelDetail(SocialConnectionResult status) {
-    final kind = reminderKindLabel(
-        postDeeLanguageCode(context), status.accountKind,
-        platform: status.platform);
-    final does = _text('แจ้งเตือนให้โพสต์เอง', 'Reminds you to post');
-    return reminderNameRepeats(status.displayName, kind)
-        ? does
-        : '$kind · $does';
-  }
+  /// What PostDee does for a reminder channel, under its name.
+  String get _reminderDoesText =>
+      _text('แจ้งเตือนให้โพสต์เอง', 'Reminds you to post');
 
   TextStyle get _reminderDetailStyle => TextStyle(
       fontSize: AppTheme.fontCaption,
@@ -186,8 +179,7 @@ extension _ConnectionsReminderChannels on _ConnectedPlatformsCardState {
 
   /// A line while notifications are blocked: the reminder is a
   /// notification, so without it nothing reaches the seller.
-  Widget _reminderNotificationsNote(SocialPlatform platform) =>
-      ListenableBuilder(
+  Widget _reminderNotificationsNote(SocialPlatform kind) => ListenableBuilder(
         listenable: PostDeeNotificationPermission.instance,
         builder: (context, _) {
           if (!PostDeeNotificationPermission.instance.isBlocked) {
@@ -196,7 +188,7 @@ extension _ConnectionsReminderChannels on _ConnectedPlatformsCardState {
           return PostDeeBalancedWrap(
               child: Text(
                   key: ValueKey(
-                      'reminder-channel-notifications-off-${platform.apiValue}'),
+                      'reminder-channel-notifications-off-${kind.apiValue}'),
                   keepWordsTogether(_text(
                       'การแจ้งเตือนปิดอยู่ เปิดในตั้งค่าของมือถือเพื่อรับการเตือน',
                       'Notifications are off. Turn them on in phone settings to get reminders.')),
@@ -207,10 +199,11 @@ extension _ConnectionsReminderChannels on _ConnectedPlatformsCardState {
         },
       );
 
-  /// Rename and remove, side by side; a spinner while one runs.
-  Widget _reminderActions(SocialPlatform platform, SocialConnectionResult status,
+  /// Rename and remove of [kind]'s reminder channel, side by side; a
+  /// spinner while one runs.
+  Widget _reminderActions(SocialPlatform kind, SocialConnectionResult status,
       {ButtonStyle? style}) {
-    if (_busyPlatform == platform.apiValue && !_isDisconnectConfirmationOpen) {
+    if (_busyPlatform == kind.apiValue && !_isDisconnectConfirmationOpen) {
       return const SizedBox(
         height: 40,
         child: Align(
@@ -221,7 +214,7 @@ extension _ConnectionsReminderChannels on _ConnectedPlatformsCardState {
         ),
       );
     }
-    final name = status.displayName ?? platform.label;
+    final name = _reminderChannelName(kind, status);
     final renameLabel = _text('เปลี่ยนชื่อ', 'Rename');
     final removeLabel = _text('ลบ', 'Remove');
     return Wrap(
@@ -231,20 +224,20 @@ extension _ConnectionsReminderChannels on _ConnectedPlatformsCardState {
       children: [
         PostDeePressFeedback(
             child: OutlinedButton(
-          key: ValueKey('reminder-channel-rename-${platform.apiValue}'),
+          key: ValueKey('reminder-channel-rename-${kind.apiValue}'),
           onPressed: _actionsLocked
               ? null
-              : () => _renameReminderChannel(platform, status),
+              : () => _renameReminderChannel(kind, status),
           style: style ?? _actionStyle,
           child: PostDeeBalancedWrap(
               child: Text(renameLabel, semanticsLabel: '$renameLabel $name')),
         )),
         PostDeePressFeedback(
             child: OutlinedButton(
-          key: ValueKey('reminder-channel-remove-${platform.apiValue}'),
+          key: ValueKey('reminder-channel-remove-${kind.apiValue}'),
           onPressed: _actionsLocked
               ? null
-              : () => _removeReminderChannel(platform, status),
+              : () => _removeReminderChannel(kind, status),
           style: (style ?? _actionStyle).merge(OutlinedButton.styleFrom(
             foregroundColor: AppTheme.danger,
             side: BorderSide(color: AppTheme.danger.withValues(alpha: 0.35)),
@@ -253,51 +246,6 @@ extension _ConnectionsReminderChannels on _ConnectedPlatformsCardState {
               child: Text(removeLabel, semanticsLabel: '$removeLabel $name')),
         )),
       ],
-    );
-  }
-
-  /// The phone row of a reminder channel: its name, what PostDee does for
-  /// it, and rename / remove under them.
-  Widget _buildReminderRow(
-      SocialPlatform platform, SocialConnectionResult status) {
-    final name = status.displayName;
-    return Padding(
-      key: ValueKey('reminder-channel-row-${platform.apiValue}'),
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppTheme.spaceLg, vertical: AppTheme.spaceMd),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(children: [
-            SocialPlatformLogo(platform: platform, size: 30),
-            const SizedBox(width: 12),
-            Expanded(
-                child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                PostDeeBalancedWrap(
-                    child: Text(
-                        name == null || name.isEmpty ? platform.label : name,
-                        style: TextStyle(
-                            fontSize: AppTheme.fontLabel,
-                            fontWeight: FontWeight.w700,
-                            color: AppTheme.textPrimary))),
-                PostDeeBalancedWrap(
-                    child: Text(
-                        key: ValueKey(
-                            'reminder-channel-detail-${platform.apiValue}'),
-                        keepWordsTogether(_reminderChannelDetail(status)),
-                        style: _reminderDetailStyle)),
-                _reminderNotificationsNote(platform),
-              ],
-            )),
-          ]),
-          const SizedBox(height: 10),
-          Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: _reminderActions(platform, status)),
-        ],
-      ),
     );
   }
 }

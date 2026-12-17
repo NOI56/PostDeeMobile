@@ -1468,7 +1468,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         if (_effectiveCaption(platform).isEmpty &&
             !(platform == SocialPlatform.youtubeShorts &&
                 _platformSettings.youtubeTitle.trim().isNotEmpty)) {
-          return 'เพิ่มแคปชั่น ${platform.label} ก่อนโพสต์';
+          return 'เพิ่มแคปชั่น ${thaiChannelLabel(platform)} ก่อนโพสต์';
         }
       }
       return _captionLimitError;
@@ -4888,7 +4888,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                   : null,
         );
         _captionNeedsReview = _captionNeedsReview &&
-            result.captions.length < captionPlatforms.length;
+            !aiCaptionsCoverEveryChannel(result.captions.keys);
         _acceptedAiCaption = jsonEncode(_platformSettings.platformCaptions
             .map((key, value) => MapEntry(key.apiValue, value)));
       } else if (selectedCaption != null) {
@@ -8336,7 +8336,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   }
 
   String get _draftUnavailablePlatformsError => draftUnavailableChannelsMessage(
-      _draftUnavailablePlatforms.map((platform) => platform.label));
+      _draftUnavailablePlatforms.map(thaiChannelLabel));
 
   // Same bookkeeping as unticking each unconnected draft channel; connected
   // selections stay as they are.

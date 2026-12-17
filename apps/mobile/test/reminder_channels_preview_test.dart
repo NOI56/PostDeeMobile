@@ -368,7 +368,10 @@ void main() {
             kind: ReminderAccountKind.personal, save: (_) async {}));
   });
 
-  testWidgets('Connect channels with a reminder channel', (tester) async {
+  testWidgets('Connect channels with reminder channels', (tester) async {
+    // Since 2026-12-18 each kind is a platform of its own: Instagram's
+    // professional and personal accounts, and a Facebook Page's group, sit
+    // in their brand's group.
     await _renderPage(
         tester,
         '08-connections-with-reminder',
@@ -384,12 +387,21 @@ void main() {
               SocialConnectionResult(
                   platform: 'INSTAGRAM_REELS',
                   connected: true,
+                  displayName: '@myshop.ig',
+                  connectionId: 'ig-1'),
+              SocialConnectionResult(
+                  platform: 'FACEBOOK_REELS', connected: false),
+              SocialConnectionResult(
+                  platform: 'INSTAGRAM_PERSONAL',
+                  connected: true,
                   displayName: 'ร้านของฉัน',
                   connectionId: 'rem-ig',
                   deliveryMode: reminderDeliveryMode,
                   accountKind: ReminderAccountKind.personal),
               SocialConnectionResult(
-                  platform: 'FACEBOOK_REELS',
+                  platform: 'FACEBOOK_PROFILE', connected: false),
+              SocialConnectionResult(
+                  platform: 'FACEBOOK_GROUP',
                   connected: true,
                   displayName: 'กลุ่มแม่ค้าออนไลน์',
                   connectionId: 'rem-fb',
@@ -397,8 +409,10 @@ void main() {
                   accountKind: ReminderAccountKind.group),
             ]),
             launchConnectUrl: (_) async => true),
-        height: 1100);
-    expect(_key('reminder-channel-row-INSTAGRAM_REELS'), findsOneWidget);
+        height: 1300);
+    expect(_key('profile-platform-group-INSTAGRAM_REELS'), findsOneWidget);
+    expect(_key('reminder-channel-row-INSTAGRAM_PERSONAL'), findsOneWidget);
+    expect(_key('reminder-channel-row-FACEBOOK_GROUP'), findsOneWidget);
   });
 
   testWidgets('free plan Connect channels', (tester) async {

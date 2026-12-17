@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/localization/postdee_localizations.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/network/api_error_message.dart';
+import '../platforms/social_platform_kinds.dart';
 import '../shared/postdee_line_breaks.dart';
 import 'caption_credit_shortage.dart';
 import 'clip_file_gone_message.dart';
@@ -47,11 +48,14 @@ String _localizeCaptionMessage(BuildContext context, String message) {
       _whole(RegExp(r'^แคปชั่น (TikTok|YouTube|Instagram|Facebook|Threads)$'),
           message);
   if (field != null) return '${field[1]} caption';
-  final required = _whole(
-      RegExp(
-          r'^เพิ่มแคปชั่น (TikTok|YouTube Shorts|Instagram Reels|Facebook Reels|Threads) ก่อนโพสต์$'),
-      message);
-  if (required != null) return 'Add a ${required[1]} caption before posting.';
+  final required = _whole(_captionRequired, message);
+  if (required != null) {
+    // A reminder kind's Thai name becomes its name in the member's language.
+    final channel =
+        channelLabelInLanguage(required[1]!, postDeeLanguageCode(context));
+    final article = RegExp(r'^[AEIOU]').hasMatch(channel) ? 'an' : 'a';
+    return 'Add $article $channel caption before posting.';
+  }
   final examples = _whole(RegExp(r'^ตัวอย่างที่จำไว้ (\d+)/3$'), message);
   if (examples != null) return 'Writing style examples ${examples[1]}/3';
   final learned =
@@ -129,6 +133,11 @@ String _localizeCaptionMessage(BuildContext context, String message) {
 }
 
 String _credits(String count) => '$count ${count == '1' ? 'credit' : 'credits'}';
+
+/// "เพิ่มแคปชั่น {channel} ก่อนโพสต์" for a channel name of
+/// [thaiChannelLabel]: a platform name or a reminder kind's Thai name.
+final _captionRequired = RegExp(
+    '^เพิ่มแคปชั่น (${thaiChannelLabels.map(RegExp.escape).join('|')}) ก่อนโพสต์\$');
 
 RegExpMatch? _whole(RegExp pattern, String message) {
   final match = pattern.firstMatch(message);

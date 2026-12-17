@@ -223,14 +223,16 @@ extension _UploaderAccountSets on _UploaderScreenState {
     for (final value in readiness ?? <SocialPublishingConnectionReadiness>[]) {
       final platform = _platformFromApiValue(value.platform);
       final connection = connectionDetails[platform];
-      if (connection == null) continue;
+      // A reminder kind has no posting check (the member posts it by hand),
+      // as in the check before sending.
+      if (connection == null || platform!.isReminder) continue;
       if ((value.connectionId != null &&
               connection.connectionId != null &&
               value.connectionId != connection.connectionId) ||
           (connection.connectionRevision != null &&
               value.connectionRevision != connection.connectionRevision)) {
         readinessError =
-            'บัญชี ${publishReviewPlatformLabel(platform!)} เปลี่ยนแล้ว '
+            'บัญชี ${publishReviewPlatformLabel(platform)} เปลี่ยนแล้ว '
             'กรุณารีเฟรชช่องทางและตรวจทานใหม่';
         break;
       }

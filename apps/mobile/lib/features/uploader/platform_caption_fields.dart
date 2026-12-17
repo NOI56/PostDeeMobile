@@ -22,6 +22,12 @@ import 'threads_topic.dart';
 /// Every reminder kind (2026-12-17) has its own, next to its brand.
 const captionPlatforms = composerChannelOrder;
 
+/// Whether AI captions for [written] cover every channel the AI writes for:
+/// each brand once, since a reminder kind takes its brand's caption
+/// (2026-12-17). Such an answer leaves no caption to review.
+bool aiCaptionsCoverEveryChannel(Iterable<SocialPlatform> written) =>
+    brandsOf(written).length >= brandsOf(captionPlatforms).length;
+
 class CaptionPlatformCategoryDropdown extends StatelessWidget {
   const CaptionPlatformCategoryDropdown({
     super.key,

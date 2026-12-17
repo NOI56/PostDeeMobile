@@ -104,7 +104,10 @@ extension _UploaderClipEditor on _UploaderScreenState {
           ownerSession: session,
           poster: _clipEditorPoster,
           section: ClipEditorSection(
-            channels: [for (final platform in platforms) platform.label],
+            channels: [
+              for (final platform in platforms)
+                platform.localizedLabel(postDeeLanguageCode(context)),
+            ],
             initialRange: initial,
             minimumSeconds: minimum,
             maximumSeconds: maximum,

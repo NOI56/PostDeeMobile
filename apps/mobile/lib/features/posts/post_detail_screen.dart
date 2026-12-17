@@ -842,7 +842,8 @@ class _PostDetailScreenState extends State<PostDetailScreen>
             ),
             onPressed: () => _openPostLink(link),
             child: PostDeeBalancedWrap(child: Text(
-                _text('เปิดใน ${platform.label}', 'Open in ${platform.label}'))),
+                _text('เปิดใน ${thaiChannelLabel(platform)}',
+                    'Open in ${platform.localizedLabel(postDeeLanguageCode(context))}'))),
           ),
         ),
         IconButton(
@@ -1242,7 +1243,8 @@ class _PostDetailScreenState extends State<PostDetailScreen>
         context: context,
         builder: (context) => AlertDialog(
               title: PostDeeBalancedWrap(child: Text(_postDetailText(context,
-                  'ตรวจ ${platform.label} ก่อนส่งใหม่', 'Check ${platform.label} before posting again'))),
+                  'ตรวจ ${thaiChannelLabel(platform)} ก่อนส่งใหม่',
+                  'Check ${platform.localizedLabel(postDeeLanguageCode(context))} before posting again'))),
               content: SingleChildScrollView(
                   child: PostDeeBalancedWrap(child: Text(_postDetailText(
                 context,

@@ -1,5 +1,7 @@
 # Reminder channels ("notification publishing") for Instagram and Facebook
 
+> Update 2026-12-18: reminder channels no longer live on `INSTAGRAM_REELS` and `FACEBOOK_REELS`. Each kind is its own platform (`INSTAGRAM_PERSONAL`, `FACEBOOK_PROFILE`, `FACEBOOK_GROUP`), so an account set holds one of each kind beside its automatic accounts. See `2026-12-17-ig-fb-kinds-per-account-set.md`; where the two plans differ, that one wins.
+
 Status: planned 2026-12-16, not built. Owner request after trying a competitor's
 "notify me" publishing: "ทำระบบ IG กับเฟซ". Shopee Video, Lemon8, Lazada Video and
 LINE VOOM come later; keep adding another app cheap.

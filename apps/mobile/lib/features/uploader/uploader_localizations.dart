@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/localization/postdee_localizations.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/network/api_error_message.dart';
-import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import '../shared/postdee_line_breaks.dart';
 import 'caption_localizations.dart';
 import 'channel_localizations.dart';
@@ -133,8 +133,9 @@ String _localizeUploaderMessage(BuildContext context, String message) {
 }
 
 final _thaiScript = RegExp(r'[฀-๿]');
-final _channelLabels =
-    SocialPlatform.values.map((platform) => RegExp.escape(platform.label)).join('|');
+// The channel names of Thai source messages: platform names and the
+// reminder kinds' Thai names ([thaiChannelLabel]).
+final _channelLabels = thaiChannelLabels.map(RegExp.escape).join('|');
 final _separatePastTime = RegExp(
     '^เวลาของ ($_channelLabels) ผ่านไปแล้ว เลือกเวลาใหม่หรือเลือกโพสต์เลย\$');
 final _separatePartial = RegExp(
@@ -148,7 +149,9 @@ final _separateRecovered = RegExp(
 String? _separateScheduleMessage(BuildContext context, String message) {
   final pastTime = _wholeMatch(_separatePastTime, message);
   if (pastTime != null) {
-    return 'The time for ${pastTime[1]} has passed. Choose a new time or Post now.';
+    final channel =
+        channelLabelInLanguage(pastTime[1]!, postDeeLanguageCode(context));
+    return 'The time for $channel has passed. Choose a new time or Post now.';
   }
   final recovered = _wholeMatch(_separateRecovered, message);
   if (recovered != null) {

@@ -3,8 +3,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/auth/auth_session.dart';
+import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
@@ -261,8 +263,10 @@ class _ClipSplitPartScreenState extends State<ClipSplitPartScreen> {
             onPressed: _previewing ? null : () => Navigator.of(context).pop(),
           ),
           title: Text(
-            clipSplitText(context, 'ปรับตอน $number · ${widget.platform.label}',
-                'Edit part $number · ${widget.platform.label}'),
+            clipSplitText(
+                context,
+                'ปรับตอน $number · ${thaiChannelLabel(widget.platform)}',
+                'Edit part $number · ${widget.platform.localizedLabel(postDeeLanguageCode(context))}'),
             style: AppTheme.sectionTitle,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,

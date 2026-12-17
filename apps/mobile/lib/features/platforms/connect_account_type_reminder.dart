@@ -22,6 +22,7 @@ class ConnectReminderOptionPage extends StatelessWidget {
     required this.onCreatePage,
     required this.onBack,
     this.onSeePlans,
+    this.automaticAdded = false,
   });
 
   final ReminderAccountKind kind;
@@ -40,6 +41,10 @@ class ConnectReminderOptionPage extends StatelessWidget {
   /// The free plan (owner rule 2026-12-16): automatic posting needs a paid
   /// plan, so the automatic ways out become one link to the plans.
   final VoidCallback? onSeePlans;
+
+  /// The account set already has the automatic kind (2026-12-18), so the
+  /// page offers no automatic way out.
+  final bool automaticAdded;
 
   bool get _instagram => kind == ReminderAccountKind.personal;
 
@@ -109,7 +114,9 @@ class ConnectReminderOptionPage extends StatelessWidget {
           ),
         )),
         const SizedBox(height: AppTheme.spaceSm),
-        if (onSeePlans case final seePlans?)
+        if (automaticAdded)
+          const SizedBox.shrink()
+        else if (onSeePlans case final seePlans?)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppTheme.spaceSm),
             child: Align(

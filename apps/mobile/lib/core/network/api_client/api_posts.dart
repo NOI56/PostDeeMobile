@@ -687,12 +687,13 @@ const _socialPlatformCodes = {
 /// Request header naming the platforms beyond the original four that this
 /// app can show. Installed builds before Threads refuse a fifth platform in
 /// publishing readiness, so the API lists `THREADS` only for a request that
-/// carries this header (API.md, "Threads"). The `REMINDER` token
-/// (2026-12-16) says this app knows reminder channels: without it the API
-/// lists them as not connected and refuses posts to them (API.md,
-/// "Reminder channels").
+/// carries this header (API.md, "Threads"). Since 2026-12-18 it also names
+/// each reminder kind ([reminderPlatformCodes]): the API lists, adds and
+/// posts to only the reminder platforms an app names (API.md, "Reminder
+/// channels"). The `REMINDER` token of 2026-12-16 builds means nothing now.
 const postDeePlatformsHeader = 'X-PostDee-Platforms';
-const postDeeListedPlatforms = 'THREADS,REMINDER';
+const postDeeListedPlatforms =
+    'THREADS,INSTAGRAM_PERSONAL,FACEBOOK_PROFILE,FACEBOOK_GROUP';
 
 /// Owner-scoped Calendar activity, including immediate posts without a schedule.
 /// One page of Calendar activity, newest created first.

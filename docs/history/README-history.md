@@ -14,6 +14,29 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Several Instagram and Facebook kinds in one account set (2026-12-18, local candidate)
+
+- Owner request 2026-12-17: one account set holds one automatic Instagram
+  (professional) and one Instagram personal reminder channel, and one
+  automatic Facebook Page plus one Facebook profile and one Facebook group
+  reminder channel, one of each kind; every account set works the same.
+  Plan: `docs/superpowers/plans/2026-12-17-ig-fb-kinds-per-account-set.md`.
+- API (PR #721, Staging deploy `dep-dchiekbl550s73dj5ta0`): the kinds are the
+  platforms `INSTAGRAM_PERSONAL`, `FACEBOOK_PROFILE` and `FACEBOOK_GROUP`
+  (see `API.md`, "Reminder channels").
+- App: `SocialPlatform` gains `instagramPersonal`, `facebookProfile` and
+  `facebookGroup` (`lib/features/platforms/social_platform_kinds.dart`). The
+  connections page shows an Instagram group and a Facebook group with a row
+  per added kind and "เพิ่ม" while a kind is free
+  (`connections_kind_groups.dart`, `connections_platform_row.dart`); the
+  account type sheet marks added kinds "เพิ่มแล้ว". Create post, the website
+  composer, Calendar, Home and post lists show one row per kind and count by
+  brand; AI captions are asked once per brand and copied to each kind. The app
+  names the kinds in `X-PostDee-Platforms` and registers the device
+  capability `reminder_platforms`.
+- Terms of Service (Thai and English) now say each account set holds one of
+  each kind; the legal pages were regenerated.
+
 ## Reminder channels for Instagram personal and Facebook profiles or groups (2026-12-16, local candidate)
 
 - Owner request 2026-12-16 after trying a competitor's "notify me"

@@ -550,8 +550,8 @@ class _VideoTrimScreenState extends State<VideoTrimScreen>
           _active = platform;
           _rangeProblem = trimText(
               context,
-              'ช่วงนี้ยังใช้กับ ${platform.label} ไม่ได้ ลองปรับอีกครั้ง',
-              'This section does not fit ${platform.label} yet. Adjust it and try again.');
+              'ช่วงนี้ยังใช้กับ ${thaiChannelLabel(platform)} ไม่ได้ ลองปรับอีกครั้ง',
+              'This section does not fit ${platform.localizedLabel(postDeeLanguageCode(context))} yet. Adjust it and try again.');
         });
         return;
       }

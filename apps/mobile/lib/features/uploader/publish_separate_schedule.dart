@@ -443,8 +443,10 @@ class _PlatformScheduleSheetState extends State<_PlatformScheduleSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             PostDeeSheetHeader(
-              title: reviewText(context, 'เวลาโพสต์ · ${widget.platform.label}',
-                  'Post time · ${widget.platform.label}'),
+              title: reviewText(
+                  context,
+                  'เวลาโพสต์ · ${thaiChannelLabel(widget.platform)}',
+                  'Post time · ${widget.platform.localizedLabel(postDeeLanguageCode(context))}'),
               leading: ExcludeSemantics(
                 child: SocialPlatformLogo(platform: widget.platform, size: 28),
               ),

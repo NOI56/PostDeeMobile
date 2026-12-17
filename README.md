@@ -31,7 +31,11 @@ a Facebook personal profile or a Facebook group, so a member adds one by name
 only. At the post time PostDee sends a push instead of posting; the Android app
 downloads the clip, copies the caption and hands the clip to the Instagram or
 Facebook app, and the member posts there and answers "posted" or "didn't
-post" within 7 days. No posting provider is called. Every plan may use them,
+post" within 7 days. Since 2026-12-18 each kind is its own platform
+(`INSTAGRAM_PERSONAL`, `FACEBOOK_PROFILE`, `FACEBOOK_GROUP`), so one account
+set holds an automatic Instagram and an Instagram personal account, and a
+Facebook Page, a profile and a group, one of each kind (owner request
+2026-12-17). No posting provider is called. Every plan may use them,
 the free plan included; see "Reminder channels" in `API.md` and
 [docs/superpowers/plans/2026-12-16-reminder-channels.md](docs/superpowers/plans/2026-12-16-reminder-channels.md).
 

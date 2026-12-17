@@ -366,7 +366,7 @@ PublishPreflightProblem? validatePlatformMediaPreflight({
       media.height == null ||
       media.height! <= 0) {
     return problem(platform, 'PUBLISH_MEDIA_UNVERIFIED',
-        'ยังตรวจสอบข้อมูลคลิปสำหรับ ${platform.label} ไม่สำเร็จ กรุณาลองอีกครั้งหรือเลือกคลิปใหม่');
+        'ยังตรวจสอบข้อมูลคลิปสำหรับ ${thaiChannelLabel(platform)} ไม่สำเร็จ กรุณาลองอีกครั้งหรือเลือกคลิปใหม่');
   }
   if (platform == SocialPlatform.threads) {
     // Threads takes MP4 or MOV up to 1 GB. It gets Instagram's file

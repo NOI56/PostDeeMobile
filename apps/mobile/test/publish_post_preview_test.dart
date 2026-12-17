@@ -278,6 +278,68 @@ void main() {
   });
 
   testWidgets(
+      'reminder kinds preview as their brand and keep their own names '
+      '(2026-12-18)', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(430, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    var created = 0;
+    const kinds = [
+      PublishPostPreviewChannel(
+          platform: SocialPlatform.instagramPersonal,
+          caption: 'ข้อความ Instagram ส่วนตัว',
+          displayName: 'ร้านส่วนตัว'),
+      PublishPostPreviewChannel(
+          platform: SocialPlatform.facebookProfile,
+          caption: 'ข้อความโปรไฟล์',
+          displayName: 'โปรไฟล์ของฉัน'),
+      PublishPostPreviewChannel(
+          platform: SocialPlatform.facebookGroup,
+          caption: 'ข้อความกลุ่ม',
+          displayName: 'กลุ่มขายของ'),
+    ];
+    await _pump(tester,
+        PublishPostPreviewData(channels: kinds, caption: 'หลัก'),
+        video: _Video(onCreated: () => created++));
+    for (final channel in kinds) {
+      expect(
+          find.byKey(ValueKey('preview-platform-${channel.platform.apiValue}')),
+          findsOneWidget);
+    }
+    // A profile and a group are told apart by their kind.
+    expect(find.text('โปรไฟล์ Facebook'), findsWidgets);
+    expect(find.text('กลุ่ม Facebook'), findsWidgets);
+    expect(find.text('Instagram ส่วนตัว'), findsWidgets);
+    for (final channel in kinds) {
+      await _select(tester, channel.platform);
+      expect(find.text(channel.caption), findsOneWidget);
+      expect(find.text(channel.displayName), findsOneWidget);
+    }
+    expect(created, 1);
+    expect(tester.takeException(), isNull);
+
+    // Each kind lays out exactly as its brand does.
+    Rect captionOf() =>
+        tester.getRect(find.byKey(const ValueKey('preview-caption')));
+    for (final (brand, kind) in [
+      (SocialPlatform.instagramReels, SocialPlatform.instagramPersonal),
+      (SocialPlatform.facebookReels, SocialPlatform.facebookGroup),
+    ]) {
+      await _pump(
+          tester,
+          PublishPostPreviewData(channels: [
+            PublishPostPreviewChannel(
+                platform: brand, caption: 'ข้อความ', displayName: 'บัญชี'),
+            PublishPostPreviewChannel(
+                platform: kind, caption: 'ข้อความ', displayName: 'บัญชี'),
+          ], caption: 'หลัก'));
+      await _select(tester, brand);
+      final brandCaption = captionOf();
+      await _select(tester, kind);
+      expect(captionOf(), brandCaption, reason: kind.apiValue);
+    }
+  });
+
+  testWidgets(
       'no destination shows shared local preview without inventing an account',
       (tester) async {
     await _pump(tester,

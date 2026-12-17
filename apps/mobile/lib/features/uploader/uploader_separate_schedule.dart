@@ -21,7 +21,7 @@ bool _separatePlanSends(
         plan.pendingParts(selection).length >= 2);
 
 String _separatePastTimeMessage(SocialPlatform platform) =>
-    'เวลาของ ${platform.label} ผ่านไปแล้ว เลือกเวลาใหม่หรือเลือกโพสต์เลย';
+    'เวลาของ ${thaiChannelLabel(platform)} ผ่านไปแล้ว เลือกเวลาใหม่หรือเลือกโพสต์เลย';
 
 String _separatePartialPrefix(int done, int total) =>
     'PostDee รับแล้ว $done จาก $total ช่องทาง ช่องทางที่เหลือยังไม่ได้ส่ง';

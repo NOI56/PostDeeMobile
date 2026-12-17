@@ -289,9 +289,11 @@ void main() {
       expect(readReminderChannelName('bad\nname'), isNull);
     });
 
-    test('only the Android app sends the reminders capability', () {
+    test('only the Android app sends the reminder platforms capability', () {
+      // The `reminders` of 2026-12-16 builds no longer counts (API.md,
+      // "Reminder channels", Push).
       expect(reminderDeviceCapabilities(isWeb: false, isAndroid: () => true),
-          ['reminders']);
+          ['reminder_platforms']);
       expect(
           reminderDeviceCapabilities(isWeb: false, isAndroid: () => false),
           isNull);
@@ -301,12 +303,18 @@ void main() {
   });
 
   group('API client', () {
-    test('every request names REMINDER in the platforms header', () async {
+    test('every request names Threads and each reminder kind in the '
+        'platforms header', () async {
       final (server, requests) = await _server(_connectionsPayload());
       addTearDown(() => server.close(force: true));
       final connections = await _client(server).listSocialConnections();
       expect(requests.single.headers.value(postDeePlatformsHeader),
-          'THREADS,REMINDER');
+          'THREADS,INSTAGRAM_PERSONAL,FACEBOOK_PROFILE,FACEBOOK_GROUP');
+      // The header names exactly the kinds the app knows, and never the
+      // retired REMINDER token.
+      expect(postDeeListedPlatforms,
+          ['THREADS', ...reminderPlatformCodes].join(','));
+      expect(postDeeListedPlatforms.split(','), isNot(contains('REMINDER')));
       expect(connections, isA<SocialConnectionList>());
       expect((connections as SocialConnectionList).reminderChannelsEnabled,
           isTrue);
@@ -373,11 +381,12 @@ void main() {
       expect(second.connectionFor('FACEBOOK_GROUP')!.isReminder, isTrue);
     });
 
-    test('creating a reminder channel posts its name, kind and set', () async {
+    test('creating a reminder channel posts its name and set to the kind',
+        () async {
       final (server, requests) = await _server({
         ..._connectionsPayload(),
         'reminderChannel': {
-          'platform': 'INSTAGRAM_REELS',
+          'platform': 'INSTAGRAM_PERSONAL',
           'connected': true,
           'displayName': 'ร้านของฉัน',
           'deliveryMode': 'REMINDER',
@@ -387,31 +396,46 @@ void main() {
       }, status: 201);
       addTearDown(() => server.close(force: true));
       final saved = await _client(server).createReminderChannel(
-          'INSTAGRAM_REELS',
+          'INSTAGRAM_PERSONAL',
           displayName: '  ร้านของฉัน ',
-          accountKind: ReminderAccountKind.personal,
           setNumber: 2);
       final request = requests.single;
       expect(request.method, 'POST');
-      expect(request.path, '/social-connections/INSTAGRAM_REELS/reminder');
-      expect(request.body, {
-        'displayName': 'ร้านของฉัน',
-        'accountKind': 'PERSONAL',
-        'setNumber': 2,
-      });
+      // The kind's own platform says the kind (API 2026-12-18).
+      expect(request.path, '/social-connections/INSTAGRAM_PERSONAL/reminder');
+      expect(request.body, {'displayName': 'ร้านของฉัน', 'setNumber': 2});
+      expect(saved.channel?.platform, 'INSTAGRAM_PERSONAL');
       expect(saved.channel?.isReminder, isTrue);
       expect(saved.setNumber, 2);
       expect(saved.connections, hasLength(2));
     });
 
-    test('renaming sends only what changes', () async {
+    test('a kind already in the set answers SOCIAL_SLOT_OCCUPIED', () async {
+      final (server, _) = await _server(
+          {'error': 'occupied', 'code': 'SOCIAL_SLOT_OCCUPIED'},
+          status: 409);
+      addTearDown(() => server.close(force: true));
+      Object? error;
+      try {
+        await _client(server)
+            .createReminderChannel('FACEBOOK_GROUP', displayName: 'กลุ่ม');
+      } catch (caught) {
+        error = caught;
+      }
+      expect(error, isA<ApiException>());
+      expect((error! as ApiException).code, socialSlotOccupiedCode);
+      expect(apiErrorMessage(error, languageCode: 'en'),
+          'This account already has this kind of channel. Remove it first, or add it to another account.');
+    });
+
+    test('renaming sends the new name to the kind', () async {
       final (server, requests) = await _server(_connectionsPayload());
       addTearDown(() => server.close(force: true));
       await _client(server)
-          .updateReminderChannel('FACEBOOK_REELS', displayName: 'กลุ่มใหม่');
+          .updateReminderChannel('FACEBOOK_GROUP', displayName: 'กลุ่มใหม่');
       final request = requests.single;
       expect(request.method, 'PATCH');
-      expect(request.path, '/social-connections/FACEBOOK_REELS/reminder');
+      expect(request.path, '/social-connections/FACEBOOK_GROUP/reminder');
       expect(request.body, {'displayName': 'กลุ่มใหม่'});
     });
 
@@ -449,11 +473,15 @@ void main() {
       final client = _client(server);
       await client.registerDeviceToken('tok', language: 'th');
       await client.registerDeviceToken('tok',
-          language: 'th', capabilities: const ['reminders']);
+          language: 'th', capabilities: reminderDeviceCapabilities(
+              isWeb: false, isAndroid: () => true));
       expect(requests[0].path, '/devices');
       expect(requests[0].body, {'token': 'tok', 'language': 'th'});
-      expect(requests[1].body,
-          {'token': 'tok', 'language': 'th', 'capabilities': ['reminders']});
+      expect(requests[1].body, {
+        'token': 'tok',
+        'language': 'th',
+        'capabilities': ['reminder_platforms'],
+      });
     });
 
     test('reminder error codes read as the app own words', () async {

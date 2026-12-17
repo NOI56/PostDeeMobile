@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../core/localization/postdee_localizations.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/network/api_error_message.dart';
+import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import '../shared/postdee_line_breaks.dart';
 
 bool channelUsesThai(BuildContext context) =>
@@ -44,10 +46,16 @@ String _localizeChannelMessage(BuildContext context, String message) {
     final list = message.substring(_draftUnavailablePrefix.length,
         message.length - _draftUnavailableSuffix.length);
     final labels = list.split(', ');
+    final language = postDeeLanguageCode(context);
     if (labels.length <= _platforms.length &&
         labels.toSet().length == labels.length &&
-        labels.every(_platforms.contains)) {
-      return 'This draft includes channels that are not connected: $list. '
+        labels.every((label) =>
+            _platforms.contains(label) || _isKindLabel(label, language))) {
+      // A reminder kind's Thai name becomes its name in [language].
+      final shown = labels
+          .map((label) => channelLabelInLanguage(label, language))
+          .join(', ');
+      return 'This draft includes channels that are not connected: $shown. '
           'Connect them or remove them from this post.';
     }
   }
@@ -123,6 +131,14 @@ String draftUnavailableChannelsHint(
     channelText(context, 'ช่องทางในร่างที่ยังไม่ได้เชื่อม: ',
         'Selected in this draft but not connected: ') +
     labels.join(', ');
+
+/// Whether [label] names a reminder kind, in Thai ([thaiChannelLabel]) or
+/// in [languageCode].
+bool _isKindLabel(String label, String languageCode) =>
+    SocialPlatform.values.any((platform) =>
+        platform.isReminder &&
+        (label == thaiChannelLabel(platform) ||
+            label == platform.localizedLabel(languageCode)));
 
 RegExpMatch? _whole(RegExp pattern, String value) {
   final match = pattern.firstMatch(value);

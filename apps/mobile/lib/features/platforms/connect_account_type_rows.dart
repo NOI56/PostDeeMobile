@@ -18,7 +18,8 @@ String keepAccountTypeWords(String text) => keepWordsTogether(text)
 /// One kind of account in the account type sheet
 /// (`connect_account_type_sheet.dart`): a row with its name, who it is for,
 /// what stops it from posting ([problem], in the warning colour) and, while
-/// the sheet shows details, what it does.
+/// the sheet shows details, what it does. A kind the account set already
+/// has ([added], 2026-12-18) says so with its account and cannot be chosen.
 class ConnectAccountTypeKind {
   const ConnectAccountTypeKind({
     this.key,
@@ -28,6 +29,8 @@ class ConnectAccountTypeKind {
     this.details = const [],
     this.logo,
     this.locked = false,
+    this.added = false,
+    this.addedLabel,
     required this.onTap,
   });
 
@@ -45,6 +48,14 @@ class ConnectAccountTypeKind {
   /// The member's plan does not include this kind: a lock replaces the
   /// chevron, and [onTap] opens the plans.
   final bool locked;
+
+  /// The account set already has this kind (one of each kind per set): a
+  /// check replaces the chevron, [addedLabel] replaces [problem], and the
+  /// row does nothing when tapped.
+  final bool added;
+
+  /// What an [added] row says, for example "เพิ่มแล้ว · @shop".
+  final String? addedLabel;
   final VoidCallback onTap;
 }
 
@@ -102,12 +113,15 @@ class _KindRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final logo = kind.logo;
-    final problem = kind.problem;
+    final added = kind.added;
+    final problem = added ? null : kind.problem;
+    final addedLabel = added ? kind.addedLabel : null;
     return PostDeePressFeedback(
+      enabled: !added,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: kind.onTap,
+          onTap: added ? null : kind.onTap,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
             child: Padding(
@@ -136,6 +150,14 @@ class _KindRow extends StatelessWidget {
                           _wrapped(problem,
                               AppTheme.labelText.copyWith(color: AppTheme.warning)),
                         ],
+                        if (addedLabel != null) ...[
+                          const SizedBox(height: 2),
+                          _wrapped(
+                              addedLabel,
+                              AppTheme.labelText.copyWith(
+                                  color: AppTheme.accentCyanInk,
+                                  fontWeight: FontWeight.w600)),
+                        ],
                         if (expanded && kind.details.isNotEmpty) ...[
                           const SizedBox(height: AppTheme.spaceSm),
                           for (final detail in kind.details)
@@ -153,11 +175,14 @@ class _KindRow extends StatelessWidget {
                   const SizedBox(width: AppTheme.spaceSm),
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
-                    child: Icon(
-                        kind.locked
-                            ? Icons.lock_outline_rounded
-                            : Icons.chevron_right,
-                        color: AppTheme.textSecondary),
+                    child: added
+                        ? Icon(Icons.check_circle_rounded,
+                            color: AppTheme.accentCyanInk)
+                        : Icon(
+                            kind.locked
+                                ? Icons.lock_outline_rounded
+                                : Icons.chevron_right,
+                            color: AppTheme.textSecondary),
                   ),
                 ],
               ),

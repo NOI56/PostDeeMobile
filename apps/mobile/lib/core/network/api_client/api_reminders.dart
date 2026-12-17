@@ -9,17 +9,16 @@ part of '../postdee_api_client.dart';
 /// clip and caption to the Instagram or Facebook app, posts there, then
 /// tells PostDee the result.
 ///
-/// The app names the `REMINDER` token in [postDeePlatformsHeader], so the
-/// server lists reminder channels as connected (with
-/// [SocialConnectionResult.deliveryMode] `REMINDER`) and accepts posts to
-/// them. Everything here is additive: an older server sends none of it.
-///
 /// Since 2026-12-17 each reminder kind is a platform of its own
 /// ([reminderPlatformCodes]), so an account set may hold an automatic
 /// Instagram account next to a personal one, and a Facebook Page next to a
-/// profile and a group. A server from before then listed a reminder channel
-/// under `INSTAGRAM_REELS` or `FACEBOOK_REELS` with `deliveryMode`
-/// `REMINDER`; [reminderEntryPlatform] reads such an entry as its kind.
+/// profile and a group, one of each kind per set. The app names every kind
+/// in [postDeePlatformsHeader], so the server lists them (with
+/// [SocialConnectionResult.deliveryMode] `REMINDER`) and accepts posts to
+/// them. Everything here is additive: an older server sends none of it. A
+/// server of 2026-12-16 listed a reminder channel under `INSTAGRAM_REELS` or
+/// `FACEBOOK_REELS` with `deliveryMode` `REMINDER`; [reminderEntryPlatform]
+/// reads such an entry as its kind.
 
 /// `deliveryMode` of a reminder channel, a reminder post and its rows.
 const reminderDeliveryMode = 'REMINDER';
@@ -65,9 +64,11 @@ Object? reminderEntryPlatform(
       : ReminderAccountKind.profile.platform;
 }
 
-/// The `POST /devices` capability of an app that shows the reminder screen.
-/// A device without it gets a push that asks the member to update PostDee.
-const reminderDeviceCapability = 'reminders';
+/// The `POST /devices` capability of an app that shows the reminder screen
+/// for the reminder platforms (2026-12-18; the `reminders` of 2026-12-16
+/// builds no longer counts). A device without it gets a push that asks the
+/// member to update PostDee.
+const reminderDeviceCapability = 'reminder_platforms';
 
 /// What this build tells `POST /devices` it can show: the reminder screen
 /// only in the Android app, which can hand a clip to another app. The
@@ -361,35 +362,33 @@ class ReminderChannelSaveResult {
 mixin ReminderApiCalls {
   PostDeeApiClient get _client => this as PostDeeApiClient;
 
-  /// Saves a reminder channel named [displayName] on [platform] (an API
-  /// value) into account set [setNumber], else the primary set. Answers
-  /// `409 SOCIAL_SLOT_OCCUPIED` when the set already holds an automatic
-  /// account on that platform.
+  /// Saves a reminder channel named [displayName] on [platform], a reminder
+  /// kind's API value ([reminderPlatformCodes], which says the kind), into
+  /// account set [setNumber], else the primary set. Answers
+  /// `409 SOCIAL_SLOT_OCCUPIED` ([socialSlotOccupiedCode]) when the set
+  /// already holds an account of that kind.
   Future<ReminderChannelSaveResult> createReminderChannel(
     String platform, {
     required String displayName,
-    required ReminderAccountKind accountKind,
     int? setNumber,
   }) async =>
       _readReminderChannelSave(await _client._postJson(
-          '/social-connections/$platform/reminder', {
+          '/social-connections/${Uri.encodeComponent(platform)}/reminder', {
         'displayName': displayName.trim(),
-        'accountKind': accountKind.apiValue,
         if (setNumber != null) 'setNumber': setNumber,
       }));
 
-  /// Renames the reminder channel of [platform] in account set [setNumber]
-  /// (else the primary set), or changes its kind.
+  /// Renames the reminder channel of [platform] (a reminder kind's API
+  /// value) in account set [setNumber], else the primary set. Its kind
+  /// never changes.
   Future<ReminderChannelSaveResult> updateReminderChannel(
     String platform, {
-    String? displayName,
-    ReminderAccountKind? accountKind,
+    required String displayName,
     int? setNumber,
   }) async =>
       _readReminderChannelSave(await _client._patchJson(
-          '/social-connections/$platform/reminder', {
-        if (displayName != null) 'displayName': displayName.trim(),
-        if (accountKind != null) 'accountKind': accountKind.apiValue,
+          '/social-connections/${Uri.encodeComponent(platform)}/reminder', {
+        'displayName': displayName.trim(),
         if (setNumber != null) 'setNumber': setNumber,
       }));
 

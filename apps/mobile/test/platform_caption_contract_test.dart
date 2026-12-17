@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
+import 'package:postdee_mobile/features/uploader/platform_caption_fields.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_defaults_store.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_settings.dart';
 
@@ -24,6 +25,30 @@ void main() {
     youtubeContainsSyntheticMedia: false,
     facebookPublishMode: FacebookPublishMode.publish,
   );
+
+  test(
+      'AI captions for the five automatic channels leave nothing to review, '
+      'though the reminder kinds have caption boxes of their own', () {
+    // The AI writes for the automatic platforms only; a reminder kind takes
+    // its brand's caption (2026-12-17).
+    const automatic = {
+      SocialPlatform.tiktok,
+      SocialPlatform.youtubeShorts,
+      SocialPlatform.instagramReels,
+      SocialPlatform.facebookReels,
+      SocialPlatform.threads,
+    };
+    expect(captionPlatforms.length, greaterThan(automatic.length));
+    expect(aiCaptionsCoverEveryChannel(automatic), isTrue);
+    expect(
+        aiCaptionsCoverEveryChannel(
+            automatic.difference({SocialPlatform.threads})),
+        isFalse);
+    expect(
+        aiCaptionsCoverEveryChannel(
+            {SocialPlatform.tiktok, SocialPlatform.instagramReels}),
+        isFalse);
+  });
 
   test('shared mode ignores retained overrides without losing their drafts',
       () {

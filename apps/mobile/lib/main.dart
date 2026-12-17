@@ -15,6 +15,7 @@ import 'core/monitoring/postdee_sentry_monitoring.dart';
 import 'core/platform/ffmpeg_session_history.dart';
 import 'core/platform/system_photo_picker.dart';
 import 'core/theme/theme_controller.dart';
+import 'features/auth/firebase_auth_language.dart';
 import 'features/auth/firebase_session_restorer.dart';
 import 'features/notifications/background_notification_inbox.dart';
 import 'features/notifications/background_push_recorder.dart';
@@ -102,6 +103,12 @@ Future<void> _startPostDee(bool sentryEnabled) async {
     firebaseBootstrapResult: firebaseBootstrapResult,
     enableDartCrashReporting: !sentryEnabled,
   );
+
+  if (AppConfig.enableFirebaseAuth && firebaseBootstrapResult.isInitialized) {
+    // Password reset and verification emails and the sign-in SMS code come
+    // in the language the member chose in the app, not always English.
+    followAppLanguageInFirebaseAuth(PostDeeLanguageController.instance);
+  }
 
   // Register the FCM background handler only once Firebase is really set up, so
   // default (Firebase-off) builds are unaffected.

@@ -1,5 +1,22 @@
 # PostDee Mobile
 
+## Sign-in emails and SMS codes follow the app language (2026-12-17)
+
+- Owner request 2026-12-17 (step 1 of "look more professional by email").
+  Firebase writes the password reset email, the email verification email and
+  the phone sign-in SMS code. The app never told it the member's language, so
+  every member got the project's template language, English.
+- Start-up now calls `followAppLanguageInFirebaseAuth`
+  (`features/auth/firebase_auth_language.dart`) once Firebase is ready. It
+  sends the interface language to Firebase at once and on every change:
+  `th`, `en`, `vi`, `fil` (for `tl`), `ja`, `es-419` and `pt-BR`. A refused
+  update is silent: the message still goes out in the template language.
+- The sender name, the "From" address and the public-facing name that
+  Firebase puts in each email and SMS are console settings, not app code;
+  see `FIREBASE_SETUP.md`, "Email and SMS templates".
+- Tests: `test/firebase_auth_language_test.dart`. Not checked on a device
+  or with a real email or SMS.
+
 ## Reminder channels for Instagram personal and Facebook profiles or groups (2026-12-16)
 
 - Owner request 2026-12-16 ("ทำระบบ IG กับเฟซ"), plan

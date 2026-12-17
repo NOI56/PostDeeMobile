@@ -135,7 +135,12 @@ progress above).
 6. **Phone countries:** add the country names in the language (`moreNames`)
    in `features/auth/phone_verification_countries.dart`. A missing name falls
    back to English. If the language belongs to a launch country, also map it
-   in `defaultPhoneVerificationCountry` (as Vietnamese -> Vietnam).
+   in `defaultPhoneVerificationCountry` (as Vietnamese -> Vietnam). The
+   sign-in SMS code and Firebase's emails take their language from
+   `firebaseAuthLanguageCode` in `features/auth/firebase_auth_language.dart`;
+   add the language's Firebase tag there (a regional tag such as `pt-BR`
+   where Firebase has one). `test/firebase_auth_language_test.dart` fails
+   until you do.
 7. **Notifications screen:** `socialConnectionMovedCopy` in
    `features/notifications/notifications_screen.dart` re-words one server
    push per language; add the language there or it shows English.

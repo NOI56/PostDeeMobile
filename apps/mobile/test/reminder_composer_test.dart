@@ -201,6 +201,33 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+      'a reminder channel still named after its kind shows the name once',
+      (tester) async {
+    final fixture = _Fixture([
+      _automatic('YOUTUBE_SHORTS', 'yt1'),
+      SocialConnectionResult(
+        platform: ReminderAccountKind.personal.platform,
+        connected: true,
+        connectionId: 'rem-ig',
+        connectionRevision: _rev,
+        displayName: 'Instagram ส่วนตัว',
+        deliveryMode: reminderDeliveryMode,
+        accountKind: ReminderAccountKind.personal,
+      ),
+      _reminder(ReminderAccountKind.group, 'rem-fb-group'),
+    ]);
+    await _openChannels(tester, fixture);
+
+    // The default name repeats the row title, so the account line is gone.
+    expect(_key('uploader-platform-account-INSTAGRAM_PERSONAL'), findsNothing);
+    expect(_text('Instagram ส่วนตัว'), findsOneWidget);
+    // A name of the member's own still shows.
+    expect(tester.widget<Text>(_key('uploader-platform-account-FACEBOOK_GROUP')).data,
+        'ร้านของฉัน');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('reminder channels with automatic ones go as separate posts',
       (tester) async {
     final fixture = _Fixture([

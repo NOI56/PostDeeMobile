@@ -163,3 +163,13 @@ extension _UploaderReminderChannels on _UploaderScreenState {
     }
   }
 }
+
+/// A reminder channel still named after its kind ("Instagram ส่วนตัว" under
+/// the title "Instagram ส่วนตัว") shows its name once: the row hides the
+/// account line (owner's emulator walk, 2026-12-17).
+extension _PlatformRowIdentity on _PlatformRow {
+  bool _identityRepeatsTitle(BuildContext context) =>
+      reminder &&
+      reminderNameRepeats(connectionDisplayName,
+          platform.localizedLabel(postDeeLanguageCode(context)));
+}

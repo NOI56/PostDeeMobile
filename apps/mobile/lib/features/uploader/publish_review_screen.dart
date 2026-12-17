@@ -767,7 +767,13 @@ class _PlatformOutcomeRow extends StatelessWidget {
                     color: AppTheme.textPrimary,
                   ),
                 )),
-                if (hasConnectionIdentity) ...[
+                // A reminder channel still named after its kind shows the
+                // name once (owner's emulator walk, 2026-12-17).
+                if (hasConnectionIdentity &&
+                    !(platform.isReminder &&
+                        reminderNameRepeats(connectionDisplayName,
+                            platform.localizedLabel(
+                                postDeeLanguageCode(context))))) ...[
                   const SizedBox(height: 1),
                   PostDeeBalancedWrap(child: Text(
                     connectionDisplayName!.trim(),

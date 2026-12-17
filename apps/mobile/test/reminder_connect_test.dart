@@ -683,7 +683,7 @@ void main() {
           apiClient: api, launchConnectUrl: (_) async => true)));
       await tester.pumpAndSettle();
       expect(_textOf(tester, 'reminder-channel-title-FACEBOOK_GROUP'),
-          'กลุ่ม · กลุ่มแม่ค้าออนไลน์');
+          'กลุ่มแม่ค้าออนไลน์');
 
       await _tap(tester, _key('reminder-channel-rename-FACEBOOK_GROUP'));
       expect(
@@ -697,7 +697,7 @@ void main() {
       expect(api.renamed.single,
           (platform: 'FACEBOOK_GROUP', name: 'กลุ่มใหม่', set: null));
       expect(_textOf(tester, 'reminder-channel-title-FACEBOOK_GROUP'),
-          'กลุ่ม · กลุ่มใหม่');
+          'กลุ่มใหม่');
 
       await _tap(tester, _key('reminder-channel-remove-FACEBOOK_GROUP'));
       expect(_text('ลบช่องทางแจ้งเตือน กลุ่มใหม่?'), findsOneWidget);
@@ -730,7 +730,7 @@ void main() {
       expect(_textOf(tester, 'reminder-channel-title-FACEBOOK_PROFILE'),
           'โปรไฟล์ส่วนตัว · โปรไฟล์ของฉัน');
       expect(_textOf(tester, 'reminder-channel-title-FACEBOOK_GROUP'),
-          'กลุ่ม · กลุ่มขายของ');
+          'กลุ่มขายของ');
       // The automatic account keeps its disconnect, inside its group.
       expect(
           find.descendant(
@@ -917,7 +917,7 @@ void main() {
       expect(api.created.single,
           (platform: 'FACEBOOK_GROUP', name: 'กลุ่มที่สอง', set: 2));
       expect(_textOf(tester, 'reminder-channel-title-FACEBOOK_GROUP'),
-          'กลุ่ม · กลุ่มที่สอง');
+          'กลุ่มที่สอง');
       expect(api.sets![0].firstWhere((c) => c.platform == 'FACEBOOK_GROUP')
           .displayName, 'กลุ่มแม่ค้าออนไลน์');
     });
@@ -942,7 +942,7 @@ void main() {
             find.descendant(of: card, matching: find.text('แจ้งเตือน')),
             findsOneWidget);
         expect(_textOf(tester, 'web-channel-account-FACEBOOK_GROUP'),
-            'กลุ่ม · กลุ่มแม่ค้าออนไลน์');
+            'กลุ่มแม่ค้าออนไลน์');
         expect(_textOf(tester, 'web-channel-detail-FACEBOOK_GROUP'),
             'แจ้งเตือนให้โพสต์เอง');
         expect(

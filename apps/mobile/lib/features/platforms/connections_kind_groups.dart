@@ -74,7 +74,8 @@ extension _ConnectionsKindGroups on _ConnectedPlatformsCardState {
 
   /// A kind row's title: the kind and its account, for example
   /// "มืออาชีพ · @shop" or "กลุ่ม · แม่ค้าออนไลน์". A reminder channel still
-  /// named after its kind (the name it starts with) shows the kind alone.
+  /// named after its kind (the name it starts with) shows the kind alone, and
+  /// a name that starts with the kind word shows the name alone.
   String _kindRowTitle(SocialPlatform kind, SocialConnectionResult status) {
     final word = keepAccountTypeWords(_kindWord(kind));
     final name = status.displayName?.trim() ?? '';
@@ -85,7 +86,14 @@ extension _ConnectionsKindGroups on _ConnectedPlatformsCardState {
           kind.localizedLabel('th'),
           kind.localizedLabel('en'),
         }.any((label) => reminderNameRepeats(name, label));
-    return repeats ? word : '$word · $name';
+    if (repeats) return word;
+    // A name that already starts with the kind ("กลุ่มแม่ค้า") reads on its
+    // own; "กลุ่ม · กลุ่มแม่ค้า" would say the kind twice.
+    final kindWord = _kindWord(kind).toLowerCase();
+    if (kind.isReminder && name.toLowerCase().startsWith(kindWord)) {
+      return name;
+    }
+    return '$word · $name';
   }
 
   TextStyle get _kindTitleStyle => TextStyle(

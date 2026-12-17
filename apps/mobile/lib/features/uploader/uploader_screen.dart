@@ -32,6 +32,7 @@ import '../platforms/connections_screen.dart';
 import '../platforms/social_account_choice_sheet.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_kinds.dart';
+import '../reminders/reminder_status.dart' show reminderNameRepeats;
 import '../platforms/social_platform_logo.dart';
 import '../posts/posts_screen.dart';
 import '../shared/post_thumbnail_store.dart';
@@ -9998,7 +9999,7 @@ class _PlatformRow extends StatelessWidget {
                               ),
                             )),
                             const SizedBox(height: 1),
-                            PostDeeBalancedWrap(child: Text(
+                            if (!_identityRepeatsTitle(context)) PostDeeBalancedWrap(child: Text(
                               identity == null || identity.isEmpty
                                   ? localizeChannelMessage(context, 'ยังอ่านชื่อบัญชีไม่ได้')
                                   : identity,

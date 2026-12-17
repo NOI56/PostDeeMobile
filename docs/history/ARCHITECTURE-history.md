@@ -14,6 +14,25 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Channels set up when chosen (2026-12-17, local candidate)
+
+- Owner decision 2026-12-17: choosing TikTok, YouTube or Facebook on the
+  channels step sets it up at once on every plan, with a toast that leaves by
+  itself, instead of a settings sheet opening on Next.
+  `uploader_channel_ready.dart` (a part of `uploader_screen.dart`) runs after
+  a channel tap, "select all", a channel set and an account set, and silently
+  after the connections load: it applies this device's remembered answers
+  once per account (as review does), answers YouTube's made-for-kids and
+  realistic-AI questions "no" when unanswered, and for TikTok Direct Post
+  reads the account's details (`_loadBoundTikTokOptions`), keeps the post's
+  interaction choices within what the account allows, records TikTok's music
+  declaration and sets the consent intent. Where the connection is not
+  `directPostPublicOnly` (PostPeer, the free plan) TikTok asks only who can
+  view in `tiktok_audience_quick_sheet.dart`, which pops on the answer;
+  closing it leaves Next to open the full sheet as before. Review shows
+  TikTok's declaration ("เมื่อโพสต์ ถือว่าคุณยอมรับเงื่อนไขการใช้เพลงของ TikTok")
+  in place of "confirmed". No API or stored-data change.
+
 ## Reminder channels (2026-12-16, local candidate)
 
 - New REMINDER provider that never calls a posting service: reminder channels

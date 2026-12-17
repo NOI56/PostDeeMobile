@@ -230,7 +230,17 @@ Current mobile pieces:
   only TikTok's own choices (`_tikTokConsentIntent`), the account details are
   read again when the post is sent, and only a different TikTok account, a
   restored draft, a channel set, a sign-in change or changed account details
-  ask again. Picking another clip keeps every channel's answers; only a typed
+  ask again. Since 2026-12-17 (owner decision) a channel is set up the
+  moment it is chosen, on every plan (`uploader_channel_ready.dart`):
+  remembered answers apply, YouTube's two questions are answered "no", and
+  TikTok reads the account's details and keeps interactions off with
+  nothing commercial or AI-made; a short toast ("ตั้งค่า … ให้แล้ว", with
+  "แก้ไข") says so. Only a TikTok account that lets the seller pick the
+  audience (the free plan; TikTok does not let an app choose it) gets one
+  question, who can view (`tiktok_audience_quick_sheet.dart`), which closes
+  on the answer. TikTok's music declaration is shown there and on review.
+  Next still opens a channel's sheet for whatever could not be set up.
+  Picking another clip keeps every channel's answers; only a typed
   YouTube title goes back to following the caption. Every post
   goes out public (owner decision 2026-12-15): after every state change the
   composer passes its settings, and each editable clip-set part's, through

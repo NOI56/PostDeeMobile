@@ -19,6 +19,7 @@ import 'package:postdee_mobile/features/uploader/uploader_step_order.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/channel_ready_test_actions.dart';
 import 'support/test_publish_draft_store.dart';
 import 'support/uploader_wizard_test_navigation.dart';
 import 'uploader_channels_english_test.dart' show ChannelsEnglishFixture;
@@ -61,6 +62,16 @@ class _Wizard {
   /// TikTok can Direct Post and its accounts carry ids, so this device's
   /// remembered channel settings apply; see [_signedInWizard].
   bool tikTokDirect = false;
+
+  /// The account posts only publicly (a paid plan's TikTok), so choosing
+  /// TikTok asks nothing; otherwise the seller picks from [tikTokPrivacy].
+  bool tikTokPublicOnly = false;
+  List<TikTokPrivacyLevel> tikTokPrivacy = const [TikTokPrivacyLevel.selfOnly];
+  var tikTokOptionReads = 0;
+
+  /// The next read of TikTok's options finds Direct Post closed, and the
+  /// connections read after it say so.
+  bool tikTokDirectClosesOnRead = false;
   final defaults = _DefaultsStore();
 
   Future<PublishMediaMetadata> _probe(File file) async => PublishMediaMetadata(
@@ -103,6 +114,7 @@ class _Wizard {
                     platform: platform,
                     connected: true,
                     directPostEnabled: tikTokDirect,
+                    directPostPublicOnly: tikTokPublicOnly,
                     connectionId: tikTokDirect ? 'local-$platform' : null,
                     connectionRevision: tikTokDirect ? _revision : null,
                     displayName: identities ? 'Shop $platform' : null,
@@ -118,18 +130,26 @@ class _Wizard {
                     connectionRevision: tikTokDirect ? _revision : null),
             ],
             loadTikTokPublishingOptions: tikTokDirect
-                ? () async => const TikTokPublishingOptionsResult(
-                    connectionId: 'local-TIKTOK',
-                    creatorInfoRevision: _revision,
-                    creatorInfo: TikTokCreatorInfo(
-                        creatorAvatarUrl: '',
-                        creatorUsername: 'seller',
-                        creatorNickname: 'Shop TIKTOK',
-                        privacyLevelOptions: [TikTokPrivacyLevel.selfOnly],
-                        commentDisabled: false,
-                        duetDisabled: false,
-                        stitchDisabled: false,
-                        maxVideoPostDurationSec: 600))
+                ? () async {
+                    tikTokOptionReads++;
+                    if (tikTokDirectClosesOnRead) {
+                      tikTokDirect = false;
+                      throw const ApiException('Direct Post is closed',
+                          statusCode: 409, code: tikTokDirectPostDisabledCode);
+                    }
+                    return TikTokPublishingOptionsResult(
+                        connectionId: 'local-TIKTOK',
+                        creatorInfoRevision: _revision,
+                        creatorInfo: TikTokCreatorInfo(
+                            creatorAvatarUrl: '',
+                            creatorUsername: 'seller',
+                            creatorNickname: 'Shop TIKTOK',
+                            privacyLevelOptions: tikTokPrivacy,
+                            commentDisabled: false,
+                            duetDisabled: false,
+                            stitchDisabled: false,
+                            maxVideoPostDurationSec: 600));
+                  }
                 : null,
             loadTikTokDurationOptions: () async =>
                 throw const ApiException('unavailable'),
@@ -297,12 +317,6 @@ Future<void> _tapKey(WidgetTester tester, String key) async {
 
 final _settingsSheet = _key('uploader-platform-settings-sheet');
 
-Future<void> _completeYouTube(WidgetTester tester) async {
-  await _tapKey(tester, 'uploader-youtube-made-for-kids-no');
-  await _tapKey(tester, 'uploader-youtube-synthetic-no');
-  await _tapKey(tester, 'uploader-platform-settings-save');
-}
-
 /// Chooses who can view in TikTok's open settings; the test account offers
 /// only "only me".
 Future<void> _chooseOnlyMe(WidgetTester tester) async {
@@ -325,6 +339,16 @@ Future<void> _answerTikTokBeforeClip(WidgetTester tester) async {
   expect(_settingsSheet, findsNothing);
 }
 
+/// Chooses TikTok on the test account, whose one audience is "only me":
+/// the question opens when TikTok is chosen and closes on the answer
+/// (owner decision 2026-12-17).
+Future<void> _chooseTikTokOnlyMe(WidgetTester tester) async {
+  await _select(tester, 'TIKTOK');
+  expect(tikTokAudienceQuestion, findsOneWidget);
+  await answerTikTokAudienceQuestion(tester, 'SELF_ONLY');
+  expect(tikTokAudienceQuestion, findsNothing);
+}
+
 /// Taps a step in the header without asserting where the seller lands.
 Future<void> _tapProgress(WidgetTester tester, int step) async {
   await tester.pump();
@@ -345,6 +369,10 @@ void main() {
     final skippable = debugUploaderChannelsSkippable;
     debugUploaderChannelsSkippable = false;
     addTearDown(() => debugUploaderChannelsSkippable = skippable);
+    // These tests also test the toast a chosen channel shows.
+    final toasts = debugChannelReadyToasts;
+    debugChannelReadyToasts = true;
+    addTearDown(() => debugChannelReadyToasts = toasts);
   });
 
   group('the header', () {
@@ -511,6 +539,9 @@ void main() {
       wizard.defaults.loadError = StateError('storage');
       await wizard.mount(tester);
       await _select(tester, 'TIKTOK');
+      // Who can view is left unanswered, so the header has it to ask.
+      await closeTikTokAudienceQuestion(tester);
+      await waitForChannelReadyToast(tester);
       await _tapProgress(tester, _caption);
       _expectOnStep(_channels);
       expect(find.text(failed), findsOneWidget);
@@ -522,7 +553,8 @@ void main() {
       _expectOnStep(_channels);
       await _answerTikTokBeforeClip(tester);
       _expectOnStep(_caption);
-      expect(wizard.defaults.loads, 2);
+      // Read when TikTok was chosen, then by each header tap.
+      expect(wizard.defaults.loads, 3);
       await goToUploaderStep(tester, _channels);
       expect(find.text('โพสต์ตรง · เฉพาะฉัน'), findsOneWidget);
       expect(wizard.apiWrites, 0);
@@ -666,20 +698,26 @@ void main() {
     });
 
     testWidgets(
-        'channels: the remembered TikTok Direct Post asks who can view before '
-        'the clip', (tester) async {
+        'channels: TikTok asks only who can view when chosen, then Next goes '
+        'straight to the clip', (tester) async {
       final wizard = await _signedInWizard(tester);
       await wizard.mount(tester);
       await _select(tester, 'TIKTOK');
-      await _next(tester);
-      // Owner decision 2026-12-13: not on to the clip without who can view.
-      _expectOnStep(_channels);
-      expect(wizard.defaults.loads, 1);
-      // Every post goes out directly (owner decision 2026-12-15): there is
-      // no draft to choose.
+      // Owner decision 2026-12-17: the question opens when TikTok is chosen,
+      // with TikTok's music declaration and nothing picked in advance; no
+      // settings sheet, and no draft to choose (owner decision 2026-12-15).
+      expect(tikTokAudienceQuestion, findsOneWidget);
+      expect(_settingsSheet, findsNothing);
+      expect(_key('tiktok-quick-audience-music-line'), findsOneWidget);
+      expect(find.text('Shop TIKTOK'), findsWidgets);
       expect(_key('uploader-tiktok-mode-inbox'), findsNothing);
-      expect(_key('uploader-tiktok-mode-direct'), findsNothing);
-      await _answerTikTokBeforeClip(tester);
+      await answerTikTokAudienceQuestion(tester, 'SELF_ONLY');
+      expect(tikTokAudienceQuestion, findsNothing);
+      expect(channelReadyToast, findsOneWidget);
+      expect(find.text('ตั้งค่า TikTok ให้แล้ว'), findsOneWidget);
+      expect(wizard.defaults.loads, 1);
+      await _next(tester);
+      expect(_settingsSheet, findsNothing);
       _expectOnStep(_clip);
       // The channel row shows the remembered Direct Post and the choice.
       await _back(tester);
@@ -698,14 +736,30 @@ void main() {
           const PlatformPublishSettings(
               tiktokPublishMode: TikTokPublishMode.inboxDraft));
       await wizard.mount(tester);
-      await _select(tester, 'TIKTOK');
+      await _chooseTikTokOnlyMe(tester);
       expect(find.text('ร่างใน TikTok'), findsNothing);
       await _next(tester);
-      _expectOnStep(_channels);
-      await _answerTikTokBeforeClip(tester);
+      expect(_settingsSheet, findsNothing);
       _expectOnStep(_clip);
       await _back(tester);
       expect(find.text('โพสต์ตรง · เฉพาะฉัน'), findsOneWidget);
+      expect(wizard.apiWrites, 0);
+    });
+
+    testWidgets(
+        'channels: Direct Post found closed when TikTok is chosen sends the '
+        'draft and asks nothing', (tester) async {
+      final wizard = await _signedInWizard(tester);
+      await wizard.mount(tester);
+      wizard.tikTokDirectClosesOnRead = true;
+      await _select(tester, 'TIKTOK');
+      expect(wizard.tikTokOptionReads, 1);
+      expect(tikTokAudienceQuestion, findsNothing);
+      // The connections were read again and TikTok sends its draft.
+      expect(find.text('ร่างใน TikTok'), findsOneWidget);
+      await _next(tester);
+      expect(_settingsSheet, findsNothing);
+      _expectOnStep(_clip);
       expect(wizard.apiWrites, 0);
     });
 
@@ -721,11 +775,14 @@ void main() {
     });
 
     testWidgets(
-        'channels: TikTok settings closed without who can view stay on the '
-        'channels', (tester) async {
+        'channels: TikTok\'s question closed unanswered leaves Next to open '
+        'its settings, which stay on the channels until saved', (tester) async {
       final wizard = await _signedInWizard(tester);
       await wizard.mount(tester);
       await _select(tester, 'TIKTOK');
+      await closeTikTokAudienceQuestion(tester);
+      expect(channelReadyToast, findsNothing);
+      expect(find.text('ต้องตั้งค่าโพสต์ตรง'), findsOneWidget);
       await _next(tester);
       expect(_settingsSheet, findsOneWidget);
       // Save waits for who can view.
@@ -751,6 +808,7 @@ void main() {
       wizard.defaults.loadError = StateError('storage');
       await wizard.mount(tester);
       await _select(tester, 'TIKTOK');
+      await closeTikTokAudienceQuestion(tester);
       await _next(tester);
       _expectOnStep(_channels);
       expect(find.text(failed), findsOneWidget);
@@ -797,30 +855,104 @@ void main() {
     });
 
     testWidgets(
-        'channels: YouTube asks its two answers before the clip, the title '
-        'comes from the caption', (tester) async {
+        'channels: YouTube is set up when chosen, its toast opens the '
+        'settings, the title comes from the caption', (tester) async {
       final wizard = await _wizard(tester)..connected = const ['YOUTUBE_SHORTS'];
       await wizard.mount(tester);
       await _select(tester, 'YOUTUBE_SHORTS');
-      expect(find.text('ต้องตั้งค่า'), findsOneWidget);
-      await _next(tester);
+      // Owner decision 2026-12-17: nothing opens; the toast says it is set
+      // up, and the row is ready.
+      expect(_settingsSheet, findsNothing);
+      expect(find.text('ตั้งค่า YouTube ให้แล้ว'), findsOneWidget);
+      expect(find.text('ต้องตั้งค่า'), findsNothing);
+      expect(find.text('สาธารณะ'), findsOneWidget);
+      // "แก้ไข" opens YouTube's settings with both answers given as "no".
+      await tester.tap(find.text('แก้ไข'));
+      await tester.pumpAndSettle();
       expect(_settingsSheet, findsOneWidget);
-      _expectOnStep(_channels);
       // No caption yet: the title will follow it.
       expect(tester.widget<Text>(_key('uploader-youtube-title-preview')).data,
           'ใช้ชื่อจากแคปชั่น');
       // Always public (owner decision 2026-12-15): nothing to choose.
       expect(_key('uploader-youtube-visibility'), findsNothing);
       expect(_key('uploader-youtube-visibility-public'), findsOneWidget);
-      // Save waits for the two answers, not for a title.
-      await _tapKey(tester, 'uploader-platform-settings-save');
-      expect(_settingsSheet, findsOneWidget);
-      await _completeYouTube(tester);
+      await _tapKey(tester, 'uploader-platform-settings-cancel');
+      await _next(tester);
       expect(_settingsSheet, findsNothing);
       _expectOnStep(_clip);
-      await _back(tester);
-      expect(find.text('ต้องตั้งค่า'), findsNothing);
-      expect(find.text('สาธารณะ'), findsOneWidget);
+      await _pick(tester);
+      await _next(tester);
+      await _write(tester, 'ตั้งค่า YouTube ตอนเลือก');
+      await _next(tester);
+      _expectOnStep(_review);
+      expect(find.text('สำหรับเด็ก: ไม่ใช่'), findsOneWidget);
+      expect(find.text('ภาพหรือเสียงจาก AI ที่ดูเหมือนจริง: ไม่มี'),
+          findsOneWidget);
+      expect(wizard.apiWrites, 0);
+    });
+
+    testWidgets('channels: the set-up toast leaves by itself', (tester) async {
+      final wizard = await _wizard(tester)..connected = const ['FACEBOOK_REELS'];
+      await wizard.mount(tester);
+      await _select(tester, 'FACEBOOK_REELS');
+      expect(find.text('ตั้งค่า Facebook ให้แล้ว'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 2500));
+      expect(channelReadyToast, findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(channelReadyToast, findsNothing);
+      _expectOnStep(_channels);
+    });
+
+    testWidgets(
+        'channels: a paid TikTok that posts only publicly asks nothing when '
+        'chosen', (tester) async {
+      final wizard = await _signedInWizard(tester)
+        ..tikTokPublicOnly = true
+        ..tikTokPrivacy = const [
+          TikTokPrivacyLevel.publicToEveryone,
+          TikTokPrivacyLevel.selfOnly,
+        ];
+      await wizard.mount(tester);
+      await _select(tester, 'TIKTOK');
+      expect(tikTokAudienceQuestion, findsNothing);
+      expect(_settingsSheet, findsNothing);
+      expect(find.text('ตั้งค่า TikTok ให้แล้ว'), findsOneWidget);
+      expect(find.text('โพสต์ตรง · ทุกคน'), findsOneWidget);
+      // TikTok's account details are read once, when TikTok is chosen.
+      expect(wizard.tikTokOptionReads, 1);
+      await _next(tester);
+      expect(_settingsSheet, findsNothing);
+      _expectOnStep(_clip);
+      await _pick(tester);
+      await _next(tester);
+      await _write(tester, 'TikTok สาธารณะ');
+      await _next(tester);
+      _expectOnStep(_review);
+      // TikTok's music declaration is shown before posting.
+      expect(find.text('เมื่อโพสต์ ถือว่าคุณยอมรับเงื่อนไขการใช้เพลงของ TikTok'),
+          findsOneWidget);
+      expect(find.text('ความคิดเห็น: ปิด, Duet: ปิด, Stitch: ปิด'),
+          findsOneWidget);
+      expect(wizard.apiWrites, 0);
+    });
+
+    testWidgets(
+        'channels: choosing every channel at once sets them up with one toast',
+        (tester) async {
+      final wizard = await _signedInWizard(tester)
+        ..connected = const ['TIKTOK', 'YOUTUBE_SHORTS', 'FACEBOOK_REELS']
+        ..tikTokPublicOnly = true
+        ..tikTokPrivacy = const [TikTokPrivacyLevel.publicToEveryone];
+      await wizard.mount(tester);
+      await _tapKey(tester, 'uploader-select-all-platforms');
+      expect(_settingsSheet, findsNothing);
+      expect(
+          find.text('ตั้งค่าช่องทางที่เลือกให้แล้ว แก้ได้ที่ “ตั้งค่าช่องทาง”'),
+          findsOneWidget);
+      await _next(tester);
+      expect(_settingsSheet, findsNothing);
+      _expectOnStep(_clip);
       expect(wizard.apiWrites, 0);
     });
 
@@ -838,26 +970,21 @@ void main() {
       expect(wizard.apiWrites, 0);
     });
 
-    testWidgets('channels: each chosen channel missing an answer opens in turn',
-        (tester) async {
+    testWidgets(
+        'channels: TikTok, YouTube and Facebook chosen one by one are each set '
+        'up, and only TikTok asks who can view', (tester) async {
       final wizard = await _signedInWizard(tester)
         ..connected = const ['TIKTOK', 'YOUTUBE_SHORTS', 'FACEBOOK_REELS'];
       await wizard.mount(tester);
-      await _select(tester, 'TIKTOK');
+      await _chooseTikTokOnlyMe(tester);
+      await waitForChannelReadyToast(tester);
       await _select(tester, 'YOUTUBE_SHORTS');
+      expect(find.text('ตั้งค่า YouTube ให้แล้ว'), findsOneWidget);
+      await waitForChannelReadyToast(tester);
       await _select(tester, 'FACEBOOK_REELS');
+      expect(find.text('ตั้งค่า Facebook ให้แล้ว'), findsOneWidget);
+      expect(_settingsSheet, findsNothing);
       await _next(tester);
-      _expectOnStep(_channels);
-      expect(_key('uploader-tiktok-privacy'), findsOneWidget);
-      await _chooseOnlyMe(tester);
-      await _tapKey(tester, 'uploader-tiktok-music-consent');
-      await _tapKey(tester, 'uploader-platform-settings-save');
-      // Then the next channel still missing an answer, the same way;
-      // Facebook has none.
-      expect(_settingsSheet, findsOneWidget);
-      expect(_key('uploader-youtube-made-for-kids-no'), findsOneWidget);
-      _expectOnStep(_channels);
-      await _completeYouTube(tester);
       expect(_settingsSheet, findsNothing);
       _expectOnStep(_clip);
       expect(wizard.apiWrites, 0);
@@ -870,12 +997,11 @@ void main() {
         ..connected = const ['FACEBOOK_REELS', 'YOUTUBE_SHORTS'];
       await wizard.mount(tester);
       await _select(tester, 'FACEBOOK_REELS');
+      await waitForChannelReadyToast(tester);
       await _select(tester, 'YOUTUBE_SHORTS');
+      // Nothing asks: both are set up when chosen.
       await _next(tester);
-      // Only YouTube asks.
-      expect(_key('uploader-youtube-made-for-kids-no'), findsOneWidget);
-      _expectOnStep(_channels);
-      await _completeYouTube(tester);
+      expect(_settingsSheet, findsNothing);
       _expectOnStep(_clip);
       await _pick(tester);
       await _next(tester);
@@ -1053,9 +1179,8 @@ void main() {
         'nothing again', (tester) async {
       final wizard = await _signedInWizard(tester);
       await wizard.mount(tester);
-      await _select(tester, 'TIKTOK');
+      await _chooseTikTokOnlyMe(tester);
       await _next(tester);
-      await _answerTikTokBeforeClip(tester);
       _expectOnStep(_clip);
       await _pick(tester);
       await _next(tester);
@@ -1073,9 +1198,8 @@ void main() {
       final wizard = await _signedInWizard(tester)
         ..connected = const ['TIKTOK', 'INSTAGRAM_REELS'];
       await wizard.mount(tester);
-      await _select(tester, 'TIKTOK');
+      await _chooseTikTokOnlyMe(tester);
       await _next(tester);
-      await _answerTikTokBeforeClip(tester);
       await _pick(tester);
       wizard.video = File('${wizard.root.path}/other.mp4')
         ..writeAsBytesSync(List<int>.filled(64, 2));
@@ -1098,9 +1222,9 @@ void main() {
         (tester) async {
       final wizard = await _signedInWizard(tester);
       await wizard.mount(tester);
-      await _select(tester, 'TIKTOK');
+      await _chooseTikTokOnlyMe(tester);
+      await waitForChannelReadyToast(tester);
       await _next(tester);
-      await _answerTikTokBeforeClip(tester);
       await _back(tester);
       _expectOnStep(_channels);
       await _tapKey(tester, 'uploader-platform-settings-TIKTOK');

@@ -16,6 +16,7 @@ import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/channel_ready_test_actions.dart';
 import 'support/test_publish_draft_store.dart';
 import 'support/uploader_wizard_test_navigation.dart';
 
@@ -347,6 +348,9 @@ Future<void> _expectPlainRowBothWays(
   expect(_key('video-trim-choice-sheet'), findsNothing);
   expect(_selected(platform), isTrue, reason: _texts(tester));
   _expectNoLengthState(platform);
+  // A Direct Post TikTok asks who can view when chosen (owner decision
+  // 2026-12-17); closed unanswered here, as it is not about length.
+  await closeTikTokAudienceQuestion(tester);
 
   await tester.tap(row);
   await tester.pumpAndSettle();
@@ -454,6 +458,9 @@ void main() {
       await _expectCardFlags(tester, 'TIKTOK', 'ยาวเกินไป');
       await _expectPlainRowBothWays(tester, 'TIKTOK');
       await _tick(tester, 'TIKTOK');
+      // Ticked again, TikTok asks who can view once more; answered, TikTok
+      // is set up, and the account's limit still holds on the clip step.
+      await answerTikTokAudienceQuestion(tester, 'SELF_ONLY');
       await _expectHeldOnClipStep(tester, fixture,
           RegExp('TikTok ต้องใช้คลิปยาวไม่เกิน 1 นาที.*หรือเลือกคลิปใหม่'));
     });

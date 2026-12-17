@@ -168,6 +168,8 @@ const _detailLabels = {
   'สำหรับเด็ก': 'Made for kids',
   'ภาพหรือเสียงจาก AI ที่ดูเหมือนจริง': 'AI-made images or audio that look real',
   'ข้อกำหนดการใช้เพลง TikTok': 'TikTok Music Usage Confirmation',
+  'เมื่อโพสต์ ถือว่าคุณยอมรับเงื่อนไขการใช้เพลงของ TikTok':
+      'By posting, you agree to TikTok’s Music Usage Confirmation.',
   'นโยบายเนื้อหาที่มีผู้สนับสนุน': 'Branded Content Policy'
 };
 const _messages = <String, String>{

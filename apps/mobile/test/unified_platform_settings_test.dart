@@ -428,15 +428,20 @@ void main() {
       expect(find.byKey(const ValueKey('uploader-youtube-visibility-public')),
           findsOneWidget);
       expect(find.text('สาธารณะ (Public)'), findsOneWidget);
+      // Both questions were answered "no" when YouTube was chosen (owner
+      // decision 2026-12-17), so Save is ready before either is touched.
+      expect(settingSelected('uploader-youtube-made-for-kids-no'), isTrue);
+      expect(settingSelected('uploader-youtube-synthetic-no'), isTrue);
+      expect(
+        tester.widget<FilledButton>(find.byKey(_saveKey)).onPressed,
+        isNotNull,
+      );
       await tapKey(
         tester,
         const ValueKey('uploader-youtube-made-for-kids-yes'),
       );
-      expect(
-        tester.widget<FilledButton>(find.byKey(_saveKey)).onPressed,
-        isNull,
-        reason: 'the AI answer is still required',
-      );
+      expect(settingSelected('uploader-youtube-synthetic-no'), isTrue,
+          reason: 'changing one answer keeps the other');
       await tapKey(tester, const ValueKey('uploader-youtube-synthetic-yes'));
       expect(
         tester.widget<FilledButton>(find.byKey(_saveKey)).onPressed,

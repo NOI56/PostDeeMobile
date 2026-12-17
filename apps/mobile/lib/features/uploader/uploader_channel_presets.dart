@@ -192,6 +192,8 @@ extension _UploaderChannelPresets on _UploaderScreenState {
         selection: {...plan.platforms},
       );
     });
+    // TikTok's account details are read again for every set applied.
+    _readyChosenChannels(plan.platforms);
   }
 
   void _showChannelPresetMessage(String message,

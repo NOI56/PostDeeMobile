@@ -1,5 +1,33 @@
 # PostDee Mobile
 
+## Channels set up when chosen (2026-12-17)
+
+- Owner request 2026-12-17: TikTok's settings popping up on "ถัดไป: เลือกคลิป"
+  confused sellers ("ทำไมอยู่ดีๆ TikTok เด้งขึ้นมา"), so choosing a channel now
+  sets it up at once, the same way on every plan, and a toast that leaves by
+  itself after 3 seconds says so ("ตั้งค่า TikTok ให้แล้ว", with "แก้ไข" opening
+  the channel's settings; "ตั้งค่าช่องทางที่เลือกให้แล้ว แก้ได้ที่ “ตั้งค่าช่องทาง”"
+  when several are chosen at once).
+- What the app answers for the seller (`uploader_channel_ready.dart`):
+  remembered answers apply first; YouTube's made-for-kids and realistic-AI
+  questions become "no"; TikTok reads the account's details, keeps comments,
+  Duet and Stitch off, nothing commercial or AI-made, and records TikTok's
+  music declaration, which review now shows as "เมื่อโพสต์
+  ถือว่าคุณยอมรับเงื่อนไขการใช้เพลงของ TikTok" before sending. Facebook publishes
+  on the Page as before; Instagram and Threads have nothing to answer.
+- TikTok does not let an app choose the audience for the seller, so where
+  the account lets the seller pick it (the free plan's connection, which is
+  not `directPostPublicOnly`) a small sheet asks only "ใครดูวิดีโอนี้ได้" and
+  closes on the answer (`tiktok_audience_quick_sheet.dart`). Paid plans post
+  publicly and are asked nothing. Closed unanswered, Next opens TikTok's full
+  settings as before.
+- Also runs after "select all", a channel set, another account set, and
+  silently (no question, no toast) after the connections load, so a restored
+  draft or "post again" is ready too where nothing needs asking.
+- Copy in seven languages (`postdee_copy_channel_ready.dart`). Tests:
+  `uploader_channels_first_test.dart` is the spec; other tests turn the toast
+  off through `debugChannelReadyToasts` in `flutter_test_config.dart`.
+
 ## Reminder channels for Instagram personal and Facebook profiles or groups (2026-12-16)
 
 - Owner request 2026-12-16 ("ทำระบบ IG กับเฟซ"), plan

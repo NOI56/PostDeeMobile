@@ -13,6 +13,7 @@ import 'package:postdee_mobile/features/uploader/platform_publish_settings.dart'
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/channel_ready_test_actions.dart';
 import 'support/test_publish_draft_store.dart';
 import 'support/uploader_keep_post_test_actions.dart';
 import 'support/uploader_wizard_test_navigation.dart';
@@ -76,6 +77,26 @@ void main() {
     directory.deleteSync(recursive: true);
   });
 
+  // A TikTok account that posts directly and lets the seller pick who can
+  // view: choosing it asks only that (owner decision 2026-12-17), and the
+  // question closed unanswered is the one answer a chosen channel can still
+  // miss, so review opens its settings.
+  final tikTokRevision = 'a' * 64;
+  final tikTokOptions = TikTokPublishingOptionsResult(
+    connectionId: 'tiktok-local',
+    creatorInfoRevision: tikTokRevision,
+    creatorInfo: const TikTokCreatorInfo(
+      creatorAvatarUrl: '',
+      creatorUsername: 'shop',
+      creatorNickname: 'ร้าน TikTok',
+      privacyLevelOptions: [TikTokPrivacyLevel.selfOnly],
+      commentDisabled: false,
+      duetDisabled: false,
+      stitchDisabled: false,
+      maxVideoPostDurationSec: 600,
+    ),
+  );
+
   Widget app(
           {PublishMediaMetadata media = validMedia,
           Future<List<SocialPublishingConnectionReadiness>> Function()?
@@ -86,7 +107,8 @@ void main() {
           UploaderPostRecovery? recoverPostSubmission,
            ValueChanged<String>? onViewPost,
            GlobalKey<NavigatorState>? navigatorKey,
-          UploaderPostCreator? createPost}) =>
+          UploaderPostCreator? createPost,
+          bool tikTok = false}) =>
       MaterialApp(
           navigatorKey: navigatorKey,
           home: Scaffold(
@@ -107,12 +129,31 @@ void main() {
               connected: true,
               connectionRevision: connectionRevision,
               connectionId: 'youtube-local',
-              displayName: 'ร้านทดสอบ')
+              displayName: 'ร้านทดสอบ'),
+          if (tikTok)
+            SocialConnectionResult(
+                platform: 'TIKTOK',
+                connected: true,
+                directPostEnabled: true,
+                connectionId: 'tiktok-local',
+                connectionRevision: tikTokRevision,
+                externalAccountId: 'tiktok-shop',
+                displayName: 'ร้าน TikTok'),
         ],
         loadSocialPublishingReadiness: () async {
           checks++;
-          return await (loadReadiness?.call() ?? Future.value(readiness()));
+          return [
+            ...await (loadReadiness?.call() ?? Future.value(readiness())),
+            if (tikTok)
+              SocialPublishingConnectionReadiness(
+                  platform: 'TIKTOK',
+                  connectionId: 'tiktok-local',
+                  connectionRevision: tikTokRevision,
+                  state: SocialPublishingState.connected),
+          ];
         },
+        loadTikTokPublishingOptions: tikTok ? () async => tikTokOptions : null,
+        loadTikTokDurationOptions: tikTok ? () async => tikTokOptions : null,
         probePublishMedia: probe ??
             (_) async {
               effects.add('probe');
@@ -167,6 +208,27 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// Writes the caption, then chooses TikTok and closes its "who can view"
+  /// question unanswered, so TikTok still misses that answer.
+  Future<void> chooseTikTokUnanswered(WidgetTester tester) async {
+    await tester.pumpAndSettle();
+    await goToUploaderStep(tester, 1);
+    final captionField = find.byKey(const ValueKey('uploader-caption-field'));
+    await tester.scrollUntilVisible(captionField, 120,
+        scrollable: uploaderMainScroll);
+    await tester.pumpAndSettle();
+    await tester.enterText(captionField, 'คลิปสินค้า');
+    await goToUploaderStep(tester, 2);
+    final channel = find.byKey(const ValueKey('uploader-platform-TIKTOK'));
+    await tester.scrollUntilVisible(channel, 120,
+        scrollable: uploaderMainScroll);
+    await tester.pumpAndSettle();
+    await tester.tap(channel);
+    await tester.pumpAndSettle();
+    expect(tikTokAudienceQuestion, findsOneWidget);
+    await closeTikTokAudienceQuestion(tester);
+  }
+
   Future<void> finishSettings(WidgetTester tester) async {
     for (final key in [
       'uploader-youtube-made-for-kids-no',
@@ -198,8 +260,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('YouTube suggests title without accepting content declarations',
-      (tester) async {
+  testWidgets(
+      'YouTube suggests title and answers its two questions "no", with no '
+      'certification tick', (tester) async {
     await tester.pumpWidget(app());
     await openSettings(tester,
         caption: '  ชื่อ <สินค้า> ใหม่\nรายละเอียดเพิ่มเติม');
@@ -209,25 +272,27 @@ void main() {
                 find.byKey(const ValueKey('uploader-youtube-title-preview')))
             .data,
         'ชื่อ สินค้า ใหม่');
-    // Nothing is answered for the member, and there is no certification tick.
+    // There is no certification tick to accept for the member.
     expect(find.byKey(const ValueKey('uploader-youtube-guidelines-certified')),
         findsNothing);
-    for (final key in [
-      'uploader-youtube-synthetic-yes',
-      'uploader-youtube-synthetic-no',
-    ]) {
-      expect(
-          find.descendant(
-              of: find.byKey(ValueKey(key)),
-              matching: find.byIcon(Icons.radio_button_checked_rounded)),
-          findsNothing);
-    }
+    // YouTube was set up when chosen (owner decision 2026-12-17): not made
+    // for kids and no realistic AI content, which the member may change.
+    bool answered(String key) => find
+        .descendant(
+            of: find.byKey(ValueKey(key)),
+            matching: find.byIcon(Icons.radio_button_checked_rounded))
+        .evaluate()
+        .isNotEmpty;
+    expect(answered('uploader-youtube-made-for-kids-no'), isTrue);
+    expect(answered('uploader-youtube-made-for-kids-yes'), isFalse);
+    expect(answered('uploader-youtube-synthetic-no'), isTrue);
+    expect(answered('uploader-youtube-synthetic-yes'), isFalse);
     expect(
         tester
             .widget<FilledButton>(
                 find.byKey(const ValueKey('uploader-platform-settings-save')))
             .onPressed,
-        isNull);
+        isNotNull);
   });
 
   testWidgets('a caption exceeding the YouTube byte limit never uploads',
@@ -266,10 +331,10 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(app());
-    await openSettings(tester);
-    await tester.tap(find.byKey(const ValueKey('uploader-platform-settings-cancel')));
-    await tester.pumpAndSettle();
+    await tester.pumpWidget(app(tikTok: true));
+    // YouTube is set up when chosen (owner decision 2026-12-17); TikTok's
+    // "who can view", left unanswered, is what is still missing.
+    await chooseTikTokUnanswered(tester);
     // Channel settings are checked on the way into review, here from the
     // caption step's Next at the bottom of the step: the settings open in
     // place, and closed unsaved, the seller is taken back to the channels
@@ -285,13 +350,12 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('uploader-platform-settings-cancel')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('uploader-step-body-2')), findsOneWidget);
-    final validation = find.byKey(
-        const ValueKey('uploader-platform-validation-YOUTUBE_SHORTS'));
+    final validation =
+        find.byKey(const ValueKey('uploader-platform-validation-TIKTOK'));
     expect(validation.hitTestable(), findsOneWidget);
     expect(tester.widget<Semantics>(validation).properties.liveRegion, isTrue);
-    expect(find.text('ระบุว่าวิดีโอ YouTube ทำมาเพื่อเด็กหรือไม่'), findsOneWidget);
-    final edit =
-        find.byKey(const ValueKey('uploader-platform-settings-YOUTUBE_SHORTS'));
+    expect(find.text('เลือกผู้ที่สามารถดูวิดีโอ TikTok'), findsOneWidget);
+    final edit = find.byKey(const ValueKey('uploader-platform-settings-TIKTOK'));
     await tester.tap(edit);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('uploader-platform-settings-sheet')),
@@ -501,11 +565,10 @@ void main() {
   testWidgets('restoring another draft clears the previous inline validation',
       (tester) async {
     final draft = await legacyUploadedDraft();
-    await tester.pumpWidget(app());
-    await openSettings(tester);
-    await tester.tap(find.byKey(
-        const ValueKey('uploader-platform-settings-cancel')));
-    await tester.pumpAndSettle();
+    await tester.pumpWidget(app(tikTok: true));
+    // TikTok's "who can view", left unanswered when chosen, is the answer
+    // still missing (owner decision 2026-12-17).
+    await chooseTikTokUnanswered(tester);
     // Entering review checks the channel settings and opens them in place;
     // closed unsaved, the seller stays on channels.
     await attemptReview(tester);
@@ -514,7 +577,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('uploader-step-body-2')), findsOneWidget);
     expect(find.byKey(const ValueKey(
-        'uploader-platform-validation-YOUTUBE_SHORTS')), findsOneWidget);
+        'uploader-platform-validation-TIKTOK')), findsOneWidget);
+    expect(find.text('เลือกผู้ที่สามารถดูวิดีโอ TikTok'), findsOneWidget);
     final draftsButton = find.byKey(const ValueKey('uploader-open-drafts'));
     await tester.ensureVisible(draftsButton);
     await tester.tap(draftsButton);
@@ -523,6 +587,9 @@ void main() {
     await tester.pumpAndSettle();
     await leaveUnsavedPostIfAsked(tester);
     await goToUploaderStep(tester, 2);
+    expect(find.byKey(const ValueKey(
+        'uploader-platform-validation-TIKTOK')), findsNothing);
+    expect(find.text('เลือกผู้ที่สามารถดูวิดีโอ TikTok'), findsNothing);
     expect(find.byKey(const ValueKey(
         'uploader-platform-validation-YOUTUBE_SHORTS')), findsNothing);
     expect(store.drafts[draft.id]!.submissionRequestId, draft.submissionRequestId);

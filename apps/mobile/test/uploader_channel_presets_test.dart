@@ -13,6 +13,7 @@ import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'onboarding_english_test.dart' show loadOnboardingEnglishFonts;
+import 'support/channel_ready_test_actions.dart';
 import 'support/publish_preflight_fixtures.dart';
 import 'support/uploader_wizard_test_navigation.dart';
 import 'uploader_video_english_test.dart'
@@ -295,6 +296,17 @@ Future<void> _openChannels(WidgetTester tester, _Fixture fixture) async {
   await tester.pumpAndSettle();
 }
 
+/// Applies the set [id] whose TikTok goes out as a Direct Post. Applying a
+/// set sets up its channels (owner decision 2026-12-17): the test TikTok
+/// account lets the seller pick who can view, so TikTok asks only that,
+/// answered here with its one level, "only me".
+Future<void> _applyTikTokDirectSet(WidgetTester tester, String id) async {
+  await _tap(tester, _key('uploader-channel-preset-$id'));
+  expect(tikTokAudienceQuestion, findsOneWidget);
+  await answerTikTokAudienceQuestion(tester, 'SELF_ONLY');
+  expect(tikTokAudienceQuestion, findsNothing);
+}
+
 bool _chipSelected(WidgetTester tester, String id) =>
     tester.widget<ChoiceChip>(_key('uploader-channel-preset-$id')).selected;
 
@@ -548,12 +560,14 @@ void main() {
 
       await _tap(tester, _key('uploader-platform-settings-YOUTUBE_SHORTS'));
       expect(answered('uploader-youtube-made-for-kids-no'), isTrue);
-      // The old set holds no answer: the member answers it for this clip.
+      // The old set holds no answer, so YouTube is set up with "no" when the
+      // set is applied (owner decision 2026-12-17); the member may change it
+      // for this clip.
       expect(answered('uploader-youtube-synthetic-yes'), isFalse);
-      expect(answered('uploader-youtube-synthetic-no'), isFalse);
-      await _tap(tester, _key('uploader-youtube-synthetic-no'));
+      expect(answered('uploader-youtube-synthetic-no'), isTrue);
+      await _tap(tester, _key('uploader-youtube-synthetic-yes'));
       await _tap(tester, _key('uploader-platform-settings-save'));
-      // Answering does not make the older set look different.
+      // Changing the answer does not make the older set look different.
       expect(_chipSelected(tester, 'old'), isTrue);
       expect(tester.takeException(), isNull);
     });
@@ -1016,7 +1030,7 @@ void main() {
       final fixture = _Fixture(api)..connect(_withTikTok());
       await _openChannels(tester, fixture);
 
-      await _tap(tester, _key('uploader-channel-preset-tt'));
+      await _applyTikTokDirectSet(tester, 'tt');
       expect(find.text('ใช้ชุดช่องทาง “TikTok ตรง” แล้ว · $_tiktokLineTh'),
           findsOneWidget);
       // Information only: one quiet line, not a warning box.
@@ -1046,7 +1060,7 @@ void main() {
       ]);
       final fixture = _Fixture(api)..connect(_withTikTok());
       await _openChannels(tester, fixture);
-      await _tap(tester, _key('uploader-channel-preset-tt'));
+      await _applyTikTokDirectSet(tester, 'tt');
       await _tap(tester, _key('uploader-channel-presets-manage'));
       await _tap(tester, _key('channel-preset-actions-ig'));
       await _tap(tester, _key('channel-preset-action-replace'));
@@ -1097,7 +1111,7 @@ void main() {
       ]);
       final fixture = _Fixture(api)..connect(_withTikTok());
       await _openChannels(tester, fixture);
-      await _tap(tester, _key('uploader-channel-preset-tt'));
+      await _applyTikTokDirectSet(tester, 'tt');
       expect(find.text('ใช้ชุดช่องทาง “ร่าง TikTok” แล้ว · $_tiktokLineTh'),
           findsOneWidget);
       expect(_notice(tester).subtle, isTrue);
@@ -1248,7 +1262,7 @@ void main() {
       expect(find.text(title), findsOneWidget);
       await _tap(tester, _key('uploader-channel-preset-p1'));
       expect(find.text(applied), findsOneWidget);
-      await _tap(tester, _key('uploader-channel-preset-p2'));
+      await _applyTikTokDirectSet(tester, 'p2');
       expect(find.text('$appliedTikTok · $tiktokLine'), findsOneWidget);
       await _saveSuggested(tester);
       expect(find.text('$saved\n$tiktokLine'), findsOneWidget);

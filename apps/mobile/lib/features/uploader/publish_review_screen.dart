@@ -718,7 +718,12 @@ class _PlatformOutcomeRow extends StatelessWidget {
           'โปรโมตแบรนด์ตนเอง: ${_answerLabel(settings.tiktokBrandOrganicToggle, yes: 'ใช่', no: 'ไม่ใช่')}',
           'เนื้อหาที่มีผู้สนับสนุน: ${_answerLabel(settings.tiktokBrandContentToggle, yes: 'ใช่', no: 'ไม่ใช่')}',
           'สร้างโดย AI: ${_answerLabel(settings.tiktokIsAigc, yes: 'ใช่', no: 'ไม่ใช่')}',
-          'ข้อกำหนดการใช้เพลง TikTok: ${settings.tiktokMusicUsageConfirmed ? 'ยืนยันแล้ว' : 'ยังไม่ยืนยัน'}',
+          // TikTok's own declaration, shown before the seller posts: a
+          // channel set up when chosen never showed its settings sheet
+          // (owner decision 2026-12-17).
+          settings.tiktokMusicUsageConfirmed
+              ? 'เมื่อโพสต์ ถือว่าคุณยอมรับเงื่อนไขการใช้เพลงของ TikTok'
+              : 'ข้อกำหนดการใช้เพลง TikTok: ยังไม่ยืนยัน',
           if (settings.tiktokBrandContentToggle)
             'นโยบายเนื้อหาที่มีผู้สนับสนุน: ${settings.tiktokBrandedContentPolicyConfirmed ? 'ยืนยันแล้ว' : 'ยังไม่ยืนยัน'}',
         ],

@@ -301,6 +301,8 @@ extension _UploaderAccountSets on _UploaderScreenState {
     });
     if (_clipCaptionComposer != null) _composerRemoveUnavailablePlatforms();
     unawaited(_loadTikTokDurationLimit());
+    // The chosen channels now post from this set's accounts.
+    _readyChosenChannels(_selectedPlatforms.toList(), tell: false);
   }
 
   /// The "post to which account" control for the channels step, or null

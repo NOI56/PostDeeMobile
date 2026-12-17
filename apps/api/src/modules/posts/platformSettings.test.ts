@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   arePlatformSettingsEqual,
+  automaticFirstCommentMaxLengths,
   createDefaultPlatformSettings,
   normalizePersistedPlatformSettings,
   readPlatformSettings,
@@ -473,7 +474,7 @@ describe('reminder platform first comment and note', () => {
 
 // Automatic first comment (2026-12-17): Instagram professional and Facebook
 // Page Reels take the same one-per-post first comment, which PostProxy posts
-// under the Reel right after publishing. TikTok, YouTube and Threads do not.
+// under the Reel right after publishing. TikTok, YouTube and Threads: below.
 describe('automatic first comment on Instagram and Facebook Reels', () => {
   const cases = [
     ['INSTAGRAM_REELS', { shareToFeed: false, isAiGenerated: true }],
@@ -522,15 +523,6 @@ describe('automatic first comment on Instagram and Facebook Reels', () => {
     expect(readPlatformSettings({ [platform]: { firstComment: 'a' } }, [platform])).toEqual({ ok: false });
   });
 
-  it('still refuses it on TikTok, YouTube and Threads', () => {
-    expect(readPlatformSettings({ TIKTOK: { publishMode: 'INBOX_DRAFT', firstComment: 'a' } }, ['TIKTOK']))
-      .toEqual({ ok: false });
-    expect(readPlatformSettings({ YOUTUBE_SHORTS: {
-      title: 'Title', visibility: 'public', madeForKids: false, containsSyntheticMedia: false, firstComment: 'a'
-    } }, ['YOUTUBE_SHORTS'])).toEqual({ ok: false });
-    expect(readPlatformSettings({ THREADS: { firstComment: 'a' } }, ['THREADS'])).toEqual({ ok: false });
-  });
-
   it.each(cases)('compares the %s first comment for replays and recovery', (platform, choices) => {
     const left = { [platform]: { ...choices, firstComment: 'Price 99' } };
     expect(arePlatformSettingsEqual(left, { [platform]: { ...choices, firstComment: ' Price 99 ' } }, [platform])).toBe(true);
@@ -545,5 +537,123 @@ describe('automatic first comment on Instagram and Facebook Reels', () => {
   it('is not a reminder text: the reminder screen reads nothing for an automatic platform', () => {
     expect(readReminderPostTexts('INSTAGRAM_REELS', { INSTAGRAM_REELS: { shareToFeed: true, firstComment: 'Price 99' } }))
       .toEqual({});
+  });
+});
+
+// Automatic first comment, round 3 (2026-12-17): TikTok, YouTube Shorts and
+// Threads take the same first comment through PostProxy, held to each
+// platform's limit (TikTok 150, Threads 500, YouTube PostDee's 2,196) and to
+// the choices under which the platform posts it.
+describe('automatic first comment on TikTok, YouTube Shorts and Threads', () => {
+  const tikTokDirectPost = {
+    publishMode: 'DIRECT_POST' as const, privacyLevel: 'PUBLIC_TO_EVERYONE' as const,
+    disableComment: false, disableDuet: true, disableStitch: false,
+    brandContentToggle: false, brandOrganicToggle: false, isAigc: false,
+    videoDurationSeconds: 10, musicUsageConfirmed: true as const,
+    brandedContentPolicyConfirmed: false, creatorInfoRevision: 'a'.repeat(64)
+  };
+  const youtube = { title: 'Title', visibility: 'public' as const, madeForKids: false, containsSyntheticMedia: false };
+  const cases = [
+    ['TIKTOK', tikTokDirectPost, 150],
+    ['YOUTUBE_SHORTS', youtube, 2196],
+    ['THREADS', { topicTag: 'deals' }, 500]
+  ] as const;
+
+  it.each(cases)('accepts, trims and stores it beside the other %s choices and the caption', (platform, choices) => {
+    const parsed = readPlatformSettings({
+      [platform]: { ...choices, caption: ' Words ', firstComment: '  Price 99, DM us  ' }
+    }, [platform]);
+    expect(parsed).toEqual({ ok: true, value: {
+      [platform]: { ...choices, firstComment: 'Price 99, DM us', caption: 'Words' }
+    } });
+    expect(normalizePersistedPlatformSettings(parsed.ok ? parsed.value : undefined, [platform]))
+      .toEqual(parsed.ok ? parsed.value : undefined);
+    expect(readPlatformSettings({ THREADS: { firstComment: 'Only a comment' } }, ['THREADS']))
+      .toEqual({ ok: true, value: { THREADS: { firstComment: 'Only a comment' } } });
+  });
+
+  it.each(cases)('does not store an empty %s first comment', (platform, choices) => {
+    expect(readPlatformSettings({ [platform]: { ...choices, firstComment: '  \n ' } }, [platform]))
+      .toEqual({ ok: true, value: { [platform]: choices } });
+    expect(JSON.stringify(normalizePersistedPlatformSettings({ [platform]: { ...choices, firstComment: '' } }, [platform])))
+      .toBe(JSON.stringify({ [platform]: choices }));
+  });
+
+  it.each(cases)('holds a new %s request to its own limit and reads a stored one at any length', (platform, choices, limit) => {
+    expect(readPlatformSettings({ [platform]: { ...choices, firstComment: ` ${'x'.repeat(limit)} ` } }, [platform]))
+      .toEqual({ ok: true, value: { [platform]: { ...choices, firstComment: 'x'.repeat(limit) } } });
+    expect(readPlatformSettings({ [platform]: { ...choices, firstComment: 'x'.repeat(limit + 1) } }, [platform]))
+      .toEqual({ ok: false });
+    // 'น้ำ' is three UTF-16 units: fewer characters on screen than the limit
+    // can still be over it (51 of them are 153 units on TikTok).
+    expect(readPlatformSettings({ [platform]: { ...choices, firstComment: 'น้ำ'.repeat(Math.ceil((limit + 1) / 3)) } }, [platform]))
+      .toEqual({ ok: false });
+    const stored = { [platform]: { ...choices, firstComment: 'x'.repeat(3000) } };
+    expect(normalizePersistedPlatformSettings(stored, [platform])).toEqual(stored);
+  });
+
+  it('exports each automatic platform\'s limit in UTF-16 units', () => {
+    expect(automaticFirstCommentMaxLengths).toEqual({
+      TIKTOK: 150, YOUTUBE_SHORTS: 2196, INSTAGRAM_REELS: 2196, FACEBOOK_REELS: 2196, THREADS: 500
+    });
+  });
+
+  it('refuses a new TikTok first comment on an inbox draft, with comments off or on a post that is not public', () => {
+    for (const settings of [
+      { publishMode: 'INBOX_DRAFT', firstComment: 'a' },
+      { ...tikTokDirectPost, disableComment: true, firstComment: 'a' },
+      { ...tikTokDirectPost, privacyLevel: 'SELF_ONLY', firstComment: 'a' },
+      { ...tikTokDirectPost, privacyLevel: 'FOLLOWER_OF_CREATOR', firstComment: 'a' }
+    ]) {
+      expect(readPlatformSettings({ TIKTOK: settings }, ['TIKTOK'])).toEqual({ ok: false });
+      // A stored snapshot is still read back as it is.
+      expect(normalizePersistedPlatformSettings({ TIKTOK: settings }, ['TIKTOK'])).toEqual({ TIKTOK: settings });
+    }
+    // An empty one is not stored, so it is never refused.
+    expect(readPlatformSettings({ TIKTOK: { publishMode: 'INBOX_DRAFT', firstComment: ' ' } }, ['TIKTOK']))
+      .toEqual({ ok: true, value: { TIKTOK: { publishMode: 'INBOX_DRAFT' } } });
+    expect(readPlatformSettings({ TIKTOK: { ...tikTokDirectPost, disableComment: true, firstComment: '' } }, ['TIKTOK']))
+      .toEqual({ ok: true, value: { TIKTOK: { ...tikTokDirectPost, disableComment: true } } });
+  });
+
+  it('refuses a new YouTube first comment on a video made for kids', () => {
+    const madeForKids = { ...youtube, madeForKids: true, firstComment: 'a' };
+    expect(readPlatformSettings({ YOUTUBE_SHORTS: madeForKids }, ['YOUTUBE_SHORTS'])).toEqual({ ok: false });
+    expect(normalizePersistedPlatformSettings({ YOUTUBE_SHORTS: madeForKids }, ['YOUTUBE_SHORTS']))
+      .toEqual({ YOUTUBE_SHORTS: madeForKids });
+    expect(readPlatformSettings({ YOUTUBE_SHORTS: { ...madeForKids, firstComment: '' } }, ['YOUTUBE_SHORTS']))
+      .toEqual({ ok: true, value: { YOUTUBE_SHORTS: { ...youtube, madeForKids: true } } });
+  });
+
+  it.each(cases)('refuses a non-string %s first comment and the note to self', (platform, choices) => {
+    for (const value of [null, 1, true, {}, [], ['text']]) {
+      expect(readPlatformSettings({ [platform]: { ...choices, firstComment: value } }, [platform])).toEqual({ ok: false });
+      expect(() => normalizePersistedPlatformSettings({ [platform]: { ...choices, firstComment: value } }, [platform]))
+        .toThrow();
+    }
+    expect(readPlatformSettings({ [platform]: { ...choices, note: 'Song A' } }, [platform])).toEqual({ ok: false });
+    expect(readPlatformSettings({ [platform]: { ...choices, first_comment: 'a' } }, [platform])).toEqual({ ok: false });
+  });
+
+  it.each(cases)('compares the %s first comment for replays and recovery', (platform, choices) => {
+    const left = { [platform]: { ...choices, firstComment: 'Price 99' } };
+    expect(arePlatformSettingsEqual(left, { [platform]: { ...choices, firstComment: ' Price 99 ' } }, [platform])).toBe(true);
+    for (const right of [{ [platform]: { ...choices, firstComment: 'Price 98' } }, { [platform]: choices }]) {
+      expect(arePlatformSettingsEqual(left, right, [platform])).toBe(false);
+      expect(arePlatformSettingsEqual(right, left, [platform])).toBe(false);
+    }
+    expect(arePlatformSettingsEqual({ [platform]: { ...choices, firstComment: ' ' } }, { [platform]: choices }, [platform]))
+      .toBe(true);
+  });
+
+  it('keeps the shapes of installed apps byte-for-byte stable', () => {
+    for (const settings of [
+      { TIKTOK: tikTokDirectPost }, { TIKTOK: { publishMode: 'INBOX_DRAFT' } }, { YOUTUBE_SHORTS: youtube },
+      { THREADS: {} }, { THREADS: { topicTag: 'deals', caption: 'Mine' } }
+    ]) {
+      const platforms = Object.keys(settings) as Array<'TIKTOK' | 'YOUTUBE_SHORTS' | 'THREADS'>;
+      expect(readPlatformSettings(settings, platforms)).toEqual({ ok: true, value: settings });
+      expect(JSON.stringify(normalizePersistedPlatformSettings(settings, platforms))).toBe(JSON.stringify(settings));
+    }
   });
 });

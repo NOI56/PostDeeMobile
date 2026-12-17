@@ -154,6 +154,12 @@ export type PostProxyPostSync = {
 const isPostProxyError = (error: unknown) =>
   error instanceof PostProxyApiError || error instanceof PostProxyRequestError;
 
+// An update never sends the first comment (2026-12-17): PostProxy merges
+// `platforms` on an update into the post's stored parameters, so the comment
+// sent at create stays, and resending it only risks a 422.
+const withoutFirstComment = ({ first_comment: _firstComment, ...parameters }: Record<string, unknown>) =>
+  parameters;
+
 const isTikTokRow = (row: ProviderPublishRow) => row.deliveryProvider === 'TIKTOK';
 // A direct TikTok row TikTok accepted: it can no longer change.
 const isSentTikTokRow = (row: ProviderPublishRow) => isTikTokRow(row) && Boolean(row.providerPostId);
@@ -215,7 +221,7 @@ export const createPostProxyPostSync = ({
       // The YouTube title lives in the platform parameters. Other platforms'
       // parameters do not change with a caption edit or a new time.
       ...(platform === 'YOUTUBE_SHORTS'
-        ? { platforms: { youtube: buildPostProxyPlatformParameters({ platform, caption: body, settings }) } }
+        ? { platforms: { youtube: withoutFirstComment(buildPostProxyPlatformParameters({ platform, caption: body, settings })) } }
         : {})
     };
   };

@@ -183,7 +183,7 @@ describe('POST /social-connections/transfer', () => {
 
     const holderView = await f.as(holder).get('/social-connections').expect(200);
     expect(tiktokStatus(holderView.body)).toEqual({
-      platform: 'TIKTOK', connected: false, directPostEnabled: false,
+      platform: 'TIKTOK', connected: false, directPostEnabled: false, firstCommentEnabled: false,
       movedAway: { displayName: 'Welcome', movedAt: '2026-11-12T09:17:00.000Z' }
     });
     expect(JSON.stringify(holderView.body)).not.toContain(caller);

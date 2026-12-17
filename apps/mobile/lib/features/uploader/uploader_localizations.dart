@@ -9,6 +9,7 @@ import 'caption_localizations.dart';
 import 'channel_localizations.dart';
 import 'clip_file_gone_message.dart';
 import 'device_storage_full.dart';
+import 'first_comment_targets.dart';
 import 'plan_prompt_copy.dart';
 import 'review_localizations.dart';
 import 'publish_submission_localizations.dart';
@@ -249,6 +250,8 @@ const _recoveryStatuses = <String, String>{
 const _englishMessages = <String, String>{
   clipGroupAccountSetIssueMessage:
       "This clip set's account can no longer be used to post. Check it in Connect channels before sending.",
+  tikTokFirstCommentTooLongMessage: tikTokFirstCommentTooLongEnglishMessage,
+  threadsFirstCommentTooLongMessage: threadsFirstCommentTooLongEnglishMessage,
   'รอเตรียมคลิปให้เสร็จก่อน แล้วกดถัดไปอีกครั้ง':
       'Wait for the clip to finish preparing, then tap Next again.',
   'รอเตรียมคลิปให้เสร็จก่อน แล้วค่อยบันทึกฉบับร่าง':

@@ -1468,7 +1468,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         ?.message;
   }
 
-  String? _postTextValidationError() {
+  String? _captionTextValidationError() {
     if (_platformSettings.usePlatformCaptions) {
       for (final platform in _selectedPlatforms) {
         if (_effectiveCaption(platform).isEmpty &&

@@ -15,6 +15,65 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Automatic first comment on TikTok, YouTube Shorts and Threads (2026-12-17, local candidate)
+
+- Round 3 of the first comment: the post's one optional first comment also
+  goes to TikTok (`TIKTOK`), YouTube Shorts (`YOUTUBE_SHORTS`) and Threads
+  (`THREADS`) through PostProxy's `first_comment` (PostProxy reference
+  checked 2026-12-17). Pinning the TikTok comment is not part of it (a later
+  step through the comments API).
+- `POST /posts`: `platformSettings.TIKTOK`, `YOUTUBE_SHORTS` and `THREADS`
+  accept optional `firstComment` with the round-2 rules (a string, trimmed;
+  empty after trimming is accepted and not stored; `null` or another type is
+  `400 INVALID_PLATFORM_SETTINGS`; stored settings read back at any length
+  and with any choices; replays, send groups and submission recovery compare
+  it). New requests are held to each platform's limit in UTF-16 units after
+  trimming: TikTok 150, Threads 500, YouTube 2,196 (PostDee's own; YouTube
+  takes 10,000). Also `400 INVALID_PLATFORM_SETTINGS`: a TikTok first comment
+  on an inbox draft, on a Direct Post with `disableComment: true` or on a
+  Direct Post whose `privacyLevel` is not `PUBLIC_TO_EVERYONE` (TikTok adds it
+  only once the video is public, so never on the Only me posts of
+  `POSTPROXY_TIKTOK_PRIVATE_ONLY`), and a YouTube first comment with
+  `madeForKids: true` (comments are off). The note to self stays
+  reminder-only.
+- `409 FIRST_COMMENT_NOT_AVAILABLE` now also covers TikTok, YouTube and
+  Threads first comments when PostProxy would not publish the post, and a
+  TikTok first comment whose TikTok row PostDee's own TikTok runner would
+  deliver (`TIKTOK_PUBLISHER=direct` with a direct TikTok account), checked
+  right after the account lookup and before anything is stored, charged or
+  queued.
+- PostProxy publishing: TikTok Direct Post, YouTube and Threads parameters add
+  `first_comment` when the stored settings carry it; a TikTok inbox draft
+  never does. TikTok adds it after moderation once the video is public
+  (minutes to hours), YouTube after processing, Threads right after
+  publishing (a failed comment leaves the post published). PostProxy reports
+  no failed comment. TikTok takes it only for profiles connected on or after
+  2026-09-30 (`422` otherwise); every PostDee PostProxy TikTok profile is
+  newer, because PostDee moved to PostProxy in late 2026-11. Caption edits
+  and new times send no TikTok or Threads parameters, so PostProxy keeps the
+  comment; YouTube's parameters (sent for its title) leave `first_comment`
+  out, because PostProxy merges update parameters into the stored ones (its
+  Update post reference) and answers `422` to most platform parameters on a
+  published post, so resending it would only add risk; publish now creates
+  the post again with it. The test fake PostProxy client now merges each
+  platform's parameters on an update as PostProxy does, and refuses a TikTok
+  one over 150 characters, on a draft or without `disable_comment: false`, a
+  Threads one over 500 and a YouTube one over 10,000.
+- `GET /social-connections` (and every response that returns the connection
+  lists): `TIKTOK`, `YOUTUBE_SHORTS` and `THREADS` entries also carry
+  `firstCommentEnabled`, `true` exactly where the member posts them through
+  PostProxy; the `TIKTOK` entry is also `false` with direct TikTok
+  (`TIKTOK_PUBLISHER=direct`) or `POSTPROXY_TIKTOK_PRIVATE_ONLY=true`.
+  Clients treat a missing field as `false`.
+- `PATCH /posts/:id/caption` is unchanged: `firstComment` and `note` edit
+  reminder platforms only; automatic first comments are kept.
+- No migration (the text lives in the `Post.platformSettings` JSON). Deploy
+  order: this API before app builds that send these first comments. Rollback:
+  an older API build (round 2 or earlier) cannot read stored posts whose
+  `TIKTOK`, `YOUTUBE_SHORTS` or `THREADS` settings hold `firstComment` (it
+  treats them as invalid settings), so a rollback must remove that key from
+  those stored settings first.
+
 ## Automatic first comment on Instagram professional and Facebook Pages (2026-12-17, local candidate)
 
 - Round 2 of the first comment: the post's one optional first comment now

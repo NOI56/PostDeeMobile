@@ -567,7 +567,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
     if (step == 3 && !c.sharedLocked) {
       if (await _composerChannelsRefused(c)) return;
       final textIssue = _platformSettings.usePlatformCaptions
-          ? _composerPlatformTextError(c)
+          ? _composerPlatformTextError(c) ?? _firstCommentTooLongError
           : _postTextValidationError();
       if (textIssue != null) {
         // Next runs from the caption step, where the seller may be scrolled
@@ -983,8 +983,9 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
       connectionDisplayNames: _reviewIdentities,
       tiktokDraftCaptionIncluded: _tikTokDraftCaptionIncluded,
       reminderPlatforms: _reminderChannelPlatforms,
+      // Each part's own settings decide the rest (review applies them).
       automaticFirstCommentPlatforms:
-          _automaticFirstCommentPlatformsOf(automaticFirstCommentBrands),
+          _firstCommentConnectionsOf(automaticFirstCommentBrands),
       onEditPlatforms: () => _composerGoToStep(2),
       // The set is sent on the app's send page; this review stays as it is.
       showsSendProgress: false,

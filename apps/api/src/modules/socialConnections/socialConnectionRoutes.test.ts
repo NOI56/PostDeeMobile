@@ -91,7 +91,7 @@ describe('social connection routes', () => {
       .expect(200);
 
     expect(response.body.connections).toEqual(
-      expect.arrayContaining([{ platform: 'TIKTOK', connected: false, directPostEnabled: false }])
+      expect.arrayContaining([{ platform: 'TIKTOK', connected: false, directPostEnabled: false, firstCommentEnabled: false }])
     );
   });
 
@@ -101,7 +101,7 @@ describe('social connection routes', () => {
     const response = await request(app).get('/social-connections').expect(200);
     const connections = response.body.connections as { platform: string; directPostEnabled?: boolean }[];
     expect(connections.find(({ platform }) => platform === 'TIKTOK')).toEqual({
-      platform: 'TIKTOK', connected: false, directPostEnabled: enabled
+      platform: 'TIKTOK', connected: false, directPostEnabled: enabled, firstCommentEnabled: false
     });
     for (const connection of connections.filter(({ platform }) => platform !== 'TIKTOK')) {
       expect(connection).not.toHaveProperty('directPostEnabled');
@@ -156,7 +156,8 @@ describe('social connection routes', () => {
       displayName: '@seller_one',
       externalAccountId: 'external-tiktok',
       connectedAt: '2026-06-26T09:00:00.000Z',
-      directPostEnabled: false
+      directPostEnabled: false,
+      firstCommentEnabled: false
     });
     expect(response.body).toMatchObject({ accountSetLimit: 1, accountSetMax: 1, multiAccountEnabled: false });
     expect(response.body.accountSets).toEqual([expect.objectContaining({ setNumber: 1, primary: true, locked: false })]);

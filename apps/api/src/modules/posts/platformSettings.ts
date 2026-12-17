@@ -57,8 +57,8 @@ export const isExplicitYoutubeSettings = (
   settings !== undefined && 'containsSyntheticMedia' in settings;
 
 export type PlatformSettings = Partial<{
-  TIKTOK: TikTokPlatformSettings & PlatformCaptionSettings;
-  YOUTUBE_SHORTS: YoutubePlatformSettings & PlatformCaptionSettings;
+  TIKTOK: TikTokPlatformSettings & AutomaticFirstCommentSettings & PlatformCaptionSettings;
+  YOUTUBE_SHORTS: YoutubePlatformSettings & AutomaticFirstCommentSettings & PlatformCaptionSettings;
   INSTAGRAM_REELS: {
     shareToFeed: boolean;
     isAiGenerated?: boolean;
@@ -73,7 +73,7 @@ export type PlatformSettings = Partial<{
     // One optional topic tag, stored without the leading '#'. POST /posts
     // refuses an invalid one with THREADS_TOPIC_INVALID (threadsPlatform.ts).
     topicTag?: string;
-  } & PlatformCaptionSettings;
+  } & AutomaticFirstCommentSettings & PlatformCaptionSettings;
   // Reminder platforms (modules/reminders): the member posts by hand, so
   // only the caption, a first comment and a note to self.
   INSTAGRAM_PERSONAL: ReminderPlatformSettings;
@@ -99,19 +99,31 @@ export type ReminderPlatformSettings = PlatformCaptionSettings & {
 };
 
 // Automatic first comment (2026-12-17): the same one-per-post first comment
-// on an Instagram professional or Facebook Page Reel, which PostProxy posts
-// under the Reel right after publishing (postProxyPostMapping.ts). POST
-// /posts refuses it with FIRST_COMMENT_NOT_AVAILABLE when another provider
-// would publish the post (automaticFirstComment.ts). It is read like a
-// reminder first comment; the note to self stays on reminder platforms.
+// on an Instagram professional or Facebook Page Reel, and since round 3 on
+// TikTok, YouTube Shorts and Threads, which PostProxy posts under the post
+// after publishing (postProxyPostMapping.ts). POST /posts refuses it with
+// FIRST_COMMENT_NOT_AVAILABLE when another provider would publish the post
+// (automaticFirstComment.ts). It is read like a reminder first comment; the
+// note to self stays on reminder platforms.
 type AutomaticFirstCommentSettings = {
   firstComment?: string;
 };
 
 // PostProxy's Instagram first comment limit (2,196 characters), held on
 // every platform that takes a first comment since 2026-12-17 (2,200 before,
-// on reminder platforms only).
+// on reminder platforms only) unless the platform's own limit is lower.
 export const firstCommentMaxLength = 2196;
+
+// The first comment limit of each automatic platform on new requests, in
+// UTF-16 units after trimming (PostProxy reference, 2026-12-17): TikTok 150
+// and Threads 500 characters; YouTube takes 10,000, held to PostDee's 2,196.
+export const automaticFirstCommentMaxLengths = {
+  TIKTOK: 150,
+  YOUTUBE_SHORTS: firstCommentMaxLength,
+  INSTAGRAM_REELS: firstCommentMaxLength,
+  FACEBOOK_REELS: firstCommentMaxLength,
+  THREADS: 500
+} as const;
 export const reminderNoteMaxLength = 1000;
 
 export type ReminderTextKey = 'firstComment' | 'note';
@@ -351,22 +363,39 @@ const readInstagramSettings = (
       }
     : undefined;
 
-// Instagram and Facebook Reels: an optional automatic first comment beside
-// the other choices (read around them like the caption). Held to the limit
-// on new requests only; a stored snapshot is read back at any length.
+// Automatic platforms: an optional first comment beside the other choices
+// (read around them like the caption). A new request is held to the
+// platform's limit and, through `takesFirstComment`, to the choices under
+// which the platform posts it (a public TikTok Direct Post with comments
+// allowed, a YouTube video not made for kids); an empty one is never
+// refused. A stored snapshot is read back at any length and with any choices.
 const readSettingsWithFirstComment = <T extends object>(
   value: unknown,
   readSettings: (value: unknown) => T | undefined,
-  enforceLimits: boolean
+  enforceLimits: boolean,
+  maxLength: number = firstCommentMaxLength,
+  takesFirstComment: (settings: T) => boolean = () => true
 ): (T & AutomaticFirstCommentSettings) | undefined => {
   if (!isRecord(value)) return undefined;
   if (!Object.prototype.hasOwnProperty.call(value, 'firstComment')) return readSettings(value);
   const { firstComment, ...settings } = value;
-  const text = readReminderText(firstComment, enforceLimits ? firstCommentMaxLength : undefined);
+  const text = readReminderText(firstComment, enforceLimits ? maxLength : undefined);
   if (!text.ok) return undefined;
   const parsed = readSettings(settings);
-  return parsed && { ...parsed, ...(text.value !== undefined ? { firstComment: text.value } : {}) };
+  if (!parsed || (enforceLimits && text.value !== undefined && !takesFirstComment(parsed))) return undefined;
+  return { ...parsed, ...(text.value !== undefined ? { firstComment: text.value } : {}) };
 };
+
+// TikTok adds a first comment only to a Direct Post whose comments are on,
+// once it is public (an Only me post, the only kind while
+// POSTPROXY_TIKTOK_PRIVATE_ONLY is on, never is).
+const tikTokTakesFirstComment = (settings: TikTokPlatformSettings) =>
+  settings.publishMode === 'DIRECT_POST' && settings.privacyLevel === 'PUBLIC_TO_EVERYONE' &&
+  'disableComment' in settings && !settings.disableComment;
+
+// YouTube turns comments off on a video made for kids.
+const youtubeTakesFirstComment = (settings: YoutubePlatformSettings) =>
+  isExplicitYoutubeSettings(settings) && !settings.madeForKids;
 
 const readFacebookSettings = (
   value: unknown
@@ -446,14 +475,16 @@ const readPlatformSettingsSnapshot = (
   for (const platform of platforms) {
     if (platform === 'TIKTOK') {
       const parsed = readSettingsWithCaption(value.TIKTOK, (settings) =>
-        readTikTokSettings(settings, allowLegacyShapes));
+        readSettingsWithFirstComment(settings, (tikTok) => readTikTokSettings(tikTok, allowLegacyShapes),
+          !allowLegacyShapes, automaticFirstCommentMaxLengths.TIKTOK, tikTokTakesFirstComment));
       if (!parsed) {
         return { ok: false };
       }
       settings = { ...settings, TIKTOK: parsed };
     } else if (platform === 'YOUTUBE_SHORTS') {
       const parsed = readSettingsWithCaption(value.YOUTUBE_SHORTS, (settings) =>
-        readYoutubeSettings(settings, allowLegacyShapes), true);
+        readSettingsWithFirstComment(settings, (youtube) => readYoutubeSettings(youtube, allowLegacyShapes),
+          !allowLegacyShapes, automaticFirstCommentMaxLengths.YOUTUBE_SHORTS, youtubeTakesFirstComment), true);
       if (!parsed) {
         return { ok: false };
       }
@@ -473,7 +504,9 @@ const readPlatformSettingsSnapshot = (
       }
       settings = { ...settings, FACEBOOK_REELS: parsed };
     } else if (platform === 'THREADS') {
-      const parsed = readSettingsWithCaption(value.THREADS, readThreadsSettings);
+      const parsed = readSettingsWithCaption(value.THREADS, (settings) =>
+        readSettingsWithFirstComment(settings, readThreadsSettings, !allowLegacyShapes,
+          automaticFirstCommentMaxLengths.THREADS));
       if (!parsed) {
         return { ok: false };
       }
@@ -526,6 +559,10 @@ export const arePlatformSettingsEqual = (
     if (normalizedLeft[platform]?.caption !== normalizedRight[platform]?.caption) {
       return false;
     }
+    // Every platform may hold a first comment (reminder or automatic).
+    if (normalizedLeft[platform]?.firstComment !== normalizedRight[platform]?.firstComment) {
+      return false;
+    }
     if (platform === 'TIKTOK') {
       const leftSettings = normalizedLeft.TIKTOK;
       const rightSettings = normalizedRight.TIKTOK;
@@ -572,9 +609,7 @@ export const arePlatformSettingsEqual = (
         normalizedLeft.INSTAGRAM_REELS?.shareToFeed ===
         normalizedRight.INSTAGRAM_REELS?.shareToFeed &&
         normalizedLeft.INSTAGRAM_REELS?.isAiGenerated ===
-        normalizedRight.INSTAGRAM_REELS?.isAiGenerated &&
-        normalizedLeft.INSTAGRAM_REELS?.firstComment ===
-        normalizedRight.INSTAGRAM_REELS?.firstComment
+        normalizedRight.INSTAGRAM_REELS?.isAiGenerated
       );
     }
 
@@ -582,20 +617,17 @@ export const arePlatformSettingsEqual = (
       return normalizedLeft.THREADS?.topicTag === normalizedRight.THREADS?.topicTag;
     }
 
-    // A reminder platform holds its caption (compared above), a first
-    // comment and a note.
+    // A reminder platform holds its caption and first comment (compared
+    // above) and a note.
     if (isReminderPlatform(platform)) {
-      return reminderTextKeys.every((key) =>
-        normalizedLeft[platform]?.[key] === normalizedRight[platform]?.[key]);
+      return normalizedLeft[platform]?.note === normalizedRight[platform]?.note;
     }
 
     return (
       normalizedLeft.FACEBOOK_REELS?.publishMode ===
       normalizedRight.FACEBOOK_REELS?.publishMode &&
       normalizedLeft.FACEBOOK_REELS?.isAiGenerated ===
-      normalizedRight.FACEBOOK_REELS?.isAiGenerated &&
-      normalizedLeft.FACEBOOK_REELS?.firstComment ===
-      normalizedRight.FACEBOOK_REELS?.firstComment
+      normalizedRight.FACEBOOK_REELS?.isAiGenerated
     );
   });
 };

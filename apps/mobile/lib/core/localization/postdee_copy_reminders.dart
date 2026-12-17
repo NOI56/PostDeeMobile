@@ -407,6 +407,19 @@ const remindersUiTranslations = <String, (String, String)>{
     'Tài khoản này chưa dùng được bình luận đầu tiên tự động. Hãy xóa bình luận đầu tiên rồi thử lại.',
     'Hindi pa magagamit ang automatic na unang komento sa account na ito. Alisin ang unang komento at subukang muli.'
   ),
+  // Automatic first comments on TikTok, YouTube and Threads (2026-12-17).
+  'A first comment for TikTok can be at most 150 characters.': (
+    'Bình luận đầu tiên cho TikTok dài tối đa 150 ký tự.',
+    'Hanggang 150 character lang ang unang komento para sa TikTok.'
+  ),
+  'A first comment for Threads can be at most 500 characters.': (
+    'Bình luận đầu tiên cho Threads dài tối đa 500 ký tự.',
+    'Hanggang 500 character lang ang unang komento para sa Threads.'
+  ),
+  'On TikTok the comment appears once TikTok has finished checking the clip, which can take from minutes to hours.': (
+    'Trên TikTok, bình luận sẽ hiện sau khi TikTok kiểm tra xong clip, có thể mất từ vài phút đến vài giờ.',
+    'Sa TikTok, lalabas ang komento kapag tapos nang suriin ng TikTok ang clip, na maaaring tumagal nang ilang minuto hanggang ilang oras.'
+  ),
 };
 
 const remindersJapaneseUiTranslations = <String, String>{
@@ -588,6 +601,13 @@ const remindersJapaneseUiTranslations = <String, String>{
       '自動投稿のチャンネルではPostDeeが代わりに投稿します。リマインダーチャンネルでは、投稿後にご自身でコピーして貼り付けてください。',
   'Automatic first comments are not available for this account yet. Remove the first comment and try again.':
       'このアカウントでは、最初のコメントの自動投稿はまだ使えません。最初のコメントを削除してもう一度お試しください。',
+  // Automatic first comments on TikTok, YouTube and Threads (2026-12-17).
+  'A first comment for TikTok can be at most 150 characters.':
+      'TikTokの最初のコメントは150文字までです。',
+  'A first comment for Threads can be at most 500 characters.':
+      'Threadsの最初のコメントは500文字までです。',
+  'On TikTok the comment appears once TikTok has finished checking the clip, which can take from minutes to hours.':
+      'TikTokでは、TikTokがクリップの確認を終えてからコメントが表示されます。数分から数時間かかることがあります。',
 };
 
 const remindersSpanishUiTranslations = <String, String>{
@@ -778,6 +798,13 @@ const remindersSpanishUiTranslations = <String, String>{
       'En los canales automáticos, PostDee lo publica por ti. En los canales de recordatorio, cópialo y pégalo tú después de publicar.',
   'Automatic first comments are not available for this account yet. Remove the first comment and try again.':
       'Los primeros comentarios automáticos aún no están disponibles para esta cuenta. Quita el primer comentario e inténtalo de nuevo.',
+  // Automatic first comments on TikTok, YouTube and Threads (2026-12-17).
+  'A first comment for TikTok can be at most 150 characters.':
+      'Un primer comentario para TikTok puede tener como máximo 150 caracteres.',
+  'A first comment for Threads can be at most 500 characters.':
+      'Un primer comentario para Threads puede tener como máximo 500 caracteres.',
+  'On TikTok the comment appears once TikTok has finished checking the clip, which can take from minutes to hours.':
+      'En TikTok, el comentario aparece cuando TikTok termina de revisar el clip, lo que puede tardar de minutos a horas.',
 };
 
 const remindersPortugueseUiTranslations = <String, String>{
@@ -968,4 +995,11 @@ const remindersPortugueseUiTranslations = <String, String>{
       'Nos canais automáticos, o PostDee publica por você. Nos canais de lembrete, copie e cole você mesmo depois de publicar.',
   'Automatic first comments are not available for this account yet. Remove the first comment and try again.':
       'Os primeiros comentários automáticos ainda não estão disponíveis para esta conta. Remova o primeiro comentário e tente de novo.',
+  // Automatic first comments on TikTok, YouTube and Threads (2026-12-17).
+  'A first comment for TikTok can be at most 150 characters.':
+      'Um primeiro comentário para o TikTok pode ter no máximo 150 caracteres.',
+  'A first comment for Threads can be at most 500 characters.':
+      'Um primeiro comentário para o Threads pode ter no máximo 500 caracteres.',
+  'On TikTok the comment appears once TikTok has finished checking the clip, which can take from minutes to hours.':
+      'No TikTok, o comentário aparece quando o TikTok termina de verificar o clipe, o que pode levar de minutos a horas.',
 };

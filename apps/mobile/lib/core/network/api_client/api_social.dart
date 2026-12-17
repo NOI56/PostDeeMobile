@@ -332,11 +332,13 @@ class SocialConnectionResult {
   /// Fails closed: older servers and the free plan's provider say nothing.
   final bool facebookLoginAvailable;
 
-  /// INSTAGRAM_REELS and FACEBOOK_REELS only (API 2026-12-17): PostDee posts
-  /// the post's first comment right after the Reel goes up, so the composer
-  /// offers it and sends it in this platform's settings. Fails closed: older
-  /// servers and the free plan's provider say nothing, and a first comment
-  /// is then never sent to this platform.
+  /// INSTAGRAM_REELS and FACEBOOK_REELS (API 2026-12-17), and TIKTOK,
+  /// YOUTUBE_SHORTS and THREADS since round 3: PostDee posts the post's
+  /// first comment after the post goes up, so the composer offers it and
+  /// sends it in this platform's settings (TikTok only as a Direct Post that
+  /// allows comments, YouTube only when not made for kids). Fails closed:
+  /// older servers and the free plan's provider say nothing, and a first
+  /// comment is then never sent to this platform.
   final bool firstCommentEnabled;
 
   /// Whether this connected account was saved through the earlier publishing

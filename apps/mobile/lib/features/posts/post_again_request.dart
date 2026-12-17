@@ -57,13 +57,17 @@ class PostAgainRequest {
     }
 
     // Without a reminder channel's comment, the one an automatic Instagram
-    // or Facebook post carried (round 2, 2026-12-17).
+    // or Facebook post carried (round 2, 2026-12-17), else a TikTok, YouTube
+    // or Threads post's (round 3).
     String firstComment() {
       final reminder = reminderText('firstComment');
       if (reminder.isNotEmpty) return reminder;
       for (final value in [
         instagram['firstComment'],
         facebook['firstComment'],
+        tiktok['firstComment'],
+        youtube['firstComment'],
+        threads['firstComment'],
       ]) {
         if (value is String && value.trim().isNotEmpty) return value;
       }

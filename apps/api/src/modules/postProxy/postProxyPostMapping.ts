@@ -45,10 +45,17 @@ export const buildPostProxyIdempotencyKey = ({ postId, platform, generation }: {
 }) => `pd:${postId}:${platform}:g${generation}`;
 
 // Automatic first comment (2026-12-17, automaticFirstComment.ts): PostProxy
-// posts it under an Instagram or Facebook Reel right after publishing (max
-// 2,196 characters on Instagram). No webhook reports a comment that failed.
-// A caption edit or a new time sends no platform parameters, so PostProxy
+// posts it under an Instagram or Facebook Reel and a Threads post right
+// after publishing, under a YouTube Short once YouTube has processed it, and
+// under a TikTok Direct Post once TikTok's moderation made it public (max
+// 2,196 characters on Instagram, 150 on TikTok, 500 on Threads). No webhook
+// reports a comment that failed. A caption edit or a new time sends no
+// platform parameters except YouTube's, which leave it out
+// (postProxyPostSync.ts), and PostProxy merges update parameters, so it
 // keeps it; publish now creates the post again from the stored settings.
+// TikTok takes it only from profiles connected on or after 2026-09-30
+// (others answer 422); every PostDee PostProxy TikTok profile is newer,
+// because PostDee moved to PostProxy in late 2026-11.
 const readFirstCommentParameter = (firstComment: string | undefined) =>
   firstComment !== undefined ? { first_comment: firstComment } : {};
 
@@ -79,7 +86,8 @@ export const buildPostProxyPlatformParameters = ({
   if (platform === 'TIKTOK') {
     const tikTok = settings.TIKTOK;
     // An inbox draft: PostProxy ignores every other TikTok parameter for a
-    // video draft, the caption included (the creator writes it in TikTok).
+    // video draft, the caption included (the creator writes it in TikTok),
+    // and never adds a first comment to one.
     if (tikTok?.publishMode === 'INBOX_DRAFT') return { upload_as_draft: true };
     // Direct Post: only the member-chosen shape, only while the switch is
     // on. The private default of very old apps cannot be honoured (TikTok's
@@ -99,7 +107,9 @@ export const buildPostProxyPlatformParameters = ({
       disable_stitch: tikTok.disableStitch,
       made_with_ai: tikTok.isAigc,
       brand_content_toggle: tikTok.brandContentToggle,
-      brand_organic_toggle: tikTok.brandOrganicToggle
+      brand_organic_toggle: tikTok.brandOrganicToggle,
+      // POST /posts takes it only with comments allowed (disable_comment false).
+      ...readFirstCommentParameter(tikTok.firstComment)
     };
   }
 
@@ -112,7 +122,9 @@ export const buildPostProxyPlatformParameters = ({
       // Legacy private posts never collected these answers.
       ...(isExplicitYoutubeSettings(youtube)
         ? { made_for_kids: youtube.madeForKids, contains_synthetic_media: youtube.containsSyntheticMedia }
-        : {})
+        : {}),
+      // POST /posts takes it only for a video not made for kids (comments on).
+      ...readFirstCommentParameter(youtube.firstComment)
     };
   }
 
@@ -140,7 +152,10 @@ export const buildPostProxyPlatformParameters = ({
     if (topicTag !== undefined && !isValidThreadsTopicTag(topicTag)) {
       throw new Error('The Threads topic is invalid');
     }
-    return topicTag !== undefined ? { topic_tag: topicTag } : {};
+    return {
+      ...(topicTag !== undefined ? { topic_tag: topicTag } : {}),
+      ...readFirstCommentParameter(threads.firstComment)
+    };
   }
 
   const facebook = settings.FACEBOOK_REELS;

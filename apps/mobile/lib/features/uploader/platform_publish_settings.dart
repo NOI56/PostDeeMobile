@@ -28,7 +28,8 @@ enum FacebookPublishMode {
 /// The longest first comment a post may carry, counted in UTF-16 code units
 /// (Dart `String.length`) after trimming, as the API counts it: the most an
 /// automatic Instagram first comment may hold (round 2, 2026-12-17; 2,200
-/// before), for reminder channels and automatic ones alike.
+/// before), for reminder channels and automatic ones alike. TikTok and
+/// Threads take less (first_comment_targets.dart, round 3).
 const firstCommentMaxLength = 2196;
 
 /// The longest note to self a reminder post may carry, counted like
@@ -140,7 +141,8 @@ class PlatformPublishSettings {
   /// whole post: every reminder channel of it gets it to paste by hand
   /// (2026-12-17), and since round 2 an automatic Instagram or Facebook
   /// channel whose connection says `firstCommentEnabled` gets it to post
-  /// right after the Reel ([toApiJson]'s `automaticFirstCommentPlatforms`).
+  /// right after the Reel ([firstCommentAutomaticPlatforms]); since round 3
+  /// TikTok, YouTube Shorts and Threads too.
   /// Drafts keep it under the round 1 key `reminderFirstComment`.
   final String firstComment;
 
@@ -150,9 +152,11 @@ class PlatformPublishSettings {
   /// reminder channels get it.
   final String reminderNote;
 
-  /// The automatic Instagram and Facebook channels the send gives
-  /// [firstComment] (round 2, 2026-12-17): the chosen ones whose connection
-  /// said `firstCommentEnabled` when the send started. The composer records
+  /// The automatic channels the send gives [firstComment] (round 2,
+  /// 2026-12-17; TikTok, YouTube Shorts and Threads since round 3): the
+  /// chosen ones whose connection said `firstCommentEnabled` and whose
+  /// settings allowed it when the send started
+  /// ([automaticFirstCommentPlatforms]). The composer records
   /// it as it saves the draft for the send, so the request and any later
   /// look-up of it (submission recovery, often before connections load)
   /// carry exactly the same settings. Drafts keep it under
@@ -456,8 +460,8 @@ class PlatformPublishSettings {
     return null;
   }
 
-  /// A chosen automatic Instagram or Facebook channel in
-  /// [firstCommentAutomaticPlatforms] gets [firstComment].
+  /// A chosen automatic channel in [firstCommentAutomaticPlatforms] gets
+  /// [firstComment] while its settings still allow it.
   Map<String, Object?> toApiJson({
     required Set<SocialPlatform> selectedPlatforms,
   }) {
@@ -500,6 +504,7 @@ class PlatformPublishSettings {
             'brandedContentPolicyConfirmed':
                 tiktokBrandedContentPolicyConfirmed,
           },
+          ..._automaticFirstCommentJson(SocialPlatform.tiktok),
         },
       if (selectedPlatforms.contains(SocialPlatform.youtubeShorts))
         'YOUTUBE_SHORTS': <String, Object?>{
@@ -508,6 +513,7 @@ class PlatformPublishSettings {
           'visibility': youtubeVisibility.name,
           'madeForKids': youtubeMadeForKids,
           'containsSyntheticMedia': youtubeContainsSyntheticMedia,
+          ..._automaticFirstCommentJson(SocialPlatform.youtubeShorts),
         },
       if (selectedPlatforms.contains(SocialPlatform.instagramReels))
         'INSTAGRAM_REELS': <String, Object?>{
@@ -535,14 +541,18 @@ class PlatformPublishSettings {
     };
   }
 
-  /// The trimmed [firstComment] for an automatic Instagram or Facebook
-  /// [platform] the send recorded ([firstCommentAutomaticPlatforms]), only
-  /// when there is one (`{}` otherwise).
+  /// The trimmed [firstComment] for an automatic [platform] the send
+  /// recorded ([firstCommentAutomaticPlatforms]), only when there is one and
+  /// these settings still allow it ([firstCommentAllowedBySettings]: never
+  /// with a TikTok inbox draft, TikTok comments off or a YouTube clip made
+  /// for kids, which the API refuses); `{}` otherwise. The send and its
+  /// recovery read the same saved settings, so both carry the same.
   Map<String, Object?> _automaticFirstCommentJson(SocialPlatform platform) {
     final comment = firstComment.trim();
     return {
       if (automaticFirstCommentBrands.contains(platform) &&
           firstCommentAutomaticPlatforms.contains(platform) &&
+          firstCommentAllowedBySettings(platform, this) &&
           comment.isNotEmpty)
         'firstComment': comment,
     };
@@ -568,12 +578,14 @@ class PlatformPublishSettings {
 
   /// `{}` plus the caption override, and the topic only when there is one:
   /// the API refuses an empty topic. Call on [resolvedForCaption]'s result
-  /// so the caption's first hashtag is included.
+  /// so the caption's first hashtag is included. The first comment goes as
+  /// for every automatic channel.
   Map<String, Object?> _threadsApiJson() {
     final topic = cleanThreadsTopic(threadsTopicTag ?? '');
     return <String, Object?>{
       ..._captionApiJson(SocialPlatform.threads),
       if (topic.isNotEmpty) 'topicTag': topic,
+      ..._automaticFirstCommentJson(SocialPlatform.threads),
     };
   }
 
@@ -609,6 +621,7 @@ class PlatformPublishSettings {
               'brandedContentPolicyConfirmed':
                   tiktokBrandedContentPolicyConfirmed,
             },
+            ..._automaticFirstCommentJson(SocialPlatform.tiktok),
           },
         if (selectedPlatforms.contains(SocialPlatform.youtubeShorts))
           'YOUTUBE_SHORTS': <String, Object?>{
@@ -621,6 +634,7 @@ class PlatformPublishSettings {
               'madeForKids': youtubeMadeForKids,
               'containsSyntheticMedia': youtubeContainsSyntheticMedia,
             },
+            ..._automaticFirstCommentJson(SocialPlatform.youtubeShorts),
           },
         if (selectedPlatforms.contains(SocialPlatform.instagramReels))
           'INSTAGRAM_REELS': <String, Object?>{
@@ -975,9 +989,9 @@ bool? _optionalDeclarationBool(Map<String, Object?> json, String key) {
 
 String _optionalText(Object? value) => value is String ? value : '';
 
-/// The automatic Instagram and Facebook channels a draft's send recorded
-/// for the first comment; anything else in the list is ignored, and a value
-/// that is not a list reads as none.
+/// The automatic channels a draft's send recorded for the first comment;
+/// anything else in the list is ignored, and a value that is not a list
+/// reads as none.
 Set<SocialPlatform> _readFirstCommentAutomaticPlatforms(Object? value) {
   if (value is! List) return const {};
   return Set.unmodifiable({

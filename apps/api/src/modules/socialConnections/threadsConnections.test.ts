@@ -93,7 +93,7 @@ describe('Threads connections', () => {
     const current = (await list('threads').expect(200)).body;
     expect(platformsOf(current.connections))
       .toEqual(['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS', 'THREADS']);
-    expect(current.connections.at(-1)).toEqual({ platform: 'THREADS', connected: false });
+    expect(current.connections.at(-1)).toEqual({ platform: 'THREADS', connected: false, firstCommentEnabled: true });
     for (const set of current.accountSets as { connections: Status[] }[]) {
       expect(set.connections.at(-1)).toMatchObject({ platform: 'THREADS', connected: false });
     }

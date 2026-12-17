@@ -13,6 +13,7 @@ import 'clip_group_draft_store.dart';
 import 'clip_group_part_numbers.dart';
 import 'clip_group_submission.dart';
 import 'clip_split_localizations.dart';
+import 'first_comment_targets.dart';
 import 'publish_draft.dart';
 import 'uploader_localizations.dart';
 
@@ -198,6 +199,9 @@ final _knownValidationPattern = RegExp(
 
 const _clipGroupErrors = <String, String>{
   reminderMixedSendMessage: reminderMixedSendEnglishMessage,
+  // A part whose first comment is longer than TikTok or Threads takes.
+  tikTokFirstCommentTooLongMessage: tikTokFirstCommentTooLongEnglishMessage,
+  threadsFirstCommentTooLongMessage: threadsFirstCommentTooLongEnglishMessage,
   'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง':
       'You switched PostDee accounts. Please reopen this set.',
   'เปิดพื้นที่เก็บชุดคลิปไม่ได้ กรุณาลองใหม่':

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
+import '../platforms/social_platform.dart';
 import '../shared/postdee_card.dart';
 import '../shared/postdee_line_breaks.dart';
 import 'first_comment_targets.dart';
@@ -18,9 +19,10 @@ import 'platform_publish_settings.dart';
 // in the app (which song, what text on the clip). Both belong to the whole
 // post and go to every reminder channel of it. Since round 2 the first
 // comment also goes to an automatic Instagram or Facebook channel whose
-// connection says PostDee posts it ([FirstCommentTargets]); the note never
-// does. They live in [PlatformPublishSettings] so drafts keep them and the
-// send carries them.
+// connection says PostDee posts it ([FirstCommentTargets]), and since
+// round 3 to TikTok, YouTube Shorts and Threads, whose shorter limits set
+// the field's; the note never does. They live in [PlatformPublishSettings]
+// so drafts keep them and the send carries them.
 
 /// Stops input past [maxLength] UTF-16 code units (Dart `String.length`),
 /// the way the API counts. Flutter's own length limit counts characters as
@@ -29,6 +31,10 @@ import 'platform_publish_settings.dart';
 /// Typing at the limit keeps the old text. A paste that would go past it
 /// keeps only the start of what was pasted, so the text after the cursor
 /// stays. A character made of two code units is never cut in half.
+///
+/// A text already longer than the limit (the limit fell after it was
+/// written, as when TikTok starts taking the first comment) is kept: it may
+/// get shorter but never longer, and the field says it is too long.
 class ReminderTextLengthFormatter extends TextInputFormatter {
   const ReminderTextLengthFormatter(this.maxLength);
 
@@ -38,8 +44,9 @@ class ReminderTextLengthFormatter extends TextInputFormatter {
   TextEditingValue formatEditUpdate(
       TextEditingValue oldValue, TextEditingValue newValue) {
     final text = newValue.text;
-    if (text.length <= maxLength) return newValue;
     final previous = oldValue.text;
+    final maxLength = math.max(this.maxLength, previous.length);
+    if (text.length <= maxLength) return newValue;
     // The changed part sits between the start and the end both share.
     final shortest = math.min(previous.length, text.length);
     var start = 0;
@@ -59,8 +66,8 @@ class ReminderTextLengthFormatter extends TextInputFormatter {
     final changeEnd = text.length - end;
     final keep = (changeEnd - start) - (text.length - maxLength);
     if (keep < 0) {
-      // The text was already too long before this change (it cannot be
-      // typed so); cut it at the limit.
+      // Only a text set without this formatter gets here; cut it at the
+      // limit.
       var cut = maxLength;
       if (cut > 0 && _isHighSurrogate(text.codeUnitAt(cut - 1))) cut--;
       return TextEditingValue(
@@ -85,6 +92,9 @@ bool _isLowSurrogate(int unit) => unit >= 0xDC00 && unit <= 0xDFFF;
 /// which chosen channels take the comment: the card is titled for reminder
 /// channels only when they alone take it, the line under the comment says
 /// who posts it, and the note shows only with a reminder channel.
+/// [automaticPlatforms] sets the comment's limit (TikTok 150, Threads 500,
+/// else [firstCommentMaxLength]), says when the comment is longer than it,
+/// and adds TikTok's timing note.
 ///
 /// The parent owns the values; this widget keeps its own text controllers
 /// in step with them, so a draft opened later shows its own texts.
@@ -98,6 +108,7 @@ class ReminderPostTextsCard extends StatefulWidget {
     this.readOnly = false,
     this.showTitle = true,
     this.targets = FirstCommentTargets.reminder,
+    this.automaticPlatforms = const {},
     this.keyPrefix = 'reminder-post-texts',
   });
 
@@ -115,8 +126,14 @@ class ReminderPostTextsCard extends StatefulWidget {
   /// The kinds of chosen channel that take the first comment.
   final FirstCommentTargets targets;
 
+  /// The chosen automatic channels that take the first comment
+  /// ([automaticFirstCommentPlatforms]).
+  final Set<SocialPlatform> automaticPlatforms;
+
   /// Starts each field's and counter's key: `<prefix>-first-comment`,
-  /// `<prefix>-note`, `<prefix>-first-comment-counter`, `<prefix>-note-counter`.
+  /// `<prefix>-note`, `<prefix>-first-comment-counter`, `<prefix>-note-counter`,
+  /// and `<prefix>-first-comment-limit` and `<prefix>-first-comment-tiktok`
+  /// for the lines on a too-long comment and on TikTok's timing.
   final String keyPrefix;
 
   @override
@@ -171,7 +188,7 @@ class _ReminderPostTextsCardState extends State<ReminderPostTextsCard> {
               counterKey: ValueKey('${widget.keyPrefix}-first-comment-counter'),
               controller: _firstComment,
               readOnly: widget.readOnly,
-              maxLength: firstCommentMaxLength,
+              maxLength: firstCommentMaxLengthFor(widget.automaticPlatforms),
               label: postDeeText(context, 'คอมเมนต์แรก', 'First comment'),
               hint: postDeeText(
                   context,
@@ -190,6 +207,23 @@ class _ReminderPostTextsCardState extends State<ReminderPostTextsCard> {
                     context,
                     'ช่องทางอัตโนมัติ PostDee คอมเมนต์ให้เอง ส่วนช่องทางแจ้งเตือน คัดลอกไปวางเองหลังโพสต์',
                     'PostDee posts it for you on automatic channels. On reminder channels, copy and paste it yourself after posting.'),
+              },
+              note: widget.automaticPlatforms.contains(SocialPlatform.tiktok)
+                  ? (
+                      ValueKey('${widget.keyPrefix}-first-comment-tiktok'),
+                      postDeeText(
+                          context,
+                          'บน TikTok คอมเมนต์จะขึ้นหลัง TikTok ตรวจคลิปเสร็จ อาจใช้เวลาหลายนาทีถึงหลายชั่วโมง',
+                          'On TikTok the comment appears once TikTok has finished checking the clip, which can take from minutes to hours.')
+                    )
+                  : null,
+              tooLong: (text) => switch (
+                  firstCommentTooLongFor(text, widget.automaticPlatforms)) {
+                final platform? => (
+                    ValueKey('${widget.keyPrefix}-first-comment-limit'),
+                    firstCommentTooLongText(context, platform)
+                  ),
+                null => null,
               },
               onChanged: widget.onFirstCommentChanged,
             ),
@@ -216,6 +250,9 @@ class _ReminderPostTextsCardState extends State<ReminderPostTextsCard> {
       );
 }
 
+/// A line under a field, with the key tests find it by.
+typedef _KeyedLine = (Key, String);
+
 class _ReminderTextField extends StatelessWidget {
   const _ReminderTextField({
     required this.fieldKey,
@@ -227,6 +264,8 @@ class _ReminderTextField extends StatelessWidget {
     required this.hint,
     required this.helper,
     required this.onChanged,
+    this.note,
+    this.tooLong,
   });
 
   final Key fieldKey;
@@ -239,32 +278,75 @@ class _ReminderTextField extends StatelessWidget {
   final String helper;
   final ValueChanged<String> onChanged;
 
+  /// A second line under [helper].
+  final _KeyedLine? note;
+
+  /// The line that says the text is too long, shown in place of the helper
+  /// while it is; null while the text fits.
+  final _KeyedLine? Function(String text)? tooLong;
+
   @override
   Widget build(BuildContext context) =>
       ValueListenableBuilder<TextEditingValue>(
         valueListenable: controller,
-        builder: (context, value, _) => TextField(
-          key: fieldKey,
-          controller: controller,
-          readOnly: readOnly,
-          minLines: 2,
-          maxLines: 6,
-          keyboardType: TextInputType.multiline,
-          inputFormatters: [ReminderTextLengthFormatter(maxLength)],
-          onChanged: onChanged,
-          decoration: InputDecoration(
-            labelText: label,
-            hintText: keepWordsTogether(hint),
-            hintMaxLines: 3,
-            helper: PostDeeBalancedWrap(
-                child: Text(keepWordsTogether(helper),
-                    style: AppTheme.captionText)),
-            counter: Text('${value.text.length}/$maxLength',
-                key: counterKey, style: AppTheme.captionText),
-          ),
-        ),
+        builder: (context, value, _) {
+          final error = tooLong?.call(value.text);
+          return TextField(
+            key: fieldKey,
+            controller: controller,
+            readOnly: readOnly,
+            minLines: 2,
+            maxLines: 6,
+            keyboardType: TextInputType.multiline,
+            inputFormatters: [ReminderTextLengthFormatter(maxLength)],
+            onChanged: onChanged,
+            decoration: InputDecoration(
+              labelText: label,
+              hintText: keepWordsTogether(hint),
+              hintMaxLines: 3,
+              helper: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  PostDeeBalancedWrap(
+                      child: Text(keepWordsTogether(helper),
+                          style: AppTheme.captionText)),
+                  if (note case (final key, final text)) ...[
+                    const SizedBox(height: AppTheme.spaceXs),
+                    PostDeeBalancedWrap(
+                        child: Text(keepWordsTogether(text),
+                            key: key, style: AppTheme.captionText)),
+                  ],
+                ],
+              ),
+              error: switch (error) {
+                (final key, final text) => Semantics(
+                    liveRegion: true,
+                    child: PostDeeBalancedWrap(
+                        child: Text(keepWordsTogether(text),
+                            key: key,
+                            style: AppTheme.captionText.copyWith(
+                                color: Theme.of(context).colorScheme.error))),
+                  ),
+                null => null,
+              },
+              counter: Text('${value.text.length}/$maxLength',
+                  key: counterKey, style: AppTheme.captionText),
+            ),
+          );
+        },
       );
 }
+
+/// Why the first comment is too long for [platform] (TikTok or Threads), in
+/// the interface language: under the field, and on the website's post
+/// button.
+String firstCommentTooLongText(BuildContext context, SocialPlatform platform) =>
+    platform == SocialPlatform.tiktok
+        ? postDeeText(context, tikTokFirstCommentTooLongMessage,
+            tikTokFirstCommentTooLongEnglishMessage)
+        : postDeeText(context, threadsFirstCommentTooLongMessage,
+            threadsFirstCommentTooLongEnglishMessage);
 
 /// Review's lines for the two texts of a post: once for the post, under its
 /// channels, only for the texts that were written and that go somewhere.

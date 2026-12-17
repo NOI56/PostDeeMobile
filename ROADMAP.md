@@ -72,7 +72,8 @@ Core items:
   self (round 1 of `docs/superpowers/plans/2026-12-17-first-comment-and-note.md`;
   round 2, 2026-12-17: the same first comment is posted automatically under
   Instagram professional and Facebook Page posts on paid plans; round 3,
-  TikTok, YouTube and Threads, waits for the owner). At the post time PostDee sends a push; the Android app
+  2026-12-17: also under TikTok, YouTube Shorts and Threads posts; pinning it
+  on TikTok and reporting a comment that failed are later steps). At the post time PostDee sends a push; the Android app
   downloads the clip, copies the caption and hands the clip to the Instagram
   or Facebook app (gallery or share-menu fallback), and the member posts there
   and answers "posted" or "didn't post" within 7 days. Every plan, Basic

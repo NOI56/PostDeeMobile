@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/postdee_card.dart';
 import '../shared/postdee_line_breaks.dart';
@@ -222,7 +224,7 @@ class VideoDurationGuide extends StatelessWidget {
                     spacing: AppTheme.spaceXs,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      PostDeeBalancedWrap(child: Text(platform.label, style: labelStyle)),
+                      PostDeeBalancedWrap(child: Text(platform.localizedLabel(postDeeLanguageCode(context)), style: labelStyle)),
                       PostDeeBalancedWrap(child: Text('·',
                           style: labelStyle?.copyWith(
                               color: AppTheme.textSecondary))),
@@ -236,7 +238,7 @@ class VideoDurationGuide extends StatelessWidget {
                     ],
                   )
                 else
-                  PostDeeBalancedWrap(child: Text(platform.label, style: labelStyle)),
+                  PostDeeBalancedWrap(child: Text(platform.localizedLabel(postDeeLanguageCode(context)), style: labelStyle)),
                 const SizedBox(height: AppTheme.spaceXs),
                 Wrap(
                   spacing: AppTheme.spaceMd,

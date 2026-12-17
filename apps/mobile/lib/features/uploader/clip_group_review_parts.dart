@@ -4,6 +4,7 @@ import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../home/home_draft_thumbnail.dart';
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/calendar_days.dart';
 import '../shared/post_schedule_policy.dart';
@@ -301,7 +302,7 @@ class _PartBlock extends StatelessWidget {
                 const SizedBox(height: AppTheme.spaceSm),
                 Semantics(
                   label: row.platforms
-                      .map((platform) => platform.label)
+                      .map((platform) => platform.localizedLabel(postDeeLanguageCode(context)))
                       .join(', '),
                   child: ExcludeSemantics(
                     child: Wrap(

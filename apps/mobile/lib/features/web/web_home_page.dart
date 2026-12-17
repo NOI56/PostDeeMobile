@@ -13,6 +13,7 @@ import '../link_in_bio/link_in_bio_publication_status.dart';
 import '../platforms/connections_screen.dart'
     show connectablePlatforms, listedConnectablePlatforms;
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/postdee_clip_art.dart';
 import '../shared/postdee_copy_feedback.dart';
@@ -383,15 +384,14 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
       if (!_current(generation)) return;
       // An account that must be connected again cannot post, so it is not
       // counted as connected (the phone's Home rule).
+      // A reminder kind counts for its brand.
       final usable = results
           .where((result) => result.usable)
-          .map((result) => result.platform)
+          .map((result) => platformBrandCode(result.platform))
           .toSet();
       setState(() {
         _listed = listedConnectablePlatforms(results);
-        _connectionResults = {
-          for (final result in results) result.platform: result,
-        };
+        _connectionResults = connectionsByBrand(results);
         _connected = connectablePlatforms
             .where((platform) => usable.contains(platform.apiValue))
             .toList(growable: false);

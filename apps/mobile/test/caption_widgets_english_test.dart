@@ -7,6 +7,7 @@ import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
+import 'package:postdee_mobile/features/platforms/social_platform_kinds.dart';
 import 'package:postdee_mobile/features/uploader/caption_quota_strip.dart';
 import 'package:postdee_mobile/features/uploader/platform_caption_fields.dart';
 
@@ -403,7 +404,9 @@ void main() {
             scale: scale));
         await tester.pumpAndSettle();
         _readable(tester, find.text('Write a caption for this channel...'));
-        for (final platform in captionPlatforms) {
+        // Reminder kinds (2026-12-17) are named by their kind, not a brand.
+        for (final platform
+            in captionPlatforms.where((platform) => !platform.isReminder)) {
           await tester.ensureVisible(_field(platform));
           await tester.pumpAndSettle();
           final brand = platform == SocialPlatform.instagramReels

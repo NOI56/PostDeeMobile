@@ -5,6 +5,8 @@ import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/models/caption_writing_style.dart';
 import 'package:postdee_mobile/core/network/api_error_message.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
+import 'package:postdee_mobile/features/platforms/social_platform.dart';
+import 'package:postdee_mobile/features/platforms/social_platform_kinds.dart';
 import 'package:postdee_mobile/features/uploader/caption_credit_shortage.dart';
 import 'package:postdee_mobile/features/uploader/caption_localizations.dart';
 
@@ -94,6 +96,33 @@ void main() {
     expect(localizeCaptionMessage(context,
         'AI ใช้เวลานานเกินไป ข้อความเดิมยังอยู่ ลองใหม่อีกครั้ง'),
         'AI took too long. Your original text is unchanged. Please try again.');
+  });
+
+  testWidgets(
+      'a missing caption names a reminder kind in the member\'s language '
+      '(2026-12-18)', (tester) async {
+    String message(SocialPlatform platform) =>
+        'เพิ่มแคปชั่น ${thaiChannelLabel(platform)} ก่อนโพสต์';
+    var context = await _context(tester, 'en');
+    expect(localizeCaptionMessage(context, message(SocialPlatform.facebookGroup)),
+        'Add a Facebook group caption before posting.');
+    expect(
+        localizeCaptionMessage(
+            context, message(SocialPlatform.instagramPersonal)),
+        'Add an Instagram personal account caption before posting.');
+    expect(localizeCaptionMessage(context, message(SocialPlatform.tiktok)),
+        'Add a TikTok caption before posting.');
+    for (final language in ['vi', 'tl', 'ja', 'es', 'pt']) {
+      context = await _context(tester, language);
+      final localized =
+          localizeCaptionMessage(context, message(SocialPlatform.facebookProfile));
+      expect(localized, isNot(contains('โปรไฟล์')), reason: language);
+      expect(localized, isNot(contains('Add a')), reason: language);
+    }
+    // Thai stays Thai.
+    context = await _context(tester, 'th');
+    expect(localizeCaptionMessage(context, message(SocialPlatform.facebookGroup)),
+        'เพิ่มแคปชั่น กลุ่ม Facebook ก่อนโพสต์');
   });
 
   testWidgets('English dynamic counters retain the supplied numeric values',

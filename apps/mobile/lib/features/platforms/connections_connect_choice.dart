@@ -6,7 +6,8 @@ part of 'connections_screen.dart';
 /// ([showConnectGuideSheet]). While the server offers reminder channels, a
 /// kind that cannot post automatically may become one instead: no
 /// connection page opens, the seller only names it
-/// (connections_reminder_channels.dart).
+/// (connections_reminder_channels.dart). The sheet marks the kinds the
+/// selected set already has (one of each kind per set, 2026-12-18).
 extension _ConnectionsConnectChoice on _ConnectedPlatformsCardState {
   /// Null when the seller closed the sheet; otherwise whether Instagram
   /// connects through Facebook.
@@ -22,9 +23,13 @@ extension _ConnectionsConnectChoice on _ConnectedPlatformsCardState {
         offersReminder: _reminderChannelsEnabled,
         // The free plan adds reminder channels only (owner rule 2026-12-16).
         automaticNeedsPlan: _planLockedOffersReminder(_statusFor(platform)),
+        addedKinds: _addedKindNames(platform),
       );
       if (type?.reminderKind case final kind?) {
-        if (mounted) unawaited(_addReminderChannel(platform, kind));
+        final kindPlatform = socialPlatformFromApiValue(kind.platform);
+        if (mounted && kindPlatform != null) {
+          unawaited(_addReminderChannel(kindPlatform));
+        }
         return null;
       }
       if (type == ConnectAccountType.plans) {

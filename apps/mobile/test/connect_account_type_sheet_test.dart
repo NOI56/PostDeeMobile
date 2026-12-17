@@ -7,6 +7,7 @@ import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/platforms/connect_account_type_sheet.dart';
 import 'package:postdee_mobile/features/platforms/facebook_page_help.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
+import 'package:postdee_mobile/features/shared/postdee_line_breaks.dart';
 // ignore: depend_on_referenced_packages
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
@@ -50,11 +51,15 @@ class _Host extends StatefulWidget {
     required this.platform,
     required this.anotherAccountSet,
     required this.offersFacebookLogin,
+    this.offersReminder = false,
+    this.addedKinds = const {},
   });
 
   final SocialPlatform platform;
   final bool anotherAccountSet;
   final bool offersFacebookLogin;
+  final bool offersReminder;
+  final Map<SocialPlatform, String?> addedKinds;
 
   @override
   State<_Host> createState() => _HostState();
@@ -74,6 +79,8 @@ class _HostState extends State<_Host> {
                 platform: widget.platform,
                 connectsAnotherAccountSet: widget.anotherAccountSet,
                 offersFacebookLogin: widget.offersFacebookLogin,
+                offersReminder: widget.offersReminder,
+                addedKinds: widget.addedKinds,
               );
               setState(() => results.add(type));
             },
@@ -90,6 +97,8 @@ Widget _app(
   bool anotherAccountSet = false,
   bool offersFacebookLogin = false,
   bool reducedMotion = false,
+  bool offersReminder = false,
+  Map<SocialPlatform, String?> addedKinds = const {},
 }) {
   AppTheme.applyThemeMode(mode);
   return MaterialApp(
@@ -111,6 +120,8 @@ Widget _app(
       platform: platform,
       anotherAccountSet: anotherAccountSet,
       offersFacebookLogin: offersFacebookLogin,
+      offersReminder: offersReminder,
+      addedKinds: addedKinds,
     ),
   );
 }
@@ -154,7 +165,133 @@ class _RecordingUrlLauncher extends UrlLauncherPlatform {
   }
 }
 
+String _plain(String text) =>
+    text.replaceAll(postDeeWordJoiner, '').replaceAll('\u00a0', ' ');
+
+/// The row's text, joiners removed, so a test reads what the seller reads.
+Finder _rowText(Finder row, String value) => find.descendant(
+    of: row,
+    matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is Text &&
+            _plain(widget.data ?? widget.textSpan?.toPlainText() ?? '') ==
+                value,
+        description: 'text "$value"'));
+
+final _oneEach = _key('connect-account-type-one-each');
+
 void main() {
+  // One of each kind per account set (2026-12-18): a kind the set already
+  // has shows as added with its account and cannot be chosen.
+  group('kinds already in the set', () {
+    testWidgets(
+        'Instagram professional added: it and "through Facebook" share one '
+        'slot, personal stays open', (tester) async {
+      tester.view.physicalSize = const Size(420, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(_app(SocialPlatform.instagramReels,
+          offersFacebookLogin: true,
+          offersReminder: true,
+          addedKinds: const {SocialPlatform.instagramReels: '@shop'}));
+      await _open(tester);
+      expect(_rowText(_professional, 'เพิ่มแล้ว · @shop'), findsOneWidget);
+      expect(_rowText(_throughFacebook, 'เพิ่มแล้ว · @shop'), findsOneWidget);
+      expect(
+          find.descendant(
+              of: _professional,
+              matching: find.byIcon(Icons.check_circle_rounded)),
+          findsOneWidget);
+      expect(_oneEach, findsOneWidget);
+      expect(
+          _plain(tester
+              .widget<Text>(find.descendant(
+                  of: _oneEach, matching: find.byType(Text)))
+              .data!),
+          'แต่ละบัญชีเพิ่มได้อย่างละ 1 ถ้าต้องการเพิ่มอีก ใช้บัญชีอื่น');
+
+      // Added rows do nothing.
+      await _tap(tester, _professional);
+      await _tap(tester, _throughFacebook);
+      expect(_sheet, findsOneWidget);
+      expect(_results(tester), isEmpty);
+
+      // The personal account still becomes a reminder channel, and its
+      // page offers no professional account the set already has.
+      await _tap(tester, _personal);
+      expect(_key('connect-account-type-reminder-PERSONAL'), findsOneWidget);
+      expect(_key('connect-account-type-reminder-switch'), findsNothing);
+      await _tap(tester, _key('connect-account-type-reminder-use'));
+      expect(_results(tester), [ConnectAccountType.reminderPersonal]);
+    });
+
+    testWidgets('Instagram personal added leaves the professional open',
+        (tester) async {
+      await tester.pumpWidget(_app(SocialPlatform.instagramReels,
+          offersReminder: true,
+          addedKinds: const {SocialPlatform.instagramPersonal: 'ร้านของฉัน'}));
+      await _open(tester);
+      expect(_rowText(_personal, 'เพิ่มแล้ว · ร้านของฉัน'), findsOneWidget);
+      // No "can't post automatically" line on an added row.
+      expect(
+          _rowText(
+              _personal, 'โพสต์อัตโนมัติไม่ได้ ใช้การแจ้งเตือนให้โพสต์ได้'),
+          findsNothing);
+      await _tap(tester, _personal);
+      expect(_key('connect-account-type-reminder-PERSONAL'), findsNothing);
+      await _tap(tester, _professional);
+      expect(_results(tester), [ConnectAccountType.professional]);
+    });
+
+    testWidgets('Facebook: each added kind is marked, the others stay open',
+        (tester) async {
+      await tester.pumpWidget(_app(SocialPlatform.facebookReels,
+          offersReminder: true,
+          addedKinds: const {
+            SocialPlatform.facebookReels: 'My Shop',
+            SocialPlatform.facebookGroup: null,
+          }));
+      await _open(tester);
+      expect(_rowText(_page, 'เพิ่มแล้ว · My Shop'), findsOneWidget);
+      // Without a name the row says only that it is added.
+      expect(_rowText(_group, 'เพิ่มแล้ว'), findsOneWidget);
+      expect(_rowText(_profile, 'เพิ่มแล้ว'), findsNothing);
+      expect(_oneEach, findsOneWidget);
+      await _tap(tester, _group);
+      expect(_key('connect-account-type-reminder-GROUP'), findsNothing);
+      await _tap(tester, _profile);
+      expect(_key('connect-account-type-reminder-PROFILE'), findsOneWidget);
+      // The Page is already in the set: no "connect a Page instead".
+      expect(_key('connect-account-type-reminder-page'), findsNothing);
+      await _tap(tester, _key('connect-account-type-reminder-use'));
+      expect(_results(tester), [ConnectAccountType.reminderProfile]);
+    });
+
+    testWidgets('nothing added: no note and every row open', (tester) async {
+      await tester.pumpWidget(
+          _app(SocialPlatform.facebookReels, offersReminder: true));
+      await _open(tester);
+      expect(_oneEach, findsNothing);
+      expect(find.byIcon(Icons.check_circle_rounded), findsNothing);
+    });
+
+    testWidgets('English', (tester) async {
+      await tester.pumpWidget(_app(SocialPlatform.instagramReels,
+          locale: const Locale('en'),
+          offersReminder: true,
+          addedKinds: const {SocialPlatform.instagramPersonal: 'my shop'}));
+      await _open(tester);
+      expect(_rowText(_personal, 'Added · my shop'), findsOneWidget);
+      expect(
+          _plain(tester
+              .widget<Text>(find.descendant(
+                  of: _oneEach, matching: find.byType(Text)))
+              .data!),
+          'Each account can have one of each. To add another, use another account.');
+    });
+  });
+
   group('Instagram', () {
     testWidgets('asks the account type and lists the two kinds',
         (tester) async {

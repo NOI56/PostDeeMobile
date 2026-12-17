@@ -366,6 +366,10 @@ void validateClipGroupDraft(ClipGroupDraft group) {
     'INSTAGRAM_REELS',
     'FACEBOOK_REELS',
     'THREADS',
+    // Reminder kinds (2026-12-17): a set may go to reminder channels only.
+    'INSTAGRAM_PERSONAL',
+    'FACEBOOK_PROFILE',
+    'FACEBOOK_GROUP',
   };
   for (var i = 0; i < group.items.length; i++) {
     final item = group.items[i];

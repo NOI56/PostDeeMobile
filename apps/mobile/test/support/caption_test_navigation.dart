@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
+import 'package:postdee_mobile/features/platforms/social_platform_kinds.dart';
 
 import 'uploader_wizard_test_navigation.dart';
 
@@ -53,7 +54,15 @@ Future<void> selectCaptionPlatform(
   await settleCaptionUi(tester);
   await tester.tap(picker);
   await settleCaptionUi(tester);
-  final choice = find.text(platform.label).last;
+  // A reminder kind is listed by its localized kind name.
+  final labels = {
+    platform.label,
+    for (final language in const ['th', 'en'])
+      platform.localizedLabel(language),
+  };
+  final choice = find
+      .byWidgetPredicate((widget) => widget is Text && labels.contains(widget.data))
+      .last;
   await tester.ensureVisible(choice);
   await tester.tap(choice);
   await settleCaptionUi(tester);
@@ -64,7 +73,8 @@ Future<void> selectCaptionPlatform(
 Future<void> revealCaptionControl(WidgetTester tester, Finder finder) async {
   final description = finder.describeMatch(Plurality.one);
   final category = RegExp(
-          r'uploader-caption-(TIKTOK|YOUTUBE_SHORTS|INSTAGRAM_REELS|FACEBOOK_REELS)')
+          r'uploader-caption-(TIKTOK|YOUTUBE_SHORTS|INSTAGRAM_REELS|'
+          r'INSTAGRAM_PERSONAL|FACEBOOK_REELS|FACEBOOK_PROFILE|FACEBOOK_GROUP)')
       .firstMatch(description)
       ?.group(1);
   if (category != null &&

@@ -16,6 +16,7 @@ import '../notifications/post_result_signal.dart';
 import '../platforms/account_set_picker.dart';
 import '../platforms/connections_screen.dart' show connectablePlatforms;
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import '../platforms/social_platform_logo.dart';
 import '../posts/post_change_window.dart';
 import '../shared/postdee_line_breaks.dart';
@@ -775,9 +776,11 @@ class _CalendarScreenState extends State<CalendarScreen>
         .toList();
   }
 
+  /// The filter is a brand: a reminder kind's post shows under it.
   List<CalendarPostResult> get _visiblePosts => _accountPosts
       .where((p) =>
-          _platformFilter == 'all' || p.platforms.contains(_platformFilter))
+          _platformFilter == 'all' ||
+          p.platforms.any((value) => platformBrandCode(value) == _platformFilter))
       .toList();
 
   /// [_visiblePosts] as rows: posts sent together at the same time share
@@ -2490,9 +2493,11 @@ class _DayPostRow extends StatelessWidget {
             final result = post.platformResults
                 .where((result) => result.platform == value)
                 .firstOrNull;
-            return '${_platformFor(value)?.shortLabel ?? value} ${postPlatformDeliveryLabel(result, languageCode: languageCode)}';
+            return '${_platformFor(value)?.localizedShortLabel(languageCode) ?? value} ${postPlatformDeliveryLabel(result, languageCode: languageCode)}';
           }).join(', ')
-        : platforms.map((platform) => platform.shortLabel).join(', ');
+        : platforms
+            .map((platform) => platform.localizedShortLabel(languageCode))
+            .join(', ');
     final color = info.foreground;
     return PostDeePublishingMotion(
       sending: sending,
@@ -2577,7 +2582,9 @@ class _DayPostRow extends StatelessWidget {
                                       platform: platform, size: 15),
                                   const SizedBox(width: 4),
                                   Flexible(
-                                      child: PostDeeBalancedWrap(child: Text(platform.shortLabel,
+                                      child: PostDeeBalancedWrap(child: Text(
+                                          platform.localizedShortLabel(
+                                              languageCode),
                                           style: TextStyle(
                                               fontSize: AppTheme.fontMicro,
                                               color: AppTheme.textMuted)))),

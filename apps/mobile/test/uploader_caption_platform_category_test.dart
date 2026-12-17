@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
+import 'package:postdee_mobile/features/platforms/social_platform_kinds.dart';
 import 'package:postdee_mobile/features/uploader/platform_caption_fields.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -82,6 +83,11 @@ Future<void> _select(WidgetTester tester, SocialPlatform platform) async {
   await tester.pumpAndSettle();
   expect(tester.state<FormFieldState<SocialPlatform>>(_picker).value, platform);
 }
+
+/// The caption channels offered with no channel connected: a reminder kind
+/// (2026-12-17) is offered only once it is added.
+final _offered =
+    captionPlatforms.where((platform) => !platform.isReminder).toList();
 
 void _expectOnlyField(WidgetTester tester, SocialPlatform selected) {
   for (final platform in captionPlatforms) {
@@ -200,7 +206,7 @@ void main() {
         find.descendant(
             of: _picker,
             matching: find.byType(DropdownButton<SocialPlatform>)));
-    expect(picker.items!.map((item) => item.value), captionPlatforms);
+    expect(picker.items!.map((item) => item.value), _offered);
     expect(tester.state<FormFieldState<SocialPlatform>>(_picker).value,
         SocialPlatform.tiktok);
     _expectOnlyField(tester, SocialPlatform.tiktok);
@@ -360,7 +366,7 @@ void main() {
         await tapCaptionEnglishControl(
             tester, 'uploader-platform-captions-toggle');
         expect(_picker, findsOneWidget);
-        for (final platform in captionPlatforms) {
+        for (final platform in _offered) {
           await _select(tester, platform);
           _expectOnlyField(tester, platform);
           final label = find

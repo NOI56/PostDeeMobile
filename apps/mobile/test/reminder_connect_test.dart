@@ -17,17 +17,25 @@ import 'package:postdee_mobile/features/shared/postdee_line_breaks.dart';
 // automatically only while the server's switch is on, the name sheet
 // checks the name, and the channels page shows a reminder channel with
 // rename and remove instead of connected / disconnect.
+//
+// Since 2026-12-18 each kind is a platform of its own (INSTAGRAM_PERSONAL,
+// FACEBOOK_PROFILE, FACEBOOK_GROUP) and an account set holds one of each:
+// Instagram and Facebook with a kind added become a group with "เพิ่ม"
+// while a kind is still free and one row per added kind.
 
 Finder _key(String value) => find.byKey(ValueKey(value));
 
 String _plain(String text) =>
-    text.replaceAll(postDeeWordJoiner, '').replaceAll(' ', ' ');
+    text.replaceAll(postDeeWordJoiner, '').replaceAll('\u00a0', ' ');
 
 Finder _text(String value) => find.byWidgetPredicate(
     (widget) =>
         widget is Text &&
         _plain(widget.data ?? widget.textSpan?.toPlainText() ?? '') == value,
     description: 'text "$value"');
+
+String _textOf(WidgetTester tester, String key) =>
+    _plain(tester.widget<Text>(_key(key)).data!);
 
 Widget _app(Widget home, {Locale locale = const Locale('th')}) {
   AppTheme.applyThemeMode(ThemeMode.light);
@@ -98,15 +106,43 @@ class _SheetHostState extends State<_SheetHost> {
 List<ConnectAccountType?> _results(WidgetTester tester) =>
     tester.state<_SheetHostState>(find.byType(_SheetHost)).results;
 
-class _Api extends PostDeeApiClient {
-  _Api(this.connections, {this.enabled = true});
+/// A reminder platform's entry, as the server lists it for an app that
+/// names it: connected or not, always with its delivery mode and kind.
+SocialConnectionResult _kind(String platform, {String? name}) =>
+    SocialConnectionResult(
+        platform: platform,
+        connected: name != null,
+        displayName: name,
+        connectionId: name == null ? null : 'rem-$platform',
+        deliveryMode: reminderDeliveryMode,
+        accountKind: ReminderAccountKind.fromPlatform(platform));
 
+/// The three reminder platforms, after the automatic ones.
+List<SocialConnectionResult> _kinds(
+        {String? personal, String? profile, String? group}) =>
+    [
+      _kind('INSTAGRAM_PERSONAL', name: personal),
+      _kind('FACEBOOK_PROFILE', name: profile),
+      _kind('FACEBOOK_GROUP', name: group),
+    ];
+
+class _Api extends PostDeeApiClient {
+  _Api(this.connections, {this.enabled = true, this.sets});
+
+  /// The legacy list, or the first set's connections when [sets] is set.
   List<SocialConnectionResult> connections;
   bool enabled;
+
+  /// Each account set's connections, set 1 first.
+  List<List<SocialConnectionResult>>? sets;
   Object? createError;
-  final created = <({String platform, String name, String kind, int? set})>[];
-  final renamed = <({String platform, String? name})>[];
-  final disconnected = <String>[];
+
+  /// Runs before [createError] is thrown: another device added the kind.
+  void Function()? beforeCreateError;
+  var loads = 0;
+  final created = <({String platform, String name, int? set})>[];
+  final renamed = <({String platform, String name, int? set})>[];
+  final disconnected = <({String platform, String? connectionId})>[];
   final links = <String>[];
 
   @override
@@ -116,78 +152,105 @@ class _Api extends PostDeeApiClient {
     throw const ApiException('offline');
   }
 
-  SocialConnectionList get _list =>
-      SocialConnectionList(connections, reminderChannelsEnabled: enabled);
+  SocialConnectionList get _list {
+    final sets = this.sets;
+    if (sets == null) {
+      return SocialConnectionList(connections,
+          reminderChannelsEnabled: enabled);
+    }
+    return SocialConnectionList(
+      sets.first,
+      multiAccountEnabled: true,
+      accountSetLimit: sets.length,
+      accountSetMax: sets.length,
+      accountSets: [
+        for (var index = 0; index < sets.length; index++)
+          SocialAccountSet(
+              setNumber: index + 1,
+              primary: index == 0,
+              connections: sets[index]),
+      ],
+      reminderChannelsEnabled: enabled,
+    );
+  }
+
+  /// Replaces [platform]'s entry in set [set] (or the legacy list).
+  void _put(int? set, String platform, SocialConnectionResult entry) {
+    List<SocialConnectionResult> replace(List<SocialConnectionResult> list) =>
+        list.any((connection) => connection.platform == platform)
+            ? [
+                for (final connection in list)
+                  connection.platform == platform ? entry : connection,
+              ]
+            : [...list, entry];
+    final sets = this.sets;
+    if (sets == null) {
+      connections = replace(connections);
+    } else {
+      final index = (set ?? 1) - 1;
+      sets[index] = replace(sets[index]);
+    }
+  }
+
+  SocialConnectionResult? _entry(int? set, String platform) {
+    final list = sets == null ? connections : sets![(set ?? 1) - 1];
+    for (final connection in list) {
+      if (connection.platform == platform) return connection;
+    }
+    return null;
+  }
 
   @override
-  Future<List<SocialConnectionResult>> listSocialConnections() async => _list;
+  Future<List<SocialConnectionResult>> listSocialConnections() async {
+    loads += 1;
+    return _list;
+  }
 
   @override
-  Future<List<SocialConnectionResult>> refreshSocialConnections() async =>
-      _list;
+  Future<List<SocialConnectionResult>> refreshSocialConnections() async {
+    loads += 1;
+    return _list;
+  }
 
   @override
   Future<ReminderChannelSaveResult> createReminderChannel(String platform,
-      {required String displayName,
-      required ReminderAccountKind accountKind,
-      int? setNumber}) async {
+      {required String displayName, int? setNumber}) async {
     final error = createError;
-    if (error != null) throw error;
-    created.add((
-      platform: platform,
-      name: displayName,
-      kind: accountKind.apiValue,
-      set: setNumber
-    ));
-    connections = [
-      for (final connection in connections)
-        if (connection.platform == platform)
-          SocialConnectionResult(
-              platform: platform,
-              connected: true,
-              displayName: displayName,
-              connectionId: 'rem-$platform',
-              deliveryMode: reminderDeliveryMode,
-              accountKind: accountKind)
-        else
-          connection,
-    ];
+    if (error != null) {
+      beforeCreateError?.call();
+      throw error;
+    }
+    created.add((platform: platform, name: displayName, set: setNumber));
+    _put(setNumber, platform, _kind(platform, name: displayName));
     return ReminderChannelSaveResult(connections: _list);
   }
 
   @override
   Future<ReminderChannelSaveResult> updateReminderChannel(String platform,
-      {String? displayName,
-      ReminderAccountKind? accountKind,
-      int? setNumber}) async {
-    renamed.add((platform: platform, name: displayName));
-    connections = [
-      for (final connection in connections)
-        if (connection.platform == platform)
-          SocialConnectionResult(
-              platform: platform,
-              connected: true,
-              displayName: displayName,
-              connectionId: connection.connectionId,
-              deliveryMode: reminderDeliveryMode,
-              accountKind: connection.accountKind)
-        else
-          connection,
-    ];
+      {required String displayName, int? setNumber}) async {
+    renamed.add((platform: platform, name: displayName, set: setNumber));
+    _put(setNumber, platform, _kind(platform, name: displayName));
     return ReminderChannelSaveResult(connections: _list);
   }
 
   @override
   Future<void> disconnectSocialConnection(String platform,
       {String? connectionId}) async {
-    disconnected.add(platform);
-    connections = [
-      for (final connection in connections)
-        if (connection.platform == platform)
-          SocialConnectionResult(platform: platform, connected: false)
-        else
-          connection,
-    ];
+    disconnected.add((platform: platform, connectionId: connectionId));
+    final sets = this.sets;
+    final set = sets == null
+        ? null
+        : sets.indexWhere((list) => list.any((connection) =>
+                connection.platform == platform &&
+                connection.connectionId == connectionId)) +
+            1;
+    final old = _entry(set, platform);
+    _put(
+        set,
+        platform,
+        old?.deliveryMode == reminderDeliveryMode
+            ? _kind(platform)
+            : SocialConnectionResult(platform: platform, connected: false));
   }
 
   @override
@@ -199,39 +262,62 @@ class _Api extends PostDeeApiClient {
       throw const ApiException('offline');
 }
 
-List<SocialConnectionResult> _nothingConnected() => const [
-      SocialConnectionResult(platform: 'TIKTOK', connected: false),
-      SocialConnectionResult(platform: 'YOUTUBE_SHORTS', connected: false),
-      SocialConnectionResult(platform: 'INSTAGRAM_REELS', connected: false),
-      SocialConnectionResult(platform: 'FACEBOOK_REELS', connected: false),
+List<SocialConnectionResult> _nothingConnected() => [
+      const SocialConnectionResult(platform: 'TIKTOK', connected: false),
+      const SocialConnectionResult(
+          platform: 'YOUTUBE_SHORTS', connected: false),
+      const SocialConnectionResult(
+          platform: 'INSTAGRAM_REELS', connected: false),
+      const SocialConnectionResult(
+          platform: 'FACEBOOK_REELS', connected: false),
+      ..._kinds(),
     ];
 
-List<SocialConnectionResult> _withReminderGroup() => const [
-      SocialConnectionResult(platform: 'TIKTOK', connected: false),
-      SocialConnectionResult(platform: 'YOUTUBE_SHORTS', connected: false),
-      SocialConnectionResult(platform: 'INSTAGRAM_REELS', connected: false),
-      SocialConnectionResult(
+List<SocialConnectionResult> _withReminderGroup() => [
+      const SocialConnectionResult(platform: 'TIKTOK', connected: false),
+      const SocialConnectionResult(
+          platform: 'YOUTUBE_SHORTS', connected: false),
+      const SocialConnectionResult(
+          platform: 'INSTAGRAM_REELS', connected: false),
+      const SocialConnectionResult(
+          platform: 'FACEBOOK_REELS', connected: false),
+      ..._kinds(group: 'กลุ่มแม่ค้าออนไลน์'),
+    ];
+
+/// Every kind of Instagram and Facebook in one set.
+List<SocialConnectionResult> _everyKind() => [
+      const SocialConnectionResult(platform: 'TIKTOK', connected: false),
+      const SocialConnectionResult(
+          platform: 'YOUTUBE_SHORTS', connected: false),
+      const SocialConnectionResult(
+          platform: 'INSTAGRAM_REELS',
+          connected: true,
+          displayName: '@shop.ig',
+          connectionId: 'ig-1'),
+      const SocialConnectionResult(
           platform: 'FACEBOOK_REELS',
           connected: true,
-          displayName: 'กลุ่มแม่ค้าออนไลน์',
-          connectionId: 'rem-fb',
-          deliveryMode: reminderDeliveryMode,
-          accountKind: ReminderAccountKind.group),
+          displayName: 'My Shop',
+          connectionId: 'fb-1'),
+      ..._kinds(
+          personal: 'ร้านของฉัน', profile: 'โปรไฟล์ของฉัน', group: 'กลุ่มขายของ'),
     ];
 
 /// A free-plan member: Instagram and Facebook are locked for automatic
 /// posting and not connected.
-List<SocialConnectionResult> _basicMember() => const [
-      SocialConnectionResult(
+List<SocialConnectionResult> _basicMember({String? group}) => [
+      const SocialConnectionResult(
           platform: 'TIKTOK',
           connected: true,
           displayName: '@shop',
           connectionId: 'tt-1'),
-      SocialConnectionResult(platform: 'YOUTUBE_SHORTS', connected: false),
-      SocialConnectionResult(
+      const SocialConnectionResult(
+          platform: 'YOUTUBE_SHORTS', connected: false),
+      const SocialConnectionResult(
           platform: 'INSTAGRAM_REELS', connected: false, planLocked: true),
-      SocialConnectionResult(
+      const SocialConnectionResult(
           platform: 'FACEBOOK_REELS', connected: false, planLocked: true),
+      ..._kinds(group: group),
     ];
 
 void main() {
@@ -342,8 +428,8 @@ void main() {
       expect(saved, ['ร้านของฉัน']);
     });
 
-    testWidgets('an occupied slot is explained and the sheet stays open',
-        (tester) async {
+    testWidgets('a kind already in the account is explained and the sheet '
+        'stays open', (tester) async {
       _tallView(tester);
       await tester.pumpWidget(_app(Scaffold(
           body: ReminderChannelNameSheet(
@@ -353,9 +439,28 @@ void main() {
       await tester.pumpAndSettle();
       await _tap(tester, _key('reminder-channel-name-save'));
       expect(
-          find.textContaining('บัญชีนี้เชื่อม Facebook แบบโพสต์อัตโนมัติไว้แล้ว'),
+          _text('บัญชีนี้มี กลุ่ม Facebook แล้ว แต่ละบัญชีเพิ่มได้อย่างละ 1 '
+              'ถ้าต้องการเพิ่มอีก ใช้บัญชีอื่น'),
           findsOneWidget);
       expect(_key('reminder-channel-name-sheet'), findsOneWidget);
+    });
+
+    testWidgets('a kind already in the account, in English', (tester) async {
+      _tallView(tester);
+      await tester.pumpWidget(_app(
+          Scaffold(
+              body: ReminderChannelNameSheet(
+                  kind: ReminderAccountKind.personal,
+                  save: (_) async => throw const ApiException('occupied',
+                      statusCode: 409, code: 'SOCIAL_SLOT_OCCUPIED'))),
+          locale: const Locale('en')));
+      await tester.pumpAndSettle();
+      await _tap(tester, _key('reminder-channel-name-save'));
+      expect(
+          _text('Instagram personal account is already in this account. '
+              'Each account can have one of each. To add another, use '
+              'another account.'),
+          findsOneWidget);
     });
 
     testWidgets('renaming starts with the current name in English',
@@ -420,12 +525,24 @@ void main() {
       expect(_key('connect-account-type-reminder-plans'), findsOneWidget);
       await _tap(tester, _key('connect-account-type-reminder-use'));
       await _tap(tester, _key('reminder-channel-name-save'));
-      expect(api.created.single.kind, 'PERSONAL');
+      expect(api.created.single.platform, 'INSTAGRAM_PERSONAL');
       expect(api.links, isEmpty);
-      expect(_key('reminder-channel-row-INSTAGRAM_REELS'), findsOneWidget);
+      expect(_key('reminder-channel-row-INSTAGRAM_PERSONAL'), findsOneWidget);
       // A reminder channel is never locked.
-      expect(_key('profile-platform-plan-locked-INSTAGRAM_REELS'),
+      expect(_key('profile-platform-plan-locked-INSTAGRAM_PERSONAL'),
           findsNothing);
+
+      // The professional account can still be added, and still leads to
+      // the plans.
+      await _tap(tester, _key('profile-platform-add-INSTAGRAM_REELS'));
+      expect(
+          find.descendant(
+              of: _key('connect-account-type-personal'),
+              matching: _text('เพิ่มแล้ว · Instagram ส่วนตัว')),
+          findsOneWidget);
+      await _tap(tester, _key('connect-account-type-professional'));
+      expect(plansOpened, 2);
+      expect(api.links, isEmpty);
       expect(tester.takeException(), isNull);
     });
 
@@ -464,25 +581,34 @@ void main() {
       expect(_text('ใช้ได้เมื่อสมัครแพ็กเกจ'), findsNWidgets(2));
     });
 
-    testWidgets('a connected reminder channel shows no lock', (tester) async {
+    testWidgets('a saved reminder channel shows no lock', (tester) async {
       _tallView(tester);
       await tester.pumpWidget(_app(ConnectionsScreen(
-          apiClient: _Api([
-            ..._basicMember().take(3),
-            const SocialConnectionResult(
-                platform: 'FACEBOOK_REELS',
-                connected: true,
-                displayName: 'กลุ่มแม่ค้า',
-                connectionId: 'rem-fb',
-                deliveryMode: reminderDeliveryMode,
-                accountKind: ReminderAccountKind.group),
-          ]),
+          apiClient: _Api(_basicMember(group: 'กลุ่มแม่ค้า')),
           openPlans: (_) async {},
           launchConnectUrl: (_) async => true)));
       await tester.pumpAndSettle();
-      expect(_key('reminder-channel-row-FACEBOOK_REELS'), findsOneWidget);
+      expect(_key('reminder-channel-row-FACEBOOK_GROUP'), findsOneWidget);
       expect(_key('profile-platform-plan-locked-FACEBOOK_REELS'), findsNothing);
-      expect(_key('reminder-channel-remove-FACEBOOK_REELS'), findsOneWidget);
+      expect(_key('profile-platform-plan-locked-FACEBOOK_GROUP'), findsNothing);
+      expect(_key('reminder-channel-remove-FACEBOOK_GROUP'), findsOneWidget);
+      // The Page (to the plans) and the profile are still free.
+      expect(_key('profile-platform-add-FACEBOOK_REELS'), findsOneWidget);
+    });
+
+    testWidgets(
+        'with the switch off, a saved reminder channel keeps its group and '
+        'the locked Page offers the plans', (tester) async {
+      _tallView(tester);
+      await tester.pumpWidget(_app(ConnectionsScreen(
+          apiClient: _Api(_basicMember(group: 'กลุ่มแม่ค้า'), enabled: false),
+          openPlans: (_) async {},
+          launchConnectUrl: (_) async => true)));
+      await tester.pumpAndSettle();
+      expect(_key('reminder-channel-row-FACEBOOK_GROUP'), findsOneWidget);
+      expect(_key('profile-platform-add-FACEBOOK_REELS'), findsNothing);
+      expect(_key('profile-platform-plan-locked-action-FACEBOOK_REELS'),
+          findsOneWidget);
     });
   });
 
@@ -494,6 +620,8 @@ void main() {
       await tester.pumpWidget(_app(ConnectionsScreen(
           apiClient: api, launchConnectUrl: (_) async => true)));
       await tester.pumpAndSettle();
+      // Nothing added: one row with Connect, as before.
+      expect(_key('profile-platform-group-INSTAGRAM_REELS'), findsNothing);
 
       await _tap(tester, _key('profile-platform-connect-INSTAGRAM_REELS'));
       await _tap(tester, _key('connect-account-type-personal'));
@@ -503,20 +631,31 @@ void main() {
           _key('reminder-channel-name-field'), 'ร้านของฉัน');
       await _tap(tester, _key('reminder-channel-name-save'));
 
+      // The kind's own platform, never the brand.
       expect(api.created.single,
-          (platform: 'INSTAGRAM_REELS', name: 'ร้านของฉัน', kind: 'PERSONAL', set: null));
+          (platform: 'INSTAGRAM_PERSONAL', name: 'ร้านของฉัน', set: null));
       expect(_key('reminder-channel-name-sheet'), findsNothing);
-      expect(_key('reminder-channel-row-INSTAGRAM_REELS'), findsOneWidget);
-      expect(find.text('ร้านของฉัน'), findsOneWidget);
-      expect(_text('Instagram ส่วนตัว · แจ้งเตือนให้โพสต์เอง'), findsOneWidget);
+      final group = _key('profile-platform-group-INSTAGRAM_REELS');
+      expect(group, findsOneWidget);
+      expect(find.descendant(of: group, matching: _text('Instagram')),
+          findsOneWidget);
+      expect(_textOf(tester, 'reminder-channel-title-INSTAGRAM_PERSONAL'),
+          'ส่วนตัว · ร้านของฉัน');
+      expect(_textOf(tester, 'reminder-channel-detail-INSTAGRAM_PERSONAL'),
+          'แจ้งเตือนให้โพสต์เอง');
+      // The professional account is still free.
+      expect(_key('profile-platform-add-INSTAGRAM_REELS'), findsOneWidget);
+      expect(_key('profile-platform-connect-INSTAGRAM_REELS'), findsNothing);
       // No "connected" disconnect for a reminder channel.
       expect(_key('profile-platform-disconnect-INSTAGRAM_REELS'), findsNothing);
-      expect(_key('reminder-channel-rename-INSTAGRAM_REELS'), findsOneWidget);
-      expect(_key('reminder-channel-remove-INSTAGRAM_REELS'), findsOneWidget);
+      expect(_key('reminder-channel-rename-INSTAGRAM_PERSONAL'), findsOneWidget);
+      expect(_key('reminder-channel-remove-INSTAGRAM_PERSONAL'), findsOneWidget);
+      // Instagram counts once, by brand.
+      expect(_text('เชื่อมต่อแล้ว 1/4 ช่องทาง'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('the default name is not repeated under itself',
+    testWidgets('the default name is not repeated beside its kind',
         (tester) async {
       _tallView(tester);
       final api = _Api(_nothingConnected());
@@ -531,26 +670,22 @@ void main() {
       await _tap(tester, _key('reminder-channel-name-save'));
 
       expect(api.created.single.name, 'Instagram ส่วนตัว');
-      final row = _key('reminder-channel-row-INSTAGRAM_REELS');
-      expect(find.descendant(of: row, matching: _text('Instagram ส่วนตัว')),
-          findsOneWidget);
-      expect(
-          _plain(tester
-              .widget<Text>(_key('reminder-channel-detail-INSTAGRAM_REELS'))
-              .data!),
-          'แจ้งเตือนให้โพสต์เอง');
-      expect(_text('Instagram ส่วนตัว · แจ้งเตือนให้โพสต์เอง'), findsNothing);
+      expect(_textOf(tester, 'reminder-channel-title-INSTAGRAM_PERSONAL'),
+          'ส่วนตัว');
+      expect(_text('ส่วนตัว · Instagram ส่วนตัว'), findsNothing);
     });
 
-    testWidgets('renames and removes a reminder channel', (tester) async {
+    testWidgets('renames and removes a reminder channel by its kind',
+        (tester) async {
       _tallView(tester);
       final api = _Api(_withReminderGroup());
       await tester.pumpWidget(_app(ConnectionsScreen(
           apiClient: api, launchConnectUrl: (_) async => true)));
       await tester.pumpAndSettle();
-      expect(_text('กลุ่ม Facebook · แจ้งเตือนให้โพสต์เอง'), findsOneWidget);
+      expect(_textOf(tester, 'reminder-channel-title-FACEBOOK_GROUP'),
+          'กลุ่มแม่ค้าออนไลน์');
 
-      await _tap(tester, _key('reminder-channel-rename-FACEBOOK_REELS'));
+      await _tap(tester, _key('reminder-channel-rename-FACEBOOK_GROUP'));
       expect(
           tester
               .widget<TextField>(_key('reminder-channel-name-field'))
@@ -559,18 +694,138 @@ void main() {
           'กลุ่มแม่ค้าออนไลน์');
       await tester.enterText(_key('reminder-channel-name-field'), 'กลุ่มใหม่');
       await _tap(tester, _key('reminder-channel-name-save'));
-      expect(api.renamed.single, (platform: 'FACEBOOK_REELS', name: 'กลุ่มใหม่'));
-      expect(find.text('กลุ่มใหม่'), findsOneWidget);
+      expect(api.renamed.single,
+          (platform: 'FACEBOOK_GROUP', name: 'กลุ่มใหม่', set: null));
+      expect(_textOf(tester, 'reminder-channel-title-FACEBOOK_GROUP'),
+          'กลุ่มใหม่');
 
-      await _tap(tester, _key('reminder-channel-remove-FACEBOOK_REELS'));
+      await _tap(tester, _key('reminder-channel-remove-FACEBOOK_GROUP'));
       expect(_text('ลบช่องทางแจ้งเตือน กลุ่มใหม่?'), findsOneWidget);
       await _tap(tester, _key('reminder-channel-remove-cancel'));
       expect(api.disconnected, isEmpty);
-      await _tap(tester, _key('reminder-channel-remove-FACEBOOK_REELS'));
+      await _tap(tester, _key('reminder-channel-remove-FACEBOOK_GROUP'));
       await _tap(tester, _key('reminder-channel-remove-confirm'));
-      expect(api.disconnected, ['FACEBOOK_REELS']);
-      expect(_key('reminder-channel-row-FACEBOOK_REELS'), findsNothing);
+      expect(api.disconnected.single.platform, 'FACEBOOK_GROUP');
+      // Nothing left: the one row with Connect again.
+      expect(_key('reminder-channel-row-FACEBOOK_GROUP'), findsNothing);
+      expect(_key('profile-platform-group-FACEBOOK_REELS'), findsNothing);
       expect(_key('profile-platform-connect-FACEBOOK_REELS'), findsOneWidget);
+    });
+
+    testWidgets(
+        'every kind added: one row per kind under its brand and no Add',
+        (tester) async {
+      _tallView(tester, size: const Size(420, 2200));
+      await tester.pumpWidget(_app(ConnectionsScreen(
+          apiClient: _Api(_everyKind()), launchConnectUrl: (_) async => true)));
+      await tester.pumpAndSettle();
+      final instagram = _key('profile-platform-group-INSTAGRAM_REELS');
+      final facebook = _key('profile-platform-group-FACEBOOK_REELS');
+      expect(_key('profile-platform-add-INSTAGRAM_REELS'), findsNothing);
+      expect(_key('profile-platform-add-FACEBOOK_REELS'), findsNothing);
+      expect(_textOf(tester, 'profile-platform-kind-title-INSTAGRAM_REELS'),
+          'มืออาชีพ · @shop.ig');
+      expect(_textOf(tester, 'profile-platform-kind-title-FACEBOOK_REELS'),
+          'เพจ · My Shop');
+      expect(_textOf(tester, 'reminder-channel-title-FACEBOOK_PROFILE'),
+          'โปรไฟล์ส่วนตัว · โปรไฟล์ของฉัน');
+      expect(_textOf(tester, 'reminder-channel-title-FACEBOOK_GROUP'),
+          'กลุ่มขายของ');
+      // The automatic account keeps its disconnect, inside its group.
+      expect(
+          find.descendant(
+              of: instagram,
+              matching: _key('profile-platform-disconnect-INSTAGRAM_REELS')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: facebook,
+              matching: _key('reminder-channel-remove-FACEBOOK_PROFILE')),
+          findsOneWidget);
+      // The kinds sit in the order of the account type sheet.
+      expect(
+          tester.getTopLeft(_key('profile-platform-kind-row-FACEBOOK_REELS')).dy,
+          lessThan(tester
+              .getTopLeft(_key('reminder-channel-row-FACEBOOK_PROFILE'))
+              .dy));
+      expect(
+          tester.getTopLeft(_key('reminder-channel-row-FACEBOOK_PROFILE')).dy,
+          lessThan(tester
+              .getTopLeft(_key('reminder-channel-row-FACEBOOK_GROUP'))
+              .dy));
+      // TikTok and YouTube keep their one row.
+      expect(_key('profile-platform-connect-TIKTOK'), findsOneWidget);
+      expect(_key('profile-platform-group-TIKTOK'), findsNothing);
+      // Counted by brand: Instagram and Facebook once each.
+      expect(_text('เชื่อมต่อแล้ว 2/4 ช่องทาง'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'Add beside a connected professional account opens the sheet with it '
+        'marked, and adds the personal account', (tester) async {
+      _tallView(tester);
+      final api = _Api([
+        const SocialConnectionResult(platform: 'TIKTOK', connected: false),
+        const SocialConnectionResult(
+            platform: 'YOUTUBE_SHORTS', connected: false),
+        const SocialConnectionResult(
+            platform: 'INSTAGRAM_REELS',
+            connected: true,
+            displayName: '@shop.ig',
+            connectionId: 'ig-1'),
+        const SocialConnectionResult(
+            platform: 'FACEBOOK_REELS', connected: false),
+        ..._kinds(),
+      ]);
+      await tester.pumpWidget(_app(ConnectionsScreen(
+          apiClient: api, launchConnectUrl: (_) async => true)));
+      await tester.pumpAndSettle();
+      expect(_key('profile-platform-group-INSTAGRAM_REELS'), findsOneWidget);
+      await _tap(tester, _key('profile-platform-add-INSTAGRAM_REELS'));
+      expect(
+          find.descendant(
+              of: _key('connect-account-type-professional'),
+              matching: _text('เพิ่มแล้ว · @shop.ig')),
+          findsOneWidget);
+      expect(_key('connect-account-type-one-each'), findsOneWidget);
+      // The added professional account does nothing.
+      await _tap(tester, _key('connect-account-type-professional'));
+      expect(_key('connect-account-type-sheet'), findsOneWidget);
+      expect(api.links, isEmpty);
+
+      await _tap(tester, _key('connect-account-type-personal'));
+      await _tap(tester, _key('connect-account-type-reminder-use'));
+      await _tap(tester, _key('reminder-channel-name-save'));
+      expect(api.created.single.platform, 'INSTAGRAM_PERSONAL');
+      // Both Instagram kinds are in: no Add.
+      expect(_key('profile-platform-add-INSTAGRAM_REELS'), findsNothing);
+      expect(_key('reminder-channel-row-INSTAGRAM_PERSONAL'), findsOneWidget);
+      expect(_key('profile-platform-kind-row-INSTAGRAM_REELS'), findsOneWidget);
+    });
+
+    testWidgets(
+        'without reminder channels a connected account keeps its one row',
+        (tester) async {
+      _tallView(tester);
+      await tester.pumpWidget(_app(ConnectionsScreen(
+          apiClient: _Api([
+            const SocialConnectionResult(platform: 'TIKTOK', connected: false),
+            const SocialConnectionResult(
+                platform: 'YOUTUBE_SHORTS', connected: false),
+            const SocialConnectionResult(
+                platform: 'INSTAGRAM_REELS',
+                connected: true,
+                displayName: '@shop.ig',
+                connectionId: 'ig-1'),
+            const SocialConnectionResult(
+                platform: 'FACEBOOK_REELS', connected: false),
+          ], enabled: false),
+          launchConnectUrl: (_) async => true)));
+      await tester.pumpAndSettle();
+      expect(_key('profile-platform-group-INSTAGRAM_REELS'), findsNothing);
+      expect(_key('profile-platform-add-INSTAGRAM_REELS'), findsNothing);
+      expect(_key('profile-platform-disconnect-INSTAGRAM_REELS'), findsOneWidget);
     });
 
     testWidgets(
@@ -581,89 +836,178 @@ void main() {
       await tester.pumpWidget(_app(ConnectionsScreen(
           apiClient: api, launchConnectUrl: (_) async => true)));
       await tester.pumpAndSettle();
-      expect(_key('reminder-channel-row-FACEBOOK_REELS'), findsOneWidget);
+      expect(_key('reminder-channel-row-FACEBOOK_GROUP'), findsOneWidget);
+
+      // The Page can still be added; the sheet offers no reminder channel.
+      await _tap(tester, _key('profile-platform-add-FACEBOOK_REELS'));
+      expect(
+          find.descendant(
+              of: _key('connect-account-type-group'),
+              matching: _text('เพิ่มแล้ว · กลุ่มแม่ค้าออนไลน์')),
+          findsOneWidget);
+      await _tap(tester, _key('connect-account-type-profile'));
+      expect(_key('connect-account-type-reminder-PROFILE'), findsNothing);
+      expect(_key('connect-account-type-page-only'), findsOneWidget);
+      await _tap(tester, _key('connect-account-type-page-only-back'));
+      await _tap(tester, _key('connect-account-type-close'));
 
       await _tap(tester, _key('profile-platform-connect-INSTAGRAM_REELS'));
       await _tap(tester, _key('connect-account-type-personal'));
       expect(_key('connect-account-type-reminder-PERSONAL'), findsNothing);
     });
 
-    testWidgets('an occupied slot is explained on the name sheet',
-        (tester) async {
+    testWidgets(
+        'a kind added meanwhile is explained on the name sheet and the list '
+        'reloads', (tester) async {
       _tallView(tester);
-      final api = _Api(_nothingConnected())
+      final api = _Api(_nothingConnected());
+      api
         ..createError = const ApiException('occupied',
-            statusCode: 409, code: 'SOCIAL_SLOT_OCCUPIED');
+            statusCode: 409, code: 'SOCIAL_SLOT_OCCUPIED')
+        // Another phone added the group in the meantime.
+        ..beforeCreateError =
+            () => api._put(null, 'FACEBOOK_GROUP', _kind('FACEBOOK_GROUP',
+                name: 'กลุ่มจากอีกเครื่อง'));
       await tester.pumpWidget(_app(ConnectionsScreen(
           apiClient: api, launchConnectUrl: (_) async => true)));
       await tester.pumpAndSettle();
+      final loads = api.loads;
       await _tap(tester, _key('profile-platform-connect-FACEBOOK_REELS'));
       await _tap(tester, _key('connect-account-type-group'));
       await _tap(tester, _key('connect-account-type-reminder-use'));
       await _tap(tester, _key('reminder-channel-name-save'));
       expect(
-          find.textContaining('บัญชีนี้เชื่อม Facebook แบบโพสต์อัตโนมัติไว้แล้ว'),
+          _text('บัญชีนี้มี กลุ่ม Facebook แล้ว แต่ละบัญชีเพิ่มได้อย่างละ 1 '
+              'ถ้าต้องการเพิ่มอีก ใช้บัญชีอื่น'),
           findsOneWidget);
       expect(api.created, isEmpty);
+      expect(api.loads, greaterThan(loads));
+      // The page behind the sheet already shows the group.
+      expect(_key('reminder-channel-row-FACEBOOK_GROUP'), findsOneWidget);
+    });
+
+    testWidgets('account set 2 has its own kinds', (tester) async {
+      _tallView(tester);
+      final api = _Api(const [], sets: [
+        _withReminderGroup(),
+        _nothingConnected(),
+      ]);
+      await tester.pumpWidget(_app(ConnectionsScreen(
+          apiClient: api, launchConnectUrl: (_) async => true)));
+      await tester.pumpAndSettle();
+      expect(_key('reminder-channel-row-FACEBOOK_GROUP'), findsOneWidget);
+
+      await _tap(tester, _key('profile-account-set-selector'));
+      await _tap(tester, _key('profile-account-set-2'));
+      // Set 2 has no Facebook kind yet: one row with Connect.
+      expect(_key('reminder-channel-row-FACEBOOK_GROUP'), findsNothing);
+      expect(_key('profile-platform-connect-FACEBOOK_REELS'), findsOneWidget);
+
+      await _tap(tester, _key('profile-platform-connect-FACEBOOK_REELS'));
+      // Set 1's group is not set 2's.
+      expect(
+          find.descendant(
+              of: _key('connect-account-type-group'),
+              matching: _text('เพิ่มแล้ว · กลุ่มแม่ค้าออนไลน์')),
+          findsNothing);
+      await _tap(tester, _key('connect-account-type-group'));
+      await _tap(tester, _key('connect-account-type-reminder-use'));
+      await tester.enterText(_key('reminder-channel-name-field'), 'กลุ่มที่สอง');
+      await _tap(tester, _key('reminder-channel-name-save'));
+      expect(api.created.single,
+          (platform: 'FACEBOOK_GROUP', name: 'กลุ่มที่สอง', set: 2));
+      expect(_textOf(tester, 'reminder-channel-title-FACEBOOK_GROUP'),
+          'กลุ่มที่สอง');
+      expect(api.sets![0].firstWhere((c) => c.platform == 'FACEBOOK_GROUP')
+          .displayName, 'กลุ่มแม่ค้าออนไลน์');
     });
 
     group('website', () {
       setUp(() => PostDeeLayout.debugIsWebOverride = true);
       tearDown(() => PostDeeLayout.debugIsWebOverride = null);
 
-      testWidgets('a reminder card says reminder and offers rename / remove',
-          (tester) async {
+      testWidgets(
+          'a brand card lists its reminder kind with rename / remove and '
+          'offers Add', (tester) async {
         _tallView(tester, size: const Size(1440, 1200));
         await tester.pumpWidget(_app(ConnectionsScreen(
             apiClient: _Api(_withReminderGroup()), webLayout: true)));
         await tester.pumpAndSettle();
         final card = _key('web-channel-card-FACEBOOK_REELS');
         expect(
+            find.descendant(
+                of: card, matching: _key('web-channel-status-FACEBOOK_GROUP')),
+            findsOneWidget);
+        expect(
             find.descendant(of: card, matching: find.text('แจ้งเตือน')),
             findsOneWidget);
+        expect(_textOf(tester, 'web-channel-account-FACEBOOK_GROUP'),
+            'กลุ่มแม่ค้าออนไลน์');
+        expect(_textOf(tester, 'web-channel-detail-FACEBOOK_GROUP'),
+            'แจ้งเตือนให้โพสต์เอง');
         expect(
             find.descendant(
                 of: card,
-                matching: _text('กลุ่ม Facebook · แจ้งเตือนให้โพสต์เอง')),
-            findsOneWidget);
-        expect(
-            find.descendant(
-                of: card,
-                matching: _key('reminder-channel-rename-FACEBOOK_REELS')),
+                matching: _key('reminder-channel-rename-FACEBOOK_GROUP')),
             findsOneWidget);
         expect(
             find.descendant(
                 of: card,
                 matching: _key('profile-platform-disconnect-FACEBOOK_REELS')),
             findsNothing);
+        expect(
+            find.descendant(
+                of: card, matching: _key('profile-platform-add-FACEBOOK_REELS')),
+            findsOneWidget);
+        // Instagram has nothing added: its card is as before.
+        expect(_key('profile-platform-connect-INSTAGRAM_REELS'), findsOneWidget);
+        expect(tester.takeException(), isNull);
       });
 
-      testWidgets('a card with the default name says it once', (tester) async {
+      testWidgets('every kind added: no Add on the card', (tester) async {
+        _tallView(tester, size: const Size(1440, 1600));
+        await tester.pumpWidget(_app(ConnectionsScreen(
+            apiClient: _Api(_everyKind()), webLayout: true)));
+        await tester.pumpAndSettle();
+        expect(_key('profile-platform-add-INSTAGRAM_REELS'), findsNothing);
+        expect(_key('profile-platform-add-FACEBOOK_REELS'), findsNothing);
+        final instagram = _key('web-channel-card-INSTAGRAM_REELS');
+        expect(_textOf(tester, 'web-channel-account-INSTAGRAM_REELS'),
+            'มืออาชีพ · @shop.ig');
+        expect(
+            find.descendant(
+                of: instagram,
+                matching: _key('profile-platform-disconnect-INSTAGRAM_REELS')),
+            findsOneWidget);
+        expect(
+            find.descendant(
+                of: instagram,
+                matching: _key('reminder-channel-remove-INSTAGRAM_PERSONAL')),
+            findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('a kind with the default name says it once', (tester) async {
         _tallView(tester, size: const Size(1440, 1200));
         await tester.pumpWidget(_app(
             ConnectionsScreen(
-                apiClient: _Api(const [
-                  SocialConnectionResult(platform: 'TIKTOK', connected: false),
-                  SocialConnectionResult(
+                apiClient: _Api([
+                  const SocialConnectionResult(
+                      platform: 'TIKTOK', connected: false),
+                  const SocialConnectionResult(
                       platform: 'YOUTUBE_SHORTS', connected: false),
-                  SocialConnectionResult(
+                  const SocialConnectionResult(
                       platform: 'INSTAGRAM_REELS', connected: false),
-                  SocialConnectionResult(
-                      platform: 'FACEBOOK_REELS',
-                      connected: true,
-                      // Another case and a joiner still read as the default.
-                      displayName: 'facebook   GROUP\u2060',
-                      connectionId: 'rem-fb',
-                      deliveryMode: reminderDeliveryMode,
-                      accountKind: ReminderAccountKind.group),
+                  const SocialConnectionResult(
+                      platform: 'FACEBOOK_REELS', connected: false),
+                  // Another case and a joiner still read as the default.
+                  ..._kinds(group: 'facebook   GROUP⁠'),
                 ]),
                 webLayout: true),
             locale: const Locale('en')));
         await tester.pumpAndSettle();
-        expect(
-            _plain(tester
-                .widget<Text>(_key('web-channel-detail-FACEBOOK_REELS'))
-                .data!),
+        expect(_textOf(tester, 'web-channel-account-FACEBOOK_GROUP'), 'Group');
+        expect(_textOf(tester, 'web-channel-detail-FACEBOOK_GROUP'),
             'Reminds you to post');
       });
     });

@@ -23,12 +23,34 @@ enum SocialPlatform {
     apiValue: 'INSTAGRAM_REELS',
     color: Color(0xFFE1306C),
   ),
+  // The reminder kinds (2026-12-17) sit right after their brand: enum order
+  // is display order. PostDee cannot post to them; it reminds the member to
+  // post by hand (social_platform_kinds.dart). Their labels here are the
+  // English fallback; screens show `localizedLabel`.
+  instagramPersonal(
+    label: 'Instagram personal account',
+    shortLabel: 'Instagram',
+    apiValue: 'INSTAGRAM_PERSONAL',
+    color: Color(0xFFE1306C),
+  ),
   facebookReels(
     // Facebook Reels publishing supports Pages. Keep the enum/API value for
     // stored-post compatibility.
     label: 'Facebook Reels',
     shortLabel: 'Facebook',
     apiValue: 'FACEBOOK_REELS',
+    color: Color(0xFF1877F2),
+  ),
+  facebookProfile(
+    label: 'Facebook profile',
+    shortLabel: 'Facebook',
+    apiValue: 'FACEBOOK_PROFILE',
+    color: Color(0xFF1877F2),
+  ),
+  facebookGroup(
+    label: 'Facebook group',
+    shortLabel: 'Facebook',
+    apiValue: 'FACEBOOK_GROUP',
     color: Color(0xFF1877F2),
   ),
   threads(

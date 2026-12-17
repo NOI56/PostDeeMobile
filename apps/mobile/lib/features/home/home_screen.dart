@@ -18,6 +18,7 @@ import '../link_in_bio/link_in_bio_screen.dart';
 import '../notifications/post_result_signal.dart';
 import '../notifications/push_notification.dart';
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import '../platforms/social_platform_logo.dart';
 import '../posts/post_detail_screen.dart';
 import '../posts/posts_screen.dart';
@@ -1992,7 +1993,7 @@ class _LatestPostRow extends StatelessWidget {
     final title = caption.isEmpty ? _relativeTime(languageCode) : caption;
     final sub = platforms.isEmpty
         ? _relativeTime(languageCode)
-        : platforms.map((p) => p.label).join(' · ');
+        : platforms.map((p) => p.localizedLabel(languageCode)).join(' · ');
 
     return Semantics(
       button: true,

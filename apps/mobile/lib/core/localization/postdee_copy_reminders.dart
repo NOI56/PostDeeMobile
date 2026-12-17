@@ -19,9 +19,9 @@ const remindersUiTranslations = <String, (String, String)>{
     'Hãy cập nhật PostDee để đăng lên kênh nhắc đăng.',
     'I-update ang PostDee para makapag-post sa mga reminder channel.'
   ),
-  'This account already has this channel connected for automatic posting. Disconnect it first, or add it to another account.': (
-    'Tài khoản này đã kết nối kênh này để đăng tự động. Hãy ngắt kết nối trước, hoặc thêm vào tài khoản khác.',
-    'Nakakonekta na ang channel na ito sa account na ito para sa awtomatikong pag-post. I-disconnect muna ito, o idagdag sa ibang account.'
+  'This account already has this kind of channel. Remove it first, or add it to another account.': (
+    'Tài khoản này đã có loại kênh này. Hãy xóa kênh cũ trước, hoặc thêm vào tài khoản khác.',
+    'May ganitong uri ng channel na ang account na ito. Alisin muna ito, o idagdag sa ibang account.'
   ),
   'Use a name of 1 to 60 characters.': (
     'Hãy đặt tên dài từ 1 đến 60 ký tự.',
@@ -101,9 +101,9 @@ const remindersUiTranslations = <String, (String, String)>{
   'Reminder': ('Nhắc đăng', 'Paalala'),
   // Name sheet.
   'Enter a name first.': ('Hãy nhập tên trước.', 'Maglagay muna ng pangalan.'),
-  'This account already has {app} connected for automatic posting. Disconnect it first, or add it to another account.': (
-    'Tài khoản này đã kết nối {app} để đăng tự động. Hãy ngắt kết nối trước, hoặc thêm vào tài khoản khác.',
-    'Nakakonekta na ang {app} sa account na ito para sa awtomatikong pag-post. I-disconnect muna ito, o idagdag sa ibang account.'
+  '{kind} is already in this account. Each account can have one of each. To add another, use another account.': (
+    '{kind} đã có trong tài khoản này. Mỗi tài khoản có được một kênh mỗi loại. Để thêm kênh khác, hãy dùng tài khoản khác.',
+    'Nasa account na ito na ang {kind}. Isa lang sa bawat uri ang puwede sa bawat account. Para magdagdag ng isa pa, gumamit ng ibang account.'
   ),
   'This account is over your plan, so no channel can be added. Choose another account or upgrade.': (
     'Tài khoản này vượt quá gói của bạn nên không thể thêm kênh. Hãy chọn tài khoản khác hoặc nâng cấp.',
@@ -341,6 +341,14 @@ const remindersUiTranslations = <String, (String, String)>{
     'Walang {app} app sa phone na ito. I-install ang {app} at subukang muli, o ipadala ang clip sa ibang app.'
   ),
   'Send the clip again': ('Gửi lại clip', 'Ipadala muli ang clip'),
+  // Several Instagram and Facebook kinds in one account (2026-12-18): the
+  // channels page's brand groups and the account type sheet.
+  'Add': ('Thêm', 'Magdagdag'),
+  'Added': ('Đã thêm', 'Naidagdag na'),
+  'Each account can have one of each. To add another, use another account.': (
+    'Mỗi tài khoản có được một kênh mỗi loại. Để thêm kênh khác, hãy dùng tài khoản khác.',
+    'Isa lang sa bawat uri ang puwede sa bawat account. Para magdagdag ng isa pa, gumamit ng ibang account.'
+  ),
   '· Reminder channels use no post credits': (
     '· Kênh nhắc đăng không dùng lượt đăng',
     '· Walang post credit na nagagamit ang mga reminder channel'
@@ -354,8 +362,8 @@ const remindersJapaneseUiTranslations = <String, String>{
       'リマインダーチャンネルは自動投稿のチャンネルと別々に投稿する必要があります。同じ種類のチャンネルだけを選んでください。',
   'Update PostDee to post to reminder channels.':
       'リマインダーチャンネルに投稿するには、PostDeeを更新してください。',
-  'This account already has this channel connected for automatic posting. Disconnect it first, or add it to another account.':
-      'このアカウントには、このチャンネルが自動投稿用にすでに連携されています。先に連携を解除するか、別のアカウントに追加してください。',
+  'This account already has this kind of channel. Remove it first, or add it to another account.':
+      'このアカウントにはこの種類のチャンネルがすでにあります。先に削除するか、別のアカウントに追加してください。',
   'Use a name of 1 to 60 characters.': '名前は1〜60文字にしてください。',
   'This reminder channel is gone. Refresh and try again.':
       'このリマインダーチャンネルはなくなりました。更新してからもう一度お試しください。',
@@ -388,8 +396,8 @@ const remindersJapaneseUiTranslations = <String, String>{
       '通知がオフになっています。リマインダーを受け取るには、スマホの設定で通知をオンにしてください。',
   'Reminder': 'リマインダー',
   'Enter a name first.': '先に名前を入力してください。',
-  'This account already has {app} connected for automatic posting. Disconnect it first, or add it to another account.':
-      'このアカウントには{app}が自動投稿用にすでに連携されています。先に連携を解除するか、別のアカウントに追加してください。',
+  '{kind} is already in this account. Each account can have one of each. To add another, use another account.':
+      '{kind}はすでにこのアカウントにあります。各アカウントに追加できるのは種類ごとに1つです。もう1つ追加するには、別のアカウントを使ってください。',
   'This account is over your plan, so no channel can be added. Choose another account or upgrade.':
       'このアカウントはプランの上限を超えているため、チャンネルを追加できません。別のアカウントを選ぶか、アップグレードしてください。',
   'Could not save. Please try again.': '保存できませんでした。もう一度お試しください。',
@@ -492,6 +500,10 @@ const remindersJapaneseUiTranslations = <String, String>{
   "{app} isn't on this phone. Install {app} and try again, or send the clip to another app.":
       'このスマホに{app}アプリが見つかりません。{app}をインストールしてもう一度試すか、動画を別のアプリに送ってください。',
   'Send the clip again': '動画をもう一度送る',
+  'Add': '追加',
+  'Added': '追加済み',
+  'Each account can have one of each. To add another, use another account.':
+      '各アカウントに追加できるのは種類ごとに1つです。もう1つ追加するには、別のアカウントを使ってください。',
   '· Reminder channels use no post credits':
       '・リマインダーチャンネルはクレジットを使いません',
 };
@@ -503,8 +515,8 @@ const remindersSpanishUiTranslations = <String, String>{
       'Los canales de recordatorio se publican aparte de los canales automáticos. Elige canales de un solo tipo.',
   'Update PostDee to post to reminder channels.':
       'Actualiza PostDee para publicar en canales de recordatorio.',
-  'This account already has this channel connected for automatic posting. Disconnect it first, or add it to another account.':
-      'Esta cuenta ya tiene este canal conectado para publicar automáticamente. Desconéctalo primero o agrégalo a otra cuenta.',
+  'This account already has this kind of channel. Remove it first, or add it to another account.':
+      'Esta cuenta ya tiene un canal de este tipo. Elimínalo primero o agrégalo a otra cuenta.',
   'Use a name of 1 to 60 characters.': 'Usa un nombre de 1 a 60 caracteres.',
   'This reminder channel is gone. Refresh and try again.':
       'Este canal de recordatorio ya no existe. Actualiza e inténtalo de nuevo.',
@@ -540,8 +552,8 @@ const remindersSpanishUiTranslations = <String, String>{
       'Las notificaciones están desactivadas. Actívalas en la configuración del teléfono para recibir recordatorios.',
   'Reminder': 'Recordatorio',
   'Enter a name first.': 'Primero escribe un nombre.',
-  'This account already has {app} connected for automatic posting. Disconnect it first, or add it to another account.':
-      'Esta cuenta ya tiene {app} conectado para publicar automáticamente. Desconéctalo primero o agrégalo a otra cuenta.',
+  '{kind} is already in this account. Each account can have one of each. To add another, use another account.':
+      '{kind} ya está en esta cuenta. Cada cuenta puede tener uno de cada tipo. Para agregar otro, usa otra cuenta.',
   'This account is over your plan, so no channel can be added. Choose another account or upgrade.':
       'Esta cuenta supera tu plan, así que no se pueden agregar canales. Elige otra cuenta o mejora tu plan.',
   'Could not save. Please try again.': 'No se pudo guardar. Inténtalo de nuevo.',
@@ -650,6 +662,10 @@ const remindersSpanishUiTranslations = <String, String>{
   "{app} isn't on this phone. Install {app} and try again, or send the clip to another app.":
       '{app} no está en este teléfono. Instala {app} e inténtalo de nuevo, o envía el clip a otra app.',
   'Send the clip again': 'Enviar el clip de nuevo',
+  'Add': 'Agregar',
+  'Added': 'Agregado',
+  'Each account can have one of each. To add another, use another account.':
+      'Cada cuenta puede tener uno de cada tipo. Para agregar otro, usa otra cuenta.',
   '· Reminder channels use no post credits':
       '· Los canales de recordatorio no usan créditos',
 };
@@ -661,8 +677,8 @@ const remindersPortugueseUiTranslations = <String, String>{
       'Os canais de lembrete são publicados separados dos canais automáticos. Escolha canais de um só tipo.',
   'Update PostDee to post to reminder channels.':
       'Atualize o PostDee para publicar em canais de lembrete.',
-  'This account already has this channel connected for automatic posting. Disconnect it first, or add it to another account.':
-      'Esta conta já tem este canal conectado para publicar automaticamente. Desconecte primeiro ou adicione em outra conta.',
+  'This account already has this kind of channel. Remove it first, or add it to another account.':
+      'Esta conta já tem um canal deste tipo. Remova primeiro ou adicione em outra conta.',
   'Use a name of 1 to 60 characters.': 'Use um nome de 1 a 60 caracteres.',
   'This reminder channel is gone. Refresh and try again.':
       'Este canal de lembrete não existe mais. Atualize e tente de novo.',
@@ -698,8 +714,8 @@ const remindersPortugueseUiTranslations = <String, String>{
       'As notificações estão desativadas. Ative nas configurações do celular para receber lembretes.',
   'Reminder': 'Lembrete',
   'Enter a name first.': 'Digite um nome primeiro.',
-  'This account already has {app} connected for automatic posting. Disconnect it first, or add it to another account.':
-      'Esta conta já tem o {app} conectado para publicar automaticamente. Desconecte primeiro ou adicione em outra conta.',
+  '{kind} is already in this account. Each account can have one of each. To add another, use another account.':
+      '{kind} já está nesta conta. Cada conta pode ter um de cada tipo. Para adicionar outro, use outra conta.',
   'This account is over your plan, so no channel can be added. Choose another account or upgrade.':
       'Esta conta passou do seu plano, então não dá para adicionar canais. Escolha outra conta ou faça upgrade.',
   'Could not save. Please try again.': 'Não foi possível salvar. Tente de novo.',
@@ -808,6 +824,10 @@ const remindersPortugueseUiTranslations = <String, String>{
   "{app} isn't on this phone. Install {app} and try again, or send the clip to another app.":
       'O {app} não está neste celular. Instale o {app} e tente de novo, ou envie o clipe para outro app.',
   'Send the clip again': 'Enviar o clipe de novo',
+  'Add': 'Adicionar',
+  'Added': 'Adicionado',
+  'Each account can have one of each. To add another, use another account.':
+      'Cada conta pode ter um de cada tipo. Para adicionar outro, use outra conta.',
   '· Reminder channels use no post credits':
       '· Canais de lembrete não usam créditos',
 };

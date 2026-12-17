@@ -9,6 +9,7 @@ import '../../core/network/api_error_message.dart';
 import '../../core/platform/postdee_background_send.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import '../platforms/social_platform_logo.dart';
 import '../posts/posts_screen.dart';
 import '../reminders/reminder_finish_screen.dart';
@@ -783,7 +784,7 @@ class _PublishingViewState extends State<_PublishingView>
                               SocialPlatformLogo(platform: platform, size: 16)),
                       const SizedBox(width: 6),
                       Flexible(
-                        child: PostDeeBalancedWrap(child: Text(platform.label,
+                        child: PostDeeBalancedWrap(child: Text(platform.localizedLabel(postDeeLanguageCode(context)),
                             style: TextStyle(
                                 fontSize: AppTheme.fontMicro,
                                 color: AppTheme.textPrimary,
@@ -1320,9 +1321,10 @@ class _PublishDoneView extends StatelessWidget {
     return null;
   }
 
-  String _platformLabel(SocialPlatform platform) {
+  String _platformLabel(BuildContext context, SocialPlatform platform) {
     final outcome = _outcomeFor(platform);
-    return outcome == null ? platform.label : '${platform.label} · $outcome';
+    final label = platform.localizedLabel(postDeeLanguageCode(context));
+    return outcome == null ? label : '$label · $outcome';
   }
 
   @override
@@ -1478,7 +1480,7 @@ class _PublishDoneView extends StatelessWidget {
                             const SizedBox(width: 6),
                             Flexible(
                               child: PublishFlowText(
-                                _platformLabel(platform),
+                                _platformLabel(context, platform),
                                 style: TextStyle(
                                   fontSize: AppTheme.fontCaption,
                                   fontWeight: FontWeight.w600,
@@ -1625,7 +1627,7 @@ class _SeparateDoneRows extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    platform.label,
+                    platform.localizedLabel(postDeeLanguageCode(context)),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTheme.labelText.copyWith(

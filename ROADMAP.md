@@ -64,7 +64,10 @@ Core items:
 - Reminder channels (owner decisions 2026-12-16, built 2026-12-16, off until
   the owner turns on `REMINDER_CHANNELS`): Instagram personal accounts and
   Facebook personal profiles or groups, which no provider can post to, are
-  added by name only. At the post time PostDee sends a push; the Android app
+  added by name only; since 2026-12-18 each kind is its own platform, so an
+  account set holds one of each kind beside the automatic Instagram and
+  Facebook Page (owner request 2026-12-17,
+  `docs/superpowers/plans/2026-12-17-ig-fb-kinds-per-account-set.md`). At the post time PostDee sends a push; the Android app
   downloads the clip, copies the caption and hands the clip to the Instagram
   or Facebook app (gallery or share-menu fallback), and the member posts there
   and answers "posted" or "didn't post" within 7 days. Every plan, Basic

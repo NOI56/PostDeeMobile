@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/calendar_days.dart';
 import '../shared/post_schedule_policy.dart';
@@ -173,7 +174,7 @@ class _SeparateScheduleRow extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    platform.label,
+                    platform.localizedLabel(postDeeLanguageCode(context)),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTheme.labelText.copyWith(
@@ -442,8 +443,10 @@ class _PlatformScheduleSheetState extends State<_PlatformScheduleSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             PostDeeSheetHeader(
-              title: reviewText(context, 'เวลาโพสต์ · ${widget.platform.label}',
-                  'Post time · ${widget.platform.label}'),
+              title: reviewText(
+                  context,
+                  'เวลาโพสต์ · ${thaiChannelLabel(widget.platform)}',
+                  'Post time · ${widget.platform.localizedLabel(postDeeLanguageCode(context))}'),
               leading: ExcludeSemantics(
                 child: SocialPlatformLogo(platform: widget.platform, size: 28),
               ),

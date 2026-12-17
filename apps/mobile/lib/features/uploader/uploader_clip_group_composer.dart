@@ -698,7 +698,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
                     for (final entry
                         in c.settings[item.draftId]?.platformCaptions.entries ??
                             <MapEntry<SocialPlatform, String>>[])
-                      '${entry.key.label}: ${entry.value}',
+                      '${entry.key.localizedLabel(postDeeLanguageCode(context))}: ${entry.value}',
                   ].join('\n')))),
           ],
         ),
@@ -772,8 +772,8 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
                 c.settings[item.draftId]!.youtubeTitle.trim().isNotEmpty)) {
           return uploaderText(
               context,
-              'เพิ่มแคปชั่น ${platform.label} ก่อนโพสต์',
-              'Add a ${platform.label} caption before posting');
+              'เพิ่มแคปชั่น ${thaiChannelLabel(platform)} ก่อนโพสต์',
+              'Add a ${platform.localizedLabel(postDeeLanguageCode(context))} caption before posting');
         }
       }
       final issue = validatePlatformPublishPreflight(
@@ -1235,7 +1235,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
               // attention gets a line, as in the single-post composer
               // (owner decision 2026-12-01; launch audit C4).
               readinessLabels: {
-                for (final platform in _connectedPlatforms)
+                for (final platform in _checkedConnectedPlatforms)
                   if (_channelReadinessError != null ||
                       _channelReadiness[platform]?.state !=
                           SocialPublishingState.ready)

@@ -117,6 +117,22 @@ void main() {
           findsNothing);
     });
 
+    testWidgets('a reminder kind still named after itself shows the name once',
+        (tester) async {
+      await pumpSummary(tester,
+          platforms: const [
+            SocialPlatform.instagramPersonal,
+            SocialPlatform.facebookGroup,
+          ],
+          connectionDisplayNames: const {
+            SocialPlatform.instagramPersonal: 'Instagram ส่วนตัว',
+            SocialPlatform.facebookGroup: 'ตลาดนัดออนไลน์',
+          },
+          locale: const Locale('th'));
+      expect(find.text('Instagram ส่วนตัว'), findsOneWidget);
+      expect(find.text('ตลาดนัดออนไลน์'), findsOneWidget);
+    });
+
     testWidgets('an automatic Instagram row keeps its settings',
         (tester) async {
       await pumpSummary(tester,

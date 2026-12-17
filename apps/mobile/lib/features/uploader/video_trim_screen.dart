@@ -6,9 +6,11 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../core/localization/postdee_text.dart';
 import '../../core/auth/auth_session.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_notice.dart';
@@ -548,8 +550,8 @@ class _VideoTrimScreenState extends State<VideoTrimScreen>
           _active = platform;
           _rangeProblem = trimText(
               context,
-              'ช่วงนี้ยังใช้กับ ${platform.label} ไม่ได้ ลองปรับอีกครั้ง',
-              'This section does not fit ${platform.label} yet. Adjust it and try again.');
+              'ช่วงนี้ยังใช้กับ ${thaiChannelLabel(platform)} ไม่ได้ ลองปรับอีกครั้ง',
+              'This section does not fit ${platform.localizedLabel(postDeeLanguageCode(context))} yet. Adjust it and try again.');
         });
         return;
       }
@@ -871,7 +873,7 @@ class _VideoTrimScreenState extends State<VideoTrimScreen>
                 onSelected: (_) => _selectChannel(platform),
                 avatar: SocialPlatformLogo(
                     platform: platform, size: 20, flat: true),
-                label: PostDeeOneLine(child: Text(platform.label)),
+                label: PostDeeOneLine(child: Text(platform.localizedLabel(postDeeLanguageCode(context)))),
                 showCheckmark: false,
               ),
             ),

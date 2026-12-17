@@ -6,7 +6,9 @@ import 'package:flutter/material.dart';
 
 import '../../core/auth/auth_session.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/localization/postdee_text.dart';
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/postdee_card.dart';
 import '../shared/postdee_line_breaks.dart';
@@ -94,11 +96,15 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
         : null;
   }
 
+  // A reminder kind follows its brand's limit, so it sits next to it.
   static const _platformOrder = [
     SocialPlatform.facebookReels,
+    SocialPlatform.facebookProfile,
+    SocialPlatform.facebookGroup,
     SocialPlatform.youtubeShorts,
     SocialPlatform.tiktok,
     SocialPlatform.instagramReels,
+    SocialPlatform.instagramPersonal,
     SocialPlatform.threads,
   ];
   final _selected = <SocialPlatform>{};
@@ -123,6 +129,9 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
   /// Bumped when the parts change for any reason other than removing a part
   /// or undoing that, so only those two ease their rows in and out.
   int _partsMotionEpoch = 0;
+
+  String _label(SocialPlatform platform) =>
+      platform.localizedLabel(postDeeLanguageCode(context));
 
   List<SocialPlatform> get _available => _platformOrder
       .where(
@@ -267,7 +276,7 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
       }
     }
     if (reset.isNotEmpty) {
-      final names = reset.map((platform) => platform.label).join(' · ');
+      final names = reset.map(_label).join(' · ');
       _rangeNotice = clipSplitText(
           context,
           'คืนช่วงเวลาของ $names เป็นอัตโนมัติ เพราะวิธีแบ่งหรือข้อกำหนดเปลี่ยน กรุณาตรวจอีกครั้ง',
@@ -787,7 +796,7 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
                   children: [
                     PostDeeOneLine(
                       alignment: AlignmentDirectional.centerStart,
-                      child: Text(platform.label,
+                      child: Text(_label(platform),
                           style: AppTheme.bodyStrong.copyWith(
                               color: included
                                   ? AppTheme.textPrimary
@@ -923,7 +932,7 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
                             value: _selected.contains(platform),
                             title: PostDeeOneLine(
                                 alignment: AlignmentDirectional.centerStart,
-                                child: Text(platform.label)),
+                                child: Text(_label(platform))),
                             subtitle: PostDeeBalancedWrap(child: Text(
                                 keepWordsTogether(_channelLimit(platform)))),
                             onChanged: !_canSelect(platform) || _locked
@@ -983,7 +992,7 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
               leading: ExcludeSemantics(
                   child: SocialPlatformLogo(platform: platform, size: 28)),
               title:
-                  '${platform.label} · ${clipSplitPartsText(context, channel.segments.length)}',
+                  '${_label(platform)} · ${clipSplitPartsText(context, channel.segments.length)}',
               subtitle: keepWordsTogether(clipSplitText(context,
                   'ตอนละไม่เกิน $maximum นาที', 'Up to $maximum min per part')),
               closeKey: const ValueKey('clip-split-parts-close'),

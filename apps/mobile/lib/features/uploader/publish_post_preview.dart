@@ -4,8 +4,10 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
@@ -54,6 +56,8 @@ class PublishPostPreviewData {
   final PictureContentBox? coverContent;
 }
 
+// A reminder kind (2026-12-17) previews as its brand: an Instagram
+// personal account as Instagram, a Facebook profile or group as Facebook.
 const _supportedPlatforms = {
   SocialPlatform.tiktok,
   SocialPlatform.youtubeShorts,
@@ -62,8 +66,14 @@ const _supportedPlatforms = {
   SocialPlatform.threads,
 };
 
-String _label(SocialPlatform platform) =>
-    platform == SocialPlatform.facebookReels ? 'Facebook' : platform.label;
+/// A channel's name on its chip: a reminder kind by its kind in
+/// [languageCode], so a Facebook profile and group can be told apart.
+String _label(SocialPlatform platform, String languageCode) =>
+    platform.isReminder
+        ? platform.localizedLabel(languageCode)
+        : platform == SocialPlatform.facebookReels
+            ? 'Facebook'
+            : platform.label;
 
 /// A local visual approximation. Playback and publishing remain caller-owned.
 class PublishPostPreviewPane extends StatefulWidget {
@@ -97,7 +107,7 @@ class _PublishPostPreviewPaneState extends State<PublishPostPreviewPane> {
     final seen = <SocialPlatform>{};
     return [
       for (final channel in widget.data.channels)
-        if (_supportedPlatforms.contains(channel.platform) &&
+        if (_supportedPlatforms.contains(channel.platform.brand) &&
             seen.add(channel.platform))
           channel
     ];
@@ -135,8 +145,9 @@ class _PublishPostPreviewPaneState extends State<PublishPostPreviewPane> {
     setState(() => _showCover = !_showCover);
   }
 
-  // Instagram uses the chosen frame as it is, so it needs no note.
-  String? _coverNote(SocialPlatform? platform) => switch (platform) {
+  // Instagram uses the chosen frame as it is, so it needs no note. A
+  // reminder kind takes its brand's note.
+  String? _coverNote(SocialPlatform? platform) => switch (platform?.brand) {
         SocialPlatform.tiktok =>
           'TikTok ใช้เฟรมนี้เมื่อโพสต์ตรง ถ้าส่งเป็นร่างใน TikTok ให้เลือกหน้าปกใน TikTok',
         SocialPlatform.youtubeShorts =>
@@ -164,7 +175,8 @@ class _PublishPostPreviewPaneState extends State<PublishPostPreviewPane> {
                         'preview-platform-${candidate.platform.apiValue}'),
                     avatar: SocialPlatformLogo(
                         platform: candidate.platform, size: 18),
-                    label: Text(_label(candidate.platform)),
+                    label: Text(_label(
+                        candidate.platform, postDeeLanguageCode(context))),
                     selected: candidate.platform == channel?.platform,
                     showCheckmark: false,
                     onSelected: (_) => setState(() {
@@ -272,7 +284,8 @@ class _PublishPostPreviewPaneState extends State<PublishPostPreviewPane> {
             if (!compact && !watchStyle)
               Padding(
                 padding: const EdgeInsets.only(top: 4, bottom: 8),
-                child: PostDeeBalancedWrap(child: Text(_label(channel.platform),
+                child: PostDeeBalancedWrap(child: Text(
+                    _label(channel.platform, postDeeLanguageCode(context)),
                     style: style.copyWith(color: secondary, fontSize: 11))),
               ),
             if (channel.platform == SocialPlatform.youtubeShorts &&
@@ -529,7 +542,7 @@ class _PublishPostPreviewPaneState extends State<PublishPostPreviewPane> {
               MediaQuery.textScalerOf(context).scale(14) <= 20;
           // Facebook and Threads show the caption above the video.
           final overlay = channel != null &&
-              channel.platform != SocialPlatform.facebookReels &&
+              channel.platform.brand != SocialPlatform.facebookReels &&
               channel.platform != SocialPlatform.threads &&
               constraints.maxHeight >= 280 &&
               !shortWide &&

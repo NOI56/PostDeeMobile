@@ -795,7 +795,7 @@ extension _UploaderPublishFiles on _UploaderScreenState {
           // is encoded within Instagram's limits, so it needs no own copy.
           // Threads takes Instagram's file, so it keeps the same limits.
           spec: sentWith(PublishVideoVariant.main).any((platform) =>
-                  platform == SocialPlatform.instagramReels ||
+                  platform.brand == SocialPlatform.instagramReels ||
                   platform == SocialPlatform.threads)
               ? _instagramRemuxLimits
               : null,

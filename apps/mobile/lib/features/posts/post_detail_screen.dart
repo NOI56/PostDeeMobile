@@ -13,6 +13,7 @@ import '../../core/theme/app_theme.dart';
 import '../notifications/post_result_signal.dart';
 import '../platforms/connections_screen.dart';
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import '../platforms/social_platform_logo.dart';
 import '../reminders/reminder_finish_screen.dart';
 import '../reminders/reminder_post_card.dart';
@@ -841,7 +842,8 @@ class _PostDetailScreenState extends State<PostDetailScreen>
             ),
             onPressed: () => _openPostLink(link),
             child: PostDeeBalancedWrap(child: Text(
-                _text('เปิดใน ${platform.label}', 'Open in ${platform.label}'))),
+                _text('เปิดใน ${thaiChannelLabel(platform)}',
+                    'Open in ${platform.localizedLabel(postDeeLanguageCode(context))}'))),
           ),
         ),
         IconButton(
@@ -900,7 +902,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 PostDeeBalancedWrap(child: Text(
-                  platform.label,
+                  platform.localizedLabel(postDeeLanguageCode(context)),
                   style: TextStyle(
                     fontSize: AppTheme.fontLabel,
                     fontWeight: FontWeight.w700,
@@ -1241,7 +1243,8 @@ class _PostDetailScreenState extends State<PostDetailScreen>
         context: context,
         builder: (context) => AlertDialog(
               title: PostDeeBalancedWrap(child: Text(_postDetailText(context,
-                  'ตรวจ ${platform.label} ก่อนส่งใหม่', 'Check ${platform.label} before posting again'))),
+                  'ตรวจ ${thaiChannelLabel(platform)} ก่อนส่งใหม่',
+                  'Check ${platform.localizedLabel(postDeeLanguageCode(context))} before posting again'))),
               content: SingleChildScrollView(
                   child: PostDeeBalancedWrap(child: Text(_postDetailText(
                 context,
@@ -1698,7 +1701,8 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                 const SizedBox(height: 5),
                 if (_post.hasPlatformCaptions)
                   for (final platform in _platforms) ...[
-                    PostDeeBalancedWrap(child: Text(platform.label,
+                    PostDeeBalancedWrap(child: Text(
+                        platform.localizedLabel(postDeeLanguageCode(context)),
                         style: Theme.of(context).textTheme.labelMedium)),
                     PostDeeBalancedWrap(child: Text(_post.effectiveCaption(platform.apiValue),
                         key: ValueKey(

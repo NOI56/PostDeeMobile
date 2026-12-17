@@ -291,6 +291,11 @@ class PlatformPublishSettings {
       case SocialPlatform.threads:
         // The topic is optional and always cleaned before it is stored.
         return true;
+      case SocialPlatform.instagramPersonal:
+      case SocialPlatform.facebookProfile:
+      case SocialPlatform.facebookGroup:
+        // A reminder kind has no settings: the member posts it by hand.
+        return true;
       case SocialPlatform.shopeeVideo:
       case SocialPlatform.lazadaVideo:
         return false;
@@ -325,6 +330,9 @@ class PlatformPublishSettings {
         return null;
       case SocialPlatform.instagramReels:
       case SocialPlatform.threads:
+      case SocialPlatform.instagramPersonal:
+      case SocialPlatform.facebookProfile:
+      case SocialPlatform.facebookGroup:
         return null;
       case SocialPlatform.facebookReels:
         return facebookPublishMode == null
@@ -470,8 +478,17 @@ class PlatformPublishSettings {
         },
       if (selectedPlatforms.contains(SocialPlatform.threads))
         'THREADS': _threadsApiJson(),
+      ..._reminderApiJson(selectedPlatforms),
     };
   }
+
+  /// A reminder kind's settings: only its own caption, when it has one
+  /// (`{}` otherwise). The member posts it by hand, so nothing else applies.
+  Map<String, Object?> _reminderApiJson(Set<SocialPlatform> selected) => {
+        for (final platform in _reminderCaptionPlatforms)
+          if (selected.contains(platform))
+            platform.apiValue: <String, Object?>{..._captionApiJson(platform)},
+      };
 
   /// `{}` plus the caption override, and the topic only when there is one:
   /// the API refuses an empty topic. Call on [resolvedForCaption]'s result
@@ -550,6 +567,7 @@ class PlatformPublishSettings {
                   ? copyWith(threadsTopicTag: resolvedThreadsTopic(caption))
                   : this)
               ._threadsApiJson(),
+        ..._reminderApiJson(selectedPlatforms),
       };
 
   Map<String, Object?> _captionApiJson(SocialPlatform platform) => {
@@ -765,12 +783,20 @@ class PlatformPublishSettings {
       ]);
 }
 
+/// The reminder kinds (2026-12-17): each keeps a caption of its own.
+const _reminderCaptionPlatforms = {
+  SocialPlatform.instagramPersonal,
+  SocialPlatform.facebookProfile,
+  SocialPlatform.facebookGroup,
+};
+
 const _captionPlatforms = {
   SocialPlatform.tiktok,
   SocialPlatform.youtubeShorts,
   SocialPlatform.instagramReels,
   SocialPlatform.facebookReels,
   SocialPlatform.threads,
+  ..._reminderCaptionPlatforms,
 };
 
 bool _requiredCaptionMode(Object? value) {

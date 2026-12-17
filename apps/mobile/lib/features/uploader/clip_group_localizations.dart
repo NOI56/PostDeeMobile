@@ -6,6 +6,7 @@ import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../platforms/social_account_choice_sheet.dart';
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import '../shared/postdee_date_format.dart';
 import 'clip_group_draft.dart';
 import 'clip_group_draft_store.dart';
@@ -37,7 +38,7 @@ String clipGroupPartLabel(
     final platform = SocialPlatform.values
         .where((platform) => platform.apiValue == entry.key)
         .firstOrNull;
-    return '${platform?.label ?? entry.key} · ${entry.value}';
+    return '${platform?.localizedLabel(postDeeLanguageCode(context)) ?? entry.key} · ${entry.value}';
   }).join(' · ');
 }
 

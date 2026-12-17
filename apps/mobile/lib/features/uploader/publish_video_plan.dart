@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import 'picture_content_box.dart';
 import 'platform_publish_preflight.dart';
 import 'publish_picture_shape.dart' show squarePixelVideoSize;
@@ -1184,10 +1185,13 @@ PublishVideoPlan planPublishVideos({
       : null;
   // A prepared main narrow enough for Instagram may be Instagram's file, so
   // it keeps under Instagram's limit. Wider mains go to Instagram as compact.
-  // Threads takes Instagram's file, so it counts as Instagram here.
+  // Threads takes Instagram's file, so it counts as Instagram here, and so
+  // does an Instagram personal account (reminder kinds take their brand's
+  // file).
   if (main != null &&
-      (platforms.contains(SocialPlatform.instagramReels) ||
-          platforms.contains(SocialPlatform.threads)) &&
+      platforms.any((platform) =>
+          platform.brand == SocialPlatform.instagramReels ||
+          platform == SocialPlatform.threads) &&
       main.outputWidth <= publishCompactMaxWidth) {
     main = _mainSpec(source, frameRate, uploadMaxBytes,
         videoBitrateLimit: instagramReelsMaxVideoBitsPerSecond);
@@ -1203,7 +1207,7 @@ PublishVideoPlan planPublishVideos({
 
   final variants = <SocialPlatform, PublishVideoVariant>{};
   for (final platform in SocialPlatform.values.where(platforms.contains)) {
-    variants[platform] = switch (platform) {
+    variants[platform] = switch (platform.brand) {
       SocialPlatform.instagramReels ||
       SocialPlatform.threads =>
         _instagramAccepts(mainMedia)

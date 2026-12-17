@@ -4,6 +4,7 @@ import '../../core/network/postdee_api_client.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import '../reminders/reminder_status.dart';
 import 'post_delivery_outcome.dart';
 import 'postdee_line_breaks.dart';
@@ -371,7 +372,8 @@ class PostDeePlatformDeliveryRow extends StatelessWidget {
     final platform = SocialPlatform.values
         .where((value) => value.apiValue == platformValue)
         .firstOrNull;
-    final text = '${platform?.shortLabel ?? platformValue} · $label';
+    final text =
+        '${platform?.localizedShortLabel(languageCode) ?? platformValue} · $label';
     final sending = status == 'PUBLISHING';
     final confirmed = status == 'PUBLISHED' &&
         (result?.deliveryOutcome == null ||

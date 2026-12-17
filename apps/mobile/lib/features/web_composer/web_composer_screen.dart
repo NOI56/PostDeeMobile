@@ -17,6 +17,7 @@ import '../platforms/social_account_choice_sheet.dart'
 import '../platforms/connections_screen.dart'
     show ConnectionsScreen, connectablePlatforms;
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/calendar_days.dart';
 import '../shared/post_schedule_policy.dart';
@@ -380,6 +381,15 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     return null;
   }
 
+  /// The channel rows, in display order: every automatic platform, and each
+  /// reminder kind the account set has added, right after its brand
+  /// (2026-12-17).
+  List<SocialPlatform> get _channelPlatforms => [
+        for (final platform in composerChannelOrder)
+          if (!platform.isReminder || _connectionFor(platform) != null)
+            platform,
+      ];
+
   /// Whether the member's plan does not include [platform] (`planLocked`,
   /// 2026-12-01+). The lock is the member's plan, so the primary list
   /// counts too. False whenever the server does not say so.
@@ -413,7 +423,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     // offered again on the account the member chooses instead.
     if (!_initialPlatformsApplied && _unavailableRequiredAccountSet == null) {
       _initialPlatformsApplied = true;
-      for (final platform in connectablePlatforms) {
+      for (final platform in composerChannelOrder) {
         if (widget.initialPlatformApiValues.contains(platform.apiValue)) {
           _selected.add(platform);
         }
@@ -960,11 +970,13 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     if (_selected.contains(SocialPlatform.threads)) {
       return threadsCaptionMaxLength;
     }
-    if (_selected.contains(SocialPlatform.tiktok) ||
-        _selected.contains(SocialPlatform.instagramReels)) {
+    // A reminder kind has its brand's limit.
+    final brands = _selected.map((platform) => platform.brand).toSet();
+    if (brands.contains(SocialPlatform.tiktok) ||
+        brands.contains(SocialPlatform.instagramReels)) {
       return 2200;
     }
-    if (_selected.contains(SocialPlatform.facebookReels)) return 63206;
+    if (brands.contains(SocialPlatform.facebookReels)) return 63206;
     return null;
   }
 
@@ -1114,7 +1126,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     if (_selected.isEmpty) {
       return _t('เลือกอย่างน้อย 1 ช่องทาง', 'Choose at least one channel.');
     }
-    for (final platform in connectablePlatforms.where(_selected.contains)) {
+    for (final platform in composerChannelOrder.where(_selected.contains)) {
       final problem = _durationProblem(platform);
       if (problem != null) return _durationProblemText(platform, problem);
     }
@@ -1191,7 +1203,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     final generation = ++_submitGeneration;
     bool current() => mounted && generation == _submitGeneration;
     final platforms = [
-      for (final platform in connectablePlatforms)
+      for (final platform in composerChannelOrder)
         if (_selected.contains(platform)) platform,
     ];
     final scheduledAt = _scheduledAt;
@@ -1263,8 +1275,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       final groups = webComposerPostGroups(
           requestId: _requestId,
           platforms: platforms,
-          isReminder: (platform) =>
-              _connectionFor(platform)?.isReminder ?? false);
+          isReminder: (platform) => platform.isReminder);
       for (final group in groups) {
         await widget.gateway.createPost(CreatePostRequest(
           clientRequestId: group.requestId,
@@ -1656,7 +1667,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
               padding: const EdgeInsets.all(AppTheme.spaceLg),
               onTap: _busy ? null : () => unawaited(_chooseAccountSet()),
             ),
-          for (final platform in connectablePlatforms) _channelRow(platform),
+          for (final platform in _channelPlatforms) _channelRow(platform),
         ],
       ];
       body = Column(
@@ -1678,7 +1689,8 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   Widget _channelRow(SocialPlatform platform) {
     final connection = _connectionFor(platform);
     final logo = SocialPlatformLogo(platform: platform, size: 32);
-    final title = Text(platform.label, style: AppTheme.bodyStrong);
+    final title = Text(platform.localizedLabel(postDeeLanguageCode(context)),
+        style: AppTheme.bodyStrong);
     if (_planLocked(platform)) {
       return ListTile(
         key: ValueKey('web-composer-channel-${platform.apiValue}'),
@@ -1755,7 +1767,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   }
 
   Widget _settingsLine(SocialPlatform platform) {
-    if (_connectionFor(platform)?.isReminder ?? false) {
+    if (platform.isReminder) {
       return WebComposerReminderLine(platform: platform);
     }
     final (ready, status) = switch (platform) {
@@ -2104,9 +2116,10 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   }
 
   Widget _successView(BuildContext context, _WebComposerOutcome result) {
-    final channels = result.platforms.map((p) => p.label).join(', ');
-    final at = result.scheduledAt;
     final language = postDeeLanguageCode(context);
+    final channels =
+        result.platforms.map((p) => p.localizedLabel(language)).join(', ');
+    final at = result.scheduledAt;
     final when = at == null
         ? null
         : postDeeDateTime(at, languageCode: language, now: widget.now());

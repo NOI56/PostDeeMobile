@@ -78,7 +78,9 @@ bool asksConnectAccountType(SocialPlatform platform) =>
 /// reminder channel instead. [automaticNeedsPlan] (with [offersReminder],
 /// for the free plan, owner rule 2026-12-16) locks the automatic kinds,
 /// which then answer [ConnectAccountType.plans], and puts the reminder
-/// kinds first.
+/// kinds first. [addedKinds] (2026-12-18) are the kinds the account set
+/// already has, each with its account name: one of each kind per set, so
+/// they show as added and cannot be chosen.
 Future<ConnectAccountType?> showConnectAccountTypeSheet({
   required BuildContext context,
   required SocialPlatform platform,
@@ -86,6 +88,7 @@ Future<ConnectAccountType?> showConnectAccountTypeSheet({
   bool offersFacebookLogin = false,
   bool offersReminder = false,
   bool automaticNeedsPlan = false,
+  Map<SocialPlatform, String?> addedKinds = const {},
 }) {
   assert(asksConnectAccountType(platform));
   return showPostDeeSheet<ConnectAccountType>(
@@ -96,6 +99,7 @@ Future<ConnectAccountType?> showConnectAccountTypeSheet({
       offersFacebookLogin: offersFacebookLogin,
       offersReminder: offersReminder,
       automaticNeedsPlan: automaticNeedsPlan && offersReminder,
+      addedKinds: addedKinds,
     ),
   );
 }
@@ -109,6 +113,7 @@ class ConnectAccountTypeSheet extends StatefulWidget {
     this.offersFacebookLogin = false,
     this.offersReminder = false,
     this.automaticNeedsPlan = false,
+    this.addedKinds = const {},
   });
 
   final SocialPlatform platform;
@@ -126,6 +131,11 @@ class ConnectAccountTypeSheet extends StatefulWidget {
   /// The free plan: automatic kinds are locked and open the plans
   /// ([showConnectAccountTypeSheet]).
   final bool automaticNeedsPlan;
+
+  /// The kinds the account set already has, with their account names
+  /// ([showConnectAccountTypeSheet]). Instagram's professional account and
+  /// its sign-in through Facebook are one kind (`INSTAGRAM_REELS`).
+  final Map<SocialPlatform, String?> addedKinds;
 
   @override
   State<ConnectAccountTypeSheet> createState() =>
@@ -146,6 +156,20 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
 
   bool get _instagram => widget.platform == SocialPlatform.instagramReels;
 
+  /// Whether the account set already has [kind].
+  bool _added(SocialPlatform kind) => widget.addedKinds.containsKey(kind);
+
+  /// What an added kind's row says: "เพิ่มแล้ว", with its account.
+  String _addedLabel(SocialPlatform kind) {
+    final added = _text('เพิ่มแล้ว', 'Added');
+    final name = widget.addedKinds[kind]?.trim() ?? '';
+    return name.isEmpty ? added : '$added · $name';
+  }
+
+  /// The automatic kind of this sheet's platform (Instagram's professional
+  /// account or a Facebook Page) is already in the set.
+  bool get _automaticAdded => _added(widget.platform);
+
   String _text(String thai, String english) =>
       postDeeText(context, thai, english);
 
@@ -155,7 +179,8 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
   /// on as a professional account.
   Future<void> _openProGuide(InstagramProAccountGuidePage page) async {
     final connect = await showInstagramProAccountGuide(context, initialPage: page);
-    if (connect && mounted) {
+    // A professional account already in the set is not connected again.
+    if (connect && mounted && !_automaticAdded) {
       _choose(widget.automaticNeedsPlan
           ? ConnectAccountType.plans
           : ConnectAccountType.professional);
@@ -192,6 +217,7 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
             onSeePlans: widget.automaticNeedsPlan
                 ? () => _choose(ConnectAccountType.plans)
                 : null,
+            automaticAdded: _automaticAdded,
           )
         : _pageOnly
             ? _pageOnlyPage()
@@ -286,6 +312,20 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
             ),
           ),
         ...(_instagram ? _instagramGroups() : _facebookGroups()),
+        // One of each kind per account (2026-12-18): why an added kind
+        // cannot be chosen, and where another one goes.
+        if (widget.addedKinds.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+                AppTheme.spaceLg, AppTheme.spaceMd, AppTheme.spaceLg, 0),
+            child: PostDeeNotice(
+              key: const ValueKey('connect-account-type-one-each'),
+              message: keepAccountTypeWords(_text(
+                  'แต่ละบัญชีเพิ่มได้อย่างละ 1 ถ้าต้องการเพิ่มอีก ใช้บัญชีอื่น',
+                  'Each account can have one of each. To add another, use another account.')),
+              subtle: true,
+            ),
+          ),
         if (otherAccountNote != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(
@@ -313,12 +353,17 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
 
   List<Widget> _instagramGroups() {
     final locked = widget.automaticNeedsPlan;
+    // Professional and "through Facebook" share one kind.
+    final proAdded = _added(SocialPlatform.instagramReels);
+    final personalAdded = _added(SocialPlatform.instagramPersonal);
     final professional = ConnectAccountTypeKind(
       key: const ValueKey('connect-account-type-professional'),
       title: _text('มืออาชีพ', 'Professional'),
       subtitle: _text('บัญชีธุรกิจหรือครีเอเตอร์', 'Business or creator account'),
       problem: locked ? _needsPlan : null,
       locked: locked,
+      added: proAdded,
+      addedLabel: _addedLabel(SocialPlatform.instagramReels),
       details: [
         _text('PostDee โพสต์และตั้งเวลาโพสต์ Reels ให้อัตโนมัติ',
             'PostDee posts and schedules your Reels automatically'),
@@ -332,6 +377,8 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
       title: _text('ส่วนตัว', 'Personal'),
       subtitle: _text('บัญชีทั่วไปที่ยังไม่ได้เปลี่ยนประเภท',
           "A regular account you haven't switched yet"),
+      added: personalAdded,
+      addedLabel: _addedLabel(SocialPlatform.instagramPersonal),
       problem: widget.offersReminder
           ? _text('โพสต์อัตโนมัติไม่ได้ ใช้การแจ้งเตือนให้โพสต์ได้',
               "Can't post automatically. Reminders to post work.")
@@ -370,6 +417,8 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
                 'For Instagram linked to a Facebook Page'),
             problem: locked ? _needsPlan : null,
             locked: locked,
+            added: proAdded,
+            addedLabel: _addedLabel(SocialPlatform.instagramReels),
             details: [
               _text('โพสต์อัตโนมัติได้เหมือนแบบมืออาชีพ',
                   'Posts automatically, just like a professional account'),
@@ -423,6 +472,8 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
           'For shops, brands and creators'),
       problem: locked ? _needsPlan : null,
       locked: locked,
+      added: _added(SocialPlatform.facebookReels),
+      addedLabel: _addedLabel(SocialPlatform.facebookReels),
       details: [
         _text('PostDee โพสต์และตั้งเวลาโพสต์ Reels ลงเพจให้อัตโนมัติ',
             'PostDee posts and schedules your Reels on your Page automatically'),
@@ -438,6 +489,8 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
           subtitle:
               _text('หน้า Facebook ของตัวคุณเอง', 'Your own Facebook profile'),
           problem: cannotPost,
+          added: _added(SocialPlatform.facebookProfile),
+          addedLabel: _addedLabel(SocialPlatform.facebookProfile),
           details: [
             _text('Facebook ไม่เปิดให้แอปอื่นโพสต์ลงโปรไฟล์ส่วนตัว',
                 "Facebook doesn't let other apps post to personal profiles"),
@@ -450,6 +503,8 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
           subtitle: _text('กลุ่ม Facebook ที่คุณเป็นสมาชิกหรือผู้ดูแล',
               'A Facebook group you belong to or manage'),
           problem: cannotPost,
+          added: _added(SocialPlatform.facebookGroup),
+          addedLabel: _addedLabel(SocialPlatform.facebookGroup),
           details: [
             _text('Facebook ไม่เปิดให้แอปอื่นโพสต์ลงกลุ่ม',
                 "Facebook doesn't let other apps post to groups"),

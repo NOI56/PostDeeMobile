@@ -86,6 +86,10 @@ String _channelRowSettingsSummary(
       return 'เผยแพร่บนเพจ';
     case SocialPlatform.threads:
       return _threadsSettingsSummary(settings);
+    case SocialPlatform.instagramPersonal:
+    case SocialPlatform.facebookProfile:
+    case SocialPlatform.facebookGroup:
+      return _reminderChannelRowSummary;
     case SocialPlatform.shopeeVideo:
     case SocialPlatform.lazadaVideo:
       return 'ยังไม่รองรับ';

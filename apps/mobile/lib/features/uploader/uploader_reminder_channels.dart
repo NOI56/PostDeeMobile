@@ -4,7 +4,10 @@ part of 'uploader_screen.dart';
 //
 // A reminder channel (an Instagram personal account, a Facebook profile or
 // group) is chosen like any channel, but PostDee only reminds the seller to
-// post it by hand, so it has no settings to set. The server takes reminder
+// post it by hand, so it has no settings to set. Since 2026-12-17 each kind
+// is a platform of its own (social_platform_kinds.dart), listed right after
+// its brand and ticked on its own row, so one account set may offer an
+// automatic Instagram account and a personal one. The server takes reminder
 // channels and automatic ones only as separate posts
 // (`REMINDER_CHANNEL_SEPARATE_POST`); a mixed choice therefore goes the way
 // "schedule each channel separately" sends (uploader_separate_schedule.dart):
@@ -13,12 +16,32 @@ part of 'uploader_screen.dart';
 // post.
 
 /// What a reminder channel's row says instead of its settings.
-const _reminderChannelRowSummary = 'แจ้งเตือนให้โพสต์เอง';
+const _reminderChannelRowSummary = reminderChannelOutcome;
+
+/// Short per-platform descriptions from the prototype's connection list,
+/// read out as each channel row's hint.
+const _channelSubLabels = {
+  SocialPlatform.tiktok: 'ส่งคลิปไปแก้ต่อใน TikTok',
+  SocialPlatform.youtubeShorts: 'อัปขึ้น YouTube Shorts จากคลิปเดียว',
+  SocialPlatform.instagramReels: 'เผยแพร่ Reels ตามบัญชีที่เชื่อม',
+  SocialPlatform.instagramPersonal: _reminderChannelRowSummary,
+  SocialPlatform.facebookReels: 'เลือกเผยแพร่หรือร่างบนเพจ',
+  SocialPlatform.facebookProfile: _reminderChannelRowSummary,
+  SocialPlatform.facebookGroup: _reminderChannelRowSummary,
+  SocialPlatform.threads: 'โพสต์วิดีโอพร้อมหัวข้อขึ้น Threads',
+  SocialPlatform.shopeeVideo: 'โพสต์วิดีโอขึ้น Shopee Video',
+  SocialPlatform.lazadaVideo: 'โพสต์วิดีโอขึ้น Lazada Video',
+};
 
 extension _UploaderReminderChannels on _UploaderScreenState {
-  /// Whether the chosen account's [platform] is a reminder channel.
-  bool _isReminderChannel(SocialPlatform platform) =>
-      _connectionDetails[platform]?.isReminder ?? false;
+  /// Whether [platform] is a reminder channel: a reminder kind's platform
+  /// (2026-12-17).
+  bool _isReminderChannel(SocialPlatform platform) => platform.isReminder;
+
+  /// The connected channels PostDee posts to itself: only they have a
+  /// posting check (a reminder kind is posted by hand).
+  Iterable<SocialPlatform> get _checkedConnectedPlatforms =>
+      _connectedPlatforms.where((platform) => !_isReminderChannel(platform));
 
   /// The connected reminder channels of the chosen account.
   Set<SocialPlatform> get _reminderChannelPlatforms =>
@@ -130,9 +153,23 @@ extension _UploaderReminderChannels on _UploaderScreenState {
         return 'ตั้งค่า Instagram ให้ครบก่อนโพสต์';
       case SocialPlatform.threads:
         return 'ตั้งค่า Threads ให้ครบก่อนโพสต์';
+      // A reminder kind has no settings, so nothing can be missing.
+      case SocialPlatform.instagramPersonal:
+      case SocialPlatform.facebookProfile:
+      case SocialPlatform.facebookGroup:
       case SocialPlatform.shopeeVideo:
       case SocialPlatform.lazadaVideo:
         return 'ช่องทางนี้ยังไม่พร้อมให้โพสต์';
     }
   }
+}
+
+/// A reminder channel still named after its kind ("Instagram ส่วนตัว" under
+/// the title "Instagram ส่วนตัว") shows its name once: the row hides the
+/// account line (owner's emulator walk, 2026-12-17).
+extension _PlatformRowIdentity on _PlatformRow {
+  bool _identityRepeatsTitle(BuildContext context) =>
+      reminder &&
+      reminderNameRepeats(connectionDisplayName,
+          platform.localizedLabel(postDeeLanguageCode(context)));
 }

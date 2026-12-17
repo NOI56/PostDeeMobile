@@ -180,8 +180,7 @@ import {
   createPrimaryAccountSetReader,
   createPostProxySocialAccountTargetResolver,
   createReminderAccountTargetResolver,
-  createSocialAccountTargetResolver,
-  readReminderTargetPlatforms
+  createSocialAccountTargetResolver
 } from './modules/socialConnections/socialAccountTargets.js';
 import { createPostReminderNotifier } from './modules/notifications/reminderNotifier.js';
 import {
@@ -1351,11 +1350,10 @@ export const createApp = (options: AppOptions = {}) => {
       readAccountSetNumbers: createAccountSetNumberReader(socialConnectionStore),
       // Basic's post allowance.
       freeWelcome,
-      // Reminder channels: detected whatever the switch, so a post to one
-      // made while REMINDER_CHANNELS was on is refused clearly once it is off.
+      // Reminder platforms: detected whatever the switch, so a post to one
+      // is refused clearly while REMINDER_CHANNELS is off.
       reminderChannels: {
         enabled: config.reminderChannels === 'on',
-        readReminderPlatforms: (input) => readReminderTargetPlatforms(socialConnectionStore, input),
         resolvePlatformTarget: createReminderAccountTargetResolver(socialConnectionStore)
       },
       resolveTikTokCreatorInfo: async ({ userId, target }) => {

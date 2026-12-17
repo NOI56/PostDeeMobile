@@ -9,6 +9,7 @@ import {
 import {
   PostPeerProfileOwnershipConflictError,
   type CompleteSocialConnectAttemptInput,
+  automaticSocialConnectionPlatforms,
   supportedSocialConnectionPlatforms
 } from './socialConnectionStore.js';
 
@@ -329,7 +330,7 @@ describe('createPrismaSocialConnectionRepository', () => {
     const repository = createPrismaSocialConnectionRepository({ prisma });
 
     await expect(repository.listForUser('seller-1')).resolves.toEqual(
-      supportedSocialConnectionPlatforms.map((platform) => ({
+      automaticSocialConnectionPlatforms.map((platform) => ({
         platform,
         connected: false
       }))

@@ -969,9 +969,9 @@ are not repeated here.
 | `SOCIAL_ACCOUNT_LOCKED` | 409 | `POST /posts` and `GET /social-connections/TIKTOK/publishing-options`: the chosen account set (or the account's set) is locked for the plan (see "Account sets"). As a platform result `errorMessage` it means the account's set was locked when the post came due; nothing was sent |
 | `SOCIAL_ACCOUNT_RECONNECT_REQUIRED` | 409 | `SOCIAL_PUBLISHER=postproxy` only. `POST /posts`: a selected account was saved through PostPeer and must be connected again first (with `SOCIAL_FREE_PLAN_PUBLISHER=postpeer`: through the provider the member's plan does not use, see "Free plan on PostPeer"). As a platform result `errorMessage` it means the account could not be used when the post was handed over (a PostPeer account, a missing PostProxy group or Facebook Page, or a post queued before the switch); nothing was sent |
 | `PLAN_PLATFORM_NOT_INCLUDED` | 403 | `SOCIAL_FREE_PLAN_PUBLISHER=postpeer` only (since 2026-12-01, local candidate). `POST /posts` and `POST /posts/daily-limit-check`: a Basic (free) member selected a platform the free plan does not include (`INSTAGRAM_REELS` or `FACEBOOK_REELS`). Fixed message `This platform needs a paid plan`. Nothing is stored, charged or queued |
-| `FACEBOOK_PAGE_DRAFT_UNAVAILABLE` | 400 | `SOCIAL_PUBLISHER=postproxy` only. `POST /posts`: `FACEBOOK_REELS.publishMode` is `PAGE_DRAFT`; PostProxy publishes Facebook Reels at once. Also any post to a Facebook reminder channel (since 2026-12-16) |
-| `REMINDER_CHANNEL_APP_UPDATE_REQUIRED` | 409 | `POST /posts`: a selected account is a reminder channel and the request has no `REMINDER` token in `X-PostDee-Platforms`; nothing is stored (since 2026-12-16, see "Reminder channels") |
-| `REMINDER_CHANNEL_SEPARATE_POST` | 409 | `POST /posts`: the selected accounts mix reminder channels and automatic accounts; nothing is stored (since 2026-12-16) |
+| `FACEBOOK_PAGE_DRAFT_UNAVAILABLE` | 400 | `SOCIAL_PUBLISHER=postproxy` only. `POST /posts`: `FACEBOOK_REELS.publishMode` is `PAGE_DRAFT`; PostProxy publishes Facebook Reels at once. (From 2026-12-16 to 2026-12-18 also a post to a Facebook reminder channel; reminder platforms take no `publishMode` now) |
+| `REMINDER_CHANNEL_APP_UPDATE_REQUIRED` | 409 | `POST /posts`: a selected platform is a reminder platform (`INSTAGRAM_PERSONAL`, `FACEBOOK_PROFILE`, `FACEBOOK_GROUP`) the request does not name in `X-PostDee-Platforms`; nothing is stored (since 2026-12-16, by platform since 2026-12-18, see "Reminder channels"). Also the reminder channel routes |
+| `REMINDER_CHANNEL_SEPARATE_POST` | 409 | `POST /posts`: the selected platforms mix reminder platforms and automatic platforms; nothing is stored (since 2026-12-16) |
 | `REMINDER_CHANNELS_DISABLED` | 409 | `POST /posts`: a post to a reminder channel while `REMINDER_CHANNELS` is off; nothing is stored (since 2026-12-16). Also the reminder channel routes |
 | `REMINDER_POST_NOT_FOUND` | 404 | `GET /posts/:id/reminders` and `POST /posts/:id/reminders/:platform/result`: no owned reminder post (with that platform) |
 | `REMINDER_RESULT_INVALID` | 400 | `POST /posts/:id/reminders/:platform/result`: `result` is not `POSTED` or `NOT_POSTED` |
@@ -1034,7 +1034,7 @@ These come from `GET /social-connections/TIKTOK/publishing-options` and from
 | `SOCIAL_FACEBOOK_PAGE_CHOICE_REQUIRED` | 409 | `SOCIAL_PUBLISHER=postproxy` only. `POST /social-connections/refresh`: the Facebook account manages several Pages. The body adds `pages: [{ id, name, avatarUrl }]` (`avatarUrl` is an https URL or `null`); the attempt stays open for `POST /social-connections/FACEBOOK/page` |
 | `SOCIAL_FACEBOOK_PAGE_MISSING` | 409 | `SOCIAL_PUBLISHER=postproxy` only. `POST /social-connections/refresh`: the Facebook account finished syncing and manages no Page |
 | `SOCIAL_FACEBOOK_PAGE_INVALID` | 400 | `SOCIAL_PUBLISHER=postproxy` only. `POST /social-connections/FACEBOOK/page`: `pageId` is missing, not a string, longer than 256 characters, or not one of the account's Pages |
-| `REMINDER_CHANNEL_PLATFORM_UNSUPPORTED`, `REMINDER_CHANNEL_NAME_INVALID`, `REMINDER_CHANNEL_KIND_INVALID`, `REMINDER_CHANNEL_CHANGE_EMPTY`, `REMINDER_CHANNEL_NOT_FOUND`, `SOCIAL_SLOT_OCCUPIED`, `REMINDER_CHANNELS_DISABLED` | 400/404/409 | `POST`/`PATCH /social-connections/:platform/reminder` (since 2026-12-16); see "Reminder channels" for each |
+| `REMINDER_CHANNEL_PLATFORM_UNSUPPORTED`, `REMINDER_CHANNEL_APP_UPDATE_REQUIRED`, `REMINDER_CHANNEL_NAME_INVALID`, `REMINDER_CHANNEL_KIND_INVALID`, `REMINDER_CHANNEL_CHANGE_EMPTY`, `REMINDER_CHANNEL_NOT_FOUND`, `SOCIAL_SLOT_OCCUPIED`, `REMINDER_CHANNELS_DISABLED` | 400/404/409 | `POST`/`PATCH /social-connections/:platform/reminder` (since 2026-12-16; reminder platforms since 2026-12-18); see "Reminder channels" for each |
 | `DEVICE_CAPABILITIES_INVALID` | 400 | `POST /devices`: `capabilities` is not a list of at most 16 short lowercase words (since 2026-12-16) |
 
 ### Uploads (mobile app)
@@ -2747,8 +2747,10 @@ Since 2026-10-24 (security Batch 5) `token` must be at most 4096 characters of
 
 Optional `capabilities` (since 2026-12-16): what the installed app can show,
 as a list of at most 16 words of 1-40 lowercase letters, digits, `_` or `-`
-(trimmed and lowercased, kept once each), for example `["reminders"]` for an
-app with the reminder screen of reminder channels. Each registration replaces
+(trimmed and lowercased, kept once each), for example
+`["reminder_platforms"]` for an app with the reminder screen of reminder
+channels on their own platforms (since 2026-12-18; `reminders` was the
+2026-12-16 word and no longer counts for the reminder push). Each registration replaces
 the stored list; a missing or `null` value stores none. Anything else is
 `400` with `code: "DEVICE_CAPABILITIES_INVALID"`.
 Each owner keeps the 10 most recently registered tokens; registering an
@@ -2829,7 +2831,7 @@ Not Disturb settings still decide whether it is heard. `data` always carries
 | `support_new_message` | Each configured owner and viewer administrator with a registered device; no member identity or text |
 | `social_connection_moved` | The previous holder after `POST /social-connections/transfer`; adds `platform`, never names the new owner |
 | `social_account_set_cleanup` | The member, from automatic PostProxy group cleanup (2026-11-23); adds `setNumber` (a string), `stage` (`warning` or `removed`) and `reason` (`set_locked`, `inactive` or `connections_unhealthy`) |
-| `post_reminder` | The owner of a reminder post when it is due (reminder channels, 2026-12-16); adds `postId` and `platforms` (comma-separated). Android high priority; a device without the `reminders` capability is asked to update PostDee. Names only Instagram and Facebook |
+| `post_reminder` | The owner of a reminder post when it is due (reminder channels, 2026-12-16); adds `postId` and `platforms` (comma-separated reminder platforms). Android high priority; a device without the `reminder_platforms` capability (since 2026-12-18) is asked to update PostDee. Names only Instagram and Facebook, each once |
 | `social_connection_disconnected` | The member, once per disconnect, when PostProxy reports that a platform rejected a connected account's sign-in (`profile.disconnected` with `origin: automated`, 2026-12-15); adds `platform` and `setNumber` (a string). The text names the platform, the account name and, for a set other than 1 or a named set, the set; never a publishing service |
 | `team_capacity_alert` | Each configured owner and viewer administrator, from the capacity alert monitor (2026-12-04; see `docs/ADMIN_CONSOLE.md`, "Capacity and sales page"); adds `checkId` (for example `posts:YOUTUBE_SHORTS:PAID`, `credits:FREE`, `failures:THREADS`, `planCap:PRO`) and `level` (`WATCH` or `PROBLEM`). Follows the owner's push mode (`POST /admin/api/capacity/alert-push`): `ALL` sends both levels, `PROBLEM_ONLY` only `PROBLEM`, `OFF` none. Names a channel or plan and a number, never a member, post or publishing service |
 
@@ -2953,7 +2955,9 @@ Since 2026-12-01 a `THREADS` entry is added last, in the legacy list and in
 every account set, only for a client that sends `X-PostDee-Platforms: THREADS`
 and only with `SOCIAL_PUBLISHER=postproxy` or while the member still has a
 saved Threads account (see "Threads"). Other clients get the four entries as
-before.
+before. Since 2026-12-18 the reminder platforms (`INSTAGRAM_PERSONAL`,
+`FACEBOOK_PROFILE`, `FACEBOOK_GROUP`) follow, only those the client names in
+the same header (see "Reminder channels").
 
 Since 2026-11-14 the body also carries `multiAccountEnabled`, `accountSetLimit`,
 `accountSetMax` and `accountSets` (see "Account sets" below). The legacy
@@ -4084,7 +4088,7 @@ names either provider.
   Rollback: set `SOCIAL_FREE_PLAN_PUBLISHER=off`; new connects go to
   PostProxy again and PostPeer rows read `reconnectRequired` as before.
 
-### Reminder channels (`REMINDER_CHANNELS`, 2026-12-16, local candidate)
+### Reminder channels (`REMINDER_CHANNELS`, 2026-12-16; own platforms since 2026-12-18, local candidate)
 
 Meta's APIs cannot post to an Instagram personal account, a Facebook personal
 profile or a Facebook group. A reminder channel is such an account, added by
@@ -4099,85 +4103,127 @@ refused with `409 REMINDER_CHANNELS_DISABLED`; removing a reminder channel,
 reading reminders, answering them, and reminders already scheduled (they still
 push, expire and settle) keep working. Every plan may use reminder channels,
 Basic included (owner decision 2026-12-16); the free plan's platform lock
-(`PLAN_PLATFORM_NOT_INCLUDED`) does not apply to them.
+(`PLAN_PLATFORM_NOT_INCLUDED`, `planLocked`) never applies to the reminder
+platforms, while the automatic Instagram and Facebook stay locked on Basic.
 
-**Storage.** No new `Platform` value: a reminder channel is a
-`SocialConnection` on `INSTAGRAM_REELS` or `FACEBOOK_REELS` with
-`provider = 'REMINDER'`, a server-made `postPeerAccountId` of
+**Reminder platforms.** Since 2026-12-18 (owner decision 2026-12-17) each kind
+is a `Platform` value of its own, so an account set holds every kind at once:
+
+| Platform | Kind (`accountKind`) | Beside |
+| --- | --- | --- |
+| `INSTAGRAM_PERSONAL` | `PERSONAL` (Instagram personal account) | the automatic `INSTAGRAM_REELS` (professional account) |
+| `FACEBOOK_PROFILE` | `PROFILE` (Facebook personal profile) | the automatic `FACEBOOK_REELS` (Page) and `FACEBOOK_GROUP` |
+| `FACEBOOK_GROUP` | `GROUP` (Facebook group) | the automatic `FACEBOOK_REELS` (Page) and `FACEBOOK_PROFILE` |
+
+One account per platform per set, as for every platform, so a set holds at
+most one of each kind; every set has the same rules. TikTok, YouTube and
+Threads are unchanged. A reminder platform is never a connect platform
+(`POST /social-connections/:platform/connect` answers `400`), never sent to a
+publishing provider, never in the daily per-platform limits and never in the
+AI caption platforms (captions stay on the five automatic platforms).
+
+**Storage.** A reminder channel is a `SocialConnection` on its reminder
+platform with `provider = 'REMINDER'`, a server-made `postPeerAccountId` of
 `reminder:<uuid>` (never returned), no `externalAccountId`, the member's
-`displayName`, and `accountKind`: `PERSONAL` (Instagram) or `PROFILE` /
-`GROUP` (Facebook). One account per platform per account set: a set holds an
-automatic or a reminder Instagram, never both (the same for Facebook). The
-PostPeer and PostProxy refresh, reconcile, readiness and group cleanup paths
-never read or change reminder rows, and the provider rules read a reminder row
-as active (never "reconnect required").
+`displayName`, and `accountKind` written from the platform (the API reads the
+platform; the column is kept for older API builds). The PostPeer and PostProxy
+refresh, reconcile, readiness and group cleanup paths never read or change
+reminder rows, and the provider rules read a reminder row as active (never
+"reconnect required"). A reminder row still on `INSTAGRAM_REELS` or
+`FACEBOOK_REELS` (written by the 2026-12-16 API before the backfill ran) lists
+as not connected and is never a posting target.
 
-**Older apps.** An app that knows reminder channels sends the token `REMINDER`
-in `X-PostDee-Platforms` (for example `THREADS,REMINDER`) on
-`GET /social-connections`, `GET /social-connections/publishing-readiness` and
-`POST /posts`. Without it a reminder channel lists as not connected
-(`connected: false`; readiness `not_connected` / `NOT_CONNECTED`), and a post to
-one is refused with `409 REMINDER_CHANNEL_APP_UPDATE_REQUIRED`. With it a
-reminder channel's status adds `deliveryMode: "REMINDER"` and `accountKind`,
-readiness answers `state: "ready"` with the same two fields, and the
-`GET /social-connections` payload adds `reminderChannelsEnabled` (the switch).
+**Older apps.** An app lists and uses a reminder platform only when it names
+it in `X-PostDee-Platforms` (comma-separated, case-insensitive), for example
+`THREADS,INSTAGRAM_PERSONAL,FACEBOOK_PROFILE,FACEBOOK_GROUP`. This applies to
+`GET /social-connections` (and every answer that carries its payload),
+`GET /social-connections/publishing-readiness`, the reminder routes and
+`POST /posts`. The token `REMINDER` sent by Staging builds of 2026-12-16 is
+retired and means nothing now: those builds and every Play build see only the
+original four platforms (plus `THREADS` when they name it), never a reminder
+platform, and their reminder route on `INSTAGRAM_REELS` / `FACEBOOK_REELS`
+answers `409 REMINDER_CHANNEL_APP_UPDATE_REQUIRED`. For an app that names
+them, the named reminder platforms come after the automatic ones (after
+`THREADS`), in the order `INSTAGRAM_PERSONAL`, `FACEBOOK_PROFILE`,
+`FACEBOOK_GROUP`, in the legacy list and in every account set. Each such
+entry carries `deliveryMode: "REMINDER"` and its `accountKind`, connected or
+not, and never `planLocked` or `reconnectRequired`; readiness answers
+`state: "ready"` for a saved one (`not_connected` / `NOT_CONNECTED` otherwise)
+with the same two fields. The `GET /social-connections` payload adds
+`reminderChannelsEnabled` (the switch) when the app names at least one
+reminder platform.
 
 #### `POST /social-connections/:platform/reminder` and `PATCH /social-connections/:platform/reminder`
 
 Authenticated, owner scoped, under the social-connections write rate limit.
-`POST` body `{ displayName, accountKind, setNumber? }` saves a reminder channel
-into the set's slot of the platform (the requested set, else the primary set),
-or renames the reminder channel already there. `PATCH` body
-`{ displayName?, accountKind?, setNumber? }` renames the slot's reminder channel
-or changes its kind (a missing value keeps the current one; its id is kept).
-`displayName` is trimmed and must be 1-60 characters (code points) without
-control characters. Success: `201` (created) or `200`,
+`:platform` is a reminder platform the app names in `X-PostDee-Platforms`.
+`POST` body `{ displayName, setNumber?, accountKind? }` saves a reminder
+channel into the set's empty slot of the platform (the requested set, else the
+primary set). `PATCH` body `{ displayName, setNumber? }` renames the slot's
+reminder channel (its id is kept, so waiting posts stay bound to it). The kind
+is the platform's: `accountKind` may be sent but must match it, and it never
+changes. `displayName` is trimmed and must be 1-60 characters (code points)
+without control characters. Success: `201` (`POST`) or `200` (`PATCH`),
 `{ status: "ok", reminderChannel: { platform, connected: true, displayName,
 deliveryMode: "REMINDER", accountKind, setNumber, ... }, ...GET
 /social-connections payload }`.
 
 | Code | HTTP | When |
 | --- | --- | --- |
-| `REMINDER_CHANNEL_PLATFORM_UNSUPPORTED` | 400 | The platform is not `INSTAGRAM_REELS` or `FACEBOOK_REELS` |
+| (no code) | 400 | `:platform` is not a platform PostDee knows |
+| `REMINDER_CHANNEL_APP_UPDATE_REQUIRED` | 409 | `:platform` is `INSTAGRAM_REELS` or `FACEBOOK_REELS` (the 2026-12-16 route), or a reminder platform the app does not name in `X-PostDee-Platforms` |
+| `REMINDER_CHANNEL_PLATFORM_UNSUPPORTED` | 400 | `:platform` is `TIKTOK`, `YOUTUBE_SHORTS` or `THREADS` |
 | `REMINDER_CHANNELS_DISABLED` | 409 | `REMINDER_CHANNELS` is off |
 | `SOCIAL_ACCOUNT_SET_INVALID` | 400 | `setNumber` is not a valid set number |
-| `REMINDER_CHANNEL_NAME_INVALID` | 400 | `displayName` is missing, blank after trimming, longer than 60 characters or has control characters |
-| `REMINDER_CHANNEL_KIND_INVALID` | 400 | `accountKind` is not `PERSONAL` for Instagram, or `PROFILE`/`GROUP` for Facebook |
-| `REMINDER_CHANNEL_CHANGE_EMPTY` | 400 | `PATCH` with neither `displayName` nor `accountKind` |
+| `REMINDER_CHANNEL_KIND_INVALID` | 400 | `accountKind` is sent and is not the platform's kind |
+| `REMINDER_CHANNEL_NAME_INVALID` | 400 | `displayName` is missing (`POST`), blank after trimming, longer than 60 characters or has control characters |
+| `REMINDER_CHANNEL_CHANGE_EMPTY` | 400 | `PATCH` without `displayName` |
 | `SOCIAL_ACCOUNT_SET_LOCKED` | 409 | The set is locked for the plan; adds `accountSetLimit` |
-| `SOCIAL_SLOT_OCCUPIED` | 409 | The slot holds an automatic account; remove it first |
-| `REMINDER_CHANNEL_NOT_FOUND` | 404 | `PATCH`: the slot holds no reminder channel |
+| `SOCIAL_SLOT_OCCUPIED` | 409 | `POST`: the set already has an account of this kind; remove it or use another set |
+| `REMINDER_CHANNEL_NOT_FOUND` | 404 | `PATCH`: the set has no reminder channel of this kind |
 
 `DELETE /social-connections/:platform` removes a reminder channel like any
 connection (same `connectionId` / set rules) but only deletes the row: no
-provider call, also while the switch is off. Waiting reminder posts bound to it
-fail at their time as `REMINDER_CHANNEL_REMOVED` with their unit returned.
+provider call, also while the switch is off. Removing the automatic Instagram
+or Facebook Page leaves the set's reminder channels alone. Waiting reminder
+posts bound to a removed channel fail at their time as
+`REMINDER_CHANNEL_REMOVED` with their unit returned.
 
 #### Posts to reminder channels
 
-`POST /posts` reads, before the plan's platform lock, whether the chosen set's
-account of each selected platform is a reminder channel. If any is:
+`POST /posts` routes by platform, before the plan's platform lock. If any
+selected platform is a reminder platform:
 
-1. without the `REMINDER` token: `409 REMINDER_CHANNEL_APP_UPDATE_REQUIRED`;
-2. if not every selected platform is a reminder channel:
-   `409 REMINDER_CHANNEL_SEPARATE_POST` (send reminder and automatic accounts
-   as separate posts);
-3. while the switch is off: `409 REMINDER_CHANNELS_DISABLED`;
-4. `FACEBOOK_REELS.publishMode: PAGE_DRAFT`: `400 FACEBOOK_PAGE_DRAFT_UNAVAILABLE`.
+1. if the app does not name every selected reminder platform in
+   `X-PostDee-Platforms`: `409 REMINDER_CHANNEL_APP_UPDATE_REQUIRED`;
+2. if any selected platform is automatic: `409 REMINDER_CHANNEL_SEPARATE_POST`
+   (send reminder and automatic platforms as separate posts; for example the
+   automatic Instagram and the Instagram personal account of one set are two
+   posts);
+3. while the switch is off: `409 REMINDER_CHANNELS_DISABLED`.
 
-A locked set answers `409 SOCIAL_ACCOUNT_LOCKED`. Nothing is stored, charged or
-queued on a refusal. Otherwise the post is stored with
-`publishProvider = 'REMINDER'` and one waiting `PlatformPublish` row per
-platform with `deliveryProvider = 'REMINDER'`. The plan's schedule rules are
-unchanged (Basic cannot schedule, so a Basic reminder post is a post-now post).
+The account of each reminder platform comes from the chosen set as for other
+posts (`409 PLATFORM_TARGET_UNAVAILABLE` when the set has none of that kind; a
+locked set answers `409 SOCIAL_ACCOUNT_LOCKED`). A reminder platform's
+`platformSettings` entry is `{}` or `{ caption }` (the per-platform caption);
+anything else is `400 INVALID_PLATFORM_SETTINGS`. Captions keep their brand's
+limits (`INSTAGRAM_PERSONAL` as Instagram, the Facebook kinds as Facebook).
+Nothing is stored, charged or queued on a refusal. Otherwise the post is
+stored with `publishProvider = 'REMINDER'` and one waiting `PlatformPublish`
+row per platform with `deliveryProvider = 'REMINDER'`: a Facebook profile and
+group chosen together are one post with two rows and one push. The plan's
+schedule rules are unchanged (Basic cannot schedule, so a Basic reminder post
+is a post-now post).
 
 - **Quota** (owner decision 2026-12-16): on Pro and Business a reminder post
   counts no monthly post unit and takes no add-on unit (`Post.unitFree`,
   decided from the plan read last before the write); on Basic (welcome grant)
-  and Starter it counts like any post, one unit per platform.
-- **Daily limits:** reminder posts never count toward, and are never refused
-  by, the per-platform daily limits; `POST /posts/daily-limit-check` leaves
-  reminder platforms out.
+  and Starter it counts like any post, one unit per platform (a profile and a
+  group are two).
+- **Daily limits:** reminder platforms never count toward, and are never
+  refused by, the per-platform daily limits; `POST /posts/daily-limit-check`
+  leaves them out. The billing `platformDailyPostLimits` keep their five
+  automatic platforms.
 - **Delivery:** at the post's time (the memory scheduler's poll) PostDee checks
   the owner, the plan (a scheduled post whose paid plan ended), the account set
   and the reminder channel the post is bound to. Then one compare-and-set moves
@@ -4210,11 +4256,12 @@ Post answers: a reminder post adds `deliveryMode: "REMINDER"`; each of its
 Authenticated, owner scoped, `Cache-Control: private, no-store`. For a reminder
 post (else `404 REMINDER_POST_NOT_FOUND`): `{ status: "ok", postId, postStatus,
 reminders: [{ platform, displayName?, accountKind?, caption, videoDownloadUrl?,
-state, notifiedAt?, expiresAt?, confirmedAt? }] }`. `caption` is the platform's
-effective caption; `videoDownloadUrl` is a fresh short-lived link to that
-platform's video file while the files are kept; `state` is `WAITING`, `DUE`,
-`POSTED`, `NOT_POSTED`, `EXPIRED` or `NOT_SENT` (PostDee could not deliver
-the reminder; its unit was returned); `expiresAt` only while `DUE`.
+state, notifiedAt?, expiresAt?, confirmedAt? }] }`. `accountKind` is the
+platform's kind; `caption` is the platform's effective caption;
+`videoDownloadUrl` is a fresh short-lived link to that platform's video file
+while the files are kept; `state` is `WAITING`, `DUE`, `POSTED`, `NOT_POSTED`,
+`EXPIRED` or `NOT_SENT` (PostDee could not deliver the reminder; its unit was
+returned); `expiresAt` only while `DUE`.
 
 #### `POST /posts/:id/reminders/:platform/result`
 
@@ -4225,7 +4272,7 @@ reminder as above, without `videoDownloadUrl`); the same answer again is
 
 | Code | HTTP | When |
 | --- | --- | --- |
-| `REMINDER_CHANNEL_PLATFORM_UNSUPPORTED` | 400 | `:platform` is not `INSTAGRAM_REELS` or `FACEBOOK_REELS` |
+| `REMINDER_CHANNEL_PLATFORM_UNSUPPORTED` | 400 | `:platform` is not `INSTAGRAM_PERSONAL`, `FACEBOOK_PROFILE` or `FACEBOOK_GROUP` |
 | `REMINDER_RESULT_INVALID` | 400 | `result` is not `POSTED` or `NOT_POSTED` |
 | `REMINDER_POST_NOT_FOUND` | 404 | No owned reminder post with that id and platform |
 | `REMINDER_NOT_DUE` | 409 | The reminder has not been pushed yet |
@@ -4233,15 +4280,36 @@ reminder as above, without `videoDownloadUrl`); the same answer again is
 
 **Push.** `data: { type: "post_reminder", postId, userId, platforms }`
 (`platforms` is a comma-separated list, for example
-`INSTAGRAM_REELS,FACEBOOK_REELS`), Android high priority, the usual per-language
-copy in all seven languages naming only Instagram and Facebook. A device whose
-`POST /devices` did not include the capability `reminders` gets a body asking
-the member to update PostDee to finish the post.
+`INSTAGRAM_PERSONAL,FACEBOOK_GROUP`), Android high priority, the usual
+per-language copy in all seven languages naming only Instagram and Facebook,
+each brand once (a Facebook profile and group name Facebook once). A device
+whose `POST /devices` did not include the capability `reminder_platforms`
+gets a body asking the member to update PostDee to finish the post; the
+capability `reminders` of the 2026-12-16 builds no longer counts.
 
-**Deploy order.** API first (the migration `20261216120000_reminder_channels`
-only adds columns), with `REMINDER_CHANNELS` left `off`; then a Mobile build
-that sends `REMINDER` and `capabilities: ["reminders"]`; then the owner turns
-the switch on. Rollback: set `REMINDER_CHANNELS=off`.
+**Deploy order.** 2026-12-16: API first (the migration
+`20261216120000_reminder_channels` only adds columns), with
+`REMINDER_CHANNELS` left `off`; then a Mobile build; then the owner turns the
+switch on. 2026-12-18: the API first. Its migrations run in order:
+`20261218100000_reminder_platform_values` adds the three `Platform` values
+(`ADD VALUE IF NOT EXISTS`, additive), and
+`20261218100100_reminder_platform_backfill` moves reminder rows still on
+`INSTAGRAM_REELS` / `FACEBOOK_REELS` (`provider` or `publishProvider`
+`REMINDER`) to the new platforms, with every column that names a platform:
+`SocialConnection.platform` and `accountKind`, `Post.selectedPlatforms`,
+`refundedPlatforms`, the keys of `platformTargets`, `platformVideoS3Keys` and
+`platformSettings` (a reminder platform's settings keep only the caption),
+`PlatformPublish.platform` and `MonthlyPostUnitReturn.platform`. A Facebook
+reminder becomes `FACEBOOK_GROUP` when its channel (bound through
+`platformTargets`) is a group, else `FACEBOOK_PROFILE`. It is idempotent and a
+no-op where there are none (Production). Channel presets and app drafts keep
+their old entries (the app reads a stale entry as an unavailable account).
+Then a Mobile build that names the reminder platforms and registers
+`capabilities: ["reminder_platforms"]`. Rollback: `REMINDER_CHANNELS=off`
+stops new ones. Rolling the API back to a build older than 2026-12-18 first
+needs `apps/api/prisma/rollback/20261218_reminder_platform_values_reverse.sql`
+(see `docs/history/API-history.md`), because an older build's database client
+fails on rows that hold the new values; the values themselves stay.
 
 ### `GET /social-connections/publishing-readiness`
 
@@ -4266,9 +4334,11 @@ select another owner or account.
 }
 ```
 
-All four platforms are listed, plus `THREADS` last for a client that sends
-`X-PostDee-Platforms: THREADS` (see "Threads"). A disconnected entry has only
-`platform`, `state` and `reasonCode`.
+All four platforms are listed, plus `THREADS` for a client that sends
+`X-PostDee-Platforms: THREADS` (see "Threads"), then the reminder platforms the
+client names there (see "Reminder channels"; never to other clients). A
+disconnected entry has only `platform`, `state` and `reasonCode` (a reminder
+platform's entry adds `deliveryMode` and `accountKind`).
 
 | `state` | `reasonCode` | When |
 | --- | --- | --- |
@@ -6950,12 +7020,16 @@ Request rules for `POST` and `PUT` (anything else returns
   after trimming (code points, not UTF-16 units, so Thai and emoji names get
   the full 40), with no ASCII control characters (U+0000 to U+001F, U+007F)
   and no unpaired surrogates.
-- `channels` is an array of 1 to 5 entries (1 to 4 before 2026-12-01), at
-  most one per platform. Each entry has exactly `platform`, `connectionId` and
-  `settings`.
+- `channels` is an array of 1 to 8 entries (1 to 4 before 2026-12-01, 1 to 5
+  before 2026-12-18), at most one per platform. Each entry has exactly
+  `platform`, `connectionId` and `settings`.
 - `platform` is `TIKTOK`, `YOUTUBE_SHORTS`, `INSTAGRAM_REELS`,
-  `FACEBOOK_REELS` or (since 2026-12-01) `THREADS`. Future targets such as
-  `SHOPEE_VIDEO` are rejected.
+  `FACEBOOK_REELS`, (since 2026-12-01) `THREADS` or (since 2026-12-18) a
+  reminder platform: `INSTAGRAM_PERSONAL`, `FACEBOOK_PROFILE` or
+  `FACEBOOK_GROUP` (see "Reminder channels"). Future targets such as
+  `SHOPEE_VIDEO` are rejected. Presets are not filtered by
+  `X-PostDee-Platforms`: an installed app skips an entry whose platform it
+  does not know.
 - `connectionId` is `null` (no account chosen) or a string of 1 to 256
   characters that is not blank and has no control characters. It is opaque:
   the server does not look it up. The app matches it against the member's own
@@ -6973,6 +7047,7 @@ Request rules for `POST` and `PUT` (anything else returns
 | `INSTAGRAM_REELS` | `shareToFeed`: `true` or `false`; optional `isAiGenerated`: `true`, `false` or `null` (not chosen) |
 | `FACEBOOK_REELS` | `mode`: `"pageDraft"`, `"publish"` or `null` (not chosen); optional `isAiGenerated`: `true`, `false` or `null` (not chosen) |
 | `THREADS` | none: `settings` is exactly `{}`. The topic is chosen for every post and is never stored in a preset |
+| `INSTAGRAM_PERSONAL`, `FACEBOOK_PROFILE`, `FACEBOOK_GROUP` | none: `settings` is exactly `{}` (since 2026-12-18) |
 
 The settings allowlist is deliberate. Only TikTok's per-clip choices are never
 stored: privacy level, comments, Duet, Stitch, branded content, the TikTok
@@ -8810,7 +8885,7 @@ outside its choices is `400 ADMIN_FILTER_INVALID`.
 | `trial` | `ACTIVE`, `NOT_STARTED`, `ENDED` (revoked or expired; wins over not started), `NONE` (never had an admin trial) |
 | `signedUpFrom`, `signedUpThrough` | Inclusive UTC days `YYYY-MM-DD` on `User.createdAt`; `signedUpFrom` may not be after `signedUpThrough` |
 | `activity` | `ACTIVE_7D`, `ACTIVE_30D` (`lastActiveAt` within that many days before `asOf`), `INACTIVE_30D`, `INACTIVE_90D` (`COALESCE(lastActiveAt, createdAt)` older than that) |
-| `channel` | `ANY` (at least one connection), `NONE`, or one platform: `TIKTOK`, `YOUTUBE_SHORTS`, `INSTAGRAM_REELS`, `FACEBOOK_REELS`, `THREADS` |
+| `channel` | `ANY` (at least one connection), `NONE`, or one platform: `TIKTOK`, `YOUTUBE_SHORTS`, `INSTAGRAM_REELS`, `FACEBOOK_REELS`, `THREADS`, or (since 2026-12-18) a reminder platform `INSTAGRAM_PERSONAL`, `FACEBOOK_PROFILE`, `FACEBOOK_GROUP` |
 | `billing` | `PROBLEM`: the `Subscription` is `PAST_DUE`, or the extra account set subscription is `BILLING_ISSUE` and its period has not ended |
 | `posts` | `SOME` or `NONE` |
 | `notes` | `SOME`: the member has at least one internal note |

@@ -104,7 +104,10 @@ const settingsKeys: Record<ChannelPresetPlatform, readonly (readonly string[])[]
     ['mode'],
     ['mode', 'isAiGenerated']
   ],
-  THREADS: [[]]
+  THREADS: [[]],
+  INSTAGRAM_PERSONAL: [[]],
+  FACEBOOK_PROFILE: [[]],
+  FACEBOOK_GROUP: [[]]
 };
 
 // Reads an optional AI answer. When the key is absent the result is empty, so
@@ -229,7 +232,8 @@ const readChannel = (value: unknown, path: string): ParseResult<ChannelPresetCha
     };
   }
 
-  if (platform === 'THREADS') {
+  if (platform === 'THREADS' || platform === 'INSTAGRAM_PERSONAL' || platform === 'FACEBOOK_PROFILE' ||
+      platform === 'FACEBOOK_GROUP') {
     return { ok: true, value: { platform, connectionId: connectionId.value, settings: {} } };
   }
 

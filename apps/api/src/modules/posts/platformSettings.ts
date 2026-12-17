@@ -1,5 +1,6 @@
 import type { Platform } from './postStore.js';
 import { normalizeThreadsTopicTag } from './threadsPlatform.js';
+import { isReminderPlatform } from '../reminders/reminderChannels.js';
 
 export type YoutubeVisibility = 'private' | 'unlisted' | 'public';
 export type TikTokPrivacyLevel =
@@ -73,6 +74,11 @@ export type PlatformSettings = Partial<{
     // refuses an invalid one with THREADS_TOPIC_INVALID (threadsPlatform.ts).
     topicTag?: string;
   } & PlatformCaptionSettings;
+  // Reminder platforms (modules/reminders): the member posts by hand, so
+  // only the caption: {} or { caption }.
+  INSTAGRAM_PERSONAL: PlatformCaptionSettings;
+  FACEBOOK_PROFILE: PlatformCaptionSettings;
+  FACEBOOK_GROUP: PlatformCaptionSettings;
 }>;
 
 type PlatformCaptionSettings = {
@@ -150,6 +156,8 @@ export const createDefaultPlatformSettings = (platforms: Platform[]): PlatformSe
       };
     } else if (platform === 'THREADS') {
       settings = { ...settings, THREADS: {} };
+    } else if (isReminderPlatform(platform)) {
+      settings = { ...settings, [platform]: {} };
     }
   }
 
@@ -293,6 +301,10 @@ const readFacebookSettings = (
       }
     : undefined;
 
+// Reminder platforms: {} (the caption is read around it).
+const readReminderSettings = (value: unknown): Record<string, never> | undefined =>
+  isRecord(value) && hasExactKeys(value, []) ? {} : undefined;
+
 // Threads: {} or { topicTag }. A null topic means none. The topic is only
 // normalized here; its validity is checked by POST /posts.
 const readThreadsSettings = (
@@ -366,6 +378,12 @@ const readPlatformSettingsSnapshot = (
         return { ok: false };
       }
       settings = { ...settings, THREADS: parsed };
+    } else if (isReminderPlatform(platform)) {
+      const parsed = readSettingsWithCaption(value[platform], readReminderSettings);
+      if (!parsed) {
+        return { ok: false };
+      }
+      settings = { ...settings, [platform]: parsed };
     }
   }
 
@@ -460,6 +478,9 @@ export const arePlatformSettingsEqual = (
     if (platform === 'THREADS') {
       return normalizedLeft.THREADS?.topicTag === normalizedRight.THREADS?.topicTag;
     }
+
+    // A reminder platform holds only its caption, compared above.
+    if (isReminderPlatform(platform)) return true;
 
     return (
       normalizedLeft.FACEBOOK_REELS?.publishMode ===

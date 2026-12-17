@@ -10,6 +10,7 @@ import {
 import { isValidThreadsTopicTag } from '../posts/threadsPlatform.js';
 import { SocialAccountReconnectRequiredError } from '../socialConnections/socialConnectionStore.js';
 import { deriveYoutubeTitle } from '../../workers/postPeerPublisher.js';
+import type { AutomaticPlatform } from '../reminders/reminderChannels.js';
 import type { PostProxyPlatform } from './postProxyClient.js';
 
 /**
@@ -19,13 +20,15 @@ import type { PostProxyPlatform } from './postProxyClient.js';
  * profile, so each `platforms` object holds exactly one platform.
  */
 
-export const postProxyPlatformByPlatform: Record<Platform, PostProxyPlatform> = {
+// Reminder platforms (modules/reminders) have no entry: nothing sends them
+// to PostProxy (reminder posts have publishProvider REMINDER).
+export const postProxyPlatformByPlatform: Readonly<Partial<Record<Platform, PostProxyPlatform>>> = {
   TIKTOK: 'tiktok',
   YOUTUBE_SHORTS: 'youtube',
   INSTAGRAM_REELS: 'instagram',
   FACEBOOK_REELS: 'facebook',
   THREADS: 'threads'
-};
+} satisfies Record<AutomaticPlatform, PostProxyPlatform>;
 
 // The video file a platform row sends: the platform's own processed file
 // (Post.platformVideoS3Keys) when there is one, else the shared video.

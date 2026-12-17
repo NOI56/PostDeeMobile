@@ -9,9 +9,16 @@ import { ManagedUploadServiceError } from '../uploads/managedUploadService.js';
 import type { MemberPostingProvider } from './memberPostingProvider.js';
 import type { PostPeerConnectClient } from './postPeerConnectClient.js';
 import { connectionKey, type SocialProviderRules } from './socialConnectionProviders.js';
-import { listSocialConnectionPlatforms, readClientKnowsReminders, readClientListsThreads } from './socialPlatformListing.js';
-import type { ReminderAccountKind } from '../reminders/reminderChannels.js';
+import { listSocialConnectionPlatforms, readClientListsThreads, readClientReminderPlatforms } from './socialPlatformListing.js';
 import {
+  isAutomaticPlatform,
+  isReminderPlatform,
+  reminderKindByPlatform,
+  type AutomaticPlatform,
+  type ReminderAccountKind
+} from '../reminders/reminderChannels.js';
+import {
+  isConnectionShownOn,
   isReminderConnection,
   isSocialAccountSetLocked,
   listSocialAccountSetNumbers,
@@ -30,14 +37,15 @@ export type PublishingReadiness = {
   connectionRevision?: string;
   state: 'ready' | 'connected' | 'reconnect_required' | 'permission_missing' | 'not_connected' | 'unavailable';
   reasonCode?: 'NOT_CONNECTED' | 'PROVIDER_PROFILE_MISSING' | 'PROVIDER_INTEGRATION_MISSING' | 'PROVIDER_RECONNECT_REQUIRED' | 'PUBLISH_PERMISSION_MISSING' | 'PUBLISH_CAPABILITY_UNCONFIRMED';
-  // Reminder channels, only for an app that sends the REMINDER token: always
-  // ready (nothing posts to them). Absent means an automatic channel.
+  // Reminder platforms, listed only for an app that names them: `ready` when
+  // a reminder channel is saved (nothing posts to it), with the platform's
+  // account kind either way. Absent means an automatic platform.
   deliveryMode?: 'REMINDER';
   accountKind?: ReminderAccountKind;
 };
 
-// Readiness of one account set's platforms (THREADS only for an app that
-// lists it, socialPlatformListing.ts).
+// Readiness of one account set's platforms (THREADS and the reminder
+// platforms only for an app that names them, socialPlatformListing.ts).
 export type AccountSetPublishingReadiness = {
   setNumber: number;
   locked: boolean;
@@ -47,7 +55,7 @@ export type AccountSetPublishingReadiness = {
 const revision = (owner: string, connection: SocialConnection | undefined) => connection
   ? buildTikTokConnectionRevision({ userId: owner, target: buildPlatformTarget(connection) }) : undefined;
 
-const postProxySlugByPlatform: Record<SocialConnection['platform'], string> = {
+const postProxySlugByPlatform: Record<AutomaticPlatform, string> = {
   TIKTOK: 'tiktok',
   YOUTUBE_SHORTS: 'youtube',
   INSTAGRAM_REELS: 'instagram',
@@ -67,9 +75,10 @@ const readPostProxyState = (
   }
   const group = groups.find(({ setNumber }) => setNumber === readConnectionSetNumber(connection));
   if (!group) return { state: 'reconnect_required', reasonCode: 'PROVIDER_PROFILE_MISSING' };
+  const slug = isAutomaticPlatform(connection.platform) ? postProxySlugByPlatform[connection.platform] : undefined;
   const profile = (profilesByGroup.get(group.groupId) ?? []).find((candidate) =>
     candidate.id === connection.postPeerAccountId &&
-    candidate.platform === postProxySlugByPlatform[connection.platform] &&
+    candidate.platform === slug &&
     // Facebook rows hold the Page id, not the profile's platform id.
     (connection.platform === 'FACEBOOK_REELS' || !connection.externalAccountId || !candidate.platformId ||
       candidate.platformId === connection.externalAccountId));
@@ -239,25 +248,25 @@ export const registerPublishingReadinessRoutes = (
           }) : [];
           const missingPages = facebookChecks.length > 0
             ? await checkFacebookPages(postProxyClient!, facebookChecks) : new Set<string>();
+          // Older apps never get more entries than they know: the original
+          // platforms, plus THREADS and the reminder platforms only when named.
           const listedPlatforms = listSocialConnectionPlatforms({
-            clientListsThreads: readClientListsThreads(request), postProxy: Boolean(postProxyClient), connections
+            clientListsThreads: readClientListsThreads(request),
+            clientReminderPlatforms: readClientReminderPlatforms(request),
+            postProxy: Boolean(postProxyClient), connections
           });
-          // Reminder channels: ready for an app that knows them, else not
-          // connected (older builds cannot post to them).
-          const reminders = readClientKnowsReminders(request);
           const readinessOf = (setNumber: number): PublishingReadiness[] => listedPlatforms.map((platform) => {
             const connection = connections.find((candidate) =>
               candidate.platform === platform && readConnectionSetNumber(candidate) === setNumber);
-            if (!connection || (!reminders && isReminderConnection(connection))) {
-              return { platform, state: 'not_connected', reasonCode: 'NOT_CONNECTED' };
+            // A reminder platform is always ready once its channel is saved.
+            const reminder = isReminderPlatform(platform)
+              ? { deliveryMode: 'REMINDER' as const, accountKind: reminderKindByPlatform[platform] }
+              : {};
+            if (!connection || !isConnectionShownOn(platform, connection)) {
+              return { platform, state: 'not_connected', reasonCode: 'NOT_CONNECTED', ...reminder };
             }
             const identity = { platform, ...(connection.id ? { connectionId: connection.id } : {}), connectionRevision: revision(user.id, connection) };
-            if (isReminderConnection(connection)) {
-              return {
-                ...identity, state: 'ready', deliveryMode: 'REMINDER',
-                ...(connection.accountKind ? { accountKind: connection.accountKind } : {})
-              };
-            }
+            if (isReminderConnection(connection)) return { ...identity, state: 'ready', ...reminder };
             if (directTikTok && platform === 'TIKTOK') {
               return directTikTok.has(connectionKey(connection))
                 ? { ...identity, state: 'ready' }

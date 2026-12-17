@@ -1,6 +1,7 @@
 import type { AuthUser } from '../auth/authTypes.js';
 import type { ResolveCurrentPlatformTarget } from '../posts/platformTargets.js';
 import type { Platform, PostPublishProvider } from '../posts/postStore.js';
+import { isReminderPlatform } from '../reminders/reminderChannels.js';
 import type { SubscriptionPlan } from '../subscriptions/subscriptionStore.js';
 import {
   createPostProxySocialAccountTargetResolver,
@@ -33,9 +34,10 @@ export type MemberPostingProvider = 'POSTPEER' | 'POSTPROXY';
 // The platforms the free plan can connect and post to while the switch is on.
 export const freePlanPlatforms: readonly SocialConnectionPlatform[] = ['TIKTOK', 'YOUTUBE_SHORTS'];
 
-// BASIC members cannot connect or post to the other platforms.
+// BASIC members cannot connect or post to the other automatic platforms.
+// Reminder platforms are open to every plan (owner decision 2026-12-16).
 export const isPlanLockedPlatform = (plan: SubscriptionPlan, platform: Platform): boolean =>
-  plan === 'BASIC' && !(freePlanPlatforms as readonly string[]).includes(platform);
+  plan === 'BASIC' && !isReminderPlatform(platform) && !(freePlanPlatforms as readonly string[]).includes(platform);
 
 export const readPlanLockedPlatforms = (plan: SubscriptionPlan, platforms: readonly Platform[]): Platform[] =>
   platforms.filter((platform) => isPlanLockedPlatform(plan, platform));

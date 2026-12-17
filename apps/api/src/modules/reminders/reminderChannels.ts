@@ -1,19 +1,28 @@
 /**
- * Reminder channels (2026-12-16). Meta's APIs cannot post to an Instagram
- * personal account, a Facebook personal profile or a Facebook group. A
- * reminder channel is such an account, saved by name only (no sign-in). When
- * a post to it is due, PostDee pushes a reminder instead of calling a posting
- * provider; the member posts in the Instagram or Facebook app and then says
- * so in PostDee.
+ * Reminder channels (2026-12-16; own platform values since 2026-12-18).
+ * Meta's APIs cannot post to an Instagram personal account, a Facebook
+ * personal profile or a Facebook group. A reminder channel is such an
+ * account, saved by name only (no sign-in). When a post to it is due,
+ * PostDee pushes a reminder instead of calling a posting provider; the member
+ * posts in the Instagram or Facebook app and then says so in PostDee.
  *
- * - Connection: a SocialConnection on INSTAGRAM_REELS or FACEBOOK_REELS with
- *   provider REMINDER, postPeerAccountId `reminder:<uuid>`, no
- *   externalAccountId, the member's name as displayName and an accountKind.
+ * - Platforms: each reminder kind is its own Platform value
+ *   (INSTAGRAM_PERSONAL, FACEBOOK_PROFILE, FACEBOOK_GROUP), so an account set
+ *   holds one automatic Instagram (INSTAGRAM_REELS) and one Instagram
+ *   personal account at the same time, and one Facebook Page
+ *   (FACEBOOK_REELS), one profile and one group (owner decision 2026-12-17).
+ *   Until 2026-12-18 a reminder channel lived on INSTAGRAM_REELS or
+ *   FACEBOOK_REELS; migration 20261218100100_reminder_platform_backfill moved
+ *   those rows.
+ * - Connection: a SocialConnection on a reminder platform with provider
+ *   REMINDER, postPeerAccountId `reminder:<uuid>`, no externalAccountId, the
+ *   member's name as displayName and the platform's accountKind.
  * - Post: publishProvider REMINDER; each platform row has deliveryProvider
- *   REMINDER. A post goes either to reminder channels only or to automatic
- *   channels only.
- * - Old app builds do not send the `REMINDER` token in X-PostDee-Platforms:
- *   they see reminder rows as not connected and cannot post to them.
+ *   REMINDER. A post goes either to reminder platforms only or to automatic
+ *   platforms only.
+ * - Old app builds: an app lists and posts to a reminder platform only when it
+ *   names it in X-PostDee-Platforms (socialPlatformListing.ts). The retired
+ *   token `REMINDER` names none.
  *
  * Only pure helpers live here, so any module can import them without a cycle.
  */
@@ -22,11 +31,11 @@ export const reminderConnectionProvider = 'REMINDER' as const;
 export const reminderPublishProvider = 'REMINDER' as const;
 export const reminderDeliveryProvider = 'REMINDER' as const;
 
-// The X-PostDee-Platforms token of an app that knows reminder channels.
-export const reminderClientToken = 'REMINDER';
-
-// The POST /devices capability of an app that shows the reminder screen.
-export const reminderDeviceCapability = 'reminders';
+// The POST /devices capability of an app that shows the reminder screen for
+// the reminder platforms. Devices that registered only the retired
+// `reminders` (builds that knew reminder rows on INSTAGRAM_REELS and
+// FACEBOOK_REELS) get the copy asking the member to update.
+export const reminderDeviceCapability = 'reminder_platforms';
 
 // The provider account id prefix of a reminder connection. Posts carry it in
 // their platform target snapshot, so a post's reminder targets are known
@@ -40,27 +49,64 @@ export const isReminderAccountId = (accountId: string | undefined | null): boole
 // A pushed reminder the member does not answer expires after 7 days.
 export const reminderExpiryMs = 7 * 24 * 60 * 60 * 1000;
 
-export type ReminderPlatform = 'INSTAGRAM_REELS' | 'FACEBOOK_REELS';
+// Platforms a posting provider posts to. THREADS is offered only through
+// PostProxy (posts/threadsPlatform.ts).
+export type AutomaticPlatform = 'TIKTOK' | 'YOUTUBE_SHORTS' | 'INSTAGRAM_REELS' | 'FACEBOOK_REELS' | 'THREADS';
 
-export const reminderPlatforms: readonly ReminderPlatform[] = ['INSTAGRAM_REELS', 'FACEBOOK_REELS'];
+export const automaticPlatforms: readonly AutomaticPlatform[] = [
+  'TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS', 'THREADS'
+];
+
+export const isAutomaticPlatform = (value: unknown): value is AutomaticPlatform =>
+  typeof value === 'string' && automaticPlatforms.includes(value as AutomaticPlatform);
+
+// Platforms the member posts to by hand after a reminder push.
+export type ReminderPlatform = 'INSTAGRAM_PERSONAL' | 'FACEBOOK_PROFILE' | 'FACEBOOK_GROUP';
+
+export const reminderPlatforms: readonly ReminderPlatform[] = ['INSTAGRAM_PERSONAL', 'FACEBOOK_PROFILE', 'FACEBOOK_GROUP'];
 
 export const isReminderPlatform = (value: unknown): value is ReminderPlatform =>
   typeof value === 'string' && reminderPlatforms.includes(value as ReminderPlatform);
+
+// The platforms that held reminder channels before 2026-12-18. The reminder
+// routes answer 409 REMINDER_CHANNEL_APP_UPDATE_REQUIRED for them (only
+// builds from that time send them there).
+export const legacyReminderPlatforms: readonly AutomaticPlatform[] = ['INSTAGRAM_REELS', 'FACEBOOK_REELS'];
+
+export const isLegacyReminderPlatform = (value: unknown): boolean =>
+  typeof value === 'string' && legacyReminderPlatforms.includes(value as AutomaticPlatform);
 
 // PERSONAL: an Instagram personal account. PROFILE or GROUP: a Facebook
 // personal profile or a group the member posts in.
 export type ReminderAccountKind = 'PERSONAL' | 'PROFILE' | 'GROUP';
 
-const accountKindsByPlatform: Readonly<Record<ReminderPlatform, readonly ReminderAccountKind[]>> = {
-  INSTAGRAM_REELS: ['PERSONAL'],
-  FACEBOOK_REELS: ['PROFILE', 'GROUP']
+// Each reminder platform is exactly one kind. SocialConnection.accountKind is
+// still written from it (older API builds read the column); new code reads
+// the platform.
+export const reminderKindByPlatform: Readonly<Record<ReminderPlatform, ReminderAccountKind>> = {
+  INSTAGRAM_PERSONAL: 'PERSONAL',
+  FACEBOOK_PROFILE: 'PROFILE',
+  FACEBOOK_GROUP: 'GROUP'
 };
+
+// The social platform (brand) a reminder platform belongs to: its media,
+// duration and caption rules, and the app the member posts in.
+export const reminderBrandPlatform: Readonly<Record<ReminderPlatform, 'INSTAGRAM_REELS' | 'FACEBOOK_REELS'>> = {
+  INSTAGRAM_PERSONAL: 'INSTAGRAM_REELS',
+  FACEBOOK_PROFILE: 'FACEBOOK_REELS',
+  FACEBOOK_GROUP: 'FACEBOOK_REELS'
+};
+
+// The brand of any platform: itself for an automatic platform.
+export const readBrandPlatform = (platform: AutomaticPlatform | ReminderPlatform): AutomaticPlatform =>
+  isReminderPlatform(platform) ? reminderBrandPlatform[platform] : platform;
 
 export const isReminderAccountKind = (value: unknown): value is ReminderAccountKind =>
   value === 'PERSONAL' || value === 'PROFILE' || value === 'GROUP';
 
+// Whether a request's accountKind fits the reminder platform.
 export const isReminderAccountKindFor = (platform: ReminderPlatform, value: unknown): value is ReminderAccountKind =>
-  isReminderAccountKind(value) && accountKindsByPlatform[platform].includes(value);
+  value === reminderKindByPlatform[platform];
 
 export const reminderDisplayNameMaxLength = 60;
 // eslint-disable-next-line no-control-regex

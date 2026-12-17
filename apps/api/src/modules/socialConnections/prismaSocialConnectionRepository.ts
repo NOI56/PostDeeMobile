@@ -11,7 +11,7 @@ import {
   activeSelectionTimestamps,
   assertCredentialMatchesProvider,
   buildSocialConnectionStatus,
-  createReminderAccountId,
+  decideReminderSave,
   defaultSocialAccountSet,
   findPrimarySetConnection,
   isMatchingSocialConnectAttempt,
@@ -19,9 +19,9 @@ import {
   isExpectedSocialConnectionHolder,
   isSocialConnectReturnTarget,
   isPostProxyGroupCleanupReason,
-  isReminderConnection,
   isSocialConnectionProvider,
   readConnectionSetNumber,
+  reminderConnectionInput,
   type PostProxyConnectErrorCode,
   type PostProxyGroupCleanupPatch,
   type PostProxyGroupCleanupRecord,
@@ -37,10 +37,11 @@ import {
   type TransferSocialConnectionInput,
   type TransferSocialConnectionResult,
   type UpsertSocialConnectionInput,
+  automaticSocialConnectionPlatforms,
   isSocialConnectionPlatform,
   supportedSocialConnectionPlatforms
 } from './socialConnectionStore.js';
-import { isReminderAccountKind } from '../reminders/reminderChannels.js';
+import { isReminderAccountKind, isReminderPlatform, reminderKindByPlatform } from '../reminders/reminderChannels.js';
 import { lockActiveOwner, runActiveOwnerTransaction, type PrismaOwnerLifecycleTransaction } from '../account/ownerLifecycle.js';
 import { retryOwnerSerializationConflict } from '../account/ownerSerializationRetry.js';
 
@@ -359,7 +360,12 @@ const mapConnection = (
     ...(displayName ? { displayName } : {}),
     ...(externalAccountId ? { externalAccountId } : {}),
     ...(providerPlacementId ? { providerPlacementId } : {}),
-    ...(record.provider === 'REMINDER' && isReminderAccountKind(record.accountKind) ? { accountKind: record.accountKind } : {}),
+    // A reminder row's kind is its platform's; the stored column (written
+    // for older API builds) is read only for a row on another platform.
+    ...(record.provider === 'REMINDER'
+      ? isReminderPlatform(record.platform) ? { accountKind: reminderKindByPlatform[record.platform] }
+        : isReminderAccountKind(record.accountKind) ? { accountKind: record.accountKind } : {}
+      : {}),
     ...(record.providerDisconnectedAt ? { providerDisconnectedAt: record.providerDisconnectedAt.toISOString() } : {}),
     connectedAt: record.connectedAt.toISOString(),
     updatedAt: record.updatedAt.toISOString()
@@ -575,7 +581,7 @@ export const createPrismaSocialConnectionRepository = ({
   listForUser: async (userId) => {
     const connections = await listMemberConnections(prisma, userId);
     const sets = await listMemberAccountSets(prisma, userId);
-    return supportedSocialConnectionPlatforms.map((platform) =>
+    return automaticSocialConnectionPlatforms.map((platform) =>
       buildSocialConnectionStatus(platform, findPrimarySetConnection(connections, sets, platform)));
   },
   listConnections: async ({ userId, platform }) => listMemberConnections(prisma, userId, platform),
@@ -595,14 +601,11 @@ export const createPrismaSocialConnectionRepository = ({
       where: { userId_platform_setNumber: { userId: input.userId, platform: input.platform, setNumber: input.setNumber } },
       select: socialConnectionSelect
     });
-    const slot = record ? mapConnection(record) : undefined;
-    if (slot && !isReminderConnection(slot)) return { status: 'occupied' as const };
-    if (!slot && input.mode === 'update') return { status: 'not_found' as const };
-    const connection = await upsertConnection(transaction, {
-      userId: input.userId, platform: input.platform, setNumber: input.setNumber, provider: 'REMINDER',
-      postPeerAccountId: slot?.postPeerAccountId ?? createReminderAccountId(),
-      displayName: input.displayName, accountKind: input.accountKind
-    });
+    // A row on the slot that does not map still holds the slot.
+    const slot = record ? mapConnection(record) ?? { provider: undefined, postPeerAccountId: record.postPeerAccountId } : undefined;
+    const decision = decideReminderSave(slot, input.mode);
+    if (decision !== 'save') return { status: decision };
+    const connection = await upsertConnection(transaction, reminderConnectionInput(input, slot));
     return { status: 'saved' as const, connection, created: !slot };
   }),
   reconcileExistingConnection: async (input) => {
@@ -886,7 +889,7 @@ export const createPrismaSocialConnectionRepository = ({
     // One attempt per member and platform, so at most four reads.
     hasLivePostProxyConnectAttempt: async ({ userId, groupId, now }: { userId: string; groupId: string; now: string }) => {
       const nowMs = Date.parse(now);
-      for (const platform of supportedSocialConnectionPlatforms) {
+      for (const platform of automaticSocialConnectionPlatforms) {
         const attempt = await prisma.socialConnectAttempt.findUnique({ where: { userId_platform: { userId, platform } } });
         if (attempt?.profileId === groupId && attempt.expiresAt.getTime() > nowMs) return true;
       }

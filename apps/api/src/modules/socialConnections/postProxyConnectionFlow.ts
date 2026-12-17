@@ -10,6 +10,7 @@ import {
   type PostProxyProfile
 } from '../postProxy/postProxyClient.js';
 import type { UserStore } from '../users/userStore.js';
+import { isAutomaticPlatform, type AutomaticPlatform } from '../reminders/reminderChannels.js';
 import {
   PostPeerConnectProviderError,
   PostPeerConnectUnavailableError,
@@ -69,13 +70,18 @@ export const isPostProxyInstagramLogin = (value: unknown): value is PostProxyIns
 
 export const postProxyReturnPath = '/social-connections/postproxy/return';
 
-const postProxyPlatformBySocialPlatform: Record<SocialConnectionPlatform, PostProxyPlatform> = {
+// Reminder platforms never reach a PostProxy connect.
+const postProxyPlatformBySocialPlatform: Record<AutomaticPlatform, PostProxyPlatform> = {
   TIKTOK: 'tiktok',
   YOUTUBE_SHORTS: 'youtube',
   INSTAGRAM_REELS: 'instagram',
   FACEBOOK_REELS: 'facebook',
   THREADS: 'threads'
 };
+
+// The PostProxy slug of a saved row's platform; none for a reminder platform.
+const postProxySlugOf = (platform: SocialConnectionPlatform): PostProxyPlatform | undefined =>
+  isAutomaticPlatform(platform) ? postProxyPlatformBySocialPlatform[platform] : undefined;
 
 // PostProxy connect pages live on postproxy.dev; OAuth may also start on the
 // platform's own host, like PostPeer's.
@@ -452,7 +458,7 @@ export const createPostProxyConnectionFlow = ({
 
   const connectInGroup = async ({ authUser, platform, setNumber, returnTarget, instagramLogin, groupId }: {
     authUser: AuthUser;
-    platform: SocialConnectionPlatform;
+    platform: AutomaticPlatform;
     setNumber: number;
     returnTarget?: SocialConnectReturnTarget;
     // The member's pick for this Instagram attempt; wins over the default.
@@ -524,7 +530,7 @@ export const createPostProxyConnectionFlow = ({
 
   const connect = async (input: {
     authUser: AuthUser;
-    platform: SocialConnectionPlatform;
+    platform: AutomaticPlatform;
     setNumber: number;
     returnTarget?: SocialConnectReturnTarget;
     instagramLogin?: PostProxyInstagramLogin;
@@ -554,7 +560,7 @@ export const createPostProxyConnectionFlow = ({
   };
 
   const attemptProfile = (attempt: SocialConnectAttempt, profiles: PostProxyProfile[]) =>
-    profiles.find((profile) => profile.platform === postProxyPlatformBySocialPlatform[attempt.platform]);
+    profiles.find((profile) => profile.platform === postProxySlugOf(attempt.platform));
 
   // What PostProxy says about the attempt's profile, for the trace only.
   const profileTrace = (profile: PostProxyProfile | undefined): SocialConnectionTraceFields => ({
@@ -803,7 +809,7 @@ export const createPostProxyConnectionFlow = ({
       const group = groups.find((candidate) => candidate.setNumber === setNumber);
       const profile = (group ? profilesByGroup.get(group.groupId) ?? [] : []).find((candidate) =>
         candidate.id === existing.postPeerAccountId &&
-        candidate.platform === postProxyPlatformBySocialPlatform[existing.platform] &&
+        candidate.platform === postProxySlugOf(existing.platform) &&
         (existing.platform === 'FACEBOOK_REELS' || !existing.externalAccountId || !candidate.platformId ||
           candidate.platformId === existing.externalAccountId));
       const expected = {

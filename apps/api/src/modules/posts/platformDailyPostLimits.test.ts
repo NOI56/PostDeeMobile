@@ -80,6 +80,21 @@ describe('daily per-platform post limits', () => {
       .toBeUndefined();
   });
 
+  it('never counts or refuses reminder platforms (posted by hand by the member)', () => {
+    const reminderPlatforms: Platform[] = ['INSTAGRAM_PERSONAL', 'FACEBOOK_PROFILE', 'FACEBOOK_GROUP'];
+    const existing = Array.from({ length: 30 }, (_, index) => stored(reminderPlatforms, at(hour + index * 60_000)));
+    expect(existing.every((post) => reminderPlatforms.every((platform) => !countsTowardPlatformDailyLimit(post, platform))))
+      .toBe(true);
+    expect(findPlatformDailyLimitBreach({ existing, planned: [planned(reminderPlatforms, at(2 * hour))], nowMs }))
+      .toBeUndefined();
+    // Reminder posts never count toward the automatic Instagram either.
+    expect(findPlatformDailyLimitBreach({
+      existing: [...existing, ...Array.from({ length: 14 }, (_, index) => stored(['INSTAGRAM_REELS'], at(hour + index * 60_000)))],
+      planned: [planned(['INSTAGRAM_REELS'], at(2 * hour))], nowMs
+    })).toBeUndefined();
+    expect(Object.keys(platformDailyPostLimits)).toEqual(['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS', 'THREADS']);
+  });
+
   it('counts each platform and each connected account on its own', () => {
     const existing = tiktokTimes(15, hour);
     expect(findPlatformDailyLimitBreach({ existing, planned: [planned(['YOUTUBE_SHORTS'], at(2 * hour))], nowMs }))

@@ -15,6 +15,87 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Several Instagram and Facebook kinds per account set (2026-12-18, local candidate)
+
+- Owner decision 2026-12-17: one account set holds an automatic Instagram
+  (professional) and an Instagram personal account at once, and a Facebook
+  Page, a Facebook profile and a Facebook group at once; one of each kind per
+  set, the same in every set. TikTok, YouTube and Threads are unchanged. Plan:
+  `docs/superpowers/plans/2026-12-17-ig-fb-kinds-per-account-set.md` (design B).
+- Each reminder kind is now a `Platform` value of its own:
+  `INSTAGRAM_PERSONAL` (`accountKind` `PERSONAL`), `FACEBOOK_PROFILE`
+  (`PROFILE`) and `FACEBOOK_GROUP` (`GROUP`). The existing one account per
+  platform per set rule gives one of each kind per set; a second add of a kind
+  answers `409 SOCIAL_SLOT_OCCUPIED`.
+- Header rules: an app lists, adds and posts to a reminder platform only when
+  it names it in `X-PostDee-Platforms`. The 2026-12-16 token `REMINDER` is
+  retired: Staging builds that send it (12342, 10342) and every Play build see
+  only the original platforms (plus `THREADS` when named), and their reminder
+  route on `INSTAGRAM_REELS` / `FACEBOOK_REELS` answers
+  `409 REMINDER_CHANNEL_APP_UPDATE_REQUIRED`. Readiness never lists more than
+  the original platforms (plus `THREADS` when named) to them.
+- `POST /social-connections/:platform/reminder`: `:platform` is a reminder
+  platform; `accountKind` is optional and must match the platform. A
+  `POST` into a set that already has that kind answers `409
+  SOCIAL_SLOT_OCCUPIED` (it no longer renames). `PATCH` renames only:
+  `displayName` is required (`400 REMINDER_CHANNEL_CHANGE_EMPTY` without it)
+  and the kind never changes. `POST /social-connections/:platform/connect`
+  refuses a reminder platform with `400`.
+- `POST /posts`: routing is by platform. A reminder platform not named in the
+  header answers `409 REMINDER_CHANNEL_APP_UPDATE_REQUIRED`; a mix of reminder
+  and automatic platforms `409 REMINDER_CHANNEL_SEPARATE_POST`; the switch off
+  `409 REMINDER_CHANNELS_DISABLED`. A Facebook profile and group in one post
+  are one post with two rows and one push that names Facebook once. A
+  reminder platform's settings are `{}` or `{ caption }`; the Facebook Page
+  draft refusal no longer applies to reminders. Quota (Pro and Business
+  unit-free; Basic and Starter one unit per platform), daily-limit exemption,
+  no refund for `NOT_POSTED` or expiry and the refunds for undeliverable
+  reminders are unchanged. Basic may use every reminder platform; the
+  automatic Instagram and Facebook stay plan-locked on Basic.
+- Push: `platforms` holds reminder platform values; the "update PostDee" body
+  now goes to devices without the capability `reminder_platforms` (the
+  2026-12-16 capability `reminders` no longer counts).
+- Channel presets accept the three reminder platforms with `settings: {}`
+  (up to 8 channels). The AI caption API keeps its five automatic platforms,
+  and the billing `platformDailyPostLimits` keep their five keys.
+- Admin console: member search and the posts filter offer the three reminder
+  kinds; system health leaves reminder rows out of deliveries and failure
+  reasons (a member's "not posted" is not a delivery failure).
+- Migrations, in order, run by the API deploy:
+  `20261218100000_reminder_platform_values` (`ALTER TYPE "Platform" ADD VALUE
+  IF NOT EXISTS` for the three values; additive) and
+  `20261218100100_reminder_platform_backfill` (a separate migration because a
+  new enum value cannot be used in the transaction that adds it). The backfill
+  moves reminder rows still on `INSTAGRAM_REELS` / `FACEBOOK_REELS` (only
+  Staging has them) to the new platforms with every column that names a
+  platform: `SocialConnection.platform` and `accountKind`,
+  `Post.selectedPlatforms`, `refundedPlatforms`, the keys of
+  `platformTargets`, `platformVideoS3Keys` and `platformSettings` (reduced to
+  the caption), `PlatformPublish.platform` and
+  `MonthlyPostUnitReturn.platform`. A Facebook reminder becomes
+  `FACEBOOK_GROUP` when its bound channel is a group, else `FACEBOOK_PROFILE`.
+  It is idempotent and a no-op on Production. Channel presets and app drafts
+  keep old entries.
+- Deploy order: API first (both migrations run on deploy; `REMINDER_CHANNELS`
+  as it is), then the Mobile build that names the reminder platforms and
+  registers `reminder_platforms`. Between the two, installed Staging builds
+  see no reminder channels and cannot add or post to them (by design).
+- Rollback: `REMINDER_CHANNELS=off` stops new reminder channels and posts.
+  Rolling the API back to a build older than 2026-12-18 needs
+  `apps/api/prisma/rollback/20261218_reminder_platform_values_reverse.sql`
+  first (`psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f ...`, one transaction),
+  because an older build's database client fails on any row holding a new
+  value. It moves every reminder row back to `INSTAGRAM_REELS` /
+  `FACEBOOK_REELS` with the older settings shapes (`shareToFeed: true`,
+  `publishMode: PUBLISH`, caption kept) and removes what the older build
+  cannot hold: the group part of a post with both a profile and a group (the
+  member keeps that unit), an Instagram personal channel in a set with an
+  automatic Instagram, a profile or group in a set with a Facebook Page, and
+  the group where a set has both. It aborts without changes if any new value
+  remains. The enum values stay. An older build's `prisma migrate deploy`
+  accepts the two newer applied migrations (checked on a disposable database:
+  "No pending migrations to apply").
+
 ## Reminder channels (2026-12-16, local candidate)
 
 - Meta's APIs cannot post to an Instagram personal account, a Facebook

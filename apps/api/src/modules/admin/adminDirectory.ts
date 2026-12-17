@@ -13,8 +13,9 @@ export const DIRECTORY_EXPORT_BATCH = 1000;
 export const directoryPlans = ['BASIC', 'STARTER', 'PRO', 'BUSINESS'] as const;
 export const directoryTrialStatuses = ['ACTIVE', 'NOT_STARTED', 'ENDED', 'NONE'] as const;
 export const directoryActivities = ['ACTIVE_7D', 'ACTIVE_30D', 'INACTIVE_30D', 'INACTIVE_90D'] as const;
-/** Connected platforms in the fixed order rows list them. */
-export const directoryPlatforms = ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS', 'THREADS'] as const;
+/** Connected platforms in the fixed order rows list them; the reminder platforms last. */
+export const directoryPlatforms = ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS', 'THREADS',
+  'INSTAGRAM_PERSONAL', 'FACEBOOK_PROFILE', 'FACEBOOK_GROUP'] as const;
 export const directoryChannelFilters = ['ANY', 'NONE', ...directoryPlatforms] as const;
 export type DirectoryPlan = typeof directoryPlans[number];
 export type DirectoryTrialStatus = typeof directoryTrialStatuses[number];
@@ -149,7 +150,9 @@ export const compareDirectoryRows = (a: { createdAt: string; id: string }, b: { 
 const planLabels: Record<string, string> = { BASIC: 'ฟรี', STARTER: 'Starter', PRO: 'Pro', BUSINESS: 'Business' };
 const trialLabels: Record<DirectoryTrialStatus, string> = { NONE: 'ไม่มี', ACTIVE: 'ใช้งานอยู่', NOT_STARTED: 'ยังไม่เริ่ม', ENDED: 'สิ้นสุดแล้ว' };
 const platformLabels: Record<DirectoryPlatform, string> = { TIKTOK: 'TikTok', YOUTUBE_SHORTS: 'YouTube Shorts',
-  INSTAGRAM_REELS: 'Instagram Reels', FACEBOOK_REELS: 'Facebook Reels', THREADS: 'Threads' };
+  INSTAGRAM_REELS: 'Instagram Reels', FACEBOOK_REELS: 'Facebook Reels', THREADS: 'Threads',
+  INSTAGRAM_PERSONAL: 'IG ส่วนตัว (แจ้งเตือน)', FACEBOOK_PROFILE: 'FB โปรไฟล์ส่วนตัว (แจ้งเตือน)',
+  FACEBOOK_GROUP: 'FB กลุ่ม (แจ้งเตือน)' };
 /** The export columns in order. Never note text, phone numbers, photos, social account names, captions or payment details. */
 export const directoryCsvColumns: readonly { header: string; value: (row: DirectoryRow) => string | number | null }[] = [
   { header: 'รหัสบัญชี', value: r => r.id },

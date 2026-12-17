@@ -17,6 +17,8 @@ import {
   type PostStore,
   type QueuedPost
 } from '../posts/postStore.js';
+import { PlatformNotAvailableError } from '../posts/threadsPlatform.js';
+import { readBrandPlatform, type AutomaticPlatform } from '../reminders/reminderChannels.js';
 import { findSocialAccountForTarget } from '../socialConnections/socialAccountTargets.js';
 import {
   SocialAccountLockedError,
@@ -107,7 +109,7 @@ import type { ProviderWebhookEventStore } from './providerWebhookEventStore.js';
 
 // Fixed member-facing messages (English; the app and admin console translate
 // known ones). Provider text stays in providerLastError only.
-export const postProxyPlatformRejectedMessages: Record<Platform, string> = {
+export const postProxyPlatformRejectedMessages: Record<AutomaticPlatform, string> = {
   TIKTOK: 'TikTok did not accept this post. Check the TikTok account and the video before trying again.',
   YOUTUBE_SHORTS: 'YouTube did not accept this post. Check the YouTube channel and the video before trying again.',
   INSTAGRAM_REELS: 'Instagram did not accept this post. Check the Instagram account and the video before trying again.',
@@ -306,7 +308,7 @@ const readPlatformFailureMessage = (platform: Platform, detail: string | undefin
     ? postProxyYouTubeUploadLimitMessage
     : platform === 'TIKTOK' && detail && /\bframe_rate_check_failed\b/i.test(detail)
       ? readPublicPublishFailureMessage(new PlatformPublishRejectionError(), platform)
-      : postProxyPlatformRejectedMessages[platform];
+      : postProxyPlatformRejectedMessages[readBrandPlatform(platform)];
 
 // The member-facing message for a preparation failure (nothing was sent).
 const readPreparationFailureMessage = (error: unknown, platform: Platform) =>
@@ -682,6 +684,9 @@ export const createPostProxyPublishing = ({
   // passing local problem; any other error fails the row (nothing sent).
   const prepareCreate = async (post: QueuedPost, row: ProviderPublishRow): Promise<PostProxyCreatePostInput> => {
     const { platform } = row;
+    // A reminder platform is never sent (reminder posts never come here).
+    const postProxyPlatform = postProxyPlatformByPlatform[platform];
+    if (!postProxyPlatform) throw new PlatformNotAvailableError(platform);
     const plan = await readPlan(post.userId);
     // Scheduling is a paid feature: a scheduled post whose plan ended before
     // it was handed over fails as it did at publish time before PostProxy
@@ -716,7 +721,7 @@ export const createPostProxyPublishing = ({
       ...(scheduledAt ? { scheduledAt } : {}),
       profileIds: [connection.postPeerAccountId],
       mediaUrls: [videoUrl],
-      platforms: { [postProxyPlatformByPlatform[platform]]: parameters },
+      platforms: { [postProxyPlatform]: parameters },
       idempotencyKey: buildPostProxyIdempotencyKey({
         postId: post.id, platform, generation: row.providerGeneration
       })

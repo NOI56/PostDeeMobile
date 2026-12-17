@@ -51,6 +51,24 @@ describe('parseChannelPresetInput', () => {
     expect(Object.keys(value.channels[2].settings)).toEqual(['visibility', 'madeForKids']);
   });
 
+  it('accepts reminder platforms with empty settings beside the automatic Instagram and Facebook (eight channels)', () => {
+    const reminders = [
+      { platform: 'INSTAGRAM_PERSONAL', connectionId: 'conn-ig-personal', settings: {} },
+      { platform: 'FACEBOOK_PROFILE', connectionId: null, settings: {} },
+      { platform: 'FACEBOOK_GROUP', connectionId: 'conn-fb-group', settings: {} }
+    ];
+    const threads = { platform: 'THREADS', connectionId: null, settings: {} };
+    const value = expectValid({ name: 'Everything', channels: [tiktok, youtube, instagram, facebook, threads, ...reminders] });
+    expect(value.channels.map((channel) => channel.platform)).toEqual([
+      'TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS', 'THREADS',
+      'INSTAGRAM_PERSONAL', 'FACEBOOK_PROFILE', 'FACEBOOK_GROUP'
+    ]);
+    expect(value.channels.slice(5).map((channel) => channel.settings)).toEqual([{}, {}, {}]);
+    expectInvalid(withSettings(reminders[0]!, { shareToFeed: true }));
+    expectInvalid(withSettings(reminders[2]!, { mode: 'pageDraft' }));
+    expectInvalid({ name: 'Twice', channels: [reminders[1], reminders[1]] });
+  });
+
   it('echoes exactly the YouTube keys that were sent (two for older apps, three with the AI answer)', () => {
     const twoKeys = expectValid(withChannel(youtube)).channels[0].settings;
     expect(twoKeys).toEqual({ visibility: 'public', madeForKids: false });

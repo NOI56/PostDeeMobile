@@ -69,7 +69,8 @@ describe('administrator advanced member search page', () => {
     expect(optionLabels(field(ui, 'plan'))).toEqual(['ทั้งหมด', 'ฟรี', 'Starter', 'Pro', 'Business']);
     expect(optionLabels(field(ui, 'trial'))).toEqual(['ทั้งหมด', 'ใช้งานอยู่', 'ยังไม่เริ่ม', 'สิ้นสุดแล้ว', 'ไม่เคยได้รับ']);
     expect(optionLabels(field(ui, 'activity'))).toEqual(['ทั้งหมด', 'ใช้งานใน 7 วัน', 'ใช้งานใน 30 วัน', 'ไม่ได้ใช้งานเกิน 30 วัน', 'ไม่ได้ใช้งานเกิน 90 วัน']);
-    expect(optionLabels(field(ui, 'channel'))).toEqual(['ทั้งหมด', 'เชื่อมแล้วอย่างน้อย 1 ช่องทาง', 'ยังไม่เชื่อมเลย', 'TikTok', 'YouTube Shorts', 'Instagram Reels', 'Facebook Reels', 'Threads']);
+    expect(optionLabels(field(ui, 'channel'))).toEqual(['ทั้งหมด', 'เชื่อมแล้วอย่างน้อย 1 ช่องทาง', 'ยังไม่เชื่อมเลย', 'TikTok', 'YouTube Shorts', 'Instagram Reels', 'Facebook Reels', 'Threads',
+      'IG ส่วนตัว (แจ้งเตือน)', 'FB โปรไฟล์ส่วนตัว (แจ้งเตือน)', 'FB กลุ่ม (แจ้งเตือน)']);
     expect(optionLabels(field(ui, 'posts'))).toEqual(['ทั้งหมด', 'เคยสร้างโพสต์', 'ยังไม่เคยสร้างโพสต์']);
     expect(optionLabels(field(ui, 'billing'))).toEqual(['ทั้งหมด', 'มีปัญหาการชำระเงิน']);
     expect(optionLabels(field(ui, 'notes'))).toEqual(['ทั้งหมด', 'มีบันทึก']);

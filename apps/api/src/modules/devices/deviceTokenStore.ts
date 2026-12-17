@@ -8,7 +8,7 @@ export type DeviceToken = {
   platform?: DevicePlatform;
   language: AppLanguage | null;
   // What the installed app can show (POST /devices `capabilities`), e.g.
-  // "reminders". Empty for apps that send none.
+  // "reminder_platforms". Empty for apps that send none.
   capabilities?: string[];
   updatedAt: string;
 };

@@ -1,4 +1,4 @@
-import { isReminderAccountId } from '../reminders/reminderChannels.js';
+import { isReminderAccountId, isReminderPlatform, type AutomaticPlatform } from '../reminders/reminderChannels.js';
 import type { PlatformSettings } from './platformSettings.js';
 import type { PlatformTarget, PlatformTargets } from './platformTargets.js';
 import type { Platform, QueuedPost } from './postStore.js';
@@ -8,8 +8,10 @@ import type { Platform, QueuedPost } from './postStore.js';
 // API limits are about 15 per TikTok creator per day (all apps together), a
 // per-channel daily upload limit on YouTube without a published number, 50
 // (reference) to 100 (guide) for Instagram, and 30 for a Facebook Page.
-// Threads (2026-12-01) gets the same 15.
-export const platformDailyPostLimits: Readonly<Record<Platform, number>> = Object.freeze({
+// Threads (2026-12-01) gets the same 15. Reminder platforms
+// (INSTAGRAM_PERSONAL, FACEBOOK_PROFILE, FACEBOOK_GROUP) have no limit: the
+// member posts them by hand. The billing status lists exactly these keys.
+export const platformDailyPostLimits: Readonly<Record<AutomaticPlatform, number>> = Object.freeze({
   TIKTOK: 15,
   YOUTUBE_SHORTS: 15,
   INSTAGRAM_REELS: 15,
@@ -40,7 +42,7 @@ export type PlannedPlatformPost = {
 };
 
 export type PlatformDailyLimitBreach = {
-  platform: Platform;
+  platform: AutomaticPlatform;
   limit: number;
   // True when the TikTok inbox-draft limit was reached.
   draft: boolean;
@@ -48,7 +50,7 @@ export type PlatformDailyLimitBreach = {
   plannedIndex: number;
 };
 
-const platformLabels: Record<Platform, string> = {
+const platformLabels: Record<AutomaticPlatform, string> = {
   TIKTOK: 'TikTok',
   YOUTUBE_SHORTS: 'YouTube Shorts',
   INSTAGRAM_REELS: 'Instagram Reels',
@@ -61,7 +63,8 @@ export const isTikTokInboxDraft = (platformSettings: PlatformSettings | undefine
 
 // A reminder channel's post (modules/reminders): the member posts it by hand,
 // so it is exempt from these limits (owner decision 2026-12-16). Known from
-// the account snapshot, so stored and planned posts read the same.
+// the platform, and from the account snapshot for rows stored before the
+// reminder platforms (2026-12-18), so stored and planned posts read the same.
 const isReminderTarget = (target: PlatformTarget | undefined) => isReminderAccountId(target?.accountId);
 
 // A platform of a stored post counts unless it never reached the platform:
@@ -70,7 +73,7 @@ const isReminderTarget = (target: PlatformTarget | undefined) => isReminderAccou
 // proof. Cancelled and deleted posts are gone from the store. Reminder posts
 // never count.
 export const countsTowardPlatformDailyLimit = (post: PlatformDailyLimitPost, platform: Platform) =>
-  post.platforms.includes(platform) &&
+  post.platforms.includes(platform) && !isReminderPlatform(platform) &&
   post.publishProvider !== 'REMINDER' && !isReminderTarget(post.platformTargets?.[platform]) &&
   !(post.refundedPlatforms?.includes(platform) ?? false) &&
   !(post.status === 'FAILED' && post.publishProvider !== 'POSTPROXY');
@@ -136,7 +139,9 @@ export const findPlatformDailyLimitBreach = ({
     const timeMs = readPlannedTimeMs(post, nowMs);
     if (!Number.isFinite(timeMs)) continue;
     for (const platform of post.platforms) {
+      if (isReminderPlatform(platform)) continue;
       const target = post.platformTargets?.[platform];
+      const limit = platformDailyPostLimits[platform];
       if (isReminderTarget(target)) continue;
       const draft = isTikTokInboxDraft(post.platformSettings, platform);
       const times = (draftsOnly: boolean): number[] => [
@@ -154,7 +159,6 @@ export const findPlatformDailyLimitBreach = ({
       if (draft && draftLimit !== undefined && isWindowOverLimit(times(true), timeMs, draftLimit)) {
         return { platform, limit: draftLimit, draft: true, plannedIndex };
       }
-      const limit = platformDailyPostLimits[platform];
       if (isWindowOverLimit(times(false), timeMs, limit)) {
         return { platform, limit, draft: false, plannedIndex };
       }

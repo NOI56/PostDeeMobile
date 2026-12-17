@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { AutomaticPlatform } from '../reminders/reminderChannels.js';
 
 import type { ExtraAccountSetSubscription } from '../billing/extraAccountSetStore.js';
 import type { NotifySocialAccountSetCleanup } from '../notifications/postProxyGroupCleanupNotifier.js';
@@ -26,10 +27,11 @@ import { createPostProxyPublishing } from './postProxyPublishing.js';
 const startedAt = Date.parse('2026-11-22T10:00:00.000Z');
 const day = 24 * 60 * 60 * 1000;
 const hour = 60 * 60 * 1000;
-const slugs: Record<SocialConnectionPlatform, PostProxyPlatform> = {
+// Automatic platforms only.
+const slugs = {
   TIKTOK: 'tiktok', YOUTUBE_SHORTS: 'youtube', INSTAGRAM_REELS: 'instagram', FACEBOOK_REELS: 'facebook',
   THREADS: 'threads'
-};
+} as Record<SocialConnectionPlatform, PostProxyPlatform>;
 
 type CleanupClient = Pick<PostProxyClient, 'listProfiles' | 'getProfileGroup' | 'deleteProfileGroup'>;
 

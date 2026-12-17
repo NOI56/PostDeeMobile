@@ -441,10 +441,12 @@ notices customers see.
 - **ผลการส่งตามช่องทาง**: published and failed final results and the success %
   over 24 hours and 7 days, for all channels together (**ทุกช่องทาง**) and for
   each channel that had a result in the last 7 days. Deliveries sent as drafts
-  count as published.
+  count as published. Reminder rows (reminder channels: the member posts by
+  hand and answers PostDee) are not deliveries and are left out (2026-12-18).
 - **สาเหตุที่ส่งไม่สำเร็จบ่อยที่สุดใน 24 ชั่วโมง**: the five most common
   failure reasons, in the same wording as the Posts page (never the provider's
-  raw message). When there were more
+  raw message). A member's "not posted" answer or an expired reminder is not
+  counted (2026-12-18). When there were more
   than 500 failures, the page says "นับจาก 500 รายการล่าสุด".
 - **ข้อมูลอื่น**: account groups the system warned about or removed in the last
   7 days, the latest post stats check within the last 30 days, and clip uploads
@@ -651,7 +653,8 @@ account id) and filters: purchased plan (**แพ็กเกจที่ซื�
 not count), trial (**สิทธิ์ทดลอง**: in use, not started, ended, never had one),
 last use (**การใช้งานล่าสุด**: used in the last 7 or 30 days, or not used for
 more than 30 or 90 days), connected channels (**ช่องทางที่เชื่อม**: any, none, or
-one platform), posts (ever created one or not), payment problems
+one platform; since 2026-12-18 also the reminder channels **IG ส่วนตัว
+(แจ้งเตือน)**, **FB โปรไฟล์ส่วนตัว (แจ้งเตือน)** and **FB กลุ่ม (แจ้งเตือน)**), posts (ever created one or not), payment problems
 (**การชำระเงิน**), internal notes (**บันทึกภายใน**: has notes) and a sign-up day
 range (UTC days). The list shows 50 members at a time, newest sign-up first,
 with **โหลดรายการถัดไป** to load the next 50. The count stops at 10,000 (shown as "more

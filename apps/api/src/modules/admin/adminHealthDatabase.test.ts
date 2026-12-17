@@ -181,6 +181,14 @@ describe.skipIf(!databaseUrl).sequential('admin system health on isolated Postgr
     await result('d9', 'TIKTOK', { status: 'PUBLISHED', publishedAt: ago(day), updatedAt: ago(day) });
     await result('d10', 'TIKTOK', { status: 'PUBLISHED', publishedAt: ago(2 * day), statsCheckedAt: ago(-hour), updatedAt: ago(2 * day) });
     await result('d11', 'TIKTOK', { status: 'PUBLISHED', publishedAt: ago(50 * day), statsCheckedAt: ago(40 * day), updatedAt: ago(40 * day) });
+    // A reminder post (2026-12-18): its rows on the reminder platforms are
+    // the member's own answers, never deliveries, and never break the read.
+    await post('reminder', 'alpha', { status: 'PARTIAL_PUBLISHED', selectedPlatforms: ['INSTAGRAM_PERSONAL', 'FACEBOOK_GROUP'],
+      publishProvider: 'REMINDER', createdAt: ago(10 * day) });
+    await publish('reminder', 'INSTAGRAM_PERSONAL', { status: 'PUBLISHED', deliveryProvider: 'REMINDER', publishedAt: ago(hour),
+      createdAt: ago(10 * day), updatedAt: ago(hour) });
+    await publish('reminder', 'FACEBOOK_GROUP', { status: 'FAILED', deliveryProvider: 'REMINDER', createdAt: ago(10 * day),
+      updatedAt: ago(hour) });
 
     // Group cleanup events.
     await prisma.socialGroupCleanupEvent.createMany({ data: ([['w1', 'WARNED', day], ['w6', 'WARNED', 6 * day], ['r2', 'REMOVED', 2 * day],

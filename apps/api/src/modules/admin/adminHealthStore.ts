@@ -212,7 +212,9 @@ export const createPrismaHealthSource = (prisma: PrismaClient): AdminHealthSourc
       ORDER BY g.at, g."userId" LIMIT ${limit}`);
 
     // Final results of the last 7 days by platform. Indexes: PlatformPublish
-    // (status, publishedAt) and (status, updatedAt).
+    // (status, publishedAt) and (status, updatedAt). Reminder rows (the
+    // member posts by hand; on their own platforms since 2026-12-18) are no
+    // platform delivery and are left out.
     const from24 = ago(t.deliveriesShortMs);
     const from7 = ago(t.deliveriesLongMs);
     const deliveries = tx.$queryRaw<{ platform: unknown; published24h: unknown; failed24h: unknown; published7d: unknown; failed7d: unknown }[]>(Prisma.sql`
@@ -222,15 +224,19 @@ export const createPrismaHealthSource = (prisma: PrismaClient): AdminHealthSourc
         count(*) FILTER (WHERE d.status = 'PUBLISHED') AS "published7d",
         count(*) FILTER (WHERE d.status = 'FAILED') AS "failed7d"
       FROM "PlatformPublish" d
-      WHERE (d.status = 'PUBLISHED' AND d."publishedAt" > ${from7} AND d."publishedAt" <= ${at})
+      WHERE ((d.status = 'PUBLISHED' AND d."publishedAt" > ${from7} AND d."publishedAt" <= ${at})
         OR (d.status = 'PUBLISHED' AND d."publishedAt" IS NULL AND d."updatedAt" > ${from7} AND d."updatedAt" <= ${at})
-        OR (d.status = 'FAILED' AND d."updatedAt" > ${from7} AND d."updatedAt" <= ${at})
+        OR (d.status = 'FAILED' AND d."updatedAt" > ${from7} AND d."updatedAt" <= ${at}))
+        AND d."deliveryProvider" IS DISTINCT FROM 'REMINDER'
       GROUP BY d.platform`);
 
     // The newest failures of the last 24 hours. Index: (status, updatedAt), read backwards.
+    // Reminder rows are left out as above: a member's "not posted" or an
+    // expired reminder is not a delivery failure.
     const failedMessages = tx.$queryRaw<{ errorMessage: string | null }[]>(Prisma.sql`
       SELECT d."errorMessage" FROM "PlatformPublish" d
       WHERE d.status = 'FAILED' AND d."updatedAt" > ${from24} AND d."updatedAt" <= ${at}
+        AND d."deliveryProvider" IS DISTINCT FROM 'REMINDER'
       ORDER BY d."updatedAt" DESC, d.id DESC LIMIT ${t.failureSample}`);
 
     // No index leads with createdAt: scans SocialGroupCleanupEvent (one row per warning or removal).

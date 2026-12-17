@@ -28,6 +28,15 @@ Installed Mobile builds keep calling the API after a deploy, and the Staging and
 - Run `npm.cmd run prisma:generate` and `prisma:validate` (needs a `DATABASE_URL`; the local value is in `AGENTS.md`), plus the `tsc` check for `prisma/seed.ts` and `prisma.config.ts` from `AGENTS.md`.
 - On Render, migrations run with `prisma migrate deploy` before the new code serves: Production in `preDeployCommand` (`render.yaml`), Staging at the start of `startCommand` (`render.staging.yaml`).
 
+## Enum changes (for example `Platform`)
+
+- Only add values, with `ALTER TYPE "<Enum>" ADD VALUE IF NOT EXISTS '<VALUE>';`. Never rename or remove a value: installed builds, stored rows, presets and JSON keys still hold it.
+- A new value cannot be used in the transaction that adds it, so any backfill that writes it is a separate, later migration folder (see `20261218100000_reminder_platform_values` and `20261218100100_reminder_platform_backfill`).
+- A backfill is idempotent and limited by its `WHERE` to the rows it moves, so it is a no-op where there is nothing to move (Production) and safe to run twice. Rewrite every column that names the value together: enum columns and arrays (`Post.selectedPlatforms`, `refundedPlatforms`), JSON keys (`platformTargets`, `platformVideoS3Keys`, `platformSettings`), `PlatformPublish`, `MonthlyPostUnitReturn`, `SocialConnection` and friends.
+- An older API build's database client fails on any row that holds a value it does not know. Write a reverse script under `apps/api/prisma/rollback/` (not a migration; one transaction, aborting if a new value remains) and record how to run it in `docs/history/API-history.md`.
+- Test the backfill and the reverse script only on a disposable database, running the shipped SQL files (`reminderPlatformBackfill.database.test.ts` copies the affected tables into a schema of its own, so other suites' rows never move). Never on the everyday dev database, Staging or Production.
+- Code that keys a `Record<Platform, ...>` must say whether the new value belongs there; a provider mapping that lacks it must refuse it (`PlatformNotAvailableError`), not send `undefined`.
+
 ## Database tests are opt-in
 
 The default `npm.cmd run test` skips real-PostgreSQL tests (`describe.skipIf`). A green default run says nothing about SQL, transactions, or migrations. Run the affected suites with their variable set. Most suites refuse any URL except their dedicated loopback fixture, so the host, port, and database name must match exactly:
@@ -35,7 +44,7 @@ The default `npm.cmd run test` skips real-PostgreSQL tests (`describe.skipIf`). 
 | Variable | Required fixture | Suites |
 | --- | --- | --- |
 | `ADMIN_TEST_DATABASE_URL` | `127.0.0.1:55439/postdee_admin_fixture` | admin, admin usage, admin account deletion, admin cost and profit (`adminCostDatabase.test.ts`), admin revenue, growth and system health (`adminRevenueDatabase.test.ts`, `adminGrowthDatabase.test.ts`, `adminHealthDatabase.test.ts`), admin member search, notes and history (`adminDirectoryDatabase.test.ts`, `adminNotesDatabase.test.ts`, `adminHistoryDatabase.test.ts`), deletion evidence retention, service incidents, support chat |
-| `POSTDEE_TEST_DATABASE_URL` | `127.0.0.1:55441/postdee_addon_test` | monthly add-on, store-link slug reservation and theme membership, post claim, reminder channels (`reminderChannels.database.test.ts`) |
+| `POSTDEE_TEST_DATABASE_URL` | `127.0.0.1:55441/postdee_addon_test` | monthly add-on, store-link slug reservation and theme membership, post claim, reminder channels (`reminderChannels.database.test.ts`), the reminder platform backfill and its reverse script (`reminderPlatformBackfill.database.test.ts`). In parallel on the small fixture these files can fail with serialization conflicts ("write conflict or a deadlock"); rerun with `--no-file-parallelism` before treating that as a bug |
 | `POSTDEE_SOCIAL_LINKING_TEST_DATABASE_URL` | `127.0.0.1:55482/postdee_batch2_test` | social connection linking |
 | `POSTDEE_POSTPROXY_DB_TEST_URL` | `127.0.0.1:55483/postdee_postproxy_test` | PostProxy publishing (post creation with outbox rows, outbox and reconciler reads, compare-and-set row transitions, post finalization, removal, webhook delivery records, account cascade) and group cleanup (cleanup listing, state updates, warning compare-and-set, live connect attempts, set removal, stored cursor and admin records, paid access end). Run the two files with `--no-file-parallelism`: in parallel on the small fixture, owner-lock serialization conflicts exhaust the retries. |
 | `POSTDEE_CAPACITY_TEST_DATABASE_URL` | `127.0.0.1:55491/postdee_capacity_test` | plan sales settings and counts, the capacity alert push row, capacity alert numbers (`capacity.database.test.ts`, `capacityAlertSource.database.test.ts`) |

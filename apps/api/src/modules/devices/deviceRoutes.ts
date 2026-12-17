@@ -13,8 +13,8 @@ const isDeviceTokenShaped = (token: string) =>
 const readPlatform = (value: unknown): DevicePlatform | undefined =>
   value === 'IOS' || value === 'ANDROID' || value === 'WEB' ? value : undefined;
 
-// What the installed app can show (e.g. "reminders": the reminder screen of
-// reminder channels). Optional; lowercase words of 1-40 letters, digits,
+// What the installed app can show (e.g. "reminder_platforms": the reminder
+// screen of reminder channels on their own platforms). Optional; lowercase words of 1-40 letters, digits,
 // '_' or '-', at most 16, kept once each.
 const maxDeviceCapabilities = 16;
 const capabilityPattern = /^[a-z0-9_-]{1,40}$/;

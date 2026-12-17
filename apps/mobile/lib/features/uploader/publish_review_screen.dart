@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import '../platforms/social_platform_logo.dart';
 import '../reminders/reminder_status.dart';
 import '../shared/postdee_date_format.dart';
@@ -55,6 +56,11 @@ String? publishReviewOutcomeFor(
     case SocialPlatform.threads:
       // [settings] is resolved for the caption, so this is the topic sent.
       return threadsTopicOutcome(settings.threadsTopicTag ?? '');
+    case SocialPlatform.instagramPersonal:
+    case SocialPlatform.facebookProfile:
+    case SocialPlatform.facebookGroup:
+      // The review row says how a reminder works instead (reminder line).
+      return reminderChannelOutcome;
     case SocialPlatform.shopeeVideo:
     case SocialPlatform.lazadaVideo:
       return null;
@@ -62,6 +68,10 @@ String? publishReviewOutcomeFor(
 }
 
 String publishReviewPlatformLabel(SocialPlatform platform) => platform.label;
+
+/// What a reminder kind's outcome is (Thai source text; the channel and
+/// review localizers translate it).
+const reminderChannelOutcome = 'แจ้งเตือนให้โพสต์เอง';
 
 /// The Threads line of review and of the channel row: the topic the post
 /// gets, or that it has none. Thai source text; the review and channel
@@ -283,7 +293,7 @@ class PublishReviewSummary extends StatelessWidget {
                     SocialPlatformLogo(platform: platform, size: 22),
                     const SizedBox(width: 8),
                     Expanded(
-                        child: PostDeeBalancedWrap(child: Text(platform.label,
+                        child: PostDeeBalancedWrap(child: Text(platform.localizedLabel(postDeeLanguageCode(context)),
                             style:
                                 const TextStyle(fontWeight: FontWeight.w600)))),
                   ]),
@@ -445,7 +455,8 @@ class PublishReviewChannelList extends StatelessWidget {
             footer: platformFooters[platform],
             showYouTubeTitle: showYouTubeTitle,
             tiktokDraftCaptionIncluded: tiktokDraftCaptionIncluded,
-            reminder: reminderPlatforms.contains(platform),
+            reminder:
+                reminderPlatforms.contains(platform) || platform.isReminder,
           ),
         if (platforms.contains(SocialPlatform.youtubeShorts)) ...[
           const YouTubeUploadNotice(),
@@ -749,7 +760,7 @@ class _PlatformOutcomeRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 PostDeeBalancedWrap(child: Text(
-                  publishReviewPlatformLabel(platform),
+                  platform.localizedLabel(postDeeLanguageCode(context)),
                   style: TextStyle(
                     fontSize: AppTheme.fontLabel,
                     fontWeight: FontWeight.w600,

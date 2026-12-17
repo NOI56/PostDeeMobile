@@ -745,7 +745,7 @@ class PostDeeApiClient with ReminderApiCalls {
     );
   }
 
-  /// Asks whether [posts], all created now, would stay within each
+  /// Asks whether [requested], all created now, would stay within each
   /// platform's daily limit per connected account. Read-only: nothing is
   /// queued or charged. Lists longer than [maxPlatformDailyLimitCheckPosts]
   /// are checked in chunks, and every chunk must pass.
@@ -756,7 +756,13 @@ class PostDeeApiClient with ReminderApiCalls {
   /// when it is created. Throws the server's [ApiException], for example
   /// `409 PLATFORM_DAILY_LIMIT_REACHED`, and network errors as they come.
   Future<bool> checkPlatformDailyLimits(
-      List<PlatformDailyLimitCheckPost> posts) async {
+      List<PlatformDailyLimitCheckPost> requested) async {
+    // Reminder kinds have no daily limit: only automatic platforms are
+    // checked.
+    final posts = requested
+        .map((post) => post.automaticOnly)
+        .whereType<PlatformDailyLimitCheckPost>()
+        .toList();
     if (posts.isEmpty) return true;
     for (var start = 0;
         start < posts.length;

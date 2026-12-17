@@ -63,6 +63,8 @@ class _ReminderChannelNameSheetState extends State<ReminderChannelNameSheet> {
 
   bool get _renaming => widget.initialName != null;
 
+  /// The brand whose logo the sheet shows: both Facebook kinds are
+  /// Facebook.
   SocialPlatform get _platform => widget.kind == ReminderAccountKind.personal
       ? SocialPlatform.instagramReels
       : SocialPlatform.facebookReels;

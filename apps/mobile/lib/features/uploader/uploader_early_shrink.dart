@@ -39,9 +39,10 @@ extension _UploaderEarlyShrink on _UploaderScreenState {
         null;
   }
 
-  /// Instagram's file goes to Threads too, so either keeps its limits.
+  /// Instagram's file goes to Threads and an Instagram personal account too,
+  /// so any of them keeps its limits.
   bool _takesInstagramLimits(Set<SocialPlatform> platforms) =>
-      platforms.contains(SocialPlatform.instagramReels) ||
+      platforms.any((platform) => platform.brand == SocialPlatform.instagramReels) ||
       platforms.contains(SocialPlatform.threads);
 
   /// The destinations of [sent] that receive main: those without their own

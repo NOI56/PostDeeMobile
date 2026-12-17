@@ -182,7 +182,7 @@ extension _UploaderTrimFlow on _UploaderScreenState {
       for (final entry in _channelTrimRangesInOrder.entries)
         if (shown.contains(entry.key))
           entry.key: keepWordsTogether(
-              '${entry.key.label} · ${_channelTrimPartLabel(context, entry.value)}'),
+              '${entry.key.localizedLabel(postDeeLanguageCode(context))} · ${_channelTrimPartLabel(context, entry.value)}'),
     };
   }
 

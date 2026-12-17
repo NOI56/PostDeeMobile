@@ -8,6 +8,7 @@ import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
 import 'social_account_choice_sheet.dart';
 import 'social_platform.dart';
+import 'social_platform_kinds.dart';
 import 'social_platform_logo.dart';
 import 'threads_availability.dart';
 
@@ -31,10 +32,15 @@ List<SocialPlatform> accountSetPlatforms(SocialAccountSet set) {
   ];
 }
 
+/// Whether [set] has [platform] connected: the platform itself or, since
+/// 2026-12-17, one of its reminder kinds. Counts are by brand.
+bool accountSetHasBrand(SocialAccountSet set, SocialPlatform platform) =>
+    kindsOf(platform).any(
+        (kind) => set.connectionFor(kind.apiValue)?.connected ?? false);
+
 /// Channels of [set] with a connected account.
 int accountSetConnectedCount(SocialAccountSet set) => accountSetPickerPlatforms
-    .where((platform) =>
-        set.connectionFor(platform.apiValue)?.connected ?? false)
+    .where((platform) => accountSetHasBrand(set, platform))
     .length;
 
 /// "เชื่อมต่อแล้ว 2/4 ช่องทาง" for [set].
@@ -50,8 +56,7 @@ String accountSetConnectedText(BuildContext context, SocialAccountSet set) {
 String accountSetChannelsLabel(BuildContext context, SocialAccountSet set) {
   final names = [
     for (final platform in accountSetPickerPlatforms)
-      if (set.connectionFor(platform.apiValue)?.connected ?? false)
-        platform.label,
+      if (accountSetHasBrand(set, platform)) platform.label,
   ];
   if (names.isEmpty) {
     return postDeeText(
@@ -274,7 +279,7 @@ class AccountSetChannelIcons extends StatelessWidget {
           runSpacing: AppTheme.spaceXs,
           children: [
             for (final platform in accountSetPlatforms(set))
-              if (set.connectionFor(platform.apiValue)?.connected ?? false)
+              if (accountSetHasBrand(set, platform))
                 SocialPlatformLogo(
                     key: ValueKey('$prefix-on-${platform.apiValue}'),
                     platform: platform,

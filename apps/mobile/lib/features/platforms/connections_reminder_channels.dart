@@ -9,6 +9,20 @@ part of 'connections_screen.dart';
 /// instead of "connected", and offers rename and remove instead of
 /// disconnect. Reminder channels already saved keep their row while the
 /// switch is off.
+/// The status a brand's row shows: its automatic account, else the first
+/// reminder kind the set has added (each kind is a platform of its own since
+/// 2026-12-17), else its own entry. One row per brand, as before.
+SocialConnectionResult? _brandRowStatus(SocialPlatform platform,
+    SocialConnectionResult? Function(String platform) read) {
+  final own = read(platform.apiValue);
+  if (own?.connected ?? false) return own;
+  for (final kind in kindsOf(platform).where((kind) => kind.isReminder)) {
+    final status = read(kind.apiValue);
+    if (status != null && status.connected) return status;
+  }
+  return own;
+}
+
 extension _ConnectionsReminderChannels on _ConnectedPlatformsCardState {
   /// Names and saves a reminder channel of [kind] into the selected
   /// account set.
@@ -63,7 +77,7 @@ extension _ConnectionsReminderChannels on _ConnectedPlatformsCardState {
         initialName: status.displayName ?? '',
         save: (name) async {
           final result = await _apiClient.updateReminderChannel(
-              platform.apiValue,
+              status.platform,
               displayName: name,
               setNumber: setNumber);
           if (!_operationIsCurrent(generation, owner)) return;
@@ -128,10 +142,11 @@ extension _ConnectionsReminderChannels on _ConnectedPlatformsCardState {
       );
       if (confirmed != true || !_operationIsCurrent(generation, owner)) return;
       _updateState(() => _isDisconnectConfirmationOpen = false);
+      // The kind's own platform: since 2026-12-17 it is not the brand's.
       if (connectionId == null) {
-        await _apiClient.disconnectSocialConnection(platform.apiValue);
+        await _apiClient.disconnectSocialConnection(status.platform);
       } else {
-        await _apiClient.disconnectSocialConnection(platform.apiValue,
+        await _apiClient.disconnectSocialConnection(status.platform,
             connectionId: connectionId);
       }
       if (!_operationIsCurrent(generation, owner)) return;

@@ -43,6 +43,13 @@ void main() {
           PlatformVideoDurationRule(minimumSeconds: 3, maximumSeconds: 90),
       // Threads (2026-12-01): up to 5 minutes, checked only in the app.
       SocialPlatform.threads: PlatformVideoDurationRule(maximumSeconds: 300),
+      // A reminder kind (2026-12-17) takes its brand's rule.
+      SocialPlatform.instagramPersonal:
+          PlatformVideoDurationRule(minimumSeconds: 3, maximumSeconds: 900),
+      SocialPlatform.facebookProfile:
+          PlatformVideoDurationRule(minimumSeconds: 3, maximumSeconds: 90),
+      SocialPlatform.facebookGroup:
+          PlatformVideoDurationRule(minimumSeconds: 3, maximumSeconds: 90),
     };
     expect(tikTokPostDeeMaxDurationSeconds, 600);
     for (final platform in SocialPlatform.values) {

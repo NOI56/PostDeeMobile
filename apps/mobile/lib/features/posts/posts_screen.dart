@@ -8,6 +8,7 @@ import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../notifications/post_result_signal.dart';
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/post_delivery_outcome.dart';
 import '../shared/post_status.dart';
@@ -594,7 +595,9 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
           !post.id.toLowerCase().contains(query)) {
         return false;
       }
-      if (_platform != 'ALL' && !post.platforms.contains(_platform)) {
+      // The filter is a brand: a reminder kind's post shows under it.
+      if (_platform != 'ALL' &&
+          !post.platforms.any((value) => platformBrandCode(value) == _platform)) {
         return false;
       }
       final state = post.status.toUpperCase();
@@ -1081,8 +1084,9 @@ class _AllPostRow extends StatelessWidget {
               .firstOrNull
         )
     ];
-    final platformText =
-        platforms.map((entry) => entry.platform?.label ?? entry.id).join(' · ');
+    final platformText = platforms
+        .map((entry) => entry.platform?.localizedLabel(languageCode) ?? entry.id)
+        .join(' · ');
     final stackStatus = MediaQuery.textScalerOf(context).scale(13.5) > 18;
     final badge = PostStatusPill(
       info: status,

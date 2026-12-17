@@ -339,6 +339,52 @@ void main() {
           findsOneWidget);
     });
 
+    // Since 2026-12-17 each reminder kind is a platform of its own; both
+    // Facebook kinds open Facebook and are named by their kind.
+    for (final (platform, label) in const [
+      ('FACEBOOK_PROFILE', 'โปรไฟล์ Facebook'),
+      ('FACEBOOK_GROUP', 'กลุ่ม Facebook'),
+    ]) {
+      testWidgets('$platform goes to the Facebook apps', (tester) async {
+        final share = _Share(ReminderHandOffPath.sharedToApp,
+            app: ReminderTargetApp.facebook);
+        await _open(tester,
+            api: _Api([
+              PostReminder(
+                platform: platform,
+                caption: 'แคปชั่น',
+                state: ReminderState.due,
+                videoDownloadUrl: Uri.parse('https://media.example.test/fb.mp4'),
+              ),
+            ]),
+            share: share);
+        expect(find.text(label), findsWidgets);
+        await _tap(tester, _key('reminder-finish-hand-off-$platform'));
+        expect(share.handOffs.single.target, ReminderTarget.facebook);
+        expect(_key('reminder-finish-next-sharedToApp-$platform'),
+            findsOneWidget);
+      });
+    }
+
+    testWidgets('an Instagram personal account goes to Instagram',
+        (tester) async {
+      final share = _Share(ReminderHandOffPath.sharedToApp,
+          app: ReminderTargetApp.instagram);
+      await _open(tester,
+          api: _Api([
+            PostReminder(
+              platform: 'INSTAGRAM_PERSONAL',
+              caption: 'แคปชั่น',
+              state: ReminderState.due,
+              videoDownloadUrl: Uri.parse('https://media.example.test/ig.mp4'),
+            ),
+          ]),
+          share: share);
+      expect(find.text('Instagram ส่วนตัว'), findsWidgets);
+      await _tap(tester, _key('reminder-finish-hand-off-INSTAGRAM_PERSONAL'));
+      expect(share.handOffs.single.target, ReminderTarget.instagram);
+    });
+
     for (final locale in const [Locale('th'), Locale('en')]) {
       testWidgets(
           'a missing Instagram app says so and offers to send again '

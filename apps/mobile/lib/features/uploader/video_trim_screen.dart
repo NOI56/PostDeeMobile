@@ -6,9 +6,11 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../core/localization/postdee_text.dart';
 import '../../core/auth/auth_session.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_notice.dart';
@@ -871,7 +873,7 @@ class _VideoTrimScreenState extends State<VideoTrimScreen>
                 onSelected: (_) => _selectChannel(platform),
                 avatar: SocialPlatformLogo(
                     platform: platform, size: 20, flat: true),
-                label: PostDeeOneLine(child: Text(platform.label)),
+                label: PostDeeOneLine(child: Text(platform.localizedLabel(postDeeLanguageCode(context)))),
                 showCheckmark: false,
               ),
             ),

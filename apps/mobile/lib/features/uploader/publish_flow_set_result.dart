@@ -4,6 +4,7 @@ import '../../core/localization/postdee_text.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/postdee_card.dart';
 import '../shared/postdee_date_format.dart';
@@ -148,7 +149,7 @@ class PublishFlowSetDoneRows extends StatelessWidget {
       ),
     );
     final key = ValueKey('publish-flow-set-row-${part.id}');
-    final channels = part.platforms.map((platform) => platform.label).join(', ');
+    final channels = part.platforms.map((platform) => platform.localizedLabel(postDeeLanguageCode(context))).join(', ');
     if (postId == null) {
       return KeyedSubtree(
         key: key,

@@ -176,8 +176,8 @@ void main() {
               of: find.byKey(_rowKey(SocialPlatform.instagramReels)),
               matching: find.byIcon(Icons.check_circle)),
           findsOneWidget);
-      for (final platform in SocialPlatform.values.take(4)) {
-        expect(find.text(platform.label), findsOneWidget);
+      for (final row in rows) {
+        expect(find.text(row.platform.label), findsOneWidget);
       }
 
       final pastText = tester.widget<Text>(find.byKey(const ValueKey(

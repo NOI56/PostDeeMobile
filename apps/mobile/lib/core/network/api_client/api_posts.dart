@@ -127,6 +127,24 @@ class PlatformDailyLimitCheckPost {
   /// True when TikTok gets an inbox draft, which has its own lower limit.
   final bool tikTokInboxDraft;
 
+  /// This post without its reminder kinds ([reminderPlatformCodes]), which
+  /// have no daily limit (the member posts them by hand); null when nothing
+  /// else is left to check.
+  PlatformDailyLimitCheckPost? get automaticOnly {
+    final automatic = [
+      for (final platform in platforms)
+        if (!isReminderPlatformCode(platform)) platform,
+    ];
+    if (automatic.isEmpty) return null;
+    if (automatic.length == platforms.length) return this;
+    return PlatformDailyLimitCheckPost(
+      platforms: automatic,
+      scheduledAt: scheduledAt,
+      accountSet: accountSet,
+      tikTokInboxDraft: tikTokInboxDraft,
+    );
+  }
+
   Map<String, Object?> toJson() => {
         'platforms': platforms,
         if (scheduledAt != null)
@@ -436,8 +454,10 @@ class PostPlatformResult {
   final DateTime? memberNotifiedAt;
   final DateTime? memberConfirmedAt;
 
-  /// A row the member posts by hand.
-  bool get isReminder => deliveryMode == reminderDeliveryMode;
+  /// A row the member posts by hand: the server says so, or the row is a
+  /// reminder kind's (2026-12-17, [reminderPlatformCodes]).
+  bool get isReminder =>
+      deliveryMode == reminderDeliveryMode || isReminderPlatformCode(platform);
 
   /// A reminder row's state, [ReminderState.notSent] when PostDee could not
   /// send it; null for other rows.
@@ -656,9 +676,12 @@ class PostSummaryResult {
 }
 
 // THREADS (2026-12-01) is listed by the API only for an app that sends
-// [postDeePlatformsHeader]; it is always the last entry.
+// [postDeePlatformsHeader]; it is always the last automatic entry. The
+// reminder kinds (2026-12-17, [reminderPlatformCodes]) come after it, only
+// for an app that names them.
 const _socialPlatformCodes = {
   'TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS', 'THREADS',
+  ...reminderPlatformCodes,
 };
 
 /// Request header naming the platforms beyond the original four that this

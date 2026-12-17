@@ -231,8 +231,9 @@ class _ReminderFinishScreenState extends State<ReminderFinishScreen> {
     });
   }
 
+  /// Both Facebook kinds open Facebook; the personal account Instagram.
   ReminderTarget _targetOf(PostReminder reminder) =>
-      reminder.platform == 'FACEBOOK_REELS'
+      reminderOpensFacebook(reminder.platform)
           ? ReminderTarget.facebook
           : ReminderTarget.instagram;
 
@@ -287,7 +288,12 @@ class _ReminderFinishScreenState extends State<ReminderFinishScreen> {
   String _clipFileName(PostReminder reminder) {
     final id = widget.postId.replaceAll(RegExp(r'[^A-Za-z0-9]'), '');
     final short = id.length > 12 ? id.substring(0, 12) : id;
-    final platform = reminder.platform == 'FACEBOOK_REELS' ? 'fb' : 'ig';
+    // A profile and a group of one post each get their own file.
+    final platform = switch (reminder.platform) {
+      'FACEBOOK_GROUP' => 'fbgroup',
+      _ when reminderOpensFacebook(reminder.platform) => 'fb',
+      _ => 'ig',
+    };
     return 'postdee_${platform}_$short.mp4';
   }
 
@@ -518,8 +524,9 @@ class _ReminderFinishScreenState extends State<ReminderFinishScreen> {
         ),
       );
 
+  /// The brand whose logo the card shows.
   SocialPlatform _platformOf(PostReminder reminder) =>
-      reminder.platform == 'FACEBOOK_REELS'
+      reminderOpensFacebook(reminder.platform)
           ? SocialPlatform.facebookReels
           : SocialPlatform.instagramReels;
 

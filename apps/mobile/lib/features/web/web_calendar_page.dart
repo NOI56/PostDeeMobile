@@ -10,6 +10,7 @@ import '../calendar/calendar_screen.dart';
 import '../platforms/account_set_picker.dart';
 import '../platforms/connections_screen.dart' show connectablePlatforms;
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/post_delivery_outcome.dart';
 import '../shared/post_send_group_sheet.dart';
@@ -1391,7 +1392,7 @@ class _DayPostRow extends StatelessWidget {
       key: ValueKey('web-calendar-row-${post.id}'),
       button: true,
       label: '$time $shownCaption ${info.label} '
-          '${platforms.map((platform) => platform.label).join(', ')}',
+          '${platforms.map((platform) => platform.localizedLabel(postDeeLanguageCode(context))).join(', ')}',
       onTap: open,
       child: PostDeePressFeedback(
         child: ExcludeSemantics(

@@ -4,6 +4,7 @@ import '../../core/localization/postdee_text.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
@@ -25,8 +26,11 @@ String _filled(BuildContext context, String thai, String english,
   return text;
 }
 
-String _platformList(Iterable<SocialPlatform> platforms) =>
-    platforms.map((platform) => platform.label).join(', ');
+String _platformList(BuildContext context, Iterable<SocialPlatform> platforms) =>
+    platforms
+        .map((platform) =>
+            platform.localizedLabel(postDeeLanguageCode(context)))
+        .join(', ');
 
 /// The reminder for a preset that sends TikTok as a Direct Post: TikTok's
 /// rules leave who can view and interactions to each clip (2026-11-15).
@@ -55,7 +59,7 @@ String channelPresetAppliedMessage(
   final notConnected = left(ChannelPresetSkipReason.notConnected);
   if (notConnected.isNotEmpty) {
     parts.add(_filled(context, 'ยังไม่ได้เชื่อม: {platforms}',
-        'Not connected: {platforms}', {'platforms': _platformList(notConnected)}));
+        'Not connected: {platforms}', {'platforms': _platformList(context, notConnected)}));
   }
   final accountGone = left(ChannelPresetSkipReason.accountUnavailable);
   if (accountGone.isNotEmpty) {
@@ -63,13 +67,13 @@ String channelPresetAppliedMessage(
         context,
         'บัญชีที่บันทึกไว้ใช้ไม่ได้แล้ว: {platforms}',
         'Saved account no longer available: {platforms}',
-        {'platforms': _platformList(accountGone)}));
+        {'platforms': _platformList(context, accountGone)}));
   }
   final planLocked = left(ChannelPresetSkipReason.planLocked);
   if (planLocked.isNotEmpty) {
     parts.add(_filled(context, 'ใช้ได้เมื่อสมัครแพ็กเกจ: {platforms}',
         'Needs a paid plan: {platforms}',
-        {'platforms': _platformList(planLocked)}));
+        {'platforms': _platformList(context, planLocked)}));
   }
   if (tikTokChoicesPerClip) parts.add(channelPresetTikTokChoicesLine(context));
   return parts.join(' · ');
@@ -436,7 +440,7 @@ class _ChannelPresetRow extends StatelessWidget {
             children: [
               PostDeeBalancedWrap(child: Text(preset.name, style: AppTheme.bodyStrong)),
               if (platforms.isNotEmpty)
-                PostDeeBalancedWrap(child: Text(_platformList(platforms), style: AppTheme.captionText)),
+                PostDeeBalancedWrap(child: Text(_platformList(context, platforms), style: AppTheme.captionText)),
             ],
           ),
         ),

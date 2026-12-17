@@ -13,9 +13,57 @@ part of '../postdee_api_client.dart';
 /// server lists reminder channels as connected (with
 /// [SocialConnectionResult.deliveryMode] `REMINDER`) and accepts posts to
 /// them. Everything here is additive: an older server sends none of it.
+///
+/// Since 2026-12-17 each reminder kind is a platform of its own
+/// ([reminderPlatformCodes]), so an account set may hold an automatic
+/// Instagram account next to a personal one, and a Facebook Page next to a
+/// profile and a group. A server from before then listed a reminder channel
+/// under `INSTAGRAM_REELS` or `FACEBOOK_REELS` with `deliveryMode`
+/// `REMINDER`; [reminderEntryPlatform] reads such an entry as its kind.
 
 /// `deliveryMode` of a reminder channel, a reminder post and its rows.
 const reminderDeliveryMode = 'REMINDER';
+
+/// The API platform values of the reminder kinds (2026-12-17), in display
+/// order: an Instagram personal account, a Facebook profile and a Facebook
+/// group.
+const reminderPlatformCodes = [
+  'INSTAGRAM_PERSONAL',
+  'FACEBOOK_PROFILE',
+  'FACEBOOK_GROUP',
+];
+
+/// Whether [platform] (an API value) is a reminder kind.
+bool isReminderPlatformCode(String platform) =>
+    reminderPlatformCodes.contains(platform);
+
+/// The automatic platform whose app a reminder kind is posted in:
+/// `INSTAGRAM_REELS` for an Instagram personal account, `FACEBOOK_REELS` for
+/// a Facebook profile or group. Any other value comes back as it is.
+String platformBrandCode(String platform) => switch (platform) {
+      'INSTAGRAM_PERSONAL' => 'INSTAGRAM_REELS',
+      'FACEBOOK_PROFILE' || 'FACEBOOK_GROUP' => 'FACEBOOK_REELS',
+      _ => platform,
+    };
+
+/// The platform value of a connection or readiness entry. A reminder kind
+/// keeps its own value. An entry of a server from before 2026-12-17 put a
+/// reminder channel under its brand with `deliveryMode` `REMINDER`; it is
+/// read as its kind ([ReminderAccountKind.platform]): `accountKind` when it
+/// belongs to that brand, else the brand's first kind. Every other entry
+/// keeps its value.
+Object? reminderEntryPlatform(
+    Object? platform, Object? deliveryMode, Object? accountKind) {
+  if (deliveryMode != reminderDeliveryMode ||
+      (platform != 'INSTAGRAM_REELS' && platform != 'FACEBOOK_REELS')) {
+    return platform;
+  }
+  final kind = ReminderAccountKind.fromApi(accountKind);
+  if (kind != null && kind.brandPlatform == platform) return kind.platform;
+  return platform == 'INSTAGRAM_REELS'
+      ? ReminderAccountKind.personal.platform
+      : ReminderAccountKind.profile.platform;
+}
 
 /// The `POST /devices` capability of an app that shows the reminder screen.
 /// A device without it gets a push that asks the member to update PostDee.
@@ -89,12 +137,29 @@ enum ReminderAccountKind {
 
   final String apiValue;
 
-  /// The platform this kind belongs to.
-  String get platform => this == personal ? 'INSTAGRAM_REELS' : 'FACEBOOK_REELS';
+  /// The API platform value of this kind (2026-12-17), for example
+  /// `INSTAGRAM_PERSONAL`.
+  String get platform => switch (this) {
+        personal => 'INSTAGRAM_PERSONAL',
+        profile => 'FACEBOOK_PROFILE',
+        group => 'FACEBOOK_GROUP',
+      };
+
+  /// The automatic platform whose app this kind is posted in
+  /// ([platformBrandCode]).
+  String get brandPlatform => platformBrandCode(platform);
 
   static ReminderAccountKind? fromApi(Object? value) {
     for (final kind in values) {
       if (kind.apiValue == value) return kind;
+    }
+    return null;
+  }
+
+  /// The kind whose [platform] is [value]; null for any other value.
+  static ReminderAccountKind? fromPlatform(Object? value) {
+    for (final kind in values) {
+      if (kind.platform == value) return kind;
     }
     return null;
   }
@@ -163,7 +228,9 @@ class PostReminder {
     this.confirmedAt,
   });
 
-  /// API platform value: `INSTAGRAM_REELS` or `FACEBOOK_REELS`.
+  /// API platform value as the server sent it: a reminder kind such as
+  /// `INSTAGRAM_PERSONAL`, or `INSTAGRAM_REELS` / `FACEBOOK_REELS` from a
+  /// server before 2026-12-17. The result route takes it back unchanged.
   final String platform;
 
   /// The platform's own caption, ready to paste.
@@ -196,7 +263,8 @@ class PostReminder {
       caption: caption is String ? caption : '',
       state: state,
       displayName: name is String && name.trim().isNotEmpty ? name.trim() : null,
-      accountKind: ReminderAccountKind.fromApi(raw['accountKind']),
+      accountKind: ReminderAccountKind.fromPlatform(platform) ??
+          ReminderAccountKind.fromApi(raw['accountKind']),
       videoDownloadUrl: _readDownloadUrl(raw['videoDownloadUrl']),
       notifiedAt: _readReminderTime(raw['notifiedAt']),
       expiresAt: _readReminderTime(raw['expiresAt']),

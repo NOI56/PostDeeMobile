@@ -88,7 +88,7 @@ RealClipCaptionResult _result(List<String> platforms) =>
     });
 
 class _Fixture {
-  _Fixture() {
+  _Fixture({this.connections = _connections}) {
     file = File('${Directory.systemTemp.path}/postdee-ai-targets-'
         '${DateTime.now().microsecondsSinceEpoch}.mp4')
       ..writeAsBytesSync(List.filled(512, 1));
@@ -98,6 +98,7 @@ class _Fixture {
   }
 
   late final File file;
+  final List<SocialConnectionResult> connections;
   final requests = <GenerateRealClipCaptionRequest>[];
 
   Widget app() => MaterialApp(
@@ -112,13 +113,7 @@ class _Fixture {
             initialVideoHeight: 1920,
             probePublishMedia: probeValidPublishMedia,
             loadSocialPublishingReadiness: connectedPublishingReadinessForTests,
-            loadSocialConnections: () async => const [
-              SocialConnectionResult(platform: 'TIKTOK', connected: true),
-              SocialConnectionResult(
-                  platform: 'YOUTUBE_SHORTS', connected: true),
-              SocialConnectionResult(
-                  platform: 'INSTAGRAM_REELS', connected: true),
-            ],
+            loadSocialConnections: () async => connections,
             loadCaptionQuota: () async => const CaptionQuotaResult(
               plan: 'STARTER',
               quota: RealClipCaptionQuota(
@@ -147,6 +142,12 @@ class _Fixture {
         ),
       );
 }
+
+const _connections = [
+  SocialConnectionResult(platform: 'TIKTOK', connected: true),
+  SocialConnectionResult(platform: 'YOUTUBE_SHORTS', connected: true),
+  SocialConnectionResult(platform: 'INSTAGRAM_REELS', connected: true),
+];
 
 Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
@@ -419,6 +420,48 @@ void main() {
           ['YOUTUBE_SHORTS', 'INSTAGRAM_REELS']);
       expect(memory.answers,
           {_tiktok: false, _youtube: true, _instagram: true});
+    });
+
+    testWidgets(
+        'AI writes once per brand and each Instagram kind gets that '
+        'caption (2026-12-17)', (tester) async {
+      debugCaptionAiTargetMemoryStoreOverride = _MemoryStore();
+      final fixture = _Fixture(connections: const [
+        SocialConnectionResult(platform: 'TIKTOK', connected: true),
+        SocialConnectionResult(platform: 'INSTAGRAM_REELS', connected: true),
+        SocialConnectionResult(
+            platform: 'INSTAGRAM_PERSONAL',
+            connected: true,
+            deliveryMode: reminderDeliveryMode,
+            accountKind: ReminderAccountKind.personal),
+      ]);
+      await _openTargets(tester, fixture,
+          const [_tiktok, _instagram, SocialPlatform.instagramPersonal]);
+
+      // Each kind is its own target, named by its kind.
+      expect(_target(SocialPlatform.instagramPersonal), findsOneWidget);
+      expect(
+          find.descendant(
+              of: _target(SocialPlatform.instagramPersonal),
+              matching: find.text('Instagram ส่วนตัว')),
+          findsOneWidget);
+      await _tap(tester, _key('ai-caption-target-select-all'));
+      await confirmCaptionTargets(tester);
+      // The request names each brand once.
+      expect(fixture.requests.single.platforms,
+          ['TIKTOK', 'INSTAGRAM_REELS']);
+
+      await _tap(tester, _key('uploader-platform-ai-apply'));
+      for (final platform in const [
+        'INSTAGRAM_REELS',
+        'INSTAGRAM_PERSONAL',
+      ]) {
+        final field = _key('uploader-caption-$platform');
+        await revealCaptionControl(tester, field);
+        expect(tester.widget<TextField>(field).controller!.text,
+            'AI สำหรับ INSTAGRAM_REELS\n\n#รีวิว',
+            reason: platform);
+      }
     });
 
     testWidgets('a broken memory still opens the sheet', (tester) async {

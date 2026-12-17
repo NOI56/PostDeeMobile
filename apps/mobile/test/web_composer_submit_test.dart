@@ -263,4 +263,77 @@ void main() {
     await tapKey(tester, 'web-composer-close');
     expect(harness.popped, isTrue);
   });
+
+  testWidgets(
+      'each added reminder kind has its own row; a mixed send goes as an '
+      'automatic post and one reminder post in one send group (2026-12-17)',
+      (tester) async {
+    SocialConnectionResult kind(ReminderAccountKind kind) =>
+        SocialConnectionResult(
+          platform: kind.platform,
+          connected: true,
+          connectionId: 'rem-${kind.apiValue.toLowerCase()}',
+          displayName: 'Me',
+          deliveryMode: reminderDeliveryMode,
+          accountKind: kind,
+        );
+    gateway.connections = [
+      ...allWebConnections(),
+      kind(ReminderAccountKind.personal),
+      kind(ReminderAccountKind.profile),
+      kind(ReminderAccountKind.group),
+    ];
+    useWebLayout();
+    setWebScreen(tester, const Size(1280, 2600));
+    await harness.pump(tester,
+        initialCaption: 'Mango sticky rice', now: () => now);
+    await pickWebVideo(tester, picker, webVideo());
+    for (final code in const [
+      'INSTAGRAM_REELS',
+      'INSTAGRAM_PERSONAL',
+      'FACEBOOK_PROFILE',
+      'FACEBOOK_GROUP',
+    ]) {
+      expect(find.byKey(ValueKey('web-composer-channel-$code')),
+          findsOneWidget,
+          reason: code);
+      await toggleChannel(tester, code);
+    }
+    expect(find.text('Instagram personal account'), findsWidgets);
+    expect(find.text('Facebook group'), findsWidgets);
+
+    await tester.tap(submitButton());
+    await tester.pumpAndSettle();
+
+    expect(gateway.posts, hasLength(2));
+    final automatic = gateway.posts[0];
+    final reminder = gateway.posts[1];
+    expect(automatic.platforms, ['INSTAGRAM_REELS']);
+    expect(reminder.platforms,
+        ['INSTAGRAM_PERSONAL', 'FACEBOOK_PROFILE', 'FACEBOOK_GROUP']);
+    expect(automatic.sendGroupId, isNotNull);
+    expect(reminder.sendGroupId, automatic.sendGroupId);
+    // A reminder kind's settings carry nothing but its caption.
+    for (final code in reminder.platforms) {
+      final settings = reminder.platformSettings[code];
+      expect(settings == null || (settings as Map).keys.every((key) => key == 'caption'),
+          isTrue,
+          reason: '$code: $settings');
+    }
+  });
+
+  testWidgets('a reminder kind that is not added has no row', (tester) async {
+    useWebLayout();
+    setWebScreen(tester, const Size(1280, 2600));
+    await harness.pump(tester, now: () => now);
+    for (final code in const [
+      'INSTAGRAM_PERSONAL',
+      'FACEBOOK_PROFILE',
+      'FACEBOOK_GROUP',
+    ]) {
+      expect(find.byKey(ValueKey('web-composer-channel-$code')), findsNothing);
+    }
+    expect(find.byKey(const ValueKey('web-composer-channel-INSTAGRAM_REELS')),
+        findsOneWidget);
+  });
 }

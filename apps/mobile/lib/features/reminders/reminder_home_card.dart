@@ -116,7 +116,7 @@ class ReminderHomeCard extends StatelessWidget {
                   padding: const EdgeInsetsDirectional.only(end: 6),
                   child: ExcludeSemantics(
                       child: SocialPlatformLogo(
-                          platform: row.platform == 'FACEBOOK_REELS'
+                          platform: reminderOpensFacebook(row.platform)
                               ? SocialPlatform.facebookReels
                               : SocialPlatform.instagramReels,
                           size: 28)),

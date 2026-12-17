@@ -31,6 +31,7 @@ import '../captions/caption_tier_store.dart';
 import '../platforms/connections_screen.dart';
 import '../platforms/social_account_choice_sheet.dart';
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import '../platforms/social_platform_logo.dart';
 import '../posts/posts_screen.dart';
 import '../shared/post_thumbnail_store.dart';
@@ -509,11 +510,10 @@ class _PublishCancelledException implements Exception {
 }
 
 /// Destinations whose file is checked on the phone before upload.
-bool _hasPublishMediaRules(SocialPlatform platform) =>
-    platform == SocialPlatform.youtubeShorts ||
-    platform == SocialPlatform.instagramReels ||
-    platform == SocialPlatform.facebookReels ||
-    platform == SocialPlatform.threads;
+bool _hasPublishMediaRules(SocialPlatform platform) => const {
+      SocialPlatform.youtubeShorts, SocialPlatform.instagramReels,
+      SocialPlatform.facebookReels, SocialPlatform.threads,
+    }.contains(platform.brand);
 
 /// The one rule for whether [platform] takes a file with [media]. It decides
 /// both when a file is made (after measuring it) and when a saved upload is
@@ -528,7 +528,7 @@ bool _publishFileServes(SocialPlatform platform, PublishMediaMetadata? media) {
     return false;
   }
   // The preflight above refuses missing metadata for these destinations.
-  return switch (platform) {
+  return switch (platform.brand) {
     SocialPlatform.facebookReels => facebookReelsAcceptsVideo(media!),
     SocialPlatform.youtubeShorts => media!.width! <= media.height!,
     // Threads takes Instagram's file (publish_video_plan.dart).
@@ -623,15 +623,15 @@ String _preparationProgressMessage(String base,
 /// "กำลังเตรียมวิดีโอสำหรับ Facebook และ YouTube...".
 String _platformVideoProgressMessage(
     String action, List<SocialPlatform> platforms) {
-  final names = [
+  final names = {
     for (final platform in platforms)
-      switch (platform) {
+      switch (platform.brand) {
         SocialPlatform.youtubeShorts => 'YouTube',
         SocialPlatform.instagramReels => 'Instagram',
         SocialPlatform.facebookReels => 'Facebook',
         _ => platform.shortLabel,
       }
-  ];
+  }.toList();
   final joined = names.length < 2
       ? names.join()
       : '${names.sublist(0, names.length - 1).join(', ')} และ ${names.last}';
@@ -1706,7 +1706,8 @@ class _UploaderScreenState extends State<UploaderScreen>
       final platform = _platformFromApiValue(value.platform);
       if (platform != null) checked[platform] = value;
     }
-    for (final platform in platforms) {
+    // A reminder kind has no posting check: the member posts it by hand.
+    for (final platform in platforms.where((p) => !p.isReminder)) {
       final value = checked[platform];
       final connection = _connectionDetails[platform];
       final priorRevision = previous[platform]?.connectionRevision;
@@ -1733,7 +1734,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         ..clear()
         ..addAll(checked);
     });
-    for (final platform in platforms) {
+    for (final platform in platforms.where((p) => !p.isReminder)) {
       final value = checked[platform];
       if (value == null || value.blocksPublishing) {
         throw ApiException(
@@ -4941,7 +4942,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     }
     final tier = _effectiveCaptionTier;
     final requiredCredits = captionCreditsPerGeneration(tier);
-    if (requestedPlatforms.length > 1 &&
+    if (brandsOf(requestedPlatforms).length > 1 &&
         _captionQuota?.perGenerationPricing != true) {
       setState(() => _aiCaptionErrorMessage =
           'ยังโหลดข้อมูลเครดิต AI ไม่ครบ กรุณาโหลดอีกครั้งแล้วลองใหม่');
@@ -5222,7 +5223,8 @@ class _UploaderScreenState extends State<UploaderScreen>
             selectedFrameKeys: selectedFrameKeys,
             deleteAfterUse: true,
             writingStyle: writingStyle,
-            platforms: requestedPlatforms.map((p) => p.apiValue).toList(),
+            // AI writes per brand; each kind gets its brand's caption.
+            platforms: [for (final p in brandsOf(requestedPlatforms)) p.apiValue],
             expectedCredits: requiredCredits,
             pricingModel: captionPricingPerGeneration,
             captionTier: tier,
@@ -5276,7 +5278,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       final captions = <SocialPlatform, String>{};
       if (advanced) {
         for (final platform in requestedPlatforms) {
-          final generated = caption.platformCaptions[platform.apiValue];
+          final generated = caption.platformCaptions[platform.brand.apiValue];
           if (generated == null || generated.caption.trim().isEmpty) {
             throw const ApiException(
                 'ระบบ AI ยังส่งแคปชั่นไม่ครบช่องทางที่เลือก กรุณาลองใหม่ภายหลัง');
@@ -7759,7 +7761,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _setUploadStatus(!overLimit
           ? error.message
           : _platformsToSend(separatePlan)
-                  .contains(SocialPlatform.instagramReels)
+                  .any((p) => p.brand == SocialPlatform.instagramReels)
               ? _instagramQualityLimitMessage
               : _channelQualityLimitMessage);
       return null;
@@ -8512,7 +8514,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                       message: draftUnavailableChannelsHint(
                                           context,
                                           _draftUnavailablePlatforms
-                                              .map((platform) => platform.label)),
+                                              .map((platform) => platform.localizedLabel(postDeeLanguageCode(context)))),
                                       color: AppTheme.warning,
                                       icon: Icons.link_off_rounded,
                                       subtle: true)),
@@ -8681,7 +8683,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 // one that needs attention gets a line
                                 // (owner decision 2026-12-01).
                                 readinessLabels: {
-                                  for (final platform in _connectedPlatforms)
+                                  for (final platform in _checkedConnectedPlatforms)
                                     if (_channelReadinessError != null ||
                                         _channelReadiness[platform]?.state !=
                                             SocialPublishingState.ready)
@@ -9604,17 +9606,6 @@ class _PlatformSelectorSection extends StatelessWidget {
   /// Lets the screen scroll the unconnected-channels notice into view.
   final GlobalKey? unavailableNoticeAnchor;
 
-  // Short per-platform descriptions from the prototype's connection list.
-  static const _subLabels = {
-    SocialPlatform.tiktok: 'ส่งคลิปไปแก้ต่อใน TikTok',
-    SocialPlatform.youtubeShorts: 'อัปขึ้น YouTube Shorts จากคลิปเดียว',
-    SocialPlatform.instagramReels: 'เผยแพร่ Reels ตามบัญชีที่เชื่อม',
-    SocialPlatform.facebookReels: 'เลือกเผยแพร่หรือร่างบนเพจ',
-    SocialPlatform.threads: 'โพสต์วิดีโอพร้อมหัวข้อขึ้น Threads',
-    SocialPlatform.shopeeVideo: 'โพสต์วิดีโอขึ้น Shopee Video',
-    SocialPlatform.lazadaVideo: 'โพสต์วิดีโอขึ้น Lazada Video',
-  };
-
   @override
   Widget build(BuildContext context) {
     final hasConnectedPlatforms = connectedPlatforms.isNotEmpty;
@@ -9628,7 +9619,7 @@ class _PlatformSelectorSection extends StatelessWidget {
             .where(connectedPlatforms.contains)
             .toList(growable: false);
     final unavailableLabels =
-        unavailableDraftPlatforms.map((platform) => platform.label);
+        unavailableDraftPlatforms.map((platform) => platform.localizedLabel(postDeeLanguageCode(context)));
     final unavailableDraftMessage = isLoadingConnections
         ? channelText(context, 'กำลังตรวจสอบช่องทางที่ฉบับร่างเลือกไว้: ',
                 'Checking channels selected in this draft: ') +
@@ -9857,7 +9848,7 @@ class _PlatformSelectorSection extends StatelessWidget {
                     key: ValueKey(
                         'uploader-platform-row-${visiblePlatforms[index].apiValue}'),
                     platform: visiblePlatforms[index],
-                    subLabel: _subLabels[visiblePlatforms[index]] ?? '',
+                    subLabel: _channelSubLabels[visiblePlatforms[index]] ?? '',
                     connectionDisplayName:
                         connectionDisplayNames[visiblePlatforms[index]],
                     readinessLabel: readinessLabels[visiblePlatforms[index]],
@@ -9964,7 +9955,7 @@ class _PlatformRow extends StatelessWidget {
     final identity = connectionDisplayName?.trim();
     final validation = isSelected ? validationMessage : null;
     return Semantics(
-      label: publishReviewPlatformLabel(platform),
+      label: platform.localizedLabel(postDeeLanguageCode(context)),
       hint: localizeUploaderMessage(context, blockedReason ?? subLabel),
       button: true,
       enabled: blockedReason == null || isSelected,
@@ -9998,7 +9989,8 @@ class _PlatformRow extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             PostDeeBalancedWrap(child: Text(
-                              publishReviewPlatformLabel(platform),
+                              platform.localizedLabel(
+                                  postDeeLanguageCode(context)),
                               style: TextStyle(
                                 fontSize: AppTheme.fontLabel,
                                 fontWeight: FontWeight.w600,
@@ -10425,6 +10417,10 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
             topicTag: current.threadsTopicTag,
             onTopicChanged: (topic) => setState(() =>
                 _settings = _settings.copyWith(threadsTopicTag: topic)));
+      // A reminder kind has no settings sheet.
+      case SocialPlatform.instagramPersonal || SocialPlatform.facebookProfile ||
+            SocialPlatform.facebookGroup:
+        return const ChannelText(_reminderChannelRowSummary);
       case SocialPlatform.shopeeVideo:
       case SocialPlatform.lazadaVideo:
         return const ChannelText('ช่องทางนี้ยังไม่รองรับการโพสต์');

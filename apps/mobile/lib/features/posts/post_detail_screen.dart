@@ -13,6 +13,7 @@ import '../../core/theme/app_theme.dart';
 import '../notifications/post_result_signal.dart';
 import '../platforms/connections_screen.dart';
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import '../platforms/social_platform_logo.dart';
 import '../reminders/reminder_finish_screen.dart';
 import '../reminders/reminder_post_card.dart';
@@ -900,7 +901,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 PostDeeBalancedWrap(child: Text(
-                  platform.label,
+                  platform.localizedLabel(postDeeLanguageCode(context)),
                   style: TextStyle(
                     fontSize: AppTheme.fontLabel,
                     fontWeight: FontWeight.w700,
@@ -1698,7 +1699,8 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                 const SizedBox(height: 5),
                 if (_post.hasPlatformCaptions)
                   for (final platform in _platforms) ...[
-                    PostDeeBalancedWrap(child: Text(platform.label,
+                    PostDeeBalancedWrap(child: Text(
+                        platform.localizedLabel(postDeeLanguageCode(context)),
                         style: Theme.of(context).textTheme.labelMedium)),
                     PostDeeBalancedWrap(child: Text(_post.effectiveCaption(platform.apiValue),
                         key: ValueKey(

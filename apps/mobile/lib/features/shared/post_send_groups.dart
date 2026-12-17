@@ -58,12 +58,16 @@ List<PostSendGroup<T>> groupPostsBySend<T extends PostSummaryResult>(
   return [for (final row in rows) PostSendGroup<T>(row)];
 }
 
-/// The order channels are listed in everywhere in the app.
+/// The order channels are listed in everywhere in the app: each reminder
+/// kind right after its brand (2026-12-17).
 const _platformOrder = [
   'TIKTOK',
   'YOUTUBE_SHORTS',
   'INSTAGRAM_REELS',
+  'INSTAGRAM_PERSONAL',
   'FACEBOOK_REELS',
+  'FACEBOOK_PROFILE',
+  'FACEBOOK_GROUP',
   'THREADS',
 ];
 

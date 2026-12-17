@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/postdee_card.dart';
 import '../shared/postdee_line_breaks.dart';
@@ -213,7 +215,7 @@ class ClipGroupSplitSummary extends StatelessWidget {
                       child: SocialPlatformLogo(platform: platform, size: 20)),
                   const SizedBox(width: AppTheme.spaceXs),
                   Flexible(
-                      child: PostDeeBalancedWrap(child: Text(platform.label,
+                      child: PostDeeBalancedWrap(child: Text(platform.localizedLabel(postDeeLanguageCode(context)),
                           style: Theme.of(context)
                               .textTheme
                               .bodySmall

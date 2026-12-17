@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import 'threads_topic.dart';
 
 /// Metadata read from the file that is actually sent, including rendered files.
@@ -189,12 +190,14 @@ const threadsMaxVideoBytes = 1000000000;
 
 /// PostDee limits shared by channel guidance and publish preflight.
 /// A TikTok account can impose a smaller limit; an unknown or invalid account
-/// limit retains PostDee's ceiling until the account is checked.
+/// limit retains PostDee's ceiling until the account is checked. A reminder
+/// kind takes its brand's limits (Facebook profiles and groups keep the
+/// Page's 90 seconds for now).
 PlatformVideoDurationRule? platformVideoDurationRule(
   SocialPlatform platform, {
   int? tikTokMaxDurationSeconds,
 }) {
-  switch (platform) {
+  switch (platform.brand) {
     case SocialPlatform.tiktok:
       return PlatformVideoDurationRule(
         maximumSeconds: tikTokMaxDurationSeconds != null &&
@@ -215,6 +218,9 @@ PlatformVideoDurationRule? platformVideoDurationRule(
       // Up to 5 minutes; the API leaves this check to the app.
       return const PlatformVideoDurationRule(
           maximumSeconds: threadsMaxDurationSeconds);
+    case SocialPlatform.instagramPersonal:
+    case SocialPlatform.facebookProfile:
+    case SocialPlatform.facebookGroup:
     case SocialPlatform.shopeeVideo:
     case SocialPlatform.lazadaVideo:
       return null;
@@ -249,11 +255,11 @@ PublishPreflightProblem? validatePlatformVideoDuration({
     return problem('YOUTUBE_SHORTS_DURATION_INVALID',
         'YouTube Shorts ต้องใช้คลิปยาวไม่เกิน 3 นาที');
   }
-  if (platform == SocialPlatform.instagramReels) {
+  if (platform.brand == SocialPlatform.instagramReels) {
     return problem('INSTAGRAM_DURATION_INVALID',
         'Instagram Reels ต้องใช้คลิปยาวตั้งแต่ 3 วินาทีถึง 15 นาที');
   }
-  if (platform == SocialPlatform.facebookReels) {
+  if (platform.brand == SocialPlatform.facebookReels) {
     return problem('FACEBOOK_DURATION_INVALID',
         'Facebook Reels ต้องใช้คลิปยาวตั้งแต่ 3 วินาทีถึง 1 นาที 30 วินาที');
   }
@@ -301,11 +307,11 @@ PublishPreflightProblem? validatePlatformPublishPreflight({
         return problem(platform, 'YOUTUBE_DESCRIPTION_INVALID',
             'คำอธิบาย YouTube ห้ามมี < หรือ > กรุณาแก้แคปชั่นก่อนโพสต์');
       }
-    } else if (platform == SocialPlatform.instagramReels &&
+    } else if (platform.brand == SocialPlatform.instagramReels &&
         text.length > 2200) {
       return problem(platform, 'INSTAGRAM_CAPTION_TOO_LONG',
           'แคปชั่น Instagram ต้องไม่เกิน 2,200 ตัวอักษร');
-    } else if (platform == SocialPlatform.facebookReels &&
+    } else if (platform.brand == SocialPlatform.facebookReels &&
         text.length > 63206) {
       return problem(platform, 'FACEBOOK_CAPTION_TOO_LONG',
           'แคปชั่น Facebook ต้องไม่เกิน 63,206 ตัวอักษร');
@@ -339,10 +345,13 @@ PublishPreflightProblem? validatePlatformMediaPreflight({
           SocialPlatform platform, String code, String message) =>
       PublishPreflightProblem(code: code, message: message, platform: platform);
 
-  if (platform != SocialPlatform.youtubeShorts &&
-      platform != SocialPlatform.instagramReels &&
-      platform != SocialPlatform.facebookReels &&
-      platform != SocialPlatform.threads) {
+  // A reminder kind is checked as its brand: the member hands the same
+  // file to that app.
+  final rules = platform.brand;
+  if (rules != SocialPlatform.youtubeShorts &&
+      rules != SocialPlatform.instagramReels &&
+      rules != SocialPlatform.facebookReels &&
+      rules != SocialPlatform.threads) {
     return null;
   }
   final duration = media?.durationSeconds;
@@ -374,7 +383,7 @@ PublishPreflightProblem? validatePlatformMediaPreflight({
           'คลิป Threads ต้องมีขนาดไม่เกิน 1 GB');
     }
   }
-  if (platform == SocialPlatform.instagramReels) {
+  if (rules == SocialPlatform.instagramReels) {
     final containerNames =
         media.container?.split(',').map((name) => name.trim().toLowerCase());
     if (containerNames == null ||
@@ -388,7 +397,7 @@ PublishPreflightProblem? validatePlatformMediaPreflight({
     durationSeconds: duration,
   );
   if (durationProblem != null) return durationProblem;
-  if (platform == SocialPlatform.instagramReels) {
+  if (rules == SocialPlatform.instagramReels) {
     if (media.sizeBytes > 300000000) {
       return problem(platform, 'INSTAGRAM_SIZE_INVALID',
           'คลิป Instagram ต้องมีขนาดไม่เกิน 300 MB');

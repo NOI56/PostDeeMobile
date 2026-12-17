@@ -1,5 +1,6 @@
 import '../../core/network/postdee_api_client.dart';
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import 'platform_publish_defaults_store.dart';
 import 'platform_publish_settings.dart';
 
@@ -23,14 +24,9 @@ const channelPresetNameMaxLength = 40;
 /// keeps them all, but cannot save another until it is below the limit.
 const channelPresetDefaultLimit = 3;
 
-/// Channels a preset can hold, in the app's channel order.
-const channelPresetPlatforms = [
-  SocialPlatform.tiktok,
-  SocialPlatform.youtubeShorts,
-  SocialPlatform.instagramReels,
-  SocialPlatform.facebookReels,
-  SocialPlatform.threads,
-];
+/// Channels a preset can hold, in the app's channel order: each reminder
+/// kind (2026-12-17) next to its brand, with settings `{}`.
+const channelPresetPlatforms = composerChannelOrder;
 
 /// The account-scoped preset routes. Injectable so tests never reach a server.
 abstract interface class ChannelPresetApi {

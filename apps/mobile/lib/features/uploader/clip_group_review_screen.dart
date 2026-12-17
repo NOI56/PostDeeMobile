@@ -20,6 +20,7 @@ import '../shared/postdee_sheet.dart';
 import '../shared/postdee_success_mark.dart';
 import '../shared/postdee_time_picker.dart';
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import '../posts/posts_screen.dart';
 import 'clip_group_draft.dart';
 import 'clip_group_caption_chrome.dart';
@@ -1414,7 +1415,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                                 PostDeeBalancedWrap(child: Text(
                                     '${formatClipSplitTime(item.sourceStartSeconds)}–${formatClipSplitTime(item.sourceEndSeconds)}')),
                                 PostDeeBalancedWrap(child: Text(_platforms(item)
-                                    .map((platform) => platform.label)
+                                    .map((platform) => platform.localizedLabel(postDeeLanguageCode(context)))
                                     .join(' · '))),
                                 PostDeeBalancedWrap(child: Text(
                                     item.usesSharedCaption
@@ -1525,7 +1526,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
       Row(children: [
         Expanded(
             child: PostDeeBalancedWrap(child: Text(
-                '${_label(item)} · ${_platforms(item).map((p) => p.label).join(' · ')}',
+                '${_label(item)} · ${_platforms(item).map((p) => p.localizedLabel(postDeeLanguageCode(context))).join(' · ')}',
                 style: Theme.of(context).textTheme.titleSmall))),
         PopupMenuButton<ClipGroupEditSection>(
             key: ValueKey('clip-group-edit-${item.draftId}'),
@@ -2158,7 +2159,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       PostDeeBalancedWrap(child: Text(
-          '${_label(item)} · ${_platforms(item).map((p) => p.label).join(' · ')}',
+          '${_label(item)} · ${_platforms(item).map((p) => p.localizedLabel(postDeeLanguageCode(context))).join(' · ')}',
           style: Theme.of(context).textTheme.titleSmall)),
       const SizedBox(height: AppTheme.spaceSm),
       if (item.isAccepted)
@@ -2228,7 +2229,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
               : clipGroupDateTime(context, at))),
       const SizedBox(height: AppTheme.spaceSm),
       for (final platform in _platforms(item)) ...[
-        PostDeeBalancedWrap(child: Text(platform.label, style: Theme.of(context).textTheme.titleSmall)),
+        PostDeeBalancedWrap(child: Text(platform.localizedLabel(postDeeLanguageCode(context)), style: Theme.of(context).textTheme.titleSmall)),
         PostDeeBalancedWrap(child: Text(
             widget.connectionDisplayNames[platform]?.trim().isNotEmpty == true
                 ? widget.connectionDisplayNames[platform]!
@@ -2282,7 +2283,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                       ? Icons.check_circle_outline
                       : Icons.pending_outlined),
               title: PostDeeBalancedWrap(child: Text(
-                  '${_label(item)} · ${_platforms(item).map((p) => p.label).join(' · ')}')),
+                  '${_label(item)} · ${_platforms(item).map((p) => p.localizedLabel(postDeeLanguageCode(context))).join(' · ')}')),
               subtitle: item.isAccepted
                   ? Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

@@ -4,6 +4,7 @@ import '../../core/localization/postdee_text.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/post_delivery_outcome.dart';
 import '../shared/post_status.dart';
@@ -184,7 +185,8 @@ class WebPostTableRow extends StatelessWidget {
     final time = webPostTimeLabel(post, languageCode: languageCode, now: now);
     final rowLabel = [
       title,
-      if (platforms.isNotEmpty) platforms.map((p) => p.label).join(', '),
+      if (platforms.isNotEmpty)
+        platforms.map((p) => p.localizedLabel(languageCode)).join(', '),
       time,
       status.label,
     ].join(', ');

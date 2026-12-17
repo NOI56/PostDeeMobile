@@ -129,7 +129,8 @@ extension _UploaderAccountSets on _UploaderScreenState {
     if (_reminderMixBlocked) return reminderMixedSendMessage;
     if (_channelReadinessError != null) return _channelReadinessError;
     if (!_channelReadinessSupported) return null;
-    for (final platform in _selectedPlatforms) {
+    // A reminder kind has no posting check: the member posts it by hand.
+    for (final platform in _selectedPlatforms.where((p) => !p.isReminder)) {
       final readiness = _channelReadiness[platform];
       if (readiness == null || readiness.blocksPublishing) {
         return '${publishReviewPlatformLabel(platform)}: '

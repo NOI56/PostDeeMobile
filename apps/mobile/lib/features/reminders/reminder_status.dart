@@ -12,7 +12,9 @@ import '../shared/postdee_line_breaks.dart';
 // sending before the member's "posted".
 
 /// The kind of a reminder channel in a few words, for example
-/// "Instagram ส่วนตัว" or "กลุ่ม Facebook".
+/// "Instagram ส่วนตัว" or "กลุ่ม Facebook". [platform] is the API value; a
+/// reminder kind's own value (2026-12-17) names its kind when [kind] is
+/// null.
 String reminderKindLabel(
   String languageCode,
   ReminderAccountKind? kind, {
@@ -20,19 +22,26 @@ String reminderKindLabel(
 }) {
   String text(String thai, String english) =>
       postDeeTextForLocale(languageCode, thai, english);
-  return switch (kind) {
+  return switch (kind ?? ReminderAccountKind.fromPlatform(platform)) {
     ReminderAccountKind.personal =>
       text('Instagram ส่วนตัว', 'Instagram personal account'),
     ReminderAccountKind.profile =>
       text('โปรไฟล์ Facebook', 'Facebook profile'),
     ReminderAccountKind.group => text('กลุ่ม Facebook', 'Facebook group'),
-    null => platform == 'FACEBOOK_REELS' ? 'Facebook' : 'Instagram',
+    null => reminderAppName(platform),
   };
 }
 
-/// The app a reminder post is finished in.
+/// The app a reminder post is finished in, by brand: both Facebook kinds
+/// (and a row of a server before 2026-12-17 under `FACEBOOK_REELS`) open
+/// Facebook, everything else Instagram.
 String reminderAppName(String platform) =>
-    platform == 'FACEBOOK_REELS' ? 'Facebook' : 'Instagram';
+    reminderOpensFacebook(platform) ? 'Facebook' : 'Instagram';
+
+/// Whether a reminder for [platform] (an API value) is finished in the
+/// Facebook app.
+bool reminderOpensFacebook(String platform) =>
+    platformBrandCode(platform) == 'FACEBOOK_REELS';
 
 final _invisibleCharacters = RegExp('[$postDeeWordJoiner​‌‍﻿]');
 final _spaces = RegExp(r'\s+');

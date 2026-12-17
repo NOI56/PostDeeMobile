@@ -2,8 +2,10 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/postdee_card.dart';
 import '../shared/postdee_line_breaks.dart';
@@ -16,13 +18,9 @@ import 'caption_localizations.dart';
 import 'instagram_hashtag_limit.dart';
 import 'threads_topic.dart';
 
-const captionPlatforms = [
-  SocialPlatform.tiktok,
-  SocialPlatform.youtubeShorts,
-  SocialPlatform.instagramReels,
-  SocialPlatform.facebookReels,
-  SocialPlatform.threads,
-];
+/// The channels that may have a caption of their own, in display order.
+/// Every reminder kind (2026-12-17) has its own, next to its brand.
+const captionPlatforms = composerChannelOrder;
 
 class CaptionPlatformCategoryDropdown extends StatelessWidget {
   const CaptionPlatformCategoryDropdown({
@@ -48,7 +46,10 @@ class CaptionPlatformCategoryDropdown extends StatelessWidget {
         decoration: InputDecoration(labelText: label),
         items: [
           for (final platform in captionPlatforms.where(platforms.contains))
-            DropdownMenuItem(value: platform, child: Text(platform.label)),
+            DropdownMenuItem(
+                value: platform,
+                child: Text(
+                    platform.localizedLabel(postDeeLanguageCode(context)))),
         ],
         onChanged: onChanged,
       );
@@ -105,7 +106,7 @@ class PlatformCaptionAiTargets extends StatelessWidget {
                   softWrap: true,
                   overflow: TextOverflow.visible,
                   child: PostDeeBalancedWrap(child: Text(
-                    platform.label,
+                    platform.localizedLabel(postDeeLanguageCode(context)),
                     softWrap: true,
                     overflow: TextOverflow.visible,
                   )),
@@ -270,14 +271,19 @@ class _PlatformCaptionFieldsState extends State<PlatformCaptionFields> {
     final error = _validationMessage(context, platform);
     final largeText = MediaQuery.textScalerOf(context).scale(14) > 21;
     final wrapError = !captionUsesThai(context) || largeText;
-    final label = localizeCaptionMessage(
-        context,
-        platform == SocialPlatform.youtubeShorts
-            ? 'คำอธิบาย YouTube'
-            : platform == SocialPlatform.instagramReels
-                // Facebook posts Reels too, so the Thai label names Instagram.
-                ? 'แคปชั่น Instagram'
-                : 'แคปชั่น ${platform.shortLabel}');
+    // A reminder kind's box is named by its kind, so two Instagram boxes
+    // read apart.
+    final label = platform.isReminder
+        ? platform.localizedLabel(postDeeLanguageCode(context))
+        : localizeCaptionMessage(
+            context,
+            platform == SocialPlatform.youtubeShorts
+                ? 'คำอธิบาย YouTube'
+                : platform == SocialPlatform.instagramReels
+                    // Facebook posts Reels too, so the Thai label names
+                    // Instagram.
+                    ? 'แคปชั่น Instagram'
+                    : 'แคปชั่น ${platform.shortLabel}');
     return InputDecoration(
       labelText: largeText ? null : label,
       label: largeText ? PostDeeBalancedWrap(child: Text(label, softWrap: true)) : null,
@@ -359,7 +365,7 @@ class _PlatformCaptionFieldsState extends State<PlatformCaptionFields> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: PostDeeBalancedWrap(child: Text(
-                          platform.label,
+                          platform.localizedLabel(postDeeLanguageCode(context)),
                           style: const TextStyle(fontWeight: FontWeight.w600),
                         )),
                       ),
@@ -590,7 +596,9 @@ class PlatformCaptionPreviewSheet extends StatelessWidget {
                                     platform: platform, size: 24),
                                 const SizedBox(width: 8),
                                 Expanded(
-                                  child: PostDeeBalancedWrap(child: Text(platform.label)),
+                                  child: PostDeeBalancedWrap(
+                                      child: Text(platform.localizedLabel(
+                                          postDeeLanguageCode(context)))),
                                 ),
                               ]),
                               const SizedBox(height: 10),

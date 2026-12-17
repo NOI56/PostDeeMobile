@@ -22,7 +22,7 @@ extension _UploaderClipGroupParts on _UploaderScreenState {
               title: PostDeeBalancedWrap(child: Text(clipGroupPartLabel(context, composer.group, item))),
               subtitle: PostDeeBalancedWrap(child: Text(captionPlatforms
                   .where((platform) => item.platformApiValues.contains(platform.apiValue))
-                  .map((platform) => platform.label).join(' · '))),
+                  .map((platform) => platform.localizedLabel(postDeeLanguageCode(context))).join(' · '))),
             ),
           PostDeeBalancedWrap(child: Text(uploaderText(context,
               'ชุดคลิปนี้แบ่งคลิปไว้แล้ว หากต้องการเปลี่ยนต้นฉบับ ให้สร้างโพสต์ใหม่',

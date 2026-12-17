@@ -13,7 +13,6 @@ import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/uploader/caption_quota_strip.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_review_screen.dart';
-import 'package:postdee_mobile/features/uploader/platform_caption_fields.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
@@ -409,8 +408,12 @@ void main() {
           // (owner request 2026-12-11).
           expect(
               dropdown.items!.map((item) => item.value),
-              captionPlatforms
-                  .where((platform) => platform != SocialPlatform.threads),
+              const [
+                SocialPlatform.tiktok,
+                SocialPlatform.youtubeShorts,
+                SocialPlatform.instagramReels,
+                SocialPlatform.facebookReels,
+              ],
               reason:
                   'Normal and split must list TikTok, YouTube, Instagram, Facebook');
           expect(tester.state<FormFieldState<SocialPlatform>>(picker).value,

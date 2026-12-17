@@ -7,8 +7,11 @@ import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 
 // Reminder channels (API 2026-12-16) in the API client: the models read the
 // new fields and still read older answers, and every call goes to the
-// contract's path with the contract's body. Plain tests: a widget test
-// binding would answer every HTTP request with 400.
+// contract's path with the contract's body. Since 2026-12-17 each reminder
+// kind is a platform of its own (INSTAGRAM_PERSONAL, FACEBOOK_PROFILE,
+// FACEBOOK_GROUP); an older server's entry under INSTAGRAM_REELS or
+// FACEBOOK_REELS with deliveryMode REMINDER reads as its kind. Plain tests:
+// a widget test binding would answer every HTTP request with 400.
 
 class _Request {
   _Request(this.method, this.path, this.headers, this.body);
@@ -59,18 +62,100 @@ Map<String, Object?> _connectionsPayload({bool enabled = true}) => {
 
 void main() {
   group('models', () {
-    test('a reminder channel reads its mode and kind', () {
-      final channel = SocialConnectionResult.fromJson(const {
-        'platform': 'FACEBOOK_REELS',
+    test('a reminder kind reads its own platform, mode and kind', () {
+      for (final (platform, kind) in const [
+        ('INSTAGRAM_PERSONAL', ReminderAccountKind.personal),
+        ('FACEBOOK_PROFILE', ReminderAccountKind.profile),
+        ('FACEBOOK_GROUP', ReminderAccountKind.group),
+      ]) {
+        final channel = SocialConnectionResult.fromJson({
+          'platform': platform,
+          'connected': true,
+          'displayName': 'กลุ่มแม่ค้า',
+          'deliveryMode': 'REMINDER',
+          'accountKind': kind.apiValue,
+        });
+        expect(channel.platform, platform);
+        expect(channel.isReminder, isTrue, reason: platform);
+        expect(channel.deliveryMode, reminderDeliveryMode);
+        expect(channel.accountKind, kind);
+        expect(kind.platform, platform);
+        expect(ReminderAccountKind.fromPlatform(platform), kind);
+      }
+      // The platform alone makes it a reminder channel.
+      final bare = SocialConnectionResult.fromJson(const {
+        'platform': 'FACEBOOK_GROUP',
         'connected': true,
-        'displayName': 'กลุ่มแม่ค้า',
-        'deliveryMode': 'REMINDER',
-        'accountKind': 'GROUP',
       });
-      expect(channel.isReminder, isTrue);
-      expect(channel.deliveryMode, reminderDeliveryMode);
-      expect(channel.accountKind, ReminderAccountKind.group);
-      expect(channel.accountKind!.platform, 'FACEBOOK_REELS');
+      expect(bare.isReminder, isTrue);
+      expect(bare.accountKind, ReminderAccountKind.group);
+      expect(ReminderAccountKind.group.brandPlatform, 'FACEBOOK_REELS');
+      expect(ReminderAccountKind.personal.brandPlatform, 'INSTAGRAM_REELS');
+    });
+
+    test("an older server's reminder channel reads as its kind", () {
+      SocialConnectionResult read(String platform, String? kind) =>
+          SocialConnectionResult.fromJson({
+            'platform': platform,
+            'connected': true,
+            'displayName': 'กลุ่มแม่ค้า',
+            'deliveryMode': 'REMINDER',
+            if (kind != null) 'accountKind': kind,
+          });
+      final group = read('FACEBOOK_REELS', 'GROUP');
+      expect(group.platform, 'FACEBOOK_GROUP');
+      expect(group.isReminder, isTrue);
+      expect(group.deliveryMode, reminderDeliveryMode);
+      expect(group.accountKind, ReminderAccountKind.group);
+      expect(read('FACEBOOK_REELS', 'PROFILE').platform, 'FACEBOOK_PROFILE');
+      expect(read('INSTAGRAM_REELS', 'PERSONAL').platform,
+          'INSTAGRAM_PERSONAL');
+      // No kind, or a kind of the other brand: the brand's first kind.
+      expect(read('FACEBOOK_REELS', null).platform, 'FACEBOOK_PROFILE');
+      expect(read('INSTAGRAM_REELS', 'GROUP').platform, 'INSTAGRAM_PERSONAL');
+      expect(read('INSTAGRAM_REELS', 'GROUP').accountKind,
+          ReminderAccountKind.personal);
+      // Other platforms are never moved.
+      expect(read('TIKTOK', 'PERSONAL').platform, 'TIKTOK');
+    });
+
+    test('readiness of an older reminder channel reads as its kind', () {
+      final readiness = SocialPublishingConnectionReadiness.fromJson(const {
+        'platform': 'INSTAGRAM_REELS',
+        'state': 'ready',
+        'deliveryMode': 'REMINDER',
+        'accountKind': 'PERSONAL',
+      });
+      expect(readiness.platform, 'INSTAGRAM_PERSONAL');
+      expect(
+          SocialPublishingConnectionReadiness.fromJson(const {
+            'platform': 'FACEBOOK_GROUP',
+            'state': 'ready',
+          }).platform,
+          'FACEBOOK_GROUP');
+    });
+
+    test('a daily-limit check leaves reminder kinds out', () {
+      const mixed = PlatformDailyLimitCheckPost(
+          platforms: ['TIKTOK', 'INSTAGRAM_PERSONAL'], accountSet: 2);
+      expect(mixed.automaticOnly!.platforms, ['TIKTOK']);
+      expect(mixed.automaticOnly!.accountSet, 2);
+      const reminders = PlatformDailyLimitCheckPost(
+          platforms: ['FACEBOOK_PROFILE', 'FACEBOOK_GROUP']);
+      expect(reminders.automaticOnly, isNull);
+      const automatic = PlatformDailyLimitCheckPost(platforms: ['TIKTOK']);
+      expect(identical(automatic.automaticOnly, automatic), isTrue);
+    });
+
+    test('reminder platform codes name their brand', () {
+      expect(reminderPlatformCodes,
+          ['INSTAGRAM_PERSONAL', 'FACEBOOK_PROFILE', 'FACEBOOK_GROUP']);
+      expect(platformBrandCode('INSTAGRAM_PERSONAL'), 'INSTAGRAM_REELS');
+      expect(platformBrandCode('FACEBOOK_PROFILE'), 'FACEBOOK_REELS');
+      expect(platformBrandCode('FACEBOOK_GROUP'), 'FACEBOOK_REELS');
+      expect(platformBrandCode('THREADS'), 'THREADS');
+      expect(isReminderPlatformCode('FACEBOOK_GROUP'), isTrue);
+      expect(isReminderPlatformCode('FACEBOOK_REELS'), isFalse);
     });
 
     test('an automatic or older connection is not a reminder channel', () {
@@ -97,6 +182,18 @@ void main() {
         'deliveryMode': 'REMINDER',
       });
       expect(gone.isReminder, isFalse);
+      expect(gone.platform, 'INSTAGRAM_PERSONAL');
+    });
+
+    test('a reminder kind row is a reminder row by its platform', () {
+      final row = PostPlatformResult.fromJson(const {
+        'postId': 'p1',
+        'platform': 'FACEBOOK_GROUP',
+        'status': 'PENDING',
+        'memberAction': 'WAITING',
+      });
+      expect(row.isReminder, isTrue);
+      expect(row.reminderState, ReminderState.waiting);
     });
 
     test('a reminder platform result reads the member step', () {
@@ -213,10 +310,67 @@ void main() {
       expect(connections, isA<SocialConnectionList>());
       expect((connections as SocialConnectionList).reminderChannelsEnabled,
           isTrue);
+      // The older server's INSTAGRAM_REELS reminder entry reads as the
+      // personal kind.
+      expect(connections.map((c) => c.platform),
+          ['TIKTOK', 'INSTAGRAM_PERSONAL']);
       final instagram =
-          connections.firstWhere((c) => c.platform == 'INSTAGRAM_REELS');
+          connections.firstWhere((c) => c.platform == 'INSTAGRAM_PERSONAL');
       expect(instagram.isReminder, isTrue);
       expect(instagram.accountKind, ReminderAccountKind.personal);
+    });
+
+    test('kinds of one brand sit side by side in an account set', () async {
+      Map<String, Object?> reminder(String platform, String kind) => {
+            'platform': platform,
+            'connected': true,
+            'displayName': 'me',
+            'deliveryMode': 'REMINDER',
+            'accountKind': kind,
+          };
+      final (server, _) = await _server({
+        ..._connectionsPayload(),
+        'multiAccountEnabled': true,
+        'accountSets': [
+          {
+            'setNumber': 1,
+            'primary': true,
+            'connections': [
+              {'platform': 'TIKTOK', 'connected': false},
+              {'platform': 'YOUTUBE_SHORTS', 'connected': false},
+              {
+                'platform': 'INSTAGRAM_REELS',
+                'connected': true,
+                'displayName': '@shop',
+              },
+              {'platform': 'FACEBOOK_REELS', 'connected': false},
+              {'platform': 'THREADS', 'connected': false},
+              reminder('INSTAGRAM_PERSONAL', 'PERSONAL'),
+              reminder('FACEBOOK_PROFILE', 'PROFILE'),
+              reminder('FACEBOOK_GROUP', 'GROUP'),
+            ],
+          },
+          {
+            // An older server: the reminder entry sits in the brand's slot.
+            'setNumber': 2,
+            'connections': [reminder('FACEBOOK_REELS', 'GROUP')],
+          },
+        ],
+      });
+      addTearDown(() => server.close(force: true));
+      final list =
+          await _client(server).listSocialConnections() as SocialConnectionList;
+      final first = list.accountSets.first;
+      expect(first.connections, hasLength(8));
+      expect(first.connectionFor('INSTAGRAM_REELS')!.isReminder, isFalse);
+      expect(first.connectionFor('INSTAGRAM_PERSONAL')!.isReminder, isTrue);
+      expect(first.connectionFor('FACEBOOK_PROFILE')!.accountKind,
+          ReminderAccountKind.profile);
+      expect(first.connectionFor('FACEBOOK_GROUP')!.accountKind,
+          ReminderAccountKind.group);
+      final second = list.accountSets.last;
+      expect(second.connectionFor('FACEBOOK_REELS'), isNull);
+      expect(second.connectionFor('FACEBOOK_GROUP')!.isReminder, isTrue);
     });
 
     test('creating a reminder channel posts its name, kind and set', () async {

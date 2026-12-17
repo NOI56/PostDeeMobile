@@ -547,6 +547,49 @@ void main() {
   });
 
   testWidgets(
+      'a brand filter also shows the reminder kinds of that brand '
+      '(2026-12-17)', (tester) async {
+    final now = DateTime(2026, 10, 11, 15, 45);
+    await tester.pumpWidget(_calendarApp(CalendarScreen(
+      now: () => now,
+      loadScheduledPosts: () async => [
+        _compactPost('IG personal', now,
+            platforms: const ['INSTAGRAM_PERSONAL']),
+        _compactPost('FB profile', now, platforms: const ['FACEBOOK_PROFILE']),
+        _compactPost('FB group', now, platforms: const ['FACEBOOK_GROUP']),
+        _compactPost('TikTok only', now),
+      ],
+    )));
+    await tester.pumpAndSettle();
+    // One chip per brand: the kinds have no chip of their own.
+    for (final kind in const [
+      'INSTAGRAM_PERSONAL',
+      'FACEBOOK_PROFILE',
+      'FACEBOOK_GROUP',
+    ]) {
+      expect(find.byKey(ValueKey('calendar-filter-$kind')), findsNothing);
+    }
+    await tester
+        .tap(find.byKey(const ValueKey('calendar-filter-INSTAGRAM_REELS')));
+    await tester.pumpAndSettle();
+    expect(find.text('IG personal'), findsOneWidget);
+    expect(find.text('FB profile'), findsNothing);
+    expect(find.text('TikTok only'), findsNothing);
+
+    await tester
+        .tap(find.byKey(const ValueKey('calendar-filter-FACEBOOK_REELS')));
+    await tester.pumpAndSettle();
+    expect(find.text('FB profile'), findsOneWidget);
+    expect(find.text('FB group'), findsOneWidget);
+    expect(find.text('IG personal'), findsNothing);
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('calendar-channels-FB group')),
+            matching: find.byType(SocialPlatformLogo)),
+        findsOneWidget);
+  });
+
+  testWidgets(
       'the day create action is a secondary button, not a second primary',
       (tester) async {
     var creates = 0;

@@ -117,8 +117,13 @@ class PlatformPublishDefaults {
           facebookPublishMode: settings.facebookPublishMode,
           facebookIsAiGenerated: settings.facebookIsAiGenerated),
       // Threads has nothing reusable: its topic is chosen for every post.
-      // Its channel preset entry carries `{}` (API.md, channel presets).
-      SocialPlatform.threads => const PlatformPublishSettings(),
+      // Its channel preset entry carries `{}` (API.md, channel presets), and
+      // so does a reminder kind's, which has no settings at all.
+      SocialPlatform.threads ||
+      SocialPlatform.instagramPersonal ||
+      SocialPlatform.facebookProfile ||
+      SocialPlatform.facebookGroup =>
+        const PlatformPublishSettings(),
       _ => throw ArgumentError('Platform does not support publishing defaults'),
     };
     return PlatformPublishDefaults._(platform, reusable);
@@ -273,6 +278,14 @@ class PlatformPublishDefaults {
         return values.isEmpty
             ? PlatformPublishDefaults.fromSettings(
                 SocialPlatform.threads, const PlatformPublishSettings())
+            : null;
+      // A reminder kind's preset entry: nothing to set.
+      case 'INSTAGRAM_PERSONAL' || 'FACEBOOK_PROFILE' || 'FACEBOOK_GROUP':
+        final kind = SocialPlatform.values
+            .firstWhere((platform) => platform.apiValue == json['platform']);
+        return values.isEmpty
+            ? PlatformPublishDefaults.fromSettings(
+                kind, const PlatformPublishSettings())
             : null;
       default:
         return null;

@@ -131,7 +131,10 @@ class SocialPublishingConnectionReadiness {
       state != SocialPublishingState.connected;
 
   factory SocialPublishingConnectionReadiness.fromJson(Map<String, Object?> json) {
-    final platform = json['platform'];
+    // A reminder channel of a server before 2026-12-17 reads as its kind,
+    // the same platform its connection entry reads as.
+    final platform = reminderEntryPlatform(
+        json['platform'], json['deliveryMode'], json['accountKind']);
     if (platform is! String || !_socialPlatformCodes.contains(platform)) {
       throw const ApiException(_socialPublishingReadinessMessage,
           code: 'SOCIAL_PUBLISHING_READINESS_UNAVAILABLE');
@@ -349,12 +352,16 @@ class SocialConnectionResult {
   /// older servers.
   final String? deliveryMode;
 
-  /// A reminder channel's kind; null for every other connection.
+  /// A reminder channel's kind; null for every other connection. Read from
+  /// [platform] when that is a reminder kind (2026-12-17).
   final ReminderAccountKind? accountKind;
 
   /// A connected reminder channel: PostDee reminds the member instead of
-  /// posting.
-  bool get isReminder => connected && deliveryMode == reminderDeliveryMode;
+  /// posting. Since 2026-12-17 every entry of a reminder kind's platform is
+  /// one ([reminderPlatformCodes]).
+  bool get isReminder =>
+      connected &&
+      (deliveryMode == reminderDeliveryMode || isReminderPlatformCode(platform));
 
   /// A connected account that must be connected again before it can post.
   bool get needsReconnect => connected && reconnectRequired;
@@ -368,9 +375,17 @@ class SocialConnectionResult {
   /// not include cannot post.
   bool get usable => connected && !reconnectRequired && !planLocked;
 
-  factory SocialConnectionResult.fromJson(Map<String, Object?> json) =>
-      SocialConnectionResult(
-        platform: json['platform'] as String,
+  /// Reads one connections entry. A reminder channel of a server before
+  /// 2026-12-17 (`INSTAGRAM_REELS` or `FACEBOOK_REELS` with `deliveryMode`
+  /// `REMINDER`) is read as its kind's platform ([reminderEntryPlatform]), so
+  /// the app sees the same entries from either server.
+  factory SocialConnectionResult.fromJson(Map<String, Object?> json) {
+    final platform = reminderEntryPlatform(
+        json['platform'], json['deliveryMode'], json['accountKind']) as String;
+    final reminder = json['deliveryMode'] == reminderDeliveryMode ||
+        isReminderPlatformCode(platform);
+    return SocialConnectionResult(
+        platform: platform,
         connected: json['connected'] as bool? ?? false,
         displayName: json['displayName'] as String?,
         externalAccountId: json['externalAccountId'] as String?,
@@ -396,13 +411,13 @@ class SocialConnectionResult {
         reconnectRequired: json['reconnectRequired'] == true,
         reconnectReason: _readReconnectReason(json['reconnectReason']),
         planLocked: json['planLocked'] == true,
-        deliveryMode: json['deliveryMode'] == reminderDeliveryMode
-            ? reminderDeliveryMode
-            : null,
-        accountKind: json['deliveryMode'] == reminderDeliveryMode
-            ? ReminderAccountKind.fromApi(json['accountKind'])
+        deliveryMode: reminder ? reminderDeliveryMode : null,
+        accountKind: reminder
+            ? ReminderAccountKind.fromPlatform(platform) ??
+                ReminderAccountKind.fromApi(json['accountKind'])
             : null,
       );
+  }
 
   static String? _readReconnectReason(Object? raw) =>
       raw is String && RegExp(r'^[a-z_]{1,40}$').hasMatch(raw) ? raw : null;
@@ -469,13 +484,13 @@ class SocialAccountSet {
     for (final item in rawConnections.take(_socialPlatformCodes.length)) {
       if (item is! Map<String, Object?>) continue;
       final platform = item['platform'];
-      if (platform is! String ||
-          !_socialPlatformCodes.contains(platform) ||
-          !platforms.add(platform)) {
+      if (platform is! String || !_socialPlatformCodes.contains(platform)) {
         continue;
       }
       try {
-        connections.add(SocialConnectionResult.fromJson(item));
+        // Deduplicated after an older reminder entry moved to its kind.
+        final parsed = SocialConnectionResult.fromJson(item);
+        if (platforms.add(parsed.platform)) connections.add(parsed);
       } on TypeError {
         continue;
       }

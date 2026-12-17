@@ -4,6 +4,7 @@ import '../../core/localization/postdee_text.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import '../platforms/social_platform_logo.dart';
 import 'post_send_groups.dart';
 import 'post_status.dart';
@@ -118,7 +119,9 @@ class _SendGroupPostRow extends StatelessWidget {
                         child: Text(
                           platforms.isEmpty
                               ? post.platforms.join(' · ')
-                              : platforms.map((p) => p.label).join(' · '),
+                              : platforms
+                                  .map((p) => p.localizedLabel(languageCode))
+                                  .join(' · '),
                           style: AppTheme.bodyStrong,
                         ),
                       ),

@@ -1235,7 +1235,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
               // attention gets a line, as in the single-post composer
               // (owner decision 2026-12-01; launch audit C4).
               readinessLabels: {
-                for (final platform in _connectedPlatforms)
+                for (final platform in _checkedConnectedPlatforms)
                   if (_channelReadinessError != null ||
                       _channelReadiness[platform]?.state !=
                           SocialPublishingState.ready)

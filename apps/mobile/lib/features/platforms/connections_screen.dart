@@ -38,6 +38,7 @@ import 'instagram_sign_in_help.dart';
 import 'social_account_choice_sheet.dart';
 import 'social_connect_auth_session.dart';
 import 'social_platform.dart';
+import 'social_platform_kinds.dart';
 import 'social_platform_logo.dart';
 import 'threads_availability.dart';
 import 'youtube_channel_help.dart';
@@ -838,9 +839,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   SocialConnectionResult? _statusFor(SocialPlatform platform) {
     if (!_statusKnown) return null;
     final set = _selectedSet;
-    return set != null
-        ? set.connectionFor(platform.apiValue)
-        : _statuses[platform.apiValue];
+    return _brandRowStatus(
+        platform,
+        (value) =>
+            set != null ? set.connectionFor(value) : _statuses[value]);
   }
 
   bool get _statusKnown => !_loading && _statusError == null;

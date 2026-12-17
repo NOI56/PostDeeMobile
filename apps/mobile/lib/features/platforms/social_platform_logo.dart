@@ -50,9 +50,13 @@ class SocialPlatformLogo extends StatelessWidget {
         return 'assets/images/platforms/tiktok.png';
       case SocialPlatform.youtubeShorts:
         return 'assets/images/platforms/youtube_shorts.png';
+      // A reminder kind shows its brand's logo.
       case SocialPlatform.instagramReels:
+      case SocialPlatform.instagramPersonal:
         return 'assets/images/platforms/instagram_reels.png';
       case SocialPlatform.facebookReels:
+      case SocialPlatform.facebookProfile:
+      case SocialPlatform.facebookGroup:
         return 'assets/images/platforms/facebook_reels.png';
       case SocialPlatform.threads:
         // The full-tile Threads mark the Store link already bundles; like

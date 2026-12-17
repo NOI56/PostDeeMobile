@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/postdee_card.dart';
 import '../shared/postdee_line_breaks.dart';
@@ -66,7 +68,7 @@ class VideoTrimChoiceSheet extends StatelessWidget {
     final fittingNames = joinTrimChannelNames([
       for (final platform in SocialPlatform.values)
         if (fitting.contains(platform) && !overLength.containsKey(platform))
-          platform.label,
+          platform.localizedLabel(postDeeLanguageCode(context)),
     ]);
     final duration = formatTrimClock(sourceDurationSeconds);
     void choose(VideoTrimChoice choice) => Navigator.of(context).pop(choice);
@@ -249,7 +251,7 @@ class _ChannelLimitRow extends StatelessWidget {
               spacing: AppTheme.spaceSm,
               runSpacing: 2,
               children: [
-                PostDeeBalancedWrap(child: Text(platform.label, style: AppTheme.bodyStrong)),
+                PostDeeBalancedWrap(child: Text(platform.localizedLabel(postDeeLanguageCode(context)), style: AppTheme.bodyStrong)),
                 PostDeeBalancedWrap(child: Text(
                   keepWordsTogether(trimText(context,
                       'รับได้ไม่เกิน $limit นาที', 'Up to $limit min')),

@@ -277,13 +277,15 @@ extension _UploaderCaptionControls on _UploaderScreenState {
   /// The caption channels "choose channels for AI" and the separate
   /// captions' channel menu offer (owner requests 2026-12-11): the post's
   /// own, else the connected ones before any is chosen, else every caption
-  /// channel.
+  /// channel PostDee posts to itself (a reminder kind only once added).
   List<SocialPlatform> get _captionChannelChoices {
     final own = captionPlatforms.where(_selectedPlatforms.contains).toList();
     if (own.isNotEmpty) return own;
     final connected =
         captionPlatforms.where(_connectedPlatforms.contains).toList();
-    return connected.isEmpty ? captionPlatforms : connected;
+    return connected.isEmpty
+        ? captionPlatforms.where((platform) => !platform.isReminder).toList()
+        : connected;
   }
 
   /// The channel whose separate caption is on screen: the one last picked,

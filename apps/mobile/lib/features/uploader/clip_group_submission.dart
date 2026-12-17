@@ -95,6 +95,7 @@ const _platforms = {
   'INSTAGRAM_REELS',
   'FACEBOOK_REELS',
   'THREADS',
+  ...reminderPlatformCodes,
 };
 
 /// Serializes reviewed local drafts through the existing single-post pipeline.

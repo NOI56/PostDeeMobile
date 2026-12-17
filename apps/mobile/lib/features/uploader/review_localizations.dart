@@ -74,7 +74,7 @@ String _localizeReviewMessage(BuildContext context, String message) {
   if (planLimit != null) {
     return '${planLimit[1]}: schedule up to ${planLimit[2]} days ahead';
   }
-  final count = _whole(RegExp(r'^โพสต์ไปยัง ([0-6]) ช่องทาง$'), message);
+  final count = _whole(RegExp(r'^โพสต์ไปยัง ([0-9]) ช่องทาง$'), message);
   if (count != null) {
     return 'Post to ${count[1]} ${count[1] == '1' ? 'channel' : 'channels'}';
   }
@@ -172,6 +172,7 @@ const _detailLabels = {
 };
 const _messages = <String, String>{
   'ไม่มีหัวข้อ': 'No topic',
+  'แจ้งเตือนให้โพสต์เอง': 'Reminds you to post',
   'Threads เลือกหน้าปกจากคลิปเอง': 'Threads picks the cover from the video',
   'ตรวจข้อมูลและเลือกเวลาที่ต้องการโพสต์':
       'Review your details and choose when to post.',

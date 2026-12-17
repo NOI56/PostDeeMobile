@@ -137,7 +137,7 @@ extension _UploaderTrimSend on _UploaderScreenState {
   bool _trimVideoServes(
       SocialPlatform platform, PublishDraftUploadedVideo video) {
     final media = _trimVideoMediaFor(platform, video);
-    return (media == null && _trimMediaPlatforms.contains(platform)) ||
+    return (media == null && _trimMediaPlatforms.contains(platform.brand)) ||
         _publishFileServes(platform, media);
   }
 
@@ -281,7 +281,9 @@ extension _UploaderTrimSend on _UploaderScreenState {
           .add(entry.key);
     }
     for (final group in reusedGroups.entries) {
-      if (!group.value.any(_trimMediaPlatforms.contains)) continue;
+      if (!group.value.any((p) => _trimMediaPlatforms.contains(p.brand))) {
+        continue;
+      }
       final video = assignment.reused[group.value.first]!;
       for (final platform in group.value) {
         final media = _trimVideoMediaFor(platform, video);

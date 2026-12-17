@@ -10,7 +10,7 @@ const _defaultCeiling = 3000;
 /// hundred, plus 200) so it cannot keep growing. Lower a ceiling when the file
 /// shrinks, and remove the entry once the file is back under the default.
 const _ceilingExceptions = <String, int>{
-  'lib/features/uploader/uploader_screen.dart': 11470,
+  'lib/features/uploader/uploader_screen.dart': 11466,
   'lib/core/localization/postdee_copy_ja.dart': 5200,
   'lib/core/localization/postdee_copy_uploader.dart': 3800,
 };

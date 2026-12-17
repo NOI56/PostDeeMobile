@@ -221,9 +221,9 @@ class _Harness {
     return baseRequestId;
   }
 
-  Future<void> seedClipGroup() async {
+  Future<void> seedClipGroup(
+      {Set<String> platforms = const {'TIKTOK', 'INSTAGRAM_REELS'}}) async {
     const parts = ['clip-part-0', 'clip-part-1'];
-    const platforms = {'TIKTOK', 'INSTAGRAM_REELS'};
     for (final id in ['clip-source', ...parts]) {
       final file = File('${root.path}/$id.mp4')
         ..writeAsBytesSync(List<int>.filled(512, id.length));
@@ -283,7 +283,10 @@ class _Harness {
                 connectionRevision: tikTokDirect ? _revision : null,
               ),
               SocialConnectionResult(
-                  platform: 'INSTAGRAM_REELS',
+                  // A reminder channel is a kind of its own (2026-12-17).
+                  platform: reminderInstagram
+                      ? 'INSTAGRAM_PERSONAL'
+                      : 'INSTAGRAM_REELS',
                   connected: true,
                   displayName: 'IG shop',
                   externalAccountId: reminderInstagram ? null : 'ig-seller',
@@ -610,7 +613,8 @@ void main() {
     testWidgets('a clip set refuses the mix on the channels step',
         (tester) async {
       final harness = await _harness(tester)..reminderInstagram = true;
-      await harness.seedClipGroup();
+      await harness.seedClipGroup(
+          platforms: const {'TIKTOK', 'INSTAGRAM_PERSONAL'});
       await harness.mount(tester);
       // The set opens on its caption; going on to review runs the channels
       // step's check, which takes the seller back there with the reason.
@@ -650,7 +654,7 @@ void main() {
         'a fresh one splits it', (tester) async {
       final harness = await _harness(tester)..reminderInstagram = true;
       await harness.seed(
-          platforms: {'TIKTOK', 'INSTAGRAM_REELS'}, receipt: true);
+          platforms: {'TIKTOK', 'INSTAGRAM_PERSONAL'}, receipt: true);
       await harness.mount(tester);
       await goToUploaderStep(tester, 2);
       await tester.pumpAndSettle();
@@ -663,7 +667,7 @@ void main() {
       expect(harness.posts, isEmpty);
 
       final base =
-          await harness.seed(platforms: {'TIKTOK', 'INSTAGRAM_REELS'});
+          await harness.seed(platforms: {'TIKTOK', 'INSTAGRAM_PERSONAL'});
       await harness.mount(tester);
       await goToUploaderStep(tester, 2);
       await tester.pumpAndSettle();
@@ -671,7 +675,7 @@ void main() {
       await _openReview(tester);
       await _confirm(tester);
       expect(harness.posts.map((request) => request.clientRequestId).toSet(),
-          {'$base:TIKTOK', '$base:INSTAGRAM_REELS'});
+          {'$base:TIKTOK', '$base:INSTAGRAM_PERSONAL'});
       expect(tester.takeException(), isNull);
     });
   });

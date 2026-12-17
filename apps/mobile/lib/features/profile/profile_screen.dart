@@ -31,6 +31,7 @@ import '../legal/japan_seller_notice.dart';
 import '../legal/legal_document_screen.dart';
 import '../legal/security_info_screen.dart';
 import '../platforms/connections_screen.dart';
+import '../platforms/social_platform_kinds.dart';
 import '../shared/postdee_card.dart' show PostDeeSoftPill;
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_date_format.dart';
@@ -479,7 +480,8 @@ class _ProfileScreenState extends State<ProfileScreen>
     try {
       final results = await _apiClient.listSocialConnections();
       if (!mounted || loadGeneration != _connectedCountLoadGeneration) return;
-      final statuses = {for (final result in results) result.platform: result};
+      // A reminder kind counts for its brand.
+      final statuses = connectionsByBrand(results);
       setState(() {
         _channelTotal = listedConnectablePlatforms(results).length;
         _connectedCount = connectablePlatforms

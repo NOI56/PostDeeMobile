@@ -447,10 +447,10 @@ class HomeActivitySectionState extends State<HomeActivitySection>
         return false;
       }
       // An account that must be connected again cannot post, so it is not
-      // counted or shown as connected.
+      // counted or shown as connected. A reminder kind counts for its brand.
       final connected = results
           .where((result) => result.usable)
-          .map((result) => result.platform)
+          .map((result) => platformBrandCode(result.platform))
           .toSet();
       setState(() {
         _channelTotal = listedConnectablePlatforms(results).length;

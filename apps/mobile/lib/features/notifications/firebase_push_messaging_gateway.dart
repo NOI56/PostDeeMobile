@@ -153,7 +153,9 @@ class FirebasePushMessagingGateway
 
   /// A post result received while the app is open: the shell drops down a
   /// banner at the top, because Android shows nothing for it then. A due
-  /// reminder ([postReminderPushType]) drops down the same way.
+  /// reminder ([postReminderPushType]) and a first comment that did not go
+  /// up or was not found ([PostDeeNotification.isFirstCommentResult]) drop
+  /// down the same way.
   final void Function(PushNotificationMessage message)? _onForegroundPostResult;
   final void Function() _playSuccessSound;
   final void Function() _playFailureSound;
@@ -483,7 +485,8 @@ class FirebasePushMessagingGateway
     if (!opened) {
       _playResultSound(message);
       if (message.type == _publishResultPushType ||
-          notification.opensReminder) {
+          notification.opensReminder ||
+          notification.isFirstCommentResult) {
         _onForegroundPostResult?.call(PushNotificationMessage(
           title: title,
           body: body,

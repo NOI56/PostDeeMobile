@@ -15,6 +15,71 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## First comment checks, TikTok pin and the not-posted push (2026-12-18, local candidate)
+
+- Owner request 2026-12-18: pin the automatic first comment on TikTok and
+  tell the seller when it did not go up. PostProxy posts the first comment
+  itself (`first_comment` on create, rounds 2-3) and sends no result for it,
+  so PostDee now checks it through PostProxy's Comments API (reference read
+  2026-12-18). No PostProxy webhook subscription change and no new
+  environment variable.
+- When a PostProxy platform row whose settings carry `firstComment` becomes
+  `PUBLISHED` (webhook `platform_post.published` or the reconciler; never a
+  TikTok inbox draft, reminder, PostPeer or direct TikTok row), the same
+  write starts the check: state `CHECKING`, first check 5 minutes after the
+  publish time (TikTok 15). The PostProxy scheduler poll runs due checks at
+  most once a minute (25 rows, 4 accounts at once, inside the owner lifetime,
+  not while PostProxy calls are paused). Each due row is claimed by moving its
+  check time 10 minutes ahead (compare-and-set); the result is written only
+  while the row is still at that claim, and a push follows only that write.
+- A check lists `GET /api/posts/:id/comments?profile_id=` (profile bound to
+  the post, `per_page=50`, `from` = 10 minutes before acceptance, up to 3
+  pages, replies included) and matches the first comment's text with white
+  space collapsed. `published` or `synced`: `POSTED` (TikTok: then pinned with
+  `POST .../comments/:id/pin`; the next look reads `platform_data.pinned`,
+  true or absent `PINNED`, false pins again, at most 3 requests, then
+  `PIN_FAILED`; a 4xx pin answer is `PIN_FAILED` at once). `failed`:
+  `NOT_POSTED` with the `first_comment_not_posted` push, except a failed
+  comment carrying PostProxy's `postproxy_note` (it may have been delivered),
+  which counts as still in progress. Still in progress or not found: looked
+  for again after 10, 15, 30, 60 minutes, then hourly, until 6 hours after
+  publishing (TikTok 48 hours), then `UNCONFIRMED` with the
+  `first_comment_unconfirmed` push. A list answer of 404, 405, 422, another
+  4xx, 403 or an unreadable answer: `UNCHECKED`, no push. 401 pauses PostProxy
+  calls; 429, 5xx and network failures retry at the next gap (counting toward
+  the deadline); 429 ends the run.
+- Assumption recorded: PostProxy's reference does not say whether its own
+  first comment appears in the list as an outgoing comment (`published`,
+  `failed`, ...) or only as `synced` once fetched from the platform, so both
+  count; a real-account check is still owed.
+- `GET /posts/:id` and `GET /posts`: a `PUBLISHED` platform result with a
+  check gains additive `firstComment: { status }` (`WAITING`, `POSTED`,
+  `PINNED`, `PIN_FAILED`, `NOT_POSTED`, `UNCONFIRMED`); absent otherwise and
+  for `UNCHECKED`. Older apps ignore it.
+- Pushes `first_comment_not_posted` and `first_comment_unconfirmed` (data
+  `userId`, `type`, `postId`, `platform`), localized in Thai, English,
+  Vietnamese, Filipino/Tagalog, Japanese, Spanish and Portuguese, naming only
+  the platform; never the comment or a publishing service.
+- Privacy: other people's comments are read only to find the member's own;
+  no comment text or author is stored or logged. Only the state, the matched
+  comment's PostProxy id and the check times are kept on the platform row
+  (deleted with it, so account deletion needs nothing new).
+- Client: `PostProxyClient.listPostComments` and `pinComment`, parsed
+  defensively (a comment without an id is skipped; only id, text, status,
+  `platform_data.pinned` and whether `error_details.postproxy_note` exists
+  are read). The test fake records each created post's `first_comment` as an
+  outgoing comment with a configurable status (`published`, `failed`,
+  `pending`, ... or `absent`) and supports list, pages, `from` and pin.
+- Migration `20261218120000_first_comment_checks` (additive): on
+  `PlatformPublish` nullable `firstCommentState`, `firstCommentCheckAt`,
+  `firstCommentProviderId`, `firstCommentUpdatedAt`, `firstCommentChecks`
+  (default 0) and an index on `firstCommentCheckAt`. No backfill (rows
+  published before it are never checked); older API builds ignore the
+  columns, so a code rollback needs no data change. Deploy order: this API
+  (the migration runs with the deploy: Production in `preDeployCommand`,
+  Staging at the start of `startCommand`) before app builds that read
+  `firstComment.status`.
+
 ## Automatic first comment on TikTok, YouTube Shorts and Threads (2026-12-17, local candidate)
 
 - Round 3 of the first comment: the post's one optional first comment also

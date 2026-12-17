@@ -14,6 +14,8 @@ import {
   type ReminderPublishStore
 } from './platformPublishStore.js';
 import { isReminderMemberResult, type ReminderMemberResult } from '../reminders/reminderChannels.js';
+import { isFirstCommentState } from './firstCommentCheckStore.js';
+import { createPrismaFirstCommentCheckStore } from './prismaFirstCommentCheckStore.js';
 
 type PlatformPublishUpsertArgs = {
   where: {
@@ -66,6 +68,7 @@ type PlatformPublishDelegate = {
       memberNotifiedAt?: Date | null;
       memberConfirmedAt?: Date | null;
       memberResult?: string | null;
+      firstCommentState?: string | null;
     }>
   >;
 };
@@ -143,6 +146,11 @@ type ProviderPlatformPublishDelegate = {
       providerLastError?: string | null;
       providerGeneration?: { increment: 1 };
       providerRefundable?: true;
+      // A published row with an automatic first comment starts its check.
+      firstCommentState?: 'CHECKING';
+      firstCommentCheckAt?: Date;
+      firstCommentChecks?: 0;
+      firstCommentUpdatedAt?: Date;
     };
   }) => Promise<{ count: number }>;
   deleteMany: (args: { where: ProviderRowWhere }) => Promise<{ count: number }>;
@@ -352,7 +360,16 @@ const createPrismaProviderPublishStore = (
                 externalPostId: outcome.externalPostId ?? null,
                 deliveryOutcome: outcome.deliveryOutcome,
                 publishedAt: new Date(outcome.publishedAt),
-                errorMessage: null
+                errorMessage: null,
+                // Same write as the result, so a published row never misses its check.
+                ...(outcome.firstComment
+                  ? {
+                      firstCommentState: 'CHECKING' as const,
+                      firstCommentCheckAt: new Date(outcome.firstComment.checkAt),
+                      firstCommentChecks: 0 as const,
+                      firstCommentUpdatedAt: new Date(outcome.firstComment.now)
+                    }
+                  : {})
               }
             : { errorMessage: outcome.errorMessage, ...(refundable ? { providerRefundable: true as const } : {}) }),
           providerNextAttemptAt: null,
@@ -802,7 +819,8 @@ const toRecordedRow = (
           ...(isReminderMemberResult(row.memberResult) ? { result: row.memberResult } : {})
         }
       }
-    : {})
+    : {}),
+  ...(isFirstCommentState(row.firstCommentState) ? { firstCommentState: row.firstCommentState } : {})
 });
 
 export const createPrismaPlatformPublishRepository = ({
@@ -813,6 +831,7 @@ export const createPrismaPlatformPublishRepository = ({
   provider: createPrismaProviderPublishStore(prisma),
   inProcess: createPrismaInProcessPublishStore(prisma),
   reminder: createPrismaReminderPublishStore(prisma),
+  firstComment: createPrismaFirstCommentCheckStore(prisma.platformPublish),
   recordResults: async (input) => {
     const records = toRecordedResult(input);
 

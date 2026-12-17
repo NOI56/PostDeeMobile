@@ -420,6 +420,31 @@ const remindersUiTranslations = <String, (String, String)>{
     'Trên TikTok, bình luận sẽ hiện sau khi TikTok kiểm tra xong clip, có thể mất từ vài phút đến vài giờ.',
     'Sa TikTok, lalabas ang komento kapag tapos nang suriin ng TikTok ang clip, na maaaring tumagal nang ilang minuto hanggang ilang oras.'
   ),
+  // First comment results on the post (checks and TikTok pin, 2026-12-18).
+  'First comment is up': (
+    'Bình luận đầu tiên đã được đăng',
+    'Naka-post na ang unang komento'
+  ),
+  'First comment is up and pinned': (
+    'Bình luận đầu tiên đã được đăng và ghim',
+    'Naka-post at naka-pin na ang unang komento'
+  ),
+  'Waiting for the first comment to go up': (
+    'Đang chờ bình luận đầu tiên được đăng',
+    'Hinihintay na ma-post ang unang komento'
+  ),
+  'The first comment did not go up. You can copy it and paste it under the post yourself.': (
+    'Bình luận đầu tiên chưa được đăng. Bạn có thể sao chép và tự dán bên dưới bài đăng.',
+    'Hindi na-post ang unang komento. Puwede mo itong kopyahin at i-paste sa ilalim ng post.'
+  ),
+  'The first comment is up, but it could not be pinned.': (
+    'Bình luận đầu tiên đã được đăng nhưng không ghim được.',
+    'Naka-post na ang unang komento, pero hindi ito ma-pin.'
+  ),
+  'We could not find the first comment under the post. If it is missing, you can copy it and paste it yourself.': (
+    'Không tìm thấy bình luận đầu tiên dưới bài đăng. Nếu không có, bạn có thể sao chép và tự dán.',
+    'Hindi makita ang unang komento sa ilalim ng post. Kung wala, puwede mo itong kopyahin at i-paste.'
+  ),
 };
 
 const remindersJapaneseUiTranslations = <String, String>{
@@ -608,6 +633,19 @@ const remindersJapaneseUiTranslations = <String, String>{
       'Threadsの最初のコメントは500文字までです。',
   'On TikTok the comment appears once TikTok has finished checking the clip, which can take from minutes to hours.':
       'TikTokでは、TikTokがクリップの確認を終えてからコメントが表示されます。数分から数時間かかることがあります。',
+  // First comment results on the post (checks and TikTok pin, 2026-12-18).
+  'First comment is up':
+      '最初のコメントが投稿されました',
+  'First comment is up and pinned':
+      '最初のコメントが投稿され、固定されました',
+  'Waiting for the first comment to go up':
+      '最初のコメントの投稿を待っています',
+  'The first comment did not go up. You can copy it and paste it under the post yourself.':
+      '最初のコメントは投稿されませんでした。コピーして、ご自身で投稿の下に貼り付けられます。',
+  'The first comment is up, but it could not be pinned.':
+      '最初のコメントは投稿されましたが、固定できませんでした。',
+  'We could not find the first comment under the post. If it is missing, you can copy it and paste it yourself.':
+      '投稿の下に最初のコメントが見つかりませんでした。ない場合は、コピーしてご自身で貼り付けられます。',
 };
 
 const remindersSpanishUiTranslations = <String, String>{
@@ -805,6 +843,19 @@ const remindersSpanishUiTranslations = <String, String>{
       'Un primer comentario para Threads puede tener como máximo 500 caracteres.',
   'On TikTok the comment appears once TikTok has finished checking the clip, which can take from minutes to hours.':
       'En TikTok, el comentario aparece cuando TikTok termina de revisar el clip, lo que puede tardar de minutos a horas.',
+  // First comment results on the post (checks and TikTok pin, 2026-12-18).
+  'First comment is up':
+      'El primer comentario ya está publicado',
+  'First comment is up and pinned':
+      'El primer comentario está publicado y fijado',
+  'Waiting for the first comment to go up':
+      'Esperando a que se publique el primer comentario',
+  'The first comment did not go up. You can copy it and paste it under the post yourself.':
+      'El primer comentario no se publicó. Puedes copiarlo y pegarlo tú debajo de la publicación.',
+  'The first comment is up, but it could not be pinned.':
+      'El primer comentario está publicado, pero no se pudo fijar.',
+  'We could not find the first comment under the post. If it is missing, you can copy it and paste it yourself.':
+      'No encontramos el primer comentario debajo de la publicación. Si falta, puedes copiarlo y pegarlo tú.',
 };
 
 const remindersPortugueseUiTranslations = <String, String>{
@@ -1002,4 +1053,17 @@ const remindersPortugueseUiTranslations = <String, String>{
       'Um primeiro comentário para o Threads pode ter no máximo 500 caracteres.',
   'On TikTok the comment appears once TikTok has finished checking the clip, which can take from minutes to hours.':
       'No TikTok, o comentário aparece quando o TikTok termina de verificar o clipe, o que pode levar de minutos a horas.',
+  // First comment results on the post (checks and TikTok pin, 2026-12-18).
+  'First comment is up':
+      'O primeiro comentário já foi publicado',
+  'First comment is up and pinned':
+      'O primeiro comentário foi publicado e fixado',
+  'Waiting for the first comment to go up':
+      'Aguardando a publicação do primeiro comentário',
+  'The first comment did not go up. You can copy it and paste it under the post yourself.':
+      'O primeiro comentário não foi publicado. Você pode copiá-lo e colar embaixo da publicação.',
+  'The first comment is up, but it could not be pinned.':
+      'O primeiro comentário foi publicado, mas não foi possível fixá-lo.',
+  'We could not find the first comment under the post. If it is missing, you can copy it and paste it yourself.':
+      'Não encontramos o primeiro comentário embaixo da publicação. Se estiver faltando, você pode copiá-lo e colar.',
 };

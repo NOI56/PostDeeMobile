@@ -31,6 +31,16 @@ const teamCapacityAlertPushType = 'team_capacity_alert';
 /// `reminderNotifier.ts`). Its data also carries `postId` and `platforms`.
 const postReminderPushType = 'post_reminder';
 
+/// The `type` the API puts in a push's data when the first comment of an
+/// automatic channel's post did not go up (first comment checks,
+/// 2026-12-18). Its data also carries `postId` and `platform`; a tap opens
+/// the post's details, where the member can copy the comment.
+const firstCommentNotPostedPushType = 'first_comment_not_posted';
+
+/// Like [firstCommentNotPostedPushType], when the first comment was not
+/// found under the post by the time the server stopped checking.
+const firstCommentUnconfirmedPushType = 'first_comment_unconfirmed';
+
 /// A push notification the app has received (from FCM) and now shows in the
 /// in-app notifications list.
 @immutable
@@ -72,6 +82,12 @@ class PostDeeNotification {
   /// the reminder post, not the post's details.
   bool get opensReminder =>
       type == postReminderPushType && (postId?.trim().isNotEmpty ?? false);
+
+  /// A first comment result of a post: a tap opens the post's details, like
+  /// a post result.
+  bool get isFirstCommentResult =>
+      type == firstCommentNotPostedPushType ||
+      type == firstCommentUnconfirmedPushType;
 
   @override
   bool operator ==(Object other) =>

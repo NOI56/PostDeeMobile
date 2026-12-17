@@ -269,6 +269,7 @@ import { createPublishNotifier } from './modules/notifications/publishNotifier.j
 import { createPushSenderFromConfig } from './modules/notifications/pushSenderFactory.js';
 import { createSocialConnectionMovedNotifier } from './modules/notifications/socialConnectionMovedNotifier.js';
 import { createSocialConnectionDisconnectedNotifier } from './modules/notifications/socialConnectionDisconnectedNotifier.js';
+import { createFirstCommentNotifier } from './modules/notifications/firstCommentNotifier.js';
 import { createSocialAccountSetCleanupNotifier } from './modules/notifications/postProxyGroupCleanupNotifier.js';
 import { createPostProxyGroupCleanupSweeper } from './modules/postProxy/postProxyGroupCleanup.js';
 import { createOptionalPreviewUrlReader } from './modules/posts/optionalPreviewUrl.js';
@@ -1553,6 +1554,13 @@ export const createApp = (options: AppOptions = {}) => {
   // made for PostProxy; new posts follow SOCIAL_PUBLISHER.
   const canRunPostProxyPublishing = Boolean(platformPublishStore.provider && platformPublishStore.listForPostIds &&
     postStore.finalizeProviderPublish && socialConnectionStore.listPostProxyGroups);
+  // A post's automatic first comment that did not go up or could not be
+  // found (postProxyFirstCommentChecks.ts). The sender is built on first use,
+  // so a misconfigured sender cannot stop boot.
+  let firstCommentPushSender: PushSender | undefined;
+  const notifyFirstComment = createFirstCommentNotifier({ deviceTokenStore, pushSender: {
+    send: (message) => (firstCommentPushSender ??= options.supportPushSender ?? createPushSenderFromConfig({ config })).send(message)
+  } });
   const postProxyPublishing: PostProxyPublishing | undefined =
     postProxyClient && (postProxyMode || canRunPostProxyPublishing)
       ? createPostProxyPublishing({
@@ -1576,6 +1584,7 @@ export const createApp = (options: AppOptions = {}) => {
           ...(postProxyPendingDeletes ? { pendingDeletes: postProxyPendingDeletes } : {}),
           onPostSettled: (postId) => publishQueue.remove(postId),
           ...(notifyPublishingPaused ? { onPauseStarted: notifyPublishingPaused } : {}),
+          notifyFirstComment,
           now: options.now
         })
       : undefined;

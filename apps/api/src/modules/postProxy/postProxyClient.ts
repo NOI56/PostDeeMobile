@@ -113,6 +113,31 @@ export type PostProxyUpdatePostInput = {
 
 export type PostProxyDeleteResult = 'deleted' | 'not_found';
 
+// One comment of a post (Comments API, read 2026-12-18), with only what
+// first comment checks need. `body` is held in memory to find the member's
+// own comment and is never stored or logged; author fields are not read.
+export type PostProxyComment = {
+  id: string;
+  body: string | null;
+  // synced, pending, published, failed, failed_waiting_for_retry,
+  // delivery_unconfirmed, or a value PostProxy adds later.
+  status?: string;
+  // TikTok's `platform_data.pinned`, when PostProxy reports it.
+  pinned?: boolean;
+  // `error_details.postproxy_note` is present: for a failed comment PostProxy
+  // may be saying it could have been posted after all. The text is not kept.
+  providerNote: boolean;
+  // Every reply under a top-level comment, flattened; replies have none.
+  replies: PostProxyComment[];
+};
+
+export type PostProxyCommentPage = {
+  comments: PostProxyComment[];
+  total?: number;
+  page?: number;
+  perPage?: number;
+};
+
 export type PostProxyClient = {
   createProfileGroup: (input: { name: string; idempotencyKey: string }) => Promise<PostProxyProfileGroup>;
   getProfileGroup: (id: string) => Promise<PostProxyProfileGroup>;
@@ -140,6 +165,16 @@ export type PostProxyClient = {
   // Every stats snapshot of up to 50 posts (postProxyPostStats.ts). Posts
   // PostProxy has no stats for are simply absent from the answer.
   getPostStats: (input: { postIds: string[] }) => Promise<PostProxyPostStats[]>;
+  // One page of a post's top-level comments on one profile, each with its
+  // replies (`from`: only comments PostProxy received at or after it). 405
+  // (unsupported platform, or a TikTok profile connected before 2026-09-30)
+  // and 404 reject like any other answer.
+  listPostComments: (input: {
+    postId: string; profileId: string; page?: number; perPage?: number; from?: string;
+  }) => Promise<PostProxyCommentPage>;
+  // Asks PostProxy to pin a comment (TikTok only, asynchronous). `accepted`
+  // is false only when PostProxy says so.
+  pinComment: (input: { postId: string; commentId: string; profileId: string }) => Promise<{ accepted: boolean }>;
 };
 
 export type PostProxyApiErrorKind =
@@ -549,6 +584,33 @@ export const createPostProxyClient = ({
   const readPayload = (result: { notFound: true } | { notFound: false; payload: unknown }): unknown =>
     result.notFound ? undefined : result.payload;
 
+  // A comment without an id is skipped, not the whole page: a page is only
+  // read to find one comment. Only the fields below are read.
+  const parseComment = (value: unknown, withReplies: boolean): PostProxyComment | undefined => {
+    const record = readRecord(value);
+    const id = readString(record?.id);
+    if (!record || !id) return undefined;
+    const status = readString(record.status);
+    const pinned = readRecord(record.platform_data)?.pinned;
+    const replies = withReplies && Array.isArray(record.replies)
+      ? record.replies.flatMap((reply) => parseComment(reply, false) ?? [])
+      : [];
+    return {
+      id,
+      body: typeof record.body === 'string' ? record.body : null,
+      ...(status !== undefined ? { status } : {}),
+      ...(typeof pinned === 'boolean' ? { pinned } : {}),
+      providerNote: readString(readRecord(record.error_details)?.postproxy_note) !== undefined,
+      replies
+    };
+  };
+
+  const readPositiveInteger = (value: number | undefined, name: string) => {
+    if (value === undefined) return undefined;
+    if (!Number.isInteger(value) || value < 1) throw new TypeError(`PostProxy ${name} must be a positive integer`);
+    return String(value);
+  };
+
   const readListItems = (operation: string, payload: unknown): unknown[] => {
     if (Array.isArray(payload)) return payload;
     const record = readRecord(payload);
@@ -743,6 +805,41 @@ export const createPostProxyClient = ({
       const stats = parsePostProxyPostStats(readPayload(result));
       if (!stats) throw badResponse(operation);
       return stats;
+    },
+    listPostComments: async ({ postId, profileId, page, perPage, from }) => {
+      const operation = 'listPostComments';
+      if (from !== undefined && Number.isNaN(Date.parse(from))) throw new TypeError('PostProxy from must be a time');
+      const result = await request(operation, {
+        method: 'GET',
+        path: `/api/posts/${requirePathId(postId)}/comments`,
+        query: {
+          profile_id: requireId(profileId),
+          page: readPositiveInteger(page, 'page'),
+          per_page: readPositiveInteger(perPage, 'per_page'),
+          from: from === undefined ? undefined : new Date(from).toISOString()
+        }
+      });
+      const payload = readPayload(result);
+      const record = readRecord(payload);
+      const comments = readListItems(operation, payload).flatMap((item) => parseComment(item, true) ?? []);
+      const total = readNonNegativeInteger(record?.total);
+      const currentPage = readNonNegativeInteger(record?.page);
+      const pageSize = readNonNegativeInteger(record?.per_page);
+      return {
+        comments,
+        ...(total !== undefined ? { total } : {}),
+        ...(currentPage !== undefined ? { page: currentPage } : {}),
+        ...(pageSize !== undefined ? { perPage: pageSize } : {})
+      };
+    },
+    pinComment: async ({ postId, commentId, profileId }) => {
+      const operation = 'pinComment';
+      const result = await request(operation, {
+        method: 'POST',
+        path: `/api/posts/${requirePathId(postId)}/comments/${requirePathId(commentId)}/pin`,
+        query: { profile_id: requireId(profileId) }
+      });
+      return { accepted: readRecord(readPayload(result))?.accepted !== false };
     }
   };
 };

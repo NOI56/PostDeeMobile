@@ -1,6 +1,7 @@
 import type { PlatformPublishResult } from '../../workers/publishWorker.js';
 import type { Platform } from '../posts/postStore.js';
 import type { ReminderMemberResult } from '../reminders/reminderChannels.js';
+import type { FirstCommentCheckRow, FirstCommentCheckStore, FirstCommentState } from './firstCommentCheckStore.js';
 
 export type DeliveryOutcome = 'LIVE' | 'PRIVATE' | 'UNLISTED' | 'DRAFT';
 
@@ -20,6 +21,10 @@ export type RecordedPlatformPublish = {
   // map it to `deliveryMode`, `memberAction`, `memberNotifiedAt` and
   // `memberConfirmedAt` (postRoutes.ts) and never return it as it is.
   reminder?: ReminderRecord;
+  // Internal, PostProxy rows with an automatic first comment only
+  // (firstCommentCheckStore.ts). Public answers map it to
+  // `firstComment: { status }` and never return it as it is.
+  firstCommentState?: FirstCommentState;
 };
 
 export type ReminderRecord = {
@@ -49,6 +54,9 @@ export type PlatformPublishStore = {
   // Reminder rows (modules/reminders). Optional so older test doubles still
   // fit; reminder posts need it.
   reminder?: ReminderPublishStore;
+  // Automatic first comment checks of PostProxy rows. Optional so older test
+  // doubles still fit; without it nothing is checked.
+  firstComment?: FirstCommentCheckStore;
 };
 
 /**
@@ -211,9 +219,14 @@ export type ProviderPublishRow = {
   deliveryProvider?: ProviderDeliveryProvider;
 };
 
-// The final result of one PostProxy platform row.
+// The final result of one PostProxy platform row. `firstComment`: the row
+// carries an automatic first comment, so the same write starts its check
+// (state CHECKING, first check at `checkAt`; firstCommentCheckStore.ts).
 export type ProviderPublishOutcome =
-  | { status: 'PUBLISHED'; externalPostId?: string; deliveryOutcome: DeliveryOutcome; publishedAt: string }
+  | {
+      status: 'PUBLISHED'; externalPostId?: string; deliveryOutcome: DeliveryOutcome; publishedAt: string;
+      firstComment?: { checkAt: string; now: string };
+    }
   | { status: 'FAILED'; errorMessage: string };
 
 export type ProviderRowKey = { postId: string; platform: Platform };
@@ -378,6 +391,14 @@ type MemoryReminderState = {
   refundable?: true;
 };
 
+// A first comment check; its state is on the record (firstCommentState).
+type MemoryFirstCommentState = {
+  checkAt?: string;
+  checks: number;
+  commentId?: string;
+  updatedAt: string;
+};
+
 // `claimReminderPost`: the memory post store's claim (PostStore.claimReminderPost),
 // needed only for reminder posts.
 export const createInMemoryPlatformPublishStore = ({
@@ -386,6 +407,7 @@ export const createInMemoryPlatformPublishStore = ({
   provider: ProviderPublishStore;
   inProcess: InProcessPublishStore;
   reminder: ReminderPublishStore;
+  firstComment: FirstCommentCheckStore;
 } => {
   const records = new Map<string, RecordedPlatformPublish>();
   // Kept apart from the records, which listForPostIds returns as they are.
@@ -396,6 +418,8 @@ export const createInMemoryPlatformPublishStore = ({
   // In-process waiting rows; never in providerStates, so PostProxy's reads
   // and writes cannot see them.
   const inProcessStates = new Map<string, MemoryInProcessState>();
+  // First comment checks of PostProxy rows, by row.
+  const firstCommentStates = new Map<string, MemoryFirstCommentState>();
   const keyOf = ({ postId, platform }: ProviderRowKey) => `${postId}:${platform}`;
 
   const readRow = (key: string): ProviderPublishRow | undefined => {
@@ -510,12 +534,14 @@ export const createInMemoryPlatformPublishStore = ({
       const entry = pendingEntry(input);
       if (!entry) return false;
       const { record } = entry;
+      const firstComment = outcome.status === 'PUBLISHED' ? outcome.firstComment : undefined;
       records.set(entry.key, outcome.status === 'PUBLISHED'
         ? {
             postId: record.postId, platform: record.platform, status: 'PUBLISHED',
             ...(outcome.externalPostId ? { externalPostId: outcome.externalPostId } : {}),
             ...(record.providerPostId ? { providerPostId: record.providerPostId } : {}),
-            deliveryOutcome: outcome.deliveryOutcome, publishedAt: outcome.publishedAt, views: 0, likes: 0
+            deliveryOutcome: outcome.deliveryOutcome, publishedAt: outcome.publishedAt, views: 0, likes: 0,
+            ...(firstComment ? { firstCommentState: 'CHECKING' as const } : {})
           }
         : {
             postId: record.postId, platform: record.platform, status: 'FAILED',
@@ -527,6 +553,9 @@ export const createInMemoryPlatformPublishStore = ({
         providerLastError: sanitizeProviderLastError(lastError) ?? entry.state.providerLastError,
         ...(outcome.status === 'FAILED' && refundable ? { refundable: true as const } : {})
       });
+      if (firstComment) {
+        firstCommentStates.set(entry.key, { checkAt: firstComment.checkAt, checks: 0, updatedAt: firstComment.now });
+      }
       return true;
     },
     deletePending: async (input) => {
@@ -741,10 +770,54 @@ export const createInMemoryPlatformPublishStore = ({
     listSettleablePosts: async () => []
   };
 
+  const sameTime = (left: string | undefined, right: string) =>
+    left !== undefined && Date.parse(left) === Date.parse(right);
+
+  const firstComment: FirstCommentCheckStore = {
+    listDue: async ({ now, limit }) => [...firstCommentStates.entries()]
+      .flatMap(([key, state]): FirstCommentCheckRow[] => {
+        const record = records.get(key);
+        const provider = providerStates.get(key);
+        if (!record || !provider || !state.checkAt || Date.parse(state.checkAt) > Date.parse(now)) return [];
+        return [{
+          postId: record.postId, userId: provider.userId, platform: record.platform, status: record.status,
+          ...(record.providerPostId ? { providerPostId: record.providerPostId } : {}),
+          ...(provider.providerAcceptedAt ? { providerAcceptedAt: provider.providerAcceptedAt } : {}),
+          ...(record.publishedAt ? { publishedAt: record.publishedAt } : {}),
+          ...(provider.deliveryProvider ? { deliveryProvider: provider.deliveryProvider } : {}),
+          state: record.firstCommentState ?? 'UNCHECKED', checkAt: state.checkAt, checks: state.checks,
+          ...(state.commentId ? { commentId: state.commentId } : {})
+        }];
+      })
+      .sort((left, right) => Date.parse(left.checkAt) - Date.parse(right.checkAt))
+      .slice(0, limit),
+    claim: async ({ postId, platform, expectedCheckAt, leaseUntil }) => {
+      const key = keyOf({ postId, platform });
+      const state = firstCommentStates.get(key);
+      if (!state || !records.has(key) || !sameTime(state.checkAt, expectedCheckAt)) return false;
+      firstCommentStates.set(key, { ...state, checkAt: leaseUntil });
+      return true;
+    },
+    finish: async ({ postId, platform, expectedCheckAt, state, checkAt, checks, commentId, now }) => {
+      const key = keyOf({ postId, platform });
+      const current = firstCommentStates.get(key);
+      const record = records.get(key);
+      if (!current || !record || !sameTime(current.checkAt, expectedCheckAt)) return false;
+      records.set(key, { ...record, firstCommentState: state });
+      firstCommentStates.set(key, {
+        checks, updatedAt: now,
+        ...(checkAt ? { checkAt } : {}),
+        ...(commentId ?? current.commentId ? { commentId: commentId ?? current.commentId } : {})
+      });
+      return true;
+    }
+  };
+
   return {
     provider,
     inProcess,
     reminder,
+    firstComment,
     recordResults: async ({ postId, results }) => {
       const recordedResults = results.map((result) => mapResult(postId, result));
 
@@ -771,6 +844,7 @@ export const createInMemoryPlatformPublishStore = ({
           providerStates.delete(key);
           inProcessStates.delete(key);
           reminderStates.delete(key);
+          firstCommentStates.delete(key);
         }
       }
     }

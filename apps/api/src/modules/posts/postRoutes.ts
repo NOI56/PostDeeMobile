@@ -48,6 +48,7 @@ import {
   facebookPageDraftUnavailableResponse, firstCommentNotAvailableResponse, socialAccountLockedResponse
 } from './postRouteResponses.js';
 import { hasUnavailableFirstComment } from './automaticFirstComment.js';
+import { readPublicFirstComment } from '../platformPublishes/firstCommentCheckStore.js';
 import {
   planPlatformNotIncludedResponse,
   readPlanLockedPlatforms,
@@ -453,14 +454,16 @@ const toPublicPost = ({ platformTargets, mediaContentFingerprint: _mediaContentF
   };
 };
 // `refunded`: the platform never reached the social platform and its post
-// unit was returned. A reminder row adds its member step.
+// unit was returned. A reminder row adds its member step; a published row
+// with an automatic first comment check adds `firstComment: { status }`.
 const toPublicPlatformResult = (
-  { providerPostId: _providerPostId, reminder, ...result }: RecordedPlatformPublish,
+  { providerPostId: _providerPostId, reminder, firstCommentState, ...result }: RecordedPlatformPublish,
   post: Pick<QueuedPost, 'refundedPlatforms'>
 ) => ({
   ...result,
   ...(post.refundedPlatforms?.includes(result.platform) ? { refunded: true as const } : {}),
-  ...readPublicReminderResult(result.status, reminder)
+  ...readPublicReminderResult(result.status, reminder),
+  ...readPublicFirstComment({ status: result.status, firstCommentState })
 });
 
 const readOptionalCoverImageKey = (value: unknown) => {

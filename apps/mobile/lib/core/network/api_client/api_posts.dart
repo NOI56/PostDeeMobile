@@ -402,6 +402,48 @@ class ScheduledPostResult {
   }
 }
 
+/// What the server found about the first comment it posts under an
+/// automatic channel's post (API 2026-12-18, `firstComment.status` on a
+/// platform result): it checks the comments under the post after it goes up
+/// and pins the comment on TikTok.
+enum PostFirstCommentStatus {
+  /// Still checking: the comment is not under the post yet.
+  waiting('WAITING'),
+
+  /// The comment is under the post.
+  posted('POSTED'),
+
+  /// The comment is under the TikTok post and pinned.
+  pinned('PINNED'),
+
+  /// The comment is under the TikTok post, but pinning it failed.
+  pinFailed('PIN_FAILED'),
+
+  /// The platform refused the comment; the member can paste it by hand.
+  notPosted('NOT_POSTED'),
+
+  /// The comment was not found under the post by the deadline.
+  unconfirmed('UNCONFIRMED');
+
+  const PostFirstCommentStatus(this.apiValue);
+
+  final String apiValue;
+
+  /// The status of a platform result's `firstComment` object; null when it
+  /// is missing (no first comment, not checked, an older server) or names a
+  /// status this build does not know.
+  static PostFirstCommentStatus? tryParse(Object? value) {
+    if (value is! Map) return null;
+    final status = value['status'];
+    if (status is! String) return null;
+    final normalized = status.trim().toUpperCase();
+    for (final candidate in values) {
+      if (candidate.apiValue == normalized) return candidate;
+    }
+    return null;
+  }
+}
+
 /// A post in any state (queued, publishing, published, failed). Unlike
 /// [ScheduledPostResult] the schedule and publish times are optional so it also
 /// represents post-now items, which the Home dashboard lists as latest posts.
@@ -422,6 +464,7 @@ class PostPlatformResult {
     this.memberAction,
     this.memberNotifiedAt,
     this.memberConfirmedAt,
+    this.firstCommentStatus,
   });
 
   final String postId;
@@ -453,6 +496,11 @@ class PostPlatformResult {
   final ReminderState? memberAction;
   final DateTime? memberNotifiedAt;
   final DateTime? memberConfirmedAt;
+
+  /// What the server found about this automatic channel's first comment
+  /// (2026-12-18); null when the channel carries none, the server could not
+  /// check it, or the server is older.
+  final PostFirstCommentStatus? firstCommentStatus;
 
   /// A row the member posts by hand: the server says so, or the row is a
   /// reminder kind's (2026-12-17, [reminderPlatformCodes]).
@@ -492,6 +540,8 @@ class PostPlatformResult {
       memberAction: _readMemberAction(json['memberAction']),
       memberNotifiedAt: _readReminderTime(json['memberNotifiedAt']),
       memberConfirmedAt: _readReminderTime(json['memberConfirmedAt']),
+      firstCommentStatus:
+          PostFirstCommentStatus.tryParse(json['firstComment']),
     );
   }
 }

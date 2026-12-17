@@ -2,6 +2,7 @@ import {
   PostProxyApiError,
   postProxyPlatforms,
   type PostProxyClient,
+  type PostProxyComment,
   type PostProxyPlacement,
   type PostProxyPlatform,
   type PostProxyPlatformParameters,
@@ -51,6 +52,31 @@ export type FakePostProxyClient = PostProxyClient & {
   failNext: (error: Error) => void;
   // What the post was last created or updated with (body, time, parameters).
   readPostInput: (postId: string) => { body?: string; scheduledAt: string | null; platforms?: PostProxyPlatformParameters } | undefined;
+  // Comments (first comment checks). A created post's `first_comment` is
+  // recorded as an outgoing comment of its profile with this status
+  // (default 'published'); 'absent' records none, as when PostProxy lists
+  // only comments it later fetched from the platform.
+  setFirstCommentStatus: (status: string) => void;
+  // Adds a comment (someone else's, or a fetched copy: status 'synced' by
+  // default) to a post this fake created; returns its id.
+  addComment: (postId: string, comment: {
+    body: string; status?: string; pinned?: boolean; providerNote?: boolean; profileId?: string;
+    replies?: Array<{ body: string; status?: string }>;
+  }) => string;
+  // Changes a recorded comment (its status, pin state or note).
+  updateComment: (postId: string, commentId: string, change: { status?: string; pinned?: boolean; providerNote?: boolean }) => void;
+  readComments: (postId: string) => PostProxyComment[];
+  // Every listPostComments and pinComment call for this post rejects with
+  // the error until cleared with undefined.
+  failCommentsFor: (postId: string, error: Error | undefined) => void;
+  // Whether a pin request marks the comment pinned at once (default true),
+  // as when TikTok confirms before the next look.
+  setPinConfirms: (confirms: boolean) => void;
+  // Every comments call, in order.
+  readonly commentRequests: Array<{
+    operation: 'listPostComments' | 'pinComment'; postId: string; profileId: string;
+    page?: number; perPage?: number; from?: string; commentId?: string;
+  }>;
   readonly calls: string[];
   // Every initializeConnection request, in order.
   readonly connectionRequests: Array<{
@@ -63,6 +89,13 @@ export type FakePostProxyClient = PostProxyClient & {
 };
 
 const notFound = (operation: string) => new PostProxyApiError({ operation, status: 404, kind: 'not_found' });
+const unsupported = (operation: string) =>
+  new PostProxyApiError({ operation, status: 405, kind: 'validation', messages: ['Unsupported method'] });
+
+type FakeComment = {
+  id: string; body: string; status: string; pinned?: boolean; providerNote: boolean; profileId: string;
+  createdAt: string; replies: Array<{ id: string; body: string; status: string }>;
+};
 const validation = (operation: string, message: string) =>
   new PostProxyApiError({ operation, status: 422, kind: 'validation', messages: [message] });
 
@@ -82,7 +115,12 @@ export const createFakePostProxyClient = ({
   const postStats = new Map<string, PostProxyPostStatsPlatform[]>();
   const statsRequests: string[][] = [];
   const statsFailures = new Map<string, Error>();
-  const counters = { group: 0, profile: 0, post: 0 };
+  const comments = new Map<string, FakeComment[]>();
+  const commentFailures = new Map<string, Error>();
+  const commentRequests: FakePostProxyClient['commentRequests'] = [];
+  let firstCommentStatus = 'published';
+  let pinConfirms = true;
+  const counters = { group: 0, profile: 0, post: 0, comment: 0 };
   let pendingFailure: Error | undefined;
 
   const clone = <T>(value: T): T => structuredClone(value);
@@ -178,6 +216,37 @@ export const createFakePostProxyClient = ({
   const postStatus = (draft: boolean, scheduledAt: string | null) =>
     draft ? 'draft' : scheduledAt ? 'scheduled' : 'processing';
 
+  const recordComment = (postId: string, comment: Omit<FakeComment, 'id' | 'createdAt' | 'replies'> & {
+    replies?: Array<{ body: string; status?: string }>;
+  }) => {
+    const id = `cmt_${++counters.comment}`;
+    const replies = (comment.replies ?? []).map((reply) => ({
+      id: `cmt_${++counters.comment}`, body: reply.body, status: reply.status ?? 'synced'
+    }));
+    comments.set(postId, [...(comments.get(postId) ?? []), {
+      ...comment, id, createdAt: now().toISOString(), replies
+    }]);
+    return id;
+  };
+
+  const publicComment = (comment: FakeComment): PostProxyComment => ({
+    id: comment.id, body: comment.body, status: comment.status,
+    ...(comment.pinned !== undefined ? { pinned: comment.pinned } : {}),
+    providerNote: comment.providerNote,
+    replies: comment.replies.map((reply) => ({ id: reply.id, body: reply.body, status: reply.status, providerNote: false, replies: [] }))
+  });
+
+  // The post and its comments of one profile, as PostProxy's post-scoped
+  // comments endpoints check them.
+  const readCommentPost = (operation: 'listPostComments' | 'pinComment', postId: string, profileId: string) => {
+    const failure = commentFailures.get(postId);
+    if (failure) throw failure;
+    const post = readPost(operation, postId);
+    const entry = post.platforms.find((candidate) => candidate.profileId === profileId);
+    if (!entry) throw notFound(operation);
+    return { entry, list: comments.get(postId) ?? [] };
+  };
+
   return {
     calls,
     connectionRequests,
@@ -194,6 +263,29 @@ export const createFakePostProxyClient = ({
     readPostInput: (postId) => {
       const input = postInputs.get(postId);
       return input ? clone(input) : undefined;
+    },
+    commentRequests,
+    setFirstCommentStatus: (status) => {
+      firstCommentStatus = status;
+    },
+    addComment: (postId, { body, status = 'synced', pinned, providerNote = false, profileId, replies }) => {
+      const post = readPost('addComment', postId);
+      return recordComment(postId, {
+        body, status, providerNote, profileId: profileId ?? post.platforms[0]?.profileId ?? 'prof_unknown',
+        ...(pinned !== undefined ? { pinned } : {}), ...(replies ? { replies } : {})
+      });
+    },
+    updateComment: (postId, commentId, change) => {
+      const comment = (comments.get(postId) ?? []).find((candidate) => candidate.id === commentId);
+      if (!comment) throw notFound('updateComment');
+      Object.assign(comment, change);
+    },
+    readComments: (postId) => (comments.get(postId) ?? []).map(publicComment),
+    failCommentsFor: (postId, error) => {
+      if (error) commentFailures.set(postId, error); else commentFailures.delete(postId);
+    },
+    setPinConfirms: (confirms) => {
+      pinConfirms = confirms;
     },
     simulateConnection: ({ groupId, platform, platformId, name, status = 'active', inactiveReason, placementsSyncStatus }) => {
       if (!groups.has(groupId)) throw notFound('simulateConnection');
@@ -330,6 +422,17 @@ export const createFakePostProxyClient = ({
           body: input.body, scheduledAt,
           ...(input.platforms !== undefined ? { platforms: clone(input.platforms) } : {})
         });
+        for (const values of Object.values(input.platforms ?? {})) {
+          const firstComment = values?.first_comment;
+          if (typeof firstComment === 'string' && firstCommentStatus !== 'absent') {
+            const profileId = input.profileIds[0]!;
+            recordComment(post.id, {
+              body: firstComment, status: firstCommentStatus, providerNote: false, profileId,
+              // TikTok reports every comment's pin state.
+              ...(profiles.get(profileId)?.platform === 'tiktok' ? { pinned: false } : {})
+            });
+          }
+        }
         return publicPost(post);
       });
     },
@@ -387,6 +490,35 @@ export const createFakePostProxyClient = ({
       return postIds
         .filter((postId) => postStats.has(postId))
         .map((postId) => ({ postId, platforms: clone(postStats.get(postId)!) }));
+    },
+    listPostComments: async ({ postId, profileId, page = 1, perPage = 20, from }) => {
+      enter('listPostComments');
+      commentRequests.push({
+        operation: 'listPostComments', postId, profileId, page, perPage, ...(from !== undefined ? { from } : {})
+      });
+      const { list } = readCommentPost('listPostComments', postId, profileId);
+      const matching = list.filter((comment) => comment.profileId === profileId &&
+        (from === undefined || Date.parse(comment.createdAt) >= Date.parse(from)));
+      return {
+        comments: matching.slice((page - 1) * perPage, page * perPage).map(publicComment),
+        total: matching.length, page, perPage
+      };
+    },
+    pinComment: async ({ postId, commentId, profileId }) => {
+      enter('pinComment');
+      commentRequests.push({ operation: 'pinComment', postId, profileId, commentId });
+      const { entry, list } = readCommentPost('pinComment', postId, profileId);
+      if (entry.platform !== 'tiktok') throw unsupported('pinComment');
+      const comment = list.find((candidate) => candidate.id === commentId && candidate.profileId === profileId);
+      if (!comment) throw notFound('pinComment');
+      if (pinConfirms) {
+        // TikTok keeps one pinned comment per video.
+        for (const other of list) if (other.pinned) other.pinned = false;
+        comment.pinned = true;
+      } else {
+        comment.pinned = false;
+      }
+      return { accepted: true };
     }
   };
 };

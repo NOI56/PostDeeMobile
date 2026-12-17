@@ -1,4 +1,5 @@
 import type { RunWithActiveOwner } from '../account/ownerOperationQueue.js';
+import type { NotifyFirstComment } from '../notifications/firstCommentNotifier.js';
 import { type PublishNotifier, readDraftPlatforms } from '../notifications/publishNotifier.js';
 import type {
   PlatformPublishStore,
@@ -54,6 +55,12 @@ import {
   type PostProxyPostPlatform
 } from './postProxyClient.js';
 import {
+  createPostProxyFirstCommentChecks,
+  postProxyFirstCommentCheckIntervalMs,
+  readAutomaticFirstComment,
+  readFirstCommentFirstCheckAt
+} from './postProxyFirstCommentChecks.js';
+import {
   owePostProxyDelete,
   postProxyPendingDeleteRetryDelaysMs,
   readPostProxyPendingDeleteRetryMs,
@@ -102,6 +109,9 @@ import type { ProviderWebhookEventStore } from './providerWebhookEventStore.js';
  *   gets its post unit back first, once.
  * - PostProxy deletes that fail while the local change goes on are owed and
  *   retried until PostProxy confirms (postProxyPendingDeleteStore).
+ * - A row published with an automatic first comment starts its first
+ *   comment check in the same write; the checks run at most once a minute
+ *   (postProxyFirstCommentChecks.ts).
  * - Legacy QUEUED posts (made for PostPeer) fail with
  *   SOCIAL_ACCOUNT_RECONNECT_REQUIRED when due (postproxy mode only); they
  *   are never sent, and their units are returned.
@@ -229,6 +239,8 @@ export type PostProxyPublishing = {
   settleStuckPostsOnce: () => Promise<void>;
   retryPendingDeletesOnce: () => Promise<void>;
   purgeWebhookEventsOnce: () => Promise<void>;
+  // Due first comment checks (nothing without a first comment store).
+  checkFirstCommentsOnce: () => Promise<void>;
   webhookHandlers: PostProxyWebhookHandlers;
   // Every PostProxy call is paused (401, 429, 5xx, network). A 402 or an
   // unconfirmed 404 pauses only creates (see isCreatePaused). A 403 never
@@ -418,6 +430,7 @@ export const createPostProxyPublishing = ({
   pendingDeletes,
   onPostSettled,
   onPauseStarted,
+  notifyFirstComment,
   now = () => new Date(),
   maxConcurrentOwners = 4,
   batchSize = 50
@@ -460,6 +473,8 @@ export const createPostProxyPublishing = ({
   // An administrator alert when a pause starts (never a member notice).
   // Best effort and not awaited.
   onPauseStarted?: (input: { reason: PostProxyPauseReason; resumeInSeconds: number }) => void | Promise<void>;
+  // The member push when a first comment did not go up or could not be found.
+  notifyFirstComment?: NotifyFirstComment;
   now?: () => Date;
   maxConcurrentOwners?: number;
   batchSize?: number;
@@ -482,6 +497,7 @@ export const createPostProxyPublishing = ({
   let createsPausedUntilMs = 0;
   let nextReconcileAtMs = 0;
   let nextPurgeAtMs = 0;
+  let nextFirstCommentCheckAtMs = 0;
   let legacyCursor: DuePostCursor | undefined;
   const nowMs = () => now().getTime();
   const nowIso = () => now().toISOString();
@@ -553,6 +569,21 @@ export const createPostProxyPublishing = ({
   };
 
   const settlePost = createPostProxyPostSettler({ postStore, platformPublishStore, notifier, onPostSettled });
+
+  // Automatic first comment checks; built (and started by a publish) only
+  // with a store that keeps them.
+  const firstCommentChecks = platformPublishStore.firstComment
+    ? createPostProxyFirstCommentChecks({
+        client,
+        store: platformPublishStore.firstComment,
+        postStore,
+        ...(notifyFirstComment ? { notify: notifyFirstComment } : {}),
+        withOwner: (userId, work) => withOwner(userId, work),
+        isPaused,
+        onKeyRefused: () => pause({ reason: 'UNAUTHORIZED' }),
+        now
+      })
+    : undefined;
 
   type RowOptions = { expectedProviderPostId?: string | null; lastError?: string; refundable?: boolean };
 
@@ -1120,11 +1151,17 @@ export const createPostProxyPublishing = ({
     // A TikTok inbox draft has no public post yet; its platform id is a
     // delivery receipt, not a reference the member can open.
     const externalPostId = deliveryOutcome === 'DRAFT' ? permalink : permalink ?? platformId;
+    const publishedAt = readIsoTime(attemptedAt) ?? nowIso();
+    // The first comment PostProxy was sent is checked from 5 minutes after
+    // publishing (TikTok 15).
+    const checkFirstComment = firstCommentChecks !== undefined && deliveryOutcome !== 'DRAFT' &&
+      readAutomaticFirstComment(post, platform) !== undefined;
     return {
       status: 'PUBLISHED',
       ...(externalPostId ? { externalPostId } : {}),
       deliveryOutcome,
-      publishedAt: readIsoTime(attemptedAt) ?? nowIso()
+      publishedAt,
+      ...(checkFirstComment ? { firstComment: { checkAt: readFirstCommentFirstCheckAt(platform, publishedAt), now: nowIso() } } : {})
     };
   };
 
@@ -1241,6 +1278,10 @@ export const createPostProxyPublishing = ({
         if (!isOwnerUnavailableError(error)) reportMonitoringError(error, { operation: 'postproxy.legacy' });
       }
     }
+  };
+
+  const checkFirstCommentsOnce = async () => {
+    await firstCommentChecks?.runOnce();
   };
 
   const purgeWebhookEventsOnce = async () => {
@@ -1364,6 +1405,11 @@ export const createPostProxyPublishing = ({
       await step(reconcileOnce, 'reconcile', false);
       await step(settleStuckPostsOnce, 'settle', false);
     }
+    // Reads and pins only: a 402 (creates paused) does not stop them.
+    if (firstCommentChecks && nowMs() >= nextFirstCommentCheckAtMs) {
+      nextFirstCommentCheckAtMs = nowMs() + postProxyFirstCommentCheckIntervalMs;
+      await step(checkFirstCommentsOnce, 'firstCommentChecks', false);
+    }
     if (nowMs() >= nextPurgeAtMs) {
       nextPurgeAtMs = nowMs() + postProxyWebhookPurgeIntervalMs;
       await step(purgeWebhookEventsOnce, 'webhookPurge', false);
@@ -1381,6 +1427,7 @@ export const createPostProxyPublishing = ({
     settleStuckPostsOnce,
     retryPendingDeletesOnce,
     purgeWebhookEventsOnce,
+    checkFirstCommentsOnce,
     webhookHandlers,
     isPaused,
     isCreatePaused,

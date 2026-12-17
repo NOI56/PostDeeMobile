@@ -40,6 +40,7 @@ import '../uploader/publish_post_preview.dart';
 import 'post_caption_edit_screen.dart';
 import 'post_caption_localizations.dart';
 import 'post_again_request.dart';
+import 'post_first_comment_section.dart';
 import 'post_platform_stats_row.dart';
 import 'post_change_window.dart';
 
@@ -1724,6 +1725,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                           : AppTheme.textPrimary,
                     ),
                   )),
+                PostFirstCommentSection(post: _post),
                 const SizedBox(height: 18),
                 PostDeeBalancedWrap(child: Text(
                   _text('ช่องทางที่โพสต์', 'Posting channels'),

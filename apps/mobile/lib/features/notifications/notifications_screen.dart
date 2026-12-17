@@ -85,7 +85,10 @@ NotificationTone notificationToneFor(PostDeeNotification notification) {
     case socialAccountSetCleanupPushType:
     case socialConnectionDisconnectedPushType:
     case teamCapacityAlertPushType:
+    case firstCommentUnconfirmedPushType:
       return NotificationTone.attention;
+    case firstCommentNotPostedPushType:
+      return NotificationTone.failure;
   }
   final title = notification.title.trim();
   bool isTitle(String thai, String english) => postDeeUiLanguages.any(

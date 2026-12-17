@@ -131,6 +131,8 @@ void main() {
           locale: const Locale('th'));
       expect(find.text('Instagram ส่วนตัว'), findsOneWidget);
       expect(find.text('ตลาดนัดออนไลน์'), findsOneWidget);
+      // A hidden repeat is not a missing account (emulator walk 2026-12-17).
+      expect(find.text('ยังตรวจบัญชีของช่องทางนี้ไม่ได้'), findsNothing);
     });
 
     testWidgets('an automatic Instagram row keeps its settings',

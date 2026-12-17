@@ -11,6 +11,7 @@ import 'package:postdee_mobile/features/uploader/caption_media/caption_audio_ext
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/features/captions/caption_episode_memory_store.dart';
+import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/shared/postdee_notice.dart';
 import 'package:postdee_mobile/features/uploader/ai_caption_wait_art.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft.dart';
@@ -135,6 +136,12 @@ class _Fixture extends VideoEnglishFixture {
   /// How often the composer asked its host to close after a send.
   int publishFinished = 0;
 
+  /// Whether the Instagram connection says PostDee posts its first comment.
+  bool instagramFirstComment = false;
+
+  /// The first comment saved on every part.
+  String firstComment = '';
+
   static SubscriptionStatusResult _quota(int remaining) =>
       SubscriptionStatusResult(
         userId: videoEnglishOwner,
@@ -173,8 +180,9 @@ class _Fixture extends VideoEnglishFixture {
         // As the composer saves a set since 2026-12-15: every post public.
         // An older set's parts are saved again when the caption step's Next
         // makes them public, which needs each part's file.
-        platformSettings: const PlatformPublishSettings(
-            facebookPublishMode: FacebookPublishMode.publish),
+        platformSettings: PlatformPublishSettings(
+            facebookPublishMode: FacebookPublishMode.publish,
+            firstComment: firstComment),
         scheduledAt: scheduled && partIndex >= 0
             ? _now.add(Duration(days: 1 + partIndex, hours: partIndex)).toUtc()
             : null,
@@ -283,14 +291,15 @@ class _Fixture extends VideoEnglishFixture {
                     charged: true),
               );
         },
-        loadSocialConnections: () async => const [
+        loadSocialConnections: () async => [
           SocialConnectionResult(
               platform: _platform,
               connected: true,
               displayName: 'Owned Instagram',
               externalAccountId: 'owned-instagram',
               connectionId: 'owned-instagram-connection',
-              connectionRevision: 'instagram-revision'),
+              connectionRevision: 'instagram-revision',
+              firstCommentEnabled: instagramFirstComment),
         ],
         loadSocialPublishingReadiness: () async => const [
           SocialPublishingConnectionReadiness(
@@ -1312,6 +1321,55 @@ void main() {
     expect(fixture.dailyChecks, hasLength(1));
     expect(fixture.postRequests, hasLength(_partIds.length));
     expect(fixture.store.groups[_groupId]!.isComplete, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  // Automatic first comment (round 2, 2026-12-17): each part of a set
+  // records, as it is sent, whether its Instagram post takes the comment.
+  for (final takesIt in [true, false]) {
+    testWidgets(
+        'each part sends the first comment only while Instagram takes it '
+        '($takesIt)', (tester) async {
+      final fixture = _Fixture()
+        ..instagramFirstComment = takesIt
+        ..firstComment = '  Price 199  ';
+      addTearDown(fixture.dispose);
+      await fixture.seed();
+      await fixture.mount(tester);
+      await _reviewToFinalConfirmation(tester);
+      await _tap(tester, 'clip-group-confirm');
+      expect(fixture.postRequests, hasLength(_partIds.length));
+      for (final request in fixture.postRequests) {
+        final settings = request.platformSettings[_platform] as Map;
+        if (takesIt) {
+          expect(settings['firstComment'], 'Price 199');
+        } else {
+          expect(settings.containsKey('firstComment'), isFalse);
+        }
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets(
+      'a part whose answer was lost is looked up with the comment it sent, '
+      'after Instagram stopped taking it', (tester) async {
+    final fixture = _Fixture()
+      ..instagramFirstComment = true
+      ..firstComment = 'Price 199'
+      ..loseSecondResponse = true;
+    addTearDown(fixture.dispose);
+    await fixture.seed();
+    await fixture.mount(tester);
+    await _reviewToFinalConfirmation(tester);
+    await _tap(tester, 'clip-group-confirm');
+    final lost = fixture.postRequests.last;
+    expect((lost.platformSettings[_platform] as Map)['firstComment'],
+        'Price 199');
+    expect(
+        fixture.store.drafts[_partIds[1]]!.platformSettings
+            .firstCommentAutomaticPlatforms,
+        {SocialPlatform.instagramReels});
     expect(tester.takeException(), isNull);
   });
 

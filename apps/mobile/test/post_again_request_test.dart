@@ -33,13 +33,13 @@ void main() {
     );
     final request = PostAgainRequest.fromPost(
         post, {SocialPlatform.instagramPersonal, SocialPlatform.facebookGroup});
-    expect(request.platformSettings.reminderFirstComment, 'ราคา 299 บาท');
+    expect(request.platformSettings.firstComment, 'ราคา 299 บาท');
     expect(request.platformSettings.reminderNote, 'ใช้เพลงฮิต');
 
     // Only automatic channels again: nothing to carry.
     final automatic =
         PostAgainRequest.fromPost(_post(const {}), {SocialPlatform.tiktok});
-    expect(automatic.platformSettings.reminderFirstComment, isEmpty);
+    expect(automatic.platformSettings.firstComment, isEmpty);
     expect(automatic.platformSettings.reminderNote, isEmpty);
   });
 

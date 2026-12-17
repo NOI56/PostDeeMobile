@@ -31,7 +31,7 @@ const _ready = PlatformPublishSettings(
   youtubeMadeForKids: false,
   youtubeContainsSyntheticMedia: false,
   facebookPublishMode: FacebookPublishMode.publish,
-  reminderFirstComment: '  Price 199, LINE @shop  ',
+  firstComment: '  Price 199, LINE @shop  ',
   reminderNote: '\nUse the trending song\n',
 );
 
@@ -40,7 +40,7 @@ TextEditingValue _typed(String text) => TextEditingValue(
 
 void main() {
   test('the limits are the API limits', () {
-    expect(reminderFirstCommentMaxLength, 2200);
+    expect(firstCommentMaxLength, 2196);
     expect(reminderNoteMaxLength, 1000);
   });
 
@@ -85,7 +85,7 @@ void main() {
     test('empty or blank texts are left out, so installed shapes stay', () {
       for (final blank in ['', '   ', '\n\t ']) {
         final settings = const PlatformPublishSettings()
-            .copyWith(reminderFirstComment: blank, reminderNote: blank);
+            .copyWith(firstComment: blank, reminderNote: blank);
         final json = settings.toApiJson(selectedPlatforms: _reminders);
         for (final platform in _reminders) {
           expect(json[platform.apiValue], <String, Object?>{});
@@ -146,7 +146,7 @@ void main() {
       expect(json['reminderNote'], '\nUse the trending song\n');
       final read =
           PlatformPublishSettings.fromDraftJson(jsonDecode(jsonEncode(json)));
-      expect(read.reminderFirstComment, '  Price 199, LINE @shop  ');
+      expect(read.firstComment, '  Price 199, LINE @shop  ');
       expect(read.reminderNote, '\nUse the trending song\n');
       expect(read, _ready);
       expect(read.hashCode, _ready.hashCode);
@@ -158,7 +158,7 @@ void main() {
       expect(json.containsKey('reminderFirstComment'), isFalse);
       expect(json.containsKey('reminderNote'), isFalse);
       final read = PlatformPublishSettings.fromDraftJson(json, strict: true);
-      expect(read.reminderFirstComment, isEmpty);
+      expect(read.firstComment, isEmpty);
       expect(read.reminderNote, isEmpty);
       expect(read, older);
     });
@@ -168,7 +168,7 @@ void main() {
         ..['reminderFirstComment'] = 42
         ..['reminderNote'] = const ['x'];
       final read = PlatformPublishSettings.fromDraftJson(json);
-      expect(read.reminderFirstComment, isEmpty);
+      expect(read.firstComment, isEmpty);
       expect(read.reminderNote, isEmpty);
       expect(read.youtubeTitle, 'Title');
     });
@@ -179,7 +179,7 @@ void main() {
           plain.toChangeCheckJson(), isNot(contains('reminderFirstComment')));
       expect(
           jsonEncode(
-              plain.copyWith(reminderFirstComment: 'x').toChangeCheckJson()),
+              plain.copyWith(firstComment: 'x').toChangeCheckJson()),
           isNot(jsonEncode(plain.toChangeCheckJson())));
     });
   });
@@ -187,11 +187,11 @@ void main() {
   group('copy and compare', () {
     test('copyWith keeps, replaces and clears each text', () {
       expect(
-          _ready.copyWith().reminderFirstComment, _ready.reminderFirstComment);
+          _ready.copyWith().firstComment, _ready.firstComment);
       expect(_ready.copyWith(youtubeTitle: 'Other').reminderNote,
           _ready.reminderNote);
-      final changed = _ready.copyWith(reminderFirstComment: 'New');
-      expect(changed.reminderFirstComment, 'New');
+      final changed = _ready.copyWith(firstComment: 'New');
+      expect(changed.firstComment, 'New');
       expect(changed.reminderNote, _ready.reminderNote);
       expect(changed, isNot(_ready));
       expect(_ready.copyWith(reminderNote: ''), isNot(_ready));
@@ -200,14 +200,14 @@ void main() {
 
     test('resolving for review and public posting keep the texts', () {
       final resolved = _ready.resolvedForCaption('Caption');
-      expect(resolved.reminderFirstComment, _ready.reminderFirstComment);
+      expect(resolved.firstComment, _ready.firstComment);
       expect(resolved.reminderNote, _ready.reminderNote);
       final public = const PlatformPublishSettings(
               youtubeVisibility: YouTubeVisibility.private,
-              reminderFirstComment: 'c',
+              firstComment: 'c',
               reminderNote: 'n')
           .withPublicPosting(tikTokDirectPost: true);
-      expect(public.reminderFirstComment, 'c');
+      expect(public.firstComment, 'c');
       expect(public.reminderNote, 'n');
     });
   });

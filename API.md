@@ -970,6 +970,7 @@ are not repeated here.
 | `SOCIAL_ACCOUNT_RECONNECT_REQUIRED` | 409 | `SOCIAL_PUBLISHER=postproxy` only. `POST /posts`: a selected account was saved through PostPeer and must be connected again first (with `SOCIAL_FREE_PLAN_PUBLISHER=postpeer`: through the provider the member's plan does not use, see "Free plan on PostPeer"). As a platform result `errorMessage` it means the account could not be used when the post was handed over (a PostPeer account, a missing PostProxy group or Facebook Page, or a post queued before the switch); nothing was sent |
 | `PLAN_PLATFORM_NOT_INCLUDED` | 403 | `SOCIAL_FREE_PLAN_PUBLISHER=postpeer` only (since 2026-12-01, local candidate). `POST /posts` and `POST /posts/daily-limit-check`: a Basic (free) member selected a platform the free plan does not include (`INSTAGRAM_REELS` or `FACEBOOK_REELS`). Fixed message `This platform needs a paid plan`. Nothing is stored, charged or queued |
 | `FACEBOOK_PAGE_DRAFT_UNAVAILABLE` | 400 | `SOCIAL_PUBLISHER=postproxy` only. `POST /posts`: `FACEBOOK_REELS.publishMode` is `PAGE_DRAFT`; PostProxy publishes Facebook Reels at once. (From 2026-12-16 to 2026-12-18 also a post to a Facebook reminder channel; reminder platforms take no `publishMode` now) |
+| `FIRST_COMMENT_NOT_AVAILABLE` | 409 | `POST /posts`: `INSTAGRAM_REELS` or `FACEBOOK_REELS` settings carry `firstComment`, but the post would not be published by PostProxy (`SOCIAL_PUBLISHER` is not `postproxy`, or the member posts through PostPeer with `SOCIAL_FREE_PLAN_PUBLISHER=postpeer`). Fixed message `Automatic first comments are not available for this account yet. Remove the first comment and try again.` Nothing is stored, charged or queued (since 2026-12-17, local candidate, see "Automatic first comment") |
 | `REMINDER_CHANNEL_APP_UPDATE_REQUIRED` | 409 | `POST /posts`: a selected platform is a reminder platform (`INSTAGRAM_PERSONAL`, `FACEBOOK_PROFILE`, `FACEBOOK_GROUP`) the request does not name in `X-PostDee-Platforms`; nothing is stored (since 2026-12-16, by platform since 2026-12-18, see "Reminder channels"). Also the reminder channel routes |
 | `REMINDER_CHANNEL_SEPARATE_POST` | 409 | `POST /posts`: the selected platforms mix reminder platforms and automatic platforms; nothing is stored (since 2026-12-16) |
 | `REMINDER_CHANNELS_DISABLED` | 409 | `POST /posts`: a post to a reminder channel while `REMINDER_CHANNELS` is off; nothing is stored (since 2026-12-16). Also the reminder channel routes |
@@ -986,7 +987,7 @@ are not repeated here.
 | `INVALID_CAPTION` | 400 | `PATCH /posts/:id/caption`: `caption` is not a string, or is blank when the post is not a YouTube-only post with a title |
 | `INVALID_PLATFORM_CAPTIONS` | 400 | `PATCH /posts/:id/caption`: `platformCaptions` is not an object, names a platform the post does not use, or holds a value that is neither `null` nor a string (blank allowed only for YouTube) |
 | `INVALID_YOUTUBE_TITLE` | 400 | `PATCH /posts/:id/caption`: `youtubeTitle` is sent for a post without YouTube, or is not 1-100 characters without `<` or `>` |
-| `INVALID_FIRST_COMMENT` | 400 | `PATCH /posts/:id/caption`: `firstComment` is not a string or `null`, is longer than 2,200 UTF-16 units after trimming, or is sent for a post without a reminder platform (since 2026-12-17) |
+| `INVALID_FIRST_COMMENT` | 400 | `PATCH /posts/:id/caption`: `firstComment` is not a string or `null`, is longer than 2,196 UTF-16 units after trimming (2,200 until the automatic first comment, 2026-12-17), or is sent for a post without a reminder platform (since 2026-12-17). An automatic Instagram or Facebook first comment is not editable here |
 | `INVALID_REMINDER_NOTE` | 400 | `PATCH /posts/:id/caption`: `note` is not a string or `null`, is longer than 1,000 UTF-16 units after trimming, or is sent for a post without a reminder platform (since 2026-12-17) |
 | `INVALID_EXPECTED_UPDATED_AT` | 400 | `PATCH /posts/:id/caption`: `expectedUpdatedAt` is `null` or not a valid ISO date |
 | `POST_NOT_EDITABLE` | 409 | `PATCH /posts/:id/caption`: the post is no longer `QUEUED` |
@@ -2265,10 +2266,10 @@ Each object accepts only these keys:
 | --- | --- |
 | `TIKTOK` | `{ "publishMode": "INBOX_DRAFT" }`, or Direct Post with all of `publishMode: "DIRECT_POST"`, `privacyLevel` (`PUBLIC_TO_EVERYONE`, `MUTUAL_FOLLOW_FRIENDS`, `FOLLOWER_OF_CREATOR` or `SELF_ONLY`), booleans `disableComment`, `disableDuet`, `disableStitch`, `brandContentToggle`, `brandOrganicToggle`, `isAigc` and `brandedContentPolicyConfirmed`, a positive `videoDurationSeconds`, `musicUsageConfirmed: true` and `creatorInfoRevision` (64 lowercase hex characters from `GET /social-connections/TIKTOK/publishing-options`). Branded content (`brandContentToggle: true`) needs `brandedContentPolicyConfirmed: true` and cannot use `SELF_ONLY` |
 | `YOUTUBE_SHORTS` | `title` (1-100 characters after trimming, no `<` or `>`), `visibility` (`private`, `unlisted` or `public`), and booleans `madeForKids` and `containsSyntheticMedia`. Optional `communityGuidelinesCertified`, if sent, must be exactly `true` and is otherwise ignored (see below) |
-| `INSTAGRAM_REELS` | `shareToFeed` (boolean) and optional boolean `isAiGenerated` |
-| `FACEBOOK_REELS` | `publishMode` (`PUBLISH` or `PAGE_DRAFT`) and optional boolean `isAiGenerated` |
+| `INSTAGRAM_REELS` | `shareToFeed` (boolean), optional boolean `isAiGenerated` and optional `firstComment` (since 2026-12-17; see "Automatic first comment" below) |
+| `FACEBOOK_REELS` | `publishMode` (`PUBLISH` or `PAGE_DRAFT`), optional boolean `isAiGenerated` and optional `firstComment` (since 2026-12-17; see "Automatic first comment" below) |
 | `THREADS` | `{}`, or optional `topicTag` (a string, or `null` for none). Stored without any leading `#` (every one is removed, with the spaces around them) and trimmed; it must then have 1-50 characters without `.` or `&` (`400 THREADS_TOPIC_INVALID`). Since 2026-12-01 |
-| `INSTAGRAM_PERSONAL`, `FACEBOOK_PROFILE`, `FACEBOOK_GROUP` | `{}`, or optional `firstComment` and `note` (since 2026-12-17; see "Reminder channels"). Each is a string, trimmed; empty after trimming is accepted and not stored; longer than 2,200 (`firstComment`) or 1,000 (`note`) UTF-16 units after trimming, `null` or any other type is `400 INVALID_PLATFORM_SETTINGS` |
+| `INSTAGRAM_PERSONAL`, `FACEBOOK_PROFILE`, `FACEBOOK_GROUP` | `{}`, or optional `firstComment` and `note` (since 2026-12-17; see "Reminder channels"). Each is a string, trimmed; empty after trimming is accepted and not stored; longer than 2,196 (`firstComment`; 2,200 until 2026-12-17's automatic first comment) or 1,000 (`note`) UTF-16 units after trimming, `null` or any other type is `400 INVALID_PLATFORM_SETTINGS`. Stored values are read back at any length |
 
 - Every object may also carry `caption`, which replaces the shared caption for
   that destination only. TikTok, Instagram, Facebook and Threads overrides must
@@ -2278,6 +2279,31 @@ Each object accepts only these keys:
 - `isAiGenerated` is forwarded to PostPeer only when present, including
   `false`; absent, `false` and `true` are different intents. It is never
   inferred from an AI-written caption.
+- **Automatic first comment** (since 2026-12-17, local candidate).
+  `INSTAGRAM_REELS` and `FACEBOOK_REELS` take the post's one optional
+  `firstComment`, which PostProxy posts as a comment under the Reel right
+  after publishing (`first_comment`, see "PostProxy publishing"). It is a
+  string, trimmed; empty after trimming is accepted and not stored; longer
+  than 2,196 UTF-16 units after trimming (PostProxy's Instagram limit),
+  `null` or any other type is `400 INVALID_PLATFORM_SETTINGS`. Stored
+  settings are read back at any length. It is part of the idempotent intent
+  (replays, send groups and submission recovery compare it) and comes back in
+  `post.platformSettings`. The note to self stays reminder-only (`note` on
+  these platforms is `400 INVALID_PLATFORM_SETTINGS`), and `TIKTOK`,
+  `YOUTUBE_SHORTS` and `THREADS` still refuse `firstComment`. Only PostProxy
+  posts it: when the post would be published by another provider
+  (`SOCIAL_PUBLISHER` is not `postproxy`, or the member posts through PostPeer
+  under `SOCIAL_FREE_PLAN_PUBLISHER=postpeer`) the request answers `409
+  FIRST_COMMENT_NOT_AVAILABLE` before anything is stored, charged or queued;
+  the comment is never dropped. `GET /social-connections` says where it is
+  available (`firstCommentEnabled`). It cannot be changed after the post is
+  created: `PATCH /posts/:id/caption` keeps editing only reminder first
+  comments, and every edit, new time and publish now keeps it. PostProxy
+  sends no webhook for a comment that failed, so a post's result says nothing
+  about its comment. Deploy order: this API before app builds that send it;
+  an older API build cannot read stored posts whose `INSTAGRAM_REELS` or
+  `FACEBOOK_REELS` settings hold `firstComment`, so a rollback must remove
+  that key from stored settings first.
 - YouTube `madeForKids` and `containsSyntheticMedia` are forwarded to PostPeer
   for every explicit YouTube object. `communityGuidelinesCertified` was a
   PostDee-only checkbox, removed on 2026-11-15; YouTube does not ask for it and
@@ -2642,10 +2668,14 @@ seconds from now. Body:
   `FACEBOOK_PROFILE` or `FACEBOOK_GROUP`). A string is trimmed and written to
   every reminder platform of the post; `null` or an empty text after trimming
   removes it; an omitted field stays as stored. Limits as in `POST /posts`
-  (2,200 and 1,000 UTF-16 units). Otherwise `400 INVALID_FIRST_COMMENT` or
+  (2,196 and 1,000 UTF-16 units). Otherwise `400 INVALID_FIRST_COMMENT` or
   `400 INVALID_REMINDER_NOTE`. Sending either counts as a settings edit, so
   the settings are stored; the edit window and conflict rules are the
   caption's.
+- An automatic first comment on `INSTAGRAM_REELS` or `FACEBOOK_REELS` (since
+  2026-12-17) cannot be edited here: `firstComment` still needs a reminder
+  platform. Every edit keeps it as stored, and PostProxy's copy keeps it
+  (caption edits send no Instagram or Facebook platform parameters).
 - `expectedUpdatedAt` is the `updatedAt` the client last read. When sent, it
   must equal the stored value; the server also compares owner, status, schedule
   and version again at the write.
@@ -2924,6 +2954,16 @@ PostPeer), `false` otherwise. `true` means the connect route below accepts
 `instagramLogin: "facebook"`. Clients offer "connect through Facebook" only when
 it is `true` and treat a missing field as `false`.
 
+The `INSTAGRAM_REELS` and `FACEBOOK_REELS` entries always carry
+`firstCommentEnabled: true|false`, connected or not, in the legacy list and in
+every account set of every response that returns the list (since 2026-12-17,
+local candidate): `true` exactly where the member posts them through PostProxy
+(the same rule as `facebookLoginAvailable`), `false` otherwise. `true` means
+`POST /posts` accepts their `firstComment` (see "Automatic first comment");
+with `false` it answers `409 FIRST_COMMENT_NOT_AVAILABLE`. Clients offer the
+automatic first comment only when it is `true` and treat a missing field as
+`false`.
+
 Since 2026-12-01 (local candidate), only with
 `SOCIAL_FREE_PLAN_PUBLISHER=postpeer` (see "Free plan on PostPeer"), two
 additive fields appear in the legacy list and in every account set of every
@@ -2959,8 +2999,10 @@ lower-case reason.
 
 With the switch on, a member who posts through PostPeer gets PostPeer's shape:
 their `TIKTOK` entries carry no `directPostPublicOnly` or
-`inboxDraftCaptionIncluded` and their `FACEBOOK_REELS` entry carries
-`pageDraftEnabled: true` (Facebook is plan-locked for them anyway).
+`inboxDraftCaptionIncluded`, their `FACEBOOK_REELS` entry carries
+`pageDraftEnabled: true` (Facebook is plan-locked for them anyway), and their
+`INSTAGRAM_REELS` and `FACEBOOK_REELS` entries carry
+`firstCommentEnabled: false`.
 
 Mobile treats a failed lookup as unknown status, not an empty connected-account
 list or proof of disconnect, and disables connection actions until refresh
@@ -3585,7 +3627,10 @@ run in this mode). Request shapes are unchanged; responses gain the additive
   settings; title as today); Instagram `{ format: "reel", share_to_feed,
   made_with_ai, cover_url }` or `thumb_offset` (milliseconds) from the cover
   frame; Facebook `{ format: "reel", page_id }` (no draft, no AI label, no
-  cover). Right before each create the target account is resolved as at
+  cover). Since 2026-12-17 (local candidate) Instagram and Facebook add
+  `first_comment` when the stored settings carry `firstComment` (see
+  "Automatic first comment"); PostProxy posts it after the Reel and reports
+  no failed comment. Right before each create the target account is resolved as at
   publish time today (the bound account, the plan's account-set limit), and a
   scheduled post whose owner's plan no longer allows scheduling fails with
   `PAID_PLAN_REQUIRED` (the same plan read as the old publish-time check, with
@@ -3770,7 +3815,8 @@ run in this mode). Request shapes are unchanged; responses gain the additive
     less. Otherwise every platform PostProxy already holds is updated
     there first (`PATCH /api/posts/:id` with the platform's caption as
     `body`, `scheduled_at`, and for YouTube the platform parameters with the
-    title), then the local post. PostProxy `422` answers `409
+    title; Instagram and Facebook send no platform parameters, so their
+    `first_comment` stays), then the local post. PostProxy `422` answers `409
     POST_EDIT_WINDOW_CLOSED`; a timeout, network error, `429` or `5xx`
     answers `503 PUBLISH_QUEUE_UNAVAILABLE`. In both cases nothing changes
     locally and platforms already updated at PostProxy are put back. The
@@ -4227,7 +4273,8 @@ caption), `firstComment` and `note`; anything else is
 
 **First comment and note to self** (since 2026-12-17). A reminder post may
 carry one optional `firstComment` (text the member pastes as the first
-comment under the post, at most 2,200 UTF-16 units) and one optional `note`
+comment under the post, at most 2,196 UTF-16 units since the automatic first
+comment, 2,200 before; stored ones are read at any length) and one optional `note`
 (a private reminder of what to do by hand, such as the song or the text on
 the clip, at most 1,000 UTF-16 units). The app sends the same values for
 every reminder platform of the post; the API stores each platform's entry as

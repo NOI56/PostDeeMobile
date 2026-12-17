@@ -117,7 +117,7 @@ void main() {
       expect(_shown('โน้ตนี้เห็นแค่คุณ ไม่ถูกโพสต์ออกไป'), findsOneWidget);
       expect(_fieldText(tester, 'post-caption-first-comment'), _comment);
       expect(_fieldText(tester, 'post-caption-note'), _note);
-      expect(find.text('${_comment.length}/2200'), findsOneWidget);
+      expect(find.text('${_comment.length}/2196'), findsOneWidget);
       expect(find.text('${_note.length}/1000'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

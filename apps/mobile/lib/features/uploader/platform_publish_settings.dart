@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../core/network/postdee_api_client.dart';
 import '../platforms/social_platform.dart';
+import 'first_comment_targets.dart';
 import 'platform_publish_preflight.dart';
 import 'threads_topic.dart';
 
@@ -24,12 +25,14 @@ enum FacebookPublishMode {
   publish,
 }
 
-/// The longest first comment a reminder post may carry, counted in UTF-16
-/// code units (Dart `String.length`) after trimming, as the API counts it.
-const reminderFirstCommentMaxLength = 2200;
+/// The longest first comment a post may carry, counted in UTF-16 code units
+/// (Dart `String.length`) after trimming, as the API counts it: the most an
+/// automatic Instagram first comment may hold (round 2, 2026-12-17; 2,200
+/// before), for reminder channels and automatic ones alike.
+const firstCommentMaxLength = 2196;
 
 /// The longest note to self a reminder post may carry, counted like
-/// [reminderFirstCommentMaxLength].
+/// [firstCommentMaxLength].
 const reminderNoteMaxLength = 1000;
 
 /// Uses the caption's first sentence; a blank saved title means automatic mode.
@@ -81,8 +84,9 @@ class PlatformPublishSettings {
     this.facebookPublishMode,
     this.facebookIsAiGenerated,
     this.threadsTopicTag,
-    this.reminderFirstComment = '',
+    this.firstComment = '',
     this.reminderNote = '',
+    this.firstCommentAutomaticPlatforms = const {},
   });
 
   /// Per-post caption drafts stay available when the shared editor is active.
@@ -132,15 +136,29 @@ class PlatformPublishSettings {
   /// [resolvedForCaption] fixes it for review and sending.
   final String? threadsTopicTag;
 
-  /// The first comment the seller pastes under a reminder post by hand
-  /// (2026-12-17), as typed; empty means none. One text for the whole post,
-  /// shared by every reminder channel of it; automatic channels never get it.
-  final String reminderFirstComment;
+  /// The post's first comment, as typed; empty means none. One text for the
+  /// whole post: every reminder channel of it gets it to paste by hand
+  /// (2026-12-17), and since round 2 an automatic Instagram or Facebook
+  /// channel whose connection says `firstCommentEnabled` gets it to post
+  /// right after the Reel ([toApiJson]'s `automaticFirstCommentPlatforms`).
+  /// Drafts keep it under the round 1 key `reminderFirstComment`.
+  final String firstComment;
 
   /// The seller's private note for posting a reminder post by hand (which
   /// song, what text on the clip), as typed; empty means none. Never posted
-  /// and never part of the caption. Shared like [reminderFirstComment].
+  /// and never part of the caption. Shared like [firstComment], but only
+  /// reminder channels get it.
   final String reminderNote;
+
+  /// The automatic Instagram and Facebook channels the send gives
+  /// [firstComment] (round 2, 2026-12-17): the chosen ones whose connection
+  /// said `firstCommentEnabled` when the send started. The composer records
+  /// it as it saves the draft for the send, so the request and any later
+  /// look-up of it (submission recovery, often before connections load)
+  /// carry exactly the same settings. Drafts keep it under
+  /// `firstCommentAutomaticPlatforms`, only when it is not empty; drafts
+  /// from before it have none, so they never send an automatic comment.
+  final Set<SocialPlatform> firstCommentAutomaticPlatforms;
 
   /// The topic Threads gets for [caption]: the typed one, else the caption's
   /// first hashtag. Empty sends no topic.
@@ -214,8 +232,12 @@ class PlatformPublishSettings {
   /// the Page, TikTok's way of sending) are left out of the comparison, so a
   /// draft saved before 2026-12-15 does not read as changed just because the
   /// composer made it public.
-  Map<String, Object?> toChangeCheckJson() =>
-      withPublicPosting(tikTokDirectPost: true).toDraftJson();
+  /// The channels a send recorded for the first comment are not the
+  /// seller's change either.
+  Map<String, Object?> toChangeCheckJson() => withPublicPosting(
+          tikTokDirectPost: true)
+      .copyWith(firstCommentAutomaticPlatforms: const {})
+      .toDraftJson();
 
   PlatformPublishSettings copyWith({
     bool? usePlatformCaptions,
@@ -243,8 +265,9 @@ class PlatformPublishSettings {
     Object? facebookPublishMode = _keepSetting,
     Object? facebookIsAiGenerated = _keepSetting,
     Object? threadsTopicTag = _keepSetting,
-    String? reminderFirstComment,
+    String? firstComment,
     String? reminderNote,
+    Set<SocialPlatform>? firstCommentAutomaticPlatforms,
   }) =>
       PlatformPublishSettings(
         usePlatformCaptions: usePlatformCaptions ?? this.usePlatformCaptions,
@@ -298,8 +321,10 @@ class PlatformPublishSettings {
         threadsTopicTag: identical(threadsTopicTag, _keepSetting)
             ? this.threadsTopicTag
             : threadsTopicTag as String?,
-        reminderFirstComment: reminderFirstComment ?? this.reminderFirstComment,
+        firstComment: firstComment ?? this.firstComment,
         reminderNote: reminderNote ?? this.reminderNote,
+        firstCommentAutomaticPlatforms: firstCommentAutomaticPlatforms ??
+            this.firstCommentAutomaticPlatforms,
       );
 
   bool canSubmit(SocialPlatform platform) {
@@ -431,6 +456,8 @@ class PlatformPublishSettings {
     return null;
   }
 
+  /// A chosen automatic Instagram or Facebook channel in
+  /// [firstCommentAutomaticPlatforms] gets [firstComment].
   Map<String, Object?> toApiJson({
     required Set<SocialPlatform> selectedPlatforms,
   }) {
@@ -488,6 +515,7 @@ class PlatformPublishSettings {
           'shareToFeed': instagramShareToFeed,
           if (instagramIsAiGenerated != null)
             'isAiGenerated': instagramIsAiGenerated,
+          ..._automaticFirstCommentJson(SocialPlatform.instagramReels),
         },
       if (selectedPlatforms.contains(SocialPlatform.facebookReels))
         'FACEBOOK_REELS': <String, Object?>{
@@ -499,10 +527,24 @@ class PlatformPublishSettings {
           },
           if (facebookIsAiGenerated != null)
             'isAiGenerated': facebookIsAiGenerated,
+          ..._automaticFirstCommentJson(SocialPlatform.facebookReels),
         },
       if (selectedPlatforms.contains(SocialPlatform.threads))
         'THREADS': _threadsApiJson(),
       ..._reminderApiJson(selectedPlatforms),
+    };
+  }
+
+  /// The trimmed [firstComment] for an automatic Instagram or Facebook
+  /// [platform] the send recorded ([firstCommentAutomaticPlatforms]), only
+  /// when there is one (`{}` otherwise).
+  Map<String, Object?> _automaticFirstCommentJson(SocialPlatform platform) {
+    final comment = firstComment.trim();
+    return {
+      if (automaticFirstCommentBrands.contains(platform) &&
+          firstCommentAutomaticPlatforms.contains(platform) &&
+          comment.isNotEmpty)
+        'firstComment': comment,
     };
   }
 
@@ -511,14 +553,14 @@ class PlatformPublishSettings {
   /// member posts it by hand, so nothing else applies. The two texts go
   /// trimmed to every reminder channel of the post.
   Map<String, Object?> _reminderApiJson(Set<SocialPlatform> selected) {
-    final firstComment = reminderFirstComment.trim();
+    final comment = firstComment.trim();
     final note = reminderNote.trim();
     return {
       for (final platform in _reminderCaptionPlatforms)
         if (selected.contains(platform))
           platform.apiValue: <String, Object?>{
             ..._captionApiJson(platform),
-            if (firstComment.isNotEmpty) 'firstComment': firstComment,
+            if (comment.isNotEmpty) 'firstComment': comment,
             if (note.isNotEmpty) 'note': note,
           },
     };
@@ -539,6 +581,8 @@ class PlatformPublishSettings {
   /// Missing historical answers stay missing. New publishing must use [toApiJson].
   /// [caption] is the post's shared caption: an unresolved Threads topic
   /// follows its first hashtag exactly as the send did.
+  /// The first comment goes to the automatic channels the send recorded
+  /// ([firstCommentAutomaticPlatforms]), as [toApiJson] sent it.
   Map<String, Object?> toRecoveryApiJson({
     required Set<SocialPlatform> selectedPlatforms,
     String? caption,
@@ -584,6 +628,7 @@ class PlatformPublishSettings {
             'shareToFeed': instagramShareToFeed,
             if (instagramIsAiGenerated != null)
               'isAiGenerated': instagramIsAiGenerated,
+            ..._automaticFirstCommentJson(SocialPlatform.instagramReels),
           },
         if (selectedPlatforms.contains(SocialPlatform.facebookReels) &&
             facebookPublishMode != null)
@@ -595,6 +640,7 @@ class PlatformPublishSettings {
             },
             if (facebookIsAiGenerated != null)
               'isAiGenerated': facebookIsAiGenerated,
+            ..._automaticFirstCommentJson(SocialPlatform.facebookReels),
           },
         if (selectedPlatforms.contains(SocialPlatform.threads))
           'THREADS': (threadsTopicTag == null && caption != null
@@ -653,9 +699,16 @@ class PlatformPublishSettings {
         if (threadsTopicTag != null) 'threadsTopicTag': threadsTopicTag,
         // Written only when typed, so drafts without them keep their earlier
         // shape (and their upload receipts and change checks still match).
-        if (reminderFirstComment.isNotEmpty)
-          'reminderFirstComment': reminderFirstComment,
+        if (firstComment.isNotEmpty) 'reminderFirstComment': firstComment,
         if (reminderNote.isNotEmpty) 'reminderNote': reminderNote,
+        if (firstCommentAutomaticPlatforms
+            .any(automaticFirstCommentBrands.contains))
+          'firstCommentAutomaticPlatforms': [
+            for (final platform in SocialPlatform.values)
+              if (automaticFirstCommentBrands.contains(platform) &&
+                  firstCommentAutomaticPlatforms.contains(platform))
+                platform.apiValue,
+          ],
       };
 
   factory PlatformPublishSettings.fromDraftJson(
@@ -752,8 +805,11 @@ class PlatformPublishSettings {
           : null,
       // Optional and newer than the manifest; drafts saved earlier, and a
       // damaged value, read as no text, never as a broken draft.
-      reminderFirstComment: _optionalText(json['reminderFirstComment']),
+      firstComment: _optionalText(json['reminderFirstComment']),
       reminderNote: _optionalText(json['reminderNote']),
+      // Newer than the manifest; a damaged value only loses the record.
+      firstCommentAutomaticPlatforms: _readFirstCommentAutomaticPlatforms(
+          json['firstCommentAutomaticPlatforms']),
     );
   }
 
@@ -788,8 +844,10 @@ class PlatformPublishSettings {
           other.facebookPublishMode == facebookPublishMode &&
           other.facebookIsAiGenerated == facebookIsAiGenerated &&
           other.threadsTopicTag == threadsTopicTag &&
-          other.reminderFirstComment == reminderFirstComment &&
-          other.reminderNote == reminderNote;
+          other.firstComment == firstComment &&
+          other.reminderNote == reminderNote &&
+          setEquals(other.firstCommentAutomaticPlatforms,
+              firstCommentAutomaticPlatforms);
 
   @override
   int get hashCode => Object.hashAll([
@@ -825,8 +883,12 @@ class PlatformPublishSettings {
         facebookPublishMode,
         facebookIsAiGenerated,
         threadsTopicTag,
-        reminderFirstComment,
+        firstComment,
         reminderNote,
+        Object.hashAll([
+          for (final platform in SocialPlatform.values)
+            if (firstCommentAutomaticPlatforms.contains(platform)) platform,
+        ]),
       ]);
 }
 
@@ -912,6 +974,17 @@ bool? _optionalDeclarationBool(Map<String, Object?> json, String key) {
 }
 
 String _optionalText(Object? value) => value is String ? value : '';
+
+/// The automatic Instagram and Facebook channels a draft's send recorded
+/// for the first comment; anything else in the list is ignored, and a value
+/// that is not a list reads as none.
+Set<SocialPlatform> _readFirstCommentAutomaticPlatforms(Object? value) {
+  if (value is! List) return const {};
+  return Set.unmodifiable({
+    for (final platform in automaticFirstCommentBrands)
+      if (value.contains(platform.apiValue)) platform,
+  });
+}
 
 String _stringOrDefault(Object? value) {
   if (value == null) return '';

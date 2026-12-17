@@ -77,6 +77,7 @@ import 'clip_group_submission.dart';
 import 'clip_segmenter.dart';
 import 'clip_split_draft_service.dart';
 import 'fast_clip_segmenter.dart';
+import 'first_comment_targets.dart';
 import 'clip_split_plan.dart';
 import 'clip_split_progress.dart';
 import 'clip_split_screen.dart';
@@ -5652,7 +5653,7 @@ class _UploaderScreenState extends State<UploaderScreen>
             usePlatformCaptions: previousCaptionSettings.usePlatformCaptions,
             platformCaptions: previousCaptionSettings.platformCaptions,
             aiCaptionPlatforms: previousCaptionSettings.aiCaptionPlatforms,
-            reminderFirstComment: previousCaptionSettings.reminderFirstComment,
+            firstComment: previousCaptionSettings.firstComment,
             reminderNote: previousCaptionSettings.reminderNote,
           );
           _platformSettingsFromRestoredDraft = false;
@@ -6966,6 +6967,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     // effect. If the app is killed after the server commits but before the
     // response arrives, reopening this draft reuses the same request ID and
     // cannot create a second post/quota charge.
+    _recordFirstCommentPlatformsForSend();
     final submittedDraft = await _persistCurrentDraft(showSavedMessage: false);
     if (submittedDraft == null) return null;
     final submittedDraftId = submittedDraft.id;
@@ -7815,7 +7817,8 @@ class _UploaderScreenState extends State<UploaderScreen>
         if (error.code == socialAccountLockedCode ||
             error.code == socialAccountReconnectRequiredCode ||
             error.code == accountSetInvalidCode ||
-            error.code == platformTargetUnavailableCode) {
+            error.code == platformTargetUnavailableCode ||
+            error.code == firstCommentNotAvailableCode) {
           // Nothing was sent. Reload so the account set choice and channel
           // list match the server before the member tries again.
           unawaited(_loadConnections());
@@ -8816,6 +8819,9 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 platformSettings: _resolvedPlatformSettings,
                                 connectionDisplayNames: _reviewIdentities,
                                 reminderPlatforms: _reminderChannelPlatforms,
+                                automaticFirstCommentPlatforms:
+                                    _automaticFirstCommentPlatformsOf(
+                                        _selectedPlatforms),
                                 tiktokDraftCaptionIncluded:
                                     _tikTokDraftCaptionIncluded,
                                 coverResult: _coverResult,

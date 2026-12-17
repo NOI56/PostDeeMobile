@@ -57,10 +57,10 @@ void main() {
     expect(find.text('For reminder channels'), findsOneWidget);
     expect(find.text('First comment'), findsOneWidget);
     expect(find.text('Note to self'), findsOneWidget);
-    expect(find.text('0/2200'), findsOneWidget);
+    expect(find.text('0/2196'), findsOneWidget);
     expect(find.text('0/1000'), findsOneWidget);
     await type(tester, 'web-composer-reminder-first-comment', 'Price 199');
-    expect(find.text('9/2200'), findsOneWidget);
+    expect(find.text('9/2196'), findsOneWidget);
 
     await toggleChannel(tester, 'INSTAGRAM_PERSONAL');
     expect(_key('web-composer-reminder-texts'), findsNothing);

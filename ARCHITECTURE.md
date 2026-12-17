@@ -382,7 +382,10 @@ Current mobile pieces:
   settings apart from an optional first comment and note to self
   (2026-12-17: one of each per post, kept in `PlatformPublishSettings` and
   sent as `firstComment` / `note` in each reminder platform's settings; the
-  finish screen shows the note and copies the comment) and splits a mixed choice into one post per channel in one send
+  finish screen shows the note and copies the comment; since round 2 the
+  same `firstComment` also goes in the `INSTAGRAM_REELS` / `FACEBOOK_REELS`
+  settings when the connection says `firstCommentEnabled`, and the API maps
+  it to PostProxy's `first_comment`) and splits a mixed choice into one post per channel in one send
   group (`uploader_reminder_channels.dart`; the website splits automatic and
   reminder channels into two posts, `web_composer_reminder_split.dart`). A
   `post_reminder` push (`shell_push_wiring.dart`, moved out of

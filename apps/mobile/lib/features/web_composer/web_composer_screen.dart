@@ -47,6 +47,7 @@ import '../uploader/platform_publish_preflight.dart';
 import '../uploader/platform_publish_settings.dart';
 import '../uploader/post_quota_strip.dart';
 import '../uploader/publish_schedule_panel.dart';
+import '../uploader/first_comment_targets.dart';
 import '../uploader/reminder_post_texts_card.dart';
 import '../uploader/threads_topic.dart' show threadsCaptionMaxLength;
 import '../uploader/tiktok_publishing_settings_sheet.dart';
@@ -278,7 +279,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       _result == null &&
       (_file != null ||
           _caption.text.trim().isNotEmpty ||
-          _settings.reminderFirstComment.trim().isNotEmpty ||
+          _settings.firstComment.trim().isNotEmpty ||
           _settings.reminderNote.trim().isNotEmpty);
 
   // ---------------------------------------------------------------- loading
@@ -1276,6 +1277,11 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       }
 
       setState(() => _phase = _SubmitPhase.sending);
+      // The automatic channels that take the first comment, as their
+      // connections say now; every request of this send carries the same.
+      final sent = settings.copyWith(
+          firstCommentAutomaticPlatforms:
+              _automaticFirstCommentPlatformsOf(platforms));
       // Reminder channels chosen with automatic ones go as two posts.
       final groups = webComposerPostGroups(
           requestId: _requestId,
@@ -1288,7 +1294,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
           videoS3Key: upload.videoS3Key,
           platforms: [for (final platform in group.platforms) platform.apiValue],
           platformSettings:
-              settings.toApiJson(selectedPlatforms: group.platforms.toSet()),
+              sent.toApiJson(selectedPlatforms: group.platforms.toSet()),
           scheduledAt: scheduledAt,
           accountSet: _accountSetForRequest,
           sendGroupId: groups.length > 1 ? _requestId : null,
@@ -1357,6 +1363,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
         case accountSetInvalidCode:
         case platformTargetUnavailableCode:
         case planPlatformNotIncludedCode:
+        case firstCommentNotAvailableCode:
           // Nothing was sent; match the channel list to the server again.
           unawaited(_loadConnections());
       }
@@ -1395,7 +1402,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       _settings = _settings.copyWith(
           youtubeTitle: '',
           youtubeAiTitle: '',
-          reminderFirstComment: '',
+          firstComment: '',
           reminderNote: '');
       _tikTokSavedBinding = null;
       _scheduled = false;
@@ -1955,28 +1962,44 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     );
   }
 
-  /// The first comment and note to self of a reminder post (2026-12-17),
-  /// while the choice holds a reminder channel. Hidden otherwise; what was
-  /// typed stays, and only reminder channels are sent it.
+  /// The automatic Instagram and Facebook channels among [platforms] whose
+  /// connection says PostDee posts the first comment (round 2,
+  /// 2026-12-17). Older servers never say so, so they are never sent one.
+  Set<SocialPlatform> _automaticFirstCommentPlatformsOf(
+          Iterable<SocialPlatform> platforms) =>
+      automaticFirstCommentPlatforms(platforms, _connectionFor);
+
+  /// The post's first comment, while a chosen channel takes it (a reminder
+  /// channel, 2026-12-17, or since round 2 an automatic Instagram or
+  /// Facebook channel whose connection says so), and the note to self with
+  /// a reminder channel. Hidden otherwise; what was typed stays, and only
+  /// those channels are sent it. Titled for reminder channels only when
+  /// they alone take the comment.
   Widget _reminderTextsSection(BuildContext context) {
-    if (!_selected.any((platform) => platform.isReminder)) {
-      return const SizedBox.shrink();
+    final targets = FirstCommentTargets.of(_selected,
+        automatic: _automaticFirstCommentPlatformsOf(_selected));
+    if (targets == null) return const SizedBox.shrink();
+    final card = ReminderPostTextsCard(
+      key: const ValueKey('web-composer-reminder-texts'),
+      keyPrefix: 'web-composer-reminder',
+      showTitle: false,
+      targets: targets,
+      firstComment: _settings.firstComment,
+      note: _settings.reminderNote,
+      readOnly: _phase != _SubmitPhase.idle || _result != null,
+      onFirstCommentChanged: (text) =>
+          setState(() => _settings = _settings.copyWith(firstComment: text)),
+      onNoteChanged: (text) =>
+          setState(() => _settings = _settings.copyWith(reminderNote: text)),
+    );
+    if (targets != FirstCommentTargets.reminder) {
+      return Padding(
+          padding: const EdgeInsets.only(bottom: AppTheme.spaceXl),
+          child: card);
     }
     return WebComposerSection(
-      title: _t('สำหรับช่องทางแจ้งเตือน', 'For reminder channels'),
-      child: ReminderPostTextsCard(
-        key: const ValueKey('web-composer-reminder-texts'),
-        keyPrefix: 'web-composer-reminder',
-        showTitle: false,
-        firstComment: _settings.reminderFirstComment,
-        note: _settings.reminderNote,
-        readOnly: _phase != _SubmitPhase.idle || _result != null,
-        onFirstCommentChanged: (text) => setState(() =>
-            _settings = _settings.copyWith(reminderFirstComment: text)),
-        onNoteChanged: (text) =>
-            setState(() => _settings = _settings.copyWith(reminderNote: text)),
-      ),
-    );
+        title: _t('สำหรับช่องทางแจ้งเตือน', 'For reminder channels'),
+        child: card);
   }
 
   Widget _timeSection(BuildContext context) => WebComposerSection(

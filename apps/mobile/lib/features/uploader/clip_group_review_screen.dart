@@ -118,6 +118,7 @@ class ClipGroupReviewScreen extends StatefulWidget {
     this.connectionDisplayNames = const {},
     this.tiktokDraftCaptionIncluded = true,
     this.reminderPlatforms = const {},
+    this.automaticFirstCommentPlatforms = const {},
     this.sharedCaptionEditorBuilder,
     this.initialStage = 0,
     this.onOpenPost,
@@ -151,6 +152,9 @@ class ClipGroupReviewScreen extends StatefulWidget {
 
   /// See [PublishReviewChannelList.reminderPlatforms].
   final Set<SocialPlatform> reminderPlatforms;
+
+  /// See [PublishReviewChannelList.automaticFirstCommentPlatforms].
+  final Set<SocialPlatform> automaticFirstCommentPlatforms;
   final ClipGroupSharedCaptionEditorBuilder? sharedCaptionEditorBuilder;
   final int initialStage;
   final ValueChanged<String>? onOpenPost;
@@ -1732,6 +1736,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
       connectionDisplayNames: widget.connectionDisplayNames,
       tiktokDraftCaptionIncluded: widget.tiktokDraftCaptionIncluded,
       reminderPlatforms: widget.reminderPlatforms,
+      automaticFirstCommentPlatforms: widget.automaticFirstCommentPlatforms,
       // Each part keeps its own time, shown on the part.
       scheduledAt: null,
       showYouTubeTitle: false,
@@ -2019,6 +2024,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                 connectionDisplayNames: widget.connectionDisplayNames,
                 tiktokDraftCaptionIncluded: widget.tiktokDraftCaptionIncluded,
                 reminderPlatforms: widget.reminderPlatforms,
+                automaticFirstCommentPlatforms:
+                    widget.automaticFirstCommentPlatforms,
                 coverResult: draft.cover?.toEditorResult(),
                 videoAspectLabel: draft.videoWidth == null ||
                         draft.videoHeight == null

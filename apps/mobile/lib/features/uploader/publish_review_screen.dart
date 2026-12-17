@@ -17,6 +17,7 @@ import '../shared/postdee_toast.dart';
 import 'clip_display_name.dart';
 import 'cover_editor_screen.dart';
 import 'cover_image_processor.dart';
+import 'first_comment_targets.dart';
 import 'picture_content_box.dart';
 import 'picture_content_cover.dart';
 import 'platform_publish_settings.dart';
@@ -142,6 +143,7 @@ class PublishReviewSummary extends StatelessWidget {
     this.platformFooters = const {},
     this.tiktokDraftCaptionIncluded = true,
     this.reminderPlatforms = const {},
+    this.automaticFirstCommentPlatforms = const {},
   });
 
   final String videoName;
@@ -178,6 +180,9 @@ class PublishReviewSummary extends StatelessWidget {
 
   /// See [PublishReviewChannelList.reminderPlatforms].
   final Set<SocialPlatform> reminderPlatforms;
+
+  /// See [PublishReviewChannelList.automaticFirstCommentPlatforms].
+  final Set<SocialPlatform> automaticFirstCommentPlatforms;
 
   String _scheduleLabel(BuildContext context) {
     final at = scheduledAt;
@@ -335,6 +340,7 @@ class PublishReviewSummary extends StatelessWidget {
           platformFooters: platformFooters,
           tiktokDraftCaptionIncluded: tiktokDraftCaptionIncluded,
           reminderPlatforms: reminderPlatforms,
+          automaticFirstCommentPlatforms: automaticFirstCommentPlatforms,
         ),
         if (showSchedule) ...[
           const SizedBox(height: 9),
@@ -375,6 +381,7 @@ class PublishReviewChannelList extends StatelessWidget {
     this.showYouTubeTitle = true,
     this.tiktokDraftCaptionIncluded = true,
     this.reminderPlatforms = const {},
+    this.automaticFirstCommentPlatforms = const {},
   });
 
   final List<SocialPlatform> platforms;
@@ -383,6 +390,12 @@ class PublishReviewChannelList extends StatelessWidget {
   /// channels, 2026-12-16): PostDee only reminds the member to post them, so
   /// their rows show that instead of automatic-post settings.
   final Set<SocialPlatform> reminderPlatforms;
+
+  /// The automatic Instagram and Facebook channels whose connection says
+  /// PostDee posts the first comment (round 2, 2026-12-17,
+  /// first_comment_targets.dart). Those among [platforms] show the post's
+  /// first comment too.
+  final Set<SocialPlatform> automaticFirstCommentPlatforms;
 
   /// Settings already resolved for the caption.
   final PlatformPublishSettings platformSettings;
@@ -409,6 +422,30 @@ class PublishReviewChannelList extends StatelessWidget {
 
   bool _isReminder(SocialPlatform platform) =>
       reminderPlatforms.contains(platform) || platform.isReminder;
+
+  /// The chosen automatic channels that take the first comment.
+  Set<SocialPlatform> get _automaticFirstComment => {
+        for (final platform in platforms)
+          if (!_isReminder(platform) &&
+              automaticFirstCommentBrands.contains(platform) &&
+              automaticFirstCommentPlatforms.contains(platform))
+            platform,
+      };
+
+  FirstCommentTargets? get _firstCommentTargets {
+    final reminder = platforms.any(_isReminder);
+    final automatic = _automaticFirstComment.isNotEmpty;
+    if (reminder && automatic) return FirstCommentTargets.both;
+    if (reminder) return FirstCommentTargets.reminder;
+    if (automatic) return FirstCommentTargets.automatic;
+    return null;
+  }
+
+  /// The channel whose settings hold the post's texts: the first reminder
+  /// channel, else the first automatic one that takes the comment.
+  SocialPlatform? get _firstCommentHolder =>
+      platforms.where(_isReminder).firstOrNull ??
+      platforms.where(_automaticFirstComment.contains).firstOrNull;
 
   @override
   Widget build(BuildContext context) {
@@ -462,12 +499,15 @@ class PublishReviewChannelList extends StatelessWidget {
             reminder: _isReminder(platform),
           ),
         // The first comment and the note belong to the whole post, so they
-        // show once under the channels (reminder channels, 2026-12-17).
-        if (platforms.where(_isReminder).firstOrNull case final reminder?)
+        // show once under the channels (reminder channels, 2026-12-17; an
+        // automatic Instagram or Facebook channel takes the comment since
+        // round 2).
+        if (_firstCommentHolder case final holder?)
           ReminderPostTextsSummary(
             key: const ValueKey('publish-review-reminder-texts'),
-            firstComment: _settingsFor(reminder).reminderFirstComment,
-            note: _settingsFor(reminder).reminderNote,
+            firstComment: _settingsFor(holder).firstComment,
+            note: _settingsFor(holder).reminderNote,
+            targets: _firstCommentTargets!,
           ),
         if (platforms.contains(SocialPlatform.youtubeShorts)) ...[
           const YouTubeUploadNotice(),

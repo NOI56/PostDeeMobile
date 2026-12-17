@@ -62,13 +62,13 @@ export type PlatformSettings = Partial<{
   INSTAGRAM_REELS: {
     shareToFeed: boolean;
     isAiGenerated?: boolean;
-  } & PlatformCaptionSettings;
+  } & AutomaticFirstCommentSettings & PlatformCaptionSettings;
   FACEBOOK_REELS: {
     // Facebook Reels publish to Pages. Keep the internal key for stored posts;
     // PAGE_DRAFT means an unpublished Reel on the Page.
     publishMode: 'PUBLISH' | 'PAGE_DRAFT';
     isAiGenerated?: boolean;
-  } & PlatformCaptionSettings;
+  } & AutomaticFirstCommentSettings & PlatformCaptionSettings;
   THREADS: {
     // One optional topic tag, stored without the leading '#'. POST /posts
     // refuses an invalid one with THREADS_TOPIC_INVALID (threadsPlatform.ts).
@@ -98,13 +98,26 @@ export type ReminderPlatformSettings = PlatformCaptionSettings & {
   note?: string;
 };
 
-export const reminderFirstCommentMaxLength = 2200;
+// Automatic first comment (2026-12-17): the same one-per-post first comment
+// on an Instagram professional or Facebook Page Reel, which PostProxy posts
+// under the Reel right after publishing (postProxyPostMapping.ts). POST
+// /posts refuses it with FIRST_COMMENT_NOT_AVAILABLE when another provider
+// would publish the post (automaticFirstComment.ts). It is read like a
+// reminder first comment; the note to self stays on reminder platforms.
+type AutomaticFirstCommentSettings = {
+  firstComment?: string;
+};
+
+// PostProxy's Instagram first comment limit (2,196 characters), held on
+// every platform that takes a first comment since 2026-12-17 (2,200 before,
+// on reminder platforms only).
+export const firstCommentMaxLength = 2196;
 export const reminderNoteMaxLength = 1000;
 
 export type ReminderTextKey = 'firstComment' | 'note';
 
 export const reminderTextMaxLengths: Readonly<Record<ReminderTextKey, number>> = {
-  firstComment: reminderFirstCommentMaxLength,
+  firstComment: firstCommentMaxLength,
   note: reminderNoteMaxLength
 };
 
@@ -338,6 +351,23 @@ const readInstagramSettings = (
       }
     : undefined;
 
+// Instagram and Facebook Reels: an optional automatic first comment beside
+// the other choices (read around them like the caption). Held to the limit
+// on new requests only; a stored snapshot is read back at any length.
+const readSettingsWithFirstComment = <T extends object>(
+  value: unknown,
+  readSettings: (value: unknown) => T | undefined,
+  enforceLimits: boolean
+): (T & AutomaticFirstCommentSettings) | undefined => {
+  if (!isRecord(value)) return undefined;
+  if (!Object.prototype.hasOwnProperty.call(value, 'firstComment')) return readSettings(value);
+  const { firstComment, ...settings } = value;
+  const text = readReminderText(firstComment, enforceLimits ? firstCommentMaxLength : undefined);
+  if (!text.ok) return undefined;
+  const parsed = readSettings(settings);
+  return parsed && { ...parsed, ...(text.value !== undefined ? { firstComment: text.value } : {}) };
+};
+
 const readFacebookSettings = (
   value: unknown
 ): PlatformSettings['FACEBOOK_REELS'] | undefined =>
@@ -429,13 +459,15 @@ const readPlatformSettingsSnapshot = (
       }
       settings = { ...settings, YOUTUBE_SHORTS: parsed };
     } else if (platform === 'INSTAGRAM_REELS') {
-      const parsed = readSettingsWithCaption(value.INSTAGRAM_REELS, readInstagramSettings);
+      const parsed = readSettingsWithCaption(value.INSTAGRAM_REELS, (settings) =>
+        readSettingsWithFirstComment(settings, readInstagramSettings, !allowLegacyShapes));
       if (!parsed) {
         return { ok: false };
       }
       settings = { ...settings, INSTAGRAM_REELS: parsed };
     } else if (platform === 'FACEBOOK_REELS') {
-      const parsed = readSettingsWithCaption(value.FACEBOOK_REELS, readFacebookSettings);
+      const parsed = readSettingsWithCaption(value.FACEBOOK_REELS, (settings) =>
+        readSettingsWithFirstComment(settings, readFacebookSettings, !allowLegacyShapes));
       if (!parsed) {
         return { ok: false };
       }
@@ -540,7 +572,9 @@ export const arePlatformSettingsEqual = (
         normalizedLeft.INSTAGRAM_REELS?.shareToFeed ===
         normalizedRight.INSTAGRAM_REELS?.shareToFeed &&
         normalizedLeft.INSTAGRAM_REELS?.isAiGenerated ===
-        normalizedRight.INSTAGRAM_REELS?.isAiGenerated
+        normalizedRight.INSTAGRAM_REELS?.isAiGenerated &&
+        normalizedLeft.INSTAGRAM_REELS?.firstComment ===
+        normalizedRight.INSTAGRAM_REELS?.firstComment
       );
     }
 
@@ -559,7 +593,9 @@ export const arePlatformSettingsEqual = (
       normalizedLeft.FACEBOOK_REELS?.publishMode ===
       normalizedRight.FACEBOOK_REELS?.publishMode &&
       normalizedLeft.FACEBOOK_REELS?.isAiGenerated ===
-      normalizedRight.FACEBOOK_REELS?.isAiGenerated
+      normalizedRight.FACEBOOK_REELS?.isAiGenerated &&
+      normalizedLeft.FACEBOOK_REELS?.firstComment ===
+      normalizedRight.FACEBOOK_REELS?.firstComment
     );
   });
 };

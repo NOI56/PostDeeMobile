@@ -243,6 +243,8 @@ extension _UploaderClipGroups on _UploaderScreenState {
           connectionDisplayNames: Map.of(_reviewIdentities),
           tiktokDraftCaptionIncluded: _tikTokDraftCaptionIncluded,
           reminderPlatforms: Set.of(_reminderChannelPlatforms),
+          automaticFirstCommentPlatforms:
+              _automaticFirstCommentPlatformsOf(automaticFirstCommentBrands),
           onOpenPost: (postId) {
             if (mounted && session.isCurrent) _openOriginalPost(postId);
           },

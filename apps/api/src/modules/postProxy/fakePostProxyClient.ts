@@ -142,6 +142,18 @@ export const createFakePostProxyClient = ({
       };
     });
 
+  // PostProxy's optional first_comment (2026-12-17): a string, at most
+  // 2,196 characters on Instagram. PostProxy posts it after the post.
+  const checkFirstComments = (operation: string, parameters: PostProxyPlatformParameters | undefined) => {
+    for (const [platform, values] of Object.entries(parameters ?? {})) {
+      if (!values || !Object.prototype.hasOwnProperty.call(values, 'first_comment')) continue;
+      const firstComment = values.first_comment;
+      if (typeof firstComment !== 'string' || (platform === 'instagram' && firstComment.length > 2196)) {
+        throw validation(operation, 'first_comment is invalid');
+      }
+    }
+  };
+
   const postStatus = (draft: boolean, scheduledAt: string | null) =>
     draft ? 'draft' : scheduledAt ? 'scheduled' : 'processing';
 
@@ -274,6 +286,7 @@ export const createFakePostProxyClient = ({
       enter('createPost');
       return replay('createPost', input.idempotencyKey, () => {
         readGroup('createPost', input.groupId);
+        checkFirstComments('createPost', input.platforms);
         const draft = input.draft ?? false;
         const scheduledAt = input.scheduledAt ?? null;
         const post = {
@@ -310,6 +323,7 @@ export const createFakePostProxyClient = ({
         if (!post.scheduledAt || Date.parse(post.scheduledAt) - now().getTime() <= editLockMs) {
           throw validation('updatePost', 'Post can no longer be edited');
         }
+        checkFirstComments('updatePost', input.platforms);
         const previousInput = postInputs.get(id) ?? { scheduledAt: post.scheduledAt };
         postInputs.set(id, {
           ...previousInput,

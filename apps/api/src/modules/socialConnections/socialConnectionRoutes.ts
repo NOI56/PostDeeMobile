@@ -459,7 +459,9 @@ export const registerSocialConnectionRoutes = (
     // Post videos are always public, and an inbox draft goes without the
     // caption. With direct TikTok (PostDee's own TikTok app) the creator's
     // own privacy choices apply and inbox drafts keep the caption. PostPeer
-    // mode keeps today's shape.
+    // mode keeps today's shape. INSTAGRAM_REELS and FACEBOOK_REELS entries
+    // carry `firstCommentEnabled` (2026-12-17): only PostProxy posts an
+    // automatic first comment, and POST /posts refuses one elsewhere.
     const withDirectPost = (status: SocialConnectionStatus) =>
       status.platform === 'TIKTOK'
         ? {
@@ -470,11 +472,13 @@ export const registerSocialConnectionRoutes = (
                 : { directPostPublicOnly: !postProxyTikTokPrivateOnly, inboxDraftCaptionIncluded: false }
               : {})
           }
-        : status.platform === 'FACEBOOK_REELS' ? { ...status, pageDraftEnabled: !postProxyShape }
+        : status.platform === 'FACEBOOK_REELS'
+          ? { ...status, pageDraftEnabled: !postProxyShape, firstCommentEnabled: postProxyShape }
           // Instagram can also be connected through Facebook sign-in (an
           // account linked to a Page) where PostProxy connects it
           // (2026-12-16): the connect request's `instagramLogin`.
-          : status.platform === 'INSTAGRAM_REELS' ? { ...status, facebookLoginAvailable: postProxyShape }
+          : status.platform === 'INSTAGRAM_REELS'
+            ? { ...status, facebookLoginAvailable: postProxyShape, firstCommentEnabled: postProxyShape }
             : status;
     // With the PostProxy publisher an account the provider rules do not
     // accept cannot post: one saved through PostPeer, or with direct TikTok a

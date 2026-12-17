@@ -15,6 +15,53 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Automatic first comment on Instagram professional and Facebook Pages (2026-12-17, local candidate)
+
+- Round 2 of the first comment: the post's one optional first comment now
+  also goes to the automatic Instagram professional channel
+  (`INSTAGRAM_REELS`) and Facebook Page (`FACEBOOK_REELS`). PostProxy posts it
+  as a comment right after the Reel is published. TikTok, YouTube and Threads
+  are unchanged (round 3); the note to self stays reminder-only.
+- `POST /posts`: `platformSettings.INSTAGRAM_REELS` and `FACEBOOK_REELS`
+  accept optional `firstComment`: a string, trimmed; empty after trimming is
+  accepted and not stored; longer than 2,196 UTF-16 units after trimming,
+  `null` or any other type is `400 INVALID_PLATFORM_SETTINGS`. Stored
+  settings read it back at any length. Idempotent replays, send groups and
+  submission recovery compare it. `TIKTOK`, `YOUTUBE_SHORTS` and `THREADS`
+  still refuse the key, and `note` stays refused on automatic platforms.
+- New `409 FIRST_COMMENT_NOT_AVAILABLE` ("Automatic first comments are not
+  available for this account yet. Remove the first comment and try again."):
+  a post whose Instagram or Facebook settings carry `firstComment` but which
+  would not be published by PostProxy (`SOCIAL_PUBLISHER` other than
+  `postproxy`, or a member on the free plan's PostPeer path with
+  `SOCIAL_FREE_PLAN_PUBLISHER=postpeer`). Refused before anything is stored,
+  charged or queued, so the comment is never dropped silently.
+- PostProxy publishing: Instagram Reel and Facebook Reel parameters add
+  `first_comment` when the stored settings carry it (PostProxy reference
+  checked 2026-12-17: optional strings, Instagram reel format up to 2,196
+  characters; no webhook reports a failed comment). Caption edits and new
+  times send no Instagram or Facebook parameters, so PostProxy keeps the
+  comment; publish now creates the post again from the stored settings with
+  it. The test fake PostProxy client records it and refuses a non-string or
+  an Instagram one over 2,196 characters, as PostProxy does.
+- `GET /social-connections` (and every response that returns the connection
+  lists): `INSTAGRAM_REELS` and `FACEBOOK_REELS` entries carry
+  `firstCommentEnabled: true` exactly when the member posts them through
+  PostProxy (the rule behind `facebookLoginAvailable`), else `false`. Clients
+  treat a missing field as `false`.
+- `PATCH /posts/:id/caption` keeps its meaning: `firstComment` and `note`
+  edit reminder platforms only. An automatic first comment cannot be edited
+  after the post is created in this round; every edit, new time and publish
+  now keeps it.
+- The first comment limit on reminder platforms drops from 2,200 to 2,196
+  UTF-16 units for new requests and `PATCH /posts/:id/caption`; stored texts
+  still read at any length. The note stays at 1,000.
+- No migration (the text lives in the `Post.platformSettings` JSON). Deploy
+  order: this API before app builds that send the automatic first comment.
+  An older API build cannot read stored posts whose `INSTAGRAM_REELS` or
+  `FACEBOOK_REELS` settings hold `firstComment` (it treats them as invalid
+  settings), so a rollback must remove that key from stored settings first.
+
 ## First comment and note to self on reminder channels (2026-12-17, local candidate)
 
 - Round 1 of reminder-posting extras: a post to reminder platforms

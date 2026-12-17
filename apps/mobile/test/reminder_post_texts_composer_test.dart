@@ -207,7 +207,7 @@ void main() {
     expect(_text('หลังโพสต์เสร็จ คัดลอกคอมเมนต์นี้ไปวางใต้โพสต์ได้'),
         findsOneWidget);
     expect(_text('โน้ตนี้เห็นแค่คุณ ไม่ถูกโพสต์ออกไป'), findsOneWidget);
-    expect(_text('0/2200'), findsOneWidget);
+    expect(_text('0/2196'), findsOneWidget);
     expect(_text('0/1000'), findsOneWidget);
 
     await _type(tester, 'uploader-reminder-first-comment', 'ราคา 199 บาท');
@@ -216,7 +216,7 @@ void main() {
         tester
             .widget<Text>(_key('uploader-reminder-first-comment-counter'))
             .data,
-        '${'ราคา 199 บาท'.length}/2200');
+        '${'ราคา 199 บาท'.length}/2196');
     expect(tester.widget<Text>(_key('uploader-reminder-note-counter')).data,
         '${'ใช้เพลงฮิต'.length}/1000');
 
@@ -254,7 +254,7 @@ void main() {
         '1000/1000');
     await _type(tester, 'uploader-reminder-first-comment', 'x' * 2300);
     expect(_fieldText(tester, 'uploader-reminder-first-comment').length,
-        reminderFirstCommentMaxLength);
+        firstCommentMaxLength);
     expect(tester.takeException(), isNull);
   });
 
@@ -278,7 +278,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final saved = fixture.store.drafts.values.single.platformSettings;
-    expect(saved.reminderFirstComment, 'LINE @shop');
+    expect(saved.firstComment, 'LINE @shop');
     expect(saved.reminderNote, 'Song A');
   });
 
@@ -384,7 +384,7 @@ void main() {
     testWidgets('shows nothing without texts or without a reminder channel',
         (tester) async {
       await pumpList(tester, const [SocialPlatform.instagramPersonal],
-          const PlatformPublishSettings(reminderFirstComment: '   '));
+          const PlatformPublishSettings(firstComment: '   '));
       expect(_key('publish-review-reminder-texts'), findsOneWidget);
       expect(find.text('For reminder channels'), findsNothing);
       expect(_key('publish-review-reminder-first-comment'), findsNothing);
@@ -393,7 +393,7 @@ void main() {
           tester,
           const [SocialPlatform.instagramReels],
           const PlatformPublishSettings(
-              reminderFirstComment: 'Comment', reminderNote: 'Note'));
+              firstComment: 'Comment', reminderNote: 'Note'));
       expect(_key('publish-review-reminder-texts'), findsNothing);
       expect(_key('publish-review-reminder-first-comment'), findsNothing);
       expect(_key('publish-review-reminder-note'), findsNothing);
@@ -408,7 +408,7 @@ void main() {
             SocialPlatform.facebookGroup,
           ],
           const PlatformPublishSettings(
-              reminderFirstComment: 'Comment', reminderNote: 'Note'));
+              firstComment: 'Comment', reminderNote: 'Note'));
       expect(find.text('For reminder channels'), findsOneWidget);
       expect(find.text('First comment'), findsOneWidget);
       expect(find.text('Note to self'), findsOneWidget);
@@ -458,7 +458,7 @@ void main() {
             platformSettings: id == sourceId
                 ? const PlatformPublishSettings()
                 : const PlatformPublishSettings(
-                    reminderFirstComment: 'Old comment',
+                    firstComment: 'Old comment',
                     reminderNote: 'Old note'),
             clipGroupId: groupId,
             isClipGroupSource: id == sourceId));
@@ -508,7 +508,7 @@ void main() {
 
       for (final id in partIds) {
         final settings = fixture.store.drafts[id]!.platformSettings;
-        expect(settings.reminderFirstComment, 'New comment', reason: id);
+        expect(settings.firstComment, 'New comment', reason: id);
         expect(settings.reminderNote, 'Old note', reason: id);
         expect(
             settings.toApiJson(

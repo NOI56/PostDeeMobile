@@ -5,8 +5,8 @@ import {
   createDefaultPlatformSettings,
   normalizePersistedPlatformSettings,
   readPlatformSettings,
+  firstCommentMaxLength,
   readReminderPostTexts,
-  reminderFirstCommentMaxLength,
   reminderNoteMaxLength
 } from './platformSettings.js';
 
@@ -369,7 +369,9 @@ describe('reminder platform first comment and note', () => {
   const platforms = ['INSTAGRAM_PERSONAL', 'FACEBOOK_PROFILE', 'FACEBOOK_GROUP'] as const;
 
   it('exports the limits in UTF-16 units', () => {
-    expect([reminderFirstCommentMaxLength, reminderNoteMaxLength]).toEqual([2200, 1000]);
+    // PostProxy's Instagram first comment limit (2026-12-17), the same on
+    // every platform that takes a first comment.
+    expect([firstCommentMaxLength, reminderNoteMaxLength]).toEqual([2196, 1000]);
   });
 
   it.each(platforms)('accepts, trims and stores both texts beside the caption on %s', (platform) => {
@@ -391,10 +393,10 @@ describe('reminder platform first comment and note', () => {
   });
 
   it('counts UTF-16 units after trimming, so long Thai text is refused at the server limit', () => {
-    const atLimit = { firstComment: ` ${'x'.repeat(2200)} `, note: ` ${'y'.repeat(1000)} ` };
+    const atLimit = { firstComment: ` ${'x'.repeat(2196)} `, note: ` ${'y'.repeat(1000)} ` };
     expect(readPlatformSettings({ INSTAGRAM_PERSONAL: atLimit }, ['INSTAGRAM_PERSONAL']))
-      .toEqual({ ok: true, value: { INSTAGRAM_PERSONAL: { firstComment: 'x'.repeat(2200), note: 'y'.repeat(1000) } } });
-    expect(readPlatformSettings({ INSTAGRAM_PERSONAL: { firstComment: 'x'.repeat(2201) } }, ['INSTAGRAM_PERSONAL']))
+      .toEqual({ ok: true, value: { INSTAGRAM_PERSONAL: { firstComment: 'x'.repeat(2196), note: 'y'.repeat(1000) } } });
+    expect(readPlatformSettings({ INSTAGRAM_PERSONAL: { firstComment: 'x'.repeat(2197) } }, ['INSTAGRAM_PERSONAL']))
       .toEqual({ ok: false });
     expect(readPlatformSettings({ INSTAGRAM_PERSONAL: { note: 'y'.repeat(1001) } }, ['INSTAGRAM_PERSONAL']))
       .toEqual({ ok: false });
@@ -411,13 +413,13 @@ describe('reminder platform first comment and note', () => {
     expect(() => normalizePersistedPlatformSettings({ FACEBOOK_PROFILE: { note: value } }, ['FACEBOOK_PROFILE'])).toThrow();
   });
 
-  it('still refuses unknown keys and the texts on automatic platforms', () => {
+  it('still refuses unknown keys, and the note on automatic platforms', () => {
     for (const refused of [
       { firstComment: 'a', unknown: 'b' }, { first_comment: 'a' }, { notes: 'a' }, { shareToFeed: true, note: 'a' }
     ]) {
       expect(readPlatformSettings({ INSTAGRAM_PERSONAL: refused }, ['INSTAGRAM_PERSONAL'])).toEqual({ ok: false });
     }
-    expect(readPlatformSettings({ INSTAGRAM_REELS: { shareToFeed: true, firstComment: 'a' } }, ['INSTAGRAM_REELS']))
+    expect(readPlatformSettings({ INSTAGRAM_REELS: { shareToFeed: true, note: 'a' } }, ['INSTAGRAM_REELS']))
       .toEqual({ ok: false });
     expect(readPlatformSettings({ THREADS: { note: 'a' } }, ['THREADS'])).toEqual({ ok: false });
     expect(readPlatformSettings({ TIKTOK: { publishMode: 'INBOX_DRAFT', firstComment: 'a' } }, ['TIKTOK']))
@@ -466,5 +468,82 @@ describe('reminder platform first comment and note', () => {
     expect(readReminderPostTexts('FACEBOOK_GROUP', settings)).toEqual({});
     expect(readReminderPostTexts('FACEBOOK_PROFILE', undefined)).toEqual({});
     expect(readReminderPostTexts('INSTAGRAM_REELS', { INSTAGRAM_REELS: { shareToFeed: true } })).toEqual({});
+  });
+});
+
+// Automatic first comment (2026-12-17): Instagram professional and Facebook
+// Page Reels take the same one-per-post first comment, which PostProxy posts
+// under the Reel right after publishing. TikTok, YouTube and Threads do not.
+describe('automatic first comment on Instagram and Facebook Reels', () => {
+  const cases = [
+    ['INSTAGRAM_REELS', { shareToFeed: false, isAiGenerated: true }],
+    ['FACEBOOK_REELS', { publishMode: 'PUBLISH' as const, isAiGenerated: false }]
+  ] as const;
+
+  it.each(cases)('accepts, trims and stores it beside the other %s choices and the caption', (platform, choices) => {
+    const parsed = readPlatformSettings({
+      [platform]: { ...choices, caption: ' Words ', firstComment: '  Price 99, DM us  ' }
+    }, [platform]);
+    expect(parsed).toEqual({ ok: true, value: {
+      [platform]: { ...choices, firstComment: 'Price 99, DM us', caption: 'Words' }
+    } });
+    expect(normalizePersistedPlatformSettings(parsed.ok ? parsed.value : undefined, [platform]))
+      .toEqual(parsed.ok ? parsed.value : undefined);
+  });
+
+  it.each(cases)('does not store an empty %s first comment', (platform, choices) => {
+    expect(readPlatformSettings({ [platform]: { ...choices, firstComment: '  \n ' } }, [platform]))
+      .toEqual({ ok: true, value: { [platform]: choices } });
+    expect(JSON.stringify(normalizePersistedPlatformSettings({ [platform]: { ...choices, firstComment: '' } }, [platform])))
+      .toBe(JSON.stringify({ [platform]: choices }));
+  });
+
+  it.each(cases)('holds a new %s request to 2196 UTF-16 units and reads a stored one at any length', (platform, choices) => {
+    expect(readPlatformSettings({ [platform]: { ...choices, firstComment: ` ${'x'.repeat(2196)} ` } }, [platform]))
+      .toEqual({ ok: true, value: { [platform]: { ...choices, firstComment: 'x'.repeat(2196) } } });
+    expect(readPlatformSettings({ [platform]: { ...choices, firstComment: 'x'.repeat(2197) } }, [platform]))
+      .toEqual({ ok: false });
+    // 'น้ำ' is three UTF-16 units: 733 of them are 2199 units.
+    expect(readPlatformSettings({ [platform]: { ...choices, firstComment: 'น้ำ'.repeat(733) } }, [platform]))
+      .toEqual({ ok: false });
+    const stored = { [platform]: { ...choices, firstComment: 'x'.repeat(3000) } };
+    expect(normalizePersistedPlatformSettings(stored, [platform])).toEqual(stored);
+  });
+
+  it.each(cases)('refuses a non-string %s first comment and the note to self', (platform, choices) => {
+    for (const value of [null, 1, true, {}, [], ['text']]) {
+      expect(readPlatformSettings({ [platform]: { ...choices, firstComment: value } }, [platform])).toEqual({ ok: false });
+      expect(() => normalizePersistedPlatformSettings({ [platform]: { ...choices, firstComment: value } }, [platform]))
+        .toThrow();
+    }
+    expect(readPlatformSettings({ [platform]: { ...choices, note: 'Song A' } }, [platform])).toEqual({ ok: false });
+    expect(readPlatformSettings({ [platform]: { ...choices, first_comment: 'a' } }, [platform])).toEqual({ ok: false });
+    // The other choices are still required beside it.
+    expect(readPlatformSettings({ [platform]: { firstComment: 'a' } }, [platform])).toEqual({ ok: false });
+  });
+
+  it('still refuses it on TikTok, YouTube and Threads', () => {
+    expect(readPlatformSettings({ TIKTOK: { publishMode: 'INBOX_DRAFT', firstComment: 'a' } }, ['TIKTOK']))
+      .toEqual({ ok: false });
+    expect(readPlatformSettings({ YOUTUBE_SHORTS: {
+      title: 'Title', visibility: 'public', madeForKids: false, containsSyntheticMedia: false, firstComment: 'a'
+    } }, ['YOUTUBE_SHORTS'])).toEqual({ ok: false });
+    expect(readPlatformSettings({ THREADS: { firstComment: 'a' } }, ['THREADS'])).toEqual({ ok: false });
+  });
+
+  it.each(cases)('compares the %s first comment for replays and recovery', (platform, choices) => {
+    const left = { [platform]: { ...choices, firstComment: 'Price 99' } };
+    expect(arePlatformSettingsEqual(left, { [platform]: { ...choices, firstComment: ' Price 99 ' } }, [platform])).toBe(true);
+    for (const right of [{ [platform]: { ...choices, firstComment: 'Price 98' } }, { [platform]: choices }]) {
+      expect(arePlatformSettingsEqual(left, right, [platform])).toBe(false);
+      expect(arePlatformSettingsEqual(right, left, [platform])).toBe(false);
+    }
+    expect(arePlatformSettingsEqual({ [platform]: { ...choices, firstComment: ' ' } }, { [platform]: choices }, [platform]))
+      .toBe(true);
+  });
+
+  it('is not a reminder text: the reminder screen reads nothing for an automatic platform', () => {
+    expect(readReminderPostTexts('INSTAGRAM_REELS', { INSTAGRAM_REELS: { shareToFeed: true, firstComment: 'Price 99' } }))
+      .toEqual({});
   });
 });

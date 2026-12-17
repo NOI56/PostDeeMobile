@@ -14,6 +14,26 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Automatic first comment on Instagram professional and Facebook Pages (2026-12-17, local candidate)
+
+- Owner go-ahead 2026-12-17 ("เริ่มรอบ 2") for round 2 of
+  `docs/superpowers/plans/2026-12-17-first-comment-and-note.md`.
+- The post's one first comment (now at most 2,196 characters everywhere,
+  PostProxy's Instagram limit) also goes to the automatic Instagram
+  professional and Facebook Page channels where the member posts through
+  PostProxy (paid plans): the API sends it as PostProxy's `first_comment` and
+  PostProxy comments right after the Reel goes up. `GET /social-connections`
+  marks those connections `firstCommentEnabled`; the caption step, the review
+  (single post and split set) and the website composer show the first comment
+  box for them, with its own helper line, and the note to self stays
+  reminder-only. A post that would go through another provider is refused
+  (`409 FIRST_COMMENT_NOT_AVAILABLE`), never sent without the comment. The
+  comment is part of the sent intent, so submission recovery matches it. It
+  cannot be edited after the post is created, and PostProxy reports no result
+  for it. Privacy policy (th + en) and Play data safety notes updated.
+- Not checked: a real Instagram or Facebook post (needs the owner's go-ahead
+  for a public test post on Staging), and a device walk.
+
 ## First comment and note to self on reminder channels (2026-12-17)
 
 - Owner go-ahead 2026-12-17 ("เริ่มรอบ 1 เลย") for round 1 of

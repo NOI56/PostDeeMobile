@@ -56,6 +56,20 @@ class PostAgainRequest {
       return '';
     }
 
+    // Without a reminder channel's comment, the one an automatic Instagram
+    // or Facebook post carried (round 2, 2026-12-17).
+    String firstComment() {
+      final reminder = reminderText('firstComment');
+      if (reminder.isNotEmpty) return reminder;
+      for (final value in [
+        instagram['firstComment'],
+        facebook['firstComment'],
+      ]) {
+        if (value is String && value.trim().isNotEmpty) return value;
+      }
+      return '';
+    }
+
     final captions = <SocialPlatform, String>{
       for (final platform in platforms)
         if (settings(platform)['caption'] is String)
@@ -109,7 +123,7 @@ class PostAgainRequest {
         threadsTopicTag: threads['topicTag'] is String
             ? cleanThreadsTopic(threads['topicTag'] as String)
             : null,
-        reminderFirstComment: reminderText('firstComment'),
+        firstComment: firstComment(),
         reminderNote: reminderText('note'),
       ),
     );

@@ -225,7 +225,7 @@ describe('post routes: reminder channels', () => {
   });
 
   it.each([
-    ['a first comment over 2200 UTF-16 units', { firstComment: 'x'.repeat(2201) }],
+    ['a first comment over 2196 UTF-16 units', { firstComment: 'x'.repeat(2197) }],
     ['a note over 1000 UTF-16 units', { note: 'น้ำ'.repeat(334) }],
     ['a non-string first comment', { firstComment: 99 }],
     ['a null note', { note: null }],

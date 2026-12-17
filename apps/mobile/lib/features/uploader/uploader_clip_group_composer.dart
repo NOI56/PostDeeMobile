@@ -353,8 +353,10 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
               aiCaptionPlatforms: Set.of(_platformSettings.aiCaptionPlatforms),
               youtubeAiTitle: _composerYoutubeAiTitle(c, item),
               // One first comment and note for the whole set: each part's
-              // reminder post carries them (reminder channels, 2026-12-17).
-              reminderFirstComment: _platformSettings.reminderFirstComment,
+              // reminder post carries them (reminder channels, 2026-12-17),
+              // and an automatic Instagram or Facebook post the comment
+              // when its connection takes it (round 2).
+              firstComment: _platformSettings.firstComment,
               reminderNote: _platformSettings.reminderNote);
         }
       }
@@ -664,8 +666,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
         .firstOrNull;
     if (reminderHolder != null) {
       settings = settings.copyWith(
-          reminderFirstComment:
-              reminderHolder.platformSettings.reminderFirstComment,
+          firstComment: reminderHolder.platformSettings.firstComment,
           reminderNote: reminderHolder.platformSettings.reminderNote);
     }
     c.legacyCaptions = c.legacyCaptions ||
@@ -982,6 +983,8 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
       connectionDisplayNames: _reviewIdentities,
       tiktokDraftCaptionIncluded: _tikTokDraftCaptionIncluded,
       reminderPlatforms: _reminderChannelPlatforms,
+      automaticFirstCommentPlatforms:
+          _automaticFirstCommentPlatformsOf(automaticFirstCommentBrands),
       onEditPlatforms: () => _composerGoToStep(2),
       // The set is sent on the app's send page; this review stays as it is.
       showsSendProgress: false,

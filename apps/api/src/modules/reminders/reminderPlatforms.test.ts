@@ -59,7 +59,7 @@ describe('reminder platforms', () => {
     }
   });
 
-  it('take only a caption as settings', () => {
+  it('take a caption (and the first comment and note) but no automatic posting settings', () => {
     const platforms: Platform[] = [...reminderPlatforms];
     expect(createDefaultPlatformSettings(platforms)).toEqual({ INSTAGRAM_PERSONAL: {}, FACEBOOK_PROFILE: {}, FACEBOOK_GROUP: {} });
     expect(readPlatformSettings({ INSTAGRAM_PERSONAL: {}, FACEBOOK_PROFILE: { caption: ' Mine ' }, FACEBOOK_GROUP: {} }, platforms))

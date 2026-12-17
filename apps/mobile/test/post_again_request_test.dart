@@ -17,6 +17,32 @@ PostSummaryResult _post(Map<String, Object?> settings, {int? accountSet}) =>
     );
 
 void main() {
+  test('carries the reminder first comment and note, not to automatic channels',
+      () {
+    final post = PostSummaryResult(
+      id: 'reminder-post',
+      caption: 'Main caption',
+      videoS3Key: 'previous-upload',
+      platforms: const ['INSTAGRAM_PERSONAL', 'FACEBOOK_GROUP'],
+      status: 'FAILED',
+      createdAt: DateTime(2026, 12, 17),
+      platformSettings: const {
+        'INSTAGRAM_PERSONAL': {'firstComment': 'ราคา 299 บาท', 'note': 'ใช้เพลงฮิต'},
+        'FACEBOOK_GROUP': {'firstComment': 'ราคา 299 บาท', 'note': 'ใช้เพลงฮิต'},
+      },
+    );
+    final request = PostAgainRequest.fromPost(
+        post, {SocialPlatform.instagramPersonal, SocialPlatform.facebookGroup});
+    expect(request.platformSettings.reminderFirstComment, 'ราคา 299 บาท');
+    expect(request.platformSettings.reminderNote, 'ใช้เพลงฮิต');
+
+    // Only automatic channels again: nothing to carry.
+    final automatic =
+        PostAgainRequest.fromPost(_post(const {}), {SocialPlatform.tiktok});
+    expect(automatic.platformSettings.reminderFirstComment, isEmpty);
+    expect(automatic.platformSettings.reminderNote, isEmpty);
+  });
+
   test('carries the account set the earlier post went to', () {
     expect(
         PostAgainRequest.fromPost(

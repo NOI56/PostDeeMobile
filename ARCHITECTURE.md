@@ -379,7 +379,10 @@ Current mobile pieces:
   reminder platforms only when the app names them, and pushes need
   `reminder_platforms`; the Mobile change follows)
   (`api_client/api_reminders.dart`). Create post gives reminder rows no
-  settings and splits a mixed choice into one post per channel in one send
+  settings apart from an optional first comment and note to self
+  (2026-12-17: one of each per post, kept in `PlatformPublishSettings` and
+  sent as `firstComment` / `note` in each reminder platform's settings; the
+  finish screen shows the note and copies the comment) and splits a mixed choice into one post per channel in one send
   group (`uploader_reminder_channels.dart`; the website splits automatic and
   reminder channels into two posts, `web_composer_reminder_split.dart`). A
   `post_reminder` push (`shell_push_wiring.dart`, moved out of

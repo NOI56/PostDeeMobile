@@ -227,6 +227,8 @@ class PostReminder {
     this.notifiedAt,
     this.expiresAt,
     this.confirmedAt,
+    this.firstComment,
+    this.note,
   });
 
   /// API platform value as the server sent it: a reminder kind such as
@@ -251,6 +253,14 @@ class PostReminder {
   final DateTime? expiresAt;
   final DateTime? confirmedAt;
 
+  /// The text the member pastes as the first comment under the post
+  /// (2026-12-18); null when the post has none, and from older servers.
+  final String? firstComment;
+
+  /// The member's private note to self for this post (2026-12-18), never
+  /// posted or copied; null when the post has none, and from older servers.
+  final String? note;
+
   /// Null when the entry has no platform or no known state.
   static PostReminder? tryParse(Object? raw) {
     if (raw is! Map) return null;
@@ -270,8 +280,15 @@ class PostReminder {
       notifiedAt: _readReminderTime(raw['notifiedAt']),
       expiresAt: _readReminderTime(raw['expiresAt']),
       confirmedAt: _readReminderTime(raw['confirmedAt']),
+      firstComment: _readReminderText(raw['firstComment']),
+      note: _readReminderText(raw['note']),
     );
   }
+
+  /// A first comment or note as the server sent it; null when it is missing,
+  /// not text or blank.
+  static String? _readReminderText(Object? raw) =>
+      raw is String && raw.trim().isNotEmpty ? raw : null;
 
   /// A plain https link only: the clip goes to a file on the phone.
   static Uri? _readDownloadUrl(Object? raw) {
@@ -337,6 +354,51 @@ class ReminderResultAnswer {
       postStatus: status is String ? status : '',
       reminder: PostReminder.tryParse(json['reminder']),
     );
+  }
+}
+
+/// A reminder post's first comment and note to self (2026-12-18): one of
+/// each per post, kept in the `platformSettings` of every reminder platform
+/// of the post. Automatic platforms never get them.
+class ReminderPostTexts {
+  const ReminderPostTexts({this.firstComment = '', this.note = ''});
+
+  /// Empty when the post has none. The API takes up to 2,200 and 1,000
+  /// UTF-16 code units ([String.length]) after trimming.
+  final String firstComment;
+  final String note;
+
+  /// What [post] keeps, read from its first reminder platform's settings;
+  /// null when the post has no reminder platform.
+  static ReminderPostTexts? of(PostSummaryResult post) {
+    for (final platform in post.platforms) {
+      if (!isReminderPlatformCode(platform)) continue;
+      final settings = post.platformSettings[platform];
+      String read(String key) {
+        final value = settings is Map ? settings[key] : null;
+        return value is String ? value : '';
+      }
+
+      return ReminderPostTexts(
+          firstComment: read('firstComment'), note: read('note'));
+    }
+    return null;
+  }
+
+  /// The `PATCH /posts/:id/caption` fields that turn [saved] into these
+  /// texts: only the ones that changed, trimmed, and an emptied one as null,
+  /// which removes it from every reminder platform of the post.
+  Map<String, String?> changesFrom(ReminderPostTexts saved) {
+    String? value(String text) {
+      final trimmed = text.trim();
+      return trimmed.isEmpty ? null : trimmed;
+    }
+
+    return {
+      if (value(firstComment) != value(saved.firstComment))
+        'firstComment': value(firstComment),
+      if (value(note) != value(saved.note)) 'note': value(note),
+    };
   }
 }
 

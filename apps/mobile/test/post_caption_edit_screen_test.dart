@@ -61,6 +61,7 @@ class CaptionTestClient extends PostDeeApiClient {
   Map<String, String?>? sentPlatforms;
   String? sentTitle;
   DateTime? sentUpdatedAt;
+  Map<String, String?>? sentReminderTexts;
 
   @override
   Future<PostSummaryResult?> getPostById(String postId,
@@ -76,12 +77,14 @@ class CaptionTestClient extends PostDeeApiClient {
     Map<String, String?>? platformCaptions,
     String? youtubeTitle,
     DateTime? expectedUpdatedAt,
+    Map<String, String?> reminderTextChanges = const {},
   }) async {
     writes++;
     sentCaption = caption;
     sentPlatforms = platformCaptions;
     sentTitle = youtubeTitle;
     sentUpdatedAt = expectedUpdatedAt;
+    sentReminderTexts = reminderTextChanges;
     if (writeError != null) throw writeError!;
     if (writeGate != null) return writeGate!.future;
     return latest = captionTestPost(

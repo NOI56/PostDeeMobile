@@ -24,6 +24,14 @@ enum FacebookPublishMode {
   publish,
 }
 
+/// The longest first comment a reminder post may carry, counted in UTF-16
+/// code units (Dart `String.length`) after trimming, as the API counts it.
+const reminderFirstCommentMaxLength = 2200;
+
+/// The longest note to self a reminder post may carry, counted like
+/// [reminderFirstCommentMaxLength].
+const reminderNoteMaxLength = 1000;
+
 /// Uses the caption's first sentence; a blank saved title means automatic mode.
 String safeYouTubeTitleSuggestion(String caption) {
   for (final line in caption.split(RegExp(r'\r\n?|\n'))) {
@@ -73,6 +81,8 @@ class PlatformPublishSettings {
     this.facebookPublishMode,
     this.facebookIsAiGenerated,
     this.threadsTopicTag,
+    this.reminderFirstComment = '',
+    this.reminderNote = '',
   });
 
   /// Per-post caption drafts stay available when the shared editor is active.
@@ -121,6 +131,16 @@ class PlatformPublishSettings {
   /// hashtag of the Threads caption ([threadsTopicSuggestion]) until
   /// [resolvedForCaption] fixes it for review and sending.
   final String? threadsTopicTag;
+
+  /// The first comment the seller pastes under a reminder post by hand
+  /// (2026-12-17), as typed; empty means none. One text for the whole post,
+  /// shared by every reminder channel of it; automatic channels never get it.
+  final String reminderFirstComment;
+
+  /// The seller's private note for posting a reminder post by hand (which
+  /// song, what text on the clip), as typed; empty means none. Never posted
+  /// and never part of the caption. Shared like [reminderFirstComment].
+  final String reminderNote;
 
   /// The topic Threads gets for [caption]: the typed one, else the caption's
   /// first hashtag. Empty sends no topic.
@@ -223,6 +243,8 @@ class PlatformPublishSettings {
     Object? facebookPublishMode = _keepSetting,
     Object? facebookIsAiGenerated = _keepSetting,
     Object? threadsTopicTag = _keepSetting,
+    String? reminderFirstComment,
+    String? reminderNote,
   }) =>
       PlatformPublishSettings(
         usePlatformCaptions: usePlatformCaptions ?? this.usePlatformCaptions,
@@ -276,6 +298,8 @@ class PlatformPublishSettings {
         threadsTopicTag: identical(threadsTopicTag, _keepSetting)
             ? this.threadsTopicTag
             : threadsTopicTag as String?,
+        reminderFirstComment: reminderFirstComment ?? this.reminderFirstComment,
+        reminderNote: reminderNote ?? this.reminderNote,
       );
 
   bool canSubmit(SocialPlatform platform) {
@@ -482,13 +506,23 @@ class PlatformPublishSettings {
     };
   }
 
-  /// A reminder kind's settings: only its own caption, when it has one
-  /// (`{}` otherwise). The member posts it by hand, so nothing else applies.
-  Map<String, Object?> _reminderApiJson(Set<SocialPlatform> selected) => {
-        for (final platform in _reminderCaptionPlatforms)
-          if (selected.contains(platform))
-            platform.apiValue: <String, Object?>{..._captionApiJson(platform)},
-      };
+  /// A reminder kind's settings: its own caption, the post's first comment
+  /// and its note to self, each only when there is one (`{}` otherwise). The
+  /// member posts it by hand, so nothing else applies. The two texts go
+  /// trimmed to every reminder channel of the post.
+  Map<String, Object?> _reminderApiJson(Set<SocialPlatform> selected) {
+    final firstComment = reminderFirstComment.trim();
+    final note = reminderNote.trim();
+    return {
+      for (final platform in _reminderCaptionPlatforms)
+        if (selected.contains(platform))
+          platform.apiValue: <String, Object?>{
+            ..._captionApiJson(platform),
+            if (firstComment.isNotEmpty) 'firstComment': firstComment,
+            if (note.isNotEmpty) 'note': note,
+          },
+    };
+  }
 
   /// `{}` plus the caption override, and the topic only when there is one:
   /// the API refuses an empty topic. Call on [resolvedForCaption]'s result
@@ -617,6 +651,11 @@ class PlatformPublishSettings {
         // Written only when typed, so drafts without Threads keep their
         // earlier shape.
         if (threadsTopicTag != null) 'threadsTopicTag': threadsTopicTag,
+        // Written only when typed, so drafts without them keep their earlier
+        // shape (and their upload receipts and change checks still match).
+        if (reminderFirstComment.isNotEmpty)
+          'reminderFirstComment': reminderFirstComment,
+        if (reminderNote.isNotEmpty) 'reminderNote': reminderNote,
       };
 
   factory PlatformPublishSettings.fromDraftJson(
@@ -711,6 +750,10 @@ class PlatformPublishSettings {
       threadsTopicTag: json['threadsTopicTag'] is String
           ? cleanThreadsTopic(json['threadsTopicTag'] as String)
           : null,
+      // Optional and newer than the manifest; drafts saved earlier, and a
+      // damaged value, read as no text, never as a broken draft.
+      reminderFirstComment: _optionalText(json['reminderFirstComment']),
+      reminderNote: _optionalText(json['reminderNote']),
     );
   }
 
@@ -744,7 +787,9 @@ class PlatformPublishSettings {
           other.instagramIsAiGenerated == instagramIsAiGenerated &&
           other.facebookPublishMode == facebookPublishMode &&
           other.facebookIsAiGenerated == facebookIsAiGenerated &&
-          other.threadsTopicTag == threadsTopicTag;
+          other.threadsTopicTag == threadsTopicTag &&
+          other.reminderFirstComment == reminderFirstComment &&
+          other.reminderNote == reminderNote;
 
   @override
   int get hashCode => Object.hashAll([
@@ -780,6 +825,8 @@ class PlatformPublishSettings {
         facebookPublishMode,
         facebookIsAiGenerated,
         threadsTopicTag,
+        reminderFirstComment,
+        reminderNote,
       ]);
 }
 
@@ -863,6 +910,8 @@ bool? _optionalDeclarationBool(Map<String, Object?> json, String key) {
   if (json[key] is bool) return json[key] as bool;
   throw FormatException('$key must be a boolean when present');
 }
+
+String _optionalText(Object? value) => value is String ? value : '';
 
 String _stringOrDefault(Object? value) {
   if (value == null) return '';

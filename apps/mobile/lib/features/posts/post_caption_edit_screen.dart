@@ -15,6 +15,7 @@ import '../uploader/instagram_hashtag_limit.dart';
 import '../uploader/platform_caption_fields.dart';
 import '../uploader/platform_publish_preflight.dart';
 import '../uploader/platform_publish_settings.dart';
+import '../uploader/reminder_post_texts_card.dart';
 import 'post_caption_localizations.dart';
 import 'post_change_window.dart';
 
@@ -38,6 +39,12 @@ class _PostCaptionEditScreenState extends State<PostCaptionEditScreen> {
   late PostSummaryResult _post;
   final _shared = TextEditingController();
   final _title = TextEditingController();
+
+  /// The saved first comment and note; null when the post has no reminder
+  /// channel, which hides both fields.
+  ReminderPostTexts? _savedReminderTexts;
+  String _firstComment = '';
+  String _note = '';
   Map<SocialPlatform, String> _captions = {};
   bool _customTitle = false;
   bool _initialCustomTitle = false;
@@ -74,7 +81,19 @@ class _PostCaptionEditScreenState extends State<PostCaptionEditScreen> {
           (_customTitle && _title.text != _savedTitle) ||
           (_separate &&
               _platforms.any(
-                  (p) => _captions[p] != _post.effectiveCaption(p.apiValue))));
+                  (p) => _captions[p] != _post.effectiveCaption(p.apiValue))) ||
+          _reminderTextChanges.isNotEmpty);
+
+  /// The changed first comment and note, as `PATCH /posts/:id/caption`
+  /// takes them; empty when nothing changed or the post has no reminder
+  /// channel.
+  Map<String, String?> get _reminderTextChanges {
+    final saved = _savedReminderTexts;
+    if (saved == null) return const {};
+    return ReminderPostTexts(firstComment: _firstComment, note: _note)
+        .changesFrom(saved);
+  }
+
   String get _savedTitle {
     final settings = _post.platformSettings['YOUTUBE_SHORTS'];
     return settings is Map && settings['title'] is String
@@ -143,6 +162,9 @@ class _PostCaptionEditScreenState extends State<PostCaptionEditScreen> {
           for (final p in _platforms) p: latest.effectiveCaption(p.apiValue)
         };
         _title.text = _savedTitle;
+        _savedReminderTexts = ReminderPostTexts.of(latest);
+        _firstComment = _savedReminderTexts?.firstComment ?? '';
+        _note = _savedReminderTexts?.note ?? '';
         final savedTitle = _savedTitle.trim();
         // Persisted titles have no mode flag. Match the composer's suggestion.
         final automaticTitle = safeYouTubeTitleSuggestion(
@@ -232,7 +254,8 @@ class _PostCaptionEditScreenState extends State<PostCaptionEditScreen> {
               ? {for (final p in _platforms) p.apiValue: _effective(p)}
               : null,
           youtubeTitle: _youtube ? _youtubeTitle : null,
-          expectedUpdatedAt: _post.updatedAt);
+          expectedUpdatedAt: _post.updatedAt,
+          reminderTextChanges: _reminderTextChanges);
       if (!_owned) return;
       setState(() {
         _allowPop = true;
@@ -447,6 +470,18 @@ class _PostCaptionEditScreenState extends State<PostCaptionEditScreen> {
                                       ? 'ใช้ชื่อจากแคปชั่น'
                                       : 'ปรับชื่อเฉพาะ YouTube'))))),
                         ])),
+                  ],
+                  // The composer's card, so both screens look the same.
+                  if (_savedReminderTexts != null) ...[
+                    const SizedBox(height: AppTheme.spaceLg),
+                    ReminderPostTextsCard(
+                        keyPrefix: 'post-caption',
+                        firstComment: _firstComment,
+                        note: _note,
+                        readOnly: readOnly,
+                        onFirstCommentChanged: (text) =>
+                            setState(() => _firstComment = text),
+                        onNoteChanged: (text) => setState(() => _note = text)),
                   ],
                 ],
               ]))),

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { RunWithActiveOwner } from '../account/ownerOperationQueue.js';
 import { createInMemoryPlatformPublishStore } from '../platformPublishes/platformPublishStore.js';
+import type { PlatformSettings } from '../posts/platformSettings.js';
 import { buildPlatformTarget } from '../posts/platformTargets.js';
 import { createPostStore, type Platform } from '../posts/postStore.js';
 import { createInMemorySocialConnectionStore } from '../socialConnections/socialConnectionStore.js';
@@ -25,7 +26,8 @@ const setup = async ({
   accountLimit = 2,
   scheduled = true,
   setNumber = 1,
-  runWithOwnerLifetime = (async (_owner, operation) => operation()) as RunWithActiveOwner
+  runWithOwnerLifetime = (async (_owner, operation) => operation()) as RunWithActiveOwner,
+  platformSettings = { INSTAGRAM_PERSONAL: { caption: 'Instagram words' } } as PlatformSettings
 } = {}) => {
   let nowMs = startedAt;
   const now = () => new Date(nowMs);
@@ -47,7 +49,7 @@ const setup = async ({
     userId, caption: 'New stock', videoS3Key: `uploads/${userId}/clip/video.mp4`,
     platformVideoS3Keys: { FACEBOOK_GROUP: `uploads/${userId}/clip/video-fb.mp4` },
     platforms,
-    platformSettings: { INSTAGRAM_PERSONAL: { caption: 'Instagram words' } },
+    platformSettings,
     platformTargets: { INSTAGRAM_PERSONAL: buildPlatformTarget(instagram), FACEBOOK_GROUP: buildPlatformTarget(facebook) },
     ...(scheduled ? { scheduledAt: dueAt } : {}),
     publishProvider: 'REMINDER'
@@ -276,6 +278,27 @@ describe('reminder member routes', () => {
     const due = await request(app).get(`/posts/${post.id}/reminders`).expect(200);
     expect(due.body.reminders[0]).toMatchObject({ state: 'DUE', notifiedAt: dueAt });
     expect(due.body.reminders[0].expiresAt).toBe(new Date(startedAt + hour + 7 * 24 * hour).toISOString());
+  });
+
+  // First comment and note to self (2026-12-17): shown per channel, only
+  // when that channel's settings hold them.
+  it('adds the first comment and note to self of each channel that has them', async () => {
+    const { app, post, answer, runner, setNow } = await setup({ platformSettings: {
+      INSTAGRAM_PERSONAL: { caption: 'Instagram words', firstComment: 'Price 99, DM us', note: 'Use song A' },
+      FACEBOOK_GROUP: { note: 'Pin the post' }
+    } });
+    const listed = await request(app).get(`/posts/${post.id}/reminders`).expect(200);
+    expect(listed.body.reminders).toEqual([
+      expect.objectContaining({
+        platform: 'INSTAGRAM_PERSONAL', caption: 'Instagram words', firstComment: 'Price 99, DM us', note: 'Use song A'
+      }),
+      expect.objectContaining({ platform: 'FACEBOOK_GROUP', caption: 'New stock', note: 'Pin the post' })
+    ]);
+    expect(listed.body.reminders[1]).not.toHaveProperty('firstComment');
+    setNow(startedAt + hour);
+    await runner.runOnce();
+    const posted = await answer('INSTAGRAM_PERSONAL', 'POSTED').expect(200);
+    expect(posted.body.reminder).toMatchObject({ firstComment: 'Price 99, DM us', note: 'Use song A', state: 'POSTED' });
   });
 
   it('refuses an answer before the push, a wrong platform or result, and another owner', async () => {

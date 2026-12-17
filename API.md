@@ -986,6 +986,8 @@ are not repeated here.
 | `INVALID_CAPTION` | 400 | `PATCH /posts/:id/caption`: `caption` is not a string, or is blank when the post is not a YouTube-only post with a title |
 | `INVALID_PLATFORM_CAPTIONS` | 400 | `PATCH /posts/:id/caption`: `platformCaptions` is not an object, names a platform the post does not use, or holds a value that is neither `null` nor a string (blank allowed only for YouTube) |
 | `INVALID_YOUTUBE_TITLE` | 400 | `PATCH /posts/:id/caption`: `youtubeTitle` is sent for a post without YouTube, or is not 1-100 characters without `<` or `>` |
+| `INVALID_FIRST_COMMENT` | 400 | `PATCH /posts/:id/caption`: `firstComment` is not a string or `null`, is longer than 2,200 UTF-16 units after trimming, or is sent for a post without a reminder platform (since 2026-12-17) |
+| `INVALID_REMINDER_NOTE` | 400 | `PATCH /posts/:id/caption`: `note` is not a string or `null`, is longer than 1,000 UTF-16 units after trimming, or is sent for a post without a reminder platform (since 2026-12-17) |
 | `INVALID_EXPECTED_UPDATED_AT` | 400 | `PATCH /posts/:id/caption`: `expectedUpdatedAt` is `null` or not a valid ISO date |
 | `POST_NOT_EDITABLE` | 409 | `PATCH /posts/:id/caption`: the post is no longer `QUEUED` |
 | `POST_CAPTION_EDIT_WINDOW_CLOSED` | 409 | `PATCH /posts/:id/caption`: the post has no schedule, or is due in 60 seconds or less (checked again at the write) |
@@ -2266,6 +2268,7 @@ Each object accepts only these keys:
 | `INSTAGRAM_REELS` | `shareToFeed` (boolean) and optional boolean `isAiGenerated` |
 | `FACEBOOK_REELS` | `publishMode` (`PUBLISH` or `PAGE_DRAFT`) and optional boolean `isAiGenerated` |
 | `THREADS` | `{}`, or optional `topicTag` (a string, or `null` for none). Stored without any leading `#` (every one is removed, with the spaces around them) and trimmed; it must then have 1-50 characters without `.` or `&` (`400 THREADS_TOPIC_INVALID`). Since 2026-12-01 |
+| `INSTAGRAM_PERSONAL`, `FACEBOOK_PROFILE`, `FACEBOOK_GROUP` | `{}`, or optional `firstComment` and `note` (since 2026-12-17; see "Reminder channels"). Each is a string, trimmed; empty after trimming is accepted and not stored; longer than 2,200 (`firstComment`) or 1,000 (`note`) UTF-16 units after trimming, `null` or any other type is `400 INVALID_PLATFORM_SETTINGS` |
 
 - Every object may also carry `caption`, which replaces the shared caption for
   that destination only. TikTok, Instagram, Facebook and Threads overrides must
@@ -2622,6 +2625,8 @@ seconds from now. Body:
   "caption": "New shared caption",
   "platformCaptions": { "TIKTOK": "TikTok text", "INSTAGRAM_REELS": null },
   "youtubeTitle": "New title",
+  "firstComment": "Price 99, message us",
+  "note": null,
   "expectedUpdatedAt": "2026-11-03T08:00:00.000Z"
 }
 ```
@@ -2632,11 +2637,20 @@ seconds from now. Body:
   destinations; a string sets that destination's override and `null` removes
   it so the shared caption applies again. `youtubeTitle` needs a YouTube
   destination.
+- `firstComment` and `note` (since 2026-12-17) are optional, each a string or
+  `null`, and need a reminder platform (`INSTAGRAM_PERSONAL`,
+  `FACEBOOK_PROFILE` or `FACEBOOK_GROUP`). A string is trimmed and written to
+  every reminder platform of the post; `null` or an empty text after trimming
+  removes it; an omitted field stays as stored. Limits as in `POST /posts`
+  (2,200 and 1,000 UTF-16 units). Otherwise `400 INVALID_FIRST_COMMENT` or
+  `400 INVALID_REMINDER_NOTE`. Sending either counts as a settings edit, so
+  the settings are stored; the edit window and conflict rules are the
+  caption's.
 - `expectedUpdatedAt` is the `updatedAt` the client last read. When sent, it
   must equal the stored value; the server also compares owner, status, schedule
   and version again at the write.
-- Only `Post.caption`, the per-platform `caption` values and the YouTube
-  `title` change. Settings, consent, destinations, account snapshots, video,
+- Only `Post.caption`, the per-platform `caption` values, the YouTube
+  `title` and the reminder `firstComment` and `note` change. Settings, consent, destinations, account snapshots, video,
   cover and schedule stay as accepted. The edit reserves no post units, spends no
   AI caption credits and does not recheck the plan. After claiming the post,
   the worker reads the caption, per-platform settings, platform list and
@@ -2648,6 +2662,7 @@ seconds from now. Body:
   `409 POST_NOT_EDITABLE`, `409 POST_CAPTION_EDIT_WINDOW_CLOSED`,
   `409 POST_CAPTION_CONFLICT`, `400` `INVALID_CAPTION`,
   `INVALID_PLATFORM_CAPTIONS`, `INVALID_YOUTUBE_TITLE`,
+  `INVALID_FIRST_COMMENT`, `INVALID_REMINDER_NOTE`,
   `INVALID_EXPECTED_UPDATED_AT`, `PLATFORM_CAPTION_INVALID` or
   `TIKTOK_CAPTION_TOO_LONG`, and `503 SOCIAL_PUBLISHING_UNAVAILABLE` while
   `SOCIAL_PUBLISHER=disabled`.
@@ -4205,9 +4220,27 @@ selected platform is a reminder platform:
 The account of each reminder platform comes from the chosen set as for other
 posts (`409 PLATFORM_TARGET_UNAVAILABLE` when the set has none of that kind; a
 locked set answers `409 SOCIAL_ACCOUNT_LOCKED`). A reminder platform's
-`platformSettings` entry is `{}` or `{ caption }` (the per-platform caption);
-anything else is `400 INVALID_PLATFORM_SETTINGS`. Captions keep their brand's
-limits (`INSTAGRAM_PERSONAL` as Instagram, the Facebook kinds as Facebook).
+`platformSettings` entry holds only the optional `caption` (the per-platform
+caption), `firstComment` and `note`; anything else is
+`400 INVALID_PLATFORM_SETTINGS`. Captions keep their brand's limits
+(`INSTAGRAM_PERSONAL` as Instagram, the Facebook kinds as Facebook).
+
+**First comment and note to self** (since 2026-12-17). A reminder post may
+carry one optional `firstComment` (text the member pastes as the first
+comment under the post, at most 2,200 UTF-16 units) and one optional `note`
+(a private reminder of what to do by hand, such as the song or the text on
+the clip, at most 1,000 UTF-16 units). The app sends the same values for
+every reminder platform of the post; the API stores each platform's entry as
+sent. Both are trimmed; an empty
+one is not stored; a longer one, `null` or a non-string is
+`400 INVALID_PLATFORM_SETTINGS`. They count in UTF-16 units like captions.
+Neither is ever posted, sent to a posting provider or copied into the
+caption. Both are part of the idempotent intent (a replay must carry the same
+texts) and come back in `post.platformSettings[<platform>]`, in
+`GET /posts/:id/reminders`, and are edited with `PATCH /posts/:id/caption`.
+Installed apps that send `{}` or `{ caption }` are unchanged. Automatic
+platforms take neither. Deploy order: this API before a Mobile build that
+sends them, because earlier APIs refuse the keys.
 Nothing is stored, charged or queued on a refusal. Otherwise the post is
 stored with `publishProvider = 'REMINDER'` and one waiting `PlatformPublish`
 row per platform with `deliveryProvider = 'REMINDER'`: a Facebook profile and
@@ -4255,9 +4288,11 @@ Post answers: a reminder post adds `deliveryMode: "REMINDER"`; each of its
 
 Authenticated, owner scoped, `Cache-Control: private, no-store`. For a reminder
 post (else `404 REMINDER_POST_NOT_FOUND`): `{ status: "ok", postId, postStatus,
-reminders: [{ platform, displayName?, accountKind?, caption, videoDownloadUrl?,
-state, notifiedAt?, expiresAt?, confirmedAt? }] }`. `accountKind` is the
-platform's kind; `caption` is the platform's effective caption;
+reminders: [{ platform, displayName?, accountKind?, caption, firstComment?,
+note?, videoDownloadUrl?, state, notifiedAt?, expiresAt?, confirmedAt? }] }`.
+`accountKind` is the platform's kind; `caption` is the platform's effective
+caption; `firstComment` and `note` are present when that platform's settings
+hold them (since 2026-12-17);
 `videoDownloadUrl` is a fresh short-lived link to that platform's video file
 while the files are kept; `state` is `WAITING`, `DUE`, `POSTED`, `NOT_POSTED`,
 `EXPIRED` or `NOT_SENT` (PostDee could not deliver the reminder; its unit was

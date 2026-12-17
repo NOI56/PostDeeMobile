@@ -47,6 +47,7 @@ import '../uploader/platform_publish_preflight.dart';
 import '../uploader/platform_publish_settings.dart';
 import '../uploader/post_quota_strip.dart';
 import '../uploader/publish_schedule_panel.dart';
+import '../uploader/reminder_post_texts_card.dart';
 import '../uploader/threads_topic.dart' show threadsCaptionMaxLength;
 import '../uploader/tiktok_publishing_settings_sheet.dart';
 import '../uploader/uploader_localizations.dart'
@@ -274,7 +275,11 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       _phase != _SubmitPhase.idle || _generatingCaption || _result != null;
 
   bool get _dirty =>
-      _result == null && (_file != null || _caption.text.trim().isNotEmpty);
+      _result == null &&
+      (_file != null ||
+          _caption.text.trim().isNotEmpty ||
+          _settings.reminderFirstComment.trim().isNotEmpty ||
+          _settings.reminderNote.trim().isNotEmpty);
 
   // ---------------------------------------------------------------- loading
 
@@ -1387,7 +1392,11 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       _videoError = null;
       _uploaded = null;
       _uploadedFile = null;
-      _settings = _settings.copyWith(youtubeTitle: '', youtubeAiTitle: '');
+      _settings = _settings.copyWith(
+          youtubeTitle: '',
+          youtubeAiTitle: '',
+          reminderFirstComment: '',
+          reminderNote: '');
       _tikTokSavedBinding = null;
       _scheduled = false;
       _scheduleTime = null;
@@ -1520,6 +1529,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
                   _videoSection(context),
                   _channelsSection(context),
                   _captionSection(context),
+                  _reminderTextsSection(context),
                   _timeSection(context),
                 ],
               ),
@@ -1554,6 +1564,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
             _previewSection(context, maxHeight: 420),
             _channelsSection(context),
             _captionSection(context),
+            _reminderTextsSection(context),
             _timeSection(context),
             _actionPanel(context),
           ],
@@ -1940,6 +1951,30 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
                 freeWelcome: quota.freeWelcome),
           ],
         ],
+      ),
+    );
+  }
+
+  /// The first comment and note to self of a reminder post (2026-12-17),
+  /// while the choice holds a reminder channel. Hidden otherwise; what was
+  /// typed stays, and only reminder channels are sent it.
+  Widget _reminderTextsSection(BuildContext context) {
+    if (!_selected.any((platform) => platform.isReminder)) {
+      return const SizedBox.shrink();
+    }
+    return WebComposerSection(
+      title: _t('สำหรับช่องทางแจ้งเตือน', 'For reminder channels'),
+      child: ReminderPostTextsCard(
+        key: const ValueKey('web-composer-reminder-texts'),
+        keyPrefix: 'web-composer-reminder',
+        showTitle: false,
+        firstComment: _settings.reminderFirstComment,
+        note: _settings.reminderNote,
+        readOnly: _phase != _SubmitPhase.idle || _result != null,
+        onFirstCommentChanged: (text) => setState(() =>
+            _settings = _settings.copyWith(reminderFirstComment: text)),
+        onNoteChanged: (text) =>
+            setState(() => _settings = _settings.copyWith(reminderNote: text)),
       ),
     );
   }

@@ -121,6 +121,7 @@ import 'publish_flow_screen.dart';
 import 'publish_flow_set_result.dart';
 import 'publish_progress_meter.dart';
 import 'publish_review_screen.dart';
+import 'reminder_post_texts_card.dart';
 import 'publish_schedule_panel.dart';
 import 'publish_separate_schedule.dart';
 import 'publish_post_preview.dart';
@@ -186,6 +187,7 @@ part 'uploader_video_preview_card.dart';
 part 'uploader_public_posting.dart';
 part 'uploader_cover_upload.dart';
 part 'uploader_reminder_channels.dart';
+part 'uploader_reminder_post_texts.dart';
 part 'uploader_post_quota.dart';
 part 'uploader_channel_ready.dart';
 
@@ -5650,6 +5652,8 @@ class _UploaderScreenState extends State<UploaderScreen>
             usePlatformCaptions: previousCaptionSettings.usePlatformCaptions,
             platformCaptions: previousCaptionSettings.platformCaptions,
             aiCaptionPlatforms: previousCaptionSettings.aiCaptionPlatforms,
+            reminderFirstComment: previousCaptionSettings.reminderFirstComment,
+            reminderNote: previousCaptionSettings.reminderNote,
           );
           _platformSettingsFromRestoredDraft = false;
           _aiCaptionSeoKeywords = const [];
@@ -9270,6 +9274,7 @@ class _UploaderScreenState extends State<UploaderScreen>
               )),
           ],
           _buildCaptionQuotaStatus(context),
+          _buildReminderPostTexts(context),
         ],
       );
 

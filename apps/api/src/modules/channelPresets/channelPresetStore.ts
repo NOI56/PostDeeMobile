@@ -15,7 +15,12 @@ export const channelPresetPlatforms = [
   'FACEBOOK_REELS',
   // Threads (2026-12-01): only the channel and account; the topic is chosen
   // for every post, so its settings are always {}.
-  'THREADS'
+  'THREADS',
+  // Reminder platforms (2026-12-18, modules/reminders): only the channel and
+  // account; the member posts by hand, so their settings are always {}.
+  'INSTAGRAM_PERSONAL',
+  'FACEBOOK_PROFILE',
+  'FACEBOOK_GROUP'
 ] as const;
 
 export type ChannelPresetPlatform = (typeof channelPresetPlatforms)[number];
@@ -55,7 +60,7 @@ export type ChannelPresetChannel =
       };
     }
   | {
-      platform: 'THREADS';
+      platform: 'THREADS' | 'INSTAGRAM_PERSONAL' | 'FACEBOOK_PROFILE' | 'FACEBOOK_GROUP';
       connectionId: string | null;
       settings: Record<string, never>;
     };

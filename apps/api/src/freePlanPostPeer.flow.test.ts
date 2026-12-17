@@ -1,4 +1,5 @@
 import request from 'supertest';
+import type { AutomaticPlatform } from './modules/reminders/reminderChannels.js';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createApp } from './app.js';
@@ -123,7 +124,7 @@ const listConnections = async (app: Fixture['app'], userId: string, plan?: 'STAR
 
 const statusOf = (statuses: Status[], platform: string) => statuses.find((status) => status.platform === platform)!;
 
-const savePostProxyRow = async (fixture: Fixture, userId: string, platform: SocialConnectionPlatform, profileId: string) => {
+const savePostProxyRow = async (fixture: Fixture, userId: string, platform: AutomaticPlatform, profileId: string) => {
   const slug = ({ TIKTOK: 'tiktok', YOUTUBE_SHORTS: 'youtube', INSTAGRAM_REELS: 'instagram', FACEBOOK_REELS: 'facebook', THREADS: 'threads' } as const)[platform];
   const readGroupId = async () =>
     (await fixture.socialConnectionStore.listPostProxyGroups!(userId)).find(({ setNumber }) => setNumber === 1)?.groupId;

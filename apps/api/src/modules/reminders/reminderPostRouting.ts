@@ -2,32 +2,24 @@ import type { Request, Response } from 'express';
 
 import type { RecordedPlatformPublish, ReminderPublishStore } from '../platformPublishes/platformPublishStore.js';
 import type { ResolveCurrentPlatformTarget } from '../posts/platformTargets.js';
-import type { PlatformSettings } from '../posts/platformSettings.js';
-import {
-  facebookPageDraftUnavailableResponse,
-  platformTargetLookupFailedResponse,
-  socialAccountLockedResponse
-} from '../posts/postRouteResponses.js';
 import type { Platform, PostPublishProvider, QueuedPost } from '../posts/postStore.js';
-import { SocialAccountLockedError } from '../socialConnections/socialConnectionStore.js';
-import { readClientKnowsReminders } from '../socialConnections/socialPlatformListing.js';
+import { readClientReminderPlatforms } from '../socialConnections/socialPlatformListing.js';
 import type { SubscriptionPlan } from '../subscriptions/subscriptionStore.js';
-import { readReminderMemberAction } from './reminderChannels.js';
+import { isReminderPlatform, readReminderMemberAction } from './reminderChannels.js';
 
 /**
  * Reminder channels in the post routes (postRoutes.ts). A post whose
- * accounts (the chosen set) are reminder channels becomes a reminder post
- * (publishProvider REMINDER): open to every plan, never mixed with automatic
- * accounts, refused to apps without the REMINDER platform token and, for new
- * posts, while `enabled` is false. Pro and Business reminder posts count no
- * post unit, and reminder channels are exempt from the daily limits (owner
- * decisions 2026-12-16).
+ * platforms are all reminder platforms (INSTAGRAM_PERSONAL, FACEBOOK_PROFILE,
+ * FACEBOOK_GROUP) is a reminder post (publishProvider REMINDER): open to
+ * every plan, never mixed with automatic platforms, refused to apps that do
+ * not name its platforms in X-PostDee-Platforms and, for new posts, while
+ * `enabled` is false. Pro and Business reminder posts count no post unit,
+ * and reminder platforms are exempt from the daily limits (owner decisions
+ * 2026-12-16).
  */
 export type ReminderPostChannels = {
   enabled: boolean;
-  readReminderPlatforms: (input: {
-    userId: string; platforms: Platform[]; accountSet?: number; accountLimit?: number;
-  }) => Promise<Platform[]>;
+  // The reminder account lookup (createReminderAccountTargetResolver).
   resolvePlatformTarget: ResolveCurrentPlatformTarget;
 };
 
@@ -48,47 +40,16 @@ const reminderChannelsDisabledPostResponse = {
   message: 'Reminder accounts are not available right now'
 } as const;
 
-// The post's reminder platforms; undefined once it answered (a locked set,
-// or the lookup failed), like the account lookup of the post routes.
-const readReminderPlatformsOrAnswer = async (
-  channels: ReminderPostChannels,
-  input: Parameters<ReminderPostChannels['readReminderPlatforms']>[0],
-  response: Response
-): Promise<Platform[] | undefined> => {
-  try {
-    return await channels.readReminderPlatforms(input);
-  } catch (error) {
-    if (error instanceof SocialAccountLockedError) {
-      response.status(409).json(socialAccountLockedResponse);
-      return undefined;
-    }
-    console.error('Reminder channel lookup failed:', error);
-    response.status(503).json(platformTargetLookupFailedResponse);
-    return undefined;
-  }
-};
-
 // POST /posts/daily-limit-check: reminder platforms leave each post's check,
-// and a post with only reminder channels leaves the check (POST /posts
-// refuses mixed posts). Changes `items` in place; false once it answered.
-export const dropReminderPlatformItems = async <T extends { platforms: Platform[]; accountSet?: number }>(
-  channels: ReminderPostChannels | undefined,
-  { userId, items, accountLimit }: { userId: string; items: T[]; accountLimit: number },
-  response: Response
-): Promise<boolean> => {
-  if (!channels) return true;
+// and a post with only reminder platforms leaves the check (POST /posts
+// refuses mixed posts). Changes `items` in place.
+export const dropReminderPlatformItems = <T extends { platforms: Platform[] }>(items: T[]) => {
   for (const item of items) {
-    const reminderPlatforms = await readReminderPlatformsOrAnswer(channels, {
-      userId, platforms: item.platforms,
-      ...(item.accountSet !== undefined ? { accountSet: item.accountSet } : {}), accountLimit
-    }, response);
-    if (!reminderPlatforms) return false;
-    item.platforms = item.platforms.filter((platform) => !reminderPlatforms.includes(platform));
+    item.platforms = item.platforms.filter((platform) => !isReminderPlatform(platform));
   }
   for (let index = items.length - 1; index >= 0; index -= 1) {
     if (items[index]!.platforms.length === 0) items.splice(index, 1);
   }
-  return true;
 };
 
 export type ReminderPostRoute = {
@@ -98,23 +59,21 @@ export type ReminderPostRoute = {
 };
 
 // POST /posts, before the plan's platform lock: whether the post is a
-// reminder post. Undefined once it answered (refused).
-export const routeReminderPost = async (
+// reminder post (every platform a reminder platform). Undefined once it
+// answered (refused). A reminder channel left on INSTAGRAM_REELS or
+// FACEBOOK_REELS (saved before the reminder platforms and missed by the
+// backfill) is never an automatic target: the automatic account lookup reads
+// it as gone (socialAccountTargets.ts).
+export const routeReminderPost = (
   channels: ReminderPostChannels | undefined,
-  { request, userId, platforms, accountSet, accountLimit, platformSettings }: {
-    request: Request; userId: string; platforms: Platform[]; accountSet: number | undefined;
-    accountLimit: number; platformSettings: PlatformSettings;
-  },
+  { request, platforms }: { request: Request; platforms: Platform[] },
   response: Response
-): Promise<ReminderPostRoute | undefined> => {
-  if (!channels) return {};
-  const reminderPlatforms = await readReminderPlatformsOrAnswer(channels, {
-    userId, platforms, ...(accountSet !== undefined ? { accountSet } : {}), accountLimit
-  }, response);
-  if (!reminderPlatforms) return undefined;
+): ReminderPostRoute | undefined => {
+  const reminderPlatforms = platforms.filter(isReminderPlatform);
   if (reminderPlatforms.length === 0) return {};
-  // Older apps list reminder channels as not connected.
-  if (!readClientKnowsReminders(request)) {
+  // Apps that do not name every chosen reminder platform cannot finish it.
+  const named = readClientReminderPlatforms(request);
+  if (reminderPlatforms.some((platform) => !named.includes(platform))) {
     response.status(409).json(reminderChannelAppUpdateRequiredResponse);
     return undefined;
   }
@@ -122,13 +81,8 @@ export const routeReminderPost = async (
     response.status(409).json(reminderChannelSeparatePostResponse);
     return undefined;
   }
-  if (!channels.enabled) {
+  if (!channels?.enabled) {
     response.status(409).json(reminderChannelsDisabledPostResponse);
-    return undefined;
-  }
-  // The member posts by hand: there is no Page draft.
-  if (platformSettings.FACEBOOK_REELS?.publishMode === 'PAGE_DRAFT') {
-    response.status(400).json(facebookPageDraftUnavailableResponse);
     return undefined;
   }
   return { reminder: { publishProvider: 'REMINDER', resolvePlatformTarget: channels.resolvePlatformTarget } };

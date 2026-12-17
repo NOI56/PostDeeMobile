@@ -30,9 +30,10 @@ if (databaseUrl) {
 const minuteMs = 60_000;
 const dayMs = 24 * 60 * minuteMs;
 
-// Reminder channels (2026-12-16) on real PostgreSQL: the REMINDER
-// connection slot, reminder posts with and without a counted unit, the
-// push claim compare-and-set, the settle sweep, the refund statement, and
+// Reminder channels (2026-12-16; own platforms since 2026-12-18) on real
+// PostgreSQL: one reminder slot per kind and set, reminder posts with and
+// without a counted unit, the push claim compare-and-set, the settle sweep,
+// the refund statement, and
 // the posting workers' queries that must never take a reminder post or row.
 // Global reads are filtered to this fixture's owners.
 describe.skipIf(!databaseUrl).sequential('reminder channels on real PostgreSQL', () => {
@@ -56,7 +57,7 @@ describe.skipIf(!databaseUrl).sequential('reminder channels on real PostgreSQL',
   const reminderPost = async (userId: string, options: {
     platforms?: Platform[]; unitFree?: boolean; scheduledAt?: string; monthlyPostUnitLimit?: number;
   } = {}) => {
-    const platforms = options.platforms ?? ['INSTAGRAM_REELS', 'FACEBOOK_REELS'];
+    const platforms = options.platforms ?? ['INSTAGRAM_PERSONAL', 'FACEBOOK_GROUP'];
     const now = new Date().toISOString();
     return posts.createWithinMonthlyLimit({
       userId, caption: 'Reminder fixture', videoS3Key: `uploads/${userId}/${randomUUID()}/clip.mp4`, platforms,
@@ -90,27 +91,27 @@ describe.skipIf(!databaseUrl).sequential('reminder channels on real PostgreSQL',
     it('creates, renames and removes a reminder channel, and reads it back as REMINDER', async () => {
       const userId = await member();
       const created = await connections.saveReminderConnection!({
-        userId, platform: 'INSTAGRAM_REELS', setNumber: 1, displayName: 'Shop IG', accountKind: 'PERSONAL', mode: 'create'
+        userId, platform: 'INSTAGRAM_PERSONAL', setNumber: 1, displayName: 'Shop IG', mode: 'create'
       });
       expect(created).toMatchObject({ status: 'saved', created: true, connection: {
-        userId, platform: 'INSTAGRAM_REELS', setNumber: 1, provider: 'REMINDER', displayName: 'Shop IG', accountKind: 'PERSONAL'
+        userId, platform: 'INSTAGRAM_PERSONAL', setNumber: 1, provider: 'REMINDER', displayName: 'Shop IG', accountKind: 'PERSONAL'
       } });
       if (created.status !== 'saved') throw new Error('Expected a saved channel');
       expect(created.connection.postPeerAccountId).toMatch(/^reminder:[0-9a-f-]{36}$/);
       expect(created.connection.externalAccountId).toBeUndefined();
       expect(await prisma.socialConnection.findUniqueOrThrow({ where: { id: created.connection.id! } })).toMatchObject({
-        provider: 'REMINDER', accountKind: 'PERSONAL', externalAccountId: null, displayName: 'Shop IG'
+        platform: 'INSTAGRAM_PERSONAL', provider: 'REMINDER', accountKind: 'PERSONAL', externalAccountId: null, displayName: 'Shop IG'
       });
       // The repository's own reads map the provider and kind back.
-      expect(await connections.getConnection({ userId, platform: 'INSTAGRAM_REELS' })).toMatchObject({
+      expect(await connections.getConnection({ userId, platform: 'INSTAGRAM_PERSONAL' })).toMatchObject({
         provider: 'REMINDER', accountKind: 'PERSONAL', postPeerAccountId: created.connection.postPeerAccountId
       });
-      expect(await connections.listConnections({ userId, platform: 'INSTAGRAM_REELS' })).toEqual([
+      expect(await connections.listConnections({ userId, platform: 'INSTAGRAM_PERSONAL' })).toEqual([
         expect.objectContaining({ id: created.connection.id, provider: 'REMINDER', accountKind: 'PERSONAL' })
       ]);
 
       const renamed = await connections.saveReminderConnection!({
-        userId, platform: 'INSTAGRAM_REELS', setNumber: 1, displayName: 'Shop IG 2', accountKind: 'PERSONAL', mode: 'update'
+        userId, platform: 'INSTAGRAM_PERSONAL', setNumber: 1, displayName: 'Shop IG 2', mode: 'update'
       });
       expect(renamed).toMatchObject({ status: 'saved', created: false, connection: {
         id: created.connection.id, postPeerAccountId: created.connection.postPeerAccountId, displayName: 'Shop IG 2'
@@ -119,42 +120,80 @@ describe.skipIf(!databaseUrl).sequential('reminder channels on real PostgreSQL',
 
       // Removal as DELETE /social-connections/:platform does it: the row only.
       await connections.reconcileExistingConnection({
-        userId, platform: 'INSTAGRAM_REELS', expectedPostPeerAccountId: created.connection.postPeerAccountId,
+        userId, platform: 'INSTAGRAM_PERSONAL', expectedPostPeerAccountId: created.connection.postPeerAccountId,
         expectedExternalAccountId: undefined
       });
       expect(await prisma.socialConnection.count({ where: { userId } })).toBe(0);
       await expect(connections.saveReminderConnection!({
-        userId, platform: 'INSTAGRAM_REELS', setNumber: 1, displayName: 'Gone', accountKind: 'PERSONAL', mode: 'update'
+        userId, platform: 'INSTAGRAM_PERSONAL', setNumber: 1, displayName: 'Gone', mode: 'update'
       })).resolves.toEqual({ status: 'not_found' });
       expect(await prisma.socialConnection.count({ where: { userId } })).toBe(0);
     });
 
-    it('refuses a slot that holds an automatic account and leaves that account alone', async () => {
+    it('holds an automatic Page, a profile and a group in one set, each kind once, beside an automatic Instagram', async () => {
       const userId = await member();
-      const automatic = await connections.upsert({
+      const page = await connections.upsert({
         userId, platform: 'FACEBOOK_REELS', postPeerAccountId: `integration-${randomUUID()}`, externalAccountId: `page-${randomUUID()}`
       });
+      const instagram = await connections.upsert({
+        userId, platform: 'INSTAGRAM_REELS', postPeerAccountId: `integration-${randomUUID()}`, externalAccountId: `ig-${randomUUID()}`
+      });
+      for (const platform of ['FACEBOOK_PROFILE', 'FACEBOOK_GROUP', 'INSTAGRAM_PERSONAL'] as const) {
+        await expect(connections.saveReminderConnection!({
+          userId, platform, setNumber: 1, displayName: `My ${platform}`, mode: 'create'
+        })).resolves.toMatchObject({ status: 'saved', created: true });
+        await expect(connections.saveReminderConnection!({
+          userId, platform, setNumber: 1, displayName: 'Second', mode: 'create'
+        })).resolves.toEqual({ status: 'occupied' });
+      }
+      const rows = await prisma.socialConnection.findMany({ where: { userId } });
+      expect(rows.map((row) => [row.platform, row.setNumber, row.provider, row.accountKind]).sort()).toEqual([
+        ['FACEBOOK_GROUP', 1, 'REMINDER', 'GROUP'],
+        ['FACEBOOK_PROFILE', 1, 'REMINDER', 'PROFILE'],
+        ['FACEBOOK_REELS', 1, 'POSTPEER', null],
+        ['INSTAGRAM_PERSONAL', 1, 'REMINDER', 'PERSONAL'],
+        ['INSTAGRAM_REELS', 1, 'POSTPEER', null]
+      ]);
+      // The automatic accounts are untouched.
+      expect(rows.find((row) => row.id === page.id)).toMatchObject({ postPeerAccountId: page.postPeerAccountId });
+      expect(rows.find((row) => row.id === instagram.id)).toMatchObject({ postPeerAccountId: instagram.postPeerAccountId });
+      expect((await connections.listConnections({ userId })).map((connection) => connection.platform).sort()).toEqual([
+        'FACEBOOK_GROUP', 'FACEBOOK_PROFILE', 'FACEBOOK_REELS', 'INSTAGRAM_PERSONAL', 'INSTAGRAM_REELS'
+      ]);
+      // Set 2 takes its own group.
       await expect(connections.saveReminderConnection!({
-        userId, platform: 'FACEBOOK_REELS', setNumber: 1, displayName: 'My profile', accountKind: 'PROFILE', mode: 'create'
-      })).resolves.toEqual({ status: 'occupied' });
+        userId, platform: 'FACEBOOK_GROUP', setNumber: 2, displayName: 'Set two group', mode: 'create'
+      })).resolves.toMatchObject({ status: 'saved', created: true, connection: { setNumber: 2 } });
+    });
+
+    it('refuses a reminder save on a slot whose row is not a reminder channel', async () => {
+      const userId = await member();
+      // Never written by the app: proves the guard itself.
+      await prisma.socialConnection.create({ data: {
+        userId, platform: 'FACEBOOK_PROFILE', setNumber: 1, provider: 'POSTPEER', postPeerAccountId: `integration-${randomUUID()}`
+      } });
       await expect(connections.saveReminderConnection!({
-        userId, platform: 'FACEBOOK_REELS', setNumber: 1, displayName: 'My profile', accountKind: 'PROFILE', mode: 'update'
+        userId, platform: 'FACEBOOK_PROFILE', setNumber: 1, displayName: 'My profile', mode: 'create'
       })).resolves.toEqual({ status: 'occupied' });
+      // There is no reminder channel to rename.
+      await expect(connections.saveReminderConnection!({
+        userId, platform: 'FACEBOOK_PROFILE', setNumber: 1, displayName: 'My profile', mode: 'update'
+      })).resolves.toEqual({ status: 'not_found' });
       expect(await prisma.socialConnection.findMany({ where: { userId } })).toEqual([expect.objectContaining({
-        id: automatic.id, provider: 'POSTPEER', accountKind: null, postPeerAccountId: automatic.postPeerAccountId
+        provider: 'POSTPEER', accountKind: null
       })]);
     });
 
     it('creates one channel when two creates for the same slot race', async () => {
       const userId = await member();
       const results = await Promise.all(['Group A', 'Group B'].map((displayName) => connections.saveReminderConnection!({
-        userId, platform: 'FACEBOOK_REELS', setNumber: 2, displayName, accountKind: 'GROUP', mode: 'create'
+        userId, platform: 'FACEBOOK_GROUP', setNumber: 2, displayName, mode: 'create'
       })));
-      expect(results.map((result) => result.status)).toEqual(['saved', 'saved']);
+      expect(results.map((result) => result.status).sort()).toEqual(['occupied', 'saved']);
       expect(results.filter((result) => result.status === 'saved' && result.created)).toHaveLength(1);
       const rows = await prisma.socialConnection.findMany({ where: { userId } });
       expect(rows).toHaveLength(1);
-      expect(rows[0]).toMatchObject({ platform: 'FACEBOOK_REELS', setNumber: 2, provider: 'REMINDER', accountKind: 'GROUP' });
+      expect(rows[0]).toMatchObject({ platform: 'FACEBOOK_GROUP', setNumber: 2, provider: 'REMINDER', accountKind: 'GROUP' });
     });
   });
 
@@ -172,15 +211,15 @@ describe.skipIf(!databaseUrl).sequential('reminder channels on real PostgreSQL',
       const rows = (await prisma.platformPublish.findMany({ where: { postId: free.post.id } }))
         .sort((a, b) => a.platform.localeCompare(b.platform));
       expect(rows.map((row) => [row.platform, row.status, row.deliveryProvider, row.providerNextAttemptAt, row.memberNotifiedAt]))
-        .toEqual([['FACEBOOK_REELS', 'PENDING', 'REMINDER', null, null], ['INSTAGRAM_REELS', 'PENDING', 'REMINDER', null, null]]);
+        .toEqual([['FACEBOOK_GROUP', 'PENDING', 'REMINDER', null, null], ['INSTAGRAM_PERSONAL', 'PENDING', 'REMINDER', null, null]]);
       expect(await used(userId)).toBe(0);
 
-      const counted = await reminderPostId(userId, { platforms: ['INSTAGRAM_REELS'], monthlyPostUnitLimit: 1 });
+      const counted = await reminderPostId(userId, { platforms: ['INSTAGRAM_PERSONAL'], monthlyPostUnitLimit: 1 });
       expect(await prisma.post.findUniqueOrThrow({ where: { id: counted } })).toMatchObject({ unitFree: false });
       expect(await used(userId)).toBe(1);
       // The allowance of 1 is used: a counted post is refused, a unit-free one is not.
-      await expect(reminderPost(userId, { platforms: ['FACEBOOK_REELS'], monthlyPostUnitLimit: 1 })).resolves.toEqual({ ok: false });
-      await expect(reminderPost(userId, { platforms: ['FACEBOOK_REELS'], unitFree: true, monthlyPostUnitLimit: 1 }))
+      await expect(reminderPost(userId, { platforms: ['FACEBOOK_GROUP'], monthlyPostUnitLimit: 1 })).resolves.toEqual({ ok: false });
+      await expect(reminderPost(userId, { platforms: ['FACEBOOK_GROUP'], unitFree: true, monthlyPostUnitLimit: 1 }))
         .resolves.toMatchObject({ ok: true });
       expect(await used(userId)).toBe(1);
     });
@@ -188,28 +227,71 @@ describe.skipIf(!databaseUrl).sequential('reminder channels on real PostgreSQL',
     it('never refunds a unit-free post and refunds a refundable failure of a counted post once', async () => {
       const userId = await member();
       const free = await reminderPostId(userId, { unitFree: true });
-      await expect(reminder.failUnsent({ postId: free, platform: 'INSTAGRAM_REELS', errorMessage: 'REMINDER_NOT_SENT' }))
+      await expect(reminder.failUnsent({ postId: free, platform: 'INSTAGRAM_PERSONAL', errorMessage: 'REMINDER_NOT_SENT' }))
         .resolves.toBe(true);
-      await expect(posts.refundProviderPlatform!({ postId: free, userId, platform: 'INSTAGRAM_REELS' })).resolves.toBe(false);
+      await expect(posts.refundProviderPlatform!({ postId: free, userId, platform: 'INSTAGRAM_PERSONAL' })).resolves.toBe(false);
       expect(await prisma.post.findUniqueOrThrow({ where: { id: free } })).toMatchObject({ refundedPlatforms: [] });
 
       const counted = await reminderPostId(userId);
       expect(await used(userId)).toBe(2);
       await expect(reminder.failUnsent({
-        postId: counted, platform: 'FACEBOOK_REELS', errorMessage: 'REMINDER_CHANNEL_REMOVED', lastError: 'channel removed'
+        postId: counted, platform: 'FACEBOOK_GROUP', errorMessage: 'REMINDER_CHANNEL_REMOVED', lastError: 'channel removed'
       })).resolves.toBe(true);
       // Compare-and-set: the row is final now.
-      await expect(reminder.failUnsent({ postId: counted, platform: 'FACEBOOK_REELS', errorMessage: 'again' })).resolves.toBe(false);
-      expect(await rowOf(counted, 'FACEBOOK_REELS')).toMatchObject({
+      await expect(reminder.failUnsent({ postId: counted, platform: 'FACEBOOK_GROUP', errorMessage: 'again' })).resolves.toBe(false);
+      expect(await rowOf(counted, 'FACEBOOK_GROUP')).toMatchObject({
         status: 'FAILED', errorMessage: 'REMINDER_CHANNEL_REMOVED', providerRefundable: true
       });
-      await expect(posts.refundProviderPlatform!({ postId: counted, userId, platform: 'FACEBOOK_REELS' })).resolves.toBe(true);
-      await expect(posts.refundProviderPlatform!({ postId: counted, userId, platform: 'FACEBOOK_REELS' })).resolves.toBe(false);
-      expect(await prisma.post.findUniqueOrThrow({ where: { id: counted } })).toMatchObject({ refundedPlatforms: ['FACEBOOK_REELS'] });
+      await expect(posts.refundProviderPlatform!({ postId: counted, userId, platform: 'FACEBOOK_GROUP' })).resolves.toBe(true);
+      await expect(posts.refundProviderPlatform!({ postId: counted, userId, platform: 'FACEBOOK_GROUP' })).resolves.toBe(false);
+      expect(await prisma.post.findUniqueOrThrow({ where: { id: counted } })).toMatchObject({ refundedPlatforms: ['FACEBOOK_GROUP'] });
       expect(await prisma.monthlyPostUnitReturn.findMany({ where: { userId } })).toEqual([
-        expect.objectContaining({ postId: counted, platform: 'FACEBOOK_REELS' })
+        expect.objectContaining({ postId: counted, platform: 'FACEBOOK_GROUP' })
       ]);
       expect(await used(userId)).toBe(1);
+    });
+  });
+
+  describe('Facebook profile and group in one post', () => {
+    it('writes one post with two rows, counts two units and refunds the undelivered kind only', async () => {
+      const userId = await member();
+      const postId = await reminderPostId(userId, { platforms: ['FACEBOOK_PROFILE', 'FACEBOOK_GROUP'] });
+      expect(await prisma.post.findUniqueOrThrow({ where: { id: postId } })).toMatchObject({
+        publishProvider: 'REMINDER', selectedPlatforms: ['FACEBOOK_PROFILE', 'FACEBOOK_GROUP'], unitFree: false
+      });
+      expect((await prisma.platformPublish.findMany({ where: { postId } })).map((row) => [row.platform, row.deliveryProvider]).sort())
+        .toEqual([['FACEBOOK_GROUP', 'REMINDER'], ['FACEBOOK_PROFILE', 'REMINDER']]);
+      expect(await used(userId)).toBe(2);
+      // One push claim marks both rows.
+      const now = new Date().toISOString();
+      expect((await reminder.markNotified({ postId, userId, now, expiresAt: later(7 * dayMs) })).sort())
+        .toEqual(['FACEBOOK_GROUP', 'FACEBOOK_PROFILE']);
+      // The member posted to the profile; the group expired: no refund.
+      const settlePost = createReminderPostSettler({ postStore: posts, reminderStore: reminder });
+      const at = new Date().toISOString();
+      await expect(reminder.finish({ postId, platform: 'FACEBOOK_PROFILE', result: 'POSTED', at })).resolves.toBe(true);
+      await expect(reminder.finish({ postId, platform: 'FACEBOOK_GROUP', result: 'EXPIRED', at, errorMessage: 'REMINDER_EXPIRED' }))
+        .resolves.toBe(true);
+      await settlePost(postId, userId);
+      expect(await prisma.post.findUniqueOrThrow({ where: { id: postId } })).toMatchObject({
+        status: 'PARTIAL_PUBLISHED', refundedPlatforms: []
+      });
+      expect(await used(userId)).toBe(2);
+
+      // A channel removed before the push: refunded once, on its own platform.
+      const removed = await reminderPostId(userId, { platforms: ['FACEBOOK_PROFILE', 'FACEBOOK_GROUP'] });
+      await expect(reminder.failUnsent({ postId: removed, platform: 'FACEBOOK_GROUP', errorMessage: 'REMINDER_CHANNEL_REMOVED' }))
+        .resolves.toBe(true);
+      await reminder.markNotified({ postId: removed, userId, now: new Date().toISOString(), expiresAt: later(7 * dayMs) });
+      await expect(reminder.finish({ postId: removed, platform: 'FACEBOOK_PROFILE', result: 'POSTED', at: new Date().toISOString() }))
+        .resolves.toBe(true);
+      await settlePost(removed, userId);
+      await settlePost(removed, userId);
+      expect(await prisma.post.findUniqueOrThrow({ where: { id: removed } })).toMatchObject({ refundedPlatforms: ['FACEBOOK_GROUP'] });
+      expect(await prisma.monthlyPostUnitReturn.findMany({ where: { userId } })).toEqual([
+        expect.objectContaining({ postId: removed, platform: 'FACEBOOK_GROUP' })
+      ]);
+      expect(await used(userId)).toBe(3);
     });
   });
 
@@ -220,16 +302,16 @@ describe.skipIf(!databaseUrl).sequential('reminder channels on real PostgreSQL',
       const now = new Date().toISOString();
       const expiresAt = new Date(Date.parse(now) + 7 * dayMs).toISOString();
       expect(mineOnly(await reminder.listDue({ now: later(minuteMs), limit: 500 }), [postId]).map((row) => row.platform).sort())
-        .toEqual(['FACEBOOK_REELS', 'INSTAGRAM_REELS']);
+        .toEqual(['FACEBOOK_GROUP', 'INSTAGRAM_PERSONAL']);
 
       const claims = await Promise.all([
         reminder.markNotified({ postId, userId, now, expiresAt }),
         reminder.markNotified({ postId, userId, now, expiresAt })
       ]);
       expect(claims.map((platforms) => platforms.length).sort()).toEqual([0, 2]);
-      expect(claims.flat().sort()).toEqual(['FACEBOOK_REELS', 'INSTAGRAM_REELS']);
+      expect(claims.flat().sort()).toEqual(['FACEBOOK_GROUP', 'INSTAGRAM_PERSONAL']);
       expect(await prisma.post.findUniqueOrThrow({ where: { id: postId } })).toMatchObject({ status: 'PUBLISHING' });
-      const row = await rowOf(postId, 'INSTAGRAM_REELS');
+      const row = await rowOf(postId, 'INSTAGRAM_PERSONAL');
       expect(row.memberNotifiedAt?.toISOString()).toBe(now);
       expect(row.providerNextAttemptAt?.toISOString()).toBe(expiresAt);
       expect(mineOnly(await reminder.listDue({ now: later(minuteMs), limit: 500 }), [postId])).toEqual([]);
@@ -237,11 +319,11 @@ describe.skipIf(!databaseUrl).sequential('reminder channels on real PostgreSQL',
       expect(mineOnly(await reminder.listExpired({ now: new Date(Date.parse(expiresAt) + 1).toISOString(), limit: 500 }), [postId])
         .map((expired) => ({ platform: expired.platform, userId: expired.userId, expiresAt: expired.expiresAt })).sort((a, b) => a.platform.localeCompare(b.platform)))
         .toEqual([
-          { platform: 'FACEBOOK_REELS', userId, expiresAt },
-          { platform: 'INSTAGRAM_REELS', userId, expiresAt }
+          { platform: 'FACEBOOK_GROUP', userId, expiresAt },
+          { platform: 'INSTAGRAM_PERSONAL', userId, expiresAt }
         ]);
       // A row already pushed is not failed as unsent.
-      await expect(reminder.failUnsent({ postId, platform: 'INSTAGRAM_REELS', errorMessage: 'late' })).resolves.toBe(false);
+      await expect(reminder.failUnsent({ postId, platform: 'INSTAGRAM_PERSONAL', errorMessage: 'late' })).resolves.toBe(false);
     });
 
     it('claims a scheduled reminder post only at its own time', async () => {
@@ -262,7 +344,7 @@ describe.skipIf(!databaseUrl).sequential('reminder channels on real PostgreSQL',
       expect(await prisma.post.findUniqueOrThrow({ where: { id: postId } })).toMatchObject({ status: 'QUEUED' });
       expect(mineOnly(await reminder.listDue({ now: afterTime, limit: 500 }), [postId])).toHaveLength(2);
       expect((await reminder.markNotified({ postId, userId, expectedScheduledAt: scheduledAt, now: afterTime, expiresAt })).sort())
-        .toEqual(['FACEBOOK_REELS', 'INSTAGRAM_REELS']);
+        .toEqual(['FACEBOOK_GROUP', 'INSTAGRAM_PERSONAL']);
     });
 
     it('records member results once, lists a post to settle, and finalizes it once', async () => {
@@ -275,25 +357,25 @@ describe.skipIf(!databaseUrl).sequential('reminder channels on real PostgreSQL',
         await reminder.markNotified({ postId: id, userId, now, expiresAt: later(7 * dayMs) });
       }
       const at = new Date().toISOString();
-      await expect(reminder.finish({ postId, platform: 'INSTAGRAM_REELS', result: 'POSTED', at })).resolves.toBe(true);
-      await expect(reminder.finish({ postId, platform: 'INSTAGRAM_REELS', result: 'NOT_POSTED', at })).resolves.toBe(false);
-      await expect(reminder.finish({ postId, platform: 'FACEBOOK_REELS', result: 'EXPIRED', at, errorMessage: 'REMINDER_EXPIRED' }))
+      await expect(reminder.finish({ postId, platform: 'INSTAGRAM_PERSONAL', result: 'POSTED', at })).resolves.toBe(true);
+      await expect(reminder.finish({ postId, platform: 'INSTAGRAM_PERSONAL', result: 'NOT_POSTED', at })).resolves.toBe(false);
+      await expect(reminder.finish({ postId, platform: 'FACEBOOK_GROUP', result: 'EXPIRED', at, errorMessage: 'REMINDER_EXPIRED' }))
         .resolves.toBe(true);
       // The other post has one platform answered only.
-      await expect(reminder.finish({ postId: waitingId, platform: 'INSTAGRAM_REELS', result: 'NOT_POSTED', at, errorMessage: 'REMINDER_NOT_POSTED' }))
+      await expect(reminder.finish({ postId: waitingId, platform: 'INSTAGRAM_PERSONAL', result: 'NOT_POSTED', at, errorMessage: 'REMINDER_NOT_POSTED' }))
         .resolves.toBe(true);
 
-      const posted = await rowOf(postId, 'INSTAGRAM_REELS');
+      const posted = await rowOf(postId, 'INSTAGRAM_PERSONAL');
       expect(posted).toMatchObject({ status: 'PUBLISHED', deliveryOutcome: 'LIVE', memberResult: 'POSTED', errorMessage: null,
         providerNextAttemptAt: null, providerRefundable: false });
       expect(posted.memberConfirmedAt?.toISOString()).toBe(at);
       expect(posted.publishedAt?.toISOString()).toBe(at);
-      expect(await rowOf(postId, 'FACEBOOK_REELS')).toMatchObject({ status: 'FAILED', memberResult: 'EXPIRED',
+      expect(await rowOf(postId, 'FACEBOOK_GROUP')).toMatchObject({ status: 'FAILED', memberResult: 'EXPIRED',
         memberConfirmedAt: null, errorMessage: 'REMINDER_EXPIRED', providerRefundable: false });
-      expect(await rowOf(waitingId, 'INSTAGRAM_REELS')).toMatchObject({ status: 'FAILED', memberResult: 'NOT_POSTED',
+      expect(await rowOf(waitingId, 'INSTAGRAM_PERSONAL')).toMatchObject({ status: 'FAILED', memberResult: 'NOT_POSTED',
         errorMessage: 'REMINDER_NOT_POSTED', providerRefundable: false });
       expect((await reminder.listForPost(postId)).map((row) => [row.platform, row.result]).sort())
-        .toEqual([['FACEBOOK_REELS', 'EXPIRED'], ['INSTAGRAM_REELS', 'POSTED']]);
+        .toEqual([['FACEBOOK_GROUP', 'EXPIRED'], ['INSTAGRAM_PERSONAL', 'POSTED']]);
 
       expect(mineOnly(await reminder.listSettleablePosts({ finishedSince: before, limit: 500 }), [postId, waitingId]))
         .toEqual([{ postId, userId }]);
@@ -311,11 +393,11 @@ describe.skipIf(!databaseUrl).sequential('reminder channels on real PostgreSQL',
     it('removes a waiting row not pushed yet', async () => {
       const userId = await member();
       const postId = await reminderPostId(userId);
-      await expect(reminder.deletePending({ postId, platform: 'FACEBOOK_REELS' })).resolves.toBe(true);
-      await expect(reminder.deletePending({ postId, platform: 'FACEBOOK_REELS' })).resolves.toBe(false);
-      expect((await reminder.listForPost(postId)).map((row) => row.platform)).toEqual(['INSTAGRAM_REELS']);
-      await reminder.ensurePending({ postId, userId, platforms: ['INSTAGRAM_REELS', 'FACEBOOK_REELS'], dueAt: new Date().toISOString() });
-      expect((await reminder.listForPost(postId)).map((row) => row.platform).sort()).toEqual(['FACEBOOK_REELS', 'INSTAGRAM_REELS']);
+      await expect(reminder.deletePending({ postId, platform: 'FACEBOOK_GROUP' })).resolves.toBe(true);
+      await expect(reminder.deletePending({ postId, platform: 'FACEBOOK_GROUP' })).resolves.toBe(false);
+      expect((await reminder.listForPost(postId)).map((row) => row.platform)).toEqual(['INSTAGRAM_PERSONAL']);
+      await reminder.ensurePending({ postId, userId, platforms: ['INSTAGRAM_PERSONAL', 'FACEBOOK_GROUP'], dueAt: new Date().toISOString() });
+      expect((await reminder.listForPost(postId)).map((row) => row.platform).sort()).toEqual(['FACEBOOK_GROUP', 'INSTAGRAM_PERSONAL']);
     });
   });
 
@@ -374,17 +456,17 @@ describe.skipIf(!databaseUrl).sequential('reminder channels on real PostgreSQL',
     it('pushes a bound channel, fails a removed one with its unit back, and settles after the member answers', async () => {
       const userId = await member();
       const saved = await connections.saveReminderConnection!({
-        userId, platform: 'INSTAGRAM_REELS', setNumber: 1, displayName: 'Shop IG', accountKind: 'PERSONAL', mode: 'create'
+        userId, platform: 'INSTAGRAM_PERSONAL', setNumber: 1, displayName: 'Shop IG', mode: 'create'
       });
       if (saved.status !== 'saved') throw new Error('Expected a saved channel');
       const now = new Date().toISOString();
       const created = await posts.createWithinMonthlyLimit({
         userId, caption: 'Runner fixture', videoS3Key: `uploads/${userId}/${randomUUID()}/clip.mp4`,
-        platforms: ['INSTAGRAM_REELS', 'FACEBOOK_REELS'], publishProvider: 'REMINDER', monthlyPostUnitLimit: 50, now,
+        platforms: ['INSTAGRAM_PERSONAL', 'FACEBOOK_GROUP'], publishProvider: 'REMINDER', monthlyPostUnitLimit: 50, now,
         platformTargets: {
-          INSTAGRAM_REELS: { accountId: saved.connection.postPeerAccountId, connectedAt: now },
+          INSTAGRAM_PERSONAL: { accountId: saved.connection.postPeerAccountId, connectedAt: now },
           // A channel removed before the post time.
-          FACEBOOK_REELS: { accountId: `reminder:${randomUUID()}`, connectedAt: now }
+          FACEBOOK_GROUP: { accountId: `reminder:${randomUUID()}`, connectedAt: now }
         }
       });
       if (!created.ok) throw new Error('Expected a post');
@@ -401,21 +483,21 @@ describe.skipIf(!databaseUrl).sequential('reminder channels on real PostgreSQL',
       await runner.notifyDueOnce();
 
       expect(notify.mock.calls.map(([input]) => input).filter((input) => input.postId === postId))
-        .toEqual([{ userId, postId, platforms: ['INSTAGRAM_REELS'] }]);
-      expect(await rowOf(postId, 'FACEBOOK_REELS')).toMatchObject({
+        .toEqual([{ userId, postId, platforms: ['INSTAGRAM_PERSONAL'] }]);
+      expect(await rowOf(postId, 'FACEBOOK_GROUP')).toMatchObject({
         status: 'FAILED', errorMessage: 'REMINDER_CHANNEL_REMOVED', providerRefundable: true, memberNotifiedAt: null
       });
-      expect((await rowOf(postId, 'INSTAGRAM_REELS')).memberNotifiedAt).not.toBeNull();
+      expect((await rowOf(postId, 'INSTAGRAM_PERSONAL')).memberNotifiedAt).not.toBeNull();
       // Waiting for the member: not settled, nothing refunded yet.
       expect(await prisma.post.findUniqueOrThrow({ where: { id: postId } })).toMatchObject({ status: 'PUBLISHING', refundedPlatforms: [] });
 
-      await expect(reminder.finish({ postId, platform: 'INSTAGRAM_REELS', result: 'NOT_POSTED', at: new Date().toISOString(),
+      await expect(reminder.finish({ postId, platform: 'INSTAGRAM_PERSONAL', result: 'NOT_POSTED', at: new Date().toISOString(),
         errorMessage: 'REMINDER_NOT_POSTED' })).resolves.toBe(true);
       await settlePost(postId, userId);
       await settlePost(postId, userId);
 
       expect(await prisma.post.findUniqueOrThrow({ where: { id: postId } })).toMatchObject({
-        status: 'FAILED', refundedPlatforms: ['FACEBOOK_REELS']
+        status: 'FAILED', refundedPlatforms: ['FACEBOOK_GROUP']
       });
       // The undelivered channel's unit came back; NOT_POSTED keeps its unit.
       expect(await used(userId)).toBe(1);
@@ -427,10 +509,10 @@ describe.skipIf(!databaseUrl).sequential('reminder channels on real PostgreSQL',
     it('saves, replaces and reads the capabilities of a device token', async () => {
       const userId = await member();
       const token = `reminder-device-${randomUUID()}`;
-      expect(await devices.register({ userId, token, platform: 'ANDROID', language: 'th', capabilities: ['reminders'] }))
-        .toMatchObject({ capabilities: ['reminders'] });
-      expect(await devices.listForUser(userId)).toEqual([expect.objectContaining({ token, capabilities: ['reminders'] })]);
-      expect(await prisma.deviceToken.findUniqueOrThrow({ where: { token } })).toMatchObject({ capabilities: ['reminders'] });
+      expect(await devices.register({ userId, token, platform: 'ANDROID', language: 'th', capabilities: ['reminder_platforms'] }))
+        .toMatchObject({ capabilities: ['reminder_platforms'] });
+      expect(await devices.listForUser(userId)).toEqual([expect.objectContaining({ token, capabilities: ['reminder_platforms'] })]);
+      expect(await prisma.deviceToken.findUniqueOrThrow({ where: { token } })).toMatchObject({ capabilities: ['reminder_platforms'] });
 
       // An older app registers the same token without capabilities.
       expect(await devices.register({ userId, token, platform: 'ANDROID', language: 'th' })).toMatchObject({ capabilities: [] });

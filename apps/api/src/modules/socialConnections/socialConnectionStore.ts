@@ -9,25 +9,32 @@ import { buildPlatformTarget } from '../posts/platformTargets.js';
 import { buildTikTokConnectionRevision } from '../posts/tikTokDirectSettings.js';
 import type { Platform } from '../posts/postStore.js';
 import {
+  automaticPlatforms,
+  isAutomaticPlatform,
+  isReminderPlatform,
   reminderAccountIdPrefix,
+  reminderKindByPlatform,
+  reminderPlatforms,
+  type AutomaticPlatform,
   type ReminderAccountKind,
   type ReminderPlatform
 } from '../reminders/reminderChannels.js';
 
-export type SocialConnectionPlatform =
-  | 'TIKTOK'
-  | 'YOUTUBE_SHORTS'
-  | 'INSTAGRAM_REELS'
-  | 'FACEBOOK_REELS'
-  | 'THREADS';
+// Every platform a connection can be saved on: the automatic platforms a
+// posting provider posts to, then the reminder platforms
+// (modules/reminders, saved by name only).
+export type SocialConnectionPlatform = AutomaticPlatform | ReminderPlatform;
 
+// In listing order: the automatic platforms (THREADS last of them), then the
+// reminder platforms.
 export const supportedSocialConnectionPlatforms: SocialConnectionPlatform[] = [
-  'TIKTOK',
-  'YOUTUBE_SHORTS',
-  'INSTAGRAM_REELS',
-  'FACEBOOK_REELS',
-  'THREADS'
+  ...automaticPlatforms,
+  ...reminderPlatforms
 ];
+
+// The platforms a provider connect (PostPeer, PostProxy, direct TikTok) can
+// save; connect attempts exist only for them.
+export const automaticSocialConnectionPlatforms: readonly AutomaticPlatform[] = automaticPlatforms;
 
 export const isSocialConnectionPlatform = (
   value: unknown
@@ -35,9 +42,10 @@ export const isSocialConnectionPlatform = (
   typeof value === 'string' &&
   supportedSocialConnectionPlatforms.includes(value as SocialConnectionPlatform);
 
+// A platform a posting provider posts to; never a reminder platform.
 export const isPublishableSocialPlatform = (
   platform: Platform
-): platform is SocialConnectionPlatform => isSocialConnectionPlatform(platform);
+): platform is AutomaticPlatform => isAutomaticPlatform(platform);
 
 // Account sets (owner decision 2026-11-14): "account 1", "account 2", ... each
 // hold at most one account per platform. A post goes to one set. Every plan
@@ -112,30 +120,29 @@ export type SocialConnectionStatus = {
   displayName?: string;
   externalAccountId?: string;
   connectedAt?: string;
-  // Reminder channels, only for apps that send the REMINDER token
-  // (socialPlatformListing.ts): `deliveryMode` REMINDER and the account kind.
-  // Absent means an automatic channel.
+  // Reminder platforms, listed only for apps that name them
+  // (socialPlatformListing.ts): `deliveryMode` REMINDER and the platform's
+  // account kind, connected or not. Absent means an automatic platform.
   deliveryMode?: 'REMINDER';
   accountKind?: ReminderAccountKind;
 };
 
-// Saves the member's reminder channel into one slot (platform and set),
-// under the owner lock. `create` saves into an empty slot or renames the
-// slot's reminder channel (keeping its id, so waiting posts stay bound to
-// it); `update` changes only an existing reminder channel. A slot holding an
-// automatic account is never touched.
+// Saves the member's reminder channel into one slot (reminder platform and
+// set), under the owner lock. `create` saves only into an empty slot (one of
+// each kind per set, owner decision 2026-12-17); `update` renames the slot's
+// reminder channel, keeping its id and provider account id, so waiting posts
+// stay bound to it. The account kind is always the platform's.
 export type SaveReminderConnectionInput = {
   userId: string;
   platform: ReminderPlatform;
   setNumber: number;
   displayName: string;
-  accountKind: ReminderAccountKind;
   mode: 'create' | 'update';
 };
 
 export type SaveReminderConnectionResult =
   | { status: 'saved'; connection: SocialConnection; created: boolean }
-  // The slot holds an automatic account.
+  // create: the slot already holds an account.
   | { status: 'occupied' }
   // update: the slot holds no reminder channel.
   | { status: 'not_found' };
@@ -648,16 +655,26 @@ const copyAttempt = (attempt: SocialConnectAttempt): SocialConnectAttempt => ({
   ...(attempt.providerResult ? { providerResult: { ...attempt.providerResult } } : {})
 });
 
-// `reminders`: the app knows reminder channels (the REMINDER token). Without
-// it a reminder channel reads as not connected, so older builds never offer
-// it as a destination.
+// A connection shows on its platform only when its kind fits: a reminder
+// channel on a reminder platform, an automatic account on an automatic one.
+// A reminder row left on INSTAGRAM_REELS or FACEBOOK_REELS (written before
+// 2026-12-18 and missed by the backfill) reads as not connected, so a
+// connect can replace it.
+export const isConnectionShownOn = (platform: SocialConnectionPlatform, connection: Pick<SocialConnection, 'provider'>) =>
+  isReminderConnection(connection) === isReminderPlatform(platform);
+
+// A reminder platform's entry always carries `deliveryMode` REMINDER and the
+// platform's account kind, connected or not. Callers list reminder platforms
+// only to apps that name them (socialPlatformListing.ts).
 export const buildSocialConnectionStatus = (
   platform: SocialConnectionPlatform,
-  connection?: SocialConnection,
-  { reminders = false }: { reminders?: boolean } = {}
+  connection?: SocialConnection
 ): SocialConnectionStatus => {
-  if (!connection || (!reminders && isReminderConnection(connection))) {
-    return { platform, connected: false };
+  const reminder = isReminderPlatform(platform)
+    ? { deliveryMode: 'REMINDER' as const, accountKind: reminderKindByPlatform[platform] }
+    : {};
+  if (!connection || !isConnectionShownOn(platform, connection)) {
+    return { platform, connected: false, ...reminder };
   }
 
   return {
@@ -668,25 +685,42 @@ export const buildSocialConnectionStatus = (
     displayName: connection.displayName,
     externalAccountId: connection.externalAccountId,
     connectedAt: connection.connectedAt,
-    ...(isReminderConnection(connection)
-      ? { deliveryMode: 'REMINDER' as const, ...(connection.accountKind ? { accountKind: connection.accountKind } : {}) }
-      : {})
+    ...reminder
   };
 };
 
-// The four platform statuses of one set.
+// The listed platform statuses of one set.
 export const buildSocialAccountSetStatuses = (
   connections: SocialConnection[],
   setNumber: number,
   // The platforms to list (socialPlatformListing.ts); every platform by default.
-  platforms: readonly SocialConnectionPlatform[] = supportedSocialConnectionPlatforms,
-  options: { reminders?: boolean } = {}
+  platforms: readonly SocialConnectionPlatform[] = supportedSocialConnectionPlatforms
 ): SocialConnectionStatus[] => platforms.map((platform) =>
   buildSocialConnectionStatus(platform, connections.find((connection) =>
-    connection.platform === platform && readConnectionSetNumber(connection) === setNumber), options));
+    connection.platform === platform && readConnectionSetNumber(connection) === setNumber)));
 
 // A new reminder channel's provider account id.
 export const createReminderAccountId = () => `${reminderAccountIdPrefix}${randomUUID()}`;
+
+// What a reminder save does with the slot it read: a create needs an empty
+// slot, an update a reminder channel.
+export const decideReminderSave = (
+  slot: Pick<SocialConnection, 'provider'> | undefined,
+  mode: SaveReminderConnectionInput['mode']
+): 'save' | 'occupied' | 'not_found' => {
+  if (mode === 'create') return slot ? 'occupied' : 'save';
+  return slot && isReminderConnection(slot) ? 'save' : 'not_found';
+};
+
+// The row a reminder save writes: a rename keeps the provider account id.
+export const reminderConnectionInput = (
+  input: SaveReminderConnectionInput,
+  slot: Pick<SocialConnection, 'postPeerAccountId'> | undefined
+): UpsertSocialConnectionInput => ({
+  userId: input.userId, platform: input.platform, setNumber: input.setNumber, provider: 'REMINDER',
+  postPeerAccountId: slot?.postPeerAccountId ?? createReminderAccountId(),
+  displayName: input.displayName, accountKind: reminderKindByPlatform[input.platform]
+});
 
 export const findPrimarySetConnection = (
   connections: SocialConnection[],
@@ -802,7 +836,7 @@ export const createInMemorySocialConnectionStore = ({
 
   const store: SocialConnectionStore = {
     listForUser: async (userId) =>
-      supportedSocialConnectionPlatforms.map((platform) =>
+      automaticSocialConnectionPlatforms.map((platform) =>
         buildSocialConnectionStatus(platform, primaryConnection(userId, platform))),
     listConnections: async ({ userId, platform }) =>
       connectionsOf(userId)
@@ -820,13 +854,9 @@ export const createInMemorySocialConnectionStore = ({
       // No await between reading the slot and writing it.
       const slot = connectionsOf(input.userId).find((connection) =>
         connection.platform === input.platform && readConnectionSetNumber(connection) === input.setNumber);
-      if (slot && !isReminderConnection(slot)) return { status: 'occupied' };
-      if (!slot && input.mode === 'update') return { status: 'not_found' };
-      const saved = upsertConnection({
-        userId: input.userId, platform: input.platform, setNumber: input.setNumber, provider: 'REMINDER',
-        postPeerAccountId: slot?.postPeerAccountId ?? createReminderAccountId(),
-        displayName: input.displayName, accountKind: input.accountKind
-      });
+      const decision = decideReminderSave(slot, input.mode);
+      if (decision !== 'save') return { status: decision };
+      const saved = upsertConnection(reminderConnectionInput(input, slot));
       return { status: 'saved', connection: { ...saved }, created: !slot };
     },
     reconcileExistingConnection: async (input) => {
@@ -886,13 +916,13 @@ export const createInMemorySocialConnectionStore = ({
       attempts.set(attemptKey(input), copyAttempt(input));
     },
     getConnectAttempt: async ({ userId, nonceHash }) => {
-      for (const platform of supportedSocialConnectionPlatforms) {
+      for (const platform of automaticSocialConnectionPlatforms) {
         const attempt = attempts.get(attemptKey({ userId, platform }));
         if (attempt?.nonceHash === nonceHash) return copyAttempt(attempt);
       }
       return undefined;
     },
-    listLiveConnectAttempts: async ({ userId, now: at }) => supportedSocialConnectionPlatforms.flatMap((platform) => {
+    listLiveConnectAttempts: async ({ userId, now: at }) => automaticSocialConnectionPlatforms.flatMap((platform) => {
       const attempt = attempts.get(attemptKey({ userId, platform }));
       return attempt && Date.parse(attempt.expiresAt) > Date.parse(at) ? [copyAttempt(attempt)] : [];
     }),
@@ -1029,7 +1059,7 @@ export const createInMemorySocialConnectionStore = ({
           removeConnection(connection.id);
         }
       }
-      for (const platform of supportedSocialConnectionPlatforms) {
+      for (const platform of automaticSocialConnectionPlatforms) {
         const attemptKeyValue = attemptKey({ userId, platform });
         if (attempts.get(attemptKeyValue)?.profileId === groupId) attempts.delete(attemptKeyValue);
       }
@@ -1092,7 +1122,7 @@ export const createInMemorySocialConnectionStore = ({
         postProxyGroups.delete(key);
         postProxyGroupKeys.delete(group.groupId);
       }
-      for (const platform of supportedSocialConnectionPlatforms) attempts.delete(attemptKey({ userId, platform }));
+      for (const platform of automaticSocialConnectionPlatforms) attempts.delete(attemptKey({ userId, platform }));
     }
   };
   registerInMemoryTikTokCredentials(store, tikTokCredentials);

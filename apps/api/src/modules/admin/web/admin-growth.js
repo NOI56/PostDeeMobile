@@ -21,7 +21,8 @@
   const STEP_LABELS = { signedUp: 'สมัครสมาชิก', ageConfirmed: 'ยืนยันอายุ', connected: 'เชื่อมช่องทางอย่างน้อย 1 ช่อง', posted: 'สร้างโพสต์แล้ว',
     delivered: 'มีโพสต์ส่งถึงช่องทาง', paying: 'จ่ายเงินอยู่ตอนนี้' };
   const PLAN_ROWS = [['BASIC', 'ฟรี'], ['STARTER', 'Starter'], ['PRO', 'Pro'], ['BUSINESS', 'Business']];
-  const PLATFORM_LABELS = { TIKTOK: 'TikTok', YOUTUBE_SHORTS: 'YouTube Shorts', INSTAGRAM_REELS: 'Instagram Reels', FACEBOOK_REELS: 'Facebook Reels', THREADS: 'Threads' };
+  const PLATFORM_LABELS = { TIKTOK: 'TikTok', YOUTUBE_SHORTS: 'YouTube Shorts', INSTAGRAM_REELS: 'Instagram Reels', FACEBOOK_REELS: 'Facebook Reels', THREADS: 'Threads',
+    INSTAGRAM_PERSONAL: 'IG ส่วนตัว (แจ้งเตือน)', FACEBOOK_PROFILE: 'FB โปรไฟล์ส่วนตัว (แจ้งเตือน)', FACEBOOK_GROUP: 'FB กลุ่ม (แจ้งเตือน)' };
   const DEVICE_LABELS = { android: 'Android', ios: 'iPhone / iPad', web: 'เว็บ' };
   const LANGUAGE_LABELS = { th: 'ไทย', en: 'อังกฤษ', vi: 'เวียดนาม', tl: 'ฟิลิปปินส์', fil: 'ฟิลิปปินส์', ja: 'ญี่ปุ่น' };
   const DAY = /^\d{4}-\d{2}-\d{2}$/;

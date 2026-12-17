@@ -1,6 +1,6 @@
 import type { DeviceToken, DeviceTokenStore } from '../devices/deviceTokenStore.js';
 import type { Platform } from '../posts/postStore.js';
-import { reminderDeviceCapability } from '../reminders/reminderChannels.js';
+import { readBrandPlatform, reminderDeviceCapability } from '../reminders/reminderChannels.js';
 import { normalizeAppLanguage, type AppLanguage } from '../shared/appLanguage.js';
 import { type PushSender, createMockPushSender } from './pushSender.js';
 
@@ -8,7 +8,8 @@ export const postReminderPushType = 'post_reminder';
 
 export type NotifyPostReminder = (input: { userId: string; postId: string; platforms: readonly Platform[] }) => Promise<void>;
 
-// Social platform names only; never a provider PostDee runs on.
+// Social platform names only; never a provider PostDee runs on. Keyed by
+// brand, so a Facebook profile and group in one post name Facebook once.
 const reminderPlatformLabels: Partial<Record<Platform, string>> = {
   INSTAGRAM_REELS: 'Instagram',
   FACEBOOK_REELS: 'Facebook'
@@ -25,17 +26,19 @@ const joinLabels = (language: AppLanguage, labels: string[]) => {
 /**
  * The reminder push (reminder channels): the post's time came, so the member
  * posts it by hand in the Instagram or Facebook app. `appCanFinish` is false
- * for a device whose app does not show the reminder screen (no `reminders`
- * capability on POST /devices): its copy asks the member to update PostDee.
+ * for a device whose app does not show the reminder screen for the reminder
+ * platforms (no `reminder_platforms` capability on POST /devices; builds that
+ * sent only the retired `reminders` included): its copy asks the member to
+ * update PostDee.
  */
 export const postReminderMessage = (
   language: AppLanguage,
   { platforms, appCanFinish }: { platforms: readonly Platform[]; appCanFinish: boolean }
 ) => {
-  const labels = [...new Set(platforms)].flatMap((platform) => {
-    const label = reminderPlatformLabels[platform];
+  const labels = [...new Set(platforms.flatMap((platform) => {
+    const label = reminderPlatformLabels[readBrandPlatform(platform)];
     return label ? [label] : [];
-  });
+  }))];
   const where = joinLabels(language, labels.length > 0 ? labels : ['Instagram']);
   if (language === 'en') {
     return {

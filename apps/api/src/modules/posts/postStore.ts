@@ -20,17 +20,23 @@ import {
   normalizePersistedPlatformTargets,
   type PlatformTargets
 } from './platformTargets.js';
+import type { AutomaticPlatform, ReminderPlatform } from '../reminders/reminderChannels.js';
 
 // THREADS is offered only through PostProxy (SOCIAL_PUBLISHER=postproxy); see
-// threadsPlatform.ts.
-export type Platform = 'TIKTOK' | 'YOUTUBE_SHORTS' | 'INSTAGRAM_REELS' | 'FACEBOOK_REELS' | 'THREADS';
+// threadsPlatform.ts. INSTAGRAM_PERSONAL, FACEBOOK_PROFILE and FACEBOOK_GROUP
+// (2026-12-18) are reminder platforms: nothing posts to them, the member
+// posts by hand after a push (reminders/reminderChannels.ts).
+export type Platform = AutomaticPlatform | ReminderPlatform;
 
 const validPlatforms: Platform[] = [
   'TIKTOK',
   'YOUTUBE_SHORTS',
   'INSTAGRAM_REELS',
   'FACEBOOK_REELS',
-  'THREADS'
+  'THREADS',
+  'INSTAGRAM_PERSONAL',
+  'FACEBOOK_PROFILE',
+  'FACEBOOK_GROUP'
 ];
 
 // Extra upload keys for single platforms (see POST /posts

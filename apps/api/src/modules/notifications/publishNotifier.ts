@@ -39,12 +39,16 @@ export const readDraftPlatforms = (
   .map((result) => result.platform))];
 
 // Social platform names only; never the publishing provider behind them.
+// Reminder posts get no result push; their platforms are named for safety.
 const platformDisplayNames: Record<Platform, string> = {
   TIKTOK: 'TikTok',
   YOUTUBE_SHORTS: 'YouTube Shorts',
   INSTAGRAM_REELS: 'Instagram Reels',
   FACEBOOK_REELS: 'Facebook Reels',
-  THREADS: 'Threads'
+  THREADS: 'Threads',
+  INSTAGRAM_PERSONAL: 'Instagram',
+  FACEBOOK_PROFILE: 'Facebook',
+  FACEBOOK_GROUP: 'Facebook'
 };
 const platformOrder = Object.keys(platformDisplayNames) as Platform[];
 
@@ -59,7 +63,7 @@ const readFailedPlatformNames = (failedPlatforms: readonly string[] | undefined)
       [...unique].some((platform) => !platformOrder.includes(platform as Platform))) {
     return undefined;
   }
-  return platformOrder.filter((platform) => unique.has(platform)).map((platform) => platformDisplayNames[platform]);
+  return [...new Set(platformOrder.filter((platform) => unique.has(platform)).map((platform) => platformDisplayNames[platform]))];
 };
 
 const joinNames = (names: readonly string[], separator: string, lastSeparator: string) =>

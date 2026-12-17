@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { AutomaticPlatform } from '../reminders/reminderChannels.js';
 
 import type { ExtraAccountSetSubscription } from '../billing/extraAccountSetStore.js';
 import {
@@ -24,10 +25,11 @@ const startedAt = Date.parse('2026-11-24T10:00:00.000Z');
 const day = 24 * 60 * 60 * 1000;
 const hour = 60 * 60 * 1000;
 const iso = (ms: number) => new Date(ms).toISOString();
-const slugs: Record<SocialConnectionPlatform, PostProxyPlatform> = {
+// Automatic platforms only.
+const slugs = {
   TIKTOK: 'tiktok', YOUTUBE_SHORTS: 'youtube', INSTAGRAM_REELS: 'instagram', FACEBOOK_REELS: 'facebook',
   THREADS: 'threads'
-};
+} as Record<SocialConnectionPlatform, PostProxyPlatform>;
 
 const subscriptionOf = (overrides: Partial<ExtraAccountSetSubscription>): ExtraAccountSetSubscription => ({
   userId: 'seller', productId: 'postdee_extra_sets_2_monthly', boughtSets: 2, status: 'ACTIVE',

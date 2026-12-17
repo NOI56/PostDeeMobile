@@ -5,7 +5,7 @@ import {
   createInMemorySocialConnectionStore,
   type CompleteSocialConnectAttemptInput,
   type SocialConnectAttempt,
-  supportedSocialConnectionPlatforms
+  automaticSocialConnectionPlatforms
 } from './socialConnectionStore.js';
 
 const connectAttempt: SocialConnectAttempt = {
@@ -239,7 +239,7 @@ describe('createInMemorySocialConnectionStore', () => {
     const store = createInMemorySocialConnectionStore();
 
     await expect(store.listForUser('seller-new')).resolves.toEqual(
-      supportedSocialConnectionPlatforms.map((platform) => ({
+      automaticSocialConnectionPlatforms.map((platform) => ({
         platform,
         connected: false
       }))
@@ -419,7 +419,7 @@ describe('createInMemorySocialConnectionStore', () => {
     await store.deleteAllForUser?.('seller-1');
 
     await expect(store.listForUser('seller-1')).resolves.toEqual(
-      supportedSocialConnectionPlatforms.map((platform) => ({
+      automaticSocialConnectionPlatforms.map((platform) => ({
         platform,
         connected: false
       }))

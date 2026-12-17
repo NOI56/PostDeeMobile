@@ -1220,7 +1220,7 @@ export const registerPostRoutes = (
       ? await options.readSocialAccountSetLimit(authUser.id, plan)
       : readSocialAccountSetLimit(plan, options.socialMultiAccountEnabled);
     // Reminder channels are exempt from the daily limits.
-    if (!await dropReminderPlatformItems(options.reminderChannels, { userId: authUser.id, items, accountLimit }, response)) return;
+    dropReminderPlatformItems(items);
     // The free plan on PostPeer: the same platform refusal POST /posts gives.
     if (options.readMemberPublishing &&
         items.some((item) => readPlanLockedPlatforms(plan, item.platforms).length > 0)) {
@@ -1732,8 +1732,7 @@ export const registerPostRoutes = (
       ? await options.readSocialAccountSetLimit(authUser.id, subscriptionPlan)
       : readSocialAccountSetLimit(subscriptionPlan, options.socialMultiAccountEnabled);
 
-    const reminderRoute = await routeReminderPost(options.reminderChannels, { request, userId: authUser.id, platforms,
-      accountSet, accountLimit: socialAccountLimit, platformSettings }, response);
+    const reminderRoute = routeReminderPost(options.reminderChannels, { request, platforms }, response);
     if (!reminderRoute) return;
     const reminderPost = reminderRoute.reminder !== undefined;
 

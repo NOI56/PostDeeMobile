@@ -74,6 +74,39 @@ describe('createFakePostProxyClient', () => {
     }
   });
 
+  // Round 3 (2026-12-17): TikTok up to 150 characters on a Direct Post with
+  // comments allowed, Threads up to 500, YouTube up to 10,000.
+  it('holds TikTok, Threads and YouTube first comments to their limits', async () => {
+    const fake = createFakePostProxyClient();
+    await fake.createProfileGroup({ name: 'g', idempotencyKey: 'g' });
+    const profiles = Object.fromEntries((['tiktok', 'threads', 'youtube'] as const).map((platform) =>
+      [platform, fake.simulateConnection({ groupId: 'grp_1', platform, platformId: `${platform}-1` }).id]));
+    let key = 0;
+    const create = (platform: 'tiktok' | 'threads' | 'youtube', values: Record<string, unknown>) => fake.createPost({
+      groupId: 'grp_1', body: 'Hello', scheduledAt: '2099-01-01T00:00:00.000Z', profileIds: [profiles[platform]!],
+      mediaUrls: ['https://media.test/v.mp4'], idempotencyKey: `k${++key}`, platforms: { [platform]: values }
+    });
+    const directPost = { privacy_status: 'PUBLIC_TO_EVERYONE', disable_comment: false };
+    await expect(create('tiktok', { ...directPost, first_comment: 'x'.repeat(150) })).resolves.toBeDefined();
+    await expect(create('threads', { first_comment: 'x'.repeat(500) })).resolves.toBeDefined();
+    const youtube = await create('youtube', { title: 'T', first_comment: 'x'.repeat(10_000) });
+    // An update merges each platform's parameters: the comment stays.
+    await fake.updatePost(youtube.id, { body: 'Edited', platforms: { youtube: { title: 'New title' } } });
+    expect(fake.readPostInput(youtube.id)?.platforms).toEqual({
+      youtube: { title: 'New title', first_comment: 'x'.repeat(10_000) }
+    });
+    for (const [platform, values] of [
+      ['tiktok', { ...directPost, first_comment: 'x'.repeat(151) }],
+      ['tiktok', { ...directPost, disable_comment: true, first_comment: 'a' }],
+      ['tiktok', { privacy_status: 'PUBLIC_TO_EVERYONE', first_comment: 'a' }],
+      ['tiktok', { upload_as_draft: true, first_comment: 'a' }],
+      ['threads', { first_comment: 'x'.repeat(501) }],
+      ['youtube', { title: 'T', first_comment: 'x'.repeat(10_001) }]
+    ] as const) {
+      await expect(create(platform, values)).rejects.toMatchObject({ kind: 'validation' });
+    }
+  });
+
   it('can fail the next call once', async () => {
     const fake = createFakePostProxyClient();
     fake.failNext(new PostProxyApiError({ operation: 'createProfileGroup', status: 503, kind: 'unavailable' }));

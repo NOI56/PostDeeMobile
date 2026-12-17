@@ -1113,7 +1113,10 @@ Current mobile pieces:
   professional and Facebook Page posts where the member posts through the
   paid-plan publisher (`firstCommentEnabled` on the connection), and the
   provider comments right after the post goes up; it cannot be edited after
-  the post is created. The website and iPhone show the
+  the post is created. Round 3 (2026-12-17) adds TikTok (Direct Post with
+  comments allowed, at most 150 characters, after TikTok's moderation),
+  YouTube Shorts (not made for kids) and Threads (at most 500 characters);
+  the box's limit is the smallest of the chosen channels'. The website and iPhone show the
   caption and ask to finish on an Android phone. See "Reminder channels" in
   `apps/mobile/README.md`.
 - Home dashboard with a compact current-plan row, an owner-local saved-draft or

@@ -1148,6 +1148,8 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     }
     final limit = _captionLimitText();
     if (limit != null) return limit;
+    final commentLimit = _firstCommentTooLongText();
+    if (commentLimit != null) return commentLimit;
     if (_selected.contains(SocialPlatform.youtubeShorts) && !_youtubeReady) {
       return _t('ตั้งค่า YouTube Shorts ก่อนโพสต์',
           'Set up YouTube Shorts before posting.');
@@ -1278,10 +1280,11 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
 
       setState(() => _phase = _SubmitPhase.sending);
       // The automatic channels that take the first comment, as their
-      // connections say now; every request of this send carries the same.
+      // connections say now and these settings allow; every request of this
+      // send carries the same.
       final sent = settings.copyWith(
           firstCommentAutomaticPlatforms:
-              _automaticFirstCommentPlatformsOf(platforms));
+              _automaticFirstCommentPlatformsOf(platforms, settings));
       // Reminder channels chosen with automatic ones go as two posts.
       final groups = webComposerPostGroups(
           requestId: _requestId,
@@ -1962,28 +1965,42 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     );
   }
 
-  /// The automatic Instagram and Facebook channels among [platforms] whose
-  /// connection says PostDee posts the first comment (round 2,
-  /// 2026-12-17). Older servers never say so, so they are never sent one.
+  /// The automatic channels among [platforms] whose connection says
+  /// PostDee posts the first comment and whose [settings] allow it (round 2,
+  /// 2026-12-17; TikTok, YouTube Shorts and Threads since round 3). Older
+  /// servers never say so, so they are never sent one.
   Set<SocialPlatform> _automaticFirstCommentPlatformsOf(
-          Iterable<SocialPlatform> platforms) =>
-      automaticFirstCommentPlatforms(platforms, _connectionFor);
+          Iterable<SocialPlatform> platforms,
+          [PlatformPublishSettings? settings]) =>
+      automaticFirstCommentPlatforms(platforms, _connectionFor,
+          settings: settings ?? _settings);
+
+  /// Why the post cannot go while its first comment is longer than a
+  /// chosen channel that takes it allows (TikTok 150, Threads 500); null
+  /// while it fits.
+  String? _firstCommentTooLongText() =>
+      switch (firstCommentTooLongFor(_settings.firstComment,
+          _automaticFirstCommentPlatformsOf(_selected))) {
+        final platform? => firstCommentTooLongText(context, platform),
+        null => null,
+      };
 
   /// The post's first comment, while a chosen channel takes it (a reminder
-  /// channel, 2026-12-17, or since round 2 an automatic Instagram or
-  /// Facebook channel whose connection says so), and the note to self with
-  /// a reminder channel. Hidden otherwise; what was typed stays, and only
-  /// those channels are sent it. Titled for reminder channels only when
-  /// they alone take the comment.
+  /// channel, 2026-12-17, or since round 2 an automatic channel whose
+  /// connection says so and whose settings allow it), and the note to self
+  /// with a reminder channel. Hidden otherwise; what was typed stays, and
+  /// only those channels are sent it. Titled for reminder channels only
+  /// when they alone take the comment.
   Widget _reminderTextsSection(BuildContext context) {
-    final targets = FirstCommentTargets.of(_selected,
-        automatic: _automaticFirstCommentPlatformsOf(_selected));
+    final automatic = _automaticFirstCommentPlatformsOf(_selected);
+    final targets = FirstCommentTargets.of(_selected, automatic: automatic);
     if (targets == null) return const SizedBox.shrink();
     final card = ReminderPostTextsCard(
       key: const ValueKey('web-composer-reminder-texts'),
       keyPrefix: 'web-composer-reminder',
       showTitle: false,
       targets: targets,
+      automaticPlatforms: automatic,
       firstComment: _settings.firstComment,
       note: _settings.reminderNote,
       readOnly: _phase != _SubmitPhase.idle || _result != null,

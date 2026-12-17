@@ -83,7 +83,7 @@ describe('social connection linking security regression', () => {
     await expect(store.getConnection({ userId: 'caller', platform: 'TIKTOK' }))
       .resolves.toBeUndefined();
     expect(response.body.connections).toContainEqual({
-      platform: 'TIKTOK', connected: false, directPostEnabled: false
+      platform: 'TIKTOK', connected: false, directPostEnabled: false, firstCommentEnabled: false
     });
   });
 

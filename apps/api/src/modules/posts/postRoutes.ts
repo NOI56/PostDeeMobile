@@ -1501,10 +1501,10 @@ export const registerPostRoutes = (
       return false;
     };
 
-    // An Instagram or Facebook first comment only PostProxy can post
-    // (automaticFirstComment.ts); true when the refusal was sent.
-    const refuseUnavailableFirstComment = (publishProvider: PostPublishProvider | undefined) => {
-      if (!hasUnavailableFirstComment(platformSettings, publishProvider)) return false;
+    // An automatic first comment only PostProxy can post, never PostDee's
+    // own TikTok runner (automaticFirstComment.ts); true when the refusal was sent.
+    const refuseUnavailableFirstComment = (publishProvider: PostPublishProvider | undefined, tikTokDirect = false) => {
+      if (!hasUnavailableFirstComment(platformSettings, publishProvider, tikTokDirect)) return false;
       response.status(409).json(firstCommentNotAvailableResponse);
       return true;
     };
@@ -1800,6 +1800,13 @@ export const registerPostRoutes = (
       }
     }
 
+    // Known only once the TikTok account is looked up (TIKTOK_PUBLISHER=direct).
+    const tikTokDirectDelivery = isTikTokDirectDelivery({
+      ...(publishProvider ? { publishProvider } : {}),
+      platforms, ...(platformTargets ? { platformTargets } : {})
+    });
+    if (tikTokDirectDelivery && refuseUnavailableFirstComment(publishProvider, true)) return;
+
     // Null: unlimited (no plan since 2026-12-09), which never takes add-on units.
     let monthlyPostLimit = monthlyPostUnitLimits[subscriptionPlan];
     const idempotentInput: CreatePostWithinMonthlyLimitInput = {
@@ -1818,10 +1825,7 @@ export const registerPostRoutes = (
       ...(sendGroupId ? { sendGroupId } : {}),
       scheduledAt,
       ...(publishProvider ? { publishProvider } : {}),
-      ...(isTikTokDirectDelivery({
-        ...(publishProvider ? { publishProvider } : {}),
-        platforms, ...(platformTargets ? { platformTargets } : {})
-      }) ? { tikTokDirectDelivery: true } : {}),
+      ...(tikTokDirectDelivery ? { tikTokDirectDelivery: true } : {}),
       monthlyPostUnitLimit: monthlyPostLimit,
       ...(subscriptionPlan !== 'BASIC' && monthlyPostLimit !== null
         ? { includeMonthlyAddons: true } : {}),

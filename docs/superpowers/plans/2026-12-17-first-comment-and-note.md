@@ -1,8 +1,9 @@
 # First comment and private note (plan, 2026-12-17)
 
-Status: round 1 shipped to Staging on 2026-12-17 (PR #731, #732); round 2
-built on 2026-12-17 after the owner's "เริ่มรอบ 2"; round 3 waits for the
-owner. The owner asked for a plan after comparing Buffer's Instagram "notify
+Status: rounds 1 and 2 shipped to Staging on 2026-12-17 (PR #731, #732,
+#733); round 3 built on 2026-12-17 after the owner asked for it before the
+real-post test ("ทำขั้นตอนที่3ก่อนเลย"), which now covers every channel at
+the end. The owner asked for a plan after comparing Buffer's Instagram "notify
 me" composer (stickers as reminder notes, product tags, first comment).
 
 ## What Buffer does (checked 2026-12-17)
@@ -90,6 +91,19 @@ As built (2026-12-17):
 - Failure and retry handling for the second step.
 - Real-account tests per platform: owner approval first.
 - Size: medium to large.
+
+As built (2026-12-17): PostProxy's reference now has `first_comment` on
+TikTok (Direct Post only, `disable_comment: false`, at most 150 characters,
+posted once TikTok finishes moderation, profiles connected on or after
+2026-09-30), YouTube (after processing, not when comments are off, e.g. made
+for kids) and Threads (at most 500 characters, a reply right after
+publishing), so round 3 uses the same parameter as round 2 and no comments
+API call. The box's limit is the smallest of the chosen channels' (150 with
+TikTok, 500 with Threads, else 2,196); a longer text blocks the send with a
+message. Pinning on TikTok is not built: it needs the comments API after
+TikTok's moderation (a `comment.created` webhook subscription or a polling
+job), a later step for the owner to approve, as is reporting a comment that
+failed (`comment.failed`).
 
 ## Not planned
 

@@ -259,10 +259,25 @@ void main() {
       expect(pasted.text.length, 10);
     });
 
-    test('a text already too long is cut at the limit', () {
-      final result = formatter.formatEditUpdate(
+    // Round 3 (2026-12-17): the first comment's limit falls when TikTok or
+    // Threads starts taking it, so a text written before stays, says it is
+    // too long, and may only get shorter.
+    test('a text already too long is kept and never grows', () {
+      final typed = formatter.formatEditUpdate(
           _typed('123456789012'), _typed('123456789012x'));
-      expect(result.text, '1234567890');
+      expect(typed.text, '123456789012');
+      final deleted = formatter.formatEditUpdate(
+          _typed('123456789012'), _typed('12345678901'));
+      expect(deleted.text, '12345678901');
+      // Replacing part of it keeps what fits in the old length.
+      const old = TextEditingValue(
+          text: '123456789012',
+          selection: TextSelection(baseOffset: 0, extentOffset: 2));
+      const replaced = TextEditingValue(
+          text: 'abcd3456789012', selection: TextSelection.collapsed(offset: 4));
+      final result = formatter.formatEditUpdate(old, replaced);
+      expect(result.text, 'ab3456789012');
+      expect(result.selection, const TextSelection.collapsed(offset: 2));
     });
   });
 }

@@ -143,15 +143,36 @@ export const createFakePostProxyClient = ({
     });
 
   // PostProxy's optional first_comment (2026-12-17): a string, at most
-  // 2,196 characters on Instagram. PostProxy posts it after the post.
+  // 2,196 characters on Instagram, 150 on TikTok, 500 on Threads and 10,000
+  // on YouTube; on TikTok only for a Direct Post with comments allowed.
+  // PostProxy posts it after the post.
+  const firstCommentLimits: Readonly<Record<string, number>> = {
+    instagram: 2196, tiktok: 150, threads: 500, youtube: 10_000
+  };
   const checkFirstComments = (operation: string, parameters: PostProxyPlatformParameters | undefined) => {
     for (const [platform, values] of Object.entries(parameters ?? {})) {
       if (!values || !Object.prototype.hasOwnProperty.call(values, 'first_comment')) continue;
       const firstComment = values.first_comment;
-      if (typeof firstComment !== 'string' || (platform === 'instagram' && firstComment.length > 2196)) {
+      const limit = firstCommentLimits[platform];
+      if (typeof firstComment !== 'string' || (limit !== undefined && firstComment.length > limit) ||
+          (platform === 'tiktok' && (values.upload_as_draft === true || values.disable_comment !== false))) {
         throw validation(operation, 'first_comment is invalid');
       }
     }
+  };
+
+  // PostProxy's update merges each platform's parameters into the stored
+  // ones ("Update behavior"), so a parameter the update leaves out, such as
+  // first_comment, stays.
+  const mergePlatformParameters = (
+    previous: PostProxyPlatformParameters | undefined,
+    next: PostProxyPlatformParameters
+  ): PostProxyPlatformParameters => {
+    const merged: PostProxyPlatformParameters = { ...(previous ?? {}) };
+    for (const [platform, values] of Object.entries(next) as Array<[PostProxyPlatform, Record<string, unknown>]>) {
+      merged[platform] = { ...(merged[platform] ?? {}), ...values };
+    }
+    return merged;
   };
 
   const postStatus = (draft: boolean, scheduledAt: string | null) =>
@@ -330,7 +351,7 @@ export const createFakePostProxyClient = ({
           ...(input.body !== undefined ? { body: input.body } : {}),
           scheduledAt: input.scheduledAt ?? post.scheduledAt,
           ...(input.platforms !== undefined
-            ? { platforms: { ...(previousInput.platforms ?? {}), ...clone(input.platforms) } }
+            ? { platforms: mergePlatformParameters(previousInput.platforms, clone(input.platforms)) }
             : {})
         });
         if (input.draft !== undefined) post.draft = input.draft;

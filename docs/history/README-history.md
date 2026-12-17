@@ -14,6 +14,20 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Automatic first comment on TikTok, YouTube Shorts and Threads (2026-12-17, local candidate)
+
+- Owner 2026-12-17: build round 3 before the real-post test, then test every
+  channel together.
+- PostProxy now takes `first_comment` on TikTok, YouTube and Threads too, so
+  the post's one first comment goes to them where the member posts through
+  PostProxy: TikTok only as a public Direct Post with comments allowed (at
+  most 150 characters; TikTok adds it after its moderation, which the app
+  notes), YouTube Shorts unless made for kids, Threads (at most 500). The
+  caption step, review and website composer use the smallest limit of the
+  chosen channels and block a longer text with a message. Pinning on TikTok
+  and reporting a failed comment are not built.
+- Not checked: real posts on any channel and a device walk.
+
 ## Automatic first comment on Instagram professional and Facebook Pages (2026-12-17, local candidate)
 
 - Owner go-ahead 2026-12-17 ("เริ่มรอบ 2") for round 2 of

@@ -111,14 +111,16 @@ void main() {
           isNot(contains('firstComment')));
     });
 
-    test('other platforms never get it, even when the record names them', () {
+    test(
+        'since round 3 YouTube and Threads get it when recorded; a TikTok '
+        'inbox draft never does', () {
       final json = recorded({..._others, ..._automaticBrands})
           .toApiJson(selectedPlatforms: _others);
-      for (final platform in _others) {
-        expect(_settingsOf(json, platform.apiValue).keys,
-            isNot(contains('firstComment')),
-            reason: platform.apiValue);
-      }
+      expect(_settingsOf(json, 'YOUTUBE_SHORTS')['firstComment'],
+          'Price 199, LINE @shop');
+      expect(_settingsOf(json, 'THREADS')['firstComment'],
+          'Price 199, LINE @shop');
+      expect(_settingsOf(json, 'TIKTOK').keys, isNot(contains('firstComment')));
     });
 
     test('a blank comment is left out, so the earlier shape stays', () {
@@ -232,7 +234,7 @@ void main() {
         42,
         'INSTAGRAM_REELS',
         {'INSTAGRAM_REELS': true},
-        ['TIKTOK', 'THREADS', 7, null],
+        ['INSTAGRAM_PERSONAL', 'SHOPEE_VIDEO', 7, null],
       ]) {
         final read = PlatformPublishSettings.fromDraftJson({
           ..._ready.toDraftJson(),
@@ -245,7 +247,7 @@ void main() {
       // Known channels in a list with unknown ones are kept.
       final mixed = PlatformPublishSettings.fromDraftJson({
         ..._ready.toDraftJson(),
-        'firstCommentAutomaticPlatforms': ['TIKTOK', 'FACEBOOK_REELS'],
+        'firstCommentAutomaticPlatforms': ['SHOPEE_VIDEO', 'FACEBOOK_REELS'],
       });
       expect(
           mixed.firstCommentAutomaticPlatforms, {SocialPlatform.facebookReels});
@@ -297,24 +299,30 @@ void main() {
       };
       SocialConnectionResult? lookup(SocialPlatform platform) =>
           connections[platform];
+      const settings = PlatformPublishSettings();
       expect(
           automaticFirstCommentPlatforms({
             SocialPlatform.instagramReels,
             SocialPlatform.facebookReels,
             SocialPlatform.tiktok,
-          }, lookup),
+          }, lookup, settings: settings),
           {SocialPlatform.instagramReels});
-      // Not chosen: not in the set.
-      expect(automaticFirstCommentPlatforms({SocialPlatform.tiktok}, lookup),
+      // A TikTok inbox draft (the default) never takes it (round 3).
+      expect(
+          automaticFirstCommentPlatforms({SocialPlatform.tiktok}, lookup,
+              settings: settings),
           isEmpty);
       // A disconnected entry never counts.
       expect(
           automaticFirstCommentPlatforms(
               {SocialPlatform.instagramReels},
               (_) => _connection('INSTAGRAM_REELS',
-                  firstCommentEnabled: true, connected: false)),
+                  firstCommentEnabled: true, connected: false),
+              settings: settings),
           isEmpty);
-      expect(automaticFirstCommentPlatforms(_automaticBrands, (_) => null),
+      expect(
+          automaticFirstCommentPlatforms(_automaticBrands, (_) => null,
+              settings: settings),
           isEmpty);
     });
   });

@@ -142,6 +142,11 @@ class _Fixture extends VideoEnglishFixture {
   /// The first comment saved on every part.
   String firstComment = '';
 
+  /// Whether a Threads account is connected too, saying PostDee posts its
+  /// first comment (round 3, 2026-12-17). Add 'THREADS' to [platforms] to
+  /// send the set there.
+  bool threadsConnected = false;
+
   static SubscriptionStatusResult _quota(int remaining) =>
       SubscriptionStatusResult(
         userId: videoEnglishOwner,
@@ -300,13 +305,28 @@ class _Fixture extends VideoEnglishFixture {
               connectionId: 'owned-instagram-connection',
               connectionRevision: 'instagram-revision',
               firstCommentEnabled: instagramFirstComment),
+          if (threadsConnected)
+            const SocialConnectionResult(
+                platform: 'THREADS',
+                connected: true,
+                displayName: 'Owned Threads',
+                externalAccountId: 'owned-threads',
+                connectionId: 'owned-threads-connection',
+                connectionRevision: 'threads-revision',
+                firstCommentEnabled: true),
         ],
-        loadSocialPublishingReadiness: () async => const [
-          SocialPublishingConnectionReadiness(
+        loadSocialPublishingReadiness: () async => [
+          const SocialPublishingConnectionReadiness(
               platform: _platform,
               state: SocialPublishingState.ready,
               connectionId: 'owned-instagram-connection',
               connectionRevision: 'instagram-revision'),
+          if (threadsConnected)
+            const SocialPublishingConnectionReadiness(
+                platform: 'THREADS',
+                state: SocialPublishingState.ready,
+                connectionId: 'owned-threads-connection',
+                connectionRevision: 'threads-revision'),
         ],
         checkPublishingReadiness: () async {},
         checkPlatformDailyLimits: (posts) async {
@@ -1350,6 +1370,52 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  // Round 3 (2026-12-17): Threads takes at most 500 characters, so a set
+  // whose comment is longer stays on its caption step until it fits, and
+  // then every part sends it to Instagram and Threads.
+  testWidgets(
+      'a set whose first comment is longer than Threads takes waits until '
+      'it is shortened', (tester) async {
+    final fixture = _Fixture()
+      ..instagramFirstComment = true
+      ..threadsConnected = true
+      ..platforms = const {_platform, 'THREADS'}
+      ..firstComment = 'x' * 600;
+    addTearDown(fixture.dispose);
+    await fixture.seed();
+    await fixture.mount(tester);
+    final comment = _key('uploader-reminder-first-comment');
+    await tester.ensureVisible(comment);
+    await _settle(tester);
+    expect(tester.widget<TextField>(comment).controller!.text, 'x' * 600);
+    expect(find.text('600/500'), findsOneWidget);
+    expect(_key('uploader-reminder-first-comment-limit'), findsOneWidget);
+
+    await _tap(tester, 'uploader-wizard-next');
+    expect(_key('uploader-step-review'), findsNothing);
+    expect(
+        find.textContaining('A first comment for Threads can be at most 500'),
+        findsWidgets);
+    expect(fixture.postRequests, isEmpty);
+
+    await tester.ensureVisible(comment);
+    await _settle(tester);
+    await tester.enterText(comment, 'x' * 450);
+    await _settle(tester);
+    expect(_key('uploader-reminder-first-comment-limit'), findsNothing);
+    await _reviewToFinalConfirmation(tester);
+    await _tap(tester, 'clip-group-confirm');
+    expect(fixture.postRequests, hasLength(_partIds.length));
+    for (final request in fixture.postRequests) {
+      for (final platform in [_platform, 'THREADS']) {
+        expect((request.platformSettings[platform] as Map)['firstComment'],
+            'x' * 450,
+            reason: platform);
+      }
+    }
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
       'a part whose answer was lost is looked up with the comment it sent, '

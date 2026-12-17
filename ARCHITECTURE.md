@@ -384,8 +384,9 @@ Current mobile pieces:
   sent as `firstComment` / `note` in each reminder platform's settings; the
   finish screen shows the note and copies the comment; since round 2 the
   same `firstComment` also goes in the `INSTAGRAM_REELS` / `FACEBOOK_REELS`
-  settings when the connection says `firstCommentEnabled`, and the API maps
-  it to PostProxy's `first_comment`) and splits a mixed choice into one post per channel in one send
+  settings when the connection says `firstCommentEnabled`, and since round 3
+  in `TIKTOK` (Direct Post, comments allowed), `YOUTUBE_SHORTS` (not made for
+  kids) and `THREADS`; the API maps it to PostProxy's `first_comment`) and splits a mixed choice into one post per channel in one send
   group (`uploader_reminder_channels.dart`; the website splits automatic and
   reminder channels into two posts, `web_composer_reminder_split.dart`). A
   `post_reminder` push (`shell_push_wiring.dart`, moved out of

@@ -41,6 +41,7 @@ type Status = {
   reconnectRequired?: boolean;
   directPostPublicOnly?: boolean;
   inboxDraftCaptionIncluded?: boolean;
+  firstCommentEnabled?: boolean;
 };
 
 const createDirectApp = (env: Record<string, string> = {}) => {
@@ -127,6 +128,11 @@ describe('TIKTOK_PUBLISHER=direct connections', () => {
       connected: true, displayName: 'Mina', directPostPublicOnly: false, inboxDraftCaptionIncluded: false
     });
     expect(status).not.toHaveProperty('reconnectRequired');
+    // PostDee's own TikTok runner posts no automatic first comment; PostProxy
+    // still posts the other platforms' (2026-12-17).
+    expect(status.firstCommentEnabled).toBe(false);
+    expect((completed.body.connections as Status[]).find(({ platform }) => platform === 'YOUTUBE_SHORTS'))
+      .toMatchObject({ firstCommentEnabled: true });
     expect(await tikTokRow('seller')).toMatchObject({
       provider: 'TIKTOK', postPeerAccountId: 'tiktok:open-1', externalAccountId: 'open-1', displayName: 'Mina'
     });
@@ -396,6 +402,8 @@ describe('default TIKTOK_PUBLISHER=postproxy stays unchanged', () => {
     expect((await request(app).get('/social-connections/tiktok/callback?state=x')).status).toBe(404);
     expect(app.locals.tikTokRefreshSweeper).toBeUndefined();
     const listed = await request(app).get('/social-connections').set('x-postdee-user-id', 'seller').expect(200);
-    expect(tikTokStatus(listed.body)).toMatchObject({ directPostPublicOnly: true, inboxDraftCaptionIncluded: false });
+    expect(tikTokStatus(listed.body)).toMatchObject({
+      directPostPublicOnly: true, inboxDraftCaptionIncluded: false, firstCommentEnabled: true
+    });
   });
 });

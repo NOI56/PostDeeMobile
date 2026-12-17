@@ -391,10 +391,12 @@ class PublishReviewChannelList extends StatelessWidget {
   /// their rows show that instead of automatic-post settings.
   final Set<SocialPlatform> reminderPlatforms;
 
-  /// The automatic Instagram and Facebook channels whose connection says
-  /// PostDee posts the first comment (round 2, 2026-12-17,
-  /// first_comment_targets.dart). Those among [platforms] show the post's
-  /// first comment too.
+  /// The automatic channels whose connection says PostDee posts the first
+  /// comment (round 2, 2026-12-17; TikTok, YouTube Shorts and Threads since
+  /// round 3, first_comment_targets.dart). Those among [platforms] whose
+  /// own settings allow it ([firstCommentAllowedBySettings]: TikTok as a
+  /// Direct Post that allows comments, YouTube not made for kids) show the
+  /// post's first comment too.
   final Set<SocialPlatform> automaticFirstCommentPlatforms;
 
   /// Settings already resolved for the caption.
@@ -428,7 +430,8 @@ class PublishReviewChannelList extends StatelessWidget {
         for (final platform in platforms)
           if (!_isReminder(platform) &&
               automaticFirstCommentBrands.contains(platform) &&
-              automaticFirstCommentPlatforms.contains(platform))
+              automaticFirstCommentPlatforms.contains(platform) &&
+              firstCommentAllowedBySettings(platform, _settingsFor(platform)))
             platform,
       };
 
@@ -500,8 +503,7 @@ class PublishReviewChannelList extends StatelessWidget {
           ),
         // The first comment and the note belong to the whole post, so they
         // show once under the channels (reminder channels, 2026-12-17; an
-        // automatic Instagram or Facebook channel takes the comment since
-        // round 2).
+        // automatic channel takes the comment since round 2).
         if (_firstCommentHolder case final holder?)
           ReminderPostTextsSummary(
             key: const ValueKey('publish-review-reminder-texts'),

@@ -798,7 +798,9 @@ class _PlatformOutcomeRow extends StatelessWidget {
                       color: AppTheme.textMuted,
                     ),
                   )),
-                ] else ...[
+                  // A hidden repeat still has its account: only a channel
+                  // without one says it could not be checked.
+                ] else if (!hasConnectionIdentity) ...[
                   const SizedBox(height: 1),
                   ReviewText(
                     'ยังตรวจบัญชีของช่องทางนี้ไม่ได้',

@@ -14,6 +14,38 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## First comment and note to self on reminder channels (2026-12-17)
+
+- Owner go-ahead 2026-12-17 ("เริ่มรอบ 1 เลย") for round 1 of
+  `docs/superpowers/plans/2026-12-17-first-comment-and-note.md`, after the
+  owner compared Buffer's Instagram "notify me" composer. Product tags were
+  left out on purpose: Instagram personal accounts cannot tag products.
+- PR #731 (main `5c6278e0`): a reminder post (Instagram personal, Facebook
+  profile or group) may carry an optional first comment (up to 2,200
+  characters) and a note to self (up to 1,000), one of each per post. The
+  caption step asks for them while a reminder channel is chosen
+  (`uploader_reminder_post_texts.dart`, `reminder_post_texts_card.dart`),
+  drafts keep them, the review lists them once under the channels, every
+  reminder post of the draft carries them (one post, the per-channel split of
+  a mixed choice, each clip-set part), and the website composer has the same
+  fields. The finish screen shows the note (once when shared, else per
+  channel) and offers "copy first comment" after the clip step
+  (`reminder_finish_texts.dart`). The scheduled-post caption editor and post
+  again carry them. The API stores them in each reminder platform's settings
+  (see `API.md`, "Reminder channels"). Copy in all seven languages; privacy
+  policy (th + en) and Play data safety notes updated.
+- Emulator walk (Pixel_8 Staging profile 12347 from `5c6278e0`, Pro account):
+  the caption step showed the section with counters, the review listed both
+  texts, sending made one reminder post, the finish screen showed the note
+  once and copied the comment ("คัดลอกแล้ว"), and the answers saved.
+- Found on that walk and fixed in the follow-up PR: since PR #722 the review
+  card of a reminder channel still named after its kind hid the repeated name
+  and showed the red "ยังตรวจบัญชีของช่องทางนี้ไม่ได้" line instead; it now
+  shows neither.
+- Not checked: the scheduled-post caption editor on a device, the website
+  composer in a browser, a real hand-off to the Instagram or Facebook app,
+  and a real push (Staging keeps `PUSH_SENDER=mock`).
+
 ## Several Instagram and Facebook kinds in one account set (2026-12-18, local candidate)
 
 - Owner request 2026-12-17: one account set holds one automatic Instagram

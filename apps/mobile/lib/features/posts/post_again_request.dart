@@ -1,6 +1,7 @@
 import '../../core/auth/auth_session.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import '../uploader/platform_publish_settings.dart';
 import '../uploader/threads_topic.dart';
 
@@ -44,6 +45,17 @@ class PostAgainRequest {
     final instagram = settings(SocialPlatform.instagramReels);
     final facebook = settings(SocialPlatform.facebookReels);
     final threads = settings(SocialPlatform.threads);
+    // The first comment and note to self of the earlier post's reminder
+    // channels (one of each per post, 2026-12-17).
+    String reminderText(String key) {
+      for (final platform in platforms) {
+        if (!platform.isReminder) continue;
+        final value = settings(platform)[key];
+        if (value is String && value.trim().isNotEmpty) return value;
+      }
+      return '';
+    }
+
     final captions = <SocialPlatform, String>{
       for (final platform in platforms)
         if (settings(platform)['caption'] is String)
@@ -97,6 +109,8 @@ class PostAgainRequest {
         threadsTopicTag: threads['topicTag'] is String
             ? cleanThreadsTopic(threads['topicTag'] as String)
             : null,
+        reminderFirstComment: reminderText('firstComment'),
+        reminderNote: reminderText('note'),
       ),
     );
   }

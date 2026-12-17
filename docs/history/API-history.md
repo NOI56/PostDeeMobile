@@ -15,6 +15,42 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## First comment and note to self on reminder channels (2026-12-17, local candidate)
+
+- Round 1 of reminder-posting extras: a post to reminder platforms
+  (`INSTAGRAM_PERSONAL`, `FACEBOOK_PROFILE`, `FACEBOOK_GROUP`) may carry one
+  optional first comment (text the member pastes under the post by hand) and
+  one optional note to self (private, never posted). Automatic platforms get
+  neither. Nothing goes to PostProxy or PostPeer: reminder posts never reach
+  them.
+- `POST /posts`: a reminder platform's `platformSettings` entry may hold
+  `firstComment` (at most 2,200 UTF-16 units after trimming) and `note` (at
+  most 1,000) beside the optional `caption`. Both are trimmed; empty after
+  trimming is accepted and not stored; longer, `null`, a non-string or any
+  other key stays `400 INVALID_PLATFORM_SETTINGS`. The app writes the same
+  values into every reminder platform of the post. Installed apps that send
+  `{}` or `{ caption }` are unchanged, and their stored settings read back
+  byte for byte.
+- Stored settings read back with both fields; a stored text is read at any
+  length, so a later, tighter limit never makes a queued post unreadable.
+  Idempotent replays, send groups and submission recovery compare both texts
+  of every reminder platform.
+- `GET /posts/:id/reminders` (and the `reminder` of
+  `POST /posts/:id/reminders/:platform/result`): each channel adds
+  `firstComment` and `note` when that platform's settings hold them.
+- `PATCH /posts/:id/caption`: optional `firstComment` and `note`, each a
+  string or `null`, written to every reminder platform of the post (`null` or
+  empty after trimming removes it; omitted keeps it). Errors
+  `400 INVALID_FIRST_COMMENT` and `400 INVALID_REMINDER_NOTE` (not a string
+  or `null`, too long, or the post has no reminder platform). They count as a
+  settings edit; the edit window and conflict rules are the caption's.
+- No migration (the texts live in the `Post.platformSettings` JSON). Deploy
+  order: API first, then a Mobile build that sends the texts; an older API
+  refuses the new keys with `400 INVALID_PLATFORM_SETTINGS`. Rolling the API
+  back while stored posts hold the texts makes those posts' settings
+  unreadable to the older build, so roll back only before such posts exist or
+  together with the app.
+
 ## Several Instagram and Facebook kinds per account set (2026-12-18, local candidate)
 
 - Owner decision 2026-12-17: one account set holds an automatic Instagram

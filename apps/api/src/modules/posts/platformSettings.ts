@@ -75,10 +75,10 @@ export type PlatformSettings = Partial<{
     topicTag?: string;
   } & PlatformCaptionSettings;
   // Reminder platforms (modules/reminders): the member posts by hand, so
-  // only the caption: {} or { caption }.
-  INSTAGRAM_PERSONAL: PlatformCaptionSettings;
-  FACEBOOK_PROFILE: PlatformCaptionSettings;
-  FACEBOOK_GROUP: PlatformCaptionSettings;
+  // only the caption, a first comment and a note to self.
+  INSTAGRAM_PERSONAL: ReminderPlatformSettings;
+  FACEBOOK_PROFILE: ReminderPlatformSettings;
+  FACEBOOK_GROUP: ReminderPlatformSettings;
 }>;
 
 type PlatformCaptionSettings = {
@@ -86,6 +86,57 @@ type PlatformCaptionSettings = {
   // An explicit empty YouTube description stays empty; other platforms
   // require non-empty overrides in the request/persisted-settings parser.
   caption?: string;
+};
+
+// First comment and note to self (2026-12-17): one optional text of each
+// per reminder post, copied to every reminder platform of it. The member
+// pastes the first comment under the post by hand; the note is private and
+// never posted. Neither is sent to a posting provider. Both are trimmed and
+// counted in UTF-16 units like captions; an empty one is not stored.
+export type ReminderPlatformSettings = PlatformCaptionSettings & {
+  firstComment?: string;
+  note?: string;
+};
+
+export const reminderFirstCommentMaxLength = 2200;
+export const reminderNoteMaxLength = 1000;
+
+export type ReminderTextKey = 'firstComment' | 'note';
+
+export const reminderTextMaxLengths: Readonly<Record<ReminderTextKey, number>> = {
+  firstComment: reminderFirstCommentMaxLength,
+  note: reminderNoteMaxLength
+};
+
+const reminderTextKeys: readonly ReminderTextKey[] = ['firstComment', 'note'];
+
+/**
+ * One first comment or note: a string, trimmed. `value` is undefined when
+ * it is empty after trimming (not stored). Longer than `maxLength` UTF-16
+ * units after trimming is invalid; without `maxLength` any length is read.
+ */
+export const readReminderText = (
+  value: unknown,
+  maxLength?: number
+): { ok: true; value?: string } | { ok: false } => {
+  if (typeof value !== 'string') return { ok: false };
+  const text = value.trim();
+  if (maxLength !== undefined && text.length > maxLength) return { ok: false };
+  return text ? { ok: true, value: text } : { ok: true };
+};
+
+// The first comment and note of one platform of a post, for the reminder
+// screen. Empty for an automatic platform.
+export const readReminderPostTexts = (
+  platform: Platform,
+  platformSettings?: PlatformSettings | null
+): Partial<Record<ReminderTextKey, string>> => {
+  if (!isReminderPlatform(platform)) return {};
+  const settings = platformSettings?.[platform];
+  return {
+    ...(settings?.firstComment ? { firstComment: settings.firstComment } : {}),
+    ...(settings?.note ? { note: settings.note } : {})
+  };
 };
 
 export const readEffectivePlatformCaption = (
@@ -301,9 +352,26 @@ const readFacebookSettings = (
       }
     : undefined;
 
-// Reminder platforms: {} (the caption is read around it).
-const readReminderSettings = (value: unknown): Record<string, never> | undefined =>
-  isRecord(value) && hasExactKeys(value, []) ? {} : undefined;
+// Reminder platforms: {} with an optional first comment and note (the
+// caption is read around it). A new request is held to the limits; a stored
+// snapshot is read back at any length, so a queued post never becomes
+// unreadable if a limit is ever lowered.
+const readReminderSettings = (
+  value: unknown,
+  enforceLimits: boolean
+): Omit<ReminderPlatformSettings, 'caption'> | undefined => {
+  if (!isRecord(value) || Object.keys(value).some((key) => !reminderTextKeys.includes(key as ReminderTextKey))) {
+    return undefined;
+  }
+  const settings: Omit<ReminderPlatformSettings, 'caption'> = {};
+  for (const key of reminderTextKeys) {
+    if (!Object.prototype.hasOwnProperty.call(value, key)) continue;
+    const text = readReminderText(value[key], enforceLimits ? reminderTextMaxLengths[key] : undefined);
+    if (!text.ok) return undefined;
+    if (text.value !== undefined) settings[key] = text.value;
+  }
+  return settings;
+};
 
 // Threads: {} or { topicTag }. A null topic means none. The topic is only
 // normalized here; its validity is checked by POST /posts.
@@ -379,7 +447,8 @@ const readPlatformSettingsSnapshot = (
       }
       settings = { ...settings, THREADS: parsed };
     } else if (isReminderPlatform(platform)) {
-      const parsed = readSettingsWithCaption(value[platform], readReminderSettings);
+      const parsed = readSettingsWithCaption(value[platform], (settings) =>
+        readReminderSettings(settings, !allowLegacyShapes));
       if (!parsed) {
         return { ok: false };
       }
@@ -479,8 +548,12 @@ export const arePlatformSettingsEqual = (
       return normalizedLeft.THREADS?.topicTag === normalizedRight.THREADS?.topicTag;
     }
 
-    // A reminder platform holds only its caption, compared above.
-    if (isReminderPlatform(platform)) return true;
+    // A reminder platform holds its caption (compared above), a first
+    // comment and a note.
+    if (isReminderPlatform(platform)) {
+      return reminderTextKeys.every((key) =>
+        normalizedLeft[platform]?.[key] === normalizedRight[platform]?.[key]);
+    }
 
     return (
       normalizedLeft.FACEBOOK_REELS?.publishMode ===

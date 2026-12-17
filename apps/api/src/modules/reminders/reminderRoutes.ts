@@ -3,7 +3,7 @@ import type { RequestHandler, Response, Router } from 'express';
 import { readAuthUser } from '../auth/authTypes.js';
 import type { ReminderPublishRow, ReminderPublishStore } from '../platformPublishes/platformPublishStore.js';
 import { resolvePlatformVideoKey } from '../postProxy/postProxyPostMapping.js';
-import { readEffectivePlatformCaption } from '../posts/platformSettings.js';
+import { readEffectivePlatformCaption, readReminderPostTexts } from '../posts/platformSettings.js';
 import type { Platform, PostStore, QueuedPost } from '../posts/postStore.js';
 import { isSocialConnectionPlatform, type SocialConnection, type SocialConnectionStore } from '../socialConnections/socialConnectionStore.js';
 import type { SettleReminderPost } from './reminderPublishing.js';
@@ -22,8 +22,9 @@ import {
  *
  * - GET /posts/:id/reminders: per reminder channel of the post, what the
  *   member needs to post it by hand: the channel's name and kind, the
- *   platform's caption, a fresh short-lived link to that platform's video
- *   file (while the files are kept), the state and its times.
+ *   platform's caption, its first comment and note to self when it has
+ *   them, a fresh short-lived link to that platform's video file (while the
+ *   files are kept), the state and its times.
  * - POST /posts/:id/reminders/:platform/result {result: POSTED|NOT_POSTED}:
  *   the member's answer, once the reminder was pushed (409 REMINDER_NOT_DUE
  *   before). POSTED publishes the platform now; NOT_POSTED fails it without
@@ -109,6 +110,8 @@ export const registerReminderRoutes = (
       ...(displayName ? { displayName } : {}),
       ...(accountKind ? { accountKind } : {}),
       caption: readEffectivePlatformCaption(post.caption, row.platform, post.platformSettings) ?? '',
+      // The first comment and note to self, when the post has them.
+      ...readReminderPostTexts(row.platform, post.platformSettings),
       ...(downloadUrl ? { videoDownloadUrl: downloadUrl } : {}),
       state,
       ...(row.notifiedAt ? { notifiedAt: row.notifiedAt } : {}),

@@ -351,7 +351,11 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
               usePlatformCaptions: _platformSettings.usePlatformCaptions,
               platformCaptions: _composerPlatformValues(c, item),
               aiCaptionPlatforms: Set.of(_platformSettings.aiCaptionPlatforms),
-              youtubeAiTitle: _composerYoutubeAiTitle(c, item));
+              youtubeAiTitle: _composerYoutubeAiTitle(c, item),
+              // One first comment and note for the whole set: each part's
+              // reminder post carries them (reminder channels, 2026-12-17).
+              reminderFirstComment: _platformSettings.reminderFirstComment,
+              reminderNote: _platformSettings.reminderNote);
         }
       }
       final proposed = c.group.copyWith(
@@ -650,6 +654,19 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
     if (aiTitleHolder != null) {
       settings = settings.copyWith(
           youtubeAiTitle: aiTitleHolder.platformSettings.youtubeAiTitle);
+    }
+    // The set's first comment and note: every part that can still change
+    // was saved with the same pair, so the first of them holds it; else the
+    // first part, else the source clip's draft.
+    final reminderHolder = [...c.group.items.where(c.editable), ...c.group.items]
+        .map((item) => c.drafts[item.draftId])
+        .whereType<PublishDraft>()
+        .firstOrNull;
+    if (reminderHolder != null) {
+      settings = settings.copyWith(
+          reminderFirstComment:
+              reminderHolder.platformSettings.reminderFirstComment,
+          reminderNote: reminderHolder.platformSettings.reminderNote);
     }
     c.legacyCaptions = c.legacyCaptions ||
         c.group.items.any((item) =>

@@ -353,6 +353,47 @@ const remindersUiTranslations = <String, (String, String)>{
     '· Kênh nhắc đăng không dùng lượt đăng',
     '· Walang post credit na nagagamit ang mga reminder channel'
   ),
+  // First comment and note to self (reminder channels, 2026-12-17).
+  'For reminder channels': (
+    'Cho kênh nhắc đăng',
+    'Para sa mga reminder channel'
+  ),
+  'First comment': (
+    'Bình luận đầu tiên',
+    'Unang komento'
+  ),
+  'Optional, for example a price, a contact or a shop link': (
+    'Không bắt buộc, ví dụ giá, cách liên hệ hoặc link cửa hàng',
+    'Opsyonal, halimbawa ang presyo, paraan ng pag-contact o link ng shop'
+  ),
+  'After you post, you can copy this comment and paste it under your post.': (
+    'Sau khi đăng, bạn có thể sao chép bình luận này và dán dưới bài đăng.',
+    'Pagkatapos mag-post, puwede mong kopyahin ang komentong ito at i-paste sa ilalim ng post mo.'
+  ),
+  'Note to self': (
+    'Ghi chú cho bản thân',
+    'Paalala sa sarili'
+  ),
+  'Optional, for example which song to use or what text to put on the clip': (
+    'Không bắt buộc, ví dụ dùng bài nhạc nào hoặc ghi chữ gì lên clip',
+    'Opsyonal, halimbawa kung anong kanta ang gagamitin o anong text ang ilalagay sa clip'
+  ),
+  'Only you see this note. It is never posted.': (
+    'Chỉ bạn thấy ghi chú này. Ghi chú không bao giờ được đăng.',
+    'Ikaw lang ang nakakakita ng paalalang ito. Hindi ito kailanman ipo-post.'
+  ),
+  'Your note': (
+    'Ghi chú của bạn',
+    'Ang paalala mo'
+  ),
+  'Copy first comment': (
+    'Sao chép bình luận đầu tiên',
+    'Kopyahin ang unang komento'
+  ),
+  'Once it is posted, paste this comment under your post.': (
+    'Đăng xong, hãy dán bình luận này dưới bài đăng của bạn.',
+    'Kapag na-post na, i-paste ang komentong ito sa ilalim ng post mo.'
+  ),
 };
 
 const remindersJapaneseUiTranslations = <String, String>{
@@ -506,6 +547,27 @@ const remindersJapaneseUiTranslations = <String, String>{
       '各アカウントに追加できるのは種類ごとに1つです。もう1つ追加するには、別のアカウントを使ってください。',
   '· Reminder channels use no post credits':
       '・リマインダーチャンネルはクレジットを使いません',
+  // First comment and note to self (reminder channels, 2026-12-17).
+  'For reminder channels':
+      'リマインダーチャンネル用',
+  'First comment':
+      '最初のコメント',
+  'Optional, for example a price, a contact or a shop link':
+      '任意。例：価格、連絡先、ショップのリンク',
+  'After you post, you can copy this comment and paste it under your post.':
+      '投稿したあと、このコメントをコピーして投稿の下に貼り付けられます。',
+  'Note to self':
+      '自分用メモ',
+  'Optional, for example which song to use or what text to put on the clip':
+      '任意。例：使う曲や、クリップに入れる文字',
+  'Only you see this note. It is never posted.':
+      'このメモはあなただけに表示され、投稿されることはありません。',
+  'Your note':
+      'あなたのメモ',
+  'Copy first comment':
+      '最初のコメントをコピー',
+  'Once it is posted, paste this comment under your post.':
+      '投稿したら、このコメントを投稿の下に貼り付けてください。',
 };
 
 const remindersSpanishUiTranslations = <String, String>{
@@ -668,6 +730,27 @@ const remindersSpanishUiTranslations = <String, String>{
       'Cada cuenta puede tener uno de cada tipo. Para agregar otro, usa otra cuenta.',
   '· Reminder channels use no post credits':
       '· Los canales de recordatorio no usan créditos',
+  // First comment and note to self (reminder channels, 2026-12-17).
+  'For reminder channels':
+      'Para canales de recordatorio',
+  'First comment':
+      'Primer comentario',
+  'Optional, for example a price, a contact or a shop link':
+      'Opcional, por ejemplo un precio, un contacto o el enlace de tu tienda',
+  'After you post, you can copy this comment and paste it under your post.':
+      'Después de publicar, puedes copiar este comentario y pegarlo debajo de tu publicación.',
+  'Note to self':
+      'Nota para ti',
+  'Optional, for example which song to use or what text to put on the clip':
+      'Opcional, por ejemplo qué canción usar o qué texto poner en el clip',
+  'Only you see this note. It is never posted.':
+      'Solo tú ves esta nota. Nunca se publica.',
+  'Your note':
+      'Tu nota',
+  'Copy first comment':
+      'Copiar primer comentario',
+  'Once it is posted, paste this comment under your post.':
+      'Cuando esté publicado, pega este comentario debajo de tu publicación.',
 };
 
 const remindersPortugueseUiTranslations = <String, String>{
@@ -830,4 +913,25 @@ const remindersPortugueseUiTranslations = <String, String>{
       'Cada conta pode ter um de cada tipo. Para adicionar outro, use outra conta.',
   '· Reminder channels use no post credits':
       '· Canais de lembrete não usam créditos',
+  // First comment and note to self (reminder channels, 2026-12-17).
+  'For reminder channels':
+      'Para canais de lembrete',
+  'First comment':
+      'Primeiro comentário',
+  'Optional, for example a price, a contact or a shop link':
+      'Opcional, por exemplo um preço, um contato ou o link da sua loja',
+  'After you post, you can copy this comment and paste it under your post.':
+      'Depois de publicar, você pode copiar este comentário e colar abaixo da sua publicação.',
+  'Note to self':
+      'Nota para você',
+  'Optional, for example which song to use or what text to put on the clip':
+      'Opcional, por exemplo qual música usar ou que texto colocar no clipe',
+  'Only you see this note. It is never posted.':
+      'Só você vê esta nota. Ela nunca é publicada.',
+  'Your note':
+      'Sua nota',
+  'Copy first comment':
+      'Copiar primeiro comentário',
+  'Once it is posted, paste this comment under your post.':
+      'Quando estiver publicado, cole este comentário abaixo da sua publicação.',
 };

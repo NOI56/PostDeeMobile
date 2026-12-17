@@ -1103,7 +1103,12 @@ Current mobile pieces:
   the caption and hands the clip to the Instagram or Facebook app (fallbacks:
   save to the gallery under Movies/PostDee and open the app, or the phone's
   share menu); the member then taps "I posted it" or "I didn't post". Nothing
-  reads as published before that answer. The website and iPhone show the
+  reads as published before that answer. Since 2026-12-17 the caption step
+  also offers, while a reminder channel is chosen, an optional first comment
+  (up to 2,200 characters) and a note to self (up to 1,000), one of each per
+  post: the finish screen shows the note and offers "copy first comment"
+  after the clip step, and the scheduled-post caption editor changes both
+  (`docs/superpowers/plans/2026-12-17-first-comment-and-note.md`). The website and iPhone show the
   caption and ask to finish on an Android phone. See "Reminder channels" in
   `apps/mobile/README.md`.
 - Home dashboard with a compact current-plan row, an owner-local saved-draft or

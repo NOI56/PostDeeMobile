@@ -79,6 +79,46 @@ void main() {
   });
 
   test(
+      'caption patch sends a reminder post\'s changed first comment and a null note, '
+      'and nothing of them when unchanged', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final bodies = <Object?>[];
+    final task = () async {
+      await for (final request in server) {
+        bodies.add(jsonDecode(await utf8.decoder.bind(request).join()));
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode({
+          'status': 'ok',
+          'post': {
+            'id': 'p1',
+            'caption': 'c',
+            'status': 'QUEUED',
+            'createdAt': '2030-11-03T00:00:00.000Z',
+          }
+        }));
+        await request.response.close();
+        if (bodies.length == 2) break;
+      }
+    }();
+    try {
+      final api = PostDeeApiClient(baseUrl: 'http://127.0.0.1:${server.port}');
+      await api.updatePostCaption('p1',
+          caption: 'c',
+          reminderTextChanges: const ReminderPostTexts(
+                  firstComment: ' ราคา 199 ', note: '')
+              .changesFrom(const ReminderPostTexts(note: 'เพลง')));
+      await api.updatePostCaption('p1', caption: 'c');
+      await task;
+      expect(bodies, [
+        {'caption': 'c', 'firstComment': 'ราคา 199', 'note': null},
+        {'caption': 'c'},
+      ]);
+    } finally {
+      await server.close(force: true);
+    }
+  });
+
+  test(
       'legacy route 404 becomes stable unavailable error while missing owned post stays not found',
       () async {
     for (final code in [null, 'POST_NOT_FOUND']) {

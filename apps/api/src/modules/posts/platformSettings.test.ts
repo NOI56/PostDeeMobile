@@ -4,7 +4,10 @@ import {
   arePlatformSettingsEqual,
   createDefaultPlatformSettings,
   normalizePersistedPlatformSettings,
-  readPlatformSettings
+  readPlatformSettings,
+  readReminderPostTexts,
+  reminderFirstCommentMaxLength,
+  reminderNoteMaxLength
 } from './platformSettings.js';
 
 describe('platform publishing settings', () => {
@@ -357,5 +360,111 @@ describe('platform publishing settings', () => {
         ['TIKTOK']
       )
     ).toEqual({ ok: false });
+  });
+});
+
+// First comment and note to self (2026-12-17): one optional text of each per
+// reminder post, counted in UTF-16 units like captions. Never sent anywhere.
+describe('reminder platform first comment and note', () => {
+  const platforms = ['INSTAGRAM_PERSONAL', 'FACEBOOK_PROFILE', 'FACEBOOK_GROUP'] as const;
+
+  it('exports the limits in UTF-16 units', () => {
+    expect([reminderFirstCommentMaxLength, reminderNoteMaxLength]).toEqual([2200, 1000]);
+  });
+
+  it.each(platforms)('accepts, trims and stores both texts beside the caption on %s', (platform) => {
+    const parsed = readPlatformSettings({
+      [platform]: { caption: ' Words ', firstComment: '  Price 99, DM us  ', note: '\nUse the trending song\t' }
+    }, [platform]);
+    expect(parsed).toEqual({ ok: true, value: {
+      [platform]: { caption: 'Words', firstComment: 'Price 99, DM us', note: 'Use the trending song' }
+    } });
+    expect(readPlatformSettings({ [platform]: { note: 'Only a note' } }, [platform]))
+      .toEqual({ ok: true, value: { [platform]: { note: 'Only a note' } } });
+  });
+
+  it('accepts an empty text after trimming but does not store it', () => {
+    expect(readPlatformSettings({ FACEBOOK_GROUP: { firstComment: '   ', note: '' } }, ['FACEBOOK_GROUP']))
+      .toEqual({ ok: true, value: { FACEBOOK_GROUP: {} } });
+    expect(JSON.stringify(normalizePersistedPlatformSettings({ FACEBOOK_GROUP: { firstComment: ' ' } }, ['FACEBOOK_GROUP'])))
+      .toBe('{"FACEBOOK_GROUP":{}}');
+  });
+
+  it('counts UTF-16 units after trimming, so long Thai text is refused at the server limit', () => {
+    const atLimit = { firstComment: ` ${'x'.repeat(2200)} `, note: ` ${'y'.repeat(1000)} ` };
+    expect(readPlatformSettings({ INSTAGRAM_PERSONAL: atLimit }, ['INSTAGRAM_PERSONAL']))
+      .toEqual({ ok: true, value: { INSTAGRAM_PERSONAL: { firstComment: 'x'.repeat(2200), note: 'y'.repeat(1000) } } });
+    expect(readPlatformSettings({ INSTAGRAM_PERSONAL: { firstComment: 'x'.repeat(2201) } }, ['INSTAGRAM_PERSONAL']))
+      .toEqual({ ok: false });
+    expect(readPlatformSettings({ INSTAGRAM_PERSONAL: { note: 'y'.repeat(1001) } }, ['INSTAGRAM_PERSONAL']))
+      .toEqual({ ok: false });
+    // 'น้ำ' is one character on screen but three UTF-16 units: 334 of them
+    // look like 334 characters and are 1002 units.
+    const thai = 'น้ำ'.repeat(334);
+    expect(thai.length).toBe(1002);
+    expect(readPlatformSettings({ FACEBOOK_PROFILE: { note: thai } }, ['FACEBOOK_PROFILE'])).toEqual({ ok: false });
+  });
+
+  it.each([null, 1, true, {}, [], ['text']])('refuses a non-string value %o', (value) => {
+    expect(readPlatformSettings({ FACEBOOK_PROFILE: { firstComment: value } }, ['FACEBOOK_PROFILE'])).toEqual({ ok: false });
+    expect(readPlatformSettings({ FACEBOOK_PROFILE: { note: value } }, ['FACEBOOK_PROFILE'])).toEqual({ ok: false });
+    expect(() => normalizePersistedPlatformSettings({ FACEBOOK_PROFILE: { note: value } }, ['FACEBOOK_PROFILE'])).toThrow();
+  });
+
+  it('still refuses unknown keys and the texts on automatic platforms', () => {
+    for (const refused of [
+      { firstComment: 'a', unknown: 'b' }, { first_comment: 'a' }, { notes: 'a' }, { shareToFeed: true, note: 'a' }
+    ]) {
+      expect(readPlatformSettings({ INSTAGRAM_PERSONAL: refused }, ['INSTAGRAM_PERSONAL'])).toEqual({ ok: false });
+    }
+    expect(readPlatformSettings({ INSTAGRAM_REELS: { shareToFeed: true, firstComment: 'a' } }, ['INSTAGRAM_REELS']))
+      .toEqual({ ok: false });
+    expect(readPlatformSettings({ THREADS: { note: 'a' } }, ['THREADS'])).toEqual({ ok: false });
+    expect(readPlatformSettings({ TIKTOK: { publishMode: 'INBOX_DRAFT', firstComment: 'a' } }, ['TIKTOK']))
+      .toEqual({ ok: false });
+  });
+
+  it('keeps the {} and {caption} shapes of installed apps byte-for-byte stable', () => {
+    for (const settings of [{ FACEBOOK_GROUP: {} }, { FACEBOOK_GROUP: { caption: 'Mine' } }]) {
+      expect(readPlatformSettings(settings, ['FACEBOOK_GROUP'])).toEqual({ ok: true, value: settings });
+      expect(JSON.stringify(normalizePersistedPlatformSettings(settings, ['FACEBOOK_GROUP']))).toBe(JSON.stringify(settings));
+    }
+  });
+
+  it('reads a stored snapshot back with both texts, whatever their stored length', () => {
+    const stored = {
+      INSTAGRAM_PERSONAL: { caption: 'Mine', firstComment: 'Price 99', note: 'Song A' },
+      FACEBOOK_GROUP: { firstComment: 'x'.repeat(2300), note: 'y'.repeat(1100) }
+    };
+    expect(normalizePersistedPlatformSettings(stored, ['INSTAGRAM_PERSONAL', 'FACEBOOK_GROUP'])).toEqual(stored);
+  });
+
+  it('compares both texts of reminder platforms for replays and recovery', () => {
+    const left = { INSTAGRAM_PERSONAL: { firstComment: 'Price 99', note: 'Song A' } };
+    expect(arePlatformSettingsEqual(left, { INSTAGRAM_PERSONAL: { firstComment: ' Price 99 ', note: 'Song A' } }, ['INSTAGRAM_PERSONAL']))
+      .toBe(true);
+    for (const right of [
+      { INSTAGRAM_PERSONAL: { firstComment: 'Price 98', note: 'Song A' } },
+      { INSTAGRAM_PERSONAL: { firstComment: 'Price 99', note: 'Song B' } },
+      { INSTAGRAM_PERSONAL: { firstComment: 'Price 99' } },
+      { INSTAGRAM_PERSONAL: { note: 'Song A' } },
+      { INSTAGRAM_PERSONAL: {} }
+    ]) {
+      expect(arePlatformSettingsEqual(left, right, ['INSTAGRAM_PERSONAL'])).toBe(false);
+      expect(arePlatformSettingsEqual(right, left, ['INSTAGRAM_PERSONAL'])).toBe(false);
+    }
+    // An empty text is the same as none, and legacy defaults still match.
+    expect(arePlatformSettingsEqual({ FACEBOOK_GROUP: { note: ' ' } }, undefined, ['FACEBOOK_GROUP'])).toBe(true);
+  });
+
+  it('reads the texts of one reminder platform for the reminder screen', () => {
+    const settings = {
+      INSTAGRAM_PERSONAL: { firstComment: 'Price 99', note: 'Song A' },
+      FACEBOOK_GROUP: { caption: 'Group words' }
+    };
+    expect(readReminderPostTexts('INSTAGRAM_PERSONAL', settings)).toEqual({ firstComment: 'Price 99', note: 'Song A' });
+    expect(readReminderPostTexts('FACEBOOK_GROUP', settings)).toEqual({});
+    expect(readReminderPostTexts('FACEBOOK_PROFILE', undefined)).toEqual({});
+    expect(readReminderPostTexts('INSTAGRAM_REELS', { INSTAGRAM_REELS: { shareToFeed: true } })).toEqual({});
   });
 });

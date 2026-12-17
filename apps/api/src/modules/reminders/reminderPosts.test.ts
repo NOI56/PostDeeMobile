@@ -205,6 +205,51 @@ describe('post routes: reminder channels', () => {
     }).expect(400)).body.code).toBe('INVALID_PLATFORM_SETTINGS');
   });
 
+  // First comment and note to self (2026-12-17).
+  it('stores a trimmed first comment and note to self per reminder platform and drops empty ones', async () => {
+    const { app, store, post } = await createFixture();
+    const created = await post({
+      platforms: ['INSTAGRAM_PERSONAL', 'FACEBOOK_GROUP'],
+      platformSettings: {
+        INSTAGRAM_PERSONAL: { caption: 'For Instagram', firstComment: ' Price 99 ', note: ' Song A ' },
+        FACEBOOK_GROUP: { firstComment: '   ', note: '' }
+      }
+    }).expect(201);
+    const expected = {
+      INSTAGRAM_PERSONAL: { caption: 'For Instagram', firstComment: 'Price 99', note: 'Song A' }, FACEBOOK_GROUP: {}
+    };
+    expect(created.body.post.platformSettings).toEqual(expected);
+    expect((await store.findOwned({ postId: created.body.post.id, userId }))?.platformSettings).toEqual(expected);
+    const detail = await request(app).get(`/posts/${created.body.post.id}`).set(reminderHeader).expect(200);
+    expect(detail.body.post.platformSettings).toEqual(expected);
+  });
+
+  it.each([
+    ['a first comment over 2200 UTF-16 units', { firstComment: 'x'.repeat(2201) }],
+    ['a note over 1000 UTF-16 units', { note: 'น้ำ'.repeat(334) }],
+    ['a non-string first comment', { firstComment: 99 }],
+    ['a null note', { note: null }],
+    ['an unknown key beside them', { firstComment: 'a', firstComments: 'b' }]
+  ])('refuses %s with 400 INVALID_PLATFORM_SETTINGS', async (_name, settings) => {
+    const { store, post } = await createFixture();
+    const refused = await post({ platforms: ['FACEBOOK_PROFILE'], platformSettings: { FACEBOOK_PROFILE: settings } })
+      .expect(400);
+    expect(refused.body.code).toBe('INVALID_PLATFORM_SETTINGS');
+    expect(await store.list({ userId })).toEqual([]);
+  });
+
+  it('replays the same first comment and note, and refuses a different one on the same request id', async () => {
+    const { post } = await createFixture();
+    const body = (note: string) => ({
+      clientRequestId: 'reminder-texts-1', videoS3Key: `uploads/${userId}/clip/same.mp4`,
+      platformSettings: { INSTAGRAM_PERSONAL: { firstComment: 'Price 99', note } }
+    });
+    const created = await post(body('Song A')).expect(201);
+    const replayed = await post(body(' Song A ')).expect(200);
+    expect(replayed.body).toMatchObject({ idempotentReplay: true, post: { id: created.body.post.id } });
+    expect((await post(body('Song B')).expect(409)).body.code).toBe('IDEMPOTENCY_KEY_REUSED');
+  });
+
   it('checks a reminder platform\'s caption against its brand\'s limit', async () => {
     const { post } = await createFixture();
     const refused = await post({

@@ -21,6 +21,7 @@ import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_skeleton.dart';
 import '../shared/postdee_toast.dart';
 import 'reminder_clip_downloader.dart';
+import 'reminder_finish_texts.dart';
 import 'reminder_share_channel.dart';
 import 'reminder_status.dart';
 
@@ -418,6 +419,8 @@ class _ReminderFinishScreenState extends State<ReminderFinishScreen> {
       accountKind: fresh?.accountKind ?? old.accountKind,
       notifiedAt: fresh?.notifiedAt ?? old.notifiedAt,
       confirmedAt: fresh?.confirmedAt ?? DateTime.now().toUtc(),
+      firstComment: fresh?.firstComment ?? old.firstComment,
+      note: fresh?.note ?? old.note,
     );
     setState(() {
       _reminders = PostReminders(
@@ -487,6 +490,11 @@ class _ReminderFinishScreenState extends State<ReminderFinishScreen> {
                     'Open the PostDee app on an Android phone to post. The clip and caption are waiting there.'),
               ),
             ],
+            if (sharedReminderNote(reminders.reminders) case final note?) ...[
+              const SizedBox(height: AppTheme.spaceLg),
+              ReminderNoteBox(
+                  key: const ValueKey('reminder-finish-note'), note: note),
+            ],
             if (reminders.reminders.isEmpty) ...[
               const SizedBox(height: AppTheme.spaceLg),
               PostDeeBalancedWrap(
@@ -541,6 +549,11 @@ class _ReminderFinishScreenState extends State<ReminderFinishScreen> {
     final name = reminderNameRepeats(reminder.displayName, kind)
         ? null
         : reminder.displayName;
+    // A note every channel shares is shown once above the channels.
+    final note =
+        sharedReminderNote(_reminders?.reminders ?? const []) == null
+            ? reminder.note
+            : null;
     return PostDeeCard(
       key: ValueKey('reminder-finish-card-${reminder.platform}'),
       child: Column(
@@ -565,6 +578,13 @@ class _ReminderFinishScreenState extends State<ReminderFinishScreen> {
             const SizedBox(width: AppTheme.spaceSm),
             _statePill(reminder.state),
           ]),
+          if (note != null) ...[
+            const SizedBox(height: AppTheme.spaceMd),
+            ReminderNoteBox(
+                key: ValueKey('reminder-finish-note-${reminder.platform}'),
+                note: note,
+                inCard: true),
+          ],
           const SizedBox(height: AppTheme.spaceMd),
           _captionBox(reminder),
           ..._stateSection(reminder),
@@ -690,6 +710,8 @@ class _ReminderFinishScreenState extends State<ReminderFinishScreen> {
                   : _text('คุณโพสต์แล้ว เมื่อ ${_dateTime(at)}',
                       'You posted it on ${_dateTime(at)}.'),
               color: AppTheme.statusDoneInk),
+          // The member may answer before pasting the comment.
+          ..._firstComment(reminder),
         ];
       case ReminderState.notPosted:
         return [
@@ -780,6 +802,7 @@ class _ReminderFinishScreenState extends State<ReminderFinishScreen> {
                       ? AppTheme.statusWaitingInk
                       : null),
       ],
+      ..._firstComment(reminder),
       const SizedBox(height: AppTheme.spaceLg),
       PostDeeBalancedWrap(
           child: Text(
@@ -822,6 +845,15 @@ class _ReminderFinishScreenState extends State<ReminderFinishScreen> {
       ),
     ];
   }
+
+  /// The channel's first comment and its copy button; nothing without one.
+  List<Widget> _firstComment(PostReminder reminder) => [
+        if (reminder.firstComment case final comment?) ...[
+          const SizedBox(height: AppTheme.spaceLg),
+          ReminderFirstCommentBox(
+              platform: reminder.platform, comment: comment),
+        ],
+      ];
 
   /// What to do after the clip went to [app], by how it got there.
   String _nextStep(ReminderHandOff handOff, String app) {

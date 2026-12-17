@@ -20,6 +20,7 @@ import 'cover_image_processor.dart';
 import 'picture_content_box.dart';
 import 'picture_content_cover.dart';
 import 'platform_publish_settings.dart';
+import 'reminder_post_texts_card.dart';
 import 'review_localizations.dart';
 import 'tiktok_publishing_settings_sheet.dart';
 
@@ -406,6 +407,9 @@ class PublishReviewChannelList extends StatelessWidget {
   PlatformPublishSettings _settingsFor(SocialPlatform platform) =>
       platformSettingsByPlatform[platform] ?? platformSettings;
 
+  bool _isReminder(SocialPlatform platform) =>
+      reminderPlatforms.contains(platform) || platform.isReminder;
+
   @override
   Widget build(BuildContext context) {
     final hasMissingConnectionIdentity = platforms.any(
@@ -455,8 +459,15 @@ class PublishReviewChannelList extends StatelessWidget {
             footer: platformFooters[platform],
             showYouTubeTitle: showYouTubeTitle,
             tiktokDraftCaptionIncluded: tiktokDraftCaptionIncluded,
-            reminder:
-                reminderPlatforms.contains(platform) || platform.isReminder,
+            reminder: _isReminder(platform),
+          ),
+        // The first comment and the note belong to the whole post, so they
+        // show once under the channels (reminder channels, 2026-12-17).
+        if (platforms.where(_isReminder).firstOrNull case final reminder?)
+          ReminderPostTextsSummary(
+            key: const ValueKey('publish-review-reminder-texts'),
+            firstComment: _settingsFor(reminder).reminderFirstComment,
+            note: _settingsFor(reminder).reminderNote,
           ),
         if (platforms.contains(SocialPlatform.youtubeShorts)) ...[
           const YouTubeUploadNotice(),

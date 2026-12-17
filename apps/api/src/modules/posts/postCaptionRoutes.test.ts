@@ -2,6 +2,7 @@ import express from 'express';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 
+import type { PlatformSettings } from './platformSettings.js';
 import { registerPostRoutes } from './postRoutes.js';
 import { createPostStore, type Platform, type PostStatus } from './postStore.js';
 import { createInMemoryPublishQueue } from '../queue/publishQueue.js';
@@ -239,5 +240,117 @@ describe('PATCH /posts/:id/caption', () => {
     });
     expect((await request(app).patch(`/posts/${post.id}/caption`).send({ caption: 'Too late' }).expect(409)).body.code).toBe('POST_CAPTION_EDIT_WINDOW_CLOSED');
     expect(post.caption).toBe('Old shared');
+  });
+});
+
+// First comment and note to self (2026-12-17): one of each per reminder post,
+// written to every reminder platform of the post.
+describe('PATCH /posts/:id/caption: reminder first comment and note', () => {
+  const reminderPlatforms: Platform[] = ['INSTAGRAM_PERSONAL', 'FACEBOOK_GROUP'];
+  const createReminderPost = (created: ReturnType<typeof fixture>, platformSettings: PlatformSettings = {
+    INSTAGRAM_PERSONAL: { caption: 'Instagram words', firstComment: 'Old comment', note: 'Old note' },
+    FACEBOOK_GROUP: { firstComment: 'Old comment', note: 'Old note' }
+  }) => created.create({ platforms: reminderPlatforms, publishProvider: 'REMINDER', platformSettings });
+
+  it('sets both texts, trimmed, on every reminder platform and keeps each caption', async () => {
+    const created = fixture();
+    const post = await createReminderPost(created);
+    const originalUpdatedAt = post.updatedAt;
+    const result = await request(created.app).patch(`/posts/${post.id}/caption`).send({
+      caption: 'Old shared', firstComment: '  Price 99, DM us ', note: ' Use song A\n', expectedUpdatedAt: originalUpdatedAt
+    }).expect(200);
+    const expected = {
+      INSTAGRAM_PERSONAL: { caption: 'Instagram words', firstComment: 'Price 99, DM us', note: 'Use song A' },
+      FACEBOOK_GROUP: { firstComment: 'Price 99, DM us', note: 'Use song A' }
+    };
+    expect(result.body.post.platformSettings).toEqual(expected);
+    expect(result.body.post.updatedAt).not.toBe(originalUpdatedAt);
+    expect((await created.store.findOwned({ postId: post.id, userId: 'owner' }))?.platformSettings).toEqual(expected);
+  });
+
+  it('removes a text on null or an empty one, and leaves an omitted one as it is', async () => {
+    const created = fixture();
+    const post = await createReminderPost(created);
+    const cleared = await request(created.app).patch(`/posts/${post.id}/caption`)
+      .send({ caption: 'Old shared', firstComment: null }).expect(200);
+    expect(cleared.body.post.platformSettings).toEqual({
+      INSTAGRAM_PERSONAL: { caption: 'Instagram words', note: 'Old note' }, FACEBOOK_GROUP: { note: 'Old note' }
+    });
+    const emptied = await request(created.app).patch(`/posts/${post.id}/caption`)
+      .send({ caption: 'Old shared', note: '   ' }).expect(200);
+    expect(emptied.body.post.platformSettings).toEqual({ INSTAGRAM_PERSONAL: { caption: 'Instagram words' }, FACEBOOK_GROUP: {} });
+  });
+
+  it('keeps both texts through a caption-only edit', async () => {
+    const created = fixture();
+    const post = await createReminderPost(created);
+    const result = await request(created.app).patch(`/posts/${post.id}/caption`)
+      .send({ caption: 'New shared', platformCaptions: { FACEBOOK_GROUP: 'Group words' } }).expect(200);
+    expect(result.body.post).toMatchObject({ caption: 'New shared', platformSettings: {
+      INSTAGRAM_PERSONAL: { caption: 'Instagram words', firstComment: 'Old comment', note: 'Old note' },
+      FACEBOOK_GROUP: { caption: 'Group words', firstComment: 'Old comment', note: 'Old note' }
+    } });
+  });
+
+  it('stores the texts on a reminder post that had no stored settings', async () => {
+    const created = fixture();
+    const post = await created.create({ platforms: ['FACEBOOK_PROFILE'], publishProvider: 'REMINDER' });
+    const result = await request(created.app).patch(`/posts/${post.id}/caption`)
+      .send({ caption: 'Old shared', note: 'Song A' }).expect(200);
+    expect(result.body.post.platformSettings).toEqual({ FACEBOOK_PROFILE: { note: 'Song A' } });
+  });
+
+  it.each([
+    [{ firstComment: 'x'.repeat(2201) }, 'INVALID_FIRST_COMMENT'],
+    [{ firstComment: 99 }, 'INVALID_FIRST_COMMENT'],
+    [{ firstComment: ['Price'] }, 'INVALID_FIRST_COMMENT'],
+    [{ note: 'y'.repeat(1001) }, 'INVALID_REMINDER_NOTE'],
+    [{ note: 'น้ำ'.repeat(334) }, 'INVALID_REMINDER_NOTE'],
+    [{ note: false }, 'INVALID_REMINDER_NOTE'],
+    [{ firstComment: 'Fine', note: { text: 'Song' } }, 'INVALID_REMINDER_NOTE']
+  ])('refuses %j and changes nothing', async (body, code) => {
+    const created = fixture();
+    const post = await createReminderPost(created);
+    const original = structuredClone(post);
+    expect((await request(created.app).patch(`/posts/${post.id}/caption`)
+      .send({ caption: 'Changed', ...body }).expect(400)).body.code).toBe(code);
+    expect(await created.store.findOwned({ postId: post.id, userId: 'owner' })).toEqual(original);
+  });
+
+  it('accepts the texts at their limits', async () => {
+    const created = fixture();
+    const post = await createReminderPost(created);
+    const result = await request(created.app).patch(`/posts/${post.id}/caption`)
+      .send({ caption: 'Old shared', firstComment: 'x'.repeat(2200), note: 'y'.repeat(1000) }).expect(200);
+    expect(result.body.post.platformSettings.FACEBOOK_GROUP).toEqual({ firstComment: 'x'.repeat(2200), note: 'y'.repeat(1000) });
+  });
+
+  it.each([
+    [{ firstComment: 'Price 99' }, 'INVALID_FIRST_COMMENT'],
+    [{ firstComment: null }, 'INVALID_FIRST_COMMENT'],
+    [{ note: 'Song A' }, 'INVALID_REMINDER_NOTE'],
+    [{ note: null }, 'INVALID_REMINDER_NOTE']
+  ])('refuses %j on a post without reminder platforms', async (body, code) => {
+    const created = fixture();
+    const post = await created.create({ platforms: allPlatforms, platformSettings: settings });
+    const original = structuredClone(post);
+    expect((await request(created.app).patch(`/posts/${post.id}/caption`)
+      .send({ caption: 'Changed', ...body }).expect(400)).body.code).toBe(code);
+    expect(await created.store.findOwned({ postId: post.id, userId: 'owner' })).toEqual(original);
+  });
+
+  it('keeps the edit window and conflict rules', async () => {
+    const created = fixture();
+    const open = await createReminderPost(created);
+    const late = await created.create({
+      platforms: reminderPlatforms, publishProvider: 'REMINDER', scheduledAt: '2026-11-03T00:00:30.000Z'
+    });
+    expect((await request(created.app).patch(`/posts/${late.id}/caption`)
+      .send({ caption: 'Old shared', note: 'Too late' }).expect(409)).body.code).toBe('POST_CAPTION_EDIT_WINDOW_CLOSED');
+    const expectedUpdatedAt = open.updatedAt;
+    await request(created.app).patch(`/posts/${open.id}/caption`)
+      .send({ caption: 'Old shared', note: 'First', expectedUpdatedAt }).expect(200);
+    expect((await request(created.app).patch(`/posts/${open.id}/caption`)
+      .send({ caption: 'Old shared', note: 'Stale', expectedUpdatedAt }).expect(409)).body.code).toBe('POST_CAPTION_CONFLICT');
   });
 });

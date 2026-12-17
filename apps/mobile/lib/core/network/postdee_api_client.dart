@@ -869,6 +869,8 @@ class PostDeeApiClient with ReminderApiCalls {
     Map<String, String?>? platformCaptions,
     String? youtubeTitle,
     DateTime? expectedUpdatedAt,
+    // `firstComment` / `note` of a reminder post ([ReminderPostTexts.changesFrom]).
+    Map<String, String?> reminderTextChanges = const {},
   }) async {
     try {
       final response = await _patchJson(
@@ -876,6 +878,7 @@ class PostDeeApiClient with ReminderApiCalls {
         'caption': caption,
         if (platformCaptions != null) 'platformCaptions': platformCaptions,
         if (youtubeTitle != null) 'youtubeTitle': youtubeTitle,
+        ...reminderTextChanges,
         if (expectedUpdatedAt != null)
           'expectedUpdatedAt': expectedUpdatedAt.toUtc().toIso8601String(),
       });

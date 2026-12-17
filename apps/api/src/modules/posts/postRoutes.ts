@@ -43,6 +43,7 @@ import {
   dropReminderPlatformItems, ensureReminderRows, readPublicReminderPost, readPublicReminderResult,
   readReminderPostUnitFields, routeReminderPost, type ReminderPostChannels
 } from '../reminders/reminderPostRouting.js';
+import { readReminderTextEdits } from '../reminders/reminderPostTexts.js';
 import { facebookPageDraftUnavailableResponse, socialAccountLockedResponse } from './postRouteResponses.js';
 import {
   planPlatformNotIncludedResponse,
@@ -2192,6 +2193,12 @@ export const registerPostRoutes = (
         }
         platformSettings.YOUTUBE_SHORTS!.title = youtubeTitle.trim();
       }
+      const reminderTexts = readReminderTextEdits(request.body, existingPost.platforms);
+      if (!reminderTexts.ok) {
+        response.status(400).json({ status: 'error', code: reminderTexts.code, message: reminderTexts.message });
+        return;
+      }
+      reminderTexts.apply(platformSettings);
       const caption = readPostCaption(request.body?.caption, existingPost.platforms, platformSettings);
       if (caption === undefined) {
         response.status(400).json({ status: 'error', code: 'INVALID_CAPTION', message: 'caption must be a non-empty string unless the post has only YouTube with a title' });
@@ -2215,7 +2222,8 @@ export const registerPostRoutes = (
         }
       }
       // Accepted work needs no subscription, post reservation or AI-credit call.
-      const hasSettingsEdits = youtubeTitle !== undefined || (platformCaptions !== undefined && Object.keys(platformCaptions).length > 0);
+      const hasSettingsEdits = youtubeTitle !== undefined || reminderTexts.hasEdits ||
+        (platformCaptions !== undefined && Object.keys(platformCaptions).length > 0);
       const storedSettings = existingPost.platformSettings || hasSettingsEdits ? platformSettings : undefined;
       const commitCaption = () => store.updateCaption({ postId, userId: authUser.id,
         expectedScheduledAt: expectedScheduledAt!, expectedUpdatedAt, caption,

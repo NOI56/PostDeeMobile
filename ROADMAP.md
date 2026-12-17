@@ -67,7 +67,11 @@ Core items:
   added by name only; since 2026-12-18 each kind is its own platform, so an
   account set holds one of each kind beside the automatic Instagram and
   Facebook Page (owner request 2026-12-17,
-  `docs/superpowers/plans/2026-12-17-ig-fb-kinds-per-account-set.md`). At the post time PostDee sends a push; the Android app
+  `docs/superpowers/plans/2026-12-17-ig-fb-kinds-per-account-set.md`). A
+  reminder post may carry an optional first comment and a private note to
+  self (round 1 of `docs/superpowers/plans/2026-12-17-first-comment-and-note.md`;
+  rounds 2 and 3, automatic first comments on other channels, wait for the
+  owner). At the post time PostDee sends a push; the Android app
   downloads the clip, copies the caption and hands the clip to the Instagram
   or Facebook app (gallery or share-menu fallback), and the member posts there
   and answers "posted" or "didn't post" within 7 days. Every plan, Basic

@@ -263,6 +263,11 @@ const postCancelWindowClosedCode = 'POST_CANCEL_WINDOW_CLOSED';
 /// asks for the Page-draft delivery while Page drafts are not available.
 const facebookPageDraftUnavailableCode = 'FACEBOOK_PAGE_DRAFT_UNAVAILABLE';
 
+/// The API answers `409 FIRST_COMMENT_NOT_AVAILABLE` when an Instagram or
+/// Facebook post carries a first comment but this member's posts there go
+/// through a provider that cannot add it. Nothing was queued or charged.
+const firstCommentNotAvailableCode = 'FIRST_COMMENT_NOT_AVAILABLE';
+
 class SocialConnectionResult {
   const SocialConnectionResult({
     required this.platform,
@@ -279,6 +284,7 @@ class SocialConnectionResult {
     this.inboxDraftCaptionIncluded = true,
     this.pageDraftEnabled = true,
     this.facebookLoginAvailable = false,
+    this.firstCommentEnabled = false,
     this.reconnectRequired = false,
     this.reconnectReason,
     this.planLocked = false,
@@ -325,6 +331,13 @@ class SocialConnectionResult {
   /// ([PostDeeApiClient.createInstagramConnectionLinkThroughFacebook]).
   /// Fails closed: older servers and the free plan's provider say nothing.
   final bool facebookLoginAvailable;
+
+  /// INSTAGRAM_REELS and FACEBOOK_REELS only (API 2026-12-17): PostDee posts
+  /// the post's first comment right after the Reel goes up, so the composer
+  /// offers it and sends it in this platform's settings. Fails closed: older
+  /// servers and the free plan's provider say nothing, and a first comment
+  /// is then never sent to this platform.
+  final bool firstCommentEnabled;
 
   /// Whether this connected account was saved through the earlier publishing
   /// service and must be connected again before it can post. Sent as `true`
@@ -408,6 +421,7 @@ class SocialConnectionResult {
         inboxDraftCaptionIncluded: json['inboxDraftCaptionIncluded'] != false,
         pageDraftEnabled: json['pageDraftEnabled'] != false,
         facebookLoginAvailable: json['facebookLoginAvailable'] == true,
+        firstCommentEnabled: json['firstCommentEnabled'] == true,
         reconnectRequired: json['reconnectRequired'] == true,
         reconnectReason: _readReconnectReason(json['reconnectReason']),
         planLocked: json['planLocked'] == true,

@@ -70,8 +70,9 @@ Core items:
   `docs/superpowers/plans/2026-12-17-ig-fb-kinds-per-account-set.md`). A
   reminder post may carry an optional first comment and a private note to
   self (round 1 of `docs/superpowers/plans/2026-12-17-first-comment-and-note.md`;
-  rounds 2 and 3, automatic first comments on other channels, wait for the
-  owner). At the post time PostDee sends a push; the Android app
+  round 2, 2026-12-17: the same first comment is posted automatically under
+  Instagram professional and Facebook Page posts on paid plans; round 3,
+  TikTok, YouTube and Threads, waits for the owner). At the post time PostDee sends a push; the Android app
   downloads the clip, copies the caption and hands the clip to the Instagram
   or Facebook app (gallery or share-menu fallback), and the member posts there
   and answers "posted" or "didn't post" within 7 days. Every plan, Basic

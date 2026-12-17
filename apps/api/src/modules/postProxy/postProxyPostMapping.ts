@@ -44,6 +44,14 @@ export const buildPostProxyIdempotencyKey = ({ postId, platform, generation }: {
   postId: string; platform: Platform; generation: number;
 }) => `pd:${postId}:${platform}:g${generation}`;
 
+// Automatic first comment (2026-12-17, automaticFirstComment.ts): PostProxy
+// posts it under an Instagram or Facebook Reel right after publishing (max
+// 2,196 characters on Instagram). No webhook reports a comment that failed.
+// A caption edit or a new time sends no platform parameters, so PostProxy
+// keeps it; publish now creates the post again from the stored settings.
+const readFirstCommentParameter = (firstComment: string | undefined) =>
+  firstComment !== undefined ? { first_comment: firstComment } : {};
+
 export const buildPostProxyPlatformParameters = ({
   platform,
   caption,
@@ -118,7 +126,8 @@ export const buildPostProxyPlatformParameters = ({
       // PostProxy ignores thumb_offset (milliseconds, a string) when a cover is set.
       ...(coverUrl
         ? { cover_url: coverUrl }
-        : coverFrameTimeMs !== undefined ? { thumb_offset: String(coverFrameTimeMs) } : {})
+        : coverFrameTimeMs !== undefined ? { thumb_offset: String(coverFrameTimeMs) } : {}),
+      ...readFirstCommentParameter(instagram.firstComment)
     };
   }
 
@@ -141,5 +150,5 @@ export const buildPostProxyPlatformParameters = ({
   if (facebook.publishMode !== 'PUBLISH') throw new Error('Facebook Page drafts are not available');
   if (!facebookPageId) throw new SocialAccountReconnectRequiredError();
   // Facebook Reels take no AI label or cover in PostProxy's parameters.
-  return { format: 'reel', page_id: facebookPageId };
+  return { format: 'reel', page_id: facebookPageId, ...readFirstCommentParameter(facebook.firstComment) };
 };

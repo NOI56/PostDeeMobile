@@ -1,8 +1,9 @@
 # First comment and private note (plan, 2026-12-17)
 
-Status: plan only. Nothing is built. The owner asked for a plan after comparing
-Buffer's Instagram "notify me" composer (stickers as reminder notes, product
-tags, first comment). Owner decisions are still needed before each round.
+Status: round 1 shipped to Staging on 2026-12-17 (PR #731, #732); round 2
+built on 2026-12-17 after the owner's "เริ่มรอบ 2"; round 3 waits for the
+owner. The owner asked for a plan after comparing Buffer's Instagram "notify
+me" composer (stickers as reminder notes, product tags, first comment).
 
 ## What Buffer does (checked 2026-12-17)
 
@@ -60,6 +61,25 @@ Scope: Instagram personal, Facebook profile, Facebook group (reminder kinds).
 - Needs a real-account test on Staging (public post on an Instagram professional
   account and a Facebook Page): owner approval first.
 - Size: medium.
+
+As built (2026-12-17):
+
+- One first comment per post, shared with the reminder channels; at most 2,196
+  characters everywhere (PostProxy's Instagram limit). The note stays
+  reminder-only.
+- Paid plans only: the API adds `first_comment` to PostProxy's Instagram and
+  Facebook Reel parameters. `GET /social-connections` marks the Instagram and
+  Facebook Page connections `firstCommentEnabled` where the member posts
+  through PostProxy, and the app shows the box only then. A post that carries
+  it but would go through PostPeer is refused (`409
+  FIRST_COMMENT_NOT_AVAILABLE`), never sent without it. The free plan is not
+  included (default kept).
+- PostProxy reports no result for the comment (no webhook, no field on the
+  post), so a failed comment cannot be detected yet and the "copy first
+  comment" fallback on the post is not built. The real-account test checks
+  that the comment appears.
+- The comment cannot be edited after the post is created in this round (the
+  scheduled-post caption editor still edits the reminder channels' texts).
 
 ## Round 3: TikTok (with pin), YouTube, Threads
 

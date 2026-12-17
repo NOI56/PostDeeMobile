@@ -301,7 +301,7 @@ describe('PATCH /posts/:id/caption: reminder first comment and note', () => {
   });
 
   it.each([
-    [{ firstComment: 'x'.repeat(2201) }, 'INVALID_FIRST_COMMENT'],
+    [{ firstComment: 'x'.repeat(2197) }, 'INVALID_FIRST_COMMENT'],
     [{ firstComment: 99 }, 'INVALID_FIRST_COMMENT'],
     [{ firstComment: ['Price'] }, 'INVALID_FIRST_COMMENT'],
     [{ note: 'y'.repeat(1001) }, 'INVALID_REMINDER_NOTE'],
@@ -321,8 +321,8 @@ describe('PATCH /posts/:id/caption: reminder first comment and note', () => {
     const created = fixture();
     const post = await createReminderPost(created);
     const result = await request(created.app).patch(`/posts/${post.id}/caption`)
-      .send({ caption: 'Old shared', firstComment: 'x'.repeat(2200), note: 'y'.repeat(1000) }).expect(200);
-    expect(result.body.post.platformSettings.FACEBOOK_GROUP).toEqual({ firstComment: 'x'.repeat(2200), note: 'y'.repeat(1000) });
+      .send({ caption: 'Old shared', firstComment: 'x'.repeat(2196), note: 'y'.repeat(1000) }).expect(200);
+    expect(result.body.post.platformSettings.FACEBOOK_GROUP).toEqual({ firstComment: 'x'.repeat(2196), note: 'y'.repeat(1000) });
   });
 
   it.each([

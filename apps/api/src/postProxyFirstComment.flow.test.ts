@@ -1,0 +1,205 @@
+import request from 'supertest';
+import { describe, expect, it, vi } from 'vitest';
+
+import { createApp } from './app.js';
+import { readServerConfig } from './config/env.js';
+import { createFakePostProxyClient } from './modules/postProxy/fakePostProxyClient.js';
+import { createInMemoryPlatformPublishStore } from './modules/platformPublishes/platformPublishStore.js';
+import type { Platform } from './modules/posts/postStore.js';
+import { createInMemorySocialConnectionStore } from './modules/socialConnections/socialConnectionStore.js';
+import type { VideoStorage } from './modules/storage/videoStorage.js';
+import type { PublishScheduler } from './workers/publishScheduler.js';
+
+// Automatic first comment (2026-12-17): SOCIAL_PUBLISHER=postproxy sends the
+// first comment of an Instagram professional or Facebook Page Reel as
+// PostProxy's first_comment, keeps it through caption edits, reschedules and
+// publish now, and lists where it is available.
+const startMs = Date.parse('2026-12-17T10:00:00.000Z');
+const seller = 'seller';
+const minute = 60_000;
+
+const postProxyEnv = {
+  SOCIAL_PUBLISHER: 'postproxy',
+  POSTPROXY_API_KEY: 'postproxy-test-key',
+  POSTPROXY_WEBHOOK_SECRET: 'whsec-first-comment-test',
+  PUBLIC_API_BASE_URL: 'https://api.postdee.test'
+};
+
+const videoStorage = (): VideoStorage => ({
+  supportsOwnerCleanup: true,
+  createUpload: vi.fn(),
+  createDownloadAccess: vi.fn(async (videoS3Key: string) => ({
+    videoS3Key, storageProvider: 'r2' as const, accessType: 'signed-url' as const,
+    downloadUrl: `https://r2.example/${videoS3Key}?signature=1`
+  })),
+  deleteVideo: vi.fn(async () => undefined),
+  deleteAllVideosForOwner: vi.fn(async () => undefined)
+});
+
+const settings = {
+  INSTAGRAM_REELS: { shareToFeed: true, firstComment: '  Price 99, DM us  ' },
+  FACEBOOK_REELS: { publishMode: 'PUBLISH', firstComment: 'Link in bio' }
+};
+const stored = {
+  INSTAGRAM_REELS: { shareToFeed: true, firstComment: 'Price 99, DM us' },
+  FACEBOOK_REELS: { publishMode: 'PUBLISH', firstComment: 'Link in bio' }
+};
+
+const createFirstCommentApp = async (env: Record<string, string> = postProxyEnv) => {
+  let currentMs = startMs;
+  const now = () => new Date(currentMs);
+  const fake = createFakePostProxyClient({ now });
+  const socialConnectionStore = createInMemorySocialConnectionStore();
+  const platformPublishStore = createInMemoryPlatformPublishStore();
+  const app = createApp({
+    config: readServerConfig(env),
+    postProxyClient: fake,
+    socialConnectionStore,
+    platformPublishStore,
+    videoStorage: videoStorage(),
+    now
+  });
+  const group = await fake.createProfileGroup({ name: 'set 1', idempotencyKey: 'first-comment-group' });
+  await socialConnectionStore.savePostProxyGroup!({ userId: seller, setNumber: 1, groupId: group.id });
+  for (const [platform, slug] of [['INSTAGRAM_REELS', 'instagram'], ['FACEBOOK_REELS', 'facebook']] as const) {
+    const profile = fake.simulateConnection({ groupId: group.id, platform: slug, platformId: `${slug}-1` });
+    await socialConnectionStore.upsert({
+      userId: seller, platform, provider: 'POSTPROXY', postPeerAccountId: profile.id,
+      externalAccountId: slug === 'facebook' ? 'page-1' : `${slug}-1`,
+      ...(slug === 'facebook' ? { providerPlacementId: 'page-1' } : {})
+    });
+  }
+  const as = (method: 'get' | 'patch' | 'post', path: string, plan = 'PRO') =>
+    request(app)[method](path).set('x-postdee-user-id', seller).set('x-postdee-subscription-plan', plan)
+      .set('x-postdee-phone-verified', 'true');
+  const remoteIdOf = async (postId: string, platform: Platform) =>
+    (await platformPublishStore.provider.listForPost(postId)).find((row) => row.platform === platform)?.providerPostId;
+  return {
+    app, fake, as, remoteIdOf,
+    scheduler: app.locals.publishScheduler as PublishScheduler,
+    setNow: (ms: number) => { currentMs = ms; },
+    at: (msFromStart: number) => new Date(startMs + msFromStart).toISOString()
+  };
+};
+
+const sentParameters = (calls: Array<[{ platforms?: Record<string, unknown> }]>) =>
+  Object.fromEntries(calls.map(([input]) => Object.entries(input.platforms ?? {})[0]!));
+
+describe('Automatic first comment through PostProxy', () => {
+  it('sends it with each Reel and keeps it through edits, a new time and publish now', async () => {
+    const harness = await createFirstCommentApp();
+    const createPost = vi.spyOn(harness.fake, 'createPost');
+    const updatePost = vi.spyOn(harness.fake, 'updatePost');
+    const scheduledAt = harness.at(60 * minute);
+    const created = await harness.as('post', '/posts').send({
+      caption: 'Launch day', videoS3Key: `uploads/${seller}/clip/video.mp4`, subscriptionPlan: 'PRO',
+      platforms: ['INSTAGRAM_REELS', 'FACEBOOK_REELS'], platformSettings: settings, scheduledAt
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.post.platformSettings).toEqual(stored);
+    const postId = created.body.post.id as string;
+
+    await harness.scheduler.runOnce();
+    expect(sentParameters(createPost.mock.calls)).toEqual({
+      instagram: { format: 'reel', share_to_feed: true, first_comment: 'Price 99, DM us' },
+      facebook: { format: 'reel', page_id: 'page-1', first_comment: 'Link in bio' }
+    });
+    const instagramId = (await harness.remoteIdOf(postId, 'INSTAGRAM_REELS'))!;
+    const facebookId = (await harness.remoteIdOf(postId, 'FACEBOOK_REELS'))!;
+
+    // A caption edit sends only the text: PostProxy keeps its first comment.
+    harness.setNow(Date.parse(scheduledAt) - 30 * minute);
+    const edited = await harness.as('patch', `/posts/${postId}/caption`)
+      .send({ caption: 'Edited', platformCaptions: { INSTAGRAM_REELS: 'Instagram words' } });
+    expect(edited.status).toBe(200);
+    expect(edited.body.post.platformSettings).toEqual({
+      ...stored, INSTAGRAM_REELS: { ...stored.INSTAGRAM_REELS, caption: 'Instagram words' }
+    });
+    for (const [, input] of updatePost.mock.calls) expect(input).not.toHaveProperty('platforms');
+    expect(harness.fake.readPostInput(instagramId)).toMatchObject({
+      body: 'Instagram words', platforms: { instagram: { first_comment: 'Price 99, DM us' } }
+    });
+    expect(harness.fake.readPostInput(facebookId)).toMatchObject({
+      body: 'Edited', platforms: { facebook: { first_comment: 'Link in bio' } }
+    });
+
+    const later = harness.at(120 * minute);
+    await harness.as('patch', `/posts/${postId}`).send({ scheduledAt: later }).expect(200);
+    expect(harness.fake.readPostInput(instagramId)).toMatchObject({
+      scheduledAt: later, platforms: { instagram: { first_comment: 'Price 99, DM us' } }
+    });
+
+    // Publish now deletes PostProxy's copies; the outbox makes them again
+    // from the stored post, first comments included.
+    await harness.as('post', `/posts/${postId}/publish-now`).expect(200);
+    createPost.mockClear();
+    await harness.scheduler.runOnce();
+    expect(sentParameters(createPost.mock.calls)).toEqual({
+      instagram: { format: 'reel', share_to_feed: true, first_comment: 'Price 99, DM us' },
+      facebook: { format: 'reel', page_id: 'page-1', first_comment: 'Link in bio' }
+    });
+    const detail = await harness.as('get', `/posts/${postId}`).expect(200);
+    expect(detail.body.post.platformSettings.FACEBOOK_REELS).toEqual(stored.FACEBOOK_REELS);
+  });
+
+  it('keeps the caption edit of firstComment for reminder posts only', async () => {
+    const harness = await createFirstCommentApp();
+    const created = await harness.as('post', '/posts').send({
+      caption: 'Launch day', videoS3Key: `uploads/${seller}/clip/video.mp4`, subscriptionPlan: 'PRO',
+      platforms: ['INSTAGRAM_REELS'], platformSettings: { INSTAGRAM_REELS: settings.INSTAGRAM_REELS },
+      scheduledAt: harness.at(60 * minute)
+    }).expect(201);
+    const refused = await harness.as('patch', `/posts/${created.body.post.id}/caption`)
+      .send({ caption: 'Edited', firstComment: 'Changed' }).expect(400);
+    expect(refused.body.code).toBe('INVALID_FIRST_COMMENT');
+    const detail = await harness.as('get', `/posts/${created.body.post.id}`).expect(200);
+    expect(detail.body.post).toMatchObject({ caption: 'Launch day', platformSettings: { INSTAGRAM_REELS: stored.INSTAGRAM_REELS } });
+  });
+
+  it('is refused with PostPeer publishing, and nothing is stored', async () => {
+    const harness = await createFirstCommentApp({ SOCIAL_PUBLISHER: 'postpeer', POSTPEER_API_KEY: 'postpeer-test-key' });
+    const refused = await harness.as('post', '/posts').send({
+      caption: 'Launch day', videoS3Key: `uploads/${seller}/clip/video.mp4`, subscriptionPlan: 'PRO',
+      platforms: ['FACEBOOK_REELS'], platformSettings: { FACEBOOK_REELS: settings.FACEBOOK_REELS }
+    }).expect(409);
+    expect(refused.body.code).toBe('FIRST_COMMENT_NOT_AVAILABLE');
+    expect((await harness.as('get', '/posts').expect(200)).body.posts).toEqual([]);
+  });
+});
+
+describe('firstCommentEnabled on Instagram and Facebook connections', () => {
+  type Status = { platform: string; firstCommentEnabled?: boolean };
+  type Body = { connections: Status[]; accountSets: Array<{ connections: Status[] }> };
+  const flagsOf = (body: Body) => Object.fromEntries(['TIKTOK', 'INSTAGRAM_REELS', 'FACEBOOK_REELS'].map((platform) => [
+    platform,
+    [body.connections, body.accountSets[0]!.connections].map((statuses) =>
+      statuses.find((status) => status.platform === platform)?.firstCommentEnabled)
+  ]));
+
+  it('is true with the PostProxy publisher and false where PostPeer posts', async () => {
+    const postProxy = await createFirstCommentApp();
+    expect(flagsOf((await postProxy.as('get', '/social-connections').expect(200)).body)).toEqual({
+      TIKTOK: [undefined, undefined], INSTAGRAM_REELS: [true, true], FACEBOOK_REELS: [true, true]
+    });
+
+    const other = createApp({ config: readServerConfig({}), socialConnectionStore: createInMemorySocialConnectionStore() });
+    const legacy = await request(other).get('/social-connections').set('x-postdee-user-id', seller).expect(200);
+    expect(flagsOf(legacy.body)).toEqual({
+      TIKTOK: [undefined, undefined], INSTAGRAM_REELS: [false, false], FACEBOOK_REELS: [false, false]
+    });
+  });
+
+  it('follows the member\'s provider with the free plan on PostPeer', async () => {
+    const freePlan = await createFirstCommentApp({
+      ...postProxyEnv, POSTPEER_API_KEY: 'postpeer-test-key', SOCIAL_FREE_PLAN_PUBLISHER: 'postpeer'
+    });
+    expect(flagsOf((await freePlan.as('get', '/social-connections').expect(200)).body)).toMatchObject({
+      INSTAGRAM_REELS: [true, true], FACEBOOK_REELS: [true, true]
+    });
+
+    // A free member without saved PostProxy accounts posts through PostPeer.
+    const otherMember = await request(freePlan.app).get('/social-connections')
+      .set('x-postdee-user-id', 'free-member').set('x-postdee-subscription-plan', 'BASIC').expect(200);
+    expect(flagsOf(otherMember.body)).toMatchObject({ INSTAGRAM_REELS: [false, false], FACEBOOK_REELS: [false, false] });
+  });
+});

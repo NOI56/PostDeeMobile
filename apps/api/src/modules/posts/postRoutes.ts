@@ -44,7 +44,10 @@ import {
   readReminderPostUnitFields, routeReminderPost, type ReminderPostChannels
 } from '../reminders/reminderPostRouting.js';
 import { readReminderTextEdits } from '../reminders/reminderPostTexts.js';
-import { facebookPageDraftUnavailableResponse, socialAccountLockedResponse } from './postRouteResponses.js';
+import {
+  facebookPageDraftUnavailableResponse, firstCommentNotAvailableResponse, socialAccountLockedResponse
+} from './postRouteResponses.js';
+import { hasUnavailableFirstComment } from './automaticFirstComment.js';
 import {
   planPlatformNotIncludedResponse,
   readPlanLockedPlatforms,
@@ -1498,11 +1501,20 @@ export const registerPostRoutes = (
       return false;
     };
 
+    // An Instagram or Facebook first comment only PostProxy can post
+    // (automaticFirstComment.ts); true when the refusal was sent.
+    const refuseUnavailableFirstComment = (publishProvider: PostPublishProvider | undefined) => {
+      if (!hasUnavailableFirstComment(platformSettings, publishProvider)) return false;
+      response.status(409).json(firstCommentNotAvailableResponse);
+      return true;
+    };
+
     // With the free plan on PostPeer the provider is known only after the
     // plan is read (below).
     if (!options.readMemberPublishing && options.publishProvider === 'POSTPROXY' && refusePostProxyOnlySettings()) {
       return;
     }
+    if (!options.readMemberPublishing && refuseUnavailableFirstComment(options.publishProvider)) return;
 
     if (!scheduledAtResult.ok) {
       response.status(400).json({
@@ -1749,6 +1761,7 @@ export const registerPostRoutes = (
     if (memberPublishing?.publishProvider === 'POSTPROXY' && refusePostProxyOnlySettings()) {
       return;
     }
+    if (memberPublishing && refuseUnavailableFirstComment(memberPublishing.publishProvider)) return;
     const routed = reminderRoute.reminder ?? memberPublishing;
     const publishProvider = routed ? routed.publishProvider : options.publishProvider;
     const resolvePlatformTarget = routed ? routed.resolvePlatformTarget : options.resolvePlatformTarget;

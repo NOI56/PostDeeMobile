@@ -52,6 +52,28 @@ describe('createFakePostProxyClient', () => {
     })).rejects.toMatchObject({ kind: 'not_found' });
   });
 
+  // PostProxy's optional first_comment (2026-12-17): Instagram reel format
+  // up to 2,196 characters, Facebook Reel; PostProxy posts it after the Reel.
+  it('records a first comment and keeps it when only the caption or time change', async () => {
+    const fake = createFakePostProxyClient();
+    await fake.createProfileGroup({ name: 'g', idempotencyKey: 'g' });
+    fake.simulateConnection({ groupId: 'grp_1', platform: 'instagram', platformId: 'ig-1' });
+    const create = (firstComment: unknown, key: string) => fake.createPost({
+      groupId: 'grp_1', body: 'Hello', scheduledAt: '2026-11-23T00:00:00.000Z', profileIds: ['prof_1'],
+      mediaUrls: ['https://media.test/v.mp4'], idempotencyKey: key,
+      platforms: { instagram: { format: 'reel', share_to_feed: true, first_comment: firstComment } }
+    });
+    const post = await create('x'.repeat(2196), 'a');
+    await fake.updatePost(post.id, { body: 'Edited', scheduledAt: '2026-11-24T00:00:00.000Z' });
+    expect(fake.readPostInput(post.id)).toEqual({
+      body: 'Edited', scheduledAt: '2026-11-24T00:00:00.000Z',
+      platforms: { instagram: { format: 'reel', share_to_feed: true, first_comment: 'x'.repeat(2196) } }
+    });
+    for (const refused of ['x'.repeat(2197), 99, null]) {
+      await expect(create(refused, `refused-${String(refused).length}`)).rejects.toMatchObject({ kind: 'validation' });
+    }
+  });
+
   it('can fail the next call once', async () => {
     const fake = createFakePostProxyClient();
     fake.failNext(new PostProxyApiError({ operation: 'createProfileGroup', status: 503, kind: 'unavailable' }));

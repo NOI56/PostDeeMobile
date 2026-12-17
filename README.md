@@ -1105,10 +1105,15 @@ Current mobile pieces:
   share menu); the member then taps "I posted it" or "I didn't post". Nothing
   reads as published before that answer. Since 2026-12-17 the caption step
   also offers, while a reminder channel is chosen, an optional first comment
-  (up to 2,200 characters) and a note to self (up to 1,000), one of each per
+  (up to 2,196 characters) and a note to self (up to 1,000), one of each per
   post: the finish screen shows the note and offers "copy first comment"
   after the clip step, and the scheduled-post caption editor changes both
-  (`docs/superpowers/plans/2026-12-17-first-comment-and-note.md`). The website and iPhone show the
+  (`docs/superpowers/plans/2026-12-17-first-comment-and-note.md`). Round 2
+  (2026-12-17) sends the same first comment with automatic Instagram
+  professional and Facebook Page posts where the member posts through the
+  paid-plan publisher (`firstCommentEnabled` on the connection), and the
+  provider comments right after the post goes up; it cannot be edited after
+  the post is created. The website and iPhone show the
   caption and ask to finish on an Android phone. See "Reminder channels" in
   `apps/mobile/README.md`.
 - Home dashboard with a compact current-plan row, an owner-local saved-draft or

@@ -394,6 +394,19 @@ const remindersUiTranslations = <String, (String, String)>{
     'Đăng xong, hãy dán bình luận này dưới bài đăng của bạn.',
     'Kapag na-post na, i-paste ang komentong ito sa ilalim ng post mo.'
   ),
+  // Automatic first comments on Instagram professional and Facebook Pages (2026-12-17).
+  'PostDee posts this comment for you right after the post goes up.': (
+    'PostDee tự đăng bình luận này ngay sau khi bài đăng lên.',
+    'Ipo-post ng PostDee ang komentong ito para sa iyo pagkatapos ma-post ang post.'
+  ),
+  'PostDee posts it for you on automatic channels. On reminder channels, copy and paste it yourself after posting.': (
+    'Ở kênh đăng tự động, PostDee tự đăng giúp bạn. Ở kênh nhắc đăng, hãy tự sao chép và dán sau khi đăng.',
+    'Sa mga automatic channel, ipo-post ito ng PostDee para sa iyo. Sa mga reminder channel, kopyahin at i-paste mo ito pagkatapos mag-post.'
+  ),
+  'Automatic first comments are not available for this account yet. Remove the first comment and try again.': (
+    'Tài khoản này chưa dùng được bình luận đầu tiên tự động. Hãy xóa bình luận đầu tiên rồi thử lại.',
+    'Hindi pa magagamit ang automatic na unang komento sa account na ito. Alisin ang unang komento at subukang muli.'
+  ),
 };
 
 const remindersJapaneseUiTranslations = <String, String>{
@@ -568,6 +581,13 @@ const remindersJapaneseUiTranslations = <String, String>{
       '最初のコメントをコピー',
   'Once it is posted, paste this comment under your post.':
       '投稿したら、このコメントを投稿の下に貼り付けてください。',
+  // Automatic first comments on Instagram professional and Facebook Pages (2026-12-17).
+  'PostDee posts this comment for you right after the post goes up.':
+      '投稿が公開されたらすぐに、PostDeeがこのコメントを代わりに投稿します。',
+  'PostDee posts it for you on automatic channels. On reminder channels, copy and paste it yourself after posting.':
+      '自動投稿のチャンネルではPostDeeが代わりに投稿します。リマインダーチャンネルでは、投稿後にご自身でコピーして貼り付けてください。',
+  'Automatic first comments are not available for this account yet. Remove the first comment and try again.':
+      'このアカウントでは、最初のコメントの自動投稿はまだ使えません。最初のコメントを削除してもう一度お試しください。',
 };
 
 const remindersSpanishUiTranslations = <String, String>{
@@ -751,6 +771,13 @@ const remindersSpanishUiTranslations = <String, String>{
       'Copiar primer comentario',
   'Once it is posted, paste this comment under your post.':
       'Cuando esté publicado, pega este comentario debajo de tu publicación.',
+  // Automatic first comments on Instagram professional and Facebook Pages (2026-12-17).
+  'PostDee posts this comment for you right after the post goes up.':
+      'PostDee publica este comentario por ti justo después de que se publique la publicación.',
+  'PostDee posts it for you on automatic channels. On reminder channels, copy and paste it yourself after posting.':
+      'En los canales automáticos, PostDee lo publica por ti. En los canales de recordatorio, cópialo y pégalo tú después de publicar.',
+  'Automatic first comments are not available for this account yet. Remove the first comment and try again.':
+      'Los primeros comentarios automáticos aún no están disponibles para esta cuenta. Quita el primer comentario e inténtalo de nuevo.',
 };
 
 const remindersPortugueseUiTranslations = <String, String>{
@@ -934,4 +961,11 @@ const remindersPortugueseUiTranslations = <String, String>{
       'Copiar primeiro comentário',
   'Once it is posted, paste this comment under your post.':
       'Quando estiver publicado, cole este comentário abaixo da sua publicação.',
+  // Automatic first comments on Instagram professional and Facebook Pages (2026-12-17).
+  'PostDee posts this comment for you right after the post goes up.':
+      'O PostDee publica este comentário por você logo depois que a publicação entrar no ar.',
+  'PostDee posts it for you on automatic channels. On reminder channels, copy and paste it yourself after posting.':
+      'Nos canais automáticos, o PostDee publica por você. Nos canais de lembrete, copie e cole você mesmo depois de publicar.',
+  'Automatic first comments are not available for this account yet. Remove the first comment and try again.':
+      'Os primeiros comentários automáticos ainda não estão disponíveis para esta conta. Remova o primeiro comentário e tente de novo.',
 };

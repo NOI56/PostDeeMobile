@@ -170,6 +170,14 @@ const platformNotAvailableCode = 'PLATFORM_NOT_AVAILABLE';
 const threadsNotAvailableMessage = 'Threads ยังใช้ไม่ได้';
 const threadsNotAvailableEnglishMessage = 'Threads is not available yet';
 
+/// The answer to [firstCommentNotAvailableCode] (round 2, 2026-12-17): an
+/// Instagram or Facebook post carried a first comment that this member's
+/// posts there cannot have. Nothing was queued; removing the comment sends.
+const firstCommentNotAvailableMessage =
+    'คอมเมนต์แรกอัตโนมัติยังใช้กับบัญชีนี้ไม่ได้ ลบคอมเมนต์แรกแล้วลองอีกครั้ง';
+const firstCommentNotAvailableEnglishMessage =
+    'Automatic first comments are not available for this account yet. Remove the first comment and try again.';
+
 /// The API answers `409 PLATFORM_DAILY_LIMIT_REACHED` when a post would put
 /// more posts on one connected account inside a rolling 24 hours than the
 /// platform allows (see [PlatformDailyLimitDetails]). Nothing was queued or
@@ -358,6 +366,7 @@ final _apiErrorTranslations = <String, String>{
       socialAccountReconnectRequiredEnglishMessage,
   appNotVerifiedMessage: appNotVerifiedEnglishMessage,
   threadsNotAvailableMessage: threadsNotAvailableEnglishMessage,
+  firstCommentNotAvailableMessage: firstCommentNotAvailableEnglishMessage,
   planPlatformNotIncludedMessage: planPlatformNotIncludedEnglishMessage,
   freeWelcomeUsedUpMessage: freeWelcomeUsedUpEnglishMessage,
   freeWelcomeExpiredMessage: freeWelcomeExpiredEnglishMessage,
@@ -469,6 +478,11 @@ String _apiErrorMessage(
     return isThai
         ? threadsNotAvailableMessage
         : threadsNotAvailableEnglishMessage;
+  }
+  if (error.code == firstCommentNotAvailableCode) {
+    return isThai
+        ? firstCommentNotAvailableMessage
+        : firstCommentNotAvailableEnglishMessage;
   }
   if (error.code == planPlatformNotIncludedCode) {
     return isThai

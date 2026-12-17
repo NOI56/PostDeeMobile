@@ -15,6 +15,15 @@ export const facebookPageDraftUnavailableResponse = {
   message: 'Facebook Page drafts are not available. Publish the Reel instead.'
 } as const;
 
+// Automatic first comments (2026-12-17) go only through PostProxy: a post
+// another provider would publish is refused instead of losing its comment
+// (automaticFirstComment.ts).
+export const firstCommentNotAvailableResponse = {
+  status: 'error',
+  code: 'FIRST_COMMENT_NOT_AVAILABLE',
+  message: 'Automatic first comments are not available for this account yet. Remove the first comment and try again.'
+} as const;
+
 export const platformTargetLookupFailedResponse = {
   status: 'error',
   code: 'PLATFORM_TARGET_LOOKUP_FAILED',

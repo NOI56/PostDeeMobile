@@ -7,6 +7,7 @@ import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_card.dart';
 import '../shared/postdee_line_breaks.dart';
+import 'first_comment_targets.dart';
 import 'platform_publish_settings.dart';
 
 // First comment and note to self for reminder channels (2026-12-17).
@@ -15,8 +16,10 @@ import 'platform_publish_settings.dart';
 // posted by hand, so the seller may write two optional texts with it: the
 // first comment to paste under the post, and a private note of what to do
 // in the app (which song, what text on the clip). Both belong to the whole
-// post and go to every reminder channel of it; automatic channels never get
-// them. They live in [PlatformPublishSettings] so drafts keep them and the
+// post and go to every reminder channel of it. Since round 2 the first
+// comment also goes to an automatic Instagram or Facebook channel whose
+// connection says PostDee posts it ([FirstCommentTargets]); the note never
+// does. They live in [PlatformPublishSettings] so drafts keep them and the
 // send carries them.
 
 /// Stops input past [maxLength] UTF-16 code units (Dart `String.length`),
@@ -76,9 +79,12 @@ class ReminderTextLengthFormatter extends TextInputFormatter {
 bool _isHighSurrogate(int unit) => unit >= 0xD800 && unit <= 0xDBFF;
 bool _isLowSurrogate(int unit) => unit >= 0xDC00 && unit <= 0xDFFF;
 
-/// The two optional texts of a reminder post, as the caption step and the
-/// website's create-post page show them: "คอมเมนต์แรก" and "โน้ตถึงตัวเอง",
-/// each with a hint, a line on what it is for and an `n/limit` counter.
+/// The two optional texts of a post, as the caption step and the website's
+/// create-post page show them: "คอมเมนต์แรก" and "โน้ตถึงตัวเอง", each with
+/// a hint, a line on what it is for and an `n/limit` counter. [targets] says
+/// which chosen channels take the comment: the card is titled for reminder
+/// channels only when they alone take it, the line under the comment says
+/// who posts it, and the note shows only with a reminder channel.
 ///
 /// The parent owns the values; this widget keeps its own text controllers
 /// in step with them, so a draft opened later shows its own texts.
@@ -91,6 +97,7 @@ class ReminderPostTextsCard extends StatefulWidget {
     required this.onNoteChanged,
     this.readOnly = false,
     this.showTitle = true,
+    this.targets = FirstCommentTargets.reminder,
     this.keyPrefix = 'reminder-post-texts',
   });
 
@@ -101,8 +108,12 @@ class ReminderPostTextsCard extends StatefulWidget {
   final bool readOnly;
 
   /// False where the page already names the section above the card (the
-  /// website's section header).
+  /// website's section header). The title shows only for
+  /// [FirstCommentTargets.reminder] anyway.
   final bool showTitle;
+
+  /// The kinds of chosen channel that take the first comment.
+  final FirstCommentTargets targets;
 
   /// Starts each field's and counter's key: `<prefix>-first-comment`,
   /// `<prefix>-note`, `<prefix>-first-comment-counter`, `<prefix>-note-counter`.
@@ -143,7 +154,8 @@ class _ReminderPostTextsCardState extends State<ReminderPostTextsCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (widget.showTitle) ...[
+            if (widget.showTitle &&
+                widget.targets == FirstCommentTargets.reminder) ...[
               Semantics(
                 header: true,
                 child: PostDeeBalancedWrap(
@@ -159,34 +171,46 @@ class _ReminderPostTextsCardState extends State<ReminderPostTextsCard> {
               counterKey: ValueKey('${widget.keyPrefix}-first-comment-counter'),
               controller: _firstComment,
               readOnly: widget.readOnly,
-              maxLength: reminderFirstCommentMaxLength,
+              maxLength: firstCommentMaxLength,
               label: postDeeText(context, 'คอมเมนต์แรก', 'First comment'),
               hint: postDeeText(
                   context,
                   'ไม่บังคับ เช่น ราคา ช่องทางติดต่อ หรือลิงก์ร้าน',
                   'Optional, for example a price, a contact or a shop link'),
-              helper: postDeeText(
-                  context,
-                  'หลังโพสต์เสร็จ คัดลอกคอมเมนต์นี้ไปวางใต้โพสต์ได้',
-                  'After you post, you can copy this comment and paste it under your post.'),
+              helper: switch (widget.targets) {
+                FirstCommentTargets.reminder => postDeeText(
+                    context,
+                    'หลังโพสต์เสร็จ คัดลอกคอมเมนต์นี้ไปวางใต้โพสต์ได้',
+                    'After you post, you can copy this comment and paste it under your post.'),
+                FirstCommentTargets.automatic => postDeeText(
+                    context,
+                    'PostDee คอมเมนต์ให้เองทันทีหลังโพสต์ขึ้น',
+                    'PostDee posts this comment for you right after the post goes up.'),
+                FirstCommentTargets.both => postDeeText(
+                    context,
+                    'ช่องทางอัตโนมัติ PostDee คอมเมนต์ให้เอง ส่วนช่องทางแจ้งเตือน คัดลอกไปวางเองหลังโพสต์',
+                    'PostDee posts it for you on automatic channels. On reminder channels, copy and paste it yourself after posting.'),
+              },
               onChanged: widget.onFirstCommentChanged,
             ),
-            const SizedBox(height: AppTheme.spaceLg),
-            _ReminderTextField(
-              fieldKey: ValueKey('${widget.keyPrefix}-note'),
-              counterKey: ValueKey('${widget.keyPrefix}-note-counter'),
-              controller: _note,
-              readOnly: widget.readOnly,
-              maxLength: reminderNoteMaxLength,
-              label: postDeeText(context, 'โน้ตถึงตัวเอง', 'Note to self'),
-              hint: postDeeText(
-                  context,
-                  'ไม่บังคับ เช่น จะใช้เพลงไหน หรือใส่ข้อความอะไรบนคลิป',
-                  'Optional, for example which song to use or what text to put on the clip'),
-              helper: postDeeText(context, 'โน้ตนี้เห็นแค่คุณ ไม่ถูกโพสต์ออกไป',
-                  'Only you see this note. It is never posted.'),
-              onChanged: widget.onNoteChanged,
-            ),
+            if (widget.targets.takesNote) ...[
+              const SizedBox(height: AppTheme.spaceLg),
+              _ReminderTextField(
+                fieldKey: ValueKey('${widget.keyPrefix}-note'),
+                counterKey: ValueKey('${widget.keyPrefix}-note-counter'),
+                controller: _note,
+                readOnly: widget.readOnly,
+                maxLength: reminderNoteMaxLength,
+                label: postDeeText(context, 'โน้ตถึงตัวเอง', 'Note to self'),
+                hint: postDeeText(
+                    context,
+                    'ไม่บังคับ เช่น จะใช้เพลงไหน หรือใส่ข้อความอะไรบนคลิป',
+                    'Optional, for example which song to use or what text to put on the clip'),
+                helper: postDeeText(context, 'โน้ตนี้เห็นแค่คุณ ไม่ถูกโพสต์ออกไป',
+                    'Only you see this note. It is never posted.'),
+                onChanged: widget.onNoteChanged,
+              ),
+            ],
           ],
         ),
       );
@@ -242,24 +266,30 @@ class _ReminderTextField extends StatelessWidget {
       );
 }
 
-/// Review's lines for the two texts of a reminder post: once for the post,
-/// under its channels, only for the texts that were written. Nothing when
-/// neither was.
+/// Review's lines for the two texts of a post: once for the post, under its
+/// channels, only for the texts that were written and that go somewhere.
+/// Titled for reminder channels only when they alone take the comment; the
+/// note only with a reminder channel ([targets]). Nothing when no text does.
 class ReminderPostTextsSummary extends StatelessWidget {
   const ReminderPostTextsSummary({
     super.key,
     required this.firstComment,
     required this.note,
+    this.targets = FirstCommentTargets.reminder,
   });
 
   final String firstComment;
   final String note;
 
+  /// The kinds of chosen channel that take the first comment.
+  final FirstCommentTargets targets;
+
   @override
   Widget build(BuildContext context) {
     final comment = firstComment.trim();
-    final ownNote = note.trim();
+    final ownNote = targets.takesNote ? note.trim() : '';
     if (comment.isEmpty && ownNote.isEmpty) return const SizedBox.shrink();
+    final titled = targets == FirstCommentTargets.reminder;
     final labelStyle = TextStyle(
       fontSize: AppTheme.fontCaption,
       fontWeight: FontWeight.w700,
@@ -294,22 +324,24 @@ class ReminderPostTextsSummary extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          PostDeeBalancedWrap(
-              child: Text(
-                  postDeeText(context, 'สำหรับช่องทางแจ้งเตือน',
-                      'For reminder channels'),
-                  style: TextStyle(
-                    fontSize: AppTheme.fontLabel,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.textPrimary,
-                  ))),
+          if (titled)
+            PostDeeBalancedWrap(
+                child: Text(
+                    postDeeText(context, 'สำหรับช่องทางแจ้งเตือน',
+                        'For reminder channels'),
+                    style: TextStyle(
+                      fontSize: AppTheme.fontLabel,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textPrimary,
+                    ))),
           if (comment.isNotEmpty) ...[
-            const SizedBox(height: AppTheme.spaceSm),
+            if (titled) const SizedBox(height: AppTheme.spaceSm),
             entry(postDeeText(context, 'คอมเมนต์แรก', 'First comment'), comment,
                 'publish-review-reminder-first-comment'),
           ],
           if (ownNote.isNotEmpty) ...[
-            const SizedBox(height: AppTheme.spaceSm),
+            if (titled || comment.isNotEmpty)
+              const SizedBox(height: AppTheme.spaceSm),
             entry(postDeeText(context, 'โน้ตถึงตัวเอง', 'Note to self'),
                 ownNote, 'publish-review-reminder-note'),
           ],

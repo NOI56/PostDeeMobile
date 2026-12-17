@@ -208,7 +208,7 @@ void main() {
             of: find.byKey(const ValueKey('uploader-step-platforms')),
             matching: find.text('Choose channels')),
         findsOneWidget);
-    expect(find.text('4 channels connected'), findsOneWidget);
+    expect(find.text('Connected 4/4 channels'), findsOneWidget);
     // The gray line under the count repeated the step title (owner decision
     // 2026-12-01).
     expect(find.text('Choose only the channels for this post.'), findsNothing);
@@ -295,7 +295,7 @@ void main() {
     fixture.language.value = const Locale('en');
     pending.complete(channelEnglishConnections);
     await tester.pumpAndSettle();
-    expect(find.text('4 channels connected'), findsOneWidget);
+    expect(find.text('Connected 4/4 channels'), findsOneWidget);
     expect(fixture.connectionReads, 1);
     expect(fixture.readinessReads, 1);
     expect(tester.takeException(), isNull);
@@ -332,7 +332,7 @@ void main() {
     await tapVideoEnglishControl(tester, 'uploader-retry-connections');
     expect(find.text('Could not check connected channels. Please try again.'),
         findsNothing);
-    expect(find.text('4 channels connected'), findsOneWidget);
+    expect(find.text('Connected 4/4 channels'), findsOneWidget);
     for (final connection in channelEnglishConnections) {
       expect(channelEnglishIsSelected(tester, connection.platform), isFalse);
     }
@@ -362,7 +362,7 @@ void main() {
   });
 
   testWidgets(
-      'one connected channel uses singular copy and ignores disconnected entries',
+      'one connected channel is counted out of the listed channels and ignores disconnected entries',
       (tester) async {
     final fixture = ChannelsEnglishFixture()
       ..connections = [
@@ -374,10 +374,10 @@ void main() {
       ];
     addTearDown(fixture.dispose);
     await fixture.mount(tester);
-    expect(find.text('1 channel connected'), findsOneWidget);
+    expect(find.text('Connected 1/4 channels'), findsOneWidget);
     expect(channelEnglishRow('TIKTOK'), findsOneWidget);
     expect(channelEnglishRow('YOUTUBE_SHORTS'), findsNothing);
-    expect(find.text('4 channels connected'), findsNothing);
+    expect(find.text('Connected 4/4 channels'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -752,7 +752,7 @@ void main() {
         .pumpWidget(MaterialApp(home: Scaffold(body: fixture.screen())));
     await tester.pumpAndSettle();
     await fixture.openChannels(tester);
-    expect(find.text('เชื่อมต่อแล้ว 4 ช่องทาง'), findsOneWidget);
+    expect(find.text('เชื่อมต่อแล้ว 4/4 ช่องทาง'), findsOneWidget);
     expect(find.text('เลือกทั้งหมด'), findsOneWidget);
     expect(find.text('ล้างทั้งหมด'), findsOneWidget);
     expect(find.text('Choose only the channels for this post.'), findsNothing);
@@ -811,7 +811,7 @@ void main() {
       addTearDown(fixture.dispose);
       addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
       await fixture.mount(tester);
-      await channelEnglishExpectReadable(tester, '4 channels connected');
+      await channelEnglishExpectReadable(tester, 'Connected 4/4 channels');
       await channelEnglishExpectReadable(
           tester, 'Check again');
       await channelEnglishExpectReadable(tester, 'Select all');

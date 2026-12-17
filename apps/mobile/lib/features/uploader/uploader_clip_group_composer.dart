@@ -1246,6 +1246,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
             child: _PlatformSelectorSection(
               selectedPlatforms: _composerSelectedPlatforms(c),
               connectedPlatforms: _connectedPlatforms,
+              channelTotal: _channelStatusTotal,
               unavailableDraftPlatforms: unavailable,
               isLoadingConnections: _isLoadingConnections,
               connectionsErrorMessage: _connectionsErrorMessage,

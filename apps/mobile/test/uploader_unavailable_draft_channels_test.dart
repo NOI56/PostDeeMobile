@@ -58,7 +58,7 @@ void main() {
     final fixture = await _openDraftOnChannels(tester, const Locale('th'));
     expect(find.text('ช่องทางในร่างที่ยังไม่ได้เชื่อม: Instagram Reels'),
         findsOneWidget);
-    expect(find.text('เชื่อมต่อแล้ว 1 ช่องทาง'), findsOneWidget);
+    expect(find.text('เชื่อมต่อแล้ว 1/4 ช่องทาง'), findsOneWidget);
     await tapVideoEnglishControl(tester, 'uploader-wizard-next');
     expect(find.text(_thaiError), findsOneWidget);
     expect(find.text(_genericThai), findsNothing);

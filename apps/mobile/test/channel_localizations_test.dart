@@ -86,6 +86,31 @@ void main() {
       expect(localizeChannelMessage(context, raw), raw);
     }
   });
+  testWidgets(
+      'the create-post channel count reads like Home in every language '
+      '(2026-12-18)', (tester) async {
+    const expected = {
+      'en': 'Connected 2/5 channels',
+      'vi': 'Đã kết nối 2/5 kênh',
+      'tl': 'Nakakonekta ang 2/5 channel',
+      'ja': '2/5チャンネル連携済み',
+      'es': '2/5 canales conectados',
+      'pt': '2/5 canais conectados',
+    };
+    for (final entry in expected.entries) {
+      final context = await _context(tester, language: entry.key);
+      expect(localizeChannelMessage(context, 'เชื่อมต่อแล้ว 2/5 ช่องทาง'),
+          entry.value,
+          reason: entry.key);
+    }
+    final context = await _context(tester, language: 'en');
+    // Reminder kinds no longer raise the count past the channels listed,
+    // but a larger count still translates.
+    expect(localizeChannelMessage(context, 'เชื่อมต่อแล้ว 12/12 ช่องทาง'),
+        'Connected 12/12 channels');
+    expect(localizeChannelMessage(context, 'เชื่อมต่อแล้ว 2/5 ช่องทาง\n'),
+        'เชื่อมต่อแล้ว 2/5 ช่องทาง\n');
+  });
   testWidgets('known readiness prefixes preserve unknown provider payloads',
       (tester) async {
     final context = await _context(tester, language: 'en');

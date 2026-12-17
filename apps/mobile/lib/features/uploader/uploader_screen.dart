@@ -8652,6 +8652,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                   ..._draftUnavailablePlatforms
                                 },
                                 connectedPlatforms: _connectedPlatforms,
+                                channelTotal: _channelStatusTotal,
                                 unavailableDraftPlatforms:
                                     _draftUnavailablePlatforms,
                                 isLoadingConnections: _isLoadingConnections,
@@ -9491,6 +9492,7 @@ class _PlatformSelectorSection extends StatelessWidget {
   const _PlatformSelectorSection({
     required this.selectedPlatforms,
     required this.connectedPlatforms,
+    required this.channelTotal,
     required this.unavailableDraftPlatforms,
     required this.isLoadingConnections,
     required this.connectionsErrorMessage,
@@ -9550,6 +9552,9 @@ class _PlatformSelectorSection extends StatelessWidget {
   /// Saved channel presets, shown above the channel list when present.
   final Widget? presetBar;
   final Set<SocialPlatform> connectedPlatforms;
+
+  /// The channels the status card's "เชื่อมต่อแล้ว x/y" is out of.
+  final int channelTotal;
   final Set<SocialPlatform> unavailableDraftPlatforms;
   final bool isLoadingConnections;
   final String? connectionsErrorMessage;
@@ -9599,8 +9604,8 @@ class _PlatformSelectorSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final hasConnectedPlatforms = connectedPlatforms.isNotEmpty;
     final hasConnectionError = connectionsErrorMessage != null;
-    final statusTitle =
-        _channelStatusTitle(connectedPlatforms, reconnectPlatforms);
+    final statusTitle = _channelStatusTitle(
+        connectedPlatforms, reconnectPlatforms, channelTotal);
     final connectAgainLine = _connectAgainLine(context, reconnectPlatforms);
     final visiblePlatforms = isLoadingConnections || hasConnectionError
         ? <SocialPlatform>[]

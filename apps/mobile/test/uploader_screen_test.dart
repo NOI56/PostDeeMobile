@@ -466,7 +466,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(loads, 3);
-    expect(find.text('เชื่อมต่อแล้ว 2 ช่องทาง'), findsOneWidget);
+    expect(find.text('เชื่อมต่อแล้ว 2/4 ช่องทาง'), findsOneWidget);
     expect(
         find.byKey(const ValueKey('uploader-platform-TIKTOK')), findsOneWidget);
   });

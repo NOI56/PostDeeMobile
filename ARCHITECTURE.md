@@ -1541,6 +1541,14 @@ normal video.
      split preview, cover and trim screens have no such copy yet: a 4K or
      10-bit clip still cannot move there on such a phone.
   The report carries `shown_as_copy=yes` when the copy saved the preview.
+  On the OPPO A15 the chip refused every clip, small ones too (error reports
+  of 2026-12-18). `VideoSurfaces` in the same plugin copy therefore gives
+  MediaTek phones on Android 10 a SurfaceTexture instead of Flutter's
+  ImageReader, on every screen. When software still plays an H.264 or HEVC
+  picture larger than 1280x720, a preview of up to 60 seconds shows the small
+  copy instead of a stutter (`preview_video_decoder.dart`), and
+  `preview_software_decoder` reports the decoder, the surface and the chip's
+  own error code.
 - **Not yet verified:** a real phone with an HDR screen and real HDR
   recordings. iOS keeps the texture view.
 - Deploy order: API with migration `20261122120000_post_platform_video_keys`

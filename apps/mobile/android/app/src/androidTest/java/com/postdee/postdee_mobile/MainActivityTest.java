@@ -7,6 +7,7 @@ import android.util.Log;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.rule.ActivityTestRule;
 import dev.flutter.plugins.integration_test.FlutterTestRunner;
+import io.flutter.embedding.engine.renderer.FlutterRenderer;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -26,6 +27,10 @@ import org.junit.runner.RunWith;
  * <p>Before they start, the benchmark clips pushed to {@link #PUSHED_CLIPS} are
  * copied into the app's own files folder. The app cannot read that folder
  * itself, but the test's shell can, so each file is streamed through it.
+ *
+ * <p>With the argument {@code surfaceTexture=true} every player draws on the older surface that
+ * PostDee gives MediaTek phones on Android 10 (VideoSurfaces), to check it on a phone that is not
+ * one. Only for phones Flutter draws with OpenGL.
  */
 @RunWith(FlutterTestRunner.class)
 public class MainActivityTest {
@@ -34,6 +39,9 @@ public class MainActivityTest {
   private static final String CLIP_FOLDER = "postdee-bench";
 
   static {
+    if ("true".equals(InstrumentationRegistry.getArguments().getString("surfaceTexture"))) {
+      FlutterRenderer.debugForceSurfaceProducerGlTextures = true;
+    }
     copyPushedClips();
   }
 

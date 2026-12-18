@@ -23,6 +23,7 @@ import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 import io.flutter.view.TextureRegistry.SurfaceProducer;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * A class responsible for managing video playback using {@link ExoPlayer}.
@@ -36,6 +37,8 @@ public abstract class VideoPlayer implements VideoPlayerInstanceApi {
   @NonNull protected ExoPlayer exoPlayer;
   // TODO: Migrate to stable API, see https://github.com/flutter/flutter/issues/147039.
   @UnstableApi @Nullable protected DefaultTrackSelector trackSelector;
+  // PostDee patch: see POSTDEE_PATCH.md.
+  @UnstableApi private final DecoderReport decoderReport = new DecoderReport();
 
   /** A closure-compatible signature since {@link java.util.function.Supplier} is API level 24. */
   public interface ExoPlayerProvider {
@@ -75,10 +78,21 @@ public abstract class VideoPlayer implements VideoPlayerInstanceApi {
       trackSelector = (DefaultTrackSelector) exoPlayer.getTrackSelector();
     }
 
+    exoPlayer.addAnalyticsListener(decoderReport);
     exoPlayer.setMediaItem(mediaItem);
     exoPlayer.prepare();
     exoPlayer.addListener(createExoPlayerEventListener(exoPlayer, surfaceProducer));
     setAudioAttributes(exoPlayer, options.mixWithOthers);
+  }
+
+  /** PostDee patch: which decoder shows the clip, and why the phone's video chip does not. */
+  @UnstableApi
+  @NonNull
+  public Map<String, Object> describeDecoder() {
+    return decoderReport.read(
+        surfaceProducer == null
+            ? "view"
+            : surfaceProducer.handlesCropAndRotation() ? "surface_texture" : "image_reader");
   }
 
   public void setDisposeHandler(@Nullable DisposeHandler handler) {

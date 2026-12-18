@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:postdee_mobile/features/uploader/post_video_preview_screen.dart';
+import 'package:postdee_mobile/features/uploader/preview_video_decoder.dart';
 import 'package:video_player/video_player.dart';
 
 import 'device_benchmark_support.dart';
@@ -56,6 +57,7 @@ void main() {
       var outcome = 'waiting';
       var copied = false;
       int? moved;
+      PreviewVideoDecoder? decoder;
       String? size;
       while (watch.elapsed < const Duration(seconds: 150)) {
         await tester.pump(const Duration(milliseconds: 200));
@@ -73,6 +75,7 @@ void main() {
       if (outcome == 'shown') {
         final controller =
             tester.widget<VideoPlayer>(find.byType(VideoPlayer)).controller;
+        decoder = await previewVideoDecoderReader?.call(controller);
         await controller.play();
         for (var i = 0; i < 10; i++) {
           await tester.pump(const Duration(milliseconds: 150));
@@ -92,6 +95,10 @@ void main() {
         'openMs': openMs,
         'size': size,
         'moved': moved,
+        'decoder': decoder?.name,
+        'surface': decoder?.surface,
+        'refused': decoder?.refused,
+        'refusal': decoder?.refusal,
       });
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(milliseconds: 500));

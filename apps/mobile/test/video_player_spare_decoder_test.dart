@@ -34,6 +34,15 @@ void main() {
     }
   });
 
+  test('a texture player draws on the surface its phone can use', () {
+    expect(read('$java/VideoPlayerPlugin.java'),
+        contains('VideoSurfaces.create(flutterState.textureRegistry)'));
+    expect(read('$java/VideoPlayerPlugin.java'),
+        isNot(contains('textureRegistry.createSurfaceProducer()')));
+    expect(read('$java/VideoPlayer.java'),
+        contains('exoPlayer.addAnalyticsListener(decoderReport);'));
+  });
+
   test('a clip whose picture no decoder plays is an error, not a crash', () {
     final listener = read('$java/ExoPlayerEventListener.java');
     expect(

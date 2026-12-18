@@ -360,7 +360,6 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
   Future<void> _waitForVideoEngine() async {
     final videoEngineFree = widget.videoEngineFree;
     if (videoEngineFree == null || _videoEngineWaited) return;
-    _videoEngineWaited = true;
     var stopped = true;
     try {
       await videoEngineFree.timeout(_videoEngineWait, onTimeout: () {
@@ -369,6 +368,8 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
     } catch (_) {
       // The other work failed while stopping; the engine is free either way.
     }
+    // Set only now: a restart during the wait waits as well.
+    _videoEngineWaited = true;
     _videoEngine =
         stopped ? PreviewVideoEngine.free : PreviewVideoEngine.busy;
   }

@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
+import 'package:postdee_mobile/features/uploader/cover_image_processor.dart';
 import 'package:postdee_mobile/features/uploader/cover_frame_stills.dart';
 import 'package:postdee_mobile/features/uploader/cover_frame_strip.dart';
 import 'package:postdee_mobile/features/uploader/video_strip_stills.dart';
@@ -11,6 +13,7 @@ import 'package:video_player/video_player.dart';
 import 'cover_editor_english_test.dart'
     show
         CoverEnglishFixture,
+        CoverEnglishResult,
         loadCoverEnglishFonts,
         revealCoverEnglish,
         tapCoverEnglish;
@@ -90,19 +93,39 @@ void main() {
     expect(topRect.width, closeTo(box.width, 0.5));
   });
 
-  testWidgets(
-      'no grid dimming or preview when no chosen channel has a profile grid',
-      (tester) async {
-    await _mount(tester, null, (fixture) {
-      fixture.platforms = const [
-        SocialPlatform.youtubeShorts,
-        SocialPlatform.facebookReels,
-      ];
+  // Owner request 2026-12-19: the picker looks the same whatever the post's
+  // channels are, as it does for TikTok.
+  for (final platform in SocialPlatform.values) {
+    testWidgets('looks the same as for TikTok with only ${platform.name}',
+        (tester) async {
+      await _mount(tester, null, (fixture) => fixture.platforms = [platform]);
+      expect(
+          find.byKey(const ValueKey('cover-preview-picture')), findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('cover-profile-trim-top')), findsOneWidget);
+      expect(find.byKey(const ValueKey('cover-profile-trim-bottom')),
+          findsOneWidget);
+      await tapCoverEnglish(tester, 'cover-profile-preview-button');
+      expect(find.byKey(const ValueKey('cover-profile-preview-screen')),
+          findsOneWidget);
     });
-    expect(find.byKey(const ValueKey('cover-preview-picture')), findsOneWidget);
-    expect(find.byKey(const ValueKey('cover-profile-trim-top')), findsNothing);
-    expect(find.byKey(const ValueKey('cover-profile-preview-button')),
-        findsNothing);
+  }
+
+  testWidgets('Preview cannot open while the cover is being made',
+      (tester) async {
+    final gate = Completer<CoverEditorResult>();
+    final fixture =
+        await _mount(tester, null, (f) => f.processGate = gate.future);
+    await tapCoverEnglish(tester, 'cover-save-button', settle: false);
+    final preview = find.byKey(const ValueKey('cover-profile-preview-button'));
+    // The finished save closes the top page, which must be the picker.
+    expect(tester.widget<ButtonStyleButton>(preview).onPressed, isNull);
+    final made = CoverEnglishResult(
+        design: fixture.requests.single.design,
+        durationMs: fixture.requests.single.durationMs);
+    gate.complete(made);
+    await tester.pumpAndSettle();
+    expect(fixture.routeResults.single, same(made));
   });
 
   testWidgets('the frame strip shows stills and its window follows the frame',

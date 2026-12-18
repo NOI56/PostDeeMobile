@@ -1,5 +1,17 @@
 # PostDee Mobile
 
+## The cover picker looks the same for every channel (2026-12-19)
+
+- Owner request 2026-12-19: "เลือกหน้าปก" showed its "พรีวิว" button and the
+  dimmed bands at the top and bottom only when TikTok or Instagram was among
+  the post's channels (since 2026-12-11), so without them the preview looked
+  like it had gone missing. Both now show whatever the channels are.
+- The notice under the timeline still names only the chosen channels, because
+  it says which of them really use the cover.
+- File: `lib/features/uploader/cover_editor_screen.dart`. Test:
+  `test/cover_editor_profile_preview_test.dart` (every channel on its own).
+  No new text and no API change. Not checked on a device.
+
 ## Clips that would not open in the preview on older phones (2026-12-18)
 
 Branch `claude/preview-video-chip`. The owner sent a screenshot from an

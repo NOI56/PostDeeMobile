@@ -50,6 +50,9 @@ const _messages = <String, String>{
   'ระดับเสียงพรีวิว': 'Preview volume',
   'ตัดต่อคลิป': 'Edit clip',
   'กำลังเปิดคลิป…': 'Opening video…',
+  'มือถือเครื่องนี้เล่นคลิปนี้โดยตรงไม่ได้ กำลังเตรียมตัวอย่างให้ดู':
+      'This phone cannot play this video directly. Getting a preview ready for you.',
+  'คลิปที่จะโพสต์ไม่เปลี่ยน': 'The video you post does not change.',
   'ยังเปิดคลิปไม่ได้': 'Could not open this video',
   'ลองเปิดอีกครั้ง หรือกลับไปเลือกคลิปอื่น':
       'Try opening it again, or go back and choose another video.',

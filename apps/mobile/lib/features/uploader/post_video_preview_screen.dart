@@ -11,6 +11,7 @@ import '../shared/postdee_press_feedback.dart';
 import 'picture_content_box.dart';
 import 'picture_content_cover.dart';
 import 'post_video_immersive_frame.dart';
+import 'post_video_preview_light_copy.dart';
 import 'post_video_preview_problem.dart';
 import 'post_video_seek_bar.dart';
 import 'post_video_stall_watch.dart';
@@ -44,6 +45,7 @@ class PostVideoPreviewScreen extends StatefulWidget {
     this.pictureAspectRatio,
     this.fillContent,
     this.videoEngineFree,
+    this.makeLightCopy,
   })  : assert(videoFile != null),
         videoUrl = null,
         networkControllerFactory = null;
@@ -65,7 +67,8 @@ class PostVideoPreviewScreen extends StatefulWidget {
         fillsScreen = false,
         pictureAspectRatio = null,
         fillContent = null,
-        videoEngineFree = null;
+        videoEngineFree = null,
+        makeLightCopy = null;
 
   final File? videoFile;
   final Uri? videoUrl;
@@ -107,6 +110,11 @@ class PostVideoPreviewScreen extends StatefulWidget {
   /// open the clip while a render held the phone's video engine (owner
   /// report 2026-12-18).
   final Future<void>? videoEngineFree;
+
+  /// Makes a small copy to show when this phone cannot play a local clip
+  /// (defaults to [PreviewLightCopies.make] on Android, unless
+  /// [controllerFactory] supplies the player).
+  final PreviewLightCopyMaker? makeLightCopy;
 
   @override
   State<PostVideoPreviewScreen> createState() => _PostVideoPreviewScreenState();
@@ -151,6 +159,18 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
   /// Set when a platform view could not open the clip: later tries use the
   /// texture view (an HDR clip then looks pale but plays).
   bool _textureOnly = false;
+
+  /// The small copy shown instead of a clip this phone cannot play, the
+  /// share of it made so far (null while none is being made), and what stops
+  /// the work. One copy is tried per clip.
+  File? _lightCopy;
+  bool _lightCopyTried = false;
+  int? _lightCopyPercent;
+  Completer<void>? _lightCopyCancel;
+
+  /// The failure the copy stands in for, reported once it is known whether
+  /// the copy could be shown.
+  PostDeeHandledProblem Function({required bool shownAsCopy})? _copiedProblem;
 
   // What an error report says about the latest try.
   bool _videoEngineWaited = false;
@@ -226,6 +246,7 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
     _initializationVersion++;
     _cancelInitialization();
     _cancelSecondTry();
+    _cancelLightCopy();
     final controller = _controller;
     _controller = null;
     if (controller != null) _releaseController(controller);
@@ -267,7 +288,7 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
                 videoPlayerOptions:
                     VideoPlayerOptions(allowBackgroundPlayback: true));
       } else {
-        final videoFile = widget.videoFile;
+        final videoFile = _lightCopy ?? widget.videoFile;
         if (videoFile == null) {
           throw StateError('Preview source is unavailable');
         }
@@ -336,6 +357,9 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
       }
       controller.addListener(_onVideoChanged);
       setState(() => _loading = false);
+      if (_lightCopy != null) {
+        _reportProblem(PreviewProblemStage.open, null, shownAsCopy: true);
+      }
     } catch (error) {
       if (version == _initializationVersion) _cancelInitialization();
       if (controller != null && !_isCurrent(controller, version)) {
@@ -345,7 +369,10 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
       if (mounted && version == _initializationVersion) {
         _controller = null;
         if (controller != null) _releaseController(controller);
-        if (_tryAgainBySelf(version)) return;
+        if (_showLightCopyInstead(version, PreviewProblemStage.open, error) ||
+            _tryAgainBySelf(version)) {
+          return;
+        }
         _reportProblem(PreviewProblemStage.open, error);
         setState(() {
           _loading = false;
@@ -403,9 +430,86 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
     _secondTryTimer = null;
   }
 
+  PreviewLightCopyMaker? get _lightCopyMaker =>
+      widget.makeLightCopy ??
+      (widget.controllerFactory == null && !kIsWeb && Platform.isAndroid
+          ? PreviewLightCopies.instance.make
+          : null);
+
+  /// Makes a small copy of a local clip this phone cannot play and opens
+  /// that. Right away when the phone says the clip is beyond it (4K or
+  /// 10-bit on an older phone), after the second try otherwise. False when
+  /// the failure should take its usual path.
+  bool _showLightCopyInstead(
+      int version, PreviewProblemStage stage, Object? error) {
+    final source = widget.videoFile;
+    final makeLightCopy = _lightCopyMaker;
+    if (source == null ||
+        makeLightCopy == null ||
+        _lightCopyTried ||
+        error is FileSystemException ||
+        _accessRevoked ||
+        _ownerBinding?.isCurrent == false ||
+        !(_secondTryUsed || previewPlayerRefusesClip(error))) {
+      return false;
+    }
+    _lightCopyTried = true;
+    _secondTryUsed = true;
+    _copiedProblem = _problemFor(stage, error);
+    _cancelSecondTry();
+    final cancel = _lightCopyCancel = Completer<void>();
+    setState(() {
+      _loading = true;
+      _errorMessage = null;
+      _lightCopyPercent = 0;
+    });
+    unawaited(() async {
+      final copy = await makeLightCopy(
+        source,
+        onProgress: (share) {
+          final percent = (share * 100).floor().clamp(0, 99);
+          if (!mounted ||
+              !identical(_lightCopyCancel, cancel) ||
+              percent == _lightCopyPercent) {
+            return;
+          }
+          setState(() => _lightCopyPercent = percent);
+        },
+        cancelled: cancel.future,
+      );
+      if (!mounted ||
+          !identical(_lightCopyCancel, cancel) ||
+          version != _initializationVersion) {
+        return;
+      }
+      _lightCopyCancel = null;
+      if (copy == null) _reportProblem(stage, error);
+      setState(() {
+        _lightCopyPercent = null;
+        if (copy == null) {
+          _loading = false;
+          _errorMessage = 'ยังเปิดคลิปไม่ได้';
+        }
+      });
+      if (copy == null) return;
+      _lightCopy = copy;
+      _textureOnly = true;
+      await _initialize();
+    }());
+    return true;
+  }
+
+  void _cancelLightCopy() {
+    final cancel = _lightCopyCancel;
+    _lightCopyCancel = null;
+    _lightCopyPercent = null;
+    if (cancel != null && !cancel.isCompleted) cancel.complete();
+  }
+
   /// Tells the error reports, once per screen, that a local clip could not
   /// be shown on this phone.
-  void _reportProblem(PreviewProblemStage stage, Object? error) {
+  void _reportProblem(PreviewProblemStage stage, Object? error,
+      {bool shownAsCopy = false}) {
     // A changed account is not the phone's problem.
     if (widget.videoFile == null ||
         _problemReported ||
@@ -414,14 +518,27 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
       return;
     }
     _problemReported = true;
-    unawaited(PostDeeHandledProblems.report(previewOpenProblem(
-      stage: stage,
-      attempts: _openAttempts,
-      error: error,
-      view: _lastViewType,
-      hdr: _lastHdr,
-      videoEngine: _videoEngine,
-    )));
+    final problem = _copiedProblem ?? _problemFor(stage, error);
+    unawaited(
+        PostDeeHandledProblems.report(problem(shownAsCopy: shownAsCopy)));
+  }
+
+  /// What the latest try failed with, kept as it is now.
+  PostDeeHandledProblem Function({required bool shownAsCopy}) _problemFor(
+      PreviewProblemStage stage, Object? error) {
+    final attempts = _openAttempts;
+    final view = _lastViewType;
+    final hdr = _lastHdr;
+    final videoEngine = _videoEngine;
+    return ({required shownAsCopy}) => previewOpenProblem(
+          stage: stage,
+          attempts: attempts,
+          error: error,
+          view: view,
+          hdr: hdr,
+          videoEngine: videoEngine,
+          shownAsCopy: shownAsCopy,
+        );
   }
 
   /// The view a local clip plays in.
@@ -452,11 +569,16 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
     final controller = _controller;
     if (!mounted || controller == null || _loading) return;
     if (controller.value.hasError) {
-      _reportProblem(
-          PreviewProblemStage.playing, controller.value.errorDescription);
-      _initializationVersion++;
+      final error = controller.value.errorDescription;
+      final version = ++_initializationVersion;
       _controller = null;
       _releaseController(controller);
+      if (_showLightCopyInstead(version, PreviewProblemStage.playing, error)) {
+        _commandPending = false;
+        _seeking = false;
+        return;
+      }
+      _reportProblem(PreviewProblemStage.playing, error);
       setState(() {
         _commandPending = false;
         _seeking = false;
@@ -472,6 +594,11 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
     _initializationVersion++;
     _cancelInitialization();
     _cancelSecondTry();
+    _cancelLightCopy();
+    // Starts over with the clip itself. A copy already made is used again.
+    _lightCopy = null;
+    _lightCopyTried = false;
+    _copiedProblem = null;
     final previous = _controller;
     _controller = null;
     if (previous != null) _releaseController(previous);
@@ -695,6 +822,7 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
     _initializationVersion++;
     _cancelInitialization();
     _cancelSecondTry();
+    _cancelLightCopy();
     final controller = _controller;
     _controller = null;
     if (controller != null) _releaseController(controller);
@@ -808,20 +936,39 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
       final animate = _foreground &&
           TickerMode.valuesOf(context).enabled &&
           !MediaQuery.disableAnimationsOf(context);
+      final copyPercent = _lightCopyPercent;
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(
-              width: 36,
-              height: 36,
-              child: animate
-                  ? const CircularProgressIndicator()
-                  : const Icon(Icons.hourglass_empty, size: 28),
-            ),
-            const SizedBox(height: 16),
-            const VideoPreviewText('กำลังเปิดคลิป…'),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: _failureSideInset),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 36,
+                height: 36,
+                child: animate
+                    ? const CircularProgressIndicator()
+                    : const Icon(Icons.hourglass_empty, size: 28),
+              ),
+              const SizedBox(height: 16),
+              if (copyPercent == null)
+                const VideoPreviewText('กำลังเปิดคลิป…')
+              else ...[
+                Text('$copyPercent%',
+                    key: const ValueKey('post-video-preview-copy-percent')),
+                const SizedBox(height: 8),
+                const VideoPreviewText(
+                  'มือถือเครื่องนี้เล่นคลิปนี้โดยตรงไม่ได้ กำลังเตรียมตัวอย่างให้ดู',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                const VideoPreviewText(
+                  'คลิปที่จะโพสต์ไม่เปลี่ยน',
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ],
+          ),
         ),
       );
     }

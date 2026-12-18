@@ -704,6 +704,10 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Volume da prévia',
   'Opening video…':
       'Abrindo vídeo…',
+  'This phone cannot play this video directly. Getting a preview ready for you.':
+      'Este celular não consegue reproduzir este vídeo diretamente. Estamos preparando uma prévia.',
+  'The video you post does not change.':
+      'O vídeo que você publica não muda.',
   'Could not open this video':
       'Não foi possível abrir este vídeo',
   'Try opening it again, or go back and choose another video.':

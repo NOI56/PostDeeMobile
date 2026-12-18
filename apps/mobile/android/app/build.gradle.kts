@@ -122,8 +122,8 @@ dependencies {
     // Media3 Transformer cuts clip parts with the phone's hardware codecs
     // (ClipCutter.kt). All Media3 modules in one app must share one version:
     // keep this equal to the Media3/ExoPlayer version of the video_player_android
-    // plugin (currently 1.9.2, see video_player_android-2.9.6/android/build.gradle.kts
-    // in the pub cache) and bump both together.
+    // plugin (currently 1.9.2, see
+    // apps/mobile/third_party/video_player_android) and bump both together.
     val media3Version = "1.9.2"
     implementation("androidx.media3:media3-transformer:$media3Version")
     implementation("androidx.media3:media3-effect:$media3Version")
@@ -146,6 +146,8 @@ dependencies {
     implementation("com.github.tiktok:tiktok-business-android-sdk:1.7.1")
     implementation("com.android.installreferrer:installreferrer:2.2")
     testImplementation("junit:junit:4.13.2")
+    // SpareDecoderTest.java plays clips with the player video_player uses.
+    androidTestImplementation("androidx.media3:media3-exoplayer:$media3Version")
     // The instrumentation runner and ActivityTestRule used by
     // src/androidTest come with the integration_test plugin.
 }

@@ -197,7 +197,7 @@ void main() {
     expect(_key('uploader-platform-row-YOUTUBE_SHORTS'), findsOneWidget);
     expect(_key('uploader-platform-row-INSTAGRAM_REELS'), findsNothing);
     expect(_key('uploader-platform-INSTAGRAM_REELS'), findsNothing);
-    expect(_text('เชื่อมต่อแล้ว 1 ช่องทาง'), findsOneWidget);
+    expect(_text('เชื่อมต่อแล้ว 1/4 ช่องทาง'), findsOneWidget);
 
     expect(_key('uploader-plan-locked-channels'), findsOneWidget);
     for (final platform in ['INSTAGRAM_REELS', 'FACEBOOK_REELS']) {
@@ -231,7 +231,7 @@ void main() {
     expect(_key('uploader-plan-locked-channels'), findsNothing);
     expect(find.byKey(const ValueKey('uploader-platform-locked-row-FACEBOOK_REELS')),
         findsNothing);
-    expect(_text('เชื่อมต่อแล้ว 2 ช่องทาง'), findsOneWidget);
+    expect(_text('เชื่อมต่อแล้ว 2/4 ช่องทาง'), findsOneWidget);
   });
 
   testWidgets('a channel set skips a locked channel with a short notice',

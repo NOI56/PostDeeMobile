@@ -84,17 +84,29 @@ extension _UploaderChannelReconnect on _UploaderScreenState {
             loaded == null ? null : _readinessForPostSet(loaded))
         .difference(_connectedPlatforms);
   }
+
+  /// What the status card's "เชื่อมต่อแล้ว x/y" is out of: the channels the
+  /// post's set lists, as Home, Account and Connect channels count them.
+  int get _channelStatusTotal => listedConnectablePlatforms(
+          _postAccountSet?.connections ?? _loadedConnections)
+      .length;
 }
 
 /// The status card's bold line once the channels are known, as Thai source
-/// text for [ChannelText] and [localizeChannelMessage].
-String _channelStatusTitle(
-        Set<SocialPlatform> connected, Set<SocialPlatform> connectAgain) =>
-    connected.isNotEmpty
-        ? 'เชื่อมต่อแล้ว ${connected.length} ช่องทาง'
-        : connectAgain.isNotEmpty
-            ? 'เชื่อมช่องทางอีกครั้ง'
-            : 'ยังไม่ได้เชื่อมต่อช่องทาง';
+/// text for [ChannelText] and [localizeChannelMessage]. The count is by
+/// brand out of [total], the same "เชื่อมต่อแล้ว 2/5 ช่องทาง" Home shows
+/// (2026-12-18): an Instagram personal account counts with Instagram, so
+/// adding a reminder channel never makes the two screens disagree.
+String _channelStatusTitle(Set<SocialPlatform> connected,
+    Set<SocialPlatform> connectAgain, int total) {
+  if (connected.isEmpty) {
+    return connectAgain.isNotEmpty
+        ? 'เชื่อมช่องทางอีกครั้ง'
+        : 'ยังไม่ได้เชื่อมต่อช่องทาง';
+  }
+  final count = brandsOf(connected).length;
+  return 'เชื่อมต่อแล้ว $count/${count > total ? count : total} ช่องทาง';
+}
 
 /// The status card's line naming the accounts to connect again, already in
 /// the seller's language; null when there are none.

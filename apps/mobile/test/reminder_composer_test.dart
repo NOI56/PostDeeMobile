@@ -228,6 +228,42 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+      'the channel count counts brands out of the listed channels, as Home '
+      'does (2026-12-18)', (tester) async {
+    // Home said "เชื่อมต่อแล้ว 2/5" while create post said "เชื่อมต่อแล้ว 3"
+    // because it counted the Instagram personal account on its own.
+    final fixture = _Fixture([
+      _automatic('TIKTOK', 'tt1'),
+      _automatic('INSTAGRAM_REELS', 'ig1'),
+      _reminder(_personal, 'rem-ig'),
+      const SocialConnectionResult(platform: 'YOUTUBE_SHORTS', connected: false),
+      const SocialConnectionResult(platform: 'FACEBOOK_REELS', connected: false),
+      const SocialConnectionResult(platform: 'THREADS', connected: false),
+    ]);
+    await _openChannels(tester, fixture);
+
+    expect(_key('uploader-platform-row-INSTAGRAM_PERSONAL'), findsOneWidget);
+    expect(_text('เชื่อมต่อแล้ว 2/5 ช่องทาง'), findsOneWidget);
+    expect(_text('เชื่อมต่อแล้ว 3 ช่องทาง'), findsNothing);
+  });
+
+  testWidgets(
+      'a reminder channel alone counts for its brand in the channel count',
+      (tester) async {
+    final fixture = _Fixture([
+      _automatic('YOUTUBE_SHORTS', 'yt1'),
+      _reminder(_personal, 'rem-ig'),
+      const SocialConnectionResult(platform: 'TIKTOK', connected: false),
+      const SocialConnectionResult(platform: 'INSTAGRAM_REELS', connected: false),
+      const SocialConnectionResult(platform: 'FACEBOOK_REELS', connected: false),
+    ]);
+    await _openChannels(tester, fixture);
+
+    // Threads is not listed by this server, so the count is out of four.
+    expect(_text('เชื่อมต่อแล้ว 2/4 ช่องทาง'), findsOneWidget);
+  });
+
   testWidgets('reminder channels with automatic ones go as separate posts',
       (tester) async {
     final fixture = _Fixture([

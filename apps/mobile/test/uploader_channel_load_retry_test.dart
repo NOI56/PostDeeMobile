@@ -62,7 +62,7 @@ void main() {
     await fixture.mount(tester);
 
     expect(find.text(_failed), findsNothing);
-    expect(find.text('4 channels connected'), findsOneWidget);
+    expect(find.text('Connected 4/4 channels'), findsOneWidget);
     expect(channelEnglishRow('TIKTOK'), findsOneWidget);
     expect(fixture.connectionReads, 2);
     expect(tester.takeException(), isNull);
@@ -82,7 +82,7 @@ void main() {
     await fixture.mount(tester);
 
     expect(find.text(_failed), findsNothing);
-    expect(find.text('4 channels connected'), findsOneWidget);
+    expect(find.text('Connected 4/4 channels'), findsOneWidget);
     expect(fixture.connectionReads, 2);
   });
 
@@ -120,7 +120,7 @@ void main() {
     fixture.connectionError = null;
     await tapVideoEnglishControl(tester, 'uploader-retry-connections');
     expect(find.text(_failed), findsNothing);
-    expect(find.text('4 channels connected'), findsOneWidget);
+    expect(find.text('Connected 4/4 channels'), findsOneWidget);
     expect(fixture.connectionReads, 3);
     expect(tester.takeException(), isNull);
   });

@@ -35,6 +35,13 @@ String _localizeChannelMessage(BuildContext context, String message) {
   if (known != null) return known;
   final topic = _whole(RegExp(r'^หัวข้อ: #(.+)$', dotAll: true), message);
   if (topic != null) return 'Topic: #${topic[1]}';
+  // The status card's count out of the listed channels, as on Home
+  // ("Connected {count}/{total} channels" is in every catalog).
+  final connectedOutOf =
+      _whole(RegExp(r'^เชื่อมต่อแล้ว (\d{1,2})/(\d{1,2}) ช่องทาง$'), message);
+  if (connectedOutOf != null) {
+    return 'Connected ${connectedOutOf[1]}/${connectedOutOf[2]} channels';
+  }
   final connected = _whole(RegExp(r'^เชื่อมต่อแล้ว ([0-6]) ช่องทาง$'), message);
   if (connected != null) {
     return '${connected[1]} ${connected[1] == '1' ? 'channel' : 'channels'} connected';

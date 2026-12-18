@@ -68,7 +68,7 @@ void main() {
     // No row to tick and nothing counted as connected.
     expect(channelEnglishRow('TIKTOK'), findsNothing);
     expect(channelEnglishRow('YOUTUBE_SHORTS'), findsNothing);
-    expect(find.textContaining(RegExp(r'channels? connected')), findsNothing);
+    expect(find.textContaining(RegExp(r'Connected \d+/\d+ channels')), findsNothing);
     expect(find.byKey(const ValueKey('uploader-select-all-platforms')),
         findsNothing);
     expect(find.text('ร้าน TikTok ของฉัน'), findsNothing);
@@ -107,7 +107,7 @@ void main() {
     expect(channelEnglishRow('TIKTOK'), findsOneWidget);
     expect(channelEnglishRow('YOUTUBE_SHORTS'), findsNothing);
     expect(
-        find.descendant(of: _status, matching: find.text('1 channel connected')),
+        find.descendant(of: _status, matching: find.text('Connected 1/4 channels')),
         findsOneWidget);
     expect(
         find.descendant(

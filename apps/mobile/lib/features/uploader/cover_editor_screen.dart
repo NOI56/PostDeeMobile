@@ -339,15 +339,13 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
                       style: AppTheme.bodyStrong,
                     ),
                   ),
-                  if (_showsProfileGrid) ...[
-                    const SizedBox(width: AppTheme.spaceSm),
-                    TextButton.icon(
-                      key: const ValueKey('cover-profile-preview-button'),
-                      onPressed: _openProfilePreview,
-                      icon: const Icon(Icons.visibility_outlined, size: 20),
-                      label: const CoverEditorText('พรีวิว'),
-                    ),
-                  ],
+                  const SizedBox(width: AppTheme.spaceSm),
+                  TextButton.icon(
+                    key: const ValueKey('cover-profile-preview-button'),
+                    onPressed: _openProfilePreview,
+                    icon: const Icon(Icons.visibility_outlined, size: 20),
+                    label: const CoverEditorText('พรีวิว'),
+                  ),
                 ],
               ),
               const SizedBox(height: 8),
@@ -454,7 +452,7 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
                   if (_videoReady && controller != null) ...[
                     _picture(controller,
                         key: const ValueKey('cover-preview-picture')),
-                    if (_showsProfileGrid) ..._profileTrimBands(),
+                    ..._profileTrimBands(),
                   ] else
                     DecoratedBox(
                       decoration: const BoxDecoration(
@@ -544,15 +542,10 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
         : 9 / 16;
   }
 
-  /// TikTok and Instagram show the cover in a profile grid, where it loses a
-  /// little at the top and bottom. The picture dims those parts, as TikTok's
-  /// own cover picker does.
-  bool get _showsProfileGrid =>
-      widget.platforms.isEmpty ||
-      widget.platforms.any((platform) =>
-          platform == SocialPlatform.tiktok ||
-          platform == SocialPlatform.instagramReels);
-
+  /// A profile grid shows the cover without a little at the top and bottom.
+  /// The picture dims those parts, as TikTok's own cover picker does, whatever
+  /// the post's channels are (owner request 2026-12-19): hiding them and the
+  /// preview without TikTok or Instagram looked like they had gone missing.
   List<Widget> _profileTrimBands() => [
         for (final top in const [true, false])
           IgnorePointer(

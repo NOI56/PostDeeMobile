@@ -90,20 +90,23 @@ void main() {
     expect(topRect.width, closeTo(box.width, 0.5));
   });
 
-  testWidgets(
-      'no grid dimming or preview when no chosen channel has a profile grid',
-      (tester) async {
-    await _mount(tester, null, (fixture) {
-      fixture.platforms = const [
-        SocialPlatform.youtubeShorts,
-        SocialPlatform.facebookReels,
-      ];
+  // Owner request 2026-12-19: the picker looks the same whatever the post's
+  // channels are, as it does for TikTok.
+  for (final platform in SocialPlatform.values) {
+    testWidgets('looks the same as for TikTok with only ${platform.name}',
+        (tester) async {
+      await _mount(tester, null, (fixture) => fixture.platforms = [platform]);
+      expect(
+          find.byKey(const ValueKey('cover-preview-picture')), findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('cover-profile-trim-top')), findsOneWidget);
+      expect(find.byKey(const ValueKey('cover-profile-trim-bottom')),
+          findsOneWidget);
+      await tapCoverEnglish(tester, 'cover-profile-preview-button');
+      expect(find.byKey(const ValueKey('cover-profile-preview-screen')),
+          findsOneWidget);
     });
-    expect(find.byKey(const ValueKey('cover-preview-picture')), findsOneWidget);
-    expect(find.byKey(const ValueKey('cover-profile-trim-top')), findsNothing);
-    expect(find.byKey(const ValueKey('cover-profile-preview-button')),
-        findsNothing);
-  });
+  }
 
   testWidgets('the frame strip shows stills and its window follows the frame',
       (tester) async {

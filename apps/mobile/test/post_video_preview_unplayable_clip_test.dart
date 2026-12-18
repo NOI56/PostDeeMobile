@@ -100,13 +100,17 @@ class _CopyWork {
   }
 }
 
-Widget _app({PreviewLightCopyMaker? makeLightCopy, String clip = 'clip.mp4'}) =>
+Widget _app({
+  PreviewLightCopyMaker? makeLightCopy,
+  String clip = 'clip.mp4',
+  bool hdr = false,
+}) =>
     MaterialApp(
       theme: AppTheme.light,
       home: PostVideoPreviewScreen(
         videoFile: File(clip),
         videoName: 'clip.mp4',
-        probeHdr: (_) async => false,
+        probeHdr: (_) async => hdr,
         makeLightCopy: makeLightCopy,
       ),
     );
@@ -167,6 +171,28 @@ void main() {
     expect(reported.single.details['shown_as_copy'], 'yes');
     expect(reported.single.details['size'], '2160x3840');
     expect(reported.single.details['attempts'], '1');
+    await close(tester);
+  });
+
+  testWidgets('an HDR clip is tried in a texture before a copy is made',
+      (tester) async {
+    final player = use(_PickyPlayer());
+    final work = _CopyWork();
+    await tester.pumpWidget(_app(makeLightCopy: work.make, hdr: true));
+    await tester.pump();
+    await tester.pump();
+    expect(player.viewTypes, [VideoViewType.platformView]);
+    expect(work.sources, isEmpty);
+
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    await tester.pump();
+    expect(player.viewTypes,
+        [VideoViewType.platformView, VideoViewType.textureView]);
+    expect(work.sources, ['clip.mp4']);
+    work.result.complete(File('copy.mp4'));
+    await tester.pumpAndSettle();
+    expect(_player, findsOneWidget);
     await close(tester);
   });
 

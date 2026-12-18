@@ -444,13 +444,18 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
       int version, PreviewProblemStage stage, Object? error) {
     final source = widget.videoFile;
     final makeLightCopy = _lightCopyMaker;
+    // A clip that failed to open in a platform view may still open in a
+    // texture, which is far quicker than a copy.
+    final textureUntried = stage == PreviewProblemStage.open &&
+        _lastViewType == VideoViewType.platformView;
     if (source == null ||
         makeLightCopy == null ||
         _lightCopyTried ||
         error is FileSystemException ||
         _accessRevoked ||
         _ownerBinding?.isCurrent == false ||
-        !(_secondTryUsed || previewPlayerRefusesClip(error))) {
+        !(_secondTryUsed ||
+            (previewPlayerRefusesClip(error) && !textureUntried))) {
       return false;
     }
     _lightCopyTried = true;

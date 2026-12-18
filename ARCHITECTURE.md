@@ -1522,6 +1522,25 @@ normal video.
   Crashlytics whenever Firebase monitoring runs, also when Sentry owns Dart
   errors. Online previews of sent posts still show their failure at once
   and are not reported.
+- **A clip the phone cannot play (2026-12-18, owner's OPPO A15):** older
+  video chips refuse pictures larger than 1080x1920 and 10-bit clips. Two
+  steps now stand behind the chip, on Android only:
+  1. `apps/mobile/third_party/video_player_android` is PostDee's copy of the
+     player plugin (`dependency_overrides`; `POSTDEE_PATCH.md` lists the
+     changes). It tries the phone's other decoders, so a picture up to a
+     1080x2400 screen recording plays in software. This covers every screen
+     that plays a local clip. A picture no decoder plays (AV1 on Android 10)
+     is now an error instead of sound alone or a closed app. Its Media3
+     version must stay equal to the app's.
+  2. `post_video_preview_light_copy.dart`: when the player says the clip is
+     beyond the phone, or after the second try failed, the preview makes a
+     720-short-side H.264 copy with FFmpeg (its own decoders, tone-mapped for
+     HDR), shows the percentage, and plays that copy. The copy is only
+     watched, never posted; the latest one is kept for reopening and older
+     ones are deleted. Leaving the preview stops the work. The clip editor,
+     split preview, cover and trim screens have no such copy yet: a 4K or
+     10-bit clip still cannot move there on such a phone.
+  The report carries `shown_as_copy=yes` when the copy saved the preview.
 - **Not yet verified:** a real phone with an HDR screen and real HDR
   recordings. iOS keeps the texture view.
 - Deploy order: API with migration `20261122120000_post_platform_video_keys`

@@ -41,8 +41,11 @@ PostDeeHandledProblem previewOpenProblem({
   required VideoViewType? view,
   required bool? hdr,
   required PreviewVideoEngine videoEngine,
+  bool shownAsCopy = false,
 }) =>
     PostDeeHandledProblem('preview_open_failed', {
+      // The member still saw the clip, through a small copy of it.
+      if (shownAsCopy) 'shown_as_copy': 'yes',
       'stage': stage.name,
       'attempts': '$attempts',
       'timed_out': error is TimeoutException ? 'yes' : 'no',
@@ -55,6 +58,11 @@ PostDeeHandledProblem previewOpenProblem({
       'video_engine': videoEngine.name,
       ...previewPlayerErrorLabels(error),
     });
+
+/// Whether the phone's player says the clip is beyond this phone: trying the
+/// same clip again cannot help.
+bool previewPlayerRefusesClip(Object? error) =>
+    previewPlayerErrorLabels(error)['supported']?.startsWith('NO') ?? false;
 
 /// The phone player's video codecs PostDee meets, by their short name.
 const _videoCodecs = {

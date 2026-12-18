@@ -14,6 +14,17 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Clips an older phone's video chip refuses (2026-12-18, local candidate)
+
+- The owner's OPPO A15 (Helio P35, Android 10) still showed
+  "ยังเปิดคลิปไม่ได้" on build 2030. On a Galaxy A12 with the same chip the
+  published player fails on every clip larger than 1080x1920 (1080x2400,
+  1440x2560, 4K) and on every 10-bit clip. Which clip the owner used is
+  unknown, so this is the likely cause, not one proven on that phone.
+- `apps/mobile/third_party/video_player_android` tries the phone's other
+  decoders; `post_video_preview_light_copy.dart` makes a small copy to watch
+  when that is not enough. The posted clip never changes.
+
 ## Channels set up when chosen (2026-12-17, local candidate)
 
 - Owner decision 2026-12-17: choosing TikTok, YouTube or Facebook on the

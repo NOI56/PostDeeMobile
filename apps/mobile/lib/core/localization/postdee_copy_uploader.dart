@@ -3221,6 +3221,14 @@ const _reviewAndPreviewCopy = <String, (String, String)>{
   'Mute preview': ('Tắt tiếng xem trước', 'I-mute ang preview'),
   'Preview volume': ('Âm lượng xem trước', 'Lakas ng tunog ng preview'),
   'Opening video…': ('Đang mở video…', 'Binubuksan ang video…'),
+  'This phone cannot play this video directly. Getting a preview ready for you.': (
+    'Điện thoại này không phát trực tiếp được video này. Đang chuẩn bị bản xem trước cho bạn.',
+    'Hindi direktang mapatugtog ng teleponong ito ang video na ito. Inihahanda ang preview para sa iyo.'
+  ),
+  'The video you post does not change.': (
+    'Video bạn đăng không thay đổi.',
+    'Hindi nagbabago ang video na ipo-post mo.'
+  ),
   'Could not open this video': (
     'Không mở được video',
     'Hindi mabuksan ang video'

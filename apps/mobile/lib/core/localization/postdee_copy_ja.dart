@@ -1836,6 +1836,10 @@ const japaneseUiTranslations = <String, String>{
       'プレビューの音量',
   'Opening video…':
       '動画を開いています…',
+  'This phone cannot play this video directly. Getting a preview ready for you.':
+      'このスマートフォンではこの動画をそのまま再生できません。プレビューを準備しています。',
+  'The video you post does not change.':
+      '投稿する動画は変わりません。',
   'Could not open this video':
       'この動画を開けませんでした',
   'Try opening it again, or go back and choose another video.':

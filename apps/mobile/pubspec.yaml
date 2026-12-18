@@ -45,6 +45,13 @@ dev_dependencies:
   integration_test:
     sdk: flutter
 
+dependency_overrides:
+  # PostDee copy that also tries the phone's spare video decoder, so clips
+  # the video chip refuses still open (third_party/video_player_android/
+  # POSTDEE_PATCH.md).
+  video_player_android:
+    path: third_party/video_player_android
+
 flutter:
   uses-material-design: true
   assets:

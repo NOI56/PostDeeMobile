@@ -104,9 +104,50 @@ Google has announced that Firebase Test Lab shuts down on 30 September 2027
 and moves to the Developer Device Platform on Google Cloud; the test itself
 (an Android instrumentation test) carries over.
 
+## Clips an older phone cannot open
+
+`integration_test/preview_open_test.dart` opens every pushed `pNN-*.mp4` in the
+app's own preview and logs `POSTDEE_PREVIEW` lines: shown or not, whether a
+small copy was needed, and how long it took.
+`android/app/src/androidTest/.../SpareDecoderTest.java` plays the demanding
+ones with the published player, PostDee's patched one and one that lets
+software play any size, and logs the decoder and the frames shown and dropped
+(`POSTDEE_DECODER`). Make the clips with FFmpeg in the sizes and formats to
+check (H.264 and HEVC from 576x1024 to 2160x3840, 1080x2400, 10-bit, HLG,
+AV1), build with `--target integration_test/preview_open_test.dart`, and push
+them with `--other-files` as the benchmark does.
+
 ## Results
 
 Newest first. Times are seconds.
+
+### 2026-12-18: clips an OPPO A15's chip refuses
+
+Branch `claude/preview-old-phones`, debug build, Staging project (free
+quota), Galaxy A12 (SM-A125F, MT6765, Android 12; the OPPO A15 has the same
+chip with Android 10). Before: run `postdee-preview-20261218-205640`. After:
+run `postdee-preview-20261218-211059` (commit 5d7a38a2, before the HDR
+clip's second try in a texture was put back). Times are from opening the
+preview to seeing the clip.
+
+| Clip | Before | After | How |
+| --- | --- | ---: | --- |
+| H.264 1080x1920 | opens | 8.2 (first clip, cold start) | chip |
+| H.264 1080x2400, 4 s | does not open | 2.2 | Android's software decoder |
+| H.264 1440x2560, 4 s | does not open | 8.3 | small copy |
+| HEVC 10-bit 1080x1920, 4 s | does not open | 6.7 | small copy |
+| HEVC 10-bit HLG 1080x1920, 4 s | does not open | 7.0 | small copy |
+| HEVC 2160x3840, 4 s | does not open | 8.1 | small copy |
+| H.264 10-bit, 4 s | does not open | 6.4 | small copy |
+| HEVC 10-bit HLG 1080x1920, 20 s | not tried | 20.0 | small copy |
+| H.264 2160x3840, 10 s | not tried | 9.6 | small copy |
+
+- Clips up to 1080x1920 in 8-bit H.264, HEVC, VP9 and AV1 opened before.
+- Software plays the 1080x2400 clip, but not smoothly: 41 of 120 frames were
+  shown. The clip is noise at 23 Mbps, much heavier than a real screen
+  recording, which has not been measured.
+- Galaxy A10 (Android 10) before the change: 4K and 10-bit HEVC did not open,
+  and an AV1 clip played sound only, or stopped the app in a platform view.
 
 ### 2026-12-16: dragging the frames, plain seeks against scrubbing mode
 

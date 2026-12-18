@@ -342,7 +342,9 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
                   const SizedBox(width: AppTheme.spaceSm),
                   TextButton.icon(
                     key: const ValueKey('cover-profile-preview-button'),
-                    onPressed: _openProfilePreview,
+                    // A finished save closes the top page, so none may open over
+                    // the picker until then.
+                    onPressed: _isSaving ? null : _openProfilePreview,
                     icon: const Icon(Icons.visibility_outlined, size: 20),
                     label: const CoverEditorText('พรีวิว'),
                   ),

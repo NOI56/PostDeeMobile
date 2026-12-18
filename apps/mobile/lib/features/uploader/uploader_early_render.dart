@@ -98,8 +98,9 @@ class _EarlyPublishRender {
   /// being made stop and are deleted.
   bool taken = false;
 
-  /// The seller left the app while smaller files were being made: they stop,
-  /// are deleted, and are made again once the seller is back.
+  /// The seller left the app or opened a preview while smaller files were
+  /// being made: they stop, are deleted, and are made again once the seller
+  /// is back or the preview has closed.
   bool shrinkPaused = false;
 
   /// [current] describes the same files as these.
@@ -136,6 +137,11 @@ class _EarlyRenderSlot {
 
   /// Looks again whenever the app goes to the background or comes back.
   AppLifecycleListener? lifecycle;
+
+  /// Full-screen previews open over the composer. Nothing renders ahead
+  /// while one is open: an older Samsung could not open the clip while a
+  /// render held the phone's video engine (owner report 2026-12-18).
+  int previewsOpen = 0;
 }
 
 final _earlyRenderSlots = Expando<_EarlyRenderSlot>('early publish render');
@@ -178,7 +184,7 @@ extension _UploaderEarlyRender on _UploaderScreenState {
   void _reconcileEarlyPublishRender() {
     // A send (and its own save, which moves the clip) takes the files.
     if (_isSubmitting || _isSavingDraft) return;
-    if (_earlyRenderAway) {
+    if (_earlyRenderAway || _earlyRenderSlot.previewsOpen > 0) {
       _pauseEarlyPublishRender();
       return;
     }
@@ -285,9 +291,10 @@ extension _UploaderEarlyRender on _UploaderScreenState {
         _ => false,
       };
 
-  /// Stops what renders while the seller is away: work still making the
-  /// send's usual files is deleted (it starts again on return); smaller
-  /// files being made stop and delete themselves, and the usual files stay.
+  /// Stops what renders while the seller is away or a preview is open: work
+  /// still making the send's usual files is deleted (it starts again on
+  /// return); smaller files being made stop and delete themselves, and the
+  /// usual files stay.
   void _pauseEarlyPublishRender() {
     final slot = _earlyRenderSlot;
     final work = slot.work;
@@ -310,12 +317,13 @@ extension _UploaderEarlyRender on _UploaderScreenState {
     _noteEarlyRenderStopping(shrinking);
   }
 
-  /// The seller is past the clip step and in the app, nothing else is busy
-  /// (the clip editor's own render included), earlier work has stopped, and
-  /// no other files are kept or made ahead for a send.
+  /// The seller is past the clip step and in the app with no preview open,
+  /// nothing else is busy (the clip editor's own render included), earlier
+  /// work has stopped, and no other files are kept or made ahead for a send.
   bool get _earlyRenderMayStart =>
       UploaderStepOrder.isAfter(_currentStep, UploaderStep.clip) &&
       !_earlyRenderAway &&
+      _earlyRenderSlot.previewsOpen == 0 &&
       _earlyRenderSlot.stopping == null &&
       !_isOpeningClipEditor &&
       !_formBusy &&
@@ -614,6 +622,28 @@ extension _UploaderEarlyRender on _UploaderScreenState {
     if (work != null && work.sourcePaths.contains(from)) {
       work.sourcePaths.add(to);
     }
+  }
+
+  /// A full-screen preview is opening over the composer: nothing renders
+  /// ahead until [_releaseEarlyRenderAfterPreview], and running work stops
+  /// as when the seller leaves the app. Returns a future that completes once
+  /// that work has stopped, for the preview to open its clip after; null
+  /// when nothing is stopping.
+  Future<void>? _holdEarlyRenderForPreview() {
+    if (!_earlyRenderPlatform) return null;
+    final slot = _earlyRenderSlot;
+    slot.previewsOpen++;
+    _pauseEarlyPublishRender();
+    return slot.stopping;
+  }
+
+  /// The preview opened by [_holdEarlyRenderForPreview] has closed: work
+  /// made ahead may start again.
+  void _releaseEarlyRenderAfterPreview() {
+    final slot = _earlyRenderSlots[this];
+    if (slot == null || slot.previewsOpen == 0) return;
+    slot.previewsOpen--;
+    _scheduleEarlyPublishRender();
   }
 
   /// Stops any early work and deletes its files once it has stopped.

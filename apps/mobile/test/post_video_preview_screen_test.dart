@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
+import 'package:postdee_mobile/core/monitoring/postdee_handled_problems.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/uploader/post_video_immersive_frame.dart';
@@ -20,11 +21,16 @@ import 'package:video_player_platform_interface/video_player_platform_interface.
 class _PreviewVideoPlatform extends VideoPlayerPlatform {
   _PreviewVideoPlatform({
     this.failFirstInitialization = false,
+    this.failedInitializations = 0,
     this.failFirstPlay = false,
     this.firstCreationGate,
   });
 
   final bool failFirstInitialization;
+
+  /// The first this many players fail to open, as on a phone whose video
+  /// engine cannot open the clip.
+  final int failedInitializations;
   final bool failFirstPlay;
   final Completer<void>? firstCreationGate;
   final List<DataSource> sources = [];
@@ -50,7 +56,8 @@ class _PreviewVideoPlatform extends VideoPlayerPlatform {
     positions[playerId] = Duration.zero;
     events[playerId] = StreamController<VideoEvent>(
       onListen: () {
-        if (failFirstInitialization && playerId == 1) {
+        if ((failFirstInitialization && playerId == 1) ||
+            playerId <= failedInitializations) {
           events[playerId]!.addError(
             PlatformException(code: 'invalid-video', message: 'Invalid video'),
           );
@@ -128,6 +135,7 @@ Widget _testApp({
   VideoHdrProbe? probeHdr,
   bool fillsScreen = false,
   double? pictureAspectRatio,
+  Future<void>? videoEngineFree,
 }) =>
     MaterialApp(
       theme: theme ?? AppTheme.light,
@@ -146,6 +154,7 @@ Widget _testApp({
         probeHdr: probeHdr,
         fillsScreen: fillsScreen,
         pictureAspectRatio: pictureAspectRatio,
+        videoEngineFree: videoEngineFree,
       ),
     );
 
@@ -988,29 +997,263 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('shows an actionable initialization failure and retries locally',
+  testWidgets('a clip that does not open is tried once more by itself',
       (tester) async {
     platform = _PreviewVideoPlatform(failFirstInitialization: true);
     VideoPlayerPlatform.instance = platform;
     await tester.pumpWidget(_testApp());
-    await tester.pumpAndSettle();
-    expect(find.text('ยังเปิดคลิปไม่ได้'), findsOneWidget);
-    await _settleNativeDisposal(tester);
-    expect(platform.disposeCounts, {1: 1});
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('ยังเปิดคลิปไม่ได้'), findsNothing,
+        reason: 'The first failure waits for the second try');
+    expect(find.text('กำลังเปิดคลิป…'), findsOneWidget);
 
-    await tester.tap(find.text('ลองอีกครั้ง'));
+    await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('fake-preview-video-2')), findsOneWidget);
-    expect(platform.sources, hasLength(2));
+    expect(find.text('ยังเปิดคลิปไม่ได้'), findsNothing);
     expect(platform.played, isEmpty);
+    await _settleNativeDisposal(tester);
+    expect(platform.disposeCounts, {1: 1});
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
     await _settleNativeDisposal(tester);
     expect(platform.disposeCounts, {1: 1, 2: 1});
   });
 
-  testWidgets('times out a stalled player and ignores its late result on retry',
+  testWidgets('shows an actionable initialization failure and retries locally',
       (tester) async {
+    platform = _PreviewVideoPlatform(failedInitializations: 2);
+    VideoPlayerPlatform.instance = platform;
+    await tester.pumpWidget(_testApp());
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('ยังเปิดคลิปไม่ได้'), findsOneWidget);
+    await _settleNativeDisposal(tester);
+    expect(platform.disposeCounts, {1: 1, 2: 1});
+
+    await tester.tap(find.text('ลองอีกครั้ง'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('fake-preview-video-3')), findsOneWidget);
+    expect(platform.sources, hasLength(3));
+    expect(platform.played, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    await _settleNativeDisposal(tester);
+    expect(platform.disposeCounts, {1: 1, 2: 1, 3: 1});
+  });
+
+  testWidgets('a pressed retry that fails shows the failure without waiting',
+      (tester) async {
+    platform = _PreviewVideoPlatform(failedInitializations: 3);
+    VideoPlayerPlatform.instance = platform;
+    await tester.pumpWidget(_testApp());
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ลองอีกครั้ง'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('ยังเปิดคลิปไม่ได้'), findsOneWidget,
+        reason: 'Only the first opening tries twice by itself');
+    expect(platform.sources, hasLength(3));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    await _settleNativeDisposal(tester);
+  });
+
+  testWidgets('the retry button reads white on the black preview',
+      (tester) async {
+    platform = _PreviewVideoPlatform(failedInitializations: 2);
+    VideoPlayerPlatform.instance = platform;
+    await tester.pumpWidget(_testApp(theme: AppTheme.light));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    final label = tester.element(find.text('ลองอีกครั้ง'));
+    expect(DefaultTextStyle.of(label).style.color, Colors.white);
+    final button = tester.widget<OutlinedButton>(
+        find.byKey(const ValueKey('post-video-preview-retry')));
+    expect(button.style!.side!.resolve(const {})!.color, Colors.white70);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    await _settleNativeDisposal(tester);
+  });
+
+  testWidgets('the failure text stays clear of the post side icons',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    platform = _PreviewVideoPlatform(failedInitializations: 2);
+    VideoPlayerPlatform.instance = platform;
+    await tester.pumpWidget(_testApp(postPreview: previewData()));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    final rail = tester
+        .getRect(find.byKey(const ValueKey('preview-tiktok-social-rail')));
+    for (final text in const [
+      'ยังเปิดคลิปไม่ได้',
+      'ลองเปิดอีกครั้ง หรือกลับไปเลือกคลิปอื่น',
+      'ลองอีกครั้ง',
+    ]) {
+      expect(tester.getRect(find.text(text)).right, lessThan(rail.left),
+          reason: '"$text" must not run under the side icons');
+    }
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    await _settleNativeDisposal(tester);
+  });
+
+  testWidgets(
+      'a local clip opens only once the other video work has stopped',
+      (tester) async {
+    final engineFree = Completer<void>();
+    await tester
+        .pumpWidget(_testApp(videoEngineFree: engineFree.future));
+    await tester.pump(const Duration(seconds: 2));
+    expect(platform.sources, isEmpty,
+        reason: 'The phone video engine is still busy');
+    expect(find.text('กำลังเปิดคลิป…'), findsOneWidget);
+
+    engineFree.complete();
+    await tester.pumpAndSettle();
+    expect(platform.sources, hasLength(1));
+    expect(find.byKey(const ValueKey('fake-preview-video-1')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    await _settleNativeDisposal(tester);
+  });
+
+  testWidgets('other video work that never stops delays the clip only a while',
+      (tester) async {
+    final engineFree = Completer<void>();
+    await tester
+        .pumpWidget(_testApp(videoEngineFree: engineFree.future));
+    await tester.pump(const Duration(seconds: 7));
+    expect(platform.sources, isEmpty);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(platform.sources, hasLength(1));
+    expect(find.byKey(const ValueKey('fake-preview-video-1')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    await _settleNativeDisposal(tester);
+  });
+
+  testWidgets('closing while the video work stops never creates a player',
+      (tester) async {
+    final engineFree = Completer<void>();
+    await tester
+        .pumpWidget(_testApp(videoEngineFree: engineFree.future));
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox());
+    engineFree.complete();
+    await tester.pumpAndSettle();
+    expect(platform.sources, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  group('error reports', () {
+    late List<PostDeeHandledProblem> reported;
+
+    setUp(() {
+      reported = [];
+      PostDeeHandledProblems.configure(
+          (problem, stackTrace) async => reported.add(problem));
+    });
+    tearDown(() => PostDeeHandledProblems.configure(null));
+
+    testWidgets('a clip that cannot open is reported once with its labels',
+        (tester) async {
+      platform = _PreviewVideoPlatform(failedInitializations: 3);
+      VideoPlayerPlatform.instance = platform;
+      final engineFree = Completer<void>()..complete();
+      await tester
+          .pumpWidget(_testApp(videoEngineFree: engineFree.future));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.text('ยังเปิดคลิปไม่ได้'), findsOneWidget);
+
+      expect(reported, hasLength(1));
+      expect(reported.single.kind, 'preview_open_failed');
+      expect(reported.single.details, {
+        'stage': 'open',
+        'attempts': '2',
+        'timed_out': 'no',
+        'view': 'texture',
+        'hdr': 'no',
+        'video_engine': 'free',
+        'error': 'invalid-video',
+      });
+
+      await tester.tap(find.text('ลองอีกครั้ง'));
+      await tester.pumpAndSettle();
+      expect(reported, hasLength(1), reason: 'One report per preview');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      await _settleNativeDisposal(tester);
+    });
+
+    testWidgets('a clip that opens on the second try is not reported',
+        (tester) async {
+      platform = _PreviewVideoPlatform(failFirstInitialization: true);
+      VideoPlayerPlatform.instance = platform;
+      await tester.pumpWidget(_testApp());
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('fake-preview-video-2')), findsOneWidget);
+      expect(reported, isEmpty);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      await _settleNativeDisposal(tester);
+    });
+
+    testWidgets('a clip that stops while playing is reported',
+        (tester) async {
+      await tester.pumpWidget(_testApp());
+      await tester.pumpAndSettle();
+      platform.events[1]!.addError(
+        PlatformException(code: 'decoder-error', message: 'Decoder stopped'),
+      );
+      await tester.pumpAndSettle();
+      expect(reported.single.details['stage'], 'playing');
+      expect(reported.single.details['attempts'], '1');
+      expect(reported.single.details['video_engine'], 'none');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      await _settleNativeDisposal(tester);
+    });
+
+    testWidgets('a sent post that cannot open is not reported',
+        (tester) async {
+      final sessions = PostDeeAuthSessionStore.instance;
+      final original = sessions.session;
+      addTearDown(() => original.isSignedIn
+          ? sessions.signIn(original)
+          : sessions.clear());
+      sessions.signIn(AuthSession.authenticated(
+          userId: 'preview-report-owner', idToken: 'local-token'));
+      platform = _PreviewVideoPlatform(failFirstInitialization: true);
+      VideoPlayerPlatform.instance = platform;
+      await tester.pumpWidget(MaterialApp(
+        home: PostVideoPreviewScreen.network(
+          videoUrl: Uri.parse('https://media.example.test/post.mp4'),
+          videoName: 'โพสต์.mp4',
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('ยังเปิดคลิปไม่ได้'), findsOneWidget,
+          reason: 'An online preview shows its failure at once');
+      expect(platform.sources, hasLength(1));
+      expect(reported, isEmpty);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      await _settleNativeDisposal(tester);
+    });
+  });
+
+  testWidgets(
+      'times out a stalled player, tries again by itself and ignores the '
+      'late result', (tester) async {
     final creationGate = Completer<void>();
     platform = _PreviewVideoPlatform(firstCreationGate: creationGate);
     VideoPlayerPlatform.instance = platform;
@@ -1018,8 +1261,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 16));
     await tester.pump();
-    expect(find.text('ยังเปิดคลิปไม่ได้'), findsOneWidget);
-    await tester.tap(find.text('ลองอีกครั้ง'));
+    expect(find.text('ยังเปิดคลิปไม่ได้'), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('fake-preview-video-2')), findsOneWidget);
 
@@ -1377,6 +1620,38 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await _settleNativeDisposal(tester);
       expect(platform.disposeCounts, {1: 1});
+    }, variant: android);
+
+    testWidgets(
+        'a platform view that cannot open tries the texture view next, '
+        'and the report says so', (tester) async {
+      final reported = <PostDeeHandledProblem>[];
+      PostDeeHandledProblems.configure(
+          (problem, stackTrace) async => reported.add(problem));
+      addTearDown(() => PostDeeHandledProblems.configure(null));
+      platform = _PreviewVideoPlatform(failedInitializations: 2);
+      VideoPlayerPlatform.instance = platform;
+      var probes = 0;
+      await tester.pumpWidget(_testApp(probeHdr: (_) async {
+        probes++;
+        return true;
+      }));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(platform.viewTypes,
+          [VideoViewType.platformView, VideoViewType.textureView]);
+      expect(probes, 1, reason: 'The second try needs no check');
+      expect(reported.single.details['view'], 'texture');
+      expect(reported.single.details['hdr'], 'yes');
+
+      await tester.tap(find.text('ลองอีกครั้ง'));
+      await tester.pumpAndSettle();
+      expect(platform.viewTypes.last, VideoViewType.textureView,
+          reason: 'A pressed retry keeps the view that can open');
+      expect(find.byKey(const ValueKey('fake-preview-video-3')), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      await _settleNativeDisposal(tester);
     }, variant: android);
 
     testWidgets('an SDR clip keeps the texture view on Android',

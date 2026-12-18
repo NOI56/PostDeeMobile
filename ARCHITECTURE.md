@@ -1458,6 +1458,16 @@ original untouched because a browser cannot re-encode.
   that build). Work still making the usual files is deleted and starts
   again on return; a smaller encode stops and deletes itself while the
   usual files stay, and is made again on return.
+- Nothing renders ahead while the composer's full-screen preview ("ดูคลิป"
+  or the review's "พรีวิว") is open either (2026-12-18, owner report: an
+  older Samsung showed "ยังเปิดคลิปไม่ได้" while a POCO played the same
+  clip; a budget phone's video engine may not open one more decoder while
+  a render holds it). `_holdEarlyRenderForPreview` counts the open preview
+  in the early-render slot and stops work as for another app, and hands the
+  slot's stopping future to the preview (`PostVideoPreviewScreen.
+  videoEngineFree`), which opens the clip once it completes or after 8 s;
+  `_releaseEarlyRenderAfterPreview` lets the work start again when the
+  preview closes.
 - Mobile preflight checks each destination against the file it will
   receive.
 - Follow-ups (2026-11-22): a render whose FFmpeg progress stalls for 75 s
@@ -1497,6 +1507,21 @@ normal video.
   Flutter textures have no HDR-to-SDR conversion. Other clips keep the
   texture view, because `video_player` does not recommend platform views on
   Android in general (flutter/flutter#164899).
+- **A clip that does not open (2026-12-18):** the preview tries a local
+  clip once more by itself 0.8 s after its first failure (an error or the
+  15 s limit), in the texture view when the platform view failed, and only
+  a second failure shows "ยังเปิดคลิปไม่ได้" with a white "ลองอีกครั้ง" kept
+  clear of the mock-up's side icons. That failure, or an error while the
+  clip plays, is sent once per preview to the crash reports as a non-fatal
+  `PostDeeHandledProblem` named `preview_open_failed`
+  (`post_video_preview_problem.dart`): stage, attempts, timeout, view, HDR,
+  whether other video work had to stop first, and fixed labels read from
+  the player's error (failing part, `format_supported`, codec, size, frame
+  rate, bit depth), never a path, a file name or the player's free text.
+  `lib/core/monitoring/postdee_handled_problems.dart` sends these to
+  Crashlytics whenever Firebase monitoring runs, also when Sentry owns Dart
+  errors. Online previews of sent posts still show their failure at once
+  and are not reported.
 - **Not yet verified:** a real phone with an HDR screen and real HDR
   recordings. iOS keeps the texture view.
 - Deploy order: API with migration `20261122120000_post_platform_video_keys`

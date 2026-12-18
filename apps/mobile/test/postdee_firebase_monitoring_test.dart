@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/firebase_bootstrap.dart';
 import 'package:postdee_mobile/core/monitoring/postdee_analytics.dart';
 import 'package:postdee_mobile/core/monitoring/postdee_firebase_monitoring.dart';
+import 'package:postdee_mobile/core/monitoring/postdee_handled_problems.dart';
 
 void main() {
   test('Sentry owns Dart hooks while native Crashlytics and Analytics stay enabled', () async {
@@ -96,5 +97,56 @@ void main() {
     expect(analyticsEvents.single.name, 'auth_sign_in_started');
     expect(crashEvents.map((event) => event.fatal), [true, true]);
     expect(handled, isTrue);
+  });
+
+  group('handled problems', () {
+    tearDown(() => PostDeeHandledProblems.configure(null));
+
+    const problem =
+        PostDeeHandledProblem('preview_open_failed', {'attempts': '2'});
+
+    test('go to the crash reports even while Sentry owns the Dart hooks',
+        () async {
+      final recorded = <PostDeeHandledProblem>[];
+      await configurePostDeeFirebaseMonitoring(
+        enableFirebaseAuth: true,
+        enableDartCrashReporting: false,
+        firebaseBootstrapResult: FirebaseBootstrapResult.initialized,
+        analytics: PostDeeAnalytics(),
+        logAnalyticsEvent: (_) async {},
+        setCrashCollectionEnabled: (_) async {},
+        setFlutterErrorHandler: (_) {},
+        setPlatformErrorHandler: (_) {},
+        recordHandledProblem: (problem, stackTrace) async =>
+            recorded.add(problem),
+      );
+
+      await PostDeeHandledProblems.report(problem);
+
+      expect(recorded.single.kind, 'preview_open_failed');
+    });
+
+    test('are not sent when Firebase is unavailable', () async {
+      final recorded = <PostDeeHandledProblem>[];
+      PostDeeHandledProblems.configure(
+          (problem, stackTrace) async => recorded.add(problem));
+
+      await configurePostDeeFirebaseMonitoring(
+        enableFirebaseAuth: true,
+        firebaseBootstrapResult:
+            const FirebaseBootstrapResult.setupError('missing config'),
+        analytics: PostDeeAnalytics(),
+        logAnalyticsEvent: (_) async {},
+        setCrashCollectionEnabled: (_) async {},
+        setFlutterErrorHandler: (_) {},
+        setPlatformErrorHandler: (_) {},
+        recordHandledProblem: (problem, stackTrace) async =>
+            recorded.add(problem),
+      );
+      await PostDeeHandledProblems.report(problem);
+
+      expect(PostDeeHandledProblems.isConfigured, isFalse);
+      expect(recorded, isEmpty);
+    });
   });
 }

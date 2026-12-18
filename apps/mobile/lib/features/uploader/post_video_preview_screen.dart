@@ -6,10 +6,12 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../core/auth/auth_session.dart';
+import '../../core/monitoring/postdee_handled_problems.dart';
 import '../shared/postdee_press_feedback.dart';
 import 'picture_content_box.dart';
 import 'picture_content_cover.dart';
 import 'post_video_immersive_frame.dart';
+import 'post_video_preview_problem.dart';
 import 'post_video_seek_bar.dart';
 import 'post_video_stall_watch.dart';
 import 'publish_post_preview.dart';
@@ -41,6 +43,7 @@ class PostVideoPreviewScreen extends StatefulWidget {
     this.fillsScreen = false,
     this.pictureAspectRatio,
     this.fillContent,
+    this.videoEngineFree,
   })  : assert(videoFile != null),
         videoUrl = null,
         networkControllerFactory = null;
@@ -61,7 +64,8 @@ class PostVideoPreviewScreen extends StatefulWidget {
         offerClipEdit = false,
         fillsScreen = false,
         pictureAspectRatio = null,
-        fillContent = null;
+        fillContent = null,
+        videoEngineFree = null;
 
   final File? videoFile;
   final Uri? videoUrl;
@@ -97,6 +101,13 @@ class PostVideoPreviewScreen extends StatefulWidget {
   /// from the first frame.
   final double? pictureAspectRatio;
 
+  /// Completes once other video work the caller had running (the
+  /// composer's files made ahead of a send) has stopped. A local clip opens
+  /// after it, or after a few seconds at most: an older Samsung could not
+  /// open the clip while a render held the phone's video engine (owner
+  /// report 2026-12-18).
+  final Future<void>? videoEngineFree;
+
   @override
   State<PostVideoPreviewScreen> createState() => _PostVideoPreviewScreenState();
 }
@@ -106,6 +117,12 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
   static const _initializationTimeout = Duration(seconds: 15);
   static const _commandTimeout = Duration(seconds: 5);
   static const _hdrProbeTimeout = Duration(seconds: 3);
+  static const _videoEngineWait = Duration(seconds: 8);
+  static const _secondTryDelay = Duration(milliseconds: 800);
+
+  /// Keeps the failure text clear of the post mock-up's side icons (44 wide,
+  /// 12 from the edge).
+  static const _failureSideInset = 68.0;
   final _releasedControllers = Set<VideoPlayerController>.identity();
   VideoPlayerController? _controller;
   Completer<void>? _initializationGate;
@@ -125,6 +142,23 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
   AuthSessionBinding? _ownerBinding;
   bool _accessRevoked = false;
   final _sessions = PostDeeAuthSessionStore.instance;
+
+  // A local clip that does not open is tried once more by itself, since a
+  // phone's video engine may still be busy or briefly refuse a player.
+  bool _secondTryUsed = false;
+  Timer? _secondTryTimer;
+
+  /// Set when a platform view could not open the clip: later tries use the
+  /// texture view (an HDR clip then looks pale but plays).
+  bool _textureOnly = false;
+
+  // What an error report says about the latest try.
+  bool _videoEngineWaited = false;
+  PreviewVideoEngine _videoEngine = PreviewVideoEngine.none;
+  int _openAttempts = 0;
+  VideoViewType? _lastViewType;
+  bool? _lastHdr;
+  bool _problemReported = false;
 
   bool get _requiresOwnerBinding =>
       widget.videoUrl != null ||
@@ -174,6 +208,9 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
         oldWidget.videoUrl != widget.videoUrl ||
         oldWidget.controllerFactory != widget.controllerFactory ||
         oldWidget.networkControllerFactory != widget.networkControllerFactory) {
+      // Another clip gets its own second try and view check.
+      _secondTryUsed = false;
+      _textureOnly = false;
       _restartInitialization();
     }
   }
@@ -188,6 +225,7 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
     _accessRevoked = true;
     _initializationVersion++;
     _cancelInitialization();
+    _cancelSecondTry();
     final controller = _controller;
     _controller = null;
     if (controller != null) _releaseController(controller);
@@ -233,11 +271,18 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
         if (videoFile == null) {
           throw StateError('Preview source is unavailable');
         }
+        await _waitForVideoEngine();
+        if (!mounted || version != _initializationVersion) return;
+        if (_accessRevoked || _ownerBinding?.isCurrent == false) {
+          throw StateError('Preview access ended');
+        }
         final controllerFactory = widget.controllerFactory;
         if (controllerFactory != null) {
+          _lastViewType = null;
           controller = controllerFactory(videoFile);
         } else {
           final viewType = await _localViewType(videoFile);
+          _lastViewType = viewType;
           // The screen may have closed, restarted or lost its owner while
           // the clip was being checked: never create a player for it then.
           if (!mounted || version != _initializationVersion) return;
@@ -256,6 +301,7 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
         }
       }
       _controller = controller;
+      _openAttempts++;
       final initializationGate = Completer<void>();
       _initializationGate = initializationGate;
       final initializationTimer = Timer(_initializationTimeout, () {
@@ -290,7 +336,7 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
       }
       controller.addListener(_onVideoChanged);
       setState(() => _loading = false);
-    } catch (_) {
+    } catch (error) {
       if (version == _initializationVersion) _cancelInitialization();
       if (controller != null && !_isCurrent(controller, version)) {
         _releaseController(controller);
@@ -298,6 +344,9 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
       }
       if (mounted && version == _initializationVersion) {
         _controller = null;
+        if (controller != null) _releaseController(controller);
+        if (_tryAgainBySelf(version)) return;
+        _reportProblem(PreviewProblemStage.open, error);
         setState(() {
           _loading = false;
           _errorMessage = 'ยังเปิดคลิปไม่ได้';
@@ -305,6 +354,74 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
       }
       if (controller != null) _releaseController(controller);
     }
+  }
+
+  /// Waits, once per screen, for the caller's other video work to stop.
+  Future<void> _waitForVideoEngine() async {
+    final videoEngineFree = widget.videoEngineFree;
+    if (videoEngineFree == null || _videoEngineWaited) return;
+    var stopped = true;
+    try {
+      await videoEngineFree.timeout(_videoEngineWait, onTimeout: () {
+        stopped = false;
+      });
+    } catch (_) {
+      // The other work failed while stopping; the engine is free either way.
+    }
+    // Set only now: a restart during the wait waits as well.
+    _videoEngineWaited = true;
+    _videoEngine =
+        stopped ? PreviewVideoEngine.free : PreviewVideoEngine.busy;
+  }
+
+  /// Schedules the one try a local clip gets by itself after its first
+  /// failure, keeping the loading state meanwhile. False when the failure
+  /// should show: an online preview, a second failure or a pressed retry
+  /// after it, or a preview whose owner changed.
+  bool _tryAgainBySelf(int version) {
+    if (_secondTryUsed ||
+        widget.videoFile == null ||
+        _accessRevoked ||
+        _ownerBinding?.isCurrent == false) {
+      return false;
+    }
+    _secondTryUsed = true;
+    if (_lastViewType == VideoViewType.platformView) _textureOnly = true;
+    _cancelSecondTry();
+    _secondTryTimer = Timer(_secondTryDelay, () {
+      _secondTryTimer = null;
+      if (!mounted || version != _initializationVersion || _accessRevoked) {
+        return;
+      }
+      unawaited(_initialize());
+    });
+    return true;
+  }
+
+  void _cancelSecondTry() {
+    _secondTryTimer?.cancel();
+    _secondTryTimer = null;
+  }
+
+  /// Tells the error reports, once per screen, that a local clip could not
+  /// be shown on this phone.
+  void _reportProblem(PreviewProblemStage stage, Object? error) {
+    // A changed account is not the phone's problem.
+    if (widget.videoFile == null ||
+        _problemReported ||
+        _accessRevoked ||
+        _ownerBinding?.isCurrent == false) {
+      return;
+    }
+    _problemReported = true;
+    unawaited(PostDeeHandledProblems.report(previewOpenProblem(
+      stage: stage,
+      attempts: _openAttempts,
+      error: error,
+      view: _lastViewType,
+      hdr: _lastHdr,
+      videoEngine: _videoEngine,
+    )));
   }
 
   /// The view a local clip plays in.
@@ -318,12 +435,13 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
   /// network playback keep the texture view; a failed or slow check counts
   /// as SDR.
   Future<VideoViewType> _localViewType(File videoFile) async {
-    if (defaultTargetPlatform != TargetPlatform.android) {
+    if (defaultTargetPlatform != TargetPlatform.android || _textureOnly) {
       return VideoViewType.textureView;
     }
     try {
       final isHdr = await (widget.probeHdr ?? probeVideoIsHdr)(videoFile)
           .timeout(_hdrProbeTimeout);
+      _lastHdr = isHdr;
       return isHdr ? VideoViewType.platformView : VideoViewType.textureView;
     } catch (_) {
       return VideoViewType.textureView;
@@ -334,6 +452,8 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
     final controller = _controller;
     if (!mounted || controller == null || _loading) return;
     if (controller.value.hasError) {
+      _reportProblem(
+          PreviewProblemStage.playing, controller.value.errorDescription);
       _initializationVersion++;
       _controller = null;
       _releaseController(controller);
@@ -351,6 +471,7 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
     if (_accessRevoked || _ownerBinding?.isCurrent == false) return;
     _initializationVersion++;
     _cancelInitialization();
+    _cancelSecondTry();
     final previous = _controller;
     _controller = null;
     if (previous != null) _releaseController(previous);
@@ -573,6 +694,7 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
     _stopStallWatch();
     _initializationVersion++;
     _cancelInitialization();
+    _cancelSecondTry();
     final controller = _controller;
     _controller = null;
     if (controller != null) _releaseController(controller);
@@ -648,7 +770,7 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
     if (_errorMessage != null) {
       return Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
+          padding: const EdgeInsets.symmetric(horizontal: _failureSideInset),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -669,9 +791,12 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
                     child: OutlinedButton(
                   key: const ValueKey('post-video-preview-retry'),
                   onPressed: _restartInitialization,
-                  // Sits on the black immersive preview.
+                  // Sits on the black immersive preview: the app's own
+                  // outlined button colours would be dark on black.
                   style: OutlinedButton.styleFrom(
-                      backgroundColor: Colors.transparent),
+                      backgroundColor: Colors.transparent,
+                      foregroundColor: Colors.white,
+                      side: const BorderSide(color: Colors.white70)),
                   child: const VideoPreviewText('ลองอีกครั้ง'),
                 )),
             ],

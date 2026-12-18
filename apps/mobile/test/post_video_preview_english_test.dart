@@ -18,6 +18,9 @@ import 'package:video_player_platform_interface/video_player_platform_interface.
 
 class PreviewEnglishPlatform extends VideoPlayerPlatform {
   bool failFirstInitialization = false;
+
+  /// The first this many players fail to open.
+  int failedInitializations = 0;
   bool failNextPlay = false;
   bool failNextVolume = false;
   Completer<void>? firstCreationGate;
@@ -45,7 +48,8 @@ class PreviewEnglishPlatform extends VideoPlayerPlatform {
     if (playerId == 1) await firstCreationGate?.future;
     positions[playerId] = Duration.zero;
     events[playerId] = StreamController<VideoEvent>(onListen: () {
-      if (failFirstInitialization && playerId == 1) {
+      if ((failFirstInitialization && playerId == 1) ||
+          playerId <= failedInitializations) {
         events[playerId]!.addError(PlatformException(
             code: 'fake-invalid-video', message: 'Fake invalid video'));
       } else {
@@ -280,10 +284,13 @@ void main() {
   testWidgets('English initialization failure offers an actionable local retry',
       (tester) async {
     final fixture = PreviewEnglishFixture();
-    fixture.platform.failFirstInitialization = true;
+    // A local clip is tried twice by itself before the failure shows.
+    fixture.platform.failedInitializations = 2;
     addTearDown(fixture.dispose);
     addTearDown(() => fixture.close(tester));
     await fixture.mount(tester);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
     expect(find.text('Could not open this video'), findsOneWidget);
     expect(
         find.text('Try opening it again, or go back and choose another video.'),
@@ -291,7 +298,7 @@ void main() {
     expect(find.text('Try again'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('post-video-preview-retry')));
     await tester.pumpAndSettle();
-    expect(fixture.platform.sources, hasLength(2));
+    expect(fixture.platform.sources, hasLength(3));
     expect(find.byKey(const ValueKey('post-video-preview-player')),
         findsOneWidget);
     expect(fixture.platform.played, isEmpty);
@@ -467,10 +474,13 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       final fixture = PreviewEnglishFixture(dark: dark, scale: 2);
-      fixture.platform.failFirstInitialization = true;
+      fixture.platform.failedInitializations = 2;
       addTearDown(fixture.dispose);
       addTearDown(() => fixture.close(tester));
       await fixture.mount(tester);
+      // The clip's own second try comes first.
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
       for (final value in [
         'Could not open this video',
         'Try opening it again, or go back and choose another video.',
@@ -487,7 +497,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('post-video-preview-player')),
           findsOneWidget);
-      expect(fixture.platform.sources, hasLength(2));
+      expect(fixture.platform.sources, hasLength(3));
       expect(tester.takeException(), isNull);
     });
   }

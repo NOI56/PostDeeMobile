@@ -579,6 +579,27 @@ Future<void> _leaveApp(WidgetTester tester, {required bool away}) async {
   await tester.pumpAndSettle();
 }
 
+/// Taps the review's "พรีวิว" and lets its page slide in, without waiting
+/// for the clip to open.
+Future<void> _openReviewPreview(WidgetTester tester) async {
+  final preview = _key('publish-review-preview');
+  await tester.scrollUntilVisible(preview, 200, scrollable: uploaderMainScroll);
+  await tester.ensureVisible(preview);
+  await tester.pumpAndSettle();
+  await tester.tap(preview);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
+}
+
+/// Plays nothing on the review's preview; restored after the test.
+_PreviewVideoPlatform _fakeVideoPlayer() {
+  final previous = VideoPlayerPlatform.instance;
+  final fake = _PreviewVideoPlatform();
+  VideoPlayerPlatform.instance = fake;
+  addTearDown(() => VideoPlayerPlatform.instance = previous);
+  return fake;
+}
+
 Future<void> _toggleChannel(WidgetTester tester, String apiValue) async {
   await goToUploaderStep(tester, 2);
   final channel = _key('uploader-platform-$apiValue');
@@ -1477,6 +1498,100 @@ void main() {
     expect(harness.prepares, hasLength(3));
     expect(harness.sent, [smaller.path]);
     expect(harness.madeLeft, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  // An older Samsung could not open the review's preview while a render held
+  // the phone's video engine (owner report 2026-12-18), so a preview stops
+  // the work made ahead, as leaving the app does, and opens the clip once it
+  // has stopped.
+  testWidgets(
+      'opening the preview stops an early cut before the clip opens; '
+      'closing it cuts again', (tester) async {
+    final player = _fakeVideoPlayer();
+    final harness = await _harness(tester)
+      ..sourceDuration = 252
+      ..cutGate = Completer<void>();
+    await harness.seed(
+        platforms: {'FACEBOOK_REELS'},
+        trims: _trims({SocialPlatform.facebookReels}));
+    await harness.mount(tester);
+    await goToUploaderStep(tester, 3);
+    await tester.pumpAndSettle();
+    expect(harness.cuts, hasLength(1));
+
+    await _openReviewPreview(tester);
+    expect(player.events, isEmpty,
+        reason: 'The clip waits while the cut still holds the video engine');
+
+    harness.cutGate!.complete();
+    await _settleWork(tester);
+    expect(harness.madeLeft, isEmpty, reason: 'The stopped cut is deleted');
+    expect(player.events, hasLength(1), reason: 'The clip opens next');
+    expect(harness.cuts, hasLength(1),
+        reason: 'Nothing starts while the preview is open');
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(harness.cuts, hasLength(2));
+    final cut = harness.madeLeft.single;
+
+    await _post(tester, harness);
+
+    expect(harness.cuts, hasLength(2));
+    expect(harness.sent, [cut.path]);
+    expect(harness.madeLeft, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'opening the preview stops the smaller encode but keeps the usual '
+      'files; closing it makes it again', (tester) async {
+    final player = _fakeVideoPlayer();
+    final harness = await _harness(tester)
+      ..sourceBitRate = 20000000
+      ..renderGate = Completer<void>();
+    await harness.seed(platforms: {'YOUTUBE_SHORTS', 'INSTAGRAM_REELS'});
+    await harness.mount(tester);
+    await goToUploaderStep(tester, 3);
+    await tester.pumpAndSettle();
+    expect(harness.prepares.map((prepare) => prepare.remux), [true, false]);
+    final remuxed = harness.made.single;
+
+    await _openReviewPreview(tester);
+    expect(player.events, isEmpty);
+
+    harness.renderGate!.complete();
+    await _settleWork(tester);
+    expect(harness.madeLeft, [remuxed],
+        reason: "The stopped encode's file is deleted; the usual one stays");
+    expect(player.events, hasLength(1));
+    expect(harness.prepares, hasLength(2));
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(harness.prepares.map((prepare) => prepare.remux),
+        [true, false, false]);
+    expect(harness.prepares.last.input, remuxed.path);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a preview with nothing made ahead opens the clip at once',
+      (tester) async {
+    final player = _fakeVideoPlayer();
+    final harness = await _harness(tester);
+    await harness.seed(platforms: {'YOUTUBE_SHORTS'});
+    await harness.mount(tester);
+    await goToUploaderStep(tester, 3);
+    await tester.pumpAndSettle();
+    expect(harness.workBeforePost, 0);
+
+    await _openReviewPreview(tester);
+    await tester.pump();
+    expect(player.events, hasLength(1));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(harness.workBeforePost, 0);
     expect(tester.takeException(), isNull);
   });
 }

@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import '../auth/firebase_bootstrap.dart';
 import '../config/app_config.dart';
 import 'postdee_analytics.dart';
+import 'postdee_handled_problems.dart';
 
 typedef CrashErrorRecorder = Future<void> Function(
   Object error,
@@ -32,6 +33,7 @@ Future<void> configurePostDeeFirebaseMonitoring({
   FlutterErrorHandlerSetter? setFlutterErrorHandler,
   PlatformErrorHandlerSetter? setPlatformErrorHandler,
   void Function(FlutterErrorDetails details)? presentFlutterError,
+  HandledProblemRecorder? recordHandledProblem,
 }) async {
   final analyticsReporter = analytics ?? PostDeeAnalytics.instance;
   final isMonitoringEnabled =
@@ -45,6 +47,7 @@ Future<void> configurePostDeeFirebaseMonitoring({
   );
 
   if (!isMonitoringEnabled) {
+    PostDeeHandledProblems.configure(null);
     return;
   }
 
@@ -52,12 +55,17 @@ Future<void> configurePostDeeFirebaseMonitoring({
   // but do not let an unsupported crash reporter block Firebase sign-in before
   // the application has rendered its first screen.
   if (kIsWeb) {
+    PostDeeHandledProblems.configure(null);
     return;
   }
 
   // Keep the existing native crash coverage even when Sentry owns Dart errors.
   // Sentry's Dart-only setup must not remove the baseline native collector.
   await (setCrashCollectionEnabled ?? _setFirebaseCrashCollectionEnabled)(true);
+  // Handled problems (a preview a phone could not open) are non-fatal crash
+  // reports either way, so they land beside that phone's native crashes.
+  PostDeeHandledProblems.configure(
+      recordHandledProblem ?? _recordFirebaseHandledProblem);
   if (!enableDartCrashReporting) {
     return;
   }
@@ -102,6 +110,17 @@ Future<void> _recordFirebaseCrashError(
       error,
       stackTrace,
       fatal: fatal,
+    );
+
+Future<void> _recordFirebaseHandledProblem(
+  PostDeeHandledProblem problem,
+  StackTrace stackTrace,
+) =>
+    FirebaseCrashlytics.instance.recordError(
+      problem,
+      stackTrace,
+      reason: problem.kind,
+      fatal: false,
     );
 
 void _setFlutterErrorHandler(FlutterExceptionHandler handler) {

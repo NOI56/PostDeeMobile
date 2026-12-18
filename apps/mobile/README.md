@@ -1,5 +1,50 @@
 # PostDee Mobile
 
+## Clips that would not open in the preview on older phones (2026-12-18)
+
+Branch `claude/preview-video-chip`. The owner sent a screenshot from an
+older Samsung: "ดูคลิป" and the review's "พรีวิว" showed "ยังเปิดคลิปไม่ได้",
+while the POCO played the same flow. The preview swallowed the player's
+error, so nothing said why; the phone was not available to read its logs.
+
+- **Likely cause.** Since 2026-12-12 the composer cuts, renders and shrinks
+  files on the phone's video engine while the seller writes the caption,
+  and kept doing so when a preview opened. A budget phone may not open one
+  more decoder while that render holds the engine. A clip beyond the
+  phone's decoder (4K or 10-bit HDR from another phone) is the other
+  suspect; the new report tells the two apart.
+- **What changed.** Opening either composer preview stops the work made
+  ahead, as leaving the app does, and the clip opens once it has stopped
+  (8 s at most); closing the preview lets the work start again
+  (`uploader_early_render.dart`, `uploader_video_preview.dart`). A local
+  clip that does not open is tried once more by itself, in the texture view
+  if the HDR platform view failed, before "ยังเปิดคลิปไม่ได้" shows.
+- **Readable failure.** "ลองอีกครั้ง" was dark on the black preview (the
+  app's outlined button colours won); it is white with a white outline, and
+  the failure text keeps clear of the post mock-up's side icons.
+- **Error report.** A clip that still cannot open, or stops while playing,
+  is sent once per preview to Crashlytics as a non-fatal
+  `preview_open_failed` with fixed technical labels only (attempts, timeout,
+  view, HDR, whether other video work had to stop, and the player's failing
+  part, `format_supported`, codec, size, frame rate and bit depth). The
+  phone's model and Android version come with every crash report. No path,
+  file name, caption or free text is sent. Online previews of sent posts are
+  unchanged and not reported.
+- **Checks.** New tests in `test/post_video_preview_screen_test.dart` (the
+  second try, a timed-out first try, a pressed retry, the white button, the
+  side icons on a 360 dp phone, waiting for other video work and its 8 s
+  limit, the HDR view fallback, the report and when none is sent),
+  `test/post_video_preview_problem_test.dart`,
+  `test/postdee_handled_problems_test.dart`,
+  `test/postdee_firebase_monitoring_test.dart` and three in
+  `test/uploader_early_render_test.dart` (a cut and a smaller encode stop
+  while the preview is open, the clip waits for them, and both start again
+  after). The two composer tests failed on the code before this change.
+- **Not done.** Not checked on the Samsung or any real phone; whether the
+  report shows a busy engine or a clip beyond the phone is unknown until a
+  report arrives. A light preview copy for clips beyond the phone was not
+  made.
+
 ## Channels set up when chosen (2026-12-17)
 
 - Owner request 2026-12-17: TikTok's settings popping up on "ถัดไป: เลือกคลิป"

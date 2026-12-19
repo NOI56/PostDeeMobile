@@ -1,6 +1,6 @@
 # PostDee copy of `video_player_android`
 
-This is `video_player_android` 2.9.6 from pub.dev with two changes. `pubspec.yaml`
+This is `video_player_android` 2.9.6 from pub.dev with four changes. `pubspec.yaml`
 of the app points to it with `dependency_overrides`. The example, tests and
 pigeon sources are left out; everything else is as published.
 
@@ -24,6 +24,17 @@ the whole app stops (seen on a Galaxy A10).
 
 - `ExoPlayerEventListener.java`: such a clip is an error like any other, so the
   app can show it another way.
+
+On the OPPO A15 itself (MediaTek, Android 10) the chip refused every clip, small
+ones included, while saying it supports them (error reports of 2026-12-18).
+Flutter has the same fault on record for Android 10 Huawei phones: their chip
+cannot start on the ImageReader that Flutter draws video on.
+
+- `VideoSurfaces.java` (new), used by `VideoPlayerPlugin.java`: MediaTek phones
+  on Android 10 get a SurfaceTexture, as every phone before Android 10 does.
+- `DecoderReport.java` (new), read through `VideoPlayer.describeDecoder()`:
+  which decoder shows a clip and what the chip said when it refused. The app's
+  preview avoids a stutter with it and adds it to its error report.
 
 ## Updating
 

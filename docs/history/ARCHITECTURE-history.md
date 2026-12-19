@@ -14,6 +14,30 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Playable original after a preview copy fails (2026-12-20, local candidate)
+
+- The preview used to open a broken optional copy twice and show an error.
+  It now returns to the playable original, keeping its HDR view choice and
+  the one-copy limit even when the original needed a second try.
+- Widget tests cover opening and playback failures. The Android preview
+  benchmark can also exercise a missing copy with the native player.
+
+## Smooth video on the OPPO A15 (2026-12-19, local candidate)
+
+- Build 2031 opened the owner's clips on the OPPO A15, but they stuttered.
+  Five error reports from that phone (build 2030) changed the diagnosis below:
+  its chip refused every clip, a 442x958 one too, while answering that it
+  supports them, so clip size was not the cause. Build 2031 then played them
+  with Android's software decoder.
+- Likely cause, not yet proven on that phone: on Android 10 the chip cannot
+  start on the ImageReader Flutter draws video on, the fault Flutter already
+  goes around on Huawei phones. `VideoSurfaces` in PostDee's copy of the player
+  gives MediaTek phones on Android 10 a SurfaceTexture instead, on every
+  screen that plays a clip.
+- When the software decoder still has to play an H.264 or HEVC picture larger
+  than 1280x720, the preview makes its small copy (clips up to 60 seconds),
+  and the error report `preview_software_decoder` says what the chip answered.
+
 ## Clips an older phone's video chip refuses (2026-12-18, local candidate)
 
 - The owner's OPPO A15 (Helio P35, Android 10) still showed

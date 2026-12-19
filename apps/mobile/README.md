@@ -1,5 +1,20 @@
 # PostDee Mobile
 
+## Smooth preview on the OPPO A15 (2026-12-19)
+
+- The owner's OPPO A15 opened its clips with build 2031 but played them with
+  a stutter: its video chip refused every clip and Android's software decoder
+  stood in. `VideoSurfaces` (PostDee's copy of `video_player_android`) now
+  draws video on a SurfaceTexture on MediaTek phones with Android 10, where
+  the chip is expected to work again. Not proven on an A15 yet.
+- If software still has to play a large H.264 or HEVC clip of up to 60 s, the
+  preview shows its small copy instead of a stutter
+  (`preview_video_decoder.dart`). If this copy fails, the preview reopens
+  the playable original without making another copy. Other screens play
+  the clip as it is.
+- Tests: `test/post_video_preview_unplayable_clip_test.dart`,
+  `test/video_player_spare_decoder_test.dart`, `VideoSurfacesTest.kt`.
+
 ## The cover picker looks the same for every channel (2026-12-19)
 
 - Owner request 2026-12-19: "เลือกหน้าปก" showed its "พรีวิว" button and the

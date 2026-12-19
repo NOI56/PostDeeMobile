@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:postdee_mobile/features/uploader/post_video_preview_screen.dart';
+import 'package:postdee_mobile/features/uploader/preview_video_decoder.dart';
 import 'package:video_player/video_player.dart';
 
 import 'device_benchmark_support.dart';
@@ -56,6 +57,7 @@ void main() {
       var outcome = 'waiting';
       var copied = false;
       int? moved;
+      PreviewVideoDecoder? decoder;
       String? size;
       while (watch.elapsed < const Duration(seconds: 150)) {
         await tester.pump(const Duration(milliseconds: 200));
@@ -73,6 +75,7 @@ void main() {
       if (outcome == 'shown') {
         final controller =
             tester.widget<VideoPlayer>(find.byType(VideoPlayer)).controller;
+        decoder = await previewVideoDecoderReader?.call(controller);
         await controller.play();
         for (var i = 0; i < 10; i++) {
           await tester.pump(const Duration(milliseconds: 150));
@@ -92,11 +95,62 @@ void main() {
         'openMs': openMs,
         'size': size,
         'moved': moved,
+        'decoder': decoder?.name,
+        'surface': decoder?.surface,
+        'refused': decoder?.refused,
+        'refusal': decoder?.refusal,
       });
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(milliseconds: 500));
     }
   }, timeout: const Timeout(Duration(minutes: 14)));
+
+  testWidgets('a missing smooth copy still plays the original', (tester) async {
+    const name = 'p03-h264-1080x1920.mp4';
+    final clip = (await _clips())
+        .where((file) => file.uri.pathSegments.last == name)
+        .firstOrNull;
+    if (clip == null) {
+      markTestSkipped('Push $name to exercise smooth-copy fallback.');
+      return;
+    }
+
+    // Trigger the software path even on a phone whose chip plays this clip.
+    // Android itself must reject the missing file and play the original.
+    final readDecoder = previewVideoDecoderReader;
+    addTearDown(() => previewVideoDecoderReader = readDecoder);
+    previewVideoDecoderReader = (_) async => const PreviewVideoDecoder(
+        name: 'c2.android.avc.decoder', software: true);
+    var copies = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: PostVideoPreviewScreen(
+        videoFile: clip,
+        videoName: name,
+        makeLightCopy: (source,
+            {required onProgress, required cancelled}) async {
+          copies++;
+          return File('${source.path}.missing.mp4');
+        },
+      ),
+    ));
+    final player = find.byType(VideoPlayer);
+    final watch = Stopwatch()..start();
+    while (player.evaluate().isEmpty &&
+        find.byIcon(Icons.videocam_off_outlined).evaluate().isEmpty &&
+        watch.elapsed < const Duration(seconds: 50)) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(copies, 1);
+    expect(player, findsOneWidget);
+    final controller = tester.widget<VideoPlayer>(player).controller;
+    expect(controller.dataSource, clip.uri.toString());
+    await controller.play();
+    await tester.pump(const Duration(seconds: 2));
+    final moved = (await controller.position)?.inMilliseconds;
+    expect(moved, isPositive);
+    _log({'fallback': name, 'copies': copies, 'moved': moved});
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets('the player says why a clip does not open', (tester) async {
     for (final clip in await _clips()) {

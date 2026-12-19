@@ -25,6 +25,10 @@ import io.flutter.plugins.videoplayer.VideoPlayerPlugin
  * by reflection. Every failure answers false and changes nothing: the drag
  * then works as before. `VideoScrubbingTest` fails when an update of the
  * plugin renames what is read here.
+ *
+ * `decoder` answers which decoder shows a player's clip and what the phone's
+ * video chip said when it would not (`DecoderReport`, part of PostDee's patch
+ * of the plugin), so the preview can avoid a stutter and report it.
  */
 @OptIn(UnstableApi::class)
 class VideoScrubbing(private val plugin: () -> Any?) {
@@ -53,6 +57,10 @@ class VideoScrubbing(private val plugin: () -> Any?) {
                     result.success(switch(playerId, on))
                 }
             }
+            "decoder" -> {
+                val playerId = call.argument<Number>("playerId")?.toLong()
+                result.success(playerId?.let(::describeDecoder))
+            }
             else -> result.notImplemented()
         }
     }
@@ -72,9 +80,17 @@ class VideoScrubbing(private val plugin: () -> Any?) {
         false
     }
 
-    private fun exoPlayer(playerId: Long): ExoPlayer? {
+    private fun describeDecoder(playerId: Long): Map<String, Any>? = try {
+        videoPlayer(playerId)?.describeDecoder()
+    } catch (error: Throwable) {
+        Log.w(TAG, "decoder unknown", error)
+        null
+    }
+
+    private fun exoPlayer(playerId: Long): ExoPlayer? = videoPlayer(playerId)?.exoPlayer
+
+    private fun videoPlayer(playerId: Long): VideoPlayer? {
         val owner = plugin() as? VideoPlayerPlugin ?: return null
-        val player = playersOf(owner)?.get(playerId) as? VideoPlayer ?: return null
-        return player.exoPlayer
+        return playersOf(owner)?.get(playerId) as? VideoPlayer
     }
 }

@@ -8,6 +8,7 @@ import 'package:postdee_mobile/core/monitoring/postdee_handled_problems.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/uploader/post_video_preview_light_copy.dart';
 import 'package:postdee_mobile/features/uploader/post_video_preview_screen.dart';
+import 'package:postdee_mobile/features/uploader/preview_video_decoder.dart';
 // The fake replaces the platform interface already used by video_player.
 // ignore: depend_on_referenced_packages
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
@@ -25,10 +26,16 @@ PlatformException _refused() => PlatformException(
 
 /// Opens only the files in [plays]; every other clip fails with [failure].
 class _PickyPlayer extends VideoPlayerPlatform {
-  _PickyPlayer({this.plays = const {'copy.mp4'}, PlatformException? failure})
+  _PickyPlayer(
+      {this.plays = const {'copy.mp4'},
+      this.size = const Size(720, 1280),
+      this.duration = const Duration(seconds: 30),
+      PlatformException? failure})
       : failure = failure ?? _refused();
 
   final Set<String> plays;
+  final Size size;
+  final Duration duration;
   final PlatformException failure;
   final opened = <String>[];
   final viewTypes = <VideoViewType>[];
@@ -47,8 +54,8 @@ class _PickyPlayer extends VideoPlayerPlatform {
       if (plays.contains(name)) {
         events[id]!.add(VideoEvent(
             eventType: VideoEventType.initialized,
-            duration: const Duration(seconds: 30),
-            size: const Size(720, 1280)));
+            duration: duration,
+            size: size));
       } else {
         events[id]!.addError(failure);
       }
@@ -135,7 +142,22 @@ void main() {
   tearDown(() {
     VideoPlayerPlatform.instance = previous;
     PostDeeHandledProblems.configure(null);
+    previewVideoDecoderReader = null;
   });
+
+  /// What the player answers on an OPPO A15 whose chip refused the clip.
+  void decodedBy(String decoder, {bool software = true, List<int>? asked}) {
+    previewVideoDecoderReader = (player) async {
+      asked?.add(1);
+      return PreviewVideoDecoder.fromMap({
+        'decoder': decoder,
+        'software': software,
+        'surface': 'image_reader',
+        'refused': 'OMX.MTK.VIDEO.DECODER.AVC',
+        'refusal': 'android.media.MediaCodec.error_neg_1010',
+      });
+    };
+  }
 
   Future<void> close(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
@@ -235,6 +257,129 @@ void main() {
     expect(reported.single.details['stage'], 'playing');
     await close(tester);
   });
+
+  testWidgets('a clip the chip left to software plays as a smooth copy',
+      (tester) async {
+    final player = use(_PickyPlayer(
+        plays: {'clip.mp4', 'copy.mp4'}, size: const Size(1920, 1080)));
+    decodedBy('OMX.google.h264.decoder');
+    final work = _CopyWork();
+    await tester.pumpWidget(_app(makeLightCopy: work.make));
+    await tester.pump();
+    await tester.pump();
+    expect(_percent, findsOneWidget);
+    expect(_player, findsNothing);
+
+    work.result.complete(File('copy.mp4'));
+    await tester.pumpAndSettle();
+    expect(player.opened, ['clip.mp4', 'copy.mp4']);
+    expect(_player, findsOneWidget);
+    expect(reported.single.kind, 'preview_software_decoder');
+    expect(reported.single.details, {
+      'decoder': 'OMX.google.h264.decoder',
+      'chip': 'OMX.MTK.VIDEO.DECODER.AVC',
+      'chip_error': 'android.media.MediaCodec.error_neg_1010',
+      'surface': 'image_reader',
+      'size': '1920x1080',
+      'copied': 'yes',
+    });
+    await close(tester);
+  });
+
+  for (final (failure, retry, breaksDuringPlay) in [
+    ('cannot open', false, false),
+    ('cannot open after the original needed a retry', true, false),
+    ('breaks during playback', false, true),
+  ]) {
+    testWidgets('a smooth copy that $failure falls back to the original once',
+        (tester) async {
+      final plays = <String>{
+        if (!retry) 'clip.mp4',
+        if (breaksDuringPlay) 'copy.mp4',
+      };
+      final player =
+          use(_PickyPlayer(plays: plays, size: const Size(1920, 1080)));
+      final asked = <int>[];
+      decodedBy('OMX.google.h264.decoder', asked: asked);
+      final work = _CopyWork();
+      await tester.pumpWidget(_app(makeLightCopy: work.make, hdr: true));
+      await tester.pump();
+      await tester.pump();
+      if (retry) {
+        plays.add('clip.mp4');
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump();
+      }
+      expect(work.sources, ['clip.mp4']);
+      work.result.complete(File('copy.mp4'));
+      await tester.pumpAndSettle();
+      if (breaksDuringPlay) {
+        expect(_player, findsOneWidget);
+        player.events[2]!.addError(_refused());
+        await tester.pumpAndSettle();
+      }
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+
+      expect(player.opened,
+          ['clip.mp4', if (retry) 'clip.mp4', 'copy.mp4', 'clip.mp4']);
+      expect(player.viewTypes.last,
+          retry ? VideoViewType.textureView : VideoViewType.platformView,
+          reason: 'Reuse the view that played the HDR original');
+      expect(work.sources, ['clip.mp4']);
+      expect(asked, hasLength(1));
+      expect(_player, findsOneWidget);
+      expect(_percent, findsNothing);
+      expect(find.text('ยังเปิดคลิปไม่ได้'), findsNothing);
+      expect(reported.single.kind, 'preview_software_decoder');
+      await close(tester);
+    });
+  }
+
+  testWidgets('a stuttering clip still shows when no copy can be made',
+      (tester) async {
+    final player = use(
+        _PickyPlayer(plays: {'clip.mp4'}, size: const Size(1920, 1080)));
+    final asked = <int>[];
+    decodedBy('c2.android.avc.decoder', asked: asked);
+    final work = _CopyWork();
+    await tester.pumpWidget(_app(makeLightCopy: work.make));
+    await tester.pump();
+    await tester.pump();
+    work.result.complete(null);
+    await tester.pumpAndSettle();
+    expect(player.opened, ['clip.mp4', 'clip.mp4']);
+    expect(_player, findsOneWidget);
+    expect(asked, hasLength(1));
+    expect(work.sources, hasLength(1));
+    await close(tester);
+  });
+
+  for (final (name, decoder, software, size, duration, reports) in [
+    ('the chip plays', 'OMX.MTK.VIDEO.DECODER.AVC', false, const Size(1920, 1080), 30, 0),
+    ('software plays smoothly', 'OMX.google.h264.decoder', true, const Size(442, 958), 30, 1),
+    ('is AV1', 'c2.android.av1.decoder', true, const Size(1080, 1920), 30, 0),
+    ('is too long to copy', 'OMX.google.h264.decoder', true, const Size(1920, 1080), 61, 1),
+  ]) {
+    testWidgets('a clip that $name is shown as it is', (tester) async {
+      final player = use(_PickyPlayer(
+          plays: {'clip.mp4'},
+          size: size,
+          duration: Duration(seconds: duration)));
+      decodedBy(decoder, software: software);
+      final work = _CopyWork();
+      await tester.pumpWidget(_app(makeLightCopy: work.make));
+      await tester.pumpAndSettle();
+      expect(player.opened, ['clip.mp4']);
+      expect(work.sources, isEmpty);
+      expect(_player, findsOneWidget);
+      expect(reported, hasLength(reports));
+      for (final problem in reported) {
+        expect(problem.details['copied'], 'no');
+      }
+      await close(tester);
+    });
+  }
 
   testWidgets('no copy shows the failure, and the retry makes one again',
       (tester) async {

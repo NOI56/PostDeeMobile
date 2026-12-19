@@ -15,6 +15,7 @@ import 'post_video_preview_light_copy.dart';
 import 'post_video_preview_problem.dart';
 import 'post_video_seek_bar.dart';
 import 'post_video_stall_watch.dart';
+import 'preview_video_decoder.dart';
 import 'publish_post_preview.dart';
 import 'video_hdr_probe.dart';
 import 'video_preview_localizations.dart';
@@ -355,9 +356,15 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
       if (controller.value.hasError || !controller.value.isInitialized) {
         throw StateError('The local clip could not be initialized');
       }
+      if (await _showSmoothCopyInstead(controller, version)) return;
+      if (!_isCurrent(controller, version)) {
+        _releaseController(controller);
+        return;
+      }
       controller.addListener(_onVideoChanged);
       setState(() => _loading = false);
-      if (_lightCopy != null) {
+      // A copy made only for smoothness stands in for no failure.
+      if (_lightCopy != null && _copiedProblem != null) {
         _reportProblem(PreviewProblemStage.open, null, shownAsCopy: true);
       }
     } catch (error) {
@@ -369,7 +376,8 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
       if (mounted && version == _initializationVersion) {
         _controller = null;
         if (controller != null) _releaseController(controller);
-        if (_showLightCopyInstead(version, PreviewProblemStage.open, error) ||
+        if (_reopenAfterSmoothCopyFailure() ||
+            _showLightCopyInstead(version, PreviewProblemStage.open, error) ||
             _tryAgainBySelf(version)) {
           return;
         }
@@ -436,12 +444,42 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
           ? PreviewLightCopies.instance.make
           : null);
 
+  /// Reports a local clip that Android's software decoder plays because the
+  /// phone's chip would not. True when it would stutter and a small copy is
+  /// being made to show instead.
+  Future<bool> _showSmoothCopyInstead(
+      VideoPlayerController controller, int version) async {
+    final readDecoder = previewVideoDecoderReader;
+    if (readDecoder == null || widget.videoFile == null || _lightCopyTried) {
+      return false;
+    }
+    final decoder = await readDecoder(controller);
+    if (decoder == null ||
+        !decoder.standsInForChip ||
+        !_isCurrent(controller, version)) {
+      return false;
+    }
+    final clip = controller.value;
+    final copied = previewWouldStutter(decoder, clip) &&
+        _showLightCopyInstead(version, PreviewProblemStage.open, null,
+            clipPlays: true);
+    if (copied) {
+      _controller = null;
+      _releaseController(controller);
+    }
+    unawaited(PostDeeHandledProblems.report(
+        previewSoftwareDecoderProblem(decoder, clip, copied: copied)));
+    return copied;
+  }
+
   /// Makes a small copy of a local clip this phone cannot play and opens
   /// that. Right away when the phone says the clip is beyond it (4K or
   /// 10-bit on an older phone), after the second try otherwise. False when
-  /// the failure should take its usual path.
+  /// the failure should take its usual path. With [clipPlays] the clip did
+  /// open, only not smoothly: it is shown as it is when no copy can be made.
   bool _showLightCopyInstead(
-      int version, PreviewProblemStage stage, Object? error) {
+      int version, PreviewProblemStage stage, Object? error,
+      {bool clipPlays = false}) {
     final source = widget.videoFile;
     final makeLightCopy = _lightCopyMaker;
     // A clip that failed to open in a platform view may still open in a
@@ -454,13 +492,16 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
         error is FileSystemException ||
         _accessRevoked ||
         _ownerBinding?.isCurrent == false ||
-        !(_secondTryUsed ||
+        !(clipPlays ||
+            _secondTryUsed ||
             (previewPlayerRefusesClip(error) && !textureUntried))) {
       return false;
     }
     _lightCopyTried = true;
-    _secondTryUsed = true;
-    _copiedProblem = _problemFor(stage, error);
+    if (!clipPlays) {
+      _secondTryUsed = true;
+      _copiedProblem = _problemFor(stage, error);
+    }
     _cancelSecondTry();
     final cancel = _lightCopyCancel = Completer<void>();
     setState(() {
@@ -488,6 +529,11 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
         return;
       }
       _lightCopyCancel = null;
+      if (copy == null && clipPlays) {
+        setState(() => _lightCopyPercent = null);
+        await _initialize();
+        return;
+      }
       if (copy == null) _reportProblem(stage, error);
       setState(() {
         _lightCopyPercent = null;
@@ -498,9 +544,24 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
       });
       if (copy == null) return;
       _lightCopy = copy;
-      _textureOnly = true;
       await _initialize();
     }());
+    return true;
+  }
+
+  /// Only a copy made for smoothness has a playable original. Keep
+  /// _lightCopyTried set so reopening it cannot request another copy.
+  bool _reopenAfterSmoothCopyFailure() {
+    if (_lightCopy == null || _copiedProblem != null) return false;
+    _lightCopy = null;
+    _stopStallWatch();
+    setState(() {
+      _loading = true;
+      _commandPending = false;
+      _seeking = false;
+      _playbackMessage = null;
+    });
+    unawaited(_initialize());
     return true;
   }
 
@@ -557,7 +618,10 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
   /// network playback keep the texture view; a failed or slow check counts
   /// as SDR.
   Future<VideoViewType> _localViewType(File videoFile) async {
-    if (defaultTargetPlatform != TargetPlatform.android || _textureOnly) {
+    // The SDR copy uses a texture without changing the original's HDR view.
+    if (defaultTargetPlatform != TargetPlatform.android ||
+        _textureOnly ||
+        _lightCopy != null) {
       return VideoViewType.textureView;
     }
     try {
@@ -578,6 +642,7 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
       final version = ++_initializationVersion;
       _controller = null;
       _releaseController(controller);
+      if (_reopenAfterSmoothCopyFailure()) return;
       if (_showLightCopyInstead(version, PreviewProblemStage.playing, error)) {
         _commandPending = false;
         _seeking = false;

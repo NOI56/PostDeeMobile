@@ -105,6 +105,53 @@ void main() {
     }
   }, timeout: const Timeout(Duration(minutes: 14)));
 
+  testWidgets('a missing smooth copy still plays the original', (tester) async {
+    const name = 'p03-h264-1080x1920.mp4';
+    final clip = (await _clips())
+        .where((file) => file.uri.pathSegments.last == name)
+        .firstOrNull;
+    if (clip == null) {
+      markTestSkipped('Push $name to exercise smooth-copy fallback.');
+      return;
+    }
+
+    // Trigger the software path even on a phone whose chip plays this clip.
+    // Android itself must reject the missing file and play the original.
+    final readDecoder = previewVideoDecoderReader;
+    addTearDown(() => previewVideoDecoderReader = readDecoder);
+    previewVideoDecoderReader = (_) async => const PreviewVideoDecoder(
+        name: 'c2.android.avc.decoder', software: true);
+    var copies = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: PostVideoPreviewScreen(
+        videoFile: clip,
+        videoName: name,
+        makeLightCopy: (source,
+            {required onProgress, required cancelled}) async {
+          copies++;
+          return File('${source.path}.missing.mp4');
+        },
+      ),
+    ));
+    final player = find.byType(VideoPlayer);
+    final watch = Stopwatch()..start();
+    while (player.evaluate().isEmpty &&
+        find.byIcon(Icons.videocam_off_outlined).evaluate().isEmpty &&
+        watch.elapsed < const Duration(seconds: 50)) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(copies, 1);
+    expect(player, findsOneWidget);
+    final controller = tester.widget<VideoPlayer>(player).controller;
+    expect(controller.dataSource, clip.uri.toString());
+    await controller.play();
+    await tester.pump(const Duration(seconds: 2));
+    final moved = (await controller.position)?.inMilliseconds;
+    expect(moved, isPositive);
+    _log({'fallback': name, 'copies': copies, 'moved': moved});
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('the player says why a clip does not open', (tester) async {
     for (final clip in await _clips()) {
       final controller = VideoPlayerController.file(clip);

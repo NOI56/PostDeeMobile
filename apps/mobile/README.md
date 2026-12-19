@@ -9,7 +9,9 @@
   the chip is expected to work again. Not proven on an A15 yet.
 - If software still has to play a large H.264 or HEVC clip of up to 60 s, the
   preview shows its small copy instead of a stutter
-  (`preview_video_decoder.dart`). Other screens play the clip as it is.
+  (`preview_video_decoder.dart`). If this copy fails, the preview reopens
+  the playable original without making another copy. Other screens play
+  the clip as it is.
 - Tests: `test/post_video_preview_unplayable_clip_test.dart`,
   `test/video_player_spare_decoder_test.dart`, `VideoSurfacesTest.kt`.
 

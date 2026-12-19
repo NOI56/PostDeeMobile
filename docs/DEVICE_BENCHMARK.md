@@ -108,7 +108,11 @@ and moves to the Developer Device Platform on Google Cloud; the test itself
 
 `integration_test/preview_open_test.dart` opens every pushed `pNN-*.mp4` in the
 app's own preview and logs `POSTDEE_PREVIEW` lines: shown or not, whether a
-small copy was needed, and how long it took.
+small copy was needed, and how long it took. Include a short, playable
+`p03-h264-1080x1920.mp4` to test a missing preview copy. That test simulates
+software decoding and supplies a missing file, then checks that the native
+player advances on the original and only one copy was requested. Its
+`POSTDEE_PREVIEW` entry has a `fallback` field.
 `android/app/src/androidTest/.../SpareDecoderTest.java` plays the demanding
 ones with the published player, PostDee's patched one and one that lets
 software play any size, and logs the decoder and the frames shown and dropped
@@ -120,6 +124,16 @@ them with `--other-files` as the benchmark does.
 ## Results
 
 Newest first. Times are seconds.
+
+### 2026-12-19: SurfaceTexture on Android 10
+
+The Staging runs `postdee-surface-20261219-005457-a10` and
+`postdee-surface-20261219-005457-MediumPhone.arm` forced the older surface.
+The Galaxy A10 played all three H.264 clips (1080x1920, 1080x2400 and
+1920x1080 rotated 90 degrees) with its Exynos decoder. The ARM emulator
+played small copies of all three. Playback position advanced on both.
+These runs preceded the missing-copy fix. Neither used an OPPO A15 or
+measured its frame rate.
 
 ### 2026-12-18: clips an OPPO A15's chip refuses
 

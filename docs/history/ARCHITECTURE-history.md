@@ -14,6 +14,14 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Playable original after a preview copy fails (2026-12-20, local candidate)
+
+- The preview used to open a broken optional copy twice and show an error.
+  It now returns to the playable original, keeping its HDR view choice and
+  the one-copy limit even when the original needed a second try.
+- Widget tests cover opening and playback failures. The Android preview
+  benchmark can also exercise a missing copy with the native player.
+
 ## Smooth video on the OPPO A15 (2026-12-19, local candidate)
 
 - Build 2031 opened the owner's clips on the OPPO A15, but they stuttered.

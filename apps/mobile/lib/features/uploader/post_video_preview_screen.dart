@@ -376,7 +376,8 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
       if (mounted && version == _initializationVersion) {
         _controller = null;
         if (controller != null) _releaseController(controller);
-        if (_showLightCopyInstead(version, PreviewProblemStage.open, error) ||
+        if (_reopenAfterSmoothCopyFailure() ||
+            _showLightCopyInstead(version, PreviewProblemStage.open, error) ||
             _tryAgainBySelf(version)) {
           return;
         }
@@ -543,9 +544,24 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
       });
       if (copy == null) return;
       _lightCopy = copy;
-      _textureOnly = true;
       await _initialize();
     }());
+    return true;
+  }
+
+  /// Only a copy made for smoothness has a playable original. Keep
+  /// _lightCopyTried set so reopening it cannot request another copy.
+  bool _reopenAfterSmoothCopyFailure() {
+    if (_lightCopy == null || _copiedProblem != null) return false;
+    _lightCopy = null;
+    _stopStallWatch();
+    setState(() {
+      _loading = true;
+      _commandPending = false;
+      _seeking = false;
+      _playbackMessage = null;
+    });
+    unawaited(_initialize());
     return true;
   }
 
@@ -602,7 +618,10 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
   /// network playback keep the texture view; a failed or slow check counts
   /// as SDR.
   Future<VideoViewType> _localViewType(File videoFile) async {
-    if (defaultTargetPlatform != TargetPlatform.android || _textureOnly) {
+    // The SDR copy uses a texture without changing the original's HDR view.
+    if (defaultTargetPlatform != TargetPlatform.android ||
+        _textureOnly ||
+        _lightCopy != null) {
       return VideoViewType.textureView;
     }
     try {
@@ -623,6 +642,7 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
       final version = ++_initializationVersion;
       _controller = null;
       _releaseController(controller);
+      if (_reopenAfterSmoothCopyFailure()) return;
       if (_showLightCopyInstead(version, PreviewProblemStage.playing, error)) {
         _commandPending = false;
         _seeking = false;

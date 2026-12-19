@@ -286,6 +286,56 @@ void main() {
     await close(tester);
   });
 
+  for (final (failure, retry, breaksDuringPlay) in [
+    ('cannot open', false, false),
+    ('cannot open after the original needed a retry', true, false),
+    ('breaks during playback', false, true),
+  ]) {
+    testWidgets('a smooth copy that $failure falls back to the original once',
+        (tester) async {
+      final plays = <String>{
+        if (!retry) 'clip.mp4',
+        if (breaksDuringPlay) 'copy.mp4',
+      };
+      final player =
+          use(_PickyPlayer(plays: plays, size: const Size(1920, 1080)));
+      final asked = <int>[];
+      decodedBy('OMX.google.h264.decoder', asked: asked);
+      final work = _CopyWork();
+      await tester.pumpWidget(_app(makeLightCopy: work.make, hdr: true));
+      await tester.pump();
+      await tester.pump();
+      if (retry) {
+        plays.add('clip.mp4');
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump();
+      }
+      expect(work.sources, ['clip.mp4']);
+      work.result.complete(File('copy.mp4'));
+      await tester.pumpAndSettle();
+      if (breaksDuringPlay) {
+        expect(_player, findsOneWidget);
+        player.events[2]!.addError(_refused());
+        await tester.pumpAndSettle();
+      }
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+
+      expect(player.opened,
+          ['clip.mp4', if (retry) 'clip.mp4', 'copy.mp4', 'clip.mp4']);
+      expect(player.viewTypes.last,
+          retry ? VideoViewType.textureView : VideoViewType.platformView,
+          reason: 'Reuse the view that played the HDR original');
+      expect(work.sources, ['clip.mp4']);
+      expect(asked, hasLength(1));
+      expect(_player, findsOneWidget);
+      expect(_percent, findsNothing);
+      expect(find.text('ยังเปิดคลิปไม่ได้'), findsNothing);
+      expect(reported.single.kind, 'preview_software_decoder');
+      await close(tester);
+    });
+  }
+
   testWidgets('a stuttering clip still shows when no copy can be made',
       (tester) async {
     final player = use(

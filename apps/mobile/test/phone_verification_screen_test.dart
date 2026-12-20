@@ -31,6 +31,99 @@ Future<void> _confirmCode(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('a slow send locks the number and keyboard until failure',
+      (tester) async {
+    final field = find.byKey(const ValueKey('phone-verification-phone-field'));
+    final send = find.byKey(const ValueKey('phone-verification-send-code'));
+    final pending = Completer<PhoneVerificationStartResult>();
+    final sent = <String>[];
+    await tester.pumpWidget(MaterialApp(
+      home: PhoneVerificationScreen(
+        sessionStore: PostDeeAuthSessionStore(initialSession: _sessionA),
+        sendCode: (phone) async {
+          sent.add(phone);
+          if (sent.length == 1) return pending.future;
+          return const PhoneVerificationStartResult.codeSent(
+              verificationId: 'retry');
+        },
+      ),
+    ));
+    await tester.enterText(field, '0812345678');
+    expect(tester.testTextInput.isVisible, isTrue);
+    await tester.tap(send);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 8));
+    expect(tester.widget<TextField>(field).enabled, isFalse);
+    expect(find.textContaining('แตะรหัสประเทศเพื่อเปลี่ยน'), findsNothing);
+    expect(tester.testTextInput.isVisible, isFalse);
+    await tester.tap(field, warnIfMissed: false);
+    await tester.tap(send);
+    await tester.pump();
+    expect(tester.testTextInput.isVisible, isFalse);
+    expect(sent, ['+66812345678']);
+    expect(tester.widget<TextField>(field).controller!.text, sent.single);
+    pending.completeError(const AuthUnavailableException('ส่งรหัส OTP ไม่สำเร็จ'));
+    await tester.pumpAndSettle();
+    expect(find.text('ส่งรหัส OTP ไม่สำเร็จ'), findsOneWidget);
+    expect(find.textContaining('แตะรหัสประเทศเพื่อเปลี่ยน'), findsOneWidget);
+    await tester.enterText(field, '0891234567');
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(sent, ['+66812345678', '+66891234567']);
+    expect(find.text('ส่งรหัส 6 หลักไปที่ +66891234567'), findsOneWidget);
+  });
+
+  testWidgets('limits digits without truncating a paste into another number',
+      (tester) async {
+    final field = find.byKey(const ValueKey('phone-verification-phone-field'));
+    await tester.pumpWidget(MaterialApp(
+      home: PhoneVerificationScreen(
+        sessionStore: PostDeeAuthSessionStore(initialSession: _sessionA),
+      ),
+    ));
+    String text() => tester.widget<TextField>(field).controller!.text;
+    await tester.enterText(field, '08123456789');
+    expect(text(), isEmpty);
+    for (final number in [
+      '081-234 5678',
+      '812345678',
+      '+66 81-234 5678',
+      '+65 8123 4567',
+      '+62 812345678901',
+      '+1 242 3591234',
+      '+1 809 2345678',
+    ]) {
+      await tester.enterText(field, number);
+      expect(text(), number);
+      await tester.enterText(field, '${number}9');
+      expect(text(), number);
+    }
+  });
+
+  testWidgets('locks the OTP during confirmation and allows a correction',
+      (tester) async {
+    final pending = Completer<AuthSession>();
+    final code = find.byKey(const ValueKey('phone-verification-code-field'));
+    await tester.pumpWidget(MaterialApp(
+      home: PhoneVerificationScreen(
+        sessionStore: PostDeeAuthSessionStore(initialSession: _sessionA),
+        sendCode: (_) async => const PhoneVerificationStartResult.codeSent(
+            verificationId: 'first'),
+        confirmCode: ({required verificationId, required smsCode}) =>
+            pending.future,
+      ),
+    ));
+    await _requestCode(tester);
+    await _confirmCode(tester);
+    await tester.pump();
+    expect(tester.widget<TextField>(code).enabled, isFalse);
+    expect(tester.testTextInput.isVisible, isFalse);
+    pending.completeError(const AuthUnavailableException('ยืนยันรหัสไม่สำเร็จ'));
+    await tester.pumpAndSettle();
+    await tester.enterText(code, '654321');
+    expect(tester.widget<TextField>(code).controller!.text, '654321');
+  });
+
   for (final entry in {
     '081-234 5678': '+66812345678',
     '  +66 81-234-5678  ': '+66812345678',
@@ -241,6 +334,8 @@ void main() {
     await tester.pump();
     expect(sends, ['+66812345678', '+66812345678']);
     expect(tester.widget<TextButton>(resend).onPressed, isNull);
+    final code = find.byKey(const ValueKey('phone-verification-code-field'));
+    expect(tester.widget<TextField>(code).enabled, isFalse);
     second.complete(
         const PhoneVerificationStartResult.codeSent(verificationId: 'second'));
     await tester.pumpAndSettle();

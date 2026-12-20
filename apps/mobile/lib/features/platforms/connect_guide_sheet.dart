@@ -315,7 +315,12 @@ class _ConnectGuideSheetState extends State<ConnectGuideSheet>
               child: PostDeePressFeedback(
                 child: FilledButton(
                   key: const ValueKey('connect-guide-continue'),
-                  onPressed: () => Navigator.of(context).pop(true),
+                  onPressed: () {
+                    // Ignore another tap while this sheet is closing.
+                    if (ModalRoute.of(context)?.isCurrent == true) {
+                      Navigator.of(context).pop(true);
+                    }
+                  },
                   child: PostDeeBalancedWrap(child: Text(_text(context, 'ไปต่อ', 'Continue'))),
                 ),
               ),
@@ -424,6 +429,7 @@ class ConnectWebOpenSheet extends StatelessWidget {
                 child: FilledButton.icon(
                   key: const ValueKey('connect-web-open'),
                   onPressed: () {
+                    if (ModalRoute.of(context)?.isCurrent != true) return;
                     // Opens the tab inside this click; see the sheet's note.
                     onOpen();
                     Navigator.of(context).pop(true);

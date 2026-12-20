@@ -509,6 +509,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   int _pendingRetryCount = 0;
   Timer? _pendingRetryTimer;
   bool _waitingForOAuthReturn = false;
+  Completer<void>? _androidReturn;
   bool _leftAppForOAuth = false;
   bool _pendingOAuthRefresh = false;
   String? _pendingConnectNonce;
@@ -572,6 +573,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   @override
   void dispose() {
     _pendingRetryTimer?.cancel();
+    _endAndroidWait();
     unawaited(_authSessionEnded?.cancel());
     WidgetsBinding.instance.removeObserver(this);
     PostDeeAuthSessionStore.instance.removeListener(_handleOwnerChanged);
@@ -601,6 +603,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         break;
       case AppLifecycleState.resumed:
         if (!_leftAppForOAuth) return;
+        _endAndroidWait();
         _waitingForOAuthReturn = false;
         _leftAppForOAuth = false;
         _pendingOAuthRefresh = true;
@@ -628,6 +631,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     _ownerUserId = owner;
     _loadGeneration += 1;
     _operationGeneration += 1;
+    _endAndroidWait();
     _waitingForOAuthReturn = false;
     _leftAppForOAuth = false;
     _pendingOAuthRefresh = false;
@@ -1041,7 +1045,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   /// [throughFacebook] null asks first ([_askBeforeConnect]); the Instagram
   /// hint's buttons already chose how to sign in, so nothing opens again.
   Future<void> _connect(SocialPlatform platform, {bool? throughFacebook}) async {
-    if (_actionsLocked) return;
+    // A second tap can arrive before the guide's barrier has painted.
+    if (_actionsLocked || ModalRoute.of(context)?.isCurrent == false) return;
     final isWeb = PostDeeLayout.isWeb;
     final returnTarget = socialConnectReturnTarget(isWeb: isWeb);
     // Ask before anything is requested, so closing the sheet leaves no
@@ -1148,6 +1153,11 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       if (!launched) {
         _waitingForOAuthReturn = false;
         throw StateError('Could not open the social connect URL.');
+      }
+      if (!isWeb &&
+          defaultTargetPlatform == TargetPlatform.android &&
+          _waitingForOAuthReturn) {
+        await _waitForAndroidReturn();
       }
       // Returning is only a hint to reconcile via the authenticated API. The
       // opened app/browser and callback never prove an account was connected.

@@ -465,15 +465,68 @@ void main() {
     }
   });
 
+  testWidgets('two connect taps before the next frame open only one guide',
+      (tester) async {
+    _signIn('owner-a');
+    await tester.pumpWidget(MaterialApp(
+      home: ConnectionsScreen(
+        apiClient: _StatusApiClient(list: () async => const []),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final action = find.byKey(const ValueKey('profile-platform-connect-TIKTOK'));
+    final tap = tester.widget<FilledButton>(action).onPressed!;
+    tap();
+    tap();
+    await tester.pumpAndSettle();
+    expect(connectGuideContinue, findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('connect-guide-close')));
+    await tester.pumpAndSettle();
+    expect(connectGuideContinue, findsNothing);
+    await tester.tap(action);
+    await tester.pumpAndSettle();
+    expect(connectGuideContinue, findsOneWidget);
+  });
+
+  testWidgets('repeated Continue cannot dismiss the channels page too',
+      (tester) async {
+    _signIn('owner-a');
+    var launches = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: ConnectionsScreen(
+        apiClient: _StatusApiClient(list: () async => const []),
+        launchConnectUrl: (_) async {
+          launches++;
+          return false;
+        },
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final action = find.byKey(const ValueKey('profile-platform-connect-TIKTOK'));
+    await tester.tap(action);
+    await tester.pumpAndSettle();
+    final go = tester.widget<FilledButton>(connectGuideContinue).onPressed!;
+    go();
+    go();
+    await tester.pumpAndSettle();
+    expect(launches, 1);
+    expect(tester.widget<FilledButton>(action).onPressed, isNotNull);
+  });
+
   testWidgets('pending connection keeps its button size and blocks repeat attempts',
       (tester) async {
     _signIn('owner-a');
     final link = Completer<SocialConnectLinkResult>();
     var attempts = 0;
     var launches = 0;
+    var checks = 0;
     await tester.pumpWidget(MaterialApp(home: ConnectionsScreen(
       apiClient: _StatusApiClient(
         list: () async => const [],
+        refresh: () async {
+          checks++;
+          return const [];
+        },
         connect: (_) {
           attempts++;
           return link.future;
@@ -487,6 +540,7 @@ void main() {
     await tester.pumpAndSettle();
     final action = find.byKey(const ValueKey('profile-platform-connect-TIKTOK'));
     final originalSize = tester.getSize(action);
+    final tapBeforeRebuild = tester.widget<FilledButton>(action).onPressed!;
     await tester.tap(action);
     await continueConnectGuide(tester);
 
@@ -504,10 +558,58 @@ void main() {
     expect(launches, 0);
 
     link.complete(_connectLink());
+    // Android can accept the intent seconds before the tab actually appears.
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 3));
+    expect(launches, 1);
+    expect(tester.getSize(action), originalSize);
+    expect(tester.widget<FilledButton>(action).onPressed, isNull);
+    expect(tester.widget<FilledButton>(otherAction).onPressed, isNull);
+    expect(find.descendant(of: action, matching: find.byType(CircularProgressIndicator)),
+        findsOneWidget);
+    tapBeforeRebuild();
+    await tester.tap(action);
+    await tester.pump();
+    expect(connectGuideContinue, findsNothing);
+    expect(attempts, 1);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump(const Duration(seconds: 20));
+    expect(tester.widget<FilledButton>(action).onPressed, isNull);
+    expect(checks, 0);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
+    expect(checks, 1);
     expect(launches, 1);
     expect(tester.widget<ButtonStyleButton>(action).onPressed, isNotNull);
+    await _tapConnect(tester);
+    await tester.pump();
+    expect(launches, 2);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(checks, 2);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('an accepted Android launch with no lifecycle signal allows retry',
+      (tester) async {
+    _signIn('owner-a');
+    var launches = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: ConnectionsScreen(
+        apiClient: _StatusApiClient(list: () async => const []),
+        launchConnectUrl: (_) async => ++launches == 1,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await _tapConnect(tester);
+    await tester.pump(const Duration(seconds: 12));
+    await tester.pumpAndSettle();
+    await _tapConnect(tester);
+    await tester.pumpAndSettle();
+    expect(launches, 2);
+    final action = find.byKey(const ValueKey('profile-platform-connect-TIKTOK'));
+    expect(tester.widget<FilledButton>(action).onPressed, isNotNull);
   });
 
   for (final mode in [ThemeMode.light, ThemeMode.dark]) {

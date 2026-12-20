@@ -219,6 +219,20 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
   });
 
+  testWidgets('two open taps in one frame open only one connection tab',
+      (tester) async {
+    final api = _Api(_allOff());
+    await tester.pumpWidget(_app(api));
+    await tester.pumpAndSettle();
+    await _startConnect(tester, 'TIKTOK');
+    final open = tester.widget<FilledButton>(_key('connect-web-open')).onPressed!;
+    open();
+    open();
+    await tester.pumpAndSettle();
+    expect(urlLauncher.launches, hasLength(1));
+    expect(_key('connections-web-waiting'), findsOneWidget);
+  });
+
   testWidgets('coming back to this tab checks the attempt once',
       (tester) async {
     final api = _Api(_allOff())..afterAttempt = _tikTokOn();

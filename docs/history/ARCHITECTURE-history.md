@@ -14,6 +14,15 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Channel selection across plans (2026-12-21, mobile)
+
+- On Create post, TikTok audience options appear below the connected
+  channels. Next scrolls to the question and the seller chooses the audience
+  explicitly. Public-only connections still use their fixed visibility.
+- Connect channels uses the same order for Instagram and Facebook account
+  types across plans. The server's locks and reminder availability still
+  determine which actions a member can take.
+
 ## Playable original after a preview copy fails (2026-12-20, local candidate)
 
 - The preview used to open a broken optional copy twice and show an error.

@@ -132,7 +132,7 @@ import 'picture_fit_switch.dart';
 import 'publish_video_plan.dart';
 import 'post_video_preview_screen.dart';
 import 'tiktok_video_preparer.dart';
-import 'tiktok_audience_quick_sheet.dart';
+import 'tiktok_audience_choice.dart';
 import 'tiktok_publishing_settings_sheet.dart';
 import 'uploader_localizations.dart';
 import 'uploader_plan_locked_channels.dart';
@@ -1053,6 +1053,9 @@ class _UploaderScreenState extends State<UploaderScreen>
   bool _isLoadingPlatformDefaults = false;
   int _platformDefaultsLoadGeneration = 0;
   TikTokPublishingOptionsResult? _tikTokPublishingOptions;
+  final _tikTokAudienceAnchor = GlobalKey();
+  _PendingTikTokAudience? _pendingTikTokAudience;
+  int _tikTokChoiceGeneration = 0;
   // Settings that asked for TikTok Direct Post were switched to the TikTok
   // draft because the server has not opened Direct Post. Shown once, on the
   // TikTok channel row, until the member saves TikTok settings.
@@ -1869,17 +1872,6 @@ class _UploaderScreenState extends State<UploaderScreen>
         _platformSettings.tiktokBrandOrganicToggle,
         _platformSettings.tiktokIsAigc,
       ]);
-
-  void _clearTikTokFreshness() {
-    _tikTokIntentGeneration++;
-    _tikTokPublishingOptions = null;
-    _tikTokConsentedIntent = null;
-    _platformSettings = _platformSettings.copyWith(
-        tiktokMusicUsageConfirmed: false,
-        tiktokBrandedContentPolicyConfirmed: false,
-        tiktokCreatorInfoRevision: null,
-        tiktokVideoDurationSeconds: null);
-  }
 
   bool get _tikTokDurationConnected =>
       PostDeeAuthSessionStore.instance.session.isSignedIn &&
@@ -8647,6 +8639,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                               _buildComposerChannels(context),
                             if (_currentStep == 2 && _clipCaptionComposer == null)
                               _PlatformSelectorSection(
+                                tikTokAudience: _buildTikTokAudience(),
                                 selectedPlatforms: {
                                   ..._selectedPlatforms,
                                   ..._draftUnavailablePlatforms
@@ -9520,12 +9513,14 @@ class _PlatformSelectorSection extends StatelessWidget {
     this.accountSetHints = const [],
     this.accountSetEmptyMessage,
     this.presetBar,
+    this.tikTokAudience,
     this.planLockedPlatforms = const [],
     this.reconnectPlatforms = const {},
     this.onOpenPlans,
   });
 
   final Set<SocialPlatform> selectedPlatforms;
+  final Widget? tikTokAudience;
 
   /// Platforms the plan does not include, listed as locked rows that open
   /// the plans ([onOpenPlans]); empty unless the server marks them.
@@ -9876,6 +9871,10 @@ class _PlatformSelectorSection extends StatelessWidget {
               ],
             ),
           ),
+        ],
+        if (tikTokAudience != null) ...[
+          const SizedBox(height: AppTheme.spaceSm),
+          tikTokAudience!,
         ],
         if (planLockedPlatforms.isNotEmpty &&
             !isLoadingConnections &&

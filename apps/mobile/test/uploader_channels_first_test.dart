@@ -62,6 +62,7 @@ class _Wizard {
   /// TikTok can Direct Post and its accounts carry ids, so this device's
   /// remembered channel settings apply; see [_signedInWizard].
   bool tikTokDirect = false;
+  SubscriptionStatusResult subscription = _pro;
 
   /// The account posts only publicly (a paid plan's TikTok), so choosing
   /// TikTok asks nothing; otherwise the seller picks from [tikTokPrivacy].
@@ -107,7 +108,7 @@ class _Wizard {
             readVideoMetadata: (path) async => VideoDimensions(
                 width: 1080, height: 1920, durationSeconds: duration),
             platformPublishDefaultsStore: defaults,
-            loadSubscription: tikTokDirect ? () async => _pro : null,
+            loadSubscription: tikTokDirect ? () async => subscription : null,
             loadSocialConnections: () async => [
               for (final platform in connected)
                 SocialConnectionResult(
@@ -184,6 +185,16 @@ class _Wizard {
 
 const _revision =
     'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+const _basic = SubscriptionStatusResult(
+  userId: 'test-user',
+  plan: 'BASIC',
+  status: 'ACTIVE',
+  phoneVerified: true,
+  requiresPhoneVerification: false,
+  canSchedule: false,
+  canUseAiCaptions: true,
+  canUseAnalytics: false,
+);
 const _pro = SubscriptionStatusResult(
   userId: 'test-user',
   plan: 'PRO',
@@ -695,6 +706,62 @@ void main() {
       expect(find.text('เชื่อมและเลือกอย่างน้อย 1 ช่องทางก่อน'), findsNothing);
       await _next(tester);
       _expectOnStep(_clip);
+    });
+
+    testWidgets('channels: choosing TikTok leaves other channels tappable '
+        'without preselecting an audience', (tester) async {
+      final wizard = await _signedInWizard(tester)
+        ..subscription = _basic
+        ..connected = const ['TIKTOK', 'YOUTUBE_SHORTS']
+        ..tikTokPrivacy = const [
+          TikTokPrivacyLevel.publicToEveryone,
+          TikTokPrivacyLevel.selfOnly,
+        ];
+      await wizard.mount(tester);
+      await _select(tester, 'TIKTOK');
+      final channel = tester.element(_key('uploader-platform-TIKTOK'));
+      expect(ModalRoute.of(channel)!.isCurrent, isTrue);
+      expect(tikTokAudienceQuestion, findsOneWidget);
+      expect(_settingsSheet, findsNothing);
+      expect(find.text('โพสต์ตรง · ทุกคน'), findsNothing);
+      expect(channelReadyToast, findsNothing);
+      final oldTap = tester
+          .widget<OutlinedButton>(_key('tiktok-quick-audience-PUBLIC_TO_EVERYONE'))
+          .onPressed!;
+      await _select(tester, 'YOUTUBE_SHORTS');
+      expect(find.text('ตั้งค่า YouTube ให้แล้ว'), findsOneWidget);
+      await waitForChannelReadyToast(tester);
+      await _select(tester, 'TIKTOK');
+      expect(tikTokAudienceQuestion, findsNothing);
+      // A late tap from the previous selection cannot set a new audience.
+      await _select(tester, 'TIKTOK');
+      oldTap();
+      await tester.pumpAndSettle();
+      expect(tikTokAudienceQuestion, findsOneWidget);
+      expect(find.text('โพสต์ตรง · ทุกคน'), findsNothing);
+      await _select(tester, 'TIKTOK');
+      await _next(tester);
+      _expectOnStep(_clip);
+      expect(wizard.apiWrites, 0);
+    });
+
+    testWidgets('channels: Next reveals the unanswered inline audience '
+        'without opening settings or choosing for the seller', (tester) async {
+      final wizard = await _signedInWizard(tester)..subscription = _basic;
+      await tester.binding.setSurfaceSize(const Size(360, 720));
+      await wizard.mount(tester);
+      await _select(tester, 'TIKTOK');
+      await _next(tester);
+      // Revealing the question scrolls the step header off a small screen.
+      _expectNextLabel('ถัดไป: เลือกคลิป');
+      expect(_settingsSheet, findsNothing);
+      expect(_key('tiktok-quick-audience-SELF_ONLY').hitTestable(),
+          findsOneWidget);
+      expect(channelReadyToast, findsNothing);
+      await answerTikTokAudienceQuestion(tester, 'SELF_ONLY');
+      await _next(tester);
+      _expectOnStep(_clip);
+      expect(wizard.apiWrites, 0);
     });
 
     testWidgets(

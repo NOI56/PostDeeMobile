@@ -237,9 +237,11 @@ Current mobile pieces:
   nothing commercial or AI-made; a short toast ("ตั้งค่า … ให้แล้ว", with
   "แก้ไข") says so. Only a TikTok account that lets the seller pick the
   audience (the free plan; TikTok does not let an app choose it) gets one
-  question, who can view (`tiktok_audience_quick_sheet.dart`), which closes
-  on the answer. TikTok's music declaration is shown there and on review.
-  Next still opens a channel's sheet for whatever could not be set up.
+  inline question below the channels (`tiktok_audience_choice.dart`).
+  Answers are bound to the active account, session and selection. TikTok's
+  music declaration is shown there and on review. Next reveals an unanswered
+  question in place. Dismissing it leaves the full settings available on
+  Next, as for any other incomplete channel.
   The set-up also runs silently when a draft is restored, without counting
   as an unsaved edit; it skips clip sets, posts already uploaded and sent,
   and any moment a channel's settings sheet is open.
@@ -371,8 +373,10 @@ Current mobile pieces:
   connection list says `reminderChannelsEnabled`): the account type sheet's
   personal Instagram, Facebook profile and Facebook group rows offer a
   reminder (`connect_account_type_reminder.dart`, also on the free plan, where
-  automatic Instagram and Facebook stay locked), `reminder_channel_name_sheet.dart`
-  saves or renames it, and Connections lists it
+  automatic Instagram and Facebook stay locked). Every plan lists
+  professional before personal on Instagram and Page, profile, then group
+  on Facebook. `reminder_channel_name_sheet.dart` saves or renames it, and
+  Connections lists it
   (`connections_reminder_channels.dart`). The app sends `REMINDER` in
   `X-PostDee-Platforms` and `capabilities: ["reminders"]` to `POST /devices`
   (the API of 2026-12-18 no longer honours either: it lists and accepts the

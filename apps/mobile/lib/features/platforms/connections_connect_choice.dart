@@ -9,6 +9,26 @@ part of 'connections_screen.dart';
 /// (connections_reminder_channels.dart). The sheet marks the kinds the
 /// selected set already has (one of each kind per set, 2026-12-18).
 extension _ConnectionsConnectChoice on _ConnectedPlatformsCardState {
+  /// Android accepts the intent before the sign-in page covers our buttons.
+  /// Keep the current operation busy until return. If the app never loses
+  /// focus, allow another tap without discarding the pending attempt.
+  Future<void> _waitForAndroidReturn() async {
+    final returned = _androidReturn = Completer<void>();
+    final fallback = Timer(const Duration(seconds: 10), () {
+      if (!_leftAppForOAuth) _endAndroidWait();
+    });
+    try {
+      await returned.future;
+    } finally {
+      fallback.cancel();
+    }
+  }
+
+  void _endAndroidWait() {
+    _androidReturn?.complete();
+    _androidReturn = null;
+  }
+
   /// Null when the seller closed the sheet; otherwise whether Instagram
   /// connects through Facebook.
   Future<bool?> _askBeforeConnect(SocialPlatform platform,

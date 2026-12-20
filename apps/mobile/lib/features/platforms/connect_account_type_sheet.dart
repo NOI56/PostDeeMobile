@@ -173,7 +173,10 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
   String _text(String thai, String english) =>
       postDeeText(context, thai, english);
 
-  void _choose(ConnectAccountType type) => Navigator.of(context).pop(type);
+  void _choose(ConnectAccountType type) {
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    Navigator.of(context).pop(type);
+  }
 
   /// The professional-account check on [page]; connecting from there goes
   /// on as a professional account.

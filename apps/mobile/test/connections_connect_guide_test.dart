@@ -283,6 +283,26 @@ void main() {
     });
   }
 
+  testWidgets('a second account type tap cannot pop the channels screen',
+      (tester) async {
+    final api = _Api(_allOff());
+    final launches = <Uri>[];
+    await tester.pumpWidget(_app(api, launches: launches));
+    await tester.pumpAndSettle();
+    final action = _key('profile-platform-connect-FACEBOOK_REELS');
+    await _tap(tester, action);
+    final choice = _key('connect-account-type-page');
+    final tap = tester.widget<InkWell>(
+        find.descendant(of: choice, matching: find.byType(InkWell))).onTap!;
+    tap();
+    tap();
+    await tester.pump();
+    await _leaveAndReturn(tester);
+    expect(action, findsOneWidget);
+    expect(api.linkRequests, ['FACEBOOK_REELS']);
+    expect(launches, hasLength(1));
+  });
+
   testWidgets('coming back connected says so once', (tester) async {
     final api = _Api(_allOff())
       ..afterAttempt = [

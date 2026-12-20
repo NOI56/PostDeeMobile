@@ -320,6 +320,15 @@ List<SocialConnectionResult> _basicMember({String? group}) => [
       ..._kinds(group: group),
     ];
 
+void _expectKindOrder(WidgetTester tester, List<String> kinds) {
+  double top(String kind) =>
+      tester.getTopLeft(_key('connect-account-type-$kind')).dy;
+  for (var i = 1; i < kinds.length; i++) {
+    expect(top(kinds[i - 1]), lessThan(top(kinds[i])),
+        reason: '${kinds[i - 1]} should appear before ${kinds[i]} on every plan');
+  }
+}
+
 void main() {
   setUp(() => PostDeeAuthSessionStore.instance
       .signIn(const AuthSession(userId: 'owner-a', idToken: 'token')));
@@ -335,6 +344,7 @@ void main() {
       await tester.pumpWidget(_app(const _SheetHost(
           platform: SocialPlatform.instagramReels, offersReminder: true)));
       await _tap(tester, _key('open'));
+      _expectKindOrder(tester, ['professional', 'personal']);
       expect(_text('โพสต์อัตโนมัติไม่ได้ ใช้การแจ้งเตือนให้โพสต์ได้'),
           findsOneWidget);
       await _tap(tester, _key('connect-account-type-personal'));
@@ -368,6 +378,7 @@ void main() {
         await tester.pumpWidget(_app(const _SheetHost(
             platform: SocialPlatform.facebookReels, offersReminder: true)));
         await _tap(tester, _key('open'));
+        _expectKindOrder(tester, ['page', 'profile', 'group']);
         await _tap(tester, _key('connect-account-type-$kind'));
         final page = kind == 'profile' ? 'PROFILE' : 'GROUP';
         expect(_key('connect-account-type-reminder-$page'), findsOneWidget);
@@ -507,11 +518,7 @@ void main() {
           findsNothing);
       await _tap(tester, _key('profile-platform-connect-INSTAGRAM_REELS'));
       expect(_key('connect-account-type-free-plan'), findsOneWidget);
-      // The free plan's way in comes first.
-      expect(
-          tester.getTopLeft(_key('connect-account-type-personal')).dy,
-          lessThan(
-              tester.getTopLeft(_key('connect-account-type-professional')).dy));
+      _expectKindOrder(tester, ['professional', 'personal']);
 
       await _tap(tester, _key('connect-account-type-professional'));
       expect(plansOpened, 1);
@@ -556,6 +563,7 @@ void main() {
           launchConnectUrl: (_) async => true)));
       await tester.pumpAndSettle();
       await _tap(tester, _key('profile-platform-connect-FACEBOOK_REELS'));
+      _expectKindOrder(tester, ['page', 'profile', 'group']);
       await _tap(tester, _key('connect-account-type-page'));
       expect(plansOpened, 1);
       expect(api.links, isEmpty);

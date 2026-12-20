@@ -175,6 +175,17 @@ extension _UploaderStepNavigation on _UploaderScreenState {
     while (true) {
       final missing = _channelSettingsMissing;
       if (missing == null) return true;
+      // Point to the same choice shown below the channels. If dismissed,
+      // unavailable or stale, the full settings still collect the answer.
+      if (missing == SocialPlatform.tiktok &&
+          (_pendingTikTokAudience?.isCurrent() ?? false)) {
+        final audience = _tikTokAudienceAnchor.currentContext;
+        if (audience != null && audience.mounted) {
+          await Scrollable.ensureVisible(audience,
+              alignment: 0.5, duration: const Duration(milliseconds: 220));
+          return false;
+        }
+      }
       if (asked.add(missing)) {
         switch (await _askMissingPlatformSettings(missing, beforeClip: true)) {
           case null:

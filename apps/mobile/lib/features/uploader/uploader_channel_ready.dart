@@ -6,14 +6,14 @@ part of 'uploader_screen.dart';
 // nothing opens by surprise when the seller taps Next. Every plan works the
 // same way. The one exception is TikTok on an account that lets the seller
 // pick who can view (the free plan): TikTok does not let an app choose the
-// audience, so a small sheet asks only that and closes on the answer.
+// audience, so the choice appears below the channels without covering them.
 //
 // What is set up is what the settings sheet would save if it were opened
 // and saved untouched, with the questions it requires answered "no": the
 // post's own answers first, then this device's remembered ones; YouTube is
 // not made for kids and has no realistic AI content; TikTok keeps comments,
 // Duet and Stitch off and nothing commercial or AI-made, and its music
-// declaration is shown before posting (the audience sheet and review). The
+// declaration is shown before posting (the audience choice and review). The
 // seller changes any of it with "แก้ไข" on the toast or the channel's own
 // settings button. Next still opens a channel's sheet for whatever could
 // not be set up (no network, a choice that needs an agreement). Kept out of
@@ -31,7 +31,30 @@ const _channelsReadyTold = {
   SocialPlatform.facebookReels,
 };
 
+typedef _PendingTikTokAudience = ({
+  TikTokPublishingOptionsResult options,
+  bool Function() isCurrent,
+  bool tell,
+});
+
 extension _UploaderChannelReady on _UploaderScreenState {
+  void _clearTikTokFreshness() {
+    _pendingTikTokAudience = null;
+    _tikTokIntentGeneration++;
+    _tikTokPublishingOptions = null;
+    _tikTokConsentedIntent = null;
+    _platformSettings = _platformSettings.copyWith(
+        tiktokMusicUsageConfirmed: false,
+        tiktokBrandedContentPolicyConfirmed: false,
+        tiktokCreatorInfoRevision: null,
+        tiktokVideoDurationSeconds: null);
+  }
+
+  void _cancelTikTokChoice() {
+    _tikTokChoiceGeneration++;
+    _pendingTikTokAudience = null;
+  }
+
   void _setPlatformSelected(SocialPlatform platform, bool isSelected) {
     if (widget.clipGroupEditor) return;
     _changeChannelChoice(() {
@@ -39,6 +62,7 @@ extension _UploaderChannelReady on _UploaderScreenState {
         _selectedPlatforms.add(platform);
         _draftUnavailablePlatforms.remove(platform);
       } else {
+        if (platform == SocialPlatform.tiktok) _cancelTikTokChoice();
         _selectedPlatforms.remove(platform);
         _draftUnavailablePlatforms.remove(platform);
       }
@@ -58,6 +82,7 @@ extension _UploaderChannelReady on _UploaderScreenState {
   void _clearSelectedPlatforms() {
     if (widget.clipGroupEditor) return;
     _changeChannelChoice(() {
+      _cancelTikTokChoice();
       _selectedPlatforms.clear();
       _draftUnavailablePlatforms.clear();
     });
@@ -93,7 +118,9 @@ extension _UploaderChannelReady on _UploaderScreenState {
     ];
     for (final platform in ordered) {
       if (!mounted || !session.isCurrent) return;
-      if (await _readyChannel(platform, ask: ask)) ready.add(platform);
+      if (await _readyChannel(platform, ask: ask, tell: tell)) {
+        ready.add(platform);
+      }
     }
     if (!tell ||
         !debugChannelReadyToasts ||
@@ -112,7 +139,7 @@ extension _UploaderChannelReady on _UploaderScreenState {
 
   /// Sets [platform] up; true when it has nothing left to answer.
   Future<bool> _readyChannel(SocialPlatform platform,
-      {required bool ask}) async {
+      {required bool ask, required bool tell}) async {
     if (!await _applyRememberedChoices(platform)) return false;
     if (!mounted || !_selectedPlatforms.contains(platform)) return false;
     switch (platform) {
@@ -136,7 +163,7 @@ extension _UploaderChannelReady on _UploaderScreenState {
         if (_platformSettings.tiktokPublishMode ==
                 TikTokPublishMode.directPost &&
             _platformSettings.channelStepMessage(platform) != null) {
-          await _readyTikTokDirectPost(ask: ask);
+          await _readyTikTokDirectPost(ask: ask, tell: tell);
         }
       default:
         break;
@@ -202,14 +229,21 @@ extension _UploaderChannelReady on _UploaderScreenState {
   /// details, the audience (everyone where the account posts only publicly,
   /// else the post's own choice or the seller's one answer), and the post's
   /// other TikTok choices kept as far as the account allows.
-  Future<void> _readyTikTokDirectPost({required bool ask}) async {
+  Future<void> _readyTikTokDirectPost(
+      {required bool ask, required bool tell}) async {
     const platform = SocialPlatform.tiktok;
     if (_platformSettingsSheetOpen) return;
     final session = PostDeeAuthSessionStore.instance.captureSession();
     final binding = _connectionBinding(platform);
+    final choice = ++_tikTokChoiceGeneration;
+    final intent = _tikTokIntentGeneration;
+    final connections = _connectionLoadGeneration;
     bool isCurrent() =>
         mounted &&
         session.isCurrent &&
+        choice == _tikTokChoiceGeneration &&
+        intent == _tikTokIntentGeneration &&
+        connections == _connectionLoadGeneration &&
         binding == _connectionBinding(platform) &&
         _selectedPlatforms.contains(platform) &&
         _currentStep == UploaderStep.channels &&
@@ -235,16 +269,26 @@ extension _UploaderChannelReady on _UploaderScreenState {
             info.privacyLevelOptions
                 .contains(TikTokPrivacyLevel.publicToEveryone);
     final current = _platformSettings.tiktokPrivacyLevel;
-    var level = publicOnly
+    final level = publicOnly
         ? TikTokPrivacyLevel.publicToEveryone
         : info.privacyLevelOptions.contains(current)
             ? current
             : null;
     if (level == null) {
-      if (!ask) return;
-      level = await _askTikTokAudience(options);
-      if (level == null || !isCurrent()) return;
+      if (!ask || info.privacyLevelOptions.isEmpty) return;
+      setState(() {
+        _pendingTikTokAudience =
+            (options: options, isCurrent: isCurrent, tell: tell);
+      });
+      return;
     }
+    _applyTikTokAudience(options, level);
+  }
+
+  void _applyTikTokAudience(
+      TikTokPublishingOptionsResult options, TikTokPrivacyLevel level) {
+    const platform = SocialPlatform.tiktok;
+    final info = options.creatorInfo;
     final settings = _platformSettings;
     final next = settings.copyWith(
       tiktokPrivacyLevel: level,
@@ -263,35 +307,45 @@ extension _UploaderChannelReady on _UploaderScreenState {
       return;
     }
     _setUpChannel(() {
+      _pendingTikTokAudience = null;
       _tikTokDirectPostSwitched = false;
       _platformSettings = next;
       _tikTokPublishingOptions = options;
       _tikTokConsentedIntent = _tikTokConsentIntent;
-      _savedPlatformSettingsBindings[platform] = binding;
+      _savedPlatformSettingsBindings[platform] = _connectionBinding(platform);
       _clearChannelReadyError(platform);
     });
   }
 
-  /// TikTok's one question, on the account [options] belongs to. Null when
-  /// closed without an answer or another sheet is already open.
-  Future<TikTokPrivacyLevel?> _askTikTokAudience(
-      TikTokPublishingOptionsResult options) async {
-    final levels = options.creatorInfo.privacyLevelOptions;
-    if (_platformSettingsSheetOpen || levels.isEmpty) return null;
-    _platformSettingsSheetOpen = true;
-    try {
-      FocusManager.instance.primaryFocus?.unfocus();
-      return await showPostDeeSheet<TikTokPrivacyLevel>(
-          context: context,
-          builder: (_) => TikTokAudienceQuickSheet(
-              levels: levels,
-              displayName: options.creatorInfo.creatorNickname.trim().isEmpty
-                  ? _connectionDetails[SocialPlatform.tiktok]?.displayName ??
-                      ''
-                  : options.creatorInfo.creatorNickname));
-    } finally {
-      _platformSettingsSheetOpen = false;
-    }
+  /// A tap is valid only for the post and account that supplied the options.
+  /// Dismissing the question leaves the full settings available on Next.
+  Widget? _buildTikTokAudience() {
+    final pending = _pendingTikTokAudience;
+    if (pending == null || !pending.isCurrent()) return null;
+    const platform = SocialPlatform.tiktok;
+    final info = pending.options.creatorInfo;
+    return TikTokAudienceChoice(
+      key: _tikTokAudienceAnchor,
+      levels: info.privacyLevelOptions,
+      displayName: info.creatorNickname.trim().isEmpty
+          ? _connectionDetails[platform]?.displayName ?? ''
+          : info.creatorNickname,
+      onDismiss: () {
+        if (pending.isCurrent()) setState(_cancelTikTokChoice);
+      },
+      onSelected: (level) {
+        if (!pending.isCurrent() || _platformSettingsSheetOpen) return;
+        _applyTikTokAudience(pending.options, level);
+        if (_platformSettings.channelStepMessage(platform) != null) {
+          // A separate agreement is required. Use the full settings.
+          setState(_cancelTikTokChoice);
+          unawaited(_openPlatformSettings(platform,
+              beforeClip: _channelSettingsBeforeClip));
+        } else if (pending.tell && debugChannelReadyToasts) {
+          _showChannelReadyToast(platform);
+        }
+      },
+    );
   }
 
   /// Applies [change], an automatic set up. A post with no unsaved change

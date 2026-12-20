@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// an account that lets the seller pick the audience (owner decision
 /// 2026-12-17, the free plan).
 final tikTokAudienceQuestion =
-    find.byKey(const ValueKey('tiktok-quick-audience-sheet'));
+    find.byKey(const ValueKey('tiktok-inline-audience'));
 
 /// The toast that says a chosen channel was set up.
 final channelReadyToast =
@@ -16,6 +16,8 @@ final channelReadyToast =
 Future<void> closeTikTokAudienceQuestion(WidgetTester tester) async {
   final close = find.byKey(const ValueKey('tiktok-quick-audience-close'));
   if (close.evaluate().isEmpty) return;
+  await tester.ensureVisible(close);
+  await tester.pumpAndSettle();
   await tester.tap(close);
   await tester.pumpAndSettle();
 }
@@ -26,6 +28,8 @@ Future<void> answerTikTokAudienceQuestion(
     WidgetTester tester, String apiValue) async {
   final answer = find.byKey(ValueKey('tiktok-quick-audience-$apiValue'));
   expect(answer, findsOneWidget);
+  await tester.ensureVisible(answer);
+  await tester.pumpAndSettle();
   await tester.tap(answer);
   await tester.pumpAndSettle();
 }

@@ -89,10 +89,10 @@ error, so nothing said why; the phone was not available to read its logs.
   on the Page as before; Instagram and Threads have nothing to answer.
 - TikTok does not let an app choose the audience for the seller, so where
   the account lets the seller pick it (the free plan's connection, which is
-  not `directPostPublicOnly`) a small sheet asks only "ใครดูวิดีโอนี้ได้" and
-  closes on the answer (`tiktok_audience_quick_sheet.dart`). Paid plans post
-  publicly and are asked nothing. Closed unanswered, Next opens TikTok's full
-  settings as before.
+  not `directPostPublicOnly`) "ใครดูวิดีโอนี้ได้" appears below the channels
+  (`tiktok_audience_choice.dart`). Other channels stay tappable. Next scrolls
+  to the unanswered choice. Closing it without an answer leaves Next to open
+  TikTok's full settings. Accounts restricted to public posts skip the question.
 - Also runs after "select all", a channel set, another account set, and
   silently (no question, no toast) after the connections load and after a
   draft is restored, so a restored draft or "post again" is ready too where
@@ -147,8 +147,9 @@ error, so nothing said why; the phone was not available to read its logs.
   automatically, offers "ใช้การแจ้งเตือนให้โพสต์" and keeps the automatic way
   out (switch to a professional account, or connect a Page)
   (`connect_account_type_reminder.dart`). On the free plan the sheet opens for
-  Instagram and Facebook too: the reminder works, and the automatic rows say a
-  paid plan is needed and link to the plans. The name sheet
+  Instagram and Facebook too. Every plan lists professional before personal
+  on Instagram, and Page, profile, then group on Facebook. Free accounts can
+  use reminders, and locked automatic rows link to the plans. The name sheet
   (`reminders/reminder_channel_name_sheet.dart`, 1 to 60 characters, "ชื่อนี้
   แสดงเฉพาะใน PostDee ไม่ต้องเข้าสู่ระบบ") saves it; a slot that already holds
   an automatic account, or a locked set, gets its own message.

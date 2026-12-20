@@ -77,8 +77,8 @@ bool asksConnectAccountType(SocialPlatform platform) =>
 /// channels switch) lets the kinds that cannot post automatically become a
 /// reminder channel instead. [automaticNeedsPlan] (with [offersReminder],
 /// for the free plan, owner rule 2026-12-16) locks the automatic kinds,
-/// which then answer [ConnectAccountType.plans], and puts the reminder
-/// kinds first. [addedKinds] (2026-12-18) are the kinds the account set
+/// which then answer [ConnectAccountType.plans]. The order is the same
+/// on every plan. [addedKinds] (2026-12-18) are the kinds the account set
 /// already has, each with its account name: one of each kind per set, so
 /// they show as added and cannot be chosen.
 Future<ConnectAccountType?> showConnectAccountTypeSheet({
@@ -398,10 +398,8 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
           : () => _openProGuide(InstagramProAccountGuidePage.steps),
     );
     return [
-      // The free plan's one way in comes first.
       _padded(ConnectAccountTypeCard(
-          expanded: _expanded,
-          kinds: locked ? [personal, professional] : [professional, personal])),
+          expanded: _expanded, kinds: [professional, personal])),
       // Only where the server allows Instagram's sign-in through Facebook.
       if (widget.offersFacebookLogin) ...[
         Padding(
@@ -516,10 +514,7 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
         ),
     ];
     return [
-      // The free plan's ways in come first.
-      _padded(ConnectAccountTypeCard(
-          expanded: _expanded,
-          kinds: locked ? [...kinds, page] : [page, ...kinds])),
+      _padded(ConnectAccountTypeCard(expanded: _expanded, kinds: [page, ...kinds])),
     ];
   }
 

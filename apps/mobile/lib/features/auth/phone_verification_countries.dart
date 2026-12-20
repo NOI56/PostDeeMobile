@@ -14,6 +14,7 @@ class PhoneVerificationCountry {
     required this.filipinoName,
     required this.example,
     required String mobilePattern,
+    required this.maxNationalDigits,
     this.trunkPrefix,
     this.areaCodes = const [],
     this.moreNames = const {},
@@ -34,6 +35,7 @@ class PhoneVerificationCountry {
     required this.filipinoName,
     required this.moreNames,
   })  : saleOnly = true,
+        maxNationalDigits = 15,
         example = '',
         trunkPrefix = null,
         areaCodes = const [],
@@ -107,6 +109,9 @@ class PhoneVerificationCountry {
   /// Dominican Republic). Null where local numbers have none.
   final String? trunkPrefix;
 
+  /// Upper bound of the mobile pattern, excluding any dial or trunk prefix.
+  final int maxNationalDigits;
+
   /// Matches the national significant number of a mobile line, that is the
   /// digits after the country code. Kept loose on purpose: the SMS provider
   /// does the final check, this only catches typing mistakes early.
@@ -145,6 +150,7 @@ final thailandPhoneCountry = PhoneVerificationCountry(
   moreNames: const {'ja': 'タイ', 'es': 'Tailandia', 'pt': 'Tailândia'},
   example: '0812345678',
   mobilePattern: r'[689]\d{8}',
+  maxNationalDigits: 9,
   trunkPrefix: '0',
 );
 
@@ -165,6 +171,7 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     },
     example: '012345678',
     mobilePattern: r'[1-9]\d{7,8}',
+    maxNationalDigits: 9,
     trunkPrefix: '0',
   ),
   PhoneVerificationCountry(
@@ -181,6 +188,7 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     },
     example: '081234567890',
     mobilePattern: r'8\d{8,11}',
+    maxNationalDigits: 12,
     trunkPrefix: '0',
   ),
   PhoneVerificationCountry(
@@ -197,6 +205,7 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     },
     example: '02012345678',
     mobilePattern: r'[23]0\d{7,8}',
+    maxNationalDigits: 10,
     trunkPrefix: '0',
   ),
   PhoneVerificationCountry(
@@ -213,6 +222,7 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     },
     example: '0123456789',
     mobilePattern: r'1\d{8,9}',
+    maxNationalDigits: 10,
     trunkPrefix: '0',
   ),
   PhoneVerificationCountry(
@@ -229,6 +239,7 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     },
     example: '0912345678',
     mobilePattern: r'9\d{7,9}',
+    maxNationalDigits: 10,
     trunkPrefix: '0',
   ),
   PhoneVerificationCountry(
@@ -245,6 +256,7 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     },
     example: '09171234567',
     mobilePattern: r'9\d{9}',
+    maxNationalDigits: 10,
     trunkPrefix: '0',
   ),
   PhoneVerificationCountry(
@@ -261,6 +273,7 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     },
     example: '81234567',
     mobilePattern: r'[89]\d{7}',
+    maxNationalDigits: 8,
   ),
   PhoneVerificationCountry(
     isoCode: 'VN',
@@ -276,6 +289,7 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     },
     example: '0912345678',
     mobilePattern: r'[35789]\d{8}',
+    maxNationalDigits: 9,
     trunkPrefix: '0',
   ),
   PhoneVerificationCountry(
@@ -292,6 +306,7 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     },
     example: '0412345678',
     mobilePattern: r'4\d{8}',
+    maxNationalDigits: 9,
     trunkPrefix: '0',
   ),
   PhoneVerificationCountry(
@@ -308,6 +323,7 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     },
     example: '0211234567',
     mobilePattern: r'2\d{7,9}',
+    maxNationalDigits: 10,
     trunkPrefix: '0',
   ),
   PhoneVerificationCountry(
@@ -324,6 +340,7 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     },
     example: '0501234567',
     mobilePattern: r'5[024568]\d{7}',
+    maxNationalDigits: 9,
     trunkPrefix: '0',
   ),
   PhoneVerificationCountry(
@@ -340,6 +357,7 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     },
     example: '33123456',
     mobilePattern: r'[3567]\d{7}',
+    maxNationalDigits: 8,
   ),
   PhoneVerificationCountry(
     isoCode: 'KW',
@@ -355,6 +373,7 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     },
     example: '50012345',
     mobilePattern: r'(?:41|[569]\d)\d{6}',
+    maxNationalDigits: 8,
   ),
   PhoneVerificationCountry(
     isoCode: 'LK',
@@ -370,6 +389,7 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     },
     example: '0712345678',
     mobilePattern: r'7[0-8]\d{7}',
+    maxNationalDigits: 9,
     trunkPrefix: '0',
   ),
   PhoneVerificationCountry(
@@ -387,6 +407,7 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     example: '09012345678',
     // Mobile lines are 070, 080 and 090 followed by eight digits.
     mobilePattern: r'[789]0\d{8}',
+    maxNationalDigits: 10,
     trunkPrefix: '0',
   ),
   PhoneVerificationCountry(
@@ -404,6 +425,7 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     example: '51234567',
     // Eight digits; mobile lines start with 4 to 9 (landlines with 2 or 3).
     mobilePattern: r'[4-9]\d{7}',
+    maxNationalDigits: 8,
   ),
   PhoneVerificationCountry(
     isoCode: 'BS',
@@ -423,6 +445,7 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     example: '3591234',
     // Seven-digit local number after 242; the first digit is never 0 or 1.
     mobilePattern: r'[2-9]\d{6}',
+    maxNationalDigits: 7,
     // Numbers are often written with the area code (242-359-1234); no
     // exchange starts with 242, so dropping it is safe.
     trunkPrefix: '242',
@@ -441,6 +464,7 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     },
     example: '7412345',
     mobilePattern: r'[78]\d{6}',
+    maxNationalDigits: 7,
   ),
   PhoneVerificationCountry(
     isoCode: 'VU',
@@ -456,6 +480,7 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     },
     example: '5912345',
     mobilePattern: r'[57]\d{6}',
+    maxNationalDigits: 7,
   ),
   PhoneVerificationCountry(
     isoCode: 'FM',
@@ -471,6 +496,7 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     },
     example: '9201234',
     mobilePattern: r'9\d{6}',
+    maxNationalDigits: 7,
   ),
   PhoneVerificationCountry(
     isoCode: 'PG',
@@ -487,6 +513,7 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     example: '70123456',
     // Mobile lines moved to eight digits starting with 7 in 2014.
     mobilePattern: r'7\d{7}',
+    maxNationalDigits: 8,
   ),
   PhoneVerificationCountry(
     isoCode: 'BZ',
@@ -502,6 +529,7 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     },
     example: '6221234',
     mobilePattern: r'6\d{6}',
+    maxNationalDigits: 7,
   ),
   PhoneVerificationCountry(
     isoCode: 'MX',
@@ -520,6 +548,7 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     // the old 01/044/045 prefixes and the 1 after +52 are gone. Mobile and
     // fixed lines are not told apart by their digits.
     mobilePattern: r'[2-9]\d{9}',
+    maxNationalDigits: 10,
   ),
   PhoneVerificationCountry(
     isoCode: 'CO',
@@ -536,6 +565,7 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     example: '3211234567',
     // Mobile lines are ten digits starting with 3 (fixed lines with 60).
     mobilePattern: r'3\d{9}',
+    maxNationalDigits: 10,
   ),
   PhoneVerificationCountry(
     isoCode: 'CL',
@@ -552,6 +582,7 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     example: '912345678',
     // Every number has nine digits since 2016; mobile lines start with 9.
     mobilePattern: r'9\d{8}',
+    maxNationalDigits: 9,
   ),
   PhoneVerificationCountry(
     isoCode: 'DO',
@@ -574,6 +605,7 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     // seven-digit number whose first digit is never 0 or 1. Mobile and fixed
     // lines share the area codes.
     mobilePattern: r'8[024]9[2-9]\d{6}',
+    maxNationalDigits: 10,
     // Some people put the long-distance 1 in front (1 809 234 5678).
     trunkPrefix: '1',
   ),
@@ -592,6 +624,7 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     example: '61234567',
     // Mobile lines are eight digits starting with 6 (fixed lines seven).
     mobilePattern: r'6\d{7}',
+    maxNationalDigits: 8,
   ),
   PhoneVerificationCountry(
     isoCode: 'GT',
@@ -608,6 +641,7 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     example: '51234567',
     // Eight digits; mobile lines start with 3, 4 or 5 (fixed lines 2, 6, 7).
     mobilePattern: r'[345]\d{7}',
+    maxNationalDigits: 8,
   ),
   PhoneVerificationCountry(
     isoCode: 'HN',
@@ -624,6 +658,7 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     example: '91234567',
     // Eight digits; mobile lines start with 3, 7, 8 or 9 (fixed lines 2).
     mobilePattern: r'[3789]\d{7}',
+    maxNationalDigits: 8,
   ),
   PhoneVerificationCountry(
     isoCode: 'SV',
@@ -640,6 +675,7 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     example: '70123456',
     // Eight digits; mobile lines start with 6 or 7 (fixed lines 2).
     mobilePattern: r'[67]\d{7}',
+    maxNationalDigits: 8,
   ),
   PhoneVerificationCountry(
     isoCode: 'BO',
@@ -656,6 +692,7 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     example: '71234567',
     // Eight digits; mobile lines start with 6 or 7 (fixed lines 2, 3, 4).
     mobilePattern: r'[67]\d{7}',
+    maxNationalDigits: 8,
   ),
   PhoneVerificationCountry(
     isoCode: 'PY',
@@ -672,6 +709,7 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     example: '0981123456',
     // Mobile lines are nine digits starting with 9, written locally as 09...
     mobilePattern: r'9\d{8}',
+    maxNationalDigits: 9,
     trunkPrefix: '0',
   ),
   PhoneVerificationCountry(
@@ -689,6 +727,7 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     example: '0991234567',
     // Mobile lines are nine digits starting with 9, written locally as 09...
     mobilePattern: r'9\d{8}',
+    maxNationalDigits: 9,
     trunkPrefix: '0',
   ),
   PhoneVerificationCountry(
@@ -706,6 +745,7 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     example: '81234567',
     // Eight digits; mobile lines start with 5, 7 or 8 (fixed lines 2).
     mobilePattern: r'[578]\d{7}',
+    maxNationalDigits: 8,
   ),
   PhoneVerificationCountry(
     isoCode: 'BR',
@@ -723,6 +763,7 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     // Eleven digits: a two-digit area code (no 0 in it), then 9 and eight
     // digits. Fixed lines have eight digits after the area code.
     mobilePattern: r'[1-9]{2}9\d{8}',
+    maxNationalDigits: 11,
     // Some people write the long-distance 0 in front of the area code.
     trunkPrefix: '0',
   ),
@@ -904,6 +945,29 @@ class PhoneVerificationInput {
 final _separators = RegExp(r'[\s\-().]');
 final _digits = RegExp(r'^\d+$');
 
+PhoneVerificationCountry? _internationalCountry(String digits) {
+  for (final country in phoneVerificationCountries) {
+    if (country.internationalPrefixes.any(digits.startsWith)) return country;
+  }
+  return null;
+}
+
+/// Length check while typing. Keep partial prefixes and separators editable.
+/// Complete numbers still have to pass [readPhoneVerificationInput].
+bool phoneNumberFits(String input, PhoneVerificationCountry selected) {
+  final compact = input.replaceAll(_separators, '');
+  if (compact.startsWith('+')) {
+    final digits = compact.substring(1);
+    final country = _internationalCountry(digits);
+    if (country == null) return digits.length <= 15;
+    return digits.length <= country.dialCode.length + country.maxNationalDigits;
+  }
+  final trunk = selected.trunkPrefix;
+  final prefixLength =
+      trunk != null && compact.startsWith(trunk) ? trunk.length : 0;
+  return compact.length <= prefixLength + selected.maxNationalDigits;
+}
+
 /// Reads a local number for [selected], or any `+` number from an open
 /// country. Only the format is checked; the SMS provider verifies the line.
 /// A sale-only [selected] country never yields a number to text.
@@ -915,13 +979,7 @@ PhoneVerificationInput readPhoneVerificationInput(
   if (compact.startsWith('+')) {
     final digits = compact.substring(1);
     if (!_digits.hasMatch(digits)) return const PhoneVerificationInput._();
-    PhoneVerificationCountry? country;
-    for (final candidate in phoneVerificationCountries) {
-      if (candidate.internationalPrefixes.any(digits.startsWith)) {
-        country = candidate;
-        break;
-      }
-    }
+    final country = _internationalCountry(digits);
     if (country == null) {
       String? saleOnly;
       for (final entry in phoneSaleOnlyCountryPrefixes.entries) {

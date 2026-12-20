@@ -29,6 +29,7 @@ class PhoneCodeBoxes extends StatefulWidget {
     required this.fieldKey,
     required this.label,
     required this.hintText,
+    this.enabled = true,
     this.refusals = 0,
   });
 
@@ -36,6 +37,7 @@ class PhoneCodeBoxes extends StatefulWidget {
   final Key fieldKey;
   final Widget label;
   final String hintText;
+  final bool enabled;
 
   /// How many confirm attempts have been refused so far.
   final int refusals;
@@ -240,6 +242,7 @@ class _PhoneCodeBoxesState extends State<PhoneCodeBoxes>
               constraints: const BoxConstraints(minHeight: _boxHeight),
               child: TextField(
                 key: widget.fieldKey,
+                enabled: widget.enabled,
                 controller: widget.controller,
                 focusNode: _focus,
                 keyboardType: TextInputType.number,

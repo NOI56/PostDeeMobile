@@ -94,6 +94,14 @@ void main() {
     for (final country in phoneVerificationCountries) {
       final read = readPhoneVerificationInput(country.example, country);
       expect(read.e164, isNotNull, reason: country.isoCode);
+      expect(phoneNumberFits(country.example, country), isTrue,
+          reason: country.isoCode);
+      final longest = read.e164!.padRight(
+          1 + country.dialCode.length + country.maxNationalDigits, '0');
+      expect(readPhoneVerificationInput(longest, country).e164, longest);
+      expect(phoneNumberFits(longest, thailandPhoneCountry), isTrue);
+      expect(phoneNumberFits('${longest}0', thailandPhoneCountry), isFalse);
+      expect(readPhoneVerificationInput('${longest}0', country).e164, isNull);
       expect(read.e164, startsWith('+${country.dialCode}'));
       expect(read.country, same(country));
       expect(read.unsupportedCountry, isFalse);
@@ -191,6 +199,7 @@ void main() {
   for (final (input, selected, e164, detected) in accepted) {
     test('reads "$input" with $selected selected as $e164', () {
       final read = readPhoneVerificationInput(input, _country(selected));
+      expect(phoneNumberFits(input, _country(selected)), isTrue);
       expect(read.e164, e164);
       expect(read.country, same(_country(detected)));
       expect(read.unsupportedCountry, isFalse);

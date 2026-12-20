@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../core/localization/postdee_text.dart';
 
 import '../../core/auth/auth_session.dart';
@@ -328,6 +329,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
       return;
     }
 
+    FocusScope.of(context).unfocus();
     // Let the gateway retain its same-session resend token until sendCode claims
     // a new request; a changed number or disposed screen cancels it completely.
     _cancelVerification(cancelGateway: !isResend);
@@ -366,6 +368,8 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
         _step = _PhoneStep.enterCode;
         _startResendCooldown();
       });
+    } on TimeoutException {
+      if (_isCurrentOperation(generation)) _showError(apiTimeoutMessage);
     } on AuthSessionChangedException {
       if (_isCurrentOperation(generation)) {
         _showError('คำขอยืนยันหมดอายุ กรุณาส่งรหัสอีกครั้ง');
@@ -387,6 +391,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
       _handleSessionChanged();
       return;
     }
+    FocusScope.of(context).unfocus();
     final generation = _operationGeneration;
     setState(() {
       _isLoading = true;
@@ -543,13 +548,28 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
           TextField(
             key: const ValueKey('phone-verification-phone-field'),
             controller: _phoneController,
+            enabled: !_isLoading,
             keyboardType: TextInputType.phone,
+            inputFormatters: [
+              TextInputFormatter.withFunction((before, after) {
+                // Truncating a paste could send the SMS to another number.
+                // Allow deleting excess digits after switching countries.
+                if (phoneNumberFits(after.text, country) ||
+                    (after.text.length < before.text.length &&
+                        !phoneNumberFits(before.text, country))) {
+                  return after;
+                }
+                return before;
+              }),
+            ],
             decoration: InputDecoration(
               label: const _PhoneVerificationText('เบอร์โทร', softWrap: true),
               hintText: country.example.isEmpty ? null : country.example,
               helper: Text(
                 // Thai joins the two parts with a space, never a middle dot.
-                '$countryName${_phoneVerificationUsesThai(context) ? ' ' : ' · '}${_phoneVerificationText(context, 'แตะรหัสประเทศเพื่อเปลี่ยน', 'Tap the country code to change it')}',
+                _isLoading
+                    ? countryName
+                    : '$countryName${_phoneVerificationUsesThai(context) ? ' ' : ' · '}${_phoneVerificationText(context, 'แตะรหัสประเทศเพื่อเปลี่ยน', 'Tap the country code to change it')}',
                 style: Theme.of(context).inputDecorationTheme.helperStyle ??
                     Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -642,8 +662,8 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
           PostDeeBalancedWrap(child: Text(
             _phoneVerificationText(
                 context,
-                'ส่งรหัส 6 หลักไปที่ ${_phoneController.text.trim()}',
-                'A 6-digit code was sent to ${_phoneController.text.trim()}'),
+                'ส่งรหัส 6 หลักไปที่ $_sentPhone',
+                'A 6-digit code was sent to $_sentPhone'),
             style: TextStyle(
               fontSize: AppTheme.fontLabel,
               height: 1.5,
@@ -697,6 +717,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
           const SizedBox(height: AppTheme.spaceLg),
           PhoneCodeBoxes(
             fieldKey: const ValueKey('phone-verification-code-field'),
+            enabled: !_isLoading,
             controller: _codeController,
             label: const _PhoneVerificationText('รหัส OTP', softWrap: true),
             hintText: '123456',

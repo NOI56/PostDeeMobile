@@ -205,8 +205,16 @@ class FirebasePhoneVerificationGateway {
       );
       _request = request;
       _ensureCurrent(request);
+      // The native timeout covers automatic SMS retrieval only. Allow its
+      // callback to arrive first, but recover if no callback arrives at all.
+      final deadline = Timer(timeout + const Duration(seconds: 5), () {
+        // Never offer a retry while a claimed credential is being linked.
+        if (request.autoClosed) return;
+        _failStart(request, TimeoutException('No phone verification response'),
+            StackTrace.current);
+      });
       unawaited(_startVerification(request, forceResendingToken: resendToken));
-      return request.completer.future;
+      return request.completer.future.whenComplete(deadline.cancel);
     } catch (error, stackTrace) {
       _request?.cancelled = true;
       _request = null;

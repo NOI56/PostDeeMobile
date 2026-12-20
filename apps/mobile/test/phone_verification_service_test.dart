@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/features/auth/auth_controller.dart';
+import 'package:postdee_mobile/features/auth/phone_verification_screen.dart';
 import 'package:postdee_mobile/features/auth/phone_verification_service.dart';
 
 const _sessionA = AuthSession(userId: 'account-a', idToken: 'token-a');
@@ -169,6 +171,55 @@ Future<void> _flushAsync() async {
 }
 
 void main() {
+  testWidgets('a silent provider unlocks retry and late callbacks are ignored',
+      (tester) async {
+    final fixture = _Fixture();
+    final phone = find.byKey(const ValueKey('phone-verification-phone-field'));
+    final send = find.byKey(const ValueKey('phone-verification-send-code'));
+    await tester.pumpWidget(MaterialApp(
+      home: PhoneVerificationScreen(
+        sessionStore: fixture.store,
+        enableFirebaseAuth: true,
+        firebasePhoneVerificationGateway: fixture.gateway,
+      ),
+    ));
+    await tester.enterText(phone, '0812345678');
+    await tester.tap(send);
+    await tester.pump();
+    final old = fixture.auth.callbacks.single;
+    await tester.pump(const Duration(seconds: 65));
+    await tester.pump();
+    expect(find.text('ระบบตอบกลับช้าเกินไป กรุณาลองใหม่อีกครั้ง'), findsOneWidget);
+    expect(fixture.auth.phoneNumbers, ['+66812345678']);
+    old.completed(_credential());
+    await tester.pump();
+    expect(fixture.userA.linkCalls, 0);
+    await tester.enterText(phone, '0891234567');
+    await tester.tap(send);
+    await tester.pump();
+    old.sent('stale', 42);
+    old.timedOut('stale');
+    await tester.pump();
+    expect(find.text('กำลังส่งรหัส...'), findsOneWidget);
+    fixture.auth.callbacks.last.sent('new', 43);
+    await tester.pumpAndSettle();
+    expect(find.text('ส่งรหัส 6 หลักไปที่ +66891234567'), findsOneWidget);
+  });
+
+  testWidgets('a claimed automatic link can finish after the send deadline',
+      (tester) async {
+    final fixture = _Fixture();
+    fixture.userA.pendingLink = Completer<void>();
+    final result = fixture.gateway.sendCode('+66812345678');
+    fixture.auth.callbacks.single.completed(_credential());
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 70));
+    fixture.userA.pendingLink!.complete();
+    await tester.pump();
+    expect((await result).isAutoVerified, isTrue);
+    expect(fixture.userA.linkCalls, 1);
+  });
+
   test('resend reuses the provider token only for the same phone and session',
       () async {
     final fixture = _Fixture();

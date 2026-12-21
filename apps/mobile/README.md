@@ -20,15 +20,20 @@
   so a player still starting is not cut short. A waiting player that is not
   ready in time, or a spare the phone draws in software while the clip's own
   player uses the video chip (or whose decoder it does not report, checked
-  once its picture is drawn), falls back to the seek. A spare exists only
-  while the edit plays and goes when playing stops.
+  once its picture is drawn), falls back to the seek. There is one spare at
+  most, only while the edit plays; it goes when playing stops.
 - Also fixed: the editor's player load handed `whenComplete` the load itself to
   wait for, so a Play pressed before a clip's player had opened never started.
-- No new text. Tests: `test/clip_edit_playback_test.dart`, the "where the
+  Now it starts once the clip has opened, and only the latest Play counts.
+  When the next clip still opens at a seam, the clip before it stops there
+  instead of playing on past its end, and the next one starts once.
+- No new text. Tests: `test/clip_edit_playback_test.dart`,
+  `test/clip_edit_spare_players_test.dart`, the "where the
   player is now" cases in `test/clip_edit_playhead_test.dart`, and the
   "playing across a seam" cases in `test/clip_editor_screen_test.dart` (split,
-  cut-out part, added clip, a player still starting, a spare drawn in software
-  or with an unreported decoder), which fail on the old code.
+  cut-out part, added clip, players still opening or starting, a pause while
+  a spare opens or waits, a spare drawn in software or with an unreported
+  decoder), which all fail on the old code.
 - Device check on the Pixel_8 or the POCO: not yet.
 
 ## Website pages adopt competitors' strengths (2026-12-22)

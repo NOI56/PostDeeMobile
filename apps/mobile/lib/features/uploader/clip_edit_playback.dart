@@ -71,11 +71,12 @@ int? clipEditNextJump(ClipEditProject project, int index) {
   return null;
 }
 
-/// A second player per clip, so the next piece of the clip playing can wait
-/// at its start while a cut-out part between them is skipped.
+/// A second player for the clip playing, so its next piece can wait at its
+/// start while a cut-out part between them is skipped.
 ///
-/// Only made while the edit plays, and let go when it stops, so a paused
-/// editor holds one player per clip as before.
+/// One at a time, made only while the edit plays and let go when it stops,
+/// so a phone holds one player more than before while playing, and none
+/// more while the edit is paused.
 class ClipEditSparePlayers {
   ClipEditSparePlayers({
     required this.create,
@@ -100,28 +101,34 @@ class ClipEditSparePlayers {
   final _loads = <String, Future<VideoPlayerController?>>{};
   final _failed = <String>{};
   final _confirmed = Set<VideoPlayerController>.identity();
-  int _generation = 0;
+
+  /// The clip whose spare is wanted; null once playing has stopped. A spare
+  /// that opens for another clip is let go.
+  String? _wanted;
 
   /// Whether [player] is the spare of [sourceId].
   bool holds(String sourceId, VideoPlayerController player) =>
       identical(_spares[sourceId], player);
 
-  /// The spare player of [source], made and opened when it has none. Null
-  /// when one cannot be made, or an earlier one showed the clip worse (see
-  /// [confirm]).
+  /// The spare player of [source], made and opened when it has none; the
+  /// spare of any other clip is let go. Null when one cannot be made, or an
+  /// earlier one showed the clip worse (see [confirm]).
   Future<VideoPlayerController?> spareFor(ClipEditSource source) {
+    _wanted = source.id;
+    for (final id in _spares.keys.where((id) => id != source.id).toList()) {
+      drop(id);
+    }
     final existing = _spares[source.id];
     if (existing != null) return Future.value(existing);
     if (_failed.contains(source.id)) return Future.value();
     // A block body: an arrow would hand whenComplete the removed load itself
     // to wait for, and the load would never finish.
-    return _loads[source.id] ??= _load(source, _generation).whenComplete(() {
+    return _loads[source.id] ??= _load(source).whenComplete(() {
       _loads.remove(source.id);
     });
   }
 
-  Future<VideoPlayerController?> _load(
-      ClipEditSource source, int generation) async {
+  Future<VideoPlayerController?> _load(ClipEditSource source) async {
     VideoPlayerController player;
     try {
       player = create(File(source.path));
@@ -132,7 +139,7 @@ class ClipEditSparePlayers {
     var keep = false;
     try {
       await player.initialize().timeout(loadLimit);
-      if (generation != _generation || !isActive()) return null;
+      if (_wanted != source.id || !isActive()) return null;
       player.addListener(() => onTick(source.id));
       _spares[source.id] = player;
       keep = true;
@@ -192,6 +199,7 @@ class ClipEditSparePlayers {
 
   /// Lets go of the spare of [sourceId], when the clip's own player goes.
   void drop(String sourceId) {
+    if (_wanted == sourceId) _wanted = null;
     final player = _spares.remove(sourceId);
     if (player == null) return;
     _confirmed.remove(player);
@@ -199,10 +207,10 @@ class ClipEditSparePlayers {
   }
 
   /// Lets go of every spare, when playing stops or the editor closes. A
-  /// spare still opening is let go once it opens. A clip whose spare could
-  /// not be made is not tried again.
+  /// spare still opening is let go once it opens, unless playing wants it
+  /// again by then. A clip whose spare could not be made is not tried again.
   void dropAll() {
-    _generation++;
+    _wanted = null;
     for (final player in _spares.values) {
       unawaited(player.dispose().catchError((_) {}));
     }

@@ -280,6 +280,11 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
   ({String pieceId, VideoPlayerController player})? _waiting;
   int _waitGeneration = 0;
 
+  // The piece playing is about to start on while its player still opens; a
+  // newer start, a jump or a pause replaces the one before it.
+  String? _startingPieceId;
+  int _startGeneration = 0;
+
   bool _adding = false;
   String? _toast;
   bool _toastWarning = false;
@@ -580,6 +585,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
 
   void _playerTick(String sourceId) {
     if (!_playing || sourceId != _activeSourceId || !_current) return;
+    if (_startingPieceId != null) return;
     final controller = _players[sourceId];
     if (controller == null) return;
     final project = _history!.current;
@@ -638,6 +644,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     final waiting = _waiting;
     _waiting = null;
     _waitGeneration++;
+    _startGeneration++;
     _playhead.reset();
     _time = project.startOf(index);
     final player = waiting?.player;
@@ -648,11 +655,16 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
         waiting.pieceId == piece.id &&
         player.value.isInitialized &&
         (identical(own, player) || _spares.holds(source.id, player));
+    final previous = _players[_activeSourceId ?? ''];
     if (!ready) {
       unawaited(_startPieceAt(_time));
+      if (!_playerReady.contains(source.id)) {
+        // The next clip still opens: nothing past the seam is shown or heard
+        // meanwhile.
+        unawaited(previous?.pause().catchError((_) {}));
+      }
       return;
     }
-    final previous = _players[_activeSourceId ?? ''];
     if (!identical(own, player)) {
       // The clip's spare player takes over; its own player becomes the
       // spare, for the clip's next cut-out part.
@@ -662,7 +674,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     _activePieceId = piece.id;
     _activeSourceId = source.id;
     unawaited(player.play().catchError((_) {
-      if (mounted && !_disposed) setState(() => _playing = false);
+      if (_current && identical(_players[_activeSourceId], player)) _pause();
     }));
     if (previous != null && !identical(previous, player)) {
       unawaited(previous.pause().catchError((_) {}));
@@ -714,6 +726,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
   void _glideFrame() {
     final history = _history;
     if (!_playing || _userScrolling || history == null || !_current) return;
+    if (_startingPieceId != null) return;
     final project = history.current;
     var index = project.indexOfPiece(_activePieceId ?? '');
     if (index < 0) return;
@@ -769,10 +782,14 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     final position = project.positionAt(time);
     final piece = project.pieces[position.index];
     final source = project.sourceOf(piece);
+    final start = ++_startGeneration;
+    bool stale() => start != _startGeneration || !_playing || !_current;
+    _startingPieceId = piece.id;
     final controller = await _player(source);
-    if (!_current || !_playing) return;
+    if (stale()) return;
+    _startingPieceId = null;
     if (controller == null) {
-      setState(() => _playing = false);
+      _pause();
       return;
     }
     for (final entry in _players.entries) {
@@ -788,13 +805,13 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     try {
       await controller
           .seekTo(_duration(piece.startSeconds + position.offsetSeconds));
-      if (!_current || !_playing) return;
+      if (stale()) return;
       await controller.play();
     } catch (_) {
-      if (mounted) setState(() => _playing = false);
+      if (!stale()) _pause();
       return;
     }
-    if (_current && _playing) unawaited(_waitAtNextPiece());
+    if (!stale()) unawaited(_waitAtNextPiece());
   }
 
   void _pause() {
@@ -802,6 +819,8 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     _playhead.reset();
     _waiting = null;
     _waitGeneration++;
+    _startingPieceId = null;
+    _startGeneration++;
     if (!_disposed && (_glideTicker?.isActive ?? false)) _glideTicker!.stop();
     for (final controller in _players.values) {
       if (controller.value.isPlaying) {

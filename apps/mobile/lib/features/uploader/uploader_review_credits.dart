@@ -9,6 +9,17 @@ part of 'uploader_screen.dart';
 typedef _ReviewCreditLine = ({String text, bool short});
 
 extension _UploaderReviewCredits on _UploaderScreenState {
+  /// Post credits a send of [platforms] uses on [subscription]'s plan: one
+  /// per channel, reminder channels free on Pro and Business. The review
+  /// line and both send checks count with this, so they always agree.
+  int _postCreditsCharged(SubscriptionStatusResult subscription,
+      Iterable<SocialPlatform> platforms) {
+    final freeReminders = reminderPostsFreeOnPlan(subscription.plan);
+    return platforms
+        .where((platform) => !(freeReminders && _isReminderChannel(platform)))
+        .length;
+  }
+
   /// The send is scheduled, or some of its channels are: the confirm button
   /// then reads "ยืนยันตั้งเวลา" without a channel count (as
   /// [_reviewConfirmLabel] decides).
@@ -47,10 +58,7 @@ extension _UploaderReviewCredits on _UploaderScreenState {
     }
     final available = _spendablePostCredits(quota);
     if (available == null || available < 0) return null;
-    final freeReminders = reminderPostsFreeOnPlan(quota.plan);
-    final cost = _platformsToSend(_separateSendPlan)
-        .where((platform) => !(freeReminders && _isReminderChannel(platform)))
-        .length;
+    final cost = _postCreditsCharged(quota, _platformsToSend(_separateSendPlan));
     if (cost == 0) return null;
     if (available < cost) {
       return (

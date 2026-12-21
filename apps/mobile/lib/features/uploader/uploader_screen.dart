@@ -7086,7 +7086,8 @@ class _UploaderScreenState extends State<UploaderScreen>
         return null;
       }
 
-      // Each channel uses one post credit. Stop before a long upload when the
+      // Each channel uses one post credit (reminder channels are free on Pro
+      // and Business). Stop before a long upload when the
       // account clearly cannot cover the selection. Skip this once upload keys
       // are saved: a lost response may already have been accepted and charged,
       // and the server must answer that retry from the original request.
@@ -7095,7 +7096,8 @@ class _UploaderScreenState extends State<UploaderScreen>
       if (!subscription.unlimitedPosts &&
           submittedDraft.uploadedMedia == null &&
           _activeDraftUploadedMedia == null &&
-          _stopSendForPostCredits(subscription, submittedPlatforms.length)) {
+          _stopSendForPostCredits(subscription,
+              _postCreditsCharged(subscription, submittedPlatforms))) {
         return null;
       }
 

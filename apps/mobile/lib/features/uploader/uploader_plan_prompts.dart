@@ -111,7 +111,7 @@ extension _UploaderPlanPrompts on _UploaderScreenState {
       PlatformSchedulePlan? separatePlan, DateTime? scheduledAt) async {
     final saved = _postQuota;
     if (saved == null) return false;
-    final channels = _platformsToSend(separatePlan).length;
+    final platforms = _platformsToSend(separatePlan);
     final schedules = scheduledAt != null ||
         (separatePlan?.pendingParts(_selectedPlatforms).any(
                 (part) => part.scheduledAt != null) ??
@@ -124,7 +124,8 @@ extension _UploaderPlanPrompts on _UploaderScreenState {
         return _phoneVerificationSheet();
       }
       return _activeDraftUploadedMedia == null
-          ? _postCreditsSheet(subscription, channels)
+          ? _postCreditsSheet(
+              subscription, _postCreditsCharged(subscription, platforms))
           : null;
     }
 

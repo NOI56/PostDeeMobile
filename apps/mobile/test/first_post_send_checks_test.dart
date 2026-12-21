@@ -322,6 +322,24 @@ void main() {
       expect(_summary('ครั้งนี้ใช้ 1 จาก 40 เครดิตโพสต์'), findsOneWidget);
     });
 
+    testWidgets(
+        'a send the line says fits is not refused for its reminder channel',
+        (tester) async {
+      final fixture = _Fixture([
+        _reminder(ReminderAccountKind.personal, 'rem-ig'),
+        _automatic('YOUTUBE_SHORTS', 'yt1'),
+      ])
+        ..quota = _paid('PRO', left: 1);
+      await _toReview(
+          tester, fixture, const ['INSTAGRAM_PERSONAL', 'YOUTUBE_SHORTS']);
+      expect(_summary('ครั้งนี้ใช้ 1 จาก 1 เครดิตโพสต์'), findsOneWidget);
+      await _tap(tester, _key('publish-review-confirm'));
+      await tester.pumpAndSettle();
+      expect(_key('uploader-plans-sheet-open'), findsNothing);
+      expect(fixture.posts.expand((post) => post.platforms),
+          unorderedEquals(['INSTAGRAM_PERSONAL', 'YOUTUBE_SHORTS']));
+    });
+
     testWidgets('reminder channels alone on Pro keep the plain summary',
         (tester) async {
       final fixture = _Fixture([

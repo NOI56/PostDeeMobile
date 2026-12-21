@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import {
   DEFAULT_PACKAGE,
+  PlayApiError,
   UsageError,
   buildTrackUpdate,
   checkAccess,
@@ -230,6 +231,42 @@ test('uploadDraftRelease never commits a release that is not a draft', async () 
   const commits = transport.calls.filter((call) => call.url.includes(':commit'));
   assert.equal(commits.length, 1);
   assert.match(commits[0].url, /changesNotSentForReview=true$/);
+});
+
+test('uploadDraftRelease commits the draft without the parameter when Play refuses it', async () => {
+  const transport = fakeTransport();
+  const original = transport.json;
+  transport.json = async (method, url, body) => {
+    if (url.endsWith(':commit?changesNotSentForReview=true')) {
+      transport.calls.push({ method, url, body });
+      throw new PlayApiError(
+        method,
+        url,
+        400,
+        JSON.stringify({
+          error: {
+            message:
+              'Changes are sent for review automatically. The query parameter changesNotSentForReview must not be set.',
+          },
+        }),
+      );
+    }
+    return original(method, url, body);
+  };
+  const result = await run(transport);
+  assert.deepEqual(transport.calls.slice(-2).map(step), [
+    'POST /edits/edit-1:commit?changesNotSentForReview=true',
+    'POST /edits/edit-1:commit',
+  ]);
+  assert.equal(transport.calls.find((call) => call.method === 'PUT').body.releases.at(-1).status, 'draft');
+  assert.equal(result.versionCode, '2035');
+});
+
+test('uploadDraftRelease does not retry the commit after any other error', async () => {
+  const transport = fakeTransport({ failOn: ':commit' });
+  await assert.rejects(run(transport), /fake failure at :commit/);
+  assert.equal(transport.calls.filter((call) => call.url.includes(':commit')).length, 1);
+  assert.equal(transport.calls.at(-1).method, 'DELETE');
 });
 
 test('uploadDraftRelease stops before uploading when the track holds a draft', async () => {

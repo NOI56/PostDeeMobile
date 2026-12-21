@@ -204,11 +204,23 @@ export const createPlayApi = ({ packageName, transport }) => {
       ),
     validateEdit: (editId) => transport.json('POST', `${edit(editId)}:validate`),
     // changesNotSentForReview keeps the committed change out of review until
-    // someone sends it from Play Console.
-    commitEdit: (editId) => transport.json('POST', `${edit(editId)}:commit?changesNotSentForReview=true`),
+    // someone sends it from Play Console. Apps whose changes go to review
+    // automatically refuse the parameter; a draft release is not reviewed
+    // either way, so uploadDraftRelease then commits without it.
+    commitEdit: (editId, { changesNotSentForReview = true } = {}) =>
+      transport.json(
+        'POST',
+        changesNotSentForReview ? `${edit(editId)}:commit?changesNotSentForReview=true` : `${edit(editId)}:commit`,
+      ),
     deleteEdit: (editId) => transport.json('DELETE', edit(editId)),
   };
 };
+
+// Google Play answers HTTP 400 "Changes are sent for review automatically.
+// The query parameter changesNotSentForReview must not be set." for apps
+// without managed publishing.
+export const isAutomaticReviewRefusal = (error) =>
+  error instanceof PlayApiError && error.status === 400 && /changesNotSentForReview/.test(error.message);
 
 const summarizeReleases = (track) =>
   (Array.isArray(track?.releases) ? track.releases : []).map((release) => ({
@@ -262,7 +274,15 @@ export const uploadDraftRelease = async ({
     const body = buildTrackUpdate(current, { track, versionCode, releaseNotes, releaseName });
     await api.updateTrack(editId, track, body);
     await api.validateEdit(editId);
-    await api.commitEdit(editId);
+    try {
+      await api.commitEdit(editId);
+    } catch (error) {
+      if (!isAutomaticReviewRefusal(error)) throw error;
+      // The edit holds only a draft release, which Google Play does not
+      // review, so committing without the parameter still sends nothing.
+      log('Google Play refused changesNotSentForReview for this app; committing the draft without it.');
+      await api.commitEdit(editId, { changesNotSentForReview: false });
+    }
     committed = true;
     return { editId, versionCode: String(bundle.versionCode), sha256: bundle.sha256 ?? aabSha256, track };
   } finally {

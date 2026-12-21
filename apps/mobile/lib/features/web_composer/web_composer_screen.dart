@@ -32,6 +32,7 @@ import '../shared/postdee_skeleton.dart';
 import '../shared/postdee_status_sheet.dart';
 import '../shared/postdee_success_mark.dart';
 import '../shared/postdee_time_picker.dart';
+import '../shared/postdee_time_zone_note.dart';
 import '../uploader/caption_credit_shortage.dart'
     show
         captionBusinessMonthlyCreditsUsedUpEnglishMessage,
@@ -55,8 +56,11 @@ import '../uploader/uploader_localizations.dart'
     show accountSetUnavailableText, localizeUploaderMessage;
 import '../uploader/uploader_screen.dart'
     show aiCaptionStandardTimeLimit, aiCaptionWholeClipMaxBytes;
+import 'web_composer_drop_target.dart';
+import 'web_composer_file_drop.dart';
 import 'web_composer_gateway.dart';
 import 'web_composer_parts.dart';
+import 'web_composer_submit_parts.dart';
 import 'web_composer_text.dart';
 import 'web_composer_reminder_split.dart';
 import 'web_platform_settings_sheet.dart';
@@ -97,6 +101,7 @@ class WebComposerScreen extends StatefulWidget {
     required this.gateway,
     this.pickVideoFile = pickWebVideoFile,
     this.probeVideo = probeWebVideo,
+    this.listenForFileDrops = listenForWebComposerFileDrops,
     this.openConnections,
     this.onOpenCalendar,
     this.initialScheduleDate,
@@ -111,6 +116,10 @@ class WebComposerScreen extends StatefulWidget {
   final WebComposerGateway gateway;
   final WebVideoFilePicker pickVideoFile;
   final WebVideoProber probeVideo;
+
+  /// Video files dragged onto the page go through the same checks as a
+  /// picked file (competitor study 2026-12-22).
+  final WebComposerFileDropListener listenForFileDrops;
 
   /// Defaults to pushing [ConnectionsScreen].
   final WebComposerConnectionsOpener? openConnections;
@@ -151,6 +160,8 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   bool _probing = false;
   String? _videoError;
   int _videoGeneration = 0;
+  // A file from the computer is being dragged over the page.
+  bool _fileDragging = false;
 
   // A finished upload of [_uploadedFile], reused by a retry.
   UploadResult? _uploaded;
@@ -500,6 +511,23 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       return;
     }
     if (file == null || !mounted) return;
+    await _useVideoFile(file);
+  }
+
+  /// Files dropped on the page: one video, checked like a picked one.
+  void _useDroppedFiles(List<XFile> files) {
+    if (_busy || files.isEmpty) return;
+    if (files.length > 1) {
+      setState(() => _videoError =
+          _t('วางได้ทีละ 1 วิดีโอ', 'Drop one video at a time.'));
+      return;
+    }
+    unawaited(_useVideoFile(files.single));
+  }
+
+  /// A video from the file chooser or a drop: the size and type checks, then
+  /// reading its length and frame.
+  Future<void> _useVideoFile(XFile file) async {
     final contentType = webVideoContentType(file);
     if (contentType == null) {
       setState(() => _videoError = _t(
@@ -1121,57 +1149,66 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   // ----------------------------------------------------------------- submit
 
   /// What still stops posting, as one line of app copy, or null when ready.
-  String? _blockingProblem() {
+  String? _blockingProblem() => _blockingProblems().firstOrNull;
+
+  /// Everything that still stops posting, as app copy, in the order the
+  /// page asks for it; empty when ready.
+  List<String> _blockingProblems() {
+    final problems = <String>[];
     if (_file == null) {
-      return _t('เลือกวิดีโอก่อนโพสต์', 'Choose a video before posting.');
+      problems.add(_t('เลือกวิดีโอก่อนโพสต์', 'Choose a video before posting.'));
+    } else if (_probing) {
+      problems.add(_t('กำลังอ่านวิดีโอ...', 'Reading the video...'));
     }
-    if (_probing) return _t('กำลังอ่านวิดีโอ...', 'Reading the video...');
     if (_unavailableRequiredAccountSet != null) {
-      return localizeUploaderMessage(context, accountSetInvalidMessage);
-    }
-    if (_selected.isEmpty) {
-      return _t('เลือกอย่างน้อย 1 ช่องทาง', 'Choose at least one channel.');
+      problems.add(localizeUploaderMessage(context, accountSetInvalidMessage));
+    } else if (_selected.isEmpty) {
+      problems.add(
+          _t('เลือกอย่างน้อย 1 ช่องทาง', 'Choose at least one channel.'));
     }
     for (final platform in composerChannelOrder.where(_selected.contains)) {
       final problem = _durationProblem(platform);
-      if (problem != null) return _durationProblemText(platform, problem);
+      if (problem != null) {
+        problems.add(_durationProblemText(platform, problem));
+      }
     }
     if (_selected.contains(SocialPlatform.tiktok) && !_tikTokReady) {
-      return _t('ตั้งค่า TikTok ก่อนโพสต์', 'Set up TikTok before posting.');
+      problems.add(
+          _t('ตั้งค่า TikTok ก่อนโพสต์', 'Set up TikTok before posting.'));
     }
     final caption = _caption.text.trim();
     final youtubeOnlyWithTitle = _selected.length == 1 &&
         _selected.contains(SocialPlatform.youtubeShorts) &&
         _settings.youtubeTitle.trim().isNotEmpty;
     if (caption.isEmpty && !youtubeOnlyWithTitle) {
-      return _t('เพิ่มแคปชั่นก่อนโพสต์', 'Add a caption before posting.');
+      problems.add(
+          _t('เพิ่มแคปชั่นก่อนโพสต์', 'Add a caption before posting.'));
     }
-    final limit = _captionLimitText();
-    if (limit != null) return limit;
-    final commentLimit = _firstCommentTooLongText();
-    if (commentLimit != null) return commentLimit;
+    if (_captionLimitText() case final limit?) problems.add(limit);
+    if (_firstCommentTooLongText() case final comment?) problems.add(comment);
     if (_selected.contains(SocialPlatform.youtubeShorts) && !_youtubeReady) {
-      return _t('ตั้งค่า YouTube Shorts ก่อนโพสต์',
-          'Set up YouTube Shorts before posting.');
+      problems.add(_t('ตั้งค่า YouTube Shorts ก่อนโพสต์',
+          'Set up YouTube Shorts before posting.'));
     }
-    final schedule = _scheduleProblem();
-    if (schedule != null) return schedule;
+    if (_scheduleProblem() case final schedule?) problems.add(schedule);
     final subscription = _subscription;
     if (subscription != null) {
-      if (subscription.requiresPhoneVerification) return _phoneText();
       final welcomeStop = freeWelcomePostBlockedMessage(subscription);
-      if (welcomeStop != null) return _welcomeText(welcomeStop);
       final available = subscription.availablePostUnits;
       final count = _selected.length;
-      if (!subscription.unlimitedPosts &&
+      if (subscription.requiresPhoneVerification) {
+        problems.add(_phoneText());
+      } else if (welcomeStop != null) {
+        problems.add(_welcomeText(welcomeStop));
+      } else if (!subscription.unlimitedPosts &&
           available != null &&
           available < count) {
-        return _t(
+        problems.add(_t(
             'เครดิตโพสต์ไม่พอ โพสต์นี้ใช้ $count เครดิต เหลือ $available เครดิต',
-            'Not enough post credits: this post needs $count, you have $available.');
+            'Not enough post credits: this post needs $count, you have $available.'));
       }
     }
-    return null;
+    return problems;
   }
 
   String _phoneText() => _t(
@@ -1468,31 +1505,38 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) unawaited(_requestClose());
       },
-      child: Scaffold(
-        key: const ValueKey('web-composer-screen'),
-        backgroundColor: Colors.transparent,
-        body: SafeArea(
-          // The web page frame already gives this route 1080 px; the limit
-          // here keeps the page readable wherever else it is shown.
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                  maxWidth: PostDeeLayout.webComposerMaxWidth),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _header(context),
-                  Expanded(
-                    child: result != null
-                        ? _successView(context, result)
-                        : LayoutBuilder(
-                            builder: (context, constraints) =>
-                                PostDeeLayout.isWideWeb(constraints.maxWidth)
-                                    ? _wideLayout(context)
-                                    : _narrowLayout(context)),
-                  ),
-                ],
+      child: WebComposerDropTarget(
+        listen: widget.listenForFileDrops,
+        enabled: !_busy,
+        onDraggingChanged: (dragging) =>
+            setState(() => _fileDragging = dragging),
+        onDrop: _useDroppedFiles,
+        child: Scaffold(
+          key: const ValueKey('web-composer-screen'),
+          backgroundColor: Colors.transparent,
+          body: SafeArea(
+            // The web page frame already gives this route 1080 px; the limit
+            // here keeps the page readable wherever else it is shown.
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                    maxWidth: PostDeeLayout.webComposerMaxWidth),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _header(context),
+                    Expanded(
+                      child: result != null
+                          ? _successView(context, result)
+                          : LayoutBuilder(
+                              builder: (context, constraints) =>
+                                  PostDeeLayout.isWideWeb(constraints.maxWidth)
+                                      ? _wideLayout(context)
+                                      : _narrowLayout(context)),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -1590,7 +1634,8 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (file == null)
-            WebVideoPickArea(onPick: _busy ? null : _pickVideo)
+            WebVideoPickArea(
+                onPick: _busy ? null : _pickVideo, dropActive: _fileDragging)
           else
             WebPickedVideoCard(
               name: file.name,
@@ -1600,6 +1645,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
                   : '${formatWebVideoSize(_fileSize ?? 0)} · '
                       '${formatWebVideoDuration(probe.duration)}',
               onChange: _busy ? null : _pickVideo,
+              dropActive: _fileDragging,
             ),
           if (_videoError case final error?) ...[
             const SizedBox(height: AppTheme.spaceSm),
@@ -2047,6 +2093,15 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
                 onPickCustomDate: () => unawaited(_pickScheduleDate()),
               ),
             ),
+            // Said once, where the time is chosen; every time on the page
+            // is the member's own clock time.
+            if (_scheduled) ...[
+              const SizedBox(height: AppTheme.spaceSm),
+              PostDeeBalancedWrap(
+                  child: Text(postDeeLocalTimeZoneNote(context, now: widget.now()),
+                      key: const ValueKey('web-composer-time-zone'),
+                      style: AppTheme.captionText)),
+            ],
             if (_scheduleError case final error?) ...[
               const SizedBox(height: AppTheme.spaceSm),
               Semantics(
@@ -2065,8 +2120,8 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     final subscription = _subscription;
     final count = _selected.length;
     final at = _scheduledAt;
-    final problem = _blockingProblem();
-    final canPost = !_busy && problem == null;
+    final problems = _blockingProblems();
+    final canPost = !_busy && problems.isEmpty;
     final language = postDeeLanguageCode(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2112,9 +2167,9 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
           child: FilledButton(
             key: const ValueKey('web-composer-submit'),
             onPressed: canPost ? () => unawaited(_submit()) : null,
-            child: PostDeeBalancedWrap(child: Text(_scheduled
-                ? _t('ตั้งเวลาโพสต์', 'Schedule post')
-                : _t('โพสต์', 'Post'))),
+            child: PostDeeBalancedWrap(
+                child: Text(webComposerSubmitLabel(context,
+                    count: count, scheduled: _scheduled))),
           ),
         ),
         if (_submitError case final error?) ...[
@@ -2138,12 +2193,11 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
             icon: Icons.info_outline_rounded,
             message: keepWordsTogether(note),
           ),
-        ] else if (problem != null && _phase == _SubmitPhase.idle) ...[
+        ] else if (problems.isNotEmpty && _phase == _SubmitPhase.idle) ...[
           const SizedBox(height: AppTheme.spaceSm),
-          PostDeeBalancedWrap(child: Text(keepWordsTogether(problem),
+          WebComposerMissingSteps(
               key: const ValueKey('web-composer-next-step'),
-              textAlign: TextAlign.center,
-              style: AppTheme.captionText)),
+              problems: problems),
         ],
       ],
     );

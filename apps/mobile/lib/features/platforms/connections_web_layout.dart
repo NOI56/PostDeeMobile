@@ -71,23 +71,31 @@ class _ConnectionsWebLayout extends StatelessWidget {
           builder: (context, constraints) => _ChannelGrid(
             twoColumns: constraints.maxWidth >= _webChannelsTwoColumnMinWidth,
             cards: [
-              for (final platform in connectablePlatforms)
-                // Instagram and Facebook with kinds added
-                // (connections_kind_groups.dart).
-                if (s._showsKindGroup(platform))
-                  _WebKindGroupCard(
-                    key: ValueKey('web-channel-card-${platform.apiValue}'),
-                    state: s,
-                    brand: platform,
-                    waiting: waitingPlatform == platform,
-                  )
-                else
-                  _ChannelCard(
-                    key: ValueKey('web-channel-card-${platform.apiValue}'),
-                    state: s,
-                    platform: platform,
-                    waiting: waitingPlatform == platform,
-                  ),
+              // A channel that must be connected again comes first, with a
+              // stronger edge (competitor study 2026-12-22); the others keep
+              // their order.
+              for (final platform in _cardOrder(s))
+                _attentionEdge(
+                  platform,
+                  needsReconnect: _cardNeedsReconnect(s, platform),
+                  // Instagram and Facebook with kinds added
+                  // (connections_kind_groups.dart).
+                  card: s._showsKindGroup(platform)
+                      ? _WebKindGroupCard(
+                          key: ValueKey(
+                              'web-channel-card-${platform.apiValue}'),
+                          state: s,
+                          brand: platform,
+                          waiting: waitingPlatform == platform,
+                        )
+                      : _ChannelCard(
+                          key: ValueKey(
+                              'web-channel-card-${platform.apiValue}'),
+                          state: s,
+                          platform: platform,
+                          waiting: waitingPlatform == platform,
+                        ),
+                ),
             ],
           ),
         ),
@@ -101,7 +109,14 @@ class _ConnectionsWebLayout extends StatelessWidget {
           title: keepWordsTogether(
               webDestinationTitle(context, WebDestination.channels)),
           actions: [
-            Flexible(child: _summary(context)),
+            // Beside the refresh button, so the actions (and the bell the
+            // header adds after them) end at the header's right edge.
+            Flexible(
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: _summary(context),
+              ),
+            ),
             _refreshAction(context),
           ],
           bottom: sets != null && s._showsSetSelector(sets)
@@ -249,6 +264,48 @@ class _ConnectionsWebLayout extends StatelessWidget {
     );
   }
 
+  /// Whether [brand]'s card shows "ต้องเชื่อมต่ออีกครั้ง": its own account,
+  /// or in a group card any automatic kind, is connected but must be
+  /// connected again, and its plan still includes it.
+  static bool _cardNeedsReconnect(
+      _ConnectedPlatformsCardState s, SocialPlatform brand) {
+    if (!s._statusKnown) return false;
+    final kinds = s._showsKindGroup(brand) ? kindsOf(brand) : [brand];
+    return kinds.any((kind) {
+      if (kind.isReminder) return false;
+      final status = s._statusFor(kind);
+      return status != null &&
+          status.connected &&
+          status.needsReconnect &&
+          !s._planLocked(status);
+    });
+  }
+
+  /// The channels to connect again first, then the rest in their usual
+  /// order.
+  static List<SocialPlatform> _cardOrder(_ConnectedPlatformsCardState s) => [
+        for (final platform in connectablePlatforms)
+          if (_cardNeedsReconnect(s, platform)) platform,
+        for (final platform in connectablePlatforms)
+          if (!_cardNeedsReconnect(s, platform)) platform,
+      ];
+
+  /// [card] with a 2 px warning edge drawn over its hairline when it must be
+  /// connected again; its status pill keeps saying why.
+  Widget _attentionEdge(SocialPlatform platform,
+      {required bool needsReconnect, required Widget card}) {
+    if (!needsReconnect) return card;
+    return DecoratedBox(
+      key: ValueKey('web-channel-attention-${platform.apiValue}'),
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        border: Border.all(color: AppTheme.warning, width: 2),
+      ),
+      child: card,
+    );
+  }
+
   Widget _securityNote(BuildContext context) {
     final sentence = _text(
         context,
@@ -256,20 +313,110 @@ class _ConnectionsWebLayout extends StatelessWidget {
         'You sign in on the platform\'s own page. PostDee never sees your password.');
     final newTab = _text(context, 'หน้าเชื่อมต่อจะเปิดในแท็บใหม่',
         'The connection page opens in a new tab.');
-    return Row(
-      key: const ValueKey('profile-social-oauth-security-note'),
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(Icons.verified_user_outlined,
-            size: 18, color: AppTheme.textSecondary),
-        const SizedBox(width: AppTheme.spaceSm),
-        Expanded(
-          child: PostDeeBalancedWrap(child: Text(keepWordsTogether('$sentence $newTab'),
-              style: AppTheme.labelText)),
+        Row(
+          key: const ValueKey('profile-social-oauth-security-note'),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.verified_user_outlined,
+                size: 18, color: AppTheme.textSecondary),
+            const SizedBox(width: AppTheme.spaceSm),
+            Expanded(
+              child: PostDeeBalancedWrap(
+                  child: Text(keepWordsTogether('$sentence $newTab'),
+                      style: AppTheme.labelText)),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppTheme.spaceXs),
+        // The button's own padding lines its words up with the note's text,
+        // past the 18 px icon.
+        Padding(
+          padding: const EdgeInsetsDirectional.only(
+              start: 18),
+          child: TextButton(
+            key: const ValueKey('web-channels-connect-help'),
+            onPressed: () => unawaited(_showConnectHelp(context)),
+            style: TextButton.styleFrom(
+              foregroundColor: AppTheme.accentCyanInk,
+              minimumSize: const Size(0, PostDeeWebMetrics.headerActionSize),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: AppTheme.spaceSm),
+            ),
+            child: PostDeeOneLine(
+                child: Text(_text(context, 'เชื่อมไม่ติด?', "Can't connect?"))),
+          ),
         ),
       ],
     );
   }
+
+  /// Three short tips for a connection that does not finish in the browser
+  /// (competitor study 2026-12-22). They agree with the connect guide: the
+  /// platform's page uses the account this browser is signed in to, and the
+  /// page opens in a new tab.
+  Future<void> _showConnectHelp(BuildContext context) =>
+      showPostDeeSheet<void>(
+        context: context,
+        builder: (context) {
+          final tips = [
+            _text(
+                context,
+                'เข้าสู่ระบบบัญชีที่จะเชื่อมในแท็บอื่นของเบราว์เซอร์นี้ก่อน แล้วค่อยกดเชื่อมต่อ',
+                'First sign in to the account you want to connect in another tab of this browser, then connect.'),
+            _text(
+                context,
+                'ถ้าแท็บเชื่อมต่อไม่เปิด ให้อนุญาตป๊อปอัปสำหรับเว็บนี้ ถ้าเชื่อมผิดบัญชี ให้ออกจากระบบแพลตฟอร์มนั้นในเบราว์เซอร์ก่อน หรือเปิด PostDee ในหน้าต่างส่วนตัว',
+                'If the connection tab does not open, allow pop-ups for this site. If the wrong account connects, sign out of that platform in your browser first, or open PostDee in a private window.'),
+            _text(
+                context,
+                'เริ่มใหม่ในแท็บเดียว ปิดแท็บเชื่อมต่อที่ค้างไว้ แล้วกดเชื่อมต่ออีกครั้งจากหน้านี้',
+                'Start again in one tab: close any connection tabs still open, then connect again from this page.'),
+          ];
+          return SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              key: const ValueKey('web-channels-connect-help-sheet'),
+              padding: const EdgeInsets.only(bottom: AppTheme.spaceXl),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  PostDeeSheetHeader(
+                    title: _text(context, 'เชื่อมไม่ติด ลองทำแบบนี้',
+                        "Can't connect? Try this"),
+                    titleMaxLines: null,
+                    closeKey: const ValueKey('web-channels-connect-help-close'),
+                  ),
+                  for (final (index, tip) in tips.indexed)
+                    Padding(
+                      key: ValueKey('web-channels-connect-help-tip-${index + 1}'),
+                      padding: const EdgeInsets.fromLTRB(AppTheme.spaceLg,
+                          AppTheme.spaceSm, AppTheme.spaceLg, AppTheme.spaceSm),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                            width: AppTheme.spaceXl,
+                            child: Text('${index + 1}.',
+                                style: AppTheme.bodyStrong),
+                          ),
+                          Expanded(
+                            child: PostDeeBalancedWrap(
+                                child: Text(keepWordsTogether(tip),
+                                    style: AppTheme.bodyText)),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
 }
 
 /// Channel cards two to a row with matching heights, or one under another.
@@ -612,28 +759,35 @@ class _ChannelCard extends StatelessWidget {
         !s._isTransferConfirmationOpen &&
         !s._isFacebookPageSheetOpen &&
         !s._isWebOpenSheetOpen;
+    // Outlined (competitor study 2026-12-22): the sidebar's "สร้างโพสต์" is
+    // the website's one filled button, so a page of channel cards does not
+    // add a green button per card.
+    final text = PostDeeBalancedWrap(
+        child: Text(
+      label,
+      semanticsLabel: busy
+          ? '${_text(context, 'กำลังเชื่อมต่อ', 'Connecting')} ${platform.label}'
+          : '$label${reconnect ? ' ${platform.label}' : ''}${account == null || account.isEmpty ? '' : ' $account'}',
+    ));
     return Align(
       alignment: AlignmentDirectional.centerStart,
       child: PostDeePressFeedback(
-        child: FilledButton.icon(
+        child: OutlinedButton(
           key: ValueKey(reconnect
               ? 'profile-platform-reconnect-${platform.apiValue}'
               : 'profile-platform-connect-${platform.apiValue}'),
           onPressed: s._actionsLocked ? null : () => s._connect(platform),
           style: _buttonSize,
-          icon: spinning
-              ? const SizedBox.square(
-                  dimension: 16,
-                  child: CircularProgressIndicator(
-                      strokeWidth: 2, color: Colors.white),
-                )
-              : const Icon(Icons.link_rounded, size: 18),
-          label: PostDeeBalancedWrap(child: Text(
-            label,
-            semanticsLabel: busy
-                ? '${_text(context, 'กำลังเชื่อมต่อ', 'Connecting')} ${platform.label}'
-                : '$label${reconnect ? ' ${platform.label}' : ''}${account == null || account.isEmpty ? '' : ' $account'}',
-          )),
+          child: spinning
+              ? Row(mainAxisSize: MainAxisSize.min, children: [
+                  const SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  const SizedBox(width: AppTheme.spaceSm),
+                  Flexible(child: text),
+                ])
+              : text,
         ),
       ),
     );

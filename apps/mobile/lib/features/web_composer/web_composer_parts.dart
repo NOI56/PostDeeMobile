@@ -45,40 +45,48 @@ String formatWebVideoDuration(Duration duration) {
   return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
 }
 
-/// The dashed area shown before a video is chosen, with its one button.
+/// The dashed area shown before a video is chosen, with its one button. A
+/// video file can also be dragged onto the page; while one is over it, the
+/// area turns green and says to drop it.
 class WebVideoPickArea extends StatelessWidget {
-  const WebVideoPickArea({super.key, required this.onPick});
+  const WebVideoPickArea({
+    super.key,
+    required this.onPick,
+    this.dropActive = false,
+  });
 
   /// Null while the page is busy.
   final VoidCallback? onPick;
 
+  /// A file from the computer is being dragged over the page.
+  final bool dropActive;
+
   @override
   Widget build(BuildContext context) => CustomPaint(
-        painter: _DashedOutlinePainter(color: AppTheme.border),
+        key: const ValueKey('web-composer-drop-area'),
+        painter: _DashedOutlinePainter(
+          color: dropActive ? AppTheme.actionBackground : AppTheme.border,
+          fill: dropActive ? AppTheme.mint : null,
+          strokeWidth: dropActive ? 2 : 1.2,
+        ),
         child: Padding(
           padding: const EdgeInsets.symmetric(
               horizontal: AppTheme.spaceLg, vertical: AppTheme.spaceXl),
           child: Column(
             children: [
-              ExcludeSemantics(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: AppTheme.mint,
-                    borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppTheme.spaceMd),
-                    child: Icon(Icons.video_file_outlined,
-                        size: 28, color: AppTheme.accentCyanInk),
-                  ),
-                ),
+              // No tinted icon square above the title (owner rule
+              // 2026-12-01; the approved mockup of 2026-12-22 has none).
+              Semantics(
+                liveRegion: true,
+                child: PostDeeBalancedWrap(
+                    child: Text(
+                        dropActive
+                            ? webComposerText(context, 'วางวิดีโอที่นี่', 'Drop the video here')
+                            : webComposerText(context, 'ลากวิดีโอมาวาง หรือเลือกไฟล์จากคอม', 'Drag a video here or choose a file from your computer'),
+                        key: const ValueKey('web-composer-drop-title'),
+                        textAlign: TextAlign.center,
+                        style: AppTheme.bodyStrong)),
               ),
-              const SizedBox(height: AppTheme.spaceMd),
-              PostDeeBalancedWrap(child: Text(
-                  webComposerText(context, 'เลือกไฟล์วิดีโอจากคอม',
-                      'Choose a video file from your computer'),
-                  textAlign: TextAlign.center,
-                  style: AppTheme.bodyStrong)),
               const SizedBox(height: AppTheme.spaceXs),
               PostDeeBalancedWrap(child: Text(
                   webComposerText(context, 'MP4 หรือ MOV ไม่เกิน 500 MB',
@@ -87,11 +95,10 @@ class WebVideoPickArea extends StatelessWidget {
                   style: AppTheme.captionText)),
               const SizedBox(height: AppTheme.spaceLg),
               PostDeePressFeedback(
-                child: OutlinedButton.icon(
+                child: OutlinedButton(
                   key: const ValueKey('web-composer-pick-video'),
                   onPressed: onPick,
-                  icon: const Icon(Icons.folder_open_rounded, size: 18),
-                  label: PostDeeBalancedWrap(child: Text(
+                  child: PostDeeBalancedWrap(child: Text(
                       webComposerText(context, 'เลือกวิดีโอ', 'Choose video'))),
                 ),
               ),
@@ -109,6 +116,7 @@ class WebPickedVideoCard extends StatelessWidget {
     required this.details,
     required this.reading,
     required this.onChange,
+    this.dropActive = false,
   });
 
   final String name;
@@ -118,9 +126,15 @@ class WebPickedVideoCard extends StatelessWidget {
   final bool reading;
   final VoidCallback? onChange;
 
+  /// A file from the computer is being dragged over the page; dropping it
+  /// replaces this video.
+  final bool dropActive;
+
   @override
   Widget build(BuildContext context) => PostDeeCard(
+        key: const ValueKey('web-composer-picked-video'),
         padding: const EdgeInsets.all(AppTheme.spaceLg),
+        borderColor: dropActive ? AppTheme.actionBackground : null,
         child: Row(
           children: [
             ExcludeSemantics(
@@ -156,9 +170,16 @@ class WebPickedVideoCard extends StatelessWidget {
                       const SizedBox(width: AppTheme.spaceSm),
                     ],
                     Flexible(
-                      child: PostDeeBalancedWrap(child: Text(details,
-                          key: const ValueKey('web-composer-video-details'),
-                          style: AppTheme.captionText)),
+                      child: PostDeeBalancedWrap(
+                          child: Text(
+                              dropActive
+                                  ? webComposerText(context, 'วางเพื่อเปลี่ยนวิดีโอ', 'Drop to replace this video')
+                                  : details,
+                              key: const ValueKey('web-composer-video-details'),
+                              style: dropActive
+                                  ? AppTheme.captionText.copyWith(
+                                      color: AppTheme.accentCyanInk)
+                                  : AppTheme.captionText)),
                     ),
                   ]),
                 ],
@@ -362,19 +383,28 @@ class WebComposerSummaryRow extends StatelessWidget {
 
 /// A hairline dashed outline at the card radius.
 class _DashedOutlinePainter extends CustomPainter {
-  const _DashedOutlinePainter({required this.color});
+  const _DashedOutlinePainter({
+    required this.color,
+    this.fill,
+    this.strokeWidth = 1.2,
+  });
 
   final Color color;
+  final Color? fill;
+  final double strokeWidth;
 
   @override
   void paint(Canvas canvas, Size size) {
+    final shape = RRect.fromRectAndRadius(
+        Offset.zero & size, const Radius.circular(AppTheme.radiusLg));
+    if (fill case final fill?) {
+      canvas.drawRRect(shape, Paint()..color = fill);
+    }
     final paint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2;
-    final outline = Path()
-      ..addRRect(RRect.fromRectAndRadius(
-          Offset.zero & size, const Radius.circular(AppTheme.radiusLg)));
+      ..strokeWidth = strokeWidth;
+    final outline = Path()..addRRect(shape);
     const dash = 6.0;
     const gap = 5.0;
     for (final metric in outline.computeMetrics()) {
@@ -388,5 +418,7 @@ class _DashedOutlinePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _DashedOutlinePainter oldDelegate) =>
-      oldDelegate.color != color;
+      oldDelegate.color != color ||
+      oldDelegate.fill != fill ||
+      oldDelegate.strokeWidth != strokeWidth;
 }

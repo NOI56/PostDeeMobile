@@ -585,6 +585,19 @@ class _ProfileWebLayoutState extends State<_ProfileWebLayout> {
                 ),
               ),
             ),
+            // The zone the website shows times in, once (competitor study
+            // 2026-12-22): every time is stored in UTC and shown on the
+            // member's own clock.
+            _WebAccountRow(
+              label: _text('เขตเวลา', 'Time zone'),
+              value: PostDeeBalancedWrap(
+                child: Text(
+                  keepWordsTogether(postDeeLocalTimeZoneNote(context)),
+                  key: const ValueKey('web-account-time-zone'),
+                  style: AppTheme.bodyText,
+                ),
+              ),
+            ),
           ],
         );
       },
@@ -667,6 +680,14 @@ class _ProfileWebLayoutState extends State<_ProfileWebLayout> {
 
   // ----------------------------------------------------------------- danger
 
+  /// Whether the member may hold a plan bought in an app store: any plan
+  /// but a known free one, including while the plan is still loading or
+  /// failed to load.
+  bool get _mayHaveStoreSubscription {
+    final subscription = _s._subscription;
+    return subscription == null || subscription.isPaid;
+  }
+
   Widget _dangerCard() {
     final s = _s;
     final signOut = s.widget.onSignOut == null
@@ -706,6 +727,19 @@ class _ProfileWebLayoutState extends State<_ProfileWebLayout> {
               'Deleting your account cannot be undone. Your PostDee account data is permanently deleted.')),
           style: AppTheme.labelText,
         )),
+        // Said before the confirmation as well (competitor study
+        // 2026-12-22), for every plan but a known free one: a paid plan
+        // keeps renewing in the app store after the account is gone.
+        if (_mayHaveStoreSubscription) ...[
+          const SizedBox(height: AppTheme.spaceXs),
+          PostDeeBalancedWrap(child: Text(
+            keepWordsTogether(_text(
+                'การลบบัญชี PostDee ไม่ได้ยกเลิกแพ็กเกจที่สมัครใน App Store หรือ Google Play ถ้าไม่ต้องการให้ต่ออายุ ให้ยกเลิกที่นั่นก่อน',
+                'Deleting your PostDee account does not cancel a plan you subscribed to in the App Store or Google Play. To stop renewal, cancel it there first.')),
+            key: const ValueKey('web-account-delete-store-note'),
+            style: AppTheme.labelText,
+          )),
+        ],
       ],
     );
     final buttons = Wrap(

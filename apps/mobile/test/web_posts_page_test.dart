@@ -107,6 +107,15 @@ List<CalendarPostResult> _samplePosts() => [
 
 Finder _row(String id) => find.byKey(ValueKey('web-post-row-$id'));
 
+/// The status tab for [value] is the selected one (status moved from a menu
+/// to tabs above the table on 2026-12-22).
+void _expectStatusTab(WidgetTester tester, String value) {
+  expect(
+      tester.getSemantics(find.byKey(ValueKey('web-posts-status-tab-$value'))),
+      isSemantics(isSelected: true),
+      reason: value);
+}
+
 Future<_FakePostsApi> _pump(
   WidgetTester tester, {
   Size window = const Size(1440, 900),
@@ -153,7 +162,8 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('search and the filter menus narrow the table', (tester) async {
+  testWidgets('search, the status tabs and the filter menus narrow the table',
+      (tester) async {
     await _pump(tester);
 
     await tester.enterText(
@@ -172,8 +182,9 @@ void main() {
 
     await tester.enterText(find.byKey(const ValueKey('web-posts-search')), '');
     await tester.pumpAndSettle();
-    await _choose(tester, 'web-posts-status-filter', 'Delivered');
-    expect(find.text('Status: Delivered'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('web-posts-status-tab-PUBLISHED')));
+    await tester.pumpAndSettle();
+    _expectStatusTab(tester, 'PUBLISHED');
     expect(_row('delivered-1'), findsOneWidget);
     expect(_row('delivered-2'), findsOneWidget);
     expect(_row('failed-1'), findsNothing);
@@ -182,7 +193,9 @@ void main() {
     expect(_row('delivered-2'), findsOneWidget);
     expect(_row('delivered-1'), findsNothing);
 
-    await _choose(tester, 'web-posts-status-filter', 'Failed');
+    await tester.tap(find.byKey(const ValueKey('web-posts-status-tab-FAILED')));
+    await tester.pumpAndSettle();
+    _expectStatusTab(tester, 'FAILED');
     expect(_row('failed-1'), findsOneWidget);
     expect(_row('delivered-2'), findsNothing);
     expect(tester.takeException(), isNull);
@@ -311,7 +324,7 @@ void main() {
       destination: WebDestination.posts,
     ));
     await tester.pumpAndSettle();
-    expect(find.text('Status: Failed'), findsOneWidget);
+    _expectStatusTab(tester, 'FAILED');
     expect(_row('failed-1'), findsOneWidget);
     expect(_row('delivered-1'), findsNothing);
   });

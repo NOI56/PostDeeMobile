@@ -3,12 +3,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/layout/postdee_layout.dart';
 import '../../core/localization/postdee_localizations.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../billing/paywall_screen.dart';
 import '../home/home_screen.dart';
 import '../home/home_service_status_banner.dart';
+import '../home/home_stats_card.dart';
 import '../link_in_bio/link_in_bio_publication_status.dart';
 import '../platforms/connections_screen.dart'
     show connectablePlatforms, listedConnectablePlatforms;
@@ -30,6 +33,7 @@ import 'web_post_table.dart';
 import 'web_posts_page.dart';
 import 'web_shell_scope.dart';
 
+part 'web_home_attention_strip.dart';
 part 'web_home_channels_card.dart';
 part 'web_home_first_post_card.dart';
 
@@ -37,8 +41,11 @@ part 'web_home_first_post_card.dart';
 /// "แบบ 3"): the main column holds the seller's posts (three numbers in one
 /// card, or the first-post card while the account has no posts, then the
 /// latest posts as a table); the side column holds what is around them (the
-/// next scheduled posts, each channel with its state, the store link). Below
-/// [_WebHomeBodyState._twoColumnMinWidth] the side column moves under.
+/// next scheduled posts, post stats while the plan shows them, each channel
+/// with its state, the store link). Below
+/// [_WebHomeBodyState._twoColumnMinWidth] the side column moves under; a
+/// strip at the top of the main column names what needs the member
+/// (channels to connect again, failed posts) only while something does.
 ///
 /// It reads the same sources as the phone's Home ([WebShellScope]'s loaders,
 /// or the API when a loader is null) and keeps its states: skeletons while
@@ -50,6 +57,8 @@ class WebHomePage extends StatelessWidget {
     super.key,
     this.loadLinkProfile,
     this.loadServiceStatus,
+    this.loadPostStatsSummary,
+    this.loadPostStatsPosts,
     this.apiClient,
     this.now,
   });
@@ -57,6 +66,8 @@ class WebHomePage extends StatelessWidget {
   /// Test seams; null reads the API as the phone's Home does.
   final HomeLinkProfileLoader? loadLinkProfile;
   final HomeServiceStatusLoader? loadServiceStatus;
+  final PostStatsSummaryLoader? loadPostStatsSummary;
+  final PostStatsPostsLoader? loadPostStatsPosts;
   final PostDeeApiClient? apiClient;
   final DateTime Function()? now;
 
@@ -104,6 +115,8 @@ class WebHomePage extends StatelessWidget {
             key: ValueKey(('web-home', scope.ownerUserId)),
             loadLinkProfile: loadLinkProfile,
             loadServiceStatus: loadServiceStatus,
+            loadPostStatsSummary: loadPostStatsSummary,
+            loadPostStatsPosts: loadPostStatsPosts,
             apiClient: apiClient,
             now: now,
           ),
@@ -194,12 +207,16 @@ class _WebHomeBody extends StatefulWidget {
     super.key,
     required this.loadLinkProfile,
     required this.loadServiceStatus,
+    required this.loadPostStatsSummary,
+    required this.loadPostStatsPosts,
     required this.apiClient,
     required this.now,
   });
 
   final HomeLinkProfileLoader? loadLinkProfile;
   final HomeServiceStatusLoader? loadServiceStatus;
+  final PostStatsSummaryLoader? loadPostStatsSummary;
+  final PostStatsPostsLoader? loadPostStatsPosts;
   final PostDeeApiClient? apiClient;
   final DateTime Function()? now;
 
@@ -213,6 +230,7 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
   static const upNextRows = 3;
 
   late final PostDeeApiClient _api = widget.apiClient ?? PostDeeApiClient();
+  final _statsKey = GlobalKey<HomeStatsCardState>();
 
   List<PostSummaryResult> _recent = const [];
   bool _recentLoaded = false;
@@ -277,6 +295,8 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
         _loadWindow(),
         _loadConnections(),
         _loadProfile(),
+        // The stats card reads its own numbers; coming back reads them again.
+        if (_statsKey.currentState case final stats?) stats.refresh(),
       ]);
 
   bool _current(int generation) => mounted && generation == _generation;
@@ -463,23 +483,59 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
   /// The account has no posts at all: the latest-posts read came back empty.
   bool get _firstPost => _recentLoaded && !_recentFailed && _recent.isEmpty;
 
+  /// The channels whose row says "Reconnect", in the card's order.
+  List<SocialPlatform> get _reconnectPlatforms => [
+        for (final platform in _listed)
+          if (_connectionResults[platform.apiValue]?.needsReconnect == true)
+            platform,
+      ];
+
   @override
   Widget build(BuildContext context) {
     final scope = WebShellScope.of(context);
     final firstPost = _firstPost;
+    final reconnect = _reconnectPlatforms;
+    final subscription = scope.subscription;
+    // A new account with no channel at all: connecting is the first step. A
+    // channel to connect again is the strip's to name.
+    final connectFirst = firstPost &&
+        _connected != null &&
+        _connected!.isEmpty &&
+        reconnect.isEmpty;
+    final attention = _WebHomeAttentionStrip(
+      reconnect: reconnect,
+      failedPosts: _window?.failed ?? 0,
+      failedCapped: _window?.capped ?? false,
+      onReconnect: () => scope.open(WebDestination.channels),
+      onViewFailed: () => openWebPostsWithStatus(scope, 'FAILED'),
+    );
+    final postStats = subscription?.postStats ?? PostStatsAccess.off;
     return PostDeeWebPageBody(
       child: LayoutBuilder(builder: (context, constraints) {
         final width = constraints.maxWidth;
         final twoColumns = width >= _twoColumnMinWidth;
-        final mainWidth = twoColumns ? width - _railWidth - _gap : width;
+        final railWidth =
+            width >= _wideRailMinWidth ? _railWidth : _narrowRailWidth;
+        final mainWidth = twoColumns ? width - railWidth - _gap : width;
         final main = Column(
           key: const ValueKey('web-home-main'),
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // What needs the member comes first (owner-approved mockup
+            // 2026-12-22), at the top of the main column.
+            if (attention.visible) ...[
+              attention,
+              const SizedBox(height: _gap),
+            ],
             if (firstPost)
               _WebHomeFirstPostCard(
                 isActive: scope.isActive(WebDestination.home),
                 onCreate: () => unawaited(scope.openComposer()),
+                onConnect: connectFirst
+                    ? () => scope.open(WebDestination.channels)
+                    : null,
+                phoneVerificationNeeded:
+                    subscription?.requiresPhoneVerification == true,
               )
             else
               _buildTiles(scope),
@@ -495,6 +551,12 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
             if (!firstPost) ...[
               _buildUpNextCard(scope),
               const SizedBox(height: _gap),
+              // Post stats (paid plans) or the locked teaser (Basic), the
+              // phone Home's own card; nothing to count before a first post.
+              if (postStats.enabled) ...[
+                _buildStatsCard(scope, postStats),
+                const SizedBox(height: _gap),
+              ],
             ],
             _WebHomeChannelsCard(
               listed: _listed,
@@ -526,7 +588,7 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
                 children: [
                   Expanded(child: main),
                   const SizedBox(width: _gap),
-                  SizedBox(width: _railWidth, child: rail),
+                  SizedBox(width: railWidth, child: rail),
                 ],
               )
             else ...[
@@ -545,9 +607,38 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
   /// The side column's width beside the main column.
   static const _railWidth = 340.0;
 
+  /// The side column on a 1280-1366 px laptop, so the columns stay side by
+  /// side instead of the side column falling under (study 2026-12-22).
+  static const _narrowRailWidth = 300.0;
+
+  /// From this body width the side column takes its full [_railWidth].
+  static const _wideRailMinWidth = 1040.0;
+
   /// Below this body width the side column moves under the main column, so
-  /// the latest-posts table keeps room for its columns.
-  static const _twoColumnMinWidth = 1000.0;
+  /// the latest-posts table keeps room for its columns. A 1280 px window
+  /// (968 px of body) keeps two columns; a 1024 px one (712 px) stacks.
+  static const _twoColumnMinWidth = 920.0;
+
+  // ------------------------------------------------------------ post stats
+
+  Widget _buildStatsCard(WebShellScope scope, PostStatsAccess access) {
+    // Plans open as a website page beside the sidebar with Home in its
+    // breadcrumb, as Store link opens them.
+    void openPlans() => unawaited(scope.pushPage<void>(PostDeeWebPageRoute<void>(
+          builder: (_) => PaywallScreen(
+            webParentTitle: webDestinationTitle(context, WebDestination.home),
+          ),
+        )));
+    if (!access.included) return HomeStatsTeaser(onOpenPaywall: openPlans);
+    return HomeStatsCard(
+      key: _statsKey,
+      isActive: scope.isActive(WebDestination.home),
+      loadSummary: widget.loadPostStatsSummary,
+      loadPosts: widget.loadPostStatsPosts,
+      onOpenPaywall: openPlans,
+      now: widget.now,
+    );
+  }
 
   // ------------------------------------------------------------------ tiles
 
@@ -600,11 +691,11 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
       key: const ValueKey('web-home-tile-failed'),
       label: _text('ส่งไม่สำเร็จใน 7 วันล่าสุด', 'Failed in the last 7 days'),
       value: window == null ? null : count(failedCount),
-      detail: window == null
+      // With failed posts the attention strip above says what to do, so
+      // the tile shows only the number.
+      detail: window == null || failedCount > 0
           ? null
-          : failedCount > 0
-              ? _text('กดเพื่อดูสาเหตุ', 'Open to see why')
-              : _text('ไม่มีโพสต์ที่ส่งไม่สำเร็จ', 'No failed posts'),
+          : _text('ไม่มีโพสต์ที่ส่งไม่สำเร็จ', 'No failed posts'),
       problem: failedCount > 0,
       loading: loading,
       onTap: () => openWebPostsWithStatus(scope, 'FAILED'),

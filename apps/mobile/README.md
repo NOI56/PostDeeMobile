@@ -1,5 +1,31 @@
 # PostDee Mobile
 
+## Playing across a cut in the clip editor no longer hitches (2026-12-22)
+
+- Owner report 2026-12-22 (phone screenshot of the clip editor with a split
+  clip): playing in the editor hitched a little at the cut, while the finished
+  clip played smoothly.
+- Cause: at every seam the editor sought the player to the next piece's start,
+  and noticed the seam only at the player's next position report (ten a
+  second), so up to a tenth of a second late. Where the next piece carries
+  straight on (a split), the picture stepped back and waited for the seek.
+- Now (`clip_edit_playback.dart`): a seam a split left plays straight through,
+  with no seek. Before any other seam (a part cut out between two pieces, or
+  an added clip) the next piece's player waits at its start, paused, with its
+  picture drawn: the other clip's own player, or a second player of the same
+  clip, which takes over and leaves the first as its spare. Playing moves on
+  the frame the seam is due, from the play line's per-frame estimate
+  (`ClipEditPlayheadGlide.ahead`), not at the next report. A waiting player
+  that is not ready in time, or that the phone could only draw in software
+  while the clip's own player uses the video chip, falls back to the seek. A
+  spare exists only while the edit plays and goes when playing stops.
+- Also fixed: the editor's player load handed `whenComplete` the load itself to
+  wait for, so a Play pressed before a clip's player had opened never started.
+- No new text. Tests: `test/clip_edit_playback_test.dart` and three playing
+  cases in `test/clip_editor_screen_test.dart` (split, cut-out part, added
+  clip), which fail on the old code.
+- Device check on the Pixel_8 or the POCO: not yet.
+
 ## Shorter first post: credits on review, phone at the moment it matters (2026-12-21)
 
 - Codex reviewed the first-post experience (brief of 2026-12-18). The owner

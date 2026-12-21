@@ -42,6 +42,15 @@ class ClipEditPlayheadGlide {
     return _shown = math.max(shown, target);
   }
 
+  /// Where the player is at clock [now] by its last report, with no limit:
+  /// the editor moves on to the next piece on the frame its seam is due, not
+  /// at the report after it. Null before the first report.
+  double? ahead(double now) {
+    final reported = _reported;
+    if (reported == null) return null;
+    return reported + (now - _reportedAt).clamp(0.0, maxLead).toDouble();
+  }
+
   /// Forgets the reports, after a pause or a seek.
   void reset() {
     _reported = null;

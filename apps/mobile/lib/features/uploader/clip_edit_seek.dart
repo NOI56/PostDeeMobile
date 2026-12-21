@@ -5,6 +5,72 @@ import 'package:video_player/video_player.dart';
 
 import 'video_scrubbing.dart';
 
+/// How long [clipEditSeekAndShow] waits, after a seek returns, for the player
+/// to say it is fetching the picture. Android says so; other players finish
+/// the seek before it returns, so they do not wait.
+Duration get clipEditSeekStartGrace =>
+    defaultTargetPlatform == TargetPlatform.android
+        ? const Duration(milliseconds: 50)
+        : Duration.zero;
+
+/// Seeks [player] to [target] and waits until it has drawn the picture there:
+/// until the buffering the seek starts has ended, at most [pictureLimit]. A
+/// player that has not started buffering [startGrace] after the seek returns
+/// has drawn it. [onWait] gets, before the seek is sent, a callback that ends
+/// the wait early.
+Future<void> clipEditSeekAndShow(
+  VideoPlayerController player,
+  Duration target, {
+  required Duration startGrace,
+  Duration pictureLimit = const Duration(seconds: 2),
+  void Function(VoidCallback endWait)? onWait,
+}) async {
+  final shown = Completer<void>();
+  var fetching = false;
+  Timer? timer;
+  void finish() {
+    timer?.cancel();
+    if (!shown.isCompleted) shown.complete();
+  }
+
+  void startFetching() {
+    fetching = true;
+    timer?.cancel();
+    timer = Timer(pictureLimit, finish);
+  }
+
+  void listener() {
+    final value = player.value;
+    if (value.hasError) {
+      finish();
+    } else if (value.isBuffering) {
+      if (!fetching) startFetching();
+    } else if (fetching) {
+      finish();
+    }
+  }
+
+  // Still fetching an earlier picture: this seek ends with the same
+  // buffering, so wait for its end.
+  if (player.value.isBuffering) startFetching();
+  onWait?.call(finish);
+  player.addListener(listener);
+  try {
+    await player.seekTo(target);
+    if (!shown.isCompleted && !fetching) {
+      if (startGrace <= Duration.zero) {
+        finish();
+      } else {
+        timer = Timer(startGrace, finish);
+      }
+    }
+    await shown.future;
+  } finally {
+    timer?.cancel();
+    player.removeListener(listener);
+  }
+}
+
 /// Shows the newest picture the clip editor wants, one seek at a time.
 ///
 /// While the strip or a trim handle moves, the editor wants a new picture on
@@ -26,10 +92,7 @@ class ClipEditSeekQueue {
     Duration? startGrace,
     this.pictureLimit = const Duration(seconds: 2),
     VideoScrubbingSwitch? scrubbing,
-  })  : startGrace = startGrace ??
-            (defaultTargetPlatform == TargetPlatform.android
-                ? const Duration(milliseconds: 50)
-                : Duration.zero),
+  })  : startGrace = startGrace ?? clipEditSeekStartGrace,
         _scrubbing = VideoScrubbingMode(change: scrubbing);
 
   /// The ready player for a source, or null while it loads or after it is
@@ -92,51 +155,16 @@ class ClipEditSeekQueue {
 
   Future<void> _seekAndWait(
       String sourceId, VideoPlayerController player, Duration target) async {
-    final shown = Completer<void>();
-    var fetching = false;
-    Timer? timer;
-    void finish() {
-      timer?.cancel();
-      if (!shown.isCompleted) shown.complete();
-    }
-
-    void startFetching() {
-      fetching = true;
-      timer?.cancel();
-      timer = Timer(pictureLimit, finish);
-    }
-
-    void listener() {
-      final value = player.value;
-      if (value.hasError) {
-        finish();
-      } else if (value.isBuffering) {
-        if (!fetching) startFetching();
-      } else if (fetching) {
-        finish();
-      }
-    }
-
-    // Still fetching an earlier picture: this seek ends with the same
-    // buffering, so wait for its end.
-    if (player.value.isBuffering) startFetching();
-    _waitingSourceId = sourceId;
-    _endWait = finish;
-    player.addListener(listener);
+    VoidCallback? endWait;
     try {
-      await player.seekTo(target);
-      if (!shown.isCompleted && !fetching) {
-        if (startGrace <= Duration.zero) {
-          finish();
-        } else {
-          timer = Timer(startGrace, finish);
-        }
-      }
-      await shown.future;
+      await clipEditSeekAndShow(player, target,
+          startGrace: startGrace, pictureLimit: pictureLimit, onWait: (end) {
+        endWait = end;
+        _waitingSourceId = sourceId;
+        _endWait = end;
+      });
     } finally {
-      timer?.cancel();
-      player.removeListener(listener);
-      if (identical(_endWait, finish)) {
+      if (endWait != null && identical(_endWait, endWait)) {
         _endWait = null;
         _waitingSourceId = null;
       }

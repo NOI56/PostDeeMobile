@@ -1,5 +1,12 @@
 # PostDee Staging
 
+## เว็บ Staging: ขั้นตอนเปลี่ยน IG มืออาชีพอยู่ในแผ่นเดียวกัน และข้อความ "โพสต์อัตโนมัติไม่ได้" บอกว่าทำอะไรแทนได้ (PR #750) — 21 ธ.ค. 2026
+
+- **ที่มา:** เจ้าของถามว่าทำไมกด "ส่วนตัว" ของ Instagram แล้วมีแผ่นใหม่เลื่อนขึ้นมาทับ แล้วสั่ง "แก้เลย"; ต่อมาบอกว่าแถว "โพสต์อัตโนมัติไม่ได้" ไม่บอกว่าทำอะไรได้ แล้วสั่ง "แก้เลย" อีกครั้ง
+- **ตัวที่อัปโหลด:** main `ab908d4e` (merge PR #750 จาก head `dd3259e2`; รอบ `ci.yml` ของ head นั้นผ่าน และ main มีแค่ `docs/PRODUCTION.md` เพิ่มก่อน merge)
+- **เว็บ Staging:** worktree แยก detached ที่ `ab908d4e`, `flutter build web --release --no-pub` ด้วย `staging.local.json`, `SENTRY_DSN` ว่าง, `POSTDEE_STAGING_BUILD=true`; อัปโหลดเป็น Cloudflare Pages deployment `fe385404` (ครั้งแรก `d525b6f0` ใส่เลข commit ผิด จึงอัปโหลดซ้ำด้วยเลขเต็ม ไฟล์เดียวกัน); `main.dart.js` SHA-256 `861564bb…` ตรงกันทั้ง `staging.postdee.link` และ `postdee-web-staging.pages.dev`; `/` มี `cache-control: no-cache` และ `x-robots-tag: noindex, nofollow`; หน้าแรกแสดงหัวเรื่อง และ `/app/` ขึ้นหน้าเข้าสู่ระบบพร้อมแถบ STAGING ไม่มี error ใน console
+- **ไม่ได้ทำ:** API Staging ไม่เปลี่ยน (งานนี้แก้แค่แอป); ยังไม่ได้ลองแผ่นเลือกประเภทบัญชีบนเว็บด้วยบัญชีจริง และยังไม่ได้ลองบนมือถือ (ลูกค้าบน Play ได้ในรุ่นถัดไป)
+
 ## API และเว็บ Staging: คอมเมนต์แรกและโน้ตถึงตัวเองของช่องทางแจ้งเตือน (PR #731) — 17 ธ.ค. 2026
 
 - **ที่มา:** เจ้าของสั่ง "เริ่มรอบ 1 เลย" (รอบ 1 ของ `docs/superpowers/plans/2026-12-17-first-comment-and-note.md`) หลังเทียบกับระบบแจ้งเตือนของ Buffer

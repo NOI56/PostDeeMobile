@@ -88,10 +88,22 @@ extension _UploaderActionBar on _UploaderScreenState {
               !_isGeneratingCaption &&
               (_currentStep != 3 || canConfirm)),
     );
-    final statusStyle = Theme.of(context)
-        .textTheme
-        .bodySmall
-        ?.copyWith(color: AppTheme.textSecondary);
+    // A single post's review names the post credits it uses (2026-12-21).
+    // A send now shows it in place of the summary, which only repeated the
+    // confirm button; a schedule keeps its summary (its button does not say
+    // how many channels) and shows the credits on a line below.
+    final creditLine = _currentStep == 3 &&
+            reviewController == null &&
+            canConfirm &&
+            !_formBusy
+        ? _reviewCreditLine
+        : null;
+    final creditBelow = creditLine != null && _reviewSchedules;
+    TextStyle? lineStyle({bool warning = false}) =>
+        Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: warning ? AppTheme.warning : AppTheme.textSecondary);
+    final statusStyle = lineStyle(
+        warning: creditLine != null && !creditBelow && creditLine.short);
     // A clip kept only online says it is downloading, with its percentage.
     final preparingClip = _preparingClip;
     final onlineClip = reviewController == null &&
@@ -117,7 +129,11 @@ extension _UploaderActionBar on _UploaderScreenState {
             collapse: collapse,
             child: Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+              Row(
             key: const ValueKey('uploader-sticky-summary'),
             children: [
               Expanded(
@@ -149,7 +165,9 @@ extension _UploaderActionBar on _UploaderScreenState {
                                         ? 'กำลังตรวจบัญชี...'
                                         : 'เลือกแล้ว ${_clipCaptionComposer?.group.selectedPlatforms.length ?? _selectedPlatforms.length} ช่องทาง')
                                     : (canConfirm
-                                        ? _reviewSummaryLabel
+                                        ? creditLine != null && !creditBelow
+                                            ? creditLine.text
+                                            : _reviewSummaryLabel
                                         : _captionLimitError != null
                                             ? 'แก้แคปชั่นก่อนส่ง'
                                             : 'ตรวจปลายทางก่อนส่ง'),
@@ -157,6 +175,11 @@ extension _UploaderActionBar on _UploaderScreenState {
               ),
             ],
           ),
+              if (creditBelow)
+                UploaderText(creditLine.text,
+                    key: const ValueKey('uploader-review-credit-line'),
+                    style: lineStyle(warning: creditLine.short)),
+                ]),
             ),
           ),
           if (_requiresNewSubmissionAttempt)

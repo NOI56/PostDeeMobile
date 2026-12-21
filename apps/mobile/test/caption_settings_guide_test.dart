@@ -121,6 +121,36 @@ void main() {
     expect(fixture.uploadRequests, isEmpty);
   });
 
+  testWidgets(
+      '"Got it" closes the guide without opening the settings, for good',
+      (tester) async {
+    final fixture = await _mount(tester);
+    final dismiss = _key('caption-settings-guide-dismiss');
+    expect(dismiss.hitTestable(), findsOneWidget);
+    expect(find.descendant(of: dismiss, matching: find.text('Got it')),
+        findsOneWidget);
+
+    await tester.tap(dismiss);
+    await tester.pumpAndSettle();
+    expect(_guide, findsNothing);
+    expect(_key('uploader-ai-settings-sheet'), findsNothing);
+    expect(guides.marks, [captionEnglishOwner]);
+    // Typing or asking AI works at once, with nothing sent or spent.
+    expect(_key('uploader-caption-field').hitTestable(), findsOneWidget);
+    expect(_key('uploader-ai-generate-button').hitTestable(), findsOneWidget);
+    expect(_key('uploader-ai-settings-button').hitTestable(), findsOneWidget);
+    expect(fixture.requests, isEmpty);
+    expect(fixture.uploadRequests, isEmpty);
+
+    // It does not come back on the next visit.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(_key('uploader-progress-1'));
+    await tester.pumpAndSettle();
+    expect(_key('uploader-step-caption'), findsOneWidget);
+    expect(_guide, findsNothing);
+  });
+
   testWidgets('an account that has seen it goes straight to the caption step',
       (tester) async {
     guides.seen.add(captionEnglishOwner);
@@ -174,27 +204,35 @@ void main() {
     expect(_key('uploader-caption-language'), findsOneWidget);
   });
 
-  for (final (code, title, message) in [
+  for (final (code, title, message, dismiss) in [
     (
       'th',
       'ตั้งค่าแคปชั่นเพิ่มเติมได้ที่นี่',
-      'เลือกภาษา สไตล์การเขียน และบอก AI ว่าอยากได้แคปชั่นแบบไหน'
+      'เลือกภาษา สไตล์การเขียน และบอก AI ว่าอยากได้แคปชั่นแบบไหน',
+      'เข้าใจแล้ว'
     ),
     (
       'vi',
       'Thiết lập thêm cho chú thích tại đây',
-      'Chọn ngôn ngữ, phong cách viết và cho AI biết bạn muốn chú thích như thế nào.'
+      'Chọn ngôn ngữ, phong cách viết và cho AI biết bạn muốn chú thích như thế nào.',
+      'Đã hiểu'
     ),
     (
       'tl',
       'Mag-set ng iba pang opsyon ng caption dito',
-      'Pumili ng wika at estilo ng pagsulat, at sabihin sa AI kung anong klaseng caption ang gusto mo.'
+      'Pumili ng wika at estilo ng pagsulat, at sabihin sa AI kung anong klaseng caption ang gusto mo.',
+      'OK'
     ),
   ]) {
     testWidgets('the guide speaks $code', (tester) async {
       await _mount(tester, locale: Locale(code));
       expect(findDisplayText(title), findsOneWidget);
       expect(findDisplayText(message), findsOneWidget);
+      expect(
+          find.descendant(
+              of: _key('caption-settings-guide-dismiss'),
+              matching: findDisplayText(dismiss)),
+          findsOneWidget);
       final button = tester.widget<IconButton>(_guideButton);
       expect(
           button.tooltip,
@@ -216,6 +254,7 @@ void main() {
       expect(_guideButton.hitTestable(), findsOneWidget);
       _expectInsideScreen(tester, _guideButton);
       _expectInsideScreen(tester, _key('caption-settings-guide-bubble'));
+      _expectInsideScreen(tester, _key('caption-settings-guide-dismiss'));
       await tester.tap(_guideButton);
       await tester.pumpAndSettle();
       expect(_key('uploader-ai-settings-sheet'), findsOneWidget);

@@ -1,5 +1,46 @@
 # PostDee Mobile
 
+## Shorter first post: credits on review, phone at the moment it matters (2026-12-21)
+
+- Codex reviewed the first-post experience (brief of 2026-12-18). The owner
+  chose three of its seven ideas ("เริ่มทำเลย"): items 7, 4 and 1 below.
+  Connecting a channel from the channels step, dropping the intro slides,
+  a step line on Home's first-post card and moving the notification ask
+  were not taken (the last because Android drops the background-send
+  progress notice without the permission, and the owner chose the Home
+  entry ask on 2026-12-10).
+- Credits on review (item 7): a single post's review shows how many post
+  credits the send uses out of what the seller can spend now, "ครั้งนี้ใช้ 2
+  จาก 5 เครดิตโพสต์", or "เครดิตโพสต์ไม่พอ ครั้งนี้ใช้ 2 มี 1" in amber. It
+  counts like the send: one per channel still to send, reminder channels
+  free on Pro and Business. A send now shows it in place of the summary
+  that repeated the confirm button; a schedule keeps "ตั้งเวลา 3 ช่องทาง" and
+  adds the credits on a line below. Business, a phone still to verify, an
+  unknown count and a retry whose upload is saved keep the old summary
+  (`uploader_review_credits.dart`). A clip set already had its own line.
+- Phone at the moment it matters (item 4): a free member whose phone is not
+  verified gets a card "รับเครดิตฟรี" with the server's offer ("ยืนยันเบอร์โทร
+  เพื่อรับ 5 เครดิตโพสต์และ 5 เครดิตแคปชั่น AI ฟรี ใช้ได้ 30 วัน"), "สิ่งที่เตรียมไว้
+  ยังอยู่ครบ", and "ยืนยันเบอร์" / "ไว้ทีหลัง" when they confirm a send (before
+  the send screen, or once it closes if only the send's own check found it)
+  and when they tap the AI button, which now reads "ยืนยันเบอร์เพื่อใช้ AI ฟรี"
+  instead of offering plans. Verifying opens the same phone screen and reads
+  both credit counts again; the post stays as it was and the seller sends or
+  asks AI again themself. Before, the send stopped with a red line and no way
+  to verify there (`uploader_phone_verify.dart`). The first step's box now
+  reads "ก่อนส่งโพสต์" / "แพ็กเกจ Basic ต้องยืนยันก่อนส่ง เตรียมโพสต์ไว้ก่อนได้".
+  A clip set's send keeps its old message.
+- Caption settings guide (item 1): the first-visit guide on the caption step
+  has "เข้าใจแล้ว" like the long-clip guide; it closes the guide for that
+  account without opening the settings, so a seller who types their own
+  caption is not made to open them first (`caption_settings_guide_layer.dart`).
+- New text in all seven languages (`postdee_copy_first_post.dart`; Spanish,
+  Portuguese, Japanese, Vietnamese and Filipino by AI, not reviewed by native
+  speakers).
+- Tests: `test/first_post_send_checks_test.dart`,
+  `test/caption_settings_guide_test.dart`,
+  `test/uploader_separate_schedule_test.dart`. Not checked on a device.
+
 ## "Start here" for a seller with nothing connected (2026-12-21)
 
 - Owner request 2026-12-21: a new seller may not know that the tinted

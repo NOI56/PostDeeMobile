@@ -9,11 +9,14 @@ import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_spring_motion.dart';
 
 /// Shown over the create-post screen the first time an account reaches the
-/// caption step (owner decision 2026-11-22). It dims the screen, takes every
-/// tap, and puts one copy of the AI caption settings button over the real
-/// one, so the seller's way on is to open the settings and see what can be
-/// set there. Back still leaves the step; the guide then comes back on the
-/// next visit until the button has been tapped once.
+/// caption step (owner decision 2026-11-22). It dims the screen and puts one
+/// copy of the AI caption settings button over the real one, so the seller
+/// sees where language and writing style are set. Since 2026-12-21 (Codex
+/// review, owner go-ahead) it can also be closed like the long-clip guide:
+/// "Got it" calls [onDismiss], so a seller who wants to type the caption is
+/// not made to open the settings first. Back still leaves the step; the
+/// guide then comes back on the next visit until the button or "Got it" has
+/// been tapped once.
 ///
 /// Fails open: while the real button is not on screen, nothing is drawn and
 /// nothing is blocked.
@@ -31,7 +34,9 @@ class CaptionSettingsGuideLayer extends StatefulWidget {
     required this.title,
     required this.message,
     required this.buttonLabel,
+    required this.dismissLabel,
     required this.onOpenSettings,
+    required this.onDismiss,
   });
 
   /// Linked to a [CompositedTransformTarget] around the real button, so the
@@ -44,7 +49,13 @@ class CaptionSettingsGuideLayer extends StatefulWidget {
   final String title;
   final String message;
   final String buttonLabel;
+
+  /// "Got it", already in the interface language.
+  final String dismissLabel;
   final VoidCallback onOpenSettings;
+
+  /// Closes the guide for good without opening the settings.
+  final VoidCallback onDismiss;
 
   @override
   State<CaptionSettingsGuideLayer> createState() =>
@@ -307,6 +318,16 @@ class _CaptionSettingsGuideLayerState extends State<CaptionSettingsGuideLayer>
                         key: const ValueKey('caption-settings-guide-message'),
                         style: AppTheme.bodyText
                             .copyWith(color: AppTheme.textSecondary))),
+                    const SizedBox(height: AppTheme.spaceXs),
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: TextButton(
+                        key: const ValueKey('caption-settings-guide-dismiss'),
+                        onPressed: _ready ? widget.onDismiss : null,
+                        child: PostDeeBalancedWrap(
+                            child: Text(widget.dismissLabel)),
+                      ),
+                    ),
                   ],
                 ),
               ),

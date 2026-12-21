@@ -217,7 +217,8 @@ extension _UploaderCaptionControls on _UploaderScreenState {
   }
 
   /// The first-visit guide covers the caption step until this account has
-  /// opened the AI caption settings from it once, on every plan. It waits
+  /// opened the AI caption settings from it once, or closed it with "Got
+  /// it" (2026-12-21), on every plan. It waits
   /// while the settings button is unavailable and never shows for another
   /// account than the one it was loaded for.
   bool get _showsCaptionSettingsGuide =>
@@ -246,8 +247,17 @@ extension _UploaderCaptionControls on _UploaderScreenState {
   }
 
   void _openCaptionSettingsFromGuide() {
+    if (_closeCaptionSettingsGuide()) unawaited(_openCaptionSettings());
+  }
+
+  /// "Got it": the seller types or asks AI with the saved settings.
+  void _dismissCaptionSettingsGuide() => _closeCaptionSettingsGuide();
+
+  /// Closes the guide and remembers it for this account. False when it was
+  /// not showing.
+  bool _closeCaptionSettingsGuide() {
     final owner = _captionGuideOwner;
-    if (owner == null || !_showsCaptionSettingsGuide) return;
+    if (owner == null || !_showsCaptionSettingsGuide) return false;
     _updateCaptionState(() => _captionGuideSeen = true);
     unawaited(() async {
       try {
@@ -258,7 +268,7 @@ extension _UploaderCaptionControls on _UploaderScreenState {
         // The guide is closed for this visit; it may return next time.
       }
     }());
-    unawaited(_openCaptionSettings());
+    return true;
   }
 
   Widget _buildCaptionSettingsGuide(BuildContext context) =>
@@ -271,7 +281,9 @@ extension _UploaderCaptionControls on _UploaderScreenState {
         message: localizeCaptionMessage(context,
             'เลือกภาษา สไตล์การเขียน และบอก AI ว่าอยากได้แคปชั่นแบบไหน'),
         buttonLabel: localizeCaptionMessage(context, 'ตั้งค่า AI แคปชั่น'),
+        dismissLabel: uploaderText(context, 'เข้าใจแล้ว', 'Got it'),
         onOpenSettings: _openCaptionSettingsFromGuide,
+        onDismiss: _dismissCaptionSettingsGuide,
       );
 
   /// The caption channels "choose channels for AI" and the separate
@@ -326,6 +338,11 @@ extension _UploaderCaptionControls on _UploaderScreenState {
   Future<void> _onGenerateCaptionPressed() async {
     if (_captionControlsBusy) return;
     FocusManager.instance.primaryFocus?.unfocus();
+    // A free member's AI credits start with a verified phone (2026-12-21).
+    if (_aiWaitsForPhone) {
+      await _offerPhoneVerification();
+      return;
+    }
     // Basic's welcome caption credits are used up: the way on is a plan.
     if (_captionQuota?.usesFreeWelcome == true &&
         _captionQuota!.availableCount == 0) {
@@ -694,13 +711,16 @@ extension _UploaderCaptionControls on _UploaderScreenState {
           key: const ValueKey('uploader-ai-generate-button'),
           height: null,
           labelMaxLines: null,
-          label: localizeCaptionMessage(
-              context,
-              _isGeneratingCaption
-                  ? _aiCaptionBusyLabel
-                  : locked
-                      ? 'ดูแพ็กเกจเพื่อใช้ AI'
-                      : 'สร้างแคปชั่น · $cost เครดิต'),
+          label: !_isGeneratingCaption && locked && _aiWaitsForPhone
+              ? uploaderText(context, 'ยืนยันเบอร์เพื่อใช้ AI ฟรี',
+                  'Verify your phone to use AI free')
+              : localizeCaptionMessage(
+                  context,
+                  _isGeneratingCaption
+                      ? _aiCaptionBusyLabel
+                      : locked
+                          ? 'ดูแพ็กเกจเพื่อใช้ AI'
+                          : 'สร้างแคปชั่น · $cost เครดิต'),
           onPressed: _captionControlsBusy || (insufficient && !locked)
               ? null
               : _onGenerateCaptionPressed,

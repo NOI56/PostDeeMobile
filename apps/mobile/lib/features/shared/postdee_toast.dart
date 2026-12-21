@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -32,6 +34,16 @@ const postDeeActionToastDuration = Duration(seconds: 10);
 /// The widest a toast's card gets, so on a wide website window it stays a
 /// card in the middle instead of a bar across the page.
 const postDeeToastMaxWidth = 560.0;
+
+/// From this window width the toast itself is only as wide as its card. On a
+/// narrower one it spans the page between its margins, as the card does.
+const _wideWindow = 900.0;
+
+/// The window's width in dp; a toast is made before it has a context.
+double _windowWidth() {
+  final view = WidgetsBinding.instance.platformDispatcher.implicitView;
+  return view == null ? 0 : view.physicalSize.width / view.devicePixelRatio;
+}
 
 /// The one bottom toast of the app (owner's pick 2026-12-22, "แบบ 3
 /// การ์ดคลิป"): a floating card above the tab bar and the system buttons that
@@ -74,10 +86,14 @@ SnackBar postDeeToast(
     'Give actionLabel and onAction together.',
   );
   assert(icon == null || picture == null, 'Give an icon or a picture.');
+  // The SnackBar around the card is see-through but still takes clicks, so
+  // on a wide website window it must not reach over the page beside the card.
+  final wide = _windowWidth() >= _wideWindow;
   return SnackBar(
     key: key,
     behavior: SnackBarBehavior.floating,
-    margin: margin,
+    width: wide ? postDeeToastMaxWidth : null,
+    margin: wide ? null : margin,
     padding: EdgeInsets.zero,
     duration: duration ??
         (actionLabel == null
@@ -90,6 +106,13 @@ SnackBar postDeeToast(
     elevation: 0,
     clipBehavior: Clip.none,
     content: _ToastCard(
+      // With a width the SnackBar keeps only the theme's own bottom margin.
+      extraBottom: wide
+          ? math.max(
+              0,
+              margin.resolve(TextDirection.ltr).bottom -
+                  AppTheme.toastMargin.bottom)
+          : 0,
       message: content,
       tone: tone,
       icon: icon,
@@ -112,8 +135,11 @@ class _ToastCard extends StatelessWidget {
     required this.icon,
     required this.picture,
     required this.action,
+    required this.extraBottom,
   });
 
+  /// Space kept free under the card, beyond the SnackBar's own margin.
+  final double extraBottom;
   final Widget message;
   final PostDeeToastTone tone;
   final IconData? icon;
@@ -189,7 +215,7 @@ class _ToastCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final action = this.action;
-    return PostDeeSpringValue(
+    final card = PostDeeSpringValue(
       initial: _rise,
       target: 0,
       delay: _riseDelay,
@@ -243,6 +269,9 @@ class _ToastCard extends StatelessWidget {
         ),
       ),
     );
+    return extraBottom == 0
+        ? card
+        : Padding(padding: EdgeInsets.only(bottom: extraBottom), child: card);
   }
 }
 

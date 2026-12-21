@@ -190,6 +190,40 @@ void main() {
     expect(card.center.dx, 720);
   });
 
+  testWidgets('on a wide window the page beside the card takes clicks',
+      (tester) async {
+    tester.view
+      ..physicalSize = const Size(1440, 900)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    AppTheme.applyThemeMode(ThemeMode.light);
+    var taps = 0;
+    await tester.pumpWidget(MaterialApp(
+      scaffoldMessengerKey: _messengerKey,
+      theme: AppTheme.light,
+      home: Scaffold(
+          body: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => taps++,
+              child: const SizedBox.expand())),
+    ));
+    for (final (margin, bottom) in [
+      (AppTheme.toastMargin, 12.0),
+      (postDeeToastAboveButtonsMargin, 90.0),
+    ]) {
+      await _show(tester, postDeeToast(const Text('wide'), margin: margin));
+      final card =
+          tester.getRect(find.byKey(const ValueKey('postdee-toast-card')));
+      expect(900 - card.bottom, moreOrLessEquals(bottom, epsilon: .5));
+      taps = 0;
+      await tester.tapAt(card.centerLeft - const Offset(60, 0));
+      await tester.tapAt(card.centerRight + const Offset(60, 0));
+      expect(taps, 2);
+      _messengerKey.currentState!.hideCurrentSnackBar();
+      await tester.pumpAndSettle();
+    }
+  });
+
   testWidgets('a long button label goes under the message', (tester) async {
     _phone(tester);
     await tester.pumpWidget(_app(ThemeMode.light));

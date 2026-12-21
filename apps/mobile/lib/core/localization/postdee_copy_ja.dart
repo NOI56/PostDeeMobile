@@ -1838,6 +1838,10 @@ const japaneseUiTranslations = <String, String>{
       '動画を開いています…',
   'This phone cannot play this video directly. Getting a preview ready for you.':
       'このスマートフォンではこの動画をそのまま再生できません。プレビューを準備しています。',
+  'This video may stutter on this phone. Getting a smoother preview ready.':
+      'この動画はこのスマートフォンではカクつくことがあります。なめらかなプレビューを準備しています。',
+  'Watch the original now':
+      '元の動画をすぐ見る',
   'The video you post does not change.':
       '投稿する動画は変わりません。',
   'Could not open this video':
@@ -4246,6 +4250,8 @@ const japaneseUiTranslations = <String, String>{
       '電話番号を認証しました',
   'Check the mobile number and the selected country, then try again.':
       '携帯電話番号と選択した国を確認して、もう一度お試しください。',
+  'This number is too long. Check the number and the country.':
+      'この番号は長すぎます。番号と国を確認してください。',
   'Numbers from this country are not supported yet. Choose a country from the list.':
       'この国の番号にはまだ対応していません。リストから国を選んでください。',
   'Tap the country code to change it':

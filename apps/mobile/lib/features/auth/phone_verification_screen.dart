@@ -306,6 +306,22 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
     });
   }
 
+  /// Keeps the number within [country]'s length. Truncating a paste could
+  /// send the SMS to another number, so a paste that is too long stays out
+  /// and the seller is told why. Deleting always goes through.
+  TextEditingValue _fitPhoneNumber(TextEditingValue before,
+      TextEditingValue after, PhoneVerificationCountry country) {
+    if (phoneNumberFits(after.text, country) ||
+        after.text.length < before.text.length) {
+      if (_errorMessage == phoneVerificationTooLongMessage) {
+        setState(() => _errorMessage = null);
+      }
+      return after;
+    }
+    setState(() => _errorMessage = phoneVerificationTooLongMessage);
+    return before;
+  }
+
   Future<void> _sendCode({bool isResend = false}) async {
     if (_isLoading || _resendSecondsRemaining > 0) return;
     if (!_screenSession.isCurrent) {
@@ -551,16 +567,8 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
             enabled: !_isLoading,
             keyboardType: TextInputType.phone,
             inputFormatters: [
-              TextInputFormatter.withFunction((before, after) {
-                // Truncating a paste could send the SMS to another number.
-                // Allow deleting excess digits after switching countries.
-                if (phoneNumberFits(after.text, country) ||
-                    (after.text.length < before.text.length &&
-                        !phoneNumberFits(before.text, country))) {
-                  return after;
-                }
-                return before;
-              }),
+              TextInputFormatter.withFunction(
+                  (before, after) => _fitPhoneNumber(before, after, country)),
             ],
             decoration: InputDecoration(
               label: const _PhoneVerificationText('เบอร์โทร', softWrap: true),
@@ -1077,6 +1085,8 @@ const _englishPhoneVerificationMessages = <String, String>{
   'เสร็จสิ้น': 'Done',
   phoneVerificationNumberMessage:
       'Check the mobile number and the selected country, then try again.',
+  phoneVerificationTooLongMessage:
+      'This number is too long. Check the number and the country.',
   phoneVerificationUnsupportedCountryMessage:
       'Numbers from this country are not supported yet. Choose a country from the list.',
   phoneVerificationSaleOnlyMessage:

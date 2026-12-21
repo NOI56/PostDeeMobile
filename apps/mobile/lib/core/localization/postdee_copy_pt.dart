@@ -274,6 +274,8 @@ const portugueseUiTranslations = <String, String>{
       'Número de celular verificado',
   'Check the mobile number and the selected country, then try again.':
       'Confira o número de celular e o país selecionado e tente de novo.',
+  'This number is too long. Check the number and the country.':
+      'Este número é longo demais. Confira o número e o país.',
   'Numbers from this country are not supported yet. Choose a country from the list.':
       'Ainda não aceitamos números deste país. Escolha um país da lista.',
   'Tap the country code to change it':

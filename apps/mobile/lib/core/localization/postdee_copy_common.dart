@@ -281,6 +281,10 @@ const commonUiTranslations = <String, (String, String)>{
     'Kiểm tra số di động và quốc gia đã chọn rồi thử lại.',
     'Tingnan ang mobile number at ang napiling bansa, saka subukan muli.'
   ),
+  'This number is too long. Check the number and the country.': (
+    'Số này quá dài. Hãy kiểm tra lại số và quốc gia.',
+    'Masyadong mahaba ang numerong ito. Tingnan ang numero at ang bansa.'
+  ),
   'Numbers from this country are not supported yet. Choose a country from the list.':
       (
     'Chưa hỗ trợ số điện thoại của quốc gia này. Hãy chọn một quốc gia trong danh sách.',

@@ -206,6 +206,54 @@ void main() {
     expect(find.text('ส่งรหัส 6 หลักไปที่ +66891234567'), findsOneWidget);
   });
 
+  testWidgets('time outside the app does not count toward the send deadline',
+      (tester) async {
+    void move(List<AppLifecycleState> states) {
+      for (final state in states) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+    }
+
+    const away = [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ];
+    const back = [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ];
+    move(const [AppLifecycleState.resumed]);
+    final fixture = _Fixture();
+    Object? failure;
+    final first = fixture.gateway.sendCode('+66812345678');
+    unawaited(first.then((_) {}, onError: (Object error) => failure = error));
+    await tester.pump(const Duration(seconds: 30));
+    // The provider opened a browser page that checks for robots.
+    move(away);
+    await tester.pump(const Duration(minutes: 3));
+    expect(failure, isNull);
+    // Back in PostDee, the whole wait starts again.
+    move(back);
+    await tester.pump(const Duration(seconds: 60));
+    expect(failure, isNull);
+    fixture.auth.callbacks.single.sent('after-check', 7);
+    await tester.pump();
+    expect((await first).verificationId, 'after-check');
+
+    // With no answer at all after coming back, the seller can try again.
+    final second = fixture.gateway.sendCode('+66891234567');
+    unawaited(second.then((_) {}, onError: (Object error) => failure = error));
+    move(away);
+    await tester.pump(const Duration(minutes: 3));
+    move(back);
+    await tester.pump(const Duration(seconds: 64));
+    expect(failure, isNull);
+    await tester.pump(const Duration(seconds: 2));
+    expect(failure, isA<TimeoutException>());
+  });
+
   testWidgets('a claimed automatic link can finish after the send deadline',
       (tester) async {
     final fixture = _Fixture();

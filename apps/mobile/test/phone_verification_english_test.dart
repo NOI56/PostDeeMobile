@@ -309,6 +309,21 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('an over-long number is refused with an English reason',
+      (tester) async {
+    final fixture = _Fixture();
+    addTearDown(fixture.dispose);
+    await _open(tester, fixture);
+    await tester.enterText(
+        _key('phone-verification-phone-field'), '66812345678');
+    await tester.pump();
+    expect(
+        find.text('This number is too long. Check the number and the country.'),
+        findsOneWidget);
+    expect(fixture.sentTo, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a number from a country that is not open is named in English',
       (tester) async {
     final fixture = _Fixture();

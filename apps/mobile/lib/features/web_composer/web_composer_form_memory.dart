@@ -80,6 +80,9 @@ class SharedPreferencesWebComposerFormStore implements WebComposerFormStore {
   Future<WebComposerSavedForm?> read(String ownerUserId) async {
     try {
       final preferences = await SharedPreferences.getInstance();
+      // Another tab may have sent or cleared this form since this one
+      // loaded its copy.
+      await preferences.reload();
       final stored = preferences.getString(preferenceKey(ownerUserId));
       if (stored == null) return null;
       return WebComposerSavedForm.tryParse(jsonDecode(stored));

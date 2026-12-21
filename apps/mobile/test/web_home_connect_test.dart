@@ -32,6 +32,7 @@ class _Api extends PostDeeApiClient {
   /// What the Channels page reads.
   List<SocialConnectionResult> connections;
   final linkRequests = <String>[];
+  final linkSets = <int?>[];
   var lists = 0;
 
   @override
@@ -54,6 +55,7 @@ class _Api extends PostDeeApiClient {
   Future<SocialConnectLinkResult> createSocialConnectionLink(String platform,
       {String? returnTarget, int? setNumber}) async {
     linkRequests.add(platform);
+    linkSets.add(setNumber);
     return SocialConnectLinkResult(
         connectUrl: 'https://app.postproxy.dev/connect/$platform',
         nonce: _nonce,
@@ -273,6 +275,34 @@ void main() {
             matching: _key('connections-web-waiting')),
         findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Connect uses the account Home shows, not the one Channels '
+      'was left on', (tester) async {
+    final api = _Api(SocialConnectionList(
+      _withYouTubeOff(),
+      multiAccountEnabled: true,
+      accountSetLimit: 2,
+      accountSets: [
+        SocialAccountSet(
+            setNumber: 1, primary: true, connections: _withYouTubeOff()),
+        const SocialAccountSet(setNumber: 2, connections: [
+          SocialConnectionResult(platform: 'YOUTUBE_SHORTS', connected: true),
+        ]),
+      ],
+    ));
+    await _pump(tester, api);
+    _pages(tester).open(WebDestination.channels);
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Account 2').first);
+    await _goHome(tester);
+
+    await _tap(tester, _key('web-home-channel-action-YOUTUBE_SHORTS'));
+
+    expect(_key('connect-guide-sheet'), findsOneWidget);
+    await _tap(tester, _key('connect-guide-continue'));
+    expect(api.linkRequests, ['YOUTUBE_SHORTS']);
+    expect(api.linkSets, [1]);
   });
 
   testWidgets('Reconnect on a channel row reconnects that channel',

@@ -17,6 +17,8 @@ import 'package:postdee_mobile/features/web_composer/web_composer_form_memory.da
 import 'package:postdee_mobile/features/web_composer/web_composer_screen.dart';
 import 'package:postdee_mobile/features/web_composer/web_video_file.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 import 'support/line_break_expectations.dart';
 import 'support/test_publish_draft_store.dart';
@@ -531,6 +533,15 @@ void main() {
       expect(_key('web-composer-restored'), findsNothing);
       // Nothing was changed yet, so the earlier caption is still kept.
       expect(await stored(), contains('Mango sticky rice'));
+    });
+
+    test('a form another tab already sent is not brought back', () async {
+      const store = SharedPreferencesWebComposerFormStore();
+      await store.write(_owner, const WebComposerSavedForm(caption: 'Sent'));
+      // The other tab clears the browser's storage, not this tab's copy.
+      await SharedPreferencesStorePlatform.instance.remove(
+          'flutter.${SharedPreferencesWebComposerFormStore.preferenceKey(_owner)}');
+      expect(await store.read(_owner), isNull);
     });
 
     testWidgets('signed out keeps nothing', (tester) async {

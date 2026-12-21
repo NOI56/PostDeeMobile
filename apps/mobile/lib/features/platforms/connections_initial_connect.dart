@@ -67,6 +67,10 @@ extension _ConnectionsInitialConnect on _ConnectedPlatformsCardState {
     // The member left the website's Channels page before it was ready.
     final scope = context.getInheritedWidgetOfExactType<WebShellScope>();
     if (scope != null && !scope.isActive(WebDestination.channels)) return;
+    // Home's rows are the primary account's; this page may still show
+    // another account from an earlier visit.
+    final primary = _accountSets?.primarySet;
+    if (primary != null) _selectSetTab(primary.setNumber);
     // "Not available yet" is a disabled button.
     if (_platformUnavailable(platform)) return;
     // Its card already waits for the connection tab opened for it.

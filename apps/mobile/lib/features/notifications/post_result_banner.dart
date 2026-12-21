@@ -436,8 +436,9 @@ class _PostResultCard extends StatelessWidget {
       );
 }
 
-/// The logo of a channel that did not receive the post: gray and quiet, and
-/// lighter on the dark card, where a black logo would vanish.
+/// The logo of a channel that did not receive the post: gray and quiet. On the
+/// dark card its grays are lifted into the lighter half, where a black logo
+/// still shows and the picture inside a bright one does not wash out.
 class _FadedLogo extends StatelessWidget {
   const _FadedLogo({required this.platform});
 
@@ -445,14 +446,15 @@ class _FadedLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final gain = AppTheme.isLightMode ? 1.0 : 2.6;
+    final gain = AppTheme.isLightMode ? 1.0 : .55;
+    final lift = AppTheme.isLightMode ? 0.0 : 90.0;
     final (r, g, b) = (0.2126 * gain, 0.7152 * gain, 0.0722 * gain);
     return ColorFiltered(
       colorFilter: ColorFilter.matrix(<double>[
-        r, g, b, 0, 0, //
-        r, g, b, 0, 0, //
-        r, g, b, 0, 0, //
-        0, 0, 0, AppTheme.isLightMode ? .45 : .75, 0,
+        r, g, b, 0, lift, //
+        r, g, b, 0, lift, //
+        r, g, b, 0, lift, //
+        0, 0, 0, AppTheme.isLightMode ? .45 : .8, 0,
       ]),
       child: SocialPlatformLogo(platform: platform, size: 22),
     );

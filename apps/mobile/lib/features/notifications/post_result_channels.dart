@@ -71,6 +71,13 @@ class PostResultSummary {
   final String? actionLabel;
 }
 
+/// [keepWordsTogether] plus "รายละเอียด" (details), which the line breaker
+/// split as "ดูราย|ละเอียด" in the failed post push at 390 dp (2026-12-22).
+/// Kept to this card: adding it to [postDeeThaiCompounds] would change the
+/// drawn text of every screen that says it.
+String _keepPushWords(String text) => keepWordsTogether(text)
+    .replaceAll('รายละเอียด', 'ราย${postDeeWordJoiner}ละเอียด');
+
 /// The words and channels for [message], with [post] once it was read.
 ///
 /// The title counts the channels and the second line is the post's caption,
@@ -85,8 +92,8 @@ PostResultSummary postResultSummaryFor(
   PostSummaryResult? post, {
   required String languageCode,
 }) {
-  final pushTitle = keepWordsTogether(message.title.trim());
-  final pushBody = keepWordsTogether(message.body.trim());
+  final pushTitle = _keepPushWords(message.title.trim());
+  final pushBody = _keepPushWords(message.body.trim());
   final channels = post == null || message.type != publishResultPushType
       ? const <PostResultChannel>[]
       : postResultChannels(post);

@@ -170,8 +170,13 @@ class _ToastCard extends StatelessWidget {
   bool _actionGoesBelow(BuildContext context, double width) {
     final label = action?.label;
     if (label == null) return false;
+    final theme = Theme.of(context);
     final painter = TextPainter(
-      text: TextSpan(text: label, style: AppTheme.bodyStrong),
+      // The button's own style, so the measure uses its real font.
+      text: TextSpan(
+          text: label,
+          style: theme.textButtonTheme.style?.textStyle?.resolve(const {}) ??
+              theme.textTheme.labelLarge),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
       maxLines: 1,
@@ -199,18 +204,16 @@ class _ToastCard extends StatelessWidget {
             key: const ValueKey('postdee-toast-card'),
             child: LayoutBuilder(builder: (context, constraints) {
               final below = _actionGoesBelow(context, constraints.maxWidth);
+              // The button under the message brings its own space above it.
+              final inset = EdgeInsets.only(
+                  top: AppTheme.spaceMd, bottom: below ? 0 : AppTheme.spaceMd);
               final row = Row(
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                        vertical: AppTheme.spaceMd),
-                    child: _subject(),
-                  ),
+                  Padding(padding: inset, child: _subject()),
                   const SizedBox(width: AppTheme.spaceLg),
                   Expanded(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                          vertical: AppTheme.spaceMd),
+                      padding: inset,
                       child: DefaultTextStyle.merge(
                         style: AppTheme.toastText(AppTheme.textPrimary),
                         // A plain Text message keeps a word or two off a

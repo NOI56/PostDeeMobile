@@ -24,9 +24,11 @@
   while the edit plays and goes when playing stops.
 - Also fixed: the editor's player load handed `whenComplete` the load itself to
   wait for, so a Play pressed before a clip's player had opened never started.
-- No new text. Tests: `test/clip_edit_playback_test.dart` and three playing
-  cases in `test/clip_editor_screen_test.dart` (split, cut-out part, added
-  clip), which fail on the old code.
+- No new text. Tests: `test/clip_edit_playback_test.dart`, the "where the
+  player is now" cases in `test/clip_edit_playhead_test.dart`, and the
+  "playing across a seam" cases in `test/clip_editor_screen_test.dart` (split,
+  cut-out part, added clip, a player still starting, a spare drawn in software
+  or with an unreported decoder), which fail on the old code.
 - Device check on the Pixel_8 or the POCO: not yet.
 
 ## Shorter first post: credits on review, phone at the moment it matters (2026-12-21)

@@ -3,6 +3,7 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import '../../core/layout/postdee_layout.dart';
 import '../../core/localization/postdee_ui_languages.dart';
 import '../../core/localization/postdee_text.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -46,10 +47,20 @@ class _OnboardingStep {
   const _OnboardingStep({
     required this.title,
     required this.description,
+    this.webDescription,
   });
 
   final String title;
   final String description;
+
+  /// The website's wording when it differs from the phone app's.
+  final String? webDescription;
+
+  /// The website's sign-in names Threads as a fifth channel
+  /// (`signInWebChannelsSentence`), so its first step does too; the phone
+  /// app keeps its four channels.
+  String get shownDescription =>
+      PostDeeLayout.isWeb ? webDescription ?? description : description;
 }
 
 // Copy comes verbatim from the design handoff's OB_STEPS.
@@ -58,6 +69,7 @@ const _steps = [
     title: 'เชื่อมช่องทางครั้งเดียว',
     description:
         'เชื่อม TikTok, YouTube Shorts, Instagram Reels และ Facebook Reels บนเพจ ไม่ต้องสลับหลายแอป',
+    webDescription: onboardingWebChannelsDescription,
   ),
   _OnboardingStep(
     title: 'คลิปเดียว โพสต์ได้ทุกที่',
@@ -288,7 +300,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
           tallest,
           measure(step.title, _titleStyle) +
               _titleGap +
-              measure(step.description, _descriptionStyle));
+              measure(step.shownDescription, _descriptionStyle));
     }
     return tallest.ceilToDouble();
   }
@@ -322,7 +334,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                 ),
                 const SizedBox(height: _titleGap),
                 OnboardingText(
-                  step.description,
+                  step.shownDescription,
                   textAlign: TextAlign.center,
                   style: _descriptionStyle,
                 ),

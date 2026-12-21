@@ -7,8 +7,10 @@ part of 'web_home_page.dart';
 /// shows only while something needs the member; there is no "all good" line.
 ///
 /// - Channels to connect again (the rows the channels card marks
-///   "Reconnect"), named, because the next post to them would fail. Opens the
-///   Channels page, where connecting happens.
+///   "Reconnect"), named, because the next post to them would fail. With one
+///   channel named, its button opens the Channels page reconnecting that
+///   channel at once ([openWebChannelsToConnect]); with several it opens the
+///   page, where the member picks one.
 /// - Posts that failed in the last 7 days (the failed tile's count). Opens
 ///   All posts on its Failed tab, as the tile does.
 class _WebHomeAttentionStrip extends StatelessWidget {

@@ -28,6 +28,7 @@ import 'free_welcome_copy.dart';
 import 'paid_plan_platforms.dart';
 import 'paywall_payment_pending_warning.dart';
 import 'paywall_plan_sales.dart';
+import 'paywall_web_price_note.dart';
 import 'plan_change_reconnect.dart';
 import 'plan_sales_errors.dart';
 import 'store_payment_pending.dart';
@@ -1251,12 +1252,18 @@ class _PaywallScreenState extends State<PaywallScreen> {
                       Padding(
                         padding:
                             const EdgeInsets.only(bottom: AppTheme.spaceMd),
-                        child: PostDeeNotice(
-                          key: const ValueKey('paywall-web-buy-in-app'),
-                          subtle: true,
-                          icon: Icons.smartphone_rounded,
-                          message: _paywallMessage(context,
-                              'สมัครหรือเปลี่ยนแพ็กเกจได้ในแอปมือถือ แพ็กเกจที่สมัครไว้ใช้บนเว็บนี้ได้เลย'),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            PostDeeNotice(
+                              key: const ValueKey('paywall-web-buy-in-app'),
+                              subtle: true,
+                              icon: Icons.smartphone_rounded,
+                              message: _paywallMessage(context,
+                                  'สมัครหรือเปลี่ยนแพ็กเกจได้ในแอปมือถือ แพ็กเกจที่สมัครไว้ใช้บนเว็บนี้ได้เลย'),
+                            ),
+                            const PaywallWebPriceNote(),
+                          ],
                         ),
                       ),
                     if (showsPeriodSwitch) ...[
@@ -1558,22 +1565,32 @@ class _PaywallScreenState extends State<PaywallScreen> {
                     size: 20, color: AppTheme.accentCyanInk),
                 const SizedBox(width: AppTheme.spaceMd),
                 Expanded(
-                  child: Wrap(
-                    spacing: AppTheme.spaceMd,
-                    runSpacing: AppTheme.spaceXs,
-                    crossAxisAlignment: WrapCrossAlignment.center,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _PaywallText(
-                        'สมัครหรือเปลี่ยนแพ็กเกจได้ในแอปมือถือ แพ็กเกจที่สมัครไว้ใช้บนเว็บนี้ได้เลย',
-                        style: AppTheme.bodyText
-                            .copyWith(fontSize: AppTheme.fontButton),
+                      Wrap(
+                        spacing: AppTheme.spaceMd,
+                        runSpacing: AppTheme.spaceXs,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          _PaywallText(
+                            'สมัครหรือเปลี่ยนแพ็กเกจได้ในแอปมือถือ แพ็กเกจที่สมัครไว้ใช้บนเว็บนี้ได้เลย',
+                            style: AppTheme.bodyText
+                                .copyWith(fontSize: AppTheme.fontButton),
+                          ),
+                          if (plans.isNotEmpty && monthly)
+                            _PaywallText(
+                              'ต่ออายุอัตโนมัติทุกเดือนจนกว่าจะยกเลิก',
+                              key: const ValueKey(
+                                  'paywall-monthly-renewal-note'),
+                              style: AppTheme.labelText,
+                            ),
+                        ],
                       ),
-                      if (plans.isNotEmpty && monthly)
-                        _PaywallText(
-                          'ต่ออายุอัตโนมัติทุกเดือนจนกว่าจะยกเลิก',
-                          key: const ValueKey('paywall-monthly-renewal-note'),
-                          style: AppTheme.labelText,
-                        ),
+                      // Why the cards show no price: the store's own
+                      // currency, decided when the member subscribes.
+                      const SizedBox(height: AppTheme.spaceXs),
+                      const PaywallWebPriceNote(),
                     ],
                   ),
                 ),

@@ -80,21 +80,27 @@ extension _ShellPushWiring on _PostDeeShellState {
   }
 
   Future<void> _openNotificationPost(String postId) => _pushNotificationRoute(
-      (_) => PostDetailLoaderScreen(postId: postId, onPostAgain: _postAgain));
+      (_) => PostDetailLoaderScreen(postId: postId, onPostAgain: _postAgain),
+      // The wide website opens it as All posts' side panel.
+      panel: _isWideWebShell
+          ? () => WebPostPanelRoute.forPostId(_pageNavigator,
+              postId: postId, onPostAgain: _postAgain)
+          : null);
 
   /// Where the member finishes a due reminder post.
   Future<void> _openReminderPost(String postId) =>
       _pushNotificationRoute((_) => ReminderFinishScreen(postId: postId));
 
-  /// Opens [builder] over the shell; it closes when the signed-in account
-  /// changes ([_handleNotificationSessionChanged]).
-  Future<void> _pushNotificationRoute(WidgetBuilder builder) async {
+  /// Opens [builder] over the shell, or the route [panel] makes; it closes
+  /// when the signed-in account changes ([_handleNotificationSessionChanged]).
+  Future<void> _pushNotificationRoute(WidgetBuilder builder,
+      {Route<void> Function()? panel}) async {
     if (!mounted ||
         !_authController.session.isSignedIn ||
         _authController.session.stableUserId == null) {
       return;
     }
-    final route = MaterialPageRoute<void>(builder: builder);
+    final route = panel?.call() ?? MaterialPageRoute<void>(builder: builder);
     _notificationRoutes.add(route);
     await _pageNavigator.push<void>(route);
     _notificationRoutes.remove(route);

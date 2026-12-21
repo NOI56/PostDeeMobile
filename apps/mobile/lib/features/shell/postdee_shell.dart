@@ -87,6 +87,7 @@ import '../web/web_calendar_page.dart';
 import '../web/web_channels_page.dart';
 import '../web/web_content_navigator.dart';
 import '../web/web_home_page.dart';
+import '../web/web_post_panel_route.dart';
 import '../web/web_posts_page.dart';
 import '../web/web_shell_scope.dart';
 import '../web/web_store_link_page.dart';
@@ -200,7 +201,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
   MaterialPageRoute<void>? _composerRoute;
   String? _composerOwnerUserId;
   String? _notificationOwnerUserId;
-  final Set<MaterialPageRoute<void>> _notificationRoutes = {};
+  final Set<Route<void>> _notificationRoutes = {};
   late AuthSessionBinding _notificationSession;
   int _linkSessionGeneration = 0;
   bool _isWebCreateNoticeOpen = false;
@@ -1032,7 +1033,9 @@ class _PostDeeShellState extends State<PostDeeShell> {
   }) async {
     var openCalendar = false;
     final owner = _authController.session.stableUserId;
-    final route = MaterialPageRoute<bool>(
+    // A website page of its own (full-width header like every page; the
+    // composer keeps its 1080 px body itself), not a framed phone column.
+    final route = PostDeeWebPageRoute<bool>(
       settings: const RouteSettings(name: PostDeeLayout.webComposerRouteName),
       builder: (context) => DecoratedBox(
         decoration: AppTheme.screenBackground,
@@ -1163,16 +1166,19 @@ class _PostDeeShellState extends State<PostDeeShell> {
       _openPostDetail(post);
 
   /// Post details for [post]; true when the post changed, after which
-  /// Calendar reloads.
+  /// Calendar reloads. The wide website opens All posts' side panel.
   Future<bool> _openPostDetail(PostSummaryResult post) async {
-    final changed = await _pageNavigator.push<bool>(
-      MaterialPageRoute<bool>(
-        builder: (context) => PostDetailScreen(
-          post: post,
-          onPostAgain: _postAgain,
-        ),
-      ),
-    );
+    final changed = _isWideWebShell
+        ? await openWebPostPanel(_pageNavigator,
+            post: post, onPostAgain: _postAgain)
+        : await _pageNavigator.push<bool>(
+            MaterialPageRoute<bool>(
+              builder: (context) => PostDetailScreen(
+                post: post,
+                onPostAgain: _postAgain,
+              ),
+            ),
+          );
 
     if (changed == true && mounted) {
       setState(() => _calendarRefreshToken += 1);

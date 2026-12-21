@@ -76,7 +76,7 @@ class PostResultSummary {
 /// Kept to this card: adding it to [postDeeThaiCompounds] would change the
 /// drawn text of every screen that says it.
 String _keepPushWords(String text) => keepWordsTogether(text)
-    .replaceAll('รายละเอียด', 'ราย${postDeeWordJoiner}ละเอียด');
+    .replaceAll('รายละเอียด', 'ราย$postDeeWordJoinerละเอียด');
 
 /// The words and channels for [message], with [post] once it was read.
 ///

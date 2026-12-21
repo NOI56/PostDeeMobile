@@ -68,17 +68,36 @@ String? instagramSignInGuideNote(BuildContext context, SocialPlatform platform) 
   return '${_accountNeed(context, platform)}\n${_signIn(context, platform)}';
 }
 
+// The hint after an attempt is short (owner, 2026-12-21: its five long
+// sentences took fifteen lines on a phone). The buttons under it already
+// show how to switch to a professional account and offer the other ways in,
+// so each line only names what to check, on one line at 393 dp where it can:
+// the account, the Instagram password (not the Facebook one, owner
+// 2026-12-14) and "Forgot password" for a seller without one. The connect
+// guide keeps its fuller sentences.
+
 /// What Connect channels says after an attempt on [platform] ended without
 /// an account: it is not connected, what the account needs, and how to sign
-/// in on the next try. Only for [signsInWithInstagram] channels.
+/// in on the next try, one short line each. Only for [signsInWithInstagram]
+/// channels.
 String instagramSignInHint(BuildContext context, SocialPlatform platform) {
-  final notConnected = platform == SocialPlatform.threads
-      ? postDeeText(context, 'ยังเชื่อม Threads ไม่สำเร็จ',
-          'Threads is not connected yet.')
-      : postDeeText(context, 'ยังเชื่อม Instagram ไม่สำเร็จ',
-          'Instagram is not connected yet.');
-  return '$notConnected\n${_accountNeed(context, platform)}\n'
-      '${_signIn(context, platform)}';
+  final threads = platform == SocialPlatform.threads;
+  return [
+    threads
+        ? postDeeText(context, 'ยังเชื่อม Threads ไม่สำเร็จ',
+            'Threads is not connected yet.')
+        : postDeeText(context, 'ยังเชื่อม Instagram ไม่สำเร็จ',
+            'Instagram is not connected yet.'),
+    threads
+        ? postDeeText(context, 'Instagram ต้องมีโปรไฟล์ Threads',
+            'Your Instagram account must have a Threads profile.')
+        : postDeeText(context, 'ต้องเป็นบัญชีมืออาชีพ เปลี่ยนได้ฟรี',
+            'Professional accounts only, free to switch.'),
+    postDeeText(context, 'ใช้รหัส Instagram ไม่ใช่ Facebook',
+        'Use your Instagram password, not your Facebook one.'),
+    postDeeText(context, 'ไม่มีหรือลืมรหัส ให้กด "ลืมรหัสผ่าน"',
+        'No password, or forgot it? Tap "Forgot password" there.'),
+  ].join('\n');
 }
 
 // Signing in through Facebook (2026-12-16). On a phone Instagram's own
@@ -98,9 +117,14 @@ String instagramOwnLoginLabel(BuildContext context) => postDeeText(
 
 /// What Connect channels says after an Instagram attempt through Facebook
 /// ended without an account.
-String instagramFacebookSignInHint(BuildContext context) =>
-    '${postDeeText(context, 'ยังเชื่อม Instagram ผ่าน Facebook ไม่สำเร็จ', 'Instagram did not connect through Facebook.')}\n'
-    '${postDeeText(context, 'บัญชี Instagram ต้องเป็นบัญชีมืออาชีพที่ผูกกับเพจ Facebook ที่คุณดูแล ถ้ายังไม่ได้ผูก ให้เชื่อมด้วยชื่อผู้ใช้และรหัสผ่าน Instagram แทน', 'The Instagram account must be a professional account linked to a Facebook Page you manage. If it is not linked, connect with your Instagram username and password instead.')}';
+String instagramFacebookSignInHint(BuildContext context) => [
+      postDeeText(context, 'ยังเชื่อมผ่าน Facebook ไม่สำเร็จ',
+          'Instagram did not connect through Facebook yet.'),
+      postDeeText(context, 'บัญชีมืออาชีพต้องผูกกับเพจ Facebook',
+          'It must be a professional account linked to your Facebook Page.'),
+      postDeeText(context, 'ยังไม่ผูก ให้เชื่อมผ่าน Instagram',
+          'If it is not linked, connect through Instagram instead.'),
+    ].join('\n');
 
 /// The website this build signs in to: Staging builds use the Staging
 /// accounts, so they name the Staging site.
@@ -108,10 +132,10 @@ String get postDeeWebsiteHost =>
     AppConfig.isStagingBuild ? 'staging.postdee.link' : 'postdee.app';
 
 /// The phone app's line under an Instagram or Threads attempt that ended
-/// without an account: connect on a computer instead, then post from the
-/// phone. The website does not show it.
+/// without an account: connect on a computer with the same PostDee account
+/// instead. The website does not show it.
 String connectOnComputerHint(BuildContext context) => postDeeText(
         context,
-        'ถ้าเชื่อมบนมือถือไม่สำเร็จ ให้เข้าสู่ระบบบัญชี PostDee เดียวกันบนคอมพิวเตอร์ที่ {site} แล้วเชื่อมที่นั่น จากนั้นโพสต์จากมือถือได้ตามปกติ',
-        'If connecting on your phone does not work, sign in to the same PostDee account on a computer at {site} and connect there. Then post from your phone as usual.')
+        'ยังไม่ได้ ลองเชื่อมบนคอมพิวเตอร์ที่ {site} ด้วยบัญชีเดียวกัน',
+        'Still not working? Connect on a computer at {site} with the same account.')
     .replaceAll('{site}', postDeeWebsiteHost);

@@ -45,17 +45,39 @@ const instagramSignInUiTranslations = <String, (String, String)>{
     'Kết nối qua Instagram',
     'Kumonekta gamit ang Instagram'
   ),
-  'Instagram did not connect through Facebook.': (
+  'Instagram did not connect through Facebook yet.': (
     'Chưa kết nối được Instagram qua Facebook.',
     'Hindi naikonekta ang Instagram gamit ang Facebook.'
   ),
-  'The Instagram account must be a professional account linked to a Facebook Page you manage. If it is not linked, connect with your Instagram username and password instead.': (
-    'Tài khoản Instagram phải là tài khoản chuyên nghiệp đã liên kết với Trang Facebook do bạn quản lý. Nếu chưa liên kết, hãy kết nối bằng tên người dùng và mật khẩu Instagram.',
-    'Kailangang professional account ang Instagram account at naka-link sa Facebook Page na pinamamahalaan mo. Kung hindi pa naka-link, kumonekta na lang gamit ang username at password mo sa Instagram.'
+  // The short hint after an attempt that ended without an account
+  // (owner, 2026-12-21).
+  'Professional accounts only, free to switch.': (
+    'Chỉ tài khoản chuyên nghiệp, chuyển đổi miễn phí.',
+    'Professional account lang, libre ang paglipat.'
   ),
-  'If connecting on your phone does not work, sign in to the same PostDee account on a computer at {site} and connect there. Then post from your phone as usual.': (
-    'Nếu không kết nối được trên điện thoại, hãy đăng nhập cùng tài khoản PostDee trên máy tính tại {site} và kết nối ở đó. Sau đó bạn vẫn đăng bài từ điện thoại như bình thường.',
-    'Kung hindi gumana ang pagkonekta sa phone mo, mag-sign in sa parehong PostDee account sa computer sa {site} at doon kumonekta. Pagkatapos, mag-post mula sa phone mo gaya ng dati.'
+  'Use your Instagram password, not your Facebook one.': (
+    'Dùng mật khẩu Instagram, không phải mật khẩu Facebook.',
+    'Gamitin ang password mo sa Instagram, hindi ang sa Facebook.'
+  ),
+  'No password, or forgot it? Tap "Forgot password" there.': (
+    'Chưa có hoặc quên mật khẩu? Nhấn "Quên mật khẩu" ở trang đó.',
+    'Wala o nakalimutan ang password? I-tap doon ang "Forgot password".'
+  ),
+  'Your Instagram account must have a Threads profile.': (
+    'Tài khoản Instagram cần có hồ sơ Threads.',
+    'Kailangan ng Instagram account mo ng Threads profile.'
+  ),
+  'It must be a professional account linked to your Facebook Page.': (
+    'Phải là tài khoản chuyên nghiệp đã liên kết với Trang Facebook của bạn.',
+    'Kailangang professional account ito na naka-link sa Facebook Page mo.'
+  ),
+  'If it is not linked, connect through Instagram instead.': (
+    'Nếu chưa liên kết, hãy kết nối qua Instagram.',
+    'Kung hindi pa naka-link, kumonekta na lang gamit ang Instagram.'
+  ),
+  'Still not working? Connect on a computer at {site} with the same account.': (
+    'Vẫn chưa được? Hãy kết nối trên máy tính tại {site} bằng cùng tài khoản PostDee.',
+    'Hindi pa rin gumana? Kumonekta sa computer sa {site} gamit ang parehong PostDee account.'
   ),
 };
 
@@ -77,12 +99,24 @@ const instagramSignInJapaneseUiTranslations = <String, String>{
       'Facebook経由で連携',
   'Connect through Instagram':
       'Instagram経由で連携',
-  'Instagram did not connect through Facebook.':
+  'Instagram did not connect through Facebook yet.':
       'Facebook経由でInstagramを連携できませんでした。',
-  'The Instagram account must be a professional account linked to a Facebook Page you manage. If it is not linked, connect with your Instagram username and password instead.':
-      'Instagramアカウントは、あなたが管理するFacebookページにリンクされたプロアカウントである必要があります。リンクしていない場合は、Instagramのユーザーネームとパスワードで連携してください。',
-  'If connecting on your phone does not work, sign in to the same PostDee account on a computer at {site} and connect there. Then post from your phone as usual.':
-      'スマートフォンで連携できない場合は、パソコンで{site}を開き、同じPostDeeアカウントでログインして連携してください。その後は、いつもどおりスマートフォンから投稿できます。',
+  // The short hint after an attempt that ended without an account
+  // (owner, 2026-12-21).
+  'Professional accounts only, free to switch.':
+      'プロアカウントのみ（切り替えは無料）。',
+  'Use your Instagram password, not your Facebook one.':
+      'Facebookではなく、Instagramのパスワードを使ってください。',
+  'No password, or forgot it? Tap "Forgot password" there.':
+      'パスワードがない場合や忘れた場合は、そのページで「パスワードを忘れた場合」をタップしてください。',
+  'Your Instagram account must have a Threads profile.':
+      'InstagramアカウントにThreadsプロフィールが必要です。',
+  'It must be a professional account linked to your Facebook Page.':
+      'あなたのFacebookページにリンクされたプロアカウントが必要です。',
+  'If it is not linked, connect through Instagram instead.':
+      'リンクしていない場合は、Instagram経由で連携してください。',
+  'Still not working? Connect on a computer at {site} with the same account.':
+      'それでも連携できない場合は、パソコンで{site}を開き、同じPostDeeアカウントで連携してください。',
 };
 
 /// Latin-American Spanish, spread into `spanishUiTranslations`.
@@ -104,12 +138,24 @@ const instagramSignInSpanishUiTranslations = <String, String>{
       'Conectar con Facebook',
   'Connect through Instagram':
       'Conectar con Instagram',
-  'Instagram did not connect through Facebook.':
+  'Instagram did not connect through Facebook yet.':
       'Instagram no se conectó a través de Facebook.',
-  'The Instagram account must be a professional account linked to a Facebook Page you manage. If it is not linked, connect with your Instagram username and password instead.':
-      'La cuenta de Instagram debe ser una cuenta profesional vinculada a una página de Facebook que administres. Si no está vinculada, conéctala con tu nombre de usuario y contraseña de Instagram.',
-  'If connecting on your phone does not work, sign in to the same PostDee account on a computer at {site} and connect there. Then post from your phone as usual.':
-      'Si no logras conectar desde tu teléfono, inicia sesión con la misma cuenta de PostDee en una computadora en {site} y conecta allí. Después, publica desde tu teléfono como siempre.',
+  // The short hint after an attempt that ended without an account
+  // (owner, 2026-12-21).
+  'Professional accounts only, free to switch.':
+      'Solo cuentas profesionales; cambiar es gratis.',
+  'Use your Instagram password, not your Facebook one.':
+      'Usa tu contraseña de Instagram, no la de Facebook.',
+  'No password, or forgot it? Tap "Forgot password" there.':
+      '¿No tienes contraseña o la olvidaste? Toca "¿Olvidaste tu contraseña?" en esa página.',
+  'Your Instagram account must have a Threads profile.':
+      'Tu cuenta de Instagram necesita un perfil de Threads.',
+  'It must be a professional account linked to your Facebook Page.':
+      'Debe ser una cuenta profesional vinculada a tu página de Facebook.',
+  'If it is not linked, connect through Instagram instead.':
+      'Si no está vinculada, conéctala con Instagram.',
+  'Still not working? Connect on a computer at {site} with the same account.':
+      '¿Sigue sin funcionar? Conecta desde una computadora en {site} con la misma cuenta de PostDee.',
 };
 
 /// Brazilian Portuguese, spread into `portugueseUiTranslations`.
@@ -131,10 +177,22 @@ const instagramSignInPortugueseUiTranslations = <String, String>{
       'Conectar pelo Facebook',
   'Connect through Instagram':
       'Conectar pelo Instagram',
-  'Instagram did not connect through Facebook.':
+  'Instagram did not connect through Facebook yet.':
       'O Instagram não foi conectado pelo Facebook.',
-  'The Instagram account must be a professional account linked to a Facebook Page you manage. If it is not linked, connect with your Instagram username and password instead.':
-      'A conta do Instagram precisa ser uma conta profissional vinculada a uma Página do Facebook que você gerencia. Se não estiver vinculada, conecte com seu nome de usuário e senha do Instagram.',
-  'If connecting on your phone does not work, sign in to the same PostDee account on a computer at {site} and connect there. Then post from your phone as usual.':
-      'Se não conseguir conectar pelo celular, entre na mesma conta do PostDee em um computador em {site} e conecte por lá. Depois, publique pelo celular normalmente.',
+  // The short hint after an attempt that ended without an account
+  // (owner, 2026-12-21).
+  'Professional accounts only, free to switch.':
+      'Só contas profissionais; a mudança é gratuita.',
+  'Use your Instagram password, not your Facebook one.':
+      'Use sua senha do Instagram, não a do Facebook.',
+  'No password, or forgot it? Tap "Forgot password" there.':
+      'Não tem senha ou esqueceu? Toque em "Esqueceu a senha?" nessa página.',
+  'Your Instagram account must have a Threads profile.':
+      'Sua conta do Instagram precisa de um perfil no Threads.',
+  'It must be a professional account linked to your Facebook Page.':
+      'Precisa ser uma conta profissional vinculada à sua Página do Facebook.',
+  'If it is not linked, connect through Instagram instead.':
+      'Se não estiver vinculada, conecte pelo Instagram.',
+  'Still not working? Connect on a computer at {site} with the same account.':
+      'Ainda não funcionou? Conecte em um computador em {site} com a mesma conta do PostDee.',
 };

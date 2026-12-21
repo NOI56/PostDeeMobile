@@ -65,6 +65,9 @@ import 'clip_frame_extractor.dart';
 import 'uploader_collapsing_header.dart';
 import 'uploader_shrinking_footer.dart';
 import 'uploader_channel_tile_motion.dart';
+import 'uploader_channel_status_card.dart';
+import 'uploader_connect_first_guide.dart';
+import 'connect_first_guide_store.dart';
 import 'clip_group_draft.dart';
 import 'clip_group_caption_context.dart';
 import 'clip_group_display_order.dart';
@@ -195,6 +198,7 @@ part 'uploader_post_quota.dart';
 part 'uploader_channel_ready.dart';
 part 'uploader_phone_verify.dart';
 part 'uploader_review_credits.dart';
+part 'uploader_connect_guide.dart';
 
 typedef UploaderSubscriptionLoader = Future<SubscriptionStatusResult>
     Function();
@@ -971,6 +975,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   String? _captionGuideOwner;
   bool? _captionGuideSeen;
   final _longClipGuide = _LongClipGuideState(); // uploader_long_clip.dart
+  final _connectGuide = _ConnectGuideState(); // uploader_connect_guide.dart
   final _captionSettingsChanges = ValueNotifier<int>(0);
   bool _captionPreparationRequested = false;
   final _platformValidationAnchors = {
@@ -2713,6 +2718,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     _captionStyleLoadFuture = _loadCaptionWritingStyle();
     unawaited(_loadCaptionSettingsGuide());
     unawaited(_loadLongClipGuide());
+    unawaited(_loadConnectGuide());
     _aiGuidanceController.addListener(_queueClipGroupCaptionNotifications);
     unawaited(_loadConnections());
     if (!widget.clipGroupEditor) {
@@ -8709,8 +8715,9 @@ class _UploaderScreenState extends State<UploaderScreen>
                                     _connectionsErrorBlocked,
                                 unavailableNoticeAnchor:
                                     _draftUnavailableNoticeAnchor,
-                                onOpenConnections: _openConnections,
+                                onOpenConnections: _openConnectionsFromStatus,
                                 onRetryConnections: _loadConnections,
+                                connectGuide: _buildConnectGuide(context),
                               ),
                             if (_currentStep == 3) ...[
                               PostDeeNotice(
@@ -9517,10 +9524,14 @@ class _PlatformSelectorSection extends StatelessWidget {
     this.planLockedPlatforms = const [],
     this.reconnectPlatforms = const {},
     this.onOpenPlans,
+    this.connectGuide,
   });
 
   final Set<SocialPlatform> selectedPlatforms;
   final Widget? tikTokAudience;
+
+  /// The first-time "start here" bubble under the status card, or null.
+  final Widget? connectGuide;
 
   /// Platforms the plan does not include, listed as locked rows that open
   /// the plans ([onOpenPlans]); empty unless the server marks them.
@@ -9632,13 +9643,6 @@ class _PlatformSelectorSection extends StatelessWidget {
     final connectionsBlocked = connectionsErrorBlocked &&
         hasConnectionError &&
         !isLoadingConnections;
-    final errorColor = Theme.of(context).colorScheme.error;
-    final statusColor = connectionsBlocked
-        ? errorColor
-        : hasConnectedPlatforms
-            ? AppTheme.accentCyanInk
-            : AppTheme.warning;
-
     final accountSetSelector = this.accountSetSelector;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -9647,90 +9651,23 @@ class _PlatformSelectorSection extends StatelessWidget {
           accountSetSelector,
           const SizedBox(height: AppTheme.spaceMd),
         ],
-        Semantics(
-          key: const ValueKey('uploader-channel-status'),
-          button: true,
-          liveRegion: connectionsBlocked,
-          label: localizeChannelMessage(context, isLoadingConnections
-              ? 'กำลังตรวจสอบช่องทาง'
-              : hasConnectionError
-                  ? 'ตรวจสอบช่องทางไม่ได้ ลองใหม่'
-                  : statusTitle),
-          child: PostDeePressFeedback(child: GestureDetector(
-            onTap: connectionsErrorMessage != null
-                ? onRetryConnections
-                : onOpenConnections,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
-              decoration: BoxDecoration(
-                color: statusColor.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-                border: Border.all(
-                  color: statusColor.withValues(alpha: 0.35),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ChannelText(
-                          isLoadingConnections
-                              ? 'กำลังตรวจสอบช่องทาง...'
-                              : connectionsErrorMessage ?? statusTitle,
-                          style: TextStyle(
-                            fontSize: AppTheme.fontCaption,
-                            fontWeight: FontWeight.w700,
-                            color: connectionsBlocked
-                                ? errorColor
-                                : hasConnectedPlatforms
-                                    ? AppTheme.accentCyanInk
-                                    : AppTheme.warning,
-                          ),
-                        ),
-                        // Connected with nothing to flag: the bold line says
-                        // it all (owner decision 2026-12-01).
-                        if (draftChannelsInStatus ||
-                            isLoadingConnections ||
-                            hasConnectionError ||
-                            connectedPlatforms.isEmpty ||
-                            connectAgainLine != null) ...[
-                          const SizedBox(height: 1),
-                          // The draft line is localized already; ChannelText
-                          // leaves text it does not know unchanged.
-                          ChannelText(
-                            draftChannelsInStatus
-                                ? unavailableDraftMessage
-                                : isLoadingConnections
-                                    ? 'กรุณารอสักครู่'
-                                    : hasConnectionError
-                                        ? 'ยังตรวจบัญชีที่เชื่อมไว้ไม่ได้ กรุณาลองใหม่ก่อนโพสต์'
-                                        : connectAgainLine ??
-                                            accountSetEmptyMessage ??
-                                            'เชื่อมต่อบัญชีโซเชียลก่อนเริ่มโพสต์',
-                            style: TextStyle(
-                              fontSize: AppTheme.fontMicro,
-                              color: hasConnectedPlatforms &&
-                                      connectAgainLine == null
-                                  ? AppTheme.textSecondary
-                                  : AppTheme.warning,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  Icon(
-                    Icons.chevron_right,
-                    color: statusColor,
-                    size: 20,
-                  ),
-                ],
-              ),
-            ),
-          )),
+        UploaderChannelStatusCard(
+          isLoading: isLoadingConnections,
+          errorMessage: connectionsErrorMessage,
+          blocked: connectionsBlocked,
+          hasConnected: hasConnectedPlatforms,
+          statusTitle: statusTitle,
+          connectAgainLine: connectAgainLine,
+          accountSetEmptyMessage: accountSetEmptyMessage,
+          draftChannelsMessage:
+              draftChannelsInStatus ? unavailableDraftMessage : null,
+          onOpenConnections: onOpenConnections,
+          onRetry: onRetryConnections,
         ),
+        if (connectGuide case final guide?) ...[
+          const SizedBox(height: 2),
+          guide,
+        ],
         if (hasConnectionError) ...[
           Align(
             alignment: Alignment.centerRight,

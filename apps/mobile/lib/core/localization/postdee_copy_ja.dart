@@ -8,6 +8,7 @@ import 'postdee_copy_catalog_gaps.dart';
 import 'postdee_copy_clip_file_gone.dart';
 import 'postdee_copy_facebook_page.dart';
 import 'postdee_copy_channel_ready.dart';
+import 'postdee_copy_first_post.dart';
 import 'postdee_copy_clip_gallery.dart';
 import 'postdee_copy_cloud_clip.dart';
 import 'postdee_copy_draft_account_set.dart';
@@ -37,6 +38,7 @@ const japaneseUiTranslations = <String, String>{
   ...catalogGapJapaneseTranslations,
   ...facebookPageJapaneseUiTranslations,
   ...channelReadyJapaneseUiTranslations,
+  ...firstPostJapaneseUiTranslations,
   ...youTubeChannelJapaneseUiTranslations,
   ...instagramSignInJapaneseUiTranslations,
   ...instagramProAccountJapaneseUiTranslations,
@@ -2780,8 +2782,6 @@ const japaneseUiTranslations = <String, String>{
       '投稿する前に',
   'Verify your phone number':
       '電話番号を認証',
-  'Basic requires this before posting':
-      'Basicでは投稿前に必要です',
   'Basic requires this first. Verify it from the Account tab.':
       'Basicでは最初にこの手続きが必要です。「アカウント」タブから認証してください。',
   'Verify':

@@ -403,9 +403,10 @@ const _englishMessages = <String, String>{
       "We can't find that the earlier post was sent. Your draft and uploaded video are still here. Nothing new was sent.",
   'ตรวจผลครั้งก่อนไม่สำเร็จ ฉบับร่างยังอยู่ในเครื่อง กรุณาลองใหม่':
       'Could not check the earlier send. The draft is still on this device. Please try again.',
-  'ก่อนเริ่มโพสต์': 'Before you can post',
+  'ก่อนส่งโพสต์': 'Before you can post',
   'ยืนยันเบอร์โทร': 'Verify your phone number',
-  'แพ็กเกจ Basic ต้องยืนยันก่อนโพสต์': 'Basic requires this before posting',
+  'แพ็กเกจ Basic ต้องยืนยันก่อนส่ง เตรียมโพสต์ไว้ก่อนได้':
+      'Basic needs this before sending. You can prepare your post first.',
   'แพ็กเกจ Basic ต้องยืนยันก่อน ยืนยันได้ที่หน้าบัญชี':
       'Basic requires this first. Verify it from the Account tab.',
   'ยืนยัน': 'Verify',

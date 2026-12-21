@@ -208,10 +208,6 @@ const uploaderUiTranslations = <String, (String, String)>{
     'Xác minh số điện thoại',
     'I-verify ang phone number'
   ),
-  'Basic requires this before posting': (
-    'Basic yêu cầu bước này trước khi đăng',
-    'Kailangan ito sa Basic bago mag-post'
-  ),
   'Basic requires this first. Verify it from the Account tab.': (
     'Basic yêu cầu bước này. Xác minh trong tab Tài khoản.',
     'Kailangan muna ito sa Basic. I-verify sa tab na Account.'

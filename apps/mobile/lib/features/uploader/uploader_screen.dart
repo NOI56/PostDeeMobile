@@ -32,7 +32,9 @@ import '../platforms/connections_screen.dart';
 import '../platforms/social_account_choice_sheet.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_kinds.dart';
-import '../reminders/reminder_status.dart' show reminderNameRepeats;
+import '../billing/free_welcome_copy.dart' show freeWelcomeOfferText;
+import '../reminders/reminder_status.dart'
+    show reminderNameRepeats, reminderPostsFreeOnPlan;
 import '../platforms/social_platform_logo.dart';
 import '../posts/posts_screen.dart';
 import '../shared/post_thumbnail_store.dart';
@@ -191,6 +193,8 @@ part 'uploader_reminder_channels.dart';
 part 'uploader_reminder_post_texts.dart';
 part 'uploader_post_quota.dart';
 part 'uploader_channel_ready.dart';
+part 'uploader_phone_verify.dart';
+part 'uploader_review_credits.dart';
 
 typedef UploaderSubscriptionLoader = Future<SubscriptionStatusResult>
     Function();
@@ -3768,13 +3772,6 @@ class _UploaderScreenState extends State<UploaderScreen>
     }
   }
 
-  Future<void> _verifyPhoneFromChecklist() async {
-    final verifyPhone = widget.verifyPhone;
-    if (verifyPhone == null || _formBusy) return;
-    await verifyPhone(context);
-    if (mounted) await _loadPostQuota();
-  }
-
   // Plans without AI captions get the package screen instead of an error.
   Future<void> _openPaywallForAiCaptions() async {
     final openPaywall = widget.openPaywall;
@@ -3817,9 +3814,10 @@ class _UploaderScreenState extends State<UploaderScreen>
     );
   }
 
-  // Names phone verification, which blocks every Basic post, on the first
-  // step before the seller prepares anything. A missing connection is named
-  // once, by the channels step's own status card.
+  // Names phone verification, which every Basic post needs, on the first
+  // step, and says the post can be prepared first: sending (or the AI
+  // button) asks for it again where it matters (uploader_phone_verify.dart).
+  // A missing connection is named once, by the channels step's status card.
   Widget _buildPostingChecklist() {
     if (_postQuota?.requiresPhoneVerification != true) {
       return const SizedBox.shrink();
@@ -3884,7 +3882,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          UploaderText('ก่อนเริ่มโพสต์',
+          UploaderText('ก่อนส่งโพสต์',
               style: textTheme.titleSmall
                   ?.copyWith(fontWeight: FontWeight.w700)),
           row(
@@ -3892,7 +3890,7 @@ class _UploaderScreenState extends State<UploaderScreen>
             title: 'ยืนยันเบอร์โทร',
             subtitle: widget.verifyPhone == null
                 ? 'แพ็กเกจ Basic ต้องยืนยันก่อน ยืนยันได้ที่หน้าบัญชี'
-                : 'แพ็กเกจ Basic ต้องยืนยันก่อนโพสต์',
+                : 'แพ็กเกจ Basic ต้องยืนยันก่อนส่ง เตรียมโพสต์ไว้ก่อนได้',
             actionKey: const ValueKey('uploader-checklist-verify-phone-button'),
             actionLabel: 'ยืนยัน',
             onAction: widget.verifyPhone == null
@@ -7084,13 +7082,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       }
 
       if (subscription.requiresPhoneVerification) {
-        if (!mounted) {
-          return null;
-        }
-
-        setState(() {
-          _errorMessage = freeWelcomePhoneRequiredMessage;
-        });
+        if (mounted) _stopSendForPhone();
         return null;
       }
 
@@ -8003,6 +7995,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         secondaryLabel: data.secondaryLabel == null
             ? null
             : localizeUploaderMessage(context, data.secondaryLabel!),
+        sheetKey: data.sheetKey,
         primaryKey: data.primaryKey,
         secondaryKey: data.secondaryKey,
       );
@@ -8017,7 +8010,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     if (data == null || !mounted) return;
 
     final confirmed = await showPostDeeStatusSheet(context,
-        data: data, localizeData: _localizeSubmissionStatus);
+        data: data, localizeData: _localizeStatusSheet);
     if (mounted && inlineError != null) {
       setState(() {
         _errorMessage = inlineError;
@@ -8031,6 +8024,11 @@ class _UploaderScreenState extends State<UploaderScreen>
         data.primaryLabel == _planLockedStatusPrimaryLabel &&
         mounted) {
       await _openPaywallForPlanLockedChannel();
+    }
+    if (confirmed == true &&
+        data.primaryKey == _verifyPhoneSheetVerifyKey &&
+        mounted) {
+      await _verifyPhoneAndReload();
     }
   }
 

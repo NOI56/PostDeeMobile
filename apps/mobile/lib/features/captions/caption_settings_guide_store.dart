@@ -2,9 +2,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Remembers, per signed-in account on this device, that the seller has
 /// opened the AI caption settings from the first-visit guide on the caption
-/// step. Until then the guide covers the step and asks for that one tap
-/// (owner decision 2026-11-22), so a new seller learns that language, writing
-/// style and extra instructions can be set there.
+/// step, or closed it with "Got it" (2026-12-21). Until then the guide
+/// covers the step (owner decision 2026-11-22), so a new seller learns that
+/// language, writing style and extra instructions can be set there.
 abstract interface class CaptionSettingsGuideStore {
   Future<bool> hasSeen(String ownerUserId);
   Future<void> markSeen(String ownerUserId);

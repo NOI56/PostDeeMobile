@@ -83,14 +83,16 @@ extension _UploaderPlanPrompts on _UploaderScreenState {
   }
 
   /// Shows [sheet] and opens the plans when "ดูแพ็กเกจ" is tapped (a
-  /// Business card's OK only closes it).
+  /// Business card's OK only closes it), or the phone screen from the
+  /// phone card.
   Future<void> _showPlansSheet(PostDeeStatusSheetData sheet) async {
     if (!mounted) return;
     final openPlans = await showPostDeeStatusSheet(context,
-        data: sheet, localizeData: _localizeSubmissionStatus);
-    if (openPlans == true &&
-        sheet.primaryLabel == _planLockedStatusPrimaryLabel &&
-        mounted) {
+        data: sheet, localizeData: _localizeStatusSheet);
+    if (openPlans != true || !mounted) return;
+    if (sheet.primaryKey == _verifyPhoneSheetVerifyKey) {
+      await _verifyPhoneAndReload();
+    } else if (sheet.primaryLabel == _planLockedStatusPrimaryLabel) {
       await _openPaywallForPlanLockedChannel();
     }
   }
@@ -99,7 +101,9 @@ extension _UploaderPlanPrompts on _UploaderScreenState {
   /// cannot make shows its card at once instead of opening and closing the
   /// send screen first (launch audit B9). The saved credit count decides
   /// whether to look; a refusal is confirmed with a fresh read, because a
-  /// plan bought elsewhere since then must not be refused. Unknown counts,
+  /// plan bought elsewhere since then must not be refused. A free member
+  /// whose phone is not verified gets the phone card here instead of the
+  /// send screen's message (owner go-ahead 2026-12-21). Unknown counts,
   /// a failed read and saved upload keys (a retry the server may already
   /// have charged) leave the decision to the send itself. True when the
   /// send stops here.
@@ -115,6 +119,9 @@ extension _UploaderPlanPrompts on _UploaderScreenState {
     PostDeeStatusSheetData? refusal(SubscriptionStatusResult subscription) {
       if (schedules && !_planCanSchedule(subscription)) {
         return _scheduleNeedsPlanSheet();
+      }
+      if (_offersPhoneVerification(subscription)) {
+        return _phoneVerificationSheet();
       }
       return _activeDraftUploadedMedia == null
           ? _postCreditsSheet(subscription, channels)

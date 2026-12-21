@@ -1244,6 +1244,15 @@ void main() {
     await harness.mount(tester);
     await _openReview(tester);
     expect(_stickySummary(tester), 'ตั้งเวลาแยก 2 ช่องทาง');
+    // Review names the credits of the two channels still to be sent, on a
+    // line of its own under a schedule's summary (2026-12-21).
+    expect(
+        tester
+            .widget<Text>(find.descendant(
+                of: find.byKey(const ValueKey('uploader-review-credit-line')),
+                matching: find.byType(Text)))
+            .data,
+        'ครั้งนี้ใช้ 2 จาก 2 เครดิตโพสต์');
     await _confirm(tester);
     expect(harness.uploads, hasLength(1));
     expect(harness.posts.map((request) => request.clientRequestId),

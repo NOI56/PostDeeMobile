@@ -1648,8 +1648,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Antes de postar',
   'Verify your phone number':
       'Verifique seu número de celular',
-  'Basic requires this before posting':
-      'O Basic exige isso antes de postar',
   'Basic requires this first. Verify it from the Account tab.':
       'O Basic exige isso primeiro. Verifique pela aba Conta.',
   'Connect at least 1 social account':

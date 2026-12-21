@@ -15,6 +15,7 @@ import '../shared/postdee_date_format.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_skeleton.dart';
+import 'web_posts_failure_reason.dart';
 
 /// Column sizes of the website's post tables (Home's latest posts and All
 /// posts). The post column takes what is left, so a 1024 px window still
@@ -139,8 +140,36 @@ SocialPlatform? _platformFor(String apiValue) {
   return null;
 }
 
+/// Why a channel failed, on one red line under a row's caption (competitor
+/// study 2026-12-22): readable without hovering, so touch screens see it
+/// too. A pointer that rests on it shows the whole sentence.
+class _WebPostFailureLine extends StatelessWidget {
+  const _WebPostFailureLine({required this.textKey, required this.reason});
+
+  /// The key of the line's [Text].
+  final Key textKey;
+  final String reason;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: reason,
+        excludeFromSemantics: true,
+        child: Text(
+          reason,
+          key: textKey,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppTheme.uiFont(
+            fontSize: AppTheme.fontLabel,
+            color: AppTheme.danger,
+          ),
+        ),
+      );
+}
+
 /// One post in a website table: thumbnail and caption, channel logos, time
-/// and status. The whole row is one button that opens the post.
+/// and status, and under the caption why a failed channel failed. The whole
+/// row is one button that opens the post.
 class WebPostTableRow extends StatelessWidget {
   const WebPostTableRow({
     super.key,
@@ -197,14 +226,19 @@ class WebPostTableRow extends StatelessWidget {
     final sending = post.status.toUpperCase() == 'PUBLISHING' &&
         !hasUnconfirmedDeliveryOutcome(post.platformResults);
     final time = webPostTimeLabel(post, languageCode: languageCode, now: now);
+    final expanded = this.expanded;
+    // An opened row of posts sent together leaves the reason to the failed
+    // channel's own line under it.
+    final reason =
+        expanded == true ? null : webPostFailureReason(post, languageCode);
     final rowLabel = [
       title,
       if (platforms.isNotEmpty)
         platforms.map((p) => p.localizedLabel(languageCode)).join(', '),
       time,
       status.label,
+      if (reason != null) reason,
     ].join(', ');
-    final expanded = this.expanded;
     final channelCount = platforms.length;
     final String? toggleLabel = expanded == null
         ? null
@@ -256,6 +290,11 @@ class WebPostTableRow extends StatelessWidget {
                       color: AppTheme.textPrimary,
                     ),
                   ),
+                  if (reason != null)
+                    _WebPostFailureLine(
+                      textKey: ValueKey('web-post-row-reason-${post.id}'),
+                      reason: reason,
+                    ),
                   if (showId)
                     Text(
                       webShortPostId(post.id),
@@ -440,9 +479,9 @@ class WebPostTableSkeleton extends StatelessWidget {
 
 /// One channel of a row of posts sent together, opened in place under it
 /// (All posts, competitor study 2026-12-22, after Publer's "show each
-/// post"): the channel's logo and name (and the account it went to), its own
-/// time and its status in words. A tap opens that channel's post, as the
-/// "choose a channel" sheet did.
+/// post"): the channel's logo and name (and the account it went to), why it
+/// failed when it did, its own time and its status in words. A tap opens
+/// that channel's post, as the "choose a channel" sheet did.
 class WebPostTableChannelRow extends StatelessWidget {
   const WebPostTableChannelRow({
     super.key,
@@ -482,6 +521,7 @@ class WebPostTableChannelRow extends StatelessWidget {
     final sending = post.status.toUpperCase() == 'PUBLISHING' &&
         !hasUnconfirmedDeliveryOutcome(post.platformResults);
     final time = webPostTimeLabel(post, languageCode: languageCode, now: now);
+    final reason = webPostFailureReason(post, languageCode);
     final corners =
         roundBottom ? const BorderRadius.vertical(bottom: _innerCorner) : null;
     // The channel lines up with the caption above it.
@@ -517,6 +557,12 @@ class WebPostTableChannelRow extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: AppTheme.captionText,
                     ),
+                  if (reason != null)
+                    _WebPostFailureLine(
+                      textKey:
+                          ValueKey('web-post-channel-row-reason-${post.id}'),
+                      reason: reason,
+                    ),
                 ],
               ),
             ),
@@ -549,7 +595,13 @@ class WebPostTableChannelRow extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: [names, ...accounts, time, status.label].join(', '),
+      label: [
+        names,
+        ...accounts,
+        time,
+        status.label,
+        if (reason != null) reason,
+      ].join(', '),
       excludeSemantics: true,
       child: PostDeePressFeedback(
         child: Material(

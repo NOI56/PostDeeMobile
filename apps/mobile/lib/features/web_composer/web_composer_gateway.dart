@@ -1,4 +1,5 @@
 import '../../core/network/postdee_api_client.dart';
+import 'web_composer_channel_sets.dart';
 
 /// Everything the website's create-post page asks the PostDee API for.
 ///
@@ -34,8 +35,9 @@ abstract interface class WebComposerGateway {
 }
 
 /// The real gateway: [PostDeeApiClient], with any loader the caller already
-/// holds used in its place.
-class ApiWebComposerGateway implements WebComposerGateway {
+/// holds used in its place. It also reads the account's saved channel sets.
+class ApiWebComposerGateway
+    implements WebComposerGateway, WebComposerChannelPresetSource {
   ApiWebComposerGateway({
     PostDeeApiClient? client,
     Future<List<SocialConnectionResult>> Function()? loadConnections,
@@ -98,4 +100,8 @@ class ApiWebComposerGateway implements WebComposerGateway {
   Future<RealClipCaptionResult> generateCaption(
           GenerateRealClipCaptionRequest request) =>
       _client.generateCaptionFromClip(request);
+
+  @override
+  Future<ChannelPresetListResult> loadChannelPresets() =>
+      _client.listChannelPresets();
 }

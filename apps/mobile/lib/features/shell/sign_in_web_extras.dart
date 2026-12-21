@@ -82,9 +82,35 @@ class SignInWebHelpLine extends StatelessWidget {
   }
 }
 
+/// The website sign-in's line on what the website does and what stays in
+/// the mobile app, for every visitor on the website (competitor study
+/// 2026-12-22): posting and scheduling here; phone verification, trimming
+/// and buying plans in the mobile app ([PostDeeLayout.canBuyPlans] is off
+/// on the website and its composer cannot trim), one sentence per line.
+/// Shown once: on an Android phone it is the note of [SignInWebGetTheApp].
+class SignInWebAppOnlyLine extends StatelessWidget {
+  const SignInWebAppOnlyLine({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final web = postDeeText(context, 'บนเว็บโพสต์และตั้งเวลาได้',
+        'Post and schedule on the web.');
+    final app = postDeeText(
+        context,
+        'ส่วนยืนยันเบอร์โทร ตัดคลิป และสมัครแพ็กเกจทำในแอปมือถือ',
+        'Verify your phone, trim clips and buy plans in the mobile app.');
+    return PostDeeBalancedWrap(child: Text(
+      keepWordsTogether('$web\n$app'),
+      key: const ValueKey('sign-in-web-app-only'),
+      textAlign: TextAlign.center,
+      style: _noteStyle(),
+    ));
+  }
+}
+
 /// The website sign-in's offer of the mobile app, for visitors on an
-/// Android phone ([postDeeShowsGetTheApp]): a note on what only the app
-/// does and one outlined button to the Google Play page. The Google button
+/// Android phone ([postDeeShowsGetTheApp]): [SignInWebAppOnlyLine] as its
+/// note and one outlined button to the Google Play page. The Google button
 /// stays the page's one filled button.
 class SignInWebGetTheApp extends StatelessWidget {
   const SignInWebGetTheApp({super.key});
@@ -99,14 +125,7 @@ class SignInWebGetTheApp extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        PostDeeBalancedWrap(child: Text(
-          keepWordsTogether(postDeeText(
-              context,
-              'ตัดคลิปและสมัครแพ็กเกจทำได้ในแอปมือถือ',
-              'Trimming clips and buying plans happen in the mobile app.')),
-          textAlign: TextAlign.center,
-          style: _noteStyle(),
-        )),
+        const SignInWebAppOnlyLine(),
         const SizedBox(height: AppTheme.spaceMd),
         ConstrainedBox(
           constraints:
@@ -141,8 +160,9 @@ class SignInWebGetTheApp extends StatelessWidget {
   }
 }
 
-/// The website sign-in's lines under the Terms line: the app offer (Android
-/// phones only) and the help line. Nothing in the phone app.
+/// The website sign-in's lines under the Terms line: what the website does
+/// (on every device; with the app offer on Android phones) and the help
+/// line. Nothing in the phone app.
 class SignInWebExtras extends StatelessWidget {
   const SignInWebExtras({super.key});
 
@@ -152,10 +172,11 @@ class SignInWebExtras extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (postDeeShowsGetTheApp(context)) ...[
-          const SizedBox(height: AppTheme.spaceXl),
-          const SignInWebGetTheApp(),
-        ],
+        const SizedBox(height: AppTheme.spaceXl),
+        if (postDeeShowsGetTheApp(context))
+          const SignInWebGetTheApp()
+        else
+          const SignInWebAppOnlyLine(),
         const SizedBox(height: AppTheme.spaceLg),
         const SignInWebHelpLine(),
       ],

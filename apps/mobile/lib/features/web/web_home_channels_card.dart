@@ -2,9 +2,11 @@ part of 'web_home_page.dart';
 
 /// Home's channels card in the side column: one row per channel the seller
 /// can connect, with its state at the row's end. A usable channel says it is
-/// connected; any other channel has an outlined button that opens the
-/// Channels page, where connecting happens ("Connect", "Reconnect" for one
-/// that must be connected again, "Manage" for one the plan has locked).
+/// connected; any other channel has an outlined button. "Connect", and
+/// "Reconnect" for one that must be connected again, open the Channels page
+/// and start that channel's own connect there (competitor study 2026-12-22,
+/// [openWebChannelsToConnect]); "Manage", for one the plan has locked, only
+/// opens the page, which says why.
 ///
 /// It replaces the "connected x / y" tile, so the seller sees which channel
 /// is missing instead of a count.
@@ -17,6 +19,7 @@ class _WebHomeChannelsCard extends StatelessWidget {
     required this.animate,
     required this.onRetry,
     required this.onOpenChannels,
+    required this.onConnect,
   });
 
   /// The channels the account can connect, in the app's order.
@@ -33,6 +36,9 @@ class _WebHomeChannelsCard extends StatelessWidget {
   final bool animate;
   final VoidCallback onRetry;
   final VoidCallback onOpenChannels;
+
+  /// Opens the Channels page and starts connecting the row's channel.
+  final ValueChanged<SocialPlatform> onConnect;
 
   static const _rowMinHeight = 52.0;
   static const _logoSize = 28.0;
@@ -133,6 +139,8 @@ class _WebHomeChannelsCard extends StatelessWidget {
         ),
       );
     }
+    final connects =
+        result == null || !result.connected || result.needsReconnect;
     final label = result == null || !result.connected
         ? text('เชื่อมต่อ', 'Connect')
         : result.needsReconnect
@@ -143,7 +151,7 @@ class _WebHomeChannelsCard extends StatelessWidget {
     return PostDeePressFeedback(
       child: OutlinedButton(
         key: ValueKey('web-home-channel-action-${platform.apiValue}'),
-        onPressed: onOpenChannels,
+        onPressed: connects ? () => onConnect(platform) : onOpenChannels,
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(0, _actionHeight),
           padding: const EdgeInsets.symmetric(horizontal: AppTheme.spaceMd),

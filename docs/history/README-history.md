@@ -16,7 +16,7 @@ so the README describes only the current state.
 
 ## Instagram "ส่วนตัว" changes the page in the same sheet (2026-12-21, local candidate)
 
-- Owner: tapping "ส่วนตัว" slid a second sheet up. The switching steps now show inside the account type sheet, like Facebook's personal profile; Back returns to where it came from. See `apps/mobile/README.md`.
+- Owner: tapping "ส่วนตัว" slid a second sheet up. The switching steps now show inside the account type sheet, like Facebook's personal profile; Back returns to where it came from. Rows that cannot post automatically now say what the seller can do (use a Page, or with reminders on, a reminder to post). See `apps/mobile/README.md`.
 
 ## First comment checks, TikTok pin and the not-posted push (2026-12-18, local candidate)
 

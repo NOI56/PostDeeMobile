@@ -236,7 +236,7 @@ void main() {
       // No "can't post automatically" line on an added row.
       expect(
           _rowText(
-              _personal, 'โพสต์อัตโนมัติไม่ได้ ใช้การแจ้งเตือนให้โพสต์ได้'),
+              _personal, 'โพสต์อัตโนมัติไม่ได้ แต่ PostDee เตือนให้โพสต์ได้'),
           findsNothing);
       await _tap(tester, _personal);
       expect(_key('connect-account-type-reminder-PERSONAL'), findsNothing);
@@ -420,6 +420,58 @@ void main() {
       expect(_results(tester), [ConnectAccountType.professional]);
     });
 
+    testWidgets(
+        'rows that cannot post automatically say what the seller can do '
+        '(2026-12-21)', (tester) async {
+      tester.view.physicalSize = const Size(420, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      // Reminders off: a Facebook profile or group points to a Page.
+      await tester.pumpWidget(_app(SocialPlatform.facebookReels));
+      await _open(tester);
+      expect(findDisplayText('โพสต์อัตโนมัติไม่ได้ ใช้เพจแทนได้'), findsNWidgets(2));
+      await _tap(tester, _details);
+      expect(
+          findDisplayText(
+              'ถ้าอยากให้ PostDee โพสต์ให้ สร้างเพจได้ฟรี แล้วเชื่อมเพจแทน'),
+          findsNWidgets(2));
+      await _tap(tester, _close);
+
+      // Reminders on: they say PostDee can remind the seller, and how.
+      await tester.pumpWidget(
+          _app(SocialPlatform.facebookReels, offersReminder: true));
+      await tester.pumpAndSettle();
+      await _open(tester);
+      expect(findDisplayText('โพสต์อัตโนมัติไม่ได้ แต่ PostDee เตือนให้โพสต์ได้'),
+          findsNWidgets(2));
+      await _tap(tester, _details);
+      expect(
+          findDisplayText(
+              'ถึงเวลาโพสต์ PostDee จะแจ้งเตือน แล้วส่งคลิปกับแคปชั่นไปที่แอป Facebook ให้คุณกดโพสต์เอง'),
+          findsNWidgets(2));
+      expect(
+          findDisplayText(
+              'ถ้าอยากให้ PostDee โพสต์ให้ สร้างเพจได้ฟรี แล้วเชื่อมเพจแทน'),
+          findsNothing);
+      await _tap(tester, _close);
+
+      // Instagram's personal row with reminders on, in English.
+      await tester.pumpWidget(_app(SocialPlatform.instagramReels,
+          offersReminder: true, locale: const Locale('en')));
+      await tester.pumpAndSettle();
+      await _open(tester);
+      expect(
+          findDisplayText(
+              "Can't post automatically, but PostDee can remind you to post."),
+          findsOneWidget);
+      await _tap(tester, _details);
+      expect(
+          findDisplayText(
+              'When it is time, PostDee reminds you and hands the clip and caption to the Instagram app, where you post it yourself.'),
+          findsOneWidget);
+    });
+
     testWidgets('closing the sheet on the switching steps connects nothing',
         (tester) async {
       await tester.pumpWidget(_app(SocialPlatform.instagramReels));
@@ -491,7 +543,7 @@ void main() {
       expect(findDisplayText('กลุ่ม'), findsOneWidget);
       expect(findDisplayText('กลุ่ม Facebook ที่คุณเป็นสมาชิกหรือผู้ดูแล'),
           findsOneWidget);
-      expect(findDisplayText('โพสต์อัตโนมัติไม่ได้'), findsNWidgets(2));
+      expect(findDisplayText('โพสต์อัตโนมัติไม่ได้ ใช้เพจแทนได้'), findsNWidgets(2));
       expect(findDisplayText('ยังไม่มีเพจ สร้างเพจ Facebook'), findsOneWidget);
       // Nothing Instagram-only.
       expect(_professional, findsNothing);
@@ -645,7 +697,8 @@ void main() {
     ]) {
       expect(findDisplayText(text), findsOneWidget, reason: text);
     }
-    expect(findDisplayText("Can't post automatically"), findsNWidgets(2));
+    expect(findDisplayText("Can't post automatically. Use a Page instead."),
+        findsNWidgets(2));
     await _tap(tester, _group);
     for (final text in [
       'PostDee can post only to Pages',

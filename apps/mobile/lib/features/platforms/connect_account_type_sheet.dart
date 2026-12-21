@@ -414,13 +414,13 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
       added: personalAdded,
       addedLabel: _addedLabel(SocialPlatform.instagramPersonal),
       problem: widget.offersReminder
-          ? _text('โพสต์อัตโนมัติไม่ได้ ใช้การแจ้งเตือนให้โพสต์ได้',
-              "Can't post automatically. Reminders to post work.")
+          ? _cannotPostWithReminder
           : _text('ยังเชื่อมไม่ได้ เปลี่ยนเป็นมืออาชีพได้ฟรี',
               "Can't connect yet. Switching to professional is free."),
       details: [
         _text('Instagram ไม่เปิดให้แอปอื่นโพสต์ลงบัญชีส่วนตัว',
             "Instagram doesn't let other apps post to personal accounts"),
+        if (widget.offersReminder) _reminderDetail('Instagram'),
         _text('เปลี่ยนในแอป Instagram ประมาณ 1 นาที ผู้ติดตามและโพสต์เดิมอยู่ครบ',
             'Switch in the Instagram app in about a minute. Your followers and posts stay.'),
       ],
@@ -486,11 +486,29 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
         )),
       ];
 
+  /// Under a kind that cannot post automatically while reminders are
+  /// offered: what the seller can do instead (owner request 2026-12-21).
+  String get _cannotPostWithReminder => _text(
+      'โพสต์อัตโนมัติไม่ได้ แต่ PostDee เตือนให้โพสต์ได้',
+      "Can't post automatically, but PostDee can remind you to post.");
+
+  /// The details line that says how a reminder works on [app].
+  String _reminderDetail(String app) => _text(
+      'ถึงเวลาโพสต์ PostDee จะแจ้งเตือน แล้วส่งคลิปกับแคปชั่นไปที่แอป $app ให้คุณกดโพสต์เอง',
+      'When it is time, PostDee reminds you and hands the clip and caption to the $app app, where you post it yourself.');
+
   List<Widget> _facebookGroups() {
+    // A Facebook profile or group cannot post automatically: with reminders
+    // offered it says PostDee can remind the seller, otherwise it points to
+    // a Page (owner request 2026-12-21).
     final cannotPost = widget.offersReminder
-        ? _text('โพสต์อัตโนมัติไม่ได้ ใช้การแจ้งเตือนให้โพสต์ได้',
-            "Can't post automatically. Reminders to post work.")
-        : _text('โพสต์อัตโนมัติไม่ได้', "Can't post automatically");
+        ? _cannotPostWithReminder
+        : _text('โพสต์อัตโนมัติไม่ได้ ใช้เพจแทนได้',
+            "Can't post automatically. Use a Page instead.");
+    final insteadDetail = widget.offersReminder
+        ? _reminderDetail('Facebook')
+        : _text('ถ้าอยากให้ PostDee โพสต์ให้ สร้างเพจได้ฟรี แล้วเชื่อมเพจแทน',
+            'For PostDee to post for you, create a Page for free and connect it instead.');
     void pageOnly() => setState(() => _pageOnly = true);
     // With reminders offered, a profile or group leads to its reminder page.
     VoidCallback kindTap(ReminderAccountKind kind) => widget.offersReminder
@@ -526,6 +544,7 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
           details: [
             _text('Facebook ไม่เปิดให้แอปอื่นโพสต์ลงโปรไฟล์ส่วนตัว',
                 "Facebook doesn't let other apps post to personal profiles"),
+            insteadDetail,
           ],
           onTap: kindTap(ReminderAccountKind.profile),
         ),
@@ -540,6 +559,7 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
           details: [
             _text('Facebook ไม่เปิดให้แอปอื่นโพสต์ลงกลุ่ม',
                 "Facebook doesn't let other apps post to groups"),
+            insteadDetail,
           ],
           onTap: kindTap(ReminderAccountKind.group),
         ),

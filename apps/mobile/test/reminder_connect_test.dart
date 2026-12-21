@@ -345,7 +345,7 @@ void main() {
           platform: SocialPlatform.instagramReels, offersReminder: true)));
       await _tap(tester, _key('open'));
       _expectKindOrder(tester, ['professional', 'personal']);
-      expect(_text('โพสต์อัตโนมัติไม่ได้ ใช้การแจ้งเตือนให้โพสต์ได้'),
+      expect(_text('โพสต์อัตโนมัติไม่ได้ แต่ PostDee เตือนให้โพสต์ได้'),
           findsOneWidget);
       await _tap(tester, _key('connect-account-type-personal'));
       expect(_key('connect-account-type-reminder-PERSONAL'), findsOneWidget);

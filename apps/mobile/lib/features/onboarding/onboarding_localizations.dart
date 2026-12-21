@@ -22,6 +22,11 @@ String localizeOnboardingMessage(BuildContext context, String message) {
       translatePostDeeEnglish(postDeeLanguageCode(context), english);
 }
 
+/// The first step's description on the website, which names the same five
+/// channels as the website's sign-in (Threads included).
+const onboardingWebChannelsDescription =
+    'เชื่อม TikTok, YouTube Shorts, Instagram Reels, Facebook Reels บนเพจ และ Threads ไม่ต้องสลับหลายแอป';
+
 String onboardingStepLabel(BuildContext context, int current, int total) =>
     onboardingText(
         context, 'ขั้นตอนที่ $current จาก $total', 'Step $current of $total');
@@ -30,6 +35,8 @@ const _messages = <String, String>{
   'เชื่อมช่องทางครั้งเดียว': 'Connect your channels once',
   'เชื่อม TikTok, YouTube Shorts, Instagram Reels และ Facebook Reels บนเพจ ไม่ต้องสลับหลายแอป':
       'Connect TikTok, YouTube Shorts, Instagram Reels, and Facebook Page Reels without switching between apps.',
+  onboardingWebChannelsDescription:
+      'Connect TikTok, YouTube Shorts, Instagram Reels, Facebook Page Reels, and Threads without switching between apps.',
   'คลิปเดียว โพสต์ได้ทุกที่': 'One video. Every channel.',
   'เลือกวิดีโอหนึ่งคลิป แล้วส่งขึ้นทุกช่องทางพร้อมกัน มี AI ช่วยเขียนแคปชั่นให้':
       'Choose one video and send it to all your channels, with AI to help write captions.',

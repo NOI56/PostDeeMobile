@@ -847,8 +847,9 @@ void main() {
           findsNothing);
 
       // In a taller window the bar stays at the top while the column is
-      // centred in the space below, well clear of it.
-      _setScreen(tester, const Size(600, 1100));
+      // centred in the space below, well clear of it. (1200 dp since
+      // 2026-12-22: the column gained the line on what the website does.)
+      _setScreen(tester, const Size(600, 1200));
       await tester.pumpAndSettle();
       final tallBar =
           tester.getRect(find.byKey(const ValueKey('sign-in-web-bar')));
@@ -856,6 +857,15 @@ void main() {
           tester.getRect(find.byKey(const ValueKey('login-brand-mark-box')));
       expect(tallBar.top, lessThan(80));
       expect(tallMark.top - tallBar.bottom, greaterThan(80));
+      // Centred: the same free space above the column's 32 dp top padding
+      // as below its 40 dp bottom padding, after the help line.
+      final tallHelp = tester.getRect(find
+          .ancestor(
+              of: find.byKey(const ValueKey('login-help-email')),
+              matching: find.byType(Text))
+          .first);
+      expect(tallMark.top - 32 - tallBar.bottom,
+          closeTo(1200 - 40 - tallHelp.bottom, 1));
       expect(tester.takeException(), isNull);
     });
 

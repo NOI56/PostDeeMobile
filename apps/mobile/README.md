@@ -1,5 +1,65 @@
 # PostDee Mobile
 
+## Dark mode is soft near-black, not green (2026-12-22)
+
+- Owner: the green dark mode looked odd. Shown the old look, a soft near-black
+  and a pure black side by side, the owner picked the soft near-black.
+- Cause: every dark surface, border and grey text was tinted green, and so were
+  the surface colours Material derives from the green seed (dialogs, menus,
+  switches, pickers), so the brand green did not stand out.
+- Now (`app_theme.dart`): a flat `#0A0A0A` page, `#121212` bottom nav,
+  `#181818` cards and plain greys. Green stays on buttons, links, selected
+  choices and success tints. New tokens `AppTheme.sheetScrim` and
+  `AppTheme.videoStage` replace the green-black literals behind floating cards,
+  the two create-post guides and the cover editor. Light mode is unchanged.
+- `test/app_theme_test.dart` fails when a dark neutral carries a tint, and
+  checks that text reads at 4.5:1 or better on every dark surface.
+- Looked at as offline renders of the real screens (the four tabs, onboarding,
+  create post, captions, clip split, post preview, pickers, dialogs, the
+  delete-account card). Not yet seen on a phone.
+
+## Website pages adopt competitors' strengths, batch 2 (2026-12-22)
+
+- Owner request 2026-12-22 ("ทำชุดถัดไปที่ยังไม่ได้ทำต่อเลย"): the next
+  items of the same study, website only and UI only. No API change.
+- Post details: a post opened from Home, Calendar or a notification shows in
+  a right-hand panel over the dimmed page (`web_post_panel_route.dart`),
+  like All posts' own panel, instead of a 760 px phone page. A click
+  outside, Escape, the close button or browser Back closes it. After "post
+  now" or "cancel" it stays open and shows the new status. Narrow windows
+  and the phone app keep the pushed page.
+- Create post: the website page header with "ปฏิทิน / สร้างโพสต์"; the
+  account's saved channel sets as chips above the channels (choose only;
+  saving, renaming and deleting stay in the mobile app, and a set never
+  carries post settings); "ให้ AI เขียนจากคลิป", because the web AI does read
+  the clip; and the caption and channels come back after an accidental tab
+  close (`web_composer_form_memory.dart`: this browser, per account, never
+  the clip or TikTok's choices, removed after sending or leaving on
+  purpose).
+- Home: "เชื่อมต่อ" or "เชื่อมต่อใหม่" on a channel, and the needs-attention
+  strip when it names one channel, opens Channels and starts that channel's
+  connection as its own button there would (`openWebChannelsToConnect`,
+  `connections_initial_connect.dart`).
+- All posts and Home's table: a failed row says why in one line under the
+  caption. Post details and the tables read the same list
+  (`post_channel_failure_copy.dart`); a generic failure adds no line.
+- Calendar: in the week view, an empty day from today on has a dashed
+  "+ เพิ่มโพสต์" slot.
+- Sign-in: one line says the website posts and schedules, while phone
+  verification, trimming and plans are in the mobile app. The website's
+  first intro slide names five channels (its picture still shows four
+  logos). The sidebar has a language row above the account. The plans page
+  says prices show in the member's own currency in the store.
+- New text in all seven languages (`postdee_copy_web_*_batch2.dart`;
+  Vietnamese, Filipino, Japanese, Spanish and Portuguese by AI, not reviewed
+  by native speakers).
+- Tests: `test/web_post_panel_test.dart`, `web_composer_batch2_test.dart`,
+  `web_home_connect_test.dart`, `web_calendar_posts_batch2_test.dart`,
+  `web_sign_in_account_batch2_test.dart`. No real account was connected.
+- Left for later: a web address per page, dragging a post to another day,
+  previews per platform, a renewal date, a warning before a channel
+  expires, and a QR code for the Store link.
+
 ## Playing across a cut in the clip editor no longer hitches (2026-12-22)
 
 - Owner report 2026-12-22 (phone screenshot of the clip editor with a split

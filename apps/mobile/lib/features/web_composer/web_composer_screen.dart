@@ -41,6 +41,7 @@ import '../uploader/caption_fallback_notice.dart';
 import '../uploader/caption_localizations.dart' show localizeCaptionMessage;
 import '../uploader/caption_quota_strip.dart';
 import '../uploader/channel_localizations.dart';
+import '../uploader/channel_presets.dart';
 import '../uploader/instagram_hashtag_limit.dart';
 import '../uploader/platform_caption_fields.dart'
     show CaptionOptionsPreviewSheet;
@@ -56,15 +57,20 @@ import '../uploader/uploader_localizations.dart'
     show accountSetUnavailableText, localizeUploaderMessage;
 import '../uploader/uploader_screen.dart'
     show aiCaptionStandardTimeLimit, aiCaptionWholeClipMaxBytes;
+import 'web_composer_channel_sets.dart';
 import 'web_composer_drop_target.dart';
 import 'web_composer_file_drop.dart';
+import 'web_composer_form_memory.dart';
 import 'web_composer_gateway.dart';
+import 'web_composer_header.dart';
 import 'web_composer_parts.dart';
 import 'web_composer_submit_parts.dart';
 import 'web_composer_text.dart';
 import 'web_composer_reminder_split.dart';
 import 'web_platform_settings_sheet.dart';
 import 'web_video_file.dart';
+
+part 'web_composer_form_and_sets.dart';
 
 /// Opens Connect channels from the page; it returns when that page closes.
 typedef WebComposerConnectionsOpener = Future<void> Function(
@@ -91,7 +97,10 @@ class _WebComposerOutcome {
 /// disk, a draft store and native channels that a browser does not have. It
 /// reuses the app's public pieces (channel settings sheets, the schedule
 /// panel, the credit strips) and the same API requests, and keeps no draft:
-/// leaving with a chosen video or a typed caption asks first.
+/// leaving with a chosen video or a typed caption asks first. Only the
+/// caption and the chosen channels are kept on this device while they are
+/// written, so a tab closed by accident brings them back
+/// ([WebComposerFormMemory]).
 ///
 /// It pops `true` once a post was accepted, so the shell refreshes Home and
 /// Calendar.
@@ -110,6 +119,7 @@ class WebComposerScreen extends StatefulWidget {
     this.initialCaption,
     this.initialPlatformApiValues = const {},
     this.initialPlatformSettings,
+    this.formStore = const SharedPreferencesWebComposerFormStore(),
     this.now = DateTime.now,
   });
 
@@ -140,6 +150,9 @@ class WebComposerScreen extends StatefulWidget {
   final String? initialCaption;
   final Set<String> initialPlatformApiValues;
   final PlatformPublishSettings? initialPlatformSettings;
+
+  /// Where the unfinished caption and channels are kept on this device.
+  final WebComposerFormStore formStore;
   final DateTime Function() now;
 
   @override
@@ -209,6 +222,19 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   _WebComposerOutcome? _result;
   bool _postedSomething = false;
 
+  // The account's saved channel sets, applied here and edited on the phone.
+  List<ChannelPresetResult> _channelPresets = const [];
+  String? _channelSetNotice;
+  Set<SocialPlatform> _channelSetNoticeSelection = const {};
+
+  // The caption and channels kept on this device for a tab closed by
+  // accident. [_pendingRestore] holds channels brought back before the
+  // channel list arrived; [_restoredWithChannels] is non-null while the
+  // "brought back" line shows.
+  late final WebComposerFormMemory _formMemory;
+  WebComposerSavedForm? _pendingRestore;
+  bool? _restoredWithChannels;
+
   @override
   void initState() {
     super.initState();
@@ -224,8 +250,19 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       final day = DateTime(requested.year, requested.month, requested.day);
       if (!day.isBefore(_today())) _scheduleDate = day;
     }
+    _formMemory = WebComposerFormMemory.forCurrentSession(widget.formStore);
+    // "Post again" opens with its own content; a fresh page brings back
+    // what an earlier visit left unfinished.
+    if (widget.initialCaption == null &&
+        widget.initialPlatformApiValues.isEmpty &&
+        !widget.initialAccountSetRequired) {
+      unawaited(_restoreForm());
+    } else {
+      _formMemory.skipRead();
+    }
     unawaited(_loadConnections());
     unawaited(_loadSubscription());
+    unawaited(_loadChannelPresets());
   }
 
   @override
@@ -267,6 +304,9 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   String _t(String thai, String english) =>
       webComposerText(context, thai, english);
 
+  /// `setState` for the part file's extension.
+  void _update(VoidCallback change) => setState(change);
+
   void _captionChanged() {
     if (!mounted) return;
     setState(() {
@@ -275,7 +315,10 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
         _submitError = null;
         _submitErrorOffersCalendar = false;
       }
+      // Nothing brought back is left to clear once the caption is empty.
+      if (_caption.text.trim().isEmpty) _restoredWithChannels = null;
     });
+    _rememberForm();
   }
 
   DateTime _today() {
@@ -446,6 +489,11 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
         }
       }
     }
+    final pending = _pendingRestore;
+    if (pending != null && _unavailableRequiredAccountSet == null) {
+      _pendingRestore = null;
+      _restoreChannels(pending);
+    }
     _selected.removeWhere((platform) =>
         _connectionFor(platform)?.usable != true ||
         _durationProblem(platform) != null);
@@ -484,6 +532,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       _tikTokSavedBinding = null;
       _submitError = null;
     });
+    _rememberForm();
   }
 
   Future<void> _openConnections() async {
@@ -652,6 +701,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       _submitError = null;
       _submitErrorOffersCalendar = false;
     });
+    _rememberForm();
   }
 
   Future<void> _openSettings(SocialPlatform platform) async {
@@ -1344,9 +1394,12 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       if (!mounted) return;
       PostDeeHaptics.success(context);
       unawaited(_probe?.controller?.pause());
+      // Sent: nothing is left to bring back.
+      _formMemory.clear();
       setState(() {
         _phase = _SubmitPhase.idle;
         _postedSomething = true;
+        _restoredWithChannels = null;
         _result =
             _WebComposerOutcome(platforms: platforms, scheduledAt: scheduledAt);
       });
@@ -1456,6 +1509,8 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       _submitErrorOffersCalendar = false;
       _uploadFraction = null;
       _result = null;
+      _restoredWithChannels = null;
+      _channelSetNotice = null;
     });
     unawaited(previous?.dispose());
   }
@@ -1485,9 +1540,12 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
         ),
       );
       if (stay != false || !mounted) return;
-      // Leaving stops an upload on its way.
+      // Leaving stops an upload on its way, and the member chose not to
+      // keep what they wrote.
       _cancelRequested = true;
       _submitGeneration++;
+      _pendingRestore = null;
+      _formMemory.clear();
     }
     if (!mounted) return;
     Navigator.of(context).pop(_postedSomething);
@@ -1498,6 +1556,20 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   @override
   Widget build(BuildContext context) {
     final result = _result;
+    final pageHeader = WebComposerHeader.usesPageHeader(context);
+    final header = WebComposerHeader(
+      pageHeader: pageHeader,
+      onClose: _phase == _SubmitPhase.sending
+          ? null
+          : () => unawaited(_requestClose()),
+    );
+    final content = result != null
+        ? _successView(context, result)
+        : LayoutBuilder(
+            builder: (context, constraints) =>
+                PostDeeLayout.isWideWeb(constraints.maxWidth)
+                    ? _wideLayout(context, pageHeader: pageHeader)
+                    : _narrowLayout(context, pageHeader: pageHeader));
     return PopScope(
       // Every other way out goes through [_requestClose], which asks before
       // dropping the form and pops `true` after a post was accepted.
@@ -1516,114 +1588,113 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
           backgroundColor: Colors.transparent,
           body: SafeArea(
             // The web page frame already gives this route 1080 px; the limit
-            // here keeps the page readable wherever else it is shown.
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                    maxWidth: PostDeeLayout.webComposerMaxWidth),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _header(context),
-                    Expanded(
-                      child: result != null
-                          ? _successView(context, result)
-                          : LayoutBuilder(
-                              builder: (context, constraints) =>
-                                  PostDeeLayout.isWideWeb(constraints.maxWidth)
-                                      ? _wideLayout(context)
-                                      : _narrowLayout(context)),
+            // here keeps the page readable wherever else it is shown. Beside
+            // the sidebar the header spans the page and the form starts at
+            // its left edge, as on every website page.
+            child: pageHeader
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      header,
+                      Expanded(
+                        child: LayoutBuilder(
+                          builder: (context, constraints) => Align(
+                            alignment: AlignmentDirectional.topStart,
+                            child: SizedBox(
+                              width: min(constraints.maxWidth,
+                                  PostDeeLayout.webComposerMaxWidth),
+                              height: constraints.maxHeight,
+                              child: content,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                          maxWidth: PostDeeLayout.webComposerMaxWidth),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [header, Expanded(child: content)],
+                      ),
                     ),
-                  ],
-                ),
-              ),
-            ),
+                  ),
           ),
         ),
       ),
     );
   }
 
-  Widget _header(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(AppTheme.spaceSm, AppTheme.spaceSm,
-            AppTheme.spaceLg, AppTheme.spaceXs),
-        child: Row(children: [
-          IconButton(
-            key: const ValueKey('web-composer-close'),
-            tooltip: _t('ปิด', 'Close'),
-            onPressed: _phase == _SubmitPhase.sending
-                ? null
-                : () => unawaited(_requestClose()),
-            icon: const Icon(Icons.close_rounded),
-          ),
-          const SizedBox(width: AppTheme.spaceXs),
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: PostDeeBalancedWrap(child: Text(_t('สร้างโพสต์', 'Create post'),
-                  style: AppTheme.sectionTitle)),
+  /// Under the website page header the form lines up with its title (32 px
+  /// from the side, 24 px below it); elsewhere it keeps its phone margins.
+  Widget _wideLayout(BuildContext context, {required bool pageHeader}) {
+    final side =
+        pageHeader ? PostDeeWebMetrics.pageSidePadding : AppTheme.spaceXl;
+    final top = pageHeader ? PostDeeWebMetrics.pageTopPadding : AppTheme.spaceMd;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          flex: 3,
+          child: SingleChildScrollView(
+            key: const ValueKey('web-composer-left-column'),
+            padding: EdgeInsets.fromLTRB(
+                side, top, AppTheme.spaceMd, AppTheme.spaceXl),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _videoSection(context),
+                _channelsSection(context),
+                _captionSection(context),
+                _reminderTextsSection(context),
+                _timeSection(context),
+              ],
             ),
           ),
-        ]),
-      );
-
-  Widget _wideLayout(BuildContext context) => Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            flex: 3,
-            child: SingleChildScrollView(
-              key: const ValueKey('web-composer-left-column'),
-              padding: const EdgeInsets.fromLTRB(AppTheme.spaceXl,
-                  AppTheme.spaceMd, AppTheme.spaceMd, AppTheme.spaceXl),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _videoSection(context),
-                  _channelsSection(context),
-                  _captionSection(context),
-                  _reminderTextsSection(context),
-                  _timeSection(context),
-                ],
-              ),
-            ),
-          ),
-          Expanded(
-            flex: 2,
-            child: SingleChildScrollView(
-              key: const ValueKey('web-composer-right-column'),
-              padding: const EdgeInsets.fromLTRB(AppTheme.spaceMd,
-                  AppTheme.spaceMd, AppTheme.spaceXl, AppTheme.spaceXl),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _previewSection(context),
-                  _actionPanel(context),
-                ],
-              ),
-            ),
-          ),
-        ],
-      );
-
-  Widget _narrowLayout(BuildContext context) => SingleChildScrollView(
-        key: const ValueKey('web-composer-single-column'),
-        padding: const EdgeInsets.fromLTRB(AppTheme.spaceLg, AppTheme.spaceMd,
-            AppTheme.spaceLg, AppTheme.spaceXl),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _videoSection(context),
-            _previewSection(context, maxHeight: 420),
-            _channelsSection(context),
-            _captionSection(context),
-            _reminderTextsSection(context),
-            _timeSection(context),
-            _actionPanel(context),
-          ],
         ),
-      );
+        Expanded(
+          flex: 2,
+          child: SingleChildScrollView(
+            key: const ValueKey('web-composer-right-column'),
+            padding: EdgeInsets.fromLTRB(
+                AppTheme.spaceMd, top, side, AppTheme.spaceXl),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _previewSection(context),
+                _actionPanel(context),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _narrowLayout(BuildContext context, {required bool pageHeader}) {
+    final side =
+        pageHeader ? PostDeeWebMetrics.pageSidePadding : AppTheme.spaceLg;
+    final top = pageHeader ? PostDeeWebMetrics.pageTopPadding : AppTheme.spaceMd;
+    return SingleChildScrollView(
+      key: const ValueKey('web-composer-single-column'),
+      padding: EdgeInsets.fromLTRB(side, top, side, AppTheme.spaceXl),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _videoSection(context),
+          _previewSection(context, maxHeight: 420),
+          _channelsSection(context),
+          _captionSection(context),
+          _reminderTextsSection(context),
+          _timeSection(context),
+          _actionPanel(context),
+        ],
+      ),
+    );
+  }
 
   Widget _videoSection(BuildContext context) {
     final file = _file;
@@ -1733,6 +1804,15 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
               set: postSet,
               padding: const EdgeInsets.all(AppTheme.spaceLg),
               onTap: _busy ? null : () => unawaited(_chooseAccountSet()),
+            ),
+          // Shown only when the account has saved sets.
+          if (_channelPresets.isNotEmpty)
+            WebComposerChannelSetsRow(
+              presets: _channelPresets,
+              enabled: !_busy,
+              matchingPresetId: _matchingChannelSetId,
+              notice: _visibleChannelSetNotice,
+              onApply: _applyChannelSet,
             ),
           for (final platform in _channelPlatforms) _channelRow(platform),
         ],
@@ -1917,6 +1997,13 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (_restoredWithChannels case final withChannels?) ...[
+                  WebComposerRestoredLine(
+                    withChannels: withChannels,
+                    onClear: _busy ? null : _clearRestoredForm,
+                  ),
+                  const SizedBox(height: AppTheme.spaceXs),
+                ],
                 TextField(
                   key: const ValueKey('web-composer-caption'),
                   controller: _caption,
@@ -1946,7 +2033,9 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
                               height: 16,
                               child: CircularProgressIndicator(strokeWidth: 2))
                           : const Icon(Icons.edit_note_rounded, size: 20),
-                      label: PostDeeBalancedWrap(child: Text(_t('ให้ AI ช่วยเขียน', 'Let AI write it'))),
+                      // The AI reads the chosen clip itself (its file goes
+                      // up as `ai-caption-video`), so the label says so.
+                      label: PostDeeBalancedWrap(child: Text(_t('ให้ AI เขียนจากคลิป', 'Write with AI from the clip'))),
                     ),
                   ),
                 ),

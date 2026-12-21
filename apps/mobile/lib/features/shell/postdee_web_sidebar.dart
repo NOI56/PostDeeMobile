@@ -1,17 +1,21 @@
 import 'package:flutter/material.dart';
 
 import '../../core/layout/postdee_layout.dart';
+import '../../core/localization/language_controller.dart';
 import '../../core/localization/postdee_localizations.dart';
 import '../../core/localization/postdee_text.dart';
+import '../../core/localization/postdee_ui_languages.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
+import '../shared/postdee_spring_motion.dart' show postDeeMotionAllowed;
 import '../web/web_shell_scope.dart';
 import '../profile/profile_avatar.dart';
 
 /// The wide website's navigation: the wordmark, the create action, the
-/// destinations, and the signed-in account with its plan at the bottom.
+/// destinations, and at the bottom the language menu (competitor study
+/// 2026-12-22) above the signed-in account with its plan.
 ///
 /// Only the web build at desktop widths shows it; phones and tablets keep
 /// the bottom nav.
@@ -46,6 +50,9 @@ class PostDeeWebSidebar extends StatelessWidget {
     final logo = AppTheme.isLightMode
         ? 'assets/images/brand/postdee_logo.png'
         : 'assets/images/brand/postdee_logo_dark.png';
+    // The Account page's language picker uses the same controller, so a
+    // choice here is saved the same way.
+    final language = WebShellScope.maybeOf(context)?.languageController;
     final rows = <(WebDestination, String, String, IconData)>[
       (
         WebDestination.home,
@@ -149,13 +156,24 @@ class PostDeeWebSidebar extends StatelessWidget {
             Divider(height: 1, thickness: 1, color: AppTheme.border),
             Padding(
               padding: const EdgeInsets.all(AppTheme.spaceMd),
-              child: _WebAccountRow(
-                key: const ValueKey('web-nav-account'),
-                accountLabel: l10n.navigationAccount,
-                name: _accountName(),
-                planLine: webSidebarPlanLine(context, subscription),
-                selected: selected == WebDestination.account,
-                onPressed: () => onDestination(WebDestination.account),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Its own row: beside the account it would cut the plan
+                  // line short in Thai and English.
+                  if (language != null) ...[
+                    WebSidebarLanguageMenu(controller: language),
+                    const SizedBox(height: AppTheme.spaceXs),
+                  ],
+                  _WebAccountRow(
+                    key: const ValueKey('web-nav-account'),
+                    accountLabel: l10n.navigationAccount,
+                    name: _accountName(),
+                    planLine: webSidebarPlanLine(context, subscription),
+                    selected: selected == WebDestination.account,
+                    onPressed: () => onDestination(WebDestination.account),
+                  ),
+                ],
               ),
             ),
           ],
@@ -270,6 +288,86 @@ class _WebNavRow extends StatelessWidget {
                   ),
                 ),
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The sidebar's quick way to change the interface language: the current
+/// language with a globe, opening every selectable language with a check on
+/// the current one. It calls the same [PostDeeLanguageController.setLocale]
+/// as the Account page's language picker, so the choice is saved the same
+/// way. The globe and the label line up with the account row's avatar and
+/// name below it.
+class WebSidebarLanguageMenu extends StatelessWidget {
+  const WebSidebarLanguageMenu({super.key, required this.controller});
+
+  final PostDeeLanguageController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final current = controller.locale ?? Localizations.localeOf(context);
+    final currentCode = postDeeCanonicalLanguageCode(current.languageCode);
+    Locale? selected;
+    for (final locale in postDeeUiLocales) {
+      if (postDeeCanonicalLanguageCode(locale.languageCode) == currentCode) {
+        selected = locale;
+      }
+    }
+    final tooltip = postDeeText(context, 'เปลี่ยนภาษา', 'Change language');
+    const radius = BorderRadius.all(Radius.circular(AppTheme.radiusSm));
+    return PostDeePressFeedback(
+      child: PopupMenuButton<Locale>(
+        key: const ValueKey('web-sidebar-language'),
+        tooltip: tooltip,
+        initialValue: selected,
+        color: AppTheme.glass,
+        borderRadius: radius,
+        popUpAnimationStyle:
+            postDeeMotionAllowed(context) ? null : AnimationStyle.noAnimation,
+        onSelected: controller.setLocale,
+        itemBuilder: (context) => [
+          for (final locale in postDeeUiLocales)
+            CheckedPopupMenuItem(
+              key: ValueKey('web-sidebar-language-${locale.languageCode}'),
+              value: locale,
+              checked: locale == selected,
+              child: Text(postDeeLanguageName(locale), style: AppTheme.bodyText),
+            ),
+        ],
+        child: ConstrainedBox(
+          constraints:
+              const BoxConstraints(minHeight: AppTheme.buttonMinHeight),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppTheme.spaceSm),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: PostDeeWebMetrics.avatarSize,
+                  child: Icon(Icons.language,
+                      size: PostDeeWebMetrics.sidebarIconSize,
+                      color: AppTheme.textSecondary),
+                ),
+                const SizedBox(width: AppTheme.spaceMd),
+                Expanded(
+                  child: PostDeeOneLine(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      postDeeLanguageName(selected ?? current),
+                      key: const ValueKey('web-sidebar-language-current'),
+                      style: AppTheme.uiFont(
+                        fontSize: AppTheme.fontButton,
+                        color: AppTheme.textPrimary,
+                      ),
+                    ),
+                  ),
+                ),
+                Icon(Icons.expand_more_rounded,
+                    size: 20, color: AppTheme.textSecondary),
+              ],
             ),
           ),
         ),

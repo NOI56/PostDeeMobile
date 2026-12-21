@@ -28,6 +28,7 @@ import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_skeleton.dart';
 import '../shared/postdee_toast.dart';
+import 'web_channels_page.dart' show openWebChannelsToConnect;
 import 'web_page_header.dart';
 import 'web_post_table.dart';
 import 'web_posts_page.dart';
@@ -506,7 +507,11 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
       reconnect: reconnect,
       failedPosts: _window?.failed ?? 0,
       failedCapped: _window?.capped ?? false,
-      onReconnect: () => scope.open(WebDestination.channels),
+      // One channel named: connecting it starts at once on the Channels
+      // page; several leave the member to choose there.
+      onReconnect: reconnect.length == 1
+          ? () => openWebChannelsToConnect(scope, reconnect.single)
+          : () => scope.open(WebDestination.channels),
       onViewFailed: () => openWebPostsWithStatus(scope, 'FAILED'),
     );
     final postStats = subscription?.postStats ?? PostStatsAccess.off;
@@ -566,6 +571,7 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
               animate: scope.isActive(WebDestination.home),
               onRetry: () => unawaited(_loadConnections()),
               onOpenChannels: () => scope.open(WebDestination.channels),
+              onConnect: (platform) => openWebChannelsToConnect(scope, platform),
             ),
             const SizedBox(height: _gap),
             _buildLinkCard(scope),

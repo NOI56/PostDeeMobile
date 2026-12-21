@@ -49,6 +49,7 @@ export 'threads_availability.dart' show threadsListedOut;
 part 'connections_attempt_errors.dart';
 part 'connections_connect_choice.dart';
 part 'connections_facebook_page_hint.dart';
+part 'connections_initial_connect.dart';
 part 'connections_instagram_sign_in_hint.dart';
 part 'connections_kind_groups.dart';
 part 'connections_plan_lock.dart';
@@ -328,6 +329,7 @@ class ConnectionsScreen extends StatelessWidget {
     this.webLayout = false,
     this.showPlanChangeIntro = false,
     this.openExtraSetsOnStart = false,
+    this.connectRequest,
   });
 
   final PostDeeApiClient? apiClient;
@@ -351,6 +353,12 @@ class ConnectionsScreen extends StatelessWidget {
   /// new account's channels get connected.
   final bool openExtraSetsOnStart;
 
+  /// Starts one channel's connect once the channels are read, as its own
+  /// button would (connections_initial_connect.dart). The website's Home
+  /// sends it through its Channels page; null, as on the phone, starts
+  /// nothing.
+  final ConnectionsConnectRequest? connectRequest;
+
   /// Draws the website's Channels page (its own header, account tabs and a
   /// grid of channel cards) instead of the phone screen. The state and every
   /// action stay the same. Only the wide website sets it.
@@ -372,6 +380,7 @@ class ConnectionsScreen extends StatelessWidget {
           webLayout: true,
           showPlanChangeIntro: showPlanChangeIntro,
           openExtraSetsOnStart: openExtraSetsOnStart,
+          connectRequest: connectRequest,
         ),
       );
     }
@@ -403,6 +412,7 @@ class ConnectionsScreen extends StatelessWidget {
               authSession: authSession,
               showPlanChangeIntro: showPlanChangeIntro,
               openExtraSetsOnStart: openExtraSetsOnStart,
+              connectRequest: connectRequest,
             ),
           ],
         ),
@@ -424,11 +434,15 @@ class ConnectedPlatformsCard extends StatefulWidget {
     this.webLayout = false,
     this.showPlanChangeIntro = false,
     this.openExtraSetsOnStart = false,
+    this.connectRequest,
   });
 
   final PostDeeApiClient? apiClient;
   final ConnectUrlLauncher? launchConnectUrl;
   final ValueChanged<int>? onConnectionsChanged;
+
+  /// See [ConnectionsScreen.connectRequest].
+  final ConnectionsConnectRequest? connectRequest;
 
   /// See [ConnectionsScreen.showPlanChangeIntro].
   final bool showPlanChangeIntro;
@@ -531,6 +545,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   late bool _planChangeIntro = widget.showPlanChangeIntro;
   // The purchase sheet still waits to open ([ConnectionsScreen.openExtraSetsOnStart]).
   late bool _extraSetsOnStartPending = widget.openExtraSetsOnStart;
+  // [ConnectionsScreen.connectRequest]: the last request taken, and the
+  // channel still waiting for a read (connections_initial_connect.dart).
+  ConnectionsConnectRequest? _takenConnectRequest;
+  SocialPlatform? _requestedConnect;
 
   String _text(String thai, String english) =>
       _connectionsText(context, thai, english);
@@ -567,7 +585,14 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     PostDeeAuthSessionStore.instance.addListener(_handleOwnerChanged);
     WidgetsBinding.instance.addObserver(this);
     _authSessionEnded = _authSession.ended.listen((_) => _handleSheetClosed());
+    _takeConnectRequest(widget.connectRequest, initial: true);
     _loadConnections();
+  }
+
+  @override
+  void didUpdateWidget(ConnectedPlatformsCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _takeConnectRequest(widget.connectRequest, initial: false);
   }
 
   @override
@@ -637,6 +662,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     _pendingOAuthRefresh = false;
     _clearConnectAttempt();
     _justConnected = null;
+    _requestedConnect = null;
     setState(() {
       _statuses = {};
       _accountSets = null;
@@ -699,10 +725,12 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       });
       widget.onConnectionsChanged?.call(_reportedConnectedCount);
       _openExtraSetsIfAsked();
+      _settleConnectRequest(loaded: true);
     } catch (error) {
       if (!_loadIsCurrent(generation, owner)) return;
       // A failed first read does not open the purchase later on its own.
       _extraSetsOnStartPending = false;
+      _settleConnectRequest(loaded: false);
       _setStatusUnavailable(error);
     } finally {
       if (_loadIsCurrent(generation, owner)) _drainOAuthRefresh();
@@ -1318,6 +1346,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       });
       if (justConnected) _showConnectedMessage(attemptPlatform!);
       widget.onConnectionsChanged?.call(_reportedConnectedCount);
+      _settleConnectRequest(loaded: true);
     } on ApiException catch (error) {
       if (!_loadIsCurrent(generation, owner)) return;
       if (_handleFacebookPageAnswer(error)) return;
@@ -1375,7 +1404,11 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       _finishingConnection = false;
       _setStatusUnavailable(error);
     } finally {
-      if (_loadIsCurrent(generation, owner)) _drainOAuthRefresh();
+      if (_loadIsCurrent(generation, owner)) {
+        // Any other end of this check drops a waiting request.
+        _settleConnectRequest(loaded: false);
+        _drainOAuthRefresh();
+      }
     }
   }
 

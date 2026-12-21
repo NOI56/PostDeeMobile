@@ -1,0 +1,237 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../core/auth/auth_session.dart';
+import '../../core/theme/app_theme.dart';
+import '../shared/postdee_line_breaks.dart';
+import 'web_composer_text.dart';
+
+/// What the website's create-post page keeps on this device while a post is
+/// written, so a tab closed by accident does not lose it (competitor study
+/// 2026-12-22): the caption, the chosen channels and the account set they
+/// belong to. Never the video (a browser cannot keep a file), TikTok's
+/// choices (TikTok asks for them per clip) or other channel settings.
+@immutable
+class WebComposerSavedForm {
+  const WebComposerSavedForm({
+    required this.caption,
+    this.platforms = const [],
+    this.accountSet,
+  });
+
+  final String caption;
+
+  /// API values (`TIKTOK`, ...) in the page's channel order.
+  final List<String> platforms;
+
+  /// The account set the channels belong to; null while account sets are
+  /// off.
+  final int? accountSet;
+
+  Map<String, Object?> toJson() => {
+        'version': 1,
+        'caption': caption,
+        'platforms': platforms,
+        if (accountSet != null) 'accountSet': accountSet,
+      };
+
+  /// Null for anything this page did not write.
+  static WebComposerSavedForm? tryParse(Object? raw) {
+    if (raw is! Map<String, Object?> || raw['version'] != 1) return null;
+    final caption = raw['caption'];
+    final platforms = raw['platforms'];
+    final accountSet = raw['accountSet'];
+    if (caption is! String || caption.trim().isEmpty) return null;
+    return WebComposerSavedForm(
+      caption: caption,
+      platforms: [
+        if (platforms is List)
+          for (final value in platforms)
+            if (value is String) value,
+      ],
+      accountSet: accountSet is int && accountSet > 0 ? accountSet : null,
+    );
+  }
+}
+
+/// Where the form is kept: one entry per signed-in account on this device,
+/// so one account never sees another's caption.
+abstract interface class WebComposerFormStore {
+  Future<WebComposerSavedForm?> read(String ownerUserId);
+
+  Future<void> write(String ownerUserId, WebComposerSavedForm form);
+
+  Future<void> clear(String ownerUserId);
+}
+
+/// The browser's local storage, through `shared_preferences`. A read or
+/// write that fails keeps nothing and never stops the page.
+class SharedPreferencesWebComposerFormStore implements WebComposerFormStore {
+  const SharedPreferencesWebComposerFormStore();
+
+  @visibleForTesting
+  static String preferenceKey(String ownerUserId) =>
+      'postdee.web_composer.form.v1.$ownerUserId';
+
+  @override
+  Future<WebComposerSavedForm?> read(String ownerUserId) async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      // Another tab may have sent or cleared this form since this one
+      // loaded its copy.
+      await preferences.reload();
+      final stored = preferences.getString(preferenceKey(ownerUserId));
+      if (stored == null) return null;
+      return WebComposerSavedForm.tryParse(jsonDecode(stored));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> write(String ownerUserId, WebComposerSavedForm form) async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setString(
+          preferenceKey(ownerUserId), jsonEncode(form.toJson()));
+    } catch (_) {
+      // Not kept; the page itself still has the caption.
+    }
+  }
+
+  @override
+  Future<void> clear(String ownerUserId) async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.remove(preferenceKey(ownerUserId));
+    } catch (_) {
+      // Nothing to clear, or no store.
+    }
+  }
+}
+
+/// The page's link to [WebComposerFormStore] for the account that opened
+/// it. It writes nothing until the saved form was read (or the page did not
+/// ask for it), skips a write that would store the same form again, and
+/// stops for good once that account is no longer the one signed in.
+class WebComposerFormMemory {
+  WebComposerFormMemory({required this.store, AuthSessionBinding? session})
+      : _session = session,
+        _owner = session?.userId?.trim().isEmpty ?? true
+            ? null
+            : session!.userId!.trim();
+
+  /// The memory of whoever is signed in now; off while nobody is.
+  factory WebComposerFormMemory.forCurrentSession(WebComposerFormStore store) {
+    final sessions = PostDeeAuthSessionStore.instance;
+    return WebComposerFormMemory(
+      store: store,
+      session: sessions.session.isSignedIn ? sessions.captureSession() : null,
+    );
+  }
+
+  final WebComposerFormStore store;
+  final AuthSessionBinding? _session;
+  final String? _owner;
+  bool _ready = false;
+  String? _written;
+
+  String? get _currentOwner =>
+      _session != null && _session.isCurrent ? _owner : null;
+
+  /// Reads the saved form once; the page may write from then on.
+  Future<WebComposerSavedForm?> read() async {
+    final owner = _currentOwner;
+    if (owner == null) {
+      _ready = true;
+      return null;
+    }
+    try {
+      final saved = await store.read(owner);
+      _written = saved == null ? null : jsonEncode(saved.toJson());
+      return _currentOwner == owner ? saved : null;
+    } finally {
+      _ready = true;
+    }
+  }
+
+  /// The page did not ask for the saved form ("post again"); what the member
+  /// writes now replaces it.
+  void skipRead() => _ready = true;
+
+  /// Keeps [caption] and [platforms]; an empty caption keeps nothing, since
+  /// only typed words are worth bringing back.
+  void save({
+    required String caption,
+    required Iterable<String> platforms,
+    int? accountSet,
+  }) {
+    final owner = _currentOwner;
+    if (owner == null || !_ready) return;
+    if (caption.trim().isEmpty) {
+      clear();
+      return;
+    }
+    final form = WebComposerSavedForm(
+        caption: caption,
+        platforms: List.unmodifiable(platforms),
+        accountSet: accountSet);
+    final encoded = jsonEncode(form.toJson());
+    if (encoded == _written) return;
+    _written = encoded;
+    unawaited(store.write(owner, form));
+  }
+
+  /// Forgets the saved form: the post was sent, or the member left without
+  /// keeping it.
+  void clear() {
+    final owner = _currentOwner;
+    if (owner == null) return;
+    _written = null;
+    unawaited(store.clear(owner));
+  }
+}
+
+/// The one quiet line above the caption after the page brought back what an
+/// earlier visit left unfinished, with "ล้าง" to start empty instead.
+class WebComposerRestoredLine extends StatelessWidget {
+  const WebComposerRestoredLine({
+    super.key,
+    required this.withChannels,
+    required this.onClear,
+  });
+
+  /// Channels came back too, not only the caption.
+  final bool withChannels;
+
+  /// Null while the page is busy.
+  final VoidCallback? onClear;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        key: const ValueKey('web-composer-restored'),
+        children: [
+          Expanded(
+            child: PostDeeBalancedWrap(
+              child: Text(
+                withChannels
+                    ? webComposerText(context, 'นำแคปชั่นและช่องทางที่ค้างไว้กลับมาแล้ว', 'Your unfinished caption and channels are back.')
+                    : webComposerText(context, 'นำแคปชั่นที่ค้างไว้กลับมาแล้ว', 'Your unfinished caption is back.'),
+                key: const ValueKey('web-composer-restored-text'),
+                style: AppTheme.captionText,
+              ),
+            ),
+          ),
+          const SizedBox(width: AppTheme.spaceSm),
+          TextButton(
+            key: const ValueKey('web-composer-restored-clear'),
+            onPressed: onClear,
+            child: PostDeeOneLine(
+                child: Text(webComposerText(context, 'ล้าง', 'Clear'))),
+          ),
+        ],
+      );
+}

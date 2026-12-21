@@ -137,6 +137,9 @@ jobs:
       - name: Test CI changed-area detector
         run: node --test ../../scripts/ci-changed-areas.test.mjs
 
+      - name: Test Google Play upload script
+        run: node --test ../../scripts/play-upload.test.mjs
+
       - name: Lint
         run: npm run lint
 

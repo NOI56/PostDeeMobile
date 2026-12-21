@@ -24,8 +24,8 @@ How Android release builds are made and sent to Google Play, from `docs/PRODUCTI
 
 Who does what (default, 2026-11-30):
 
-- The owner drags the bundle into Play Console; the Chrome upload tool takes at most 10 MB.
-- With Claude in Chrome connected and the owner's yes for that release, the assistant creates the release on the approved track, selects the uploaded bundle, writes the release notes and saves; before sending for review it shows the owner the track and notes in chat and asks one yes/no question, and sends only after the yes.
+- Since 2026-12-22 the assistant uploads the bundle itself with `scripts/play-upload.mjs` (next section), which also writes the release notes and saves the release as a draft. Fallback when the script cannot run: the owner drags the bundle into Play Console; the browser upload tools take at most 10 MB and a bundle is about 175 MB.
+- With a browser signed in to Play Console (the built-in browser pane since 2026-12-18, or Claude in Chrome) and the owner's yes for that release, the assistant opens the draft (or creates the release and selects the uploaded bundle), checks the notes, presses Next, sets the rollout and saves; before sending for review it shows the owner the track and notes in chat and asks one yes/no question, and sends only after the yes.
 - Without Chrome (as on 2026-11-29): give the owner a short numbered list in Thai with the exact button names and the release notes to paste, and record that the upload is pending.
 - A release never edits the store listing, app content declarations, testers, prices, countries or products.
 
@@ -34,6 +34,17 @@ From the record:
 - Releases went to the closed testing track ("การทดสอบแบบปิด - Alpha"), each replacing the previous one in that track, with Thai release notes, sent for review from the publishing overview ("ส่ง … รายการเข้ารับการตรวจ"). Play then shows "การเปลี่ยนแปลงที่อยู่ระหว่างการตรวจสอบ".
 - Google says review usually finishes within 7 days; one approval came within minutes.
 - Trap: "ยกเลิกการเปลี่ยนแปลง" while saving the draft discards it; the bundle was added back with "เพิ่มจากคลัง" and the release notes re-entered (2026-11-25).
+
+## Upload with the script
+
+Set up on 2026-12-22 with the owner's approval ("ตั้งระบบเลย"), so a release can be prepared while the owner is away from the computer.
+
+- Account: service account `play-release-upload@postdee-3c163.iam.gserviceaccount.com` in Google Cloud project `postdee-3c163`, with no Cloud roles. In Play Console (Users and permissions) it has permissions for the PostDee app only: view app information, release to production, release to testing tracks (Play adds policy declarations and deep links with them). Nothing account-wide, no financial data, not the other app in the developer account. It is separate from `revenuecat-play`, which checks purchases.
+- Key: `%USERPROFILE%\.postdee\play-release-upload.json`, outside every checkout and readable only by the Windows user (`POSTDEE_PLAY_UPLOAD_KEY` or `--key` points elsewhere). Never commit, print, paste or copy it into a worktree. To revoke: delete the key in Google Cloud (IAM and admin > Service accounts > Play Release Upload > Keys) or remove the user in Play Console > Users and permissions.
+- `node scripts/play-upload.mjs --check` is read only: it opens an edit, lists the track's releases and discards the edit. Run it first.
+- `node scripts/play-upload.mjs --aab output/play-store/postdee-<n>.aab --version-code <n> --notes output/play-store/release-<n>-notes.md` hashes the bundle, uploads it, checks that Play read the expected version code and the same SHA-256, adds a release with status `draft` beside the releases already in the track, validates, and commits with `changesNotSentForReview=true`. It stops before uploading when the track already holds a draft, a staged rollout, a halted release or that version code, and any failure discards the edit, so Play keeps nothing. Notes use the Play paste format (`<th>`, `<en-US>`, `<ja-JP>`, each at most 500 characters).
+- The script is a store upload, so it runs only after the owner's yes for that build; the yes may come in advance ("สร้างรุ่น 2035 แล้วอัปโหลดได้เลย"). It never starts a rollout or sends anything for review. Sending stays a Play Console step after its own yes: open the draft on the track, Next, rollout and countries, Save, then send from Publishing overview.
+- Proven on 2026-12-22: `--check` read the Production track (2034 completed), and the already-used bundle 2034 (175 MB) was uploaded inside an edit that was then deleted; Play answered with version code 2034 and the local SHA-256, and the track was unchanged afterwards. The first real draft through the script is the next build.
 
 ## App Bundle Explorer
 

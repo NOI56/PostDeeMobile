@@ -559,6 +559,77 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    testWidgets('a crop of the next piece shows on the frame of the cut',
+        (tester) async {
+      // Review 2026-12-22: between two reports only the clock was redrawn, so
+      // the next piece showed with the crop before it for a moment.
+      final harness = _Harness(tester);
+      harness.cropAnswer = const ClipEditCrop(
+          left: 0,
+          top: 0,
+          width: 1,
+          height: 0.5625,
+          ratio: ClipCropRatio.square);
+      await harness.open();
+      await harness.slide(-120);
+      final cut = harness.platform.positions[1]!.inMicroseconds / 1e6;
+      await harness.tapPieceUnderLine();
+      await harness.tap('clip-editor-tool-split');
+      await harness.tap('clip-editor-tool-crop');
+      await harness.slide(400);
+      await tester.tap(harness.key('clip-editor-play'));
+      await tester.pump();
+      await tester.pump();
+      Rect picture() =>
+          tester.getRect(harness.key('preview-english-player-1'));
+
+      await report(harness, 1, cut - 0.2);
+      final whole = picture();
+      await report(harness, 1, cut - 0.12);
+      expect(picture(), whole);
+      // The cut is due before the player's next report.
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(milliseconds: 16));
+      final cropped = picture();
+      expect(cropped, isNot(whole));
+      await report(harness, 1, cut + 0.2);
+      expect(picture(), cropped);
+
+      await tester.tap(harness.key('clip-editor-play'));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a trim by screen reader stops playing, like every edit',
+        (tester) async {
+      // Review 2026-12-22: the next piece's player waited at the old start.
+      final harness = _Harness(tester);
+      await harness.open();
+      await playAcrossCutOutPart(harness);
+      final start = harness.platform.positions[2]!;
+      final handle = tester.widget<Semantics>(find
+          .ancestor(
+              of: harness.key('clip-editor-handle-start'),
+              matching: find.byType(Semantics))
+          .first);
+
+      handle.properties.onIncrease!();
+      await tester.pumpAndSettle();
+      expect(harness.platform.paused.last, 1);
+
+      await tester.tap(harness.key('clip-editor-play'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump();
+      await report(harness, 1, 59.99);
+      final spare = harness.platform.played.last;
+      expect(spare, 3);
+      expect(harness.platform.positions[spare]! - start,
+          const Duration(milliseconds: 100));
+
+      await tester.tap(harness.key('clip-editor-play'));
+      await tester.pumpAndSettle();
+    });
+
     for (final (name, decoderOf) in <(String,
         PreviewVideoDecoder? Function(bool spare))>[
       (

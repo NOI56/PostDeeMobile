@@ -26,14 +26,15 @@
   wait for, so a Play pressed before a clip's player had opened never started.
   Now it starts once the clip has opened, and only the latest Play counts.
   When the next clip still opens at a seam, the clip before it stops there
-  instead of playing on past its end, and the next one starts once.
+  instead of playing on past its end, and the next one starts once. A trim by
+  the screen reader's handle actions stops playing, like every other edit.
 - No new text. Tests: `test/clip_edit_playback_test.dart`,
   `test/clip_edit_spare_players_test.dart`, the "where the
   player is now" cases in `test/clip_edit_playhead_test.dart`, and the
   "playing across a seam" cases in `test/clip_editor_screen_test.dart` (split,
   cut-out part, added clip, players still opening or starting, a pause while
   a spare opens or waits, a spare drawn in software or with an unreported
-  decoder), which all fail on the old code.
+  decoder, a piece with its own crop, a screen reader trim).
 - Device check on the Pixel_8 or the POCO: not yet.
 
 ## Website pages adopt competitors' strengths (2026-12-22)

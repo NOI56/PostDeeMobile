@@ -736,6 +736,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     final ahead = (_players[_activeSourceId ?? '']?.value.isBuffering ?? true)
         ? null
         : _playhead.ahead(_now);
+    var entered = false;
     if (ahead != null) {
       final piece = project.pieces[index];
       if (_moveOn(project, index,
@@ -744,15 +745,22 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
         if (mounted && !_disposed) setState(() {});
         return;
       }
-      index = project.indexOfPiece(_activePieceId!);
+      final playing = project.indexOfPiece(_activePieceId!);
+      entered = playing != index;
+      index = playing;
     }
-    final limit =
-        project.startOf(index) + project.pieces[index].durationSeconds;
-    final shown = _playhead.at(_now, limit: limit);
-    if (shown == null || shown == _time) return;
-    _time = shown;
+    final start = project.startOf(index);
+    final shown = _playhead.at(_now,
+        limit: start + project.pieces[index].durationSeconds);
+    if (shown == null || (shown == _time && !entered)) return;
+    _time = entered ? math.max(shown, start) : shown;
     _followTime();
-    _clockTick.value++;
+    if (entered) {
+      // The piece played into may have a crop of its own: draw it now.
+      setState(() {});
+    } else {
+      _clockTick.value++;
+    }
   }
 
   Future<void> _togglePlay() async {
@@ -1236,6 +1244,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
   void _nudgeTrim(bool start, double seconds) {
     final index = _selectedIndex;
     if (index < 0) return;
+    _pause();
     final project = _history!.current;
     final piece = project.pieces[index];
     final next = _trimmed(project, index,

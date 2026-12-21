@@ -1297,9 +1297,11 @@ Current mobile pieces:
   the background handler and joins the list when the app opens or comes back,
   once even if it is also tapped. On Android pushes use the high-importance
   channel `postdee_alerts`, so they pop up at the top of the screen; a post
-  result that arrives while the app is open drops down as a banner at the top
-  instead (green sent, amber some channels, red failed; a tap opens the post,
-  a swipe up or 6 seconds puts it away). Bottom toasts with a button leave by
+  result that arrives while the app is open drops down as a card at the top
+  instead (the clip's picture, how many channels received it, and each
+  channel's logo with a check or a cross; a tap opens the post, a swipe up or
+  6 seconds puts it away). Bottom toasts are the same card, starting with a
+  picture of what they are about; those with a button leave by
   themselves after 10 seconds (plain toasts after 4; a toast given its own
   time, such as an undo toast, keeps it).
 - Mobile API client and Upload UI call `POST /captions/generate-from-clip` for

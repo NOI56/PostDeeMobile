@@ -18,6 +18,7 @@ import 'package:postdee_mobile/features/uploader/clip_edit_project.dart';
 import 'package:postdee_mobile/features/uploader/clip_edit_style.dart';
 import 'package:postdee_mobile/features/uploader/clip_editor_screen.dart';
 import 'package:postdee_mobile/features/uploader/device_storage_full.dart';
+import 'package:postdee_mobile/features/uploader/preview_video_decoder.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:postdee_mobile/features/uploader/video_strip_stills.dart';
 import 'package:video_player/video_player.dart';
@@ -294,6 +295,23 @@ void main() {
       await harness.tester.pump();
     }
 
+    /// Splits the clip and trims the second piece's head, which cuts a part
+    /// out between the two, then plays from the start.
+    Future<void> playAcrossCutOutPart(_Harness harness) async {
+      final tester = harness.tester;
+      await harness.slide(-120);
+      await harness.tapPieceUnderLine();
+      await harness.tap('clip-editor-tool-split');
+      await tester.drag(
+          harness.key('clip-editor-handle-start'), const Offset(60, 0));
+      await tester.pumpAndSettle();
+      await harness.slide(400);
+      await tester.tap(harness.key('clip-editor-play'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump();
+    }
+
     testWidgets('a split plays straight on across the cut, with no seek',
         (tester) async {
       final harness = _Harness(tester);
@@ -329,19 +347,7 @@ void main() {
         'over at the seam', (tester) async {
       final harness = _Harness(tester);
       await harness.open();
-      await harness.slide(-120);
-      await harness.tapPieceUnderLine();
-      await harness.tap('clip-editor-tool-split');
-      // Trimming the second piece's head cuts a part out between the two.
-      await tester.drag(
-          harness.key('clip-editor-handle-start'), const Offset(60, 0));
-      await tester.pumpAndSettle();
-      await harness.slide(400);
-
-      await tester.tap(harness.key('clip-editor-play'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-      await tester.pump();
+      await playAcrossCutOutPart(harness);
       final first = playerOf(harness, _video.path);
       final spare = playerOf(harness, _video.path, nth: 1);
       expect(harness.platform.played, [first]);
@@ -397,6 +403,85 @@ void main() {
       await tester.tap(harness.key('clip-editor-play'));
       await tester.pumpAndSettle();
     });
+
+    testWidgets(
+        'the seam comes on the frame it is due, but only once the player is '
+        'seen moving', (tester) async {
+      // Review 2026-12-22: a player just started or sought may report a place
+      // for a while before it moves; guessing ahead then cut the end of a
+      // piece short.
+      final harness = _Harness(tester);
+      harness.pickAnswer = const PickedVideoFile(
+          name: 'second.mp4', path: 'second.mp4', sizeBytes: 10);
+      await harness.open();
+      await harness.tap('clip-editor-add');
+      await harness.slide(400);
+      await tester.tap(harness.key('clip-editor-play'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump();
+      final first = playerOf(harness, _video.path);
+      final second = playerOf(harness, 'second.mp4');
+
+      // Far from the last report: a seek, not playing on. The player
+      // reports nothing new while it stands still.
+      await report(harness, first, 59.85);
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(harness.platform.played.last, first);
+
+      // Seen moving, it moves on at the seam before the player's next report
+      // (59.9 alone is not yet the seam).
+      await report(harness, first, 59.9);
+      expect(harness.platform.played.last, second);
+
+      await tester.tap(harness.key('clip-editor-play'));
+      await tester.pumpAndSettle();
+    });
+
+    for (final (name, decoderOf) in <(String,
+        PreviewVideoDecoder? Function(bool spare))>[
+      (
+        'drawn in software',
+        (spare) => PreviewVideoDecoder(
+            name: spare ? 'c2.android.avc.decoder' : 'c2.qti.avc.decoder',
+            software: spare),
+      ),
+      (
+        'whose decoder the phone does not report',
+        (spare) => spare
+            ? null
+            : const PreviewVideoDecoder(
+                name: 'c2.qti.avc.decoder', software: false),
+      ),
+    ]) {
+      testWidgets('a spare $name does not take over; the seam seeks',
+          (tester) async {
+        // Review 2026-12-22: a phone with no video chip left for a second
+        // player draws it in software, which would play on slowly.
+        final previousReader = previewVideoDecoderReader;
+        addTearDown(() => previewVideoDecoderReader = previousReader);
+        previewVideoDecoderReader =
+            (player) async => decoderOf(player.playerId != 1);
+        final harness = _Harness(tester);
+        await harness.open();
+        await playAcrossCutOutPart(harness);
+        final first = playerOf(harness, _video.path);
+        final spare = playerOf(harness, _video.path, nth: 1);
+        final seeks = harness.platform.seeks.length;
+
+        await report(harness, first, 59.99);
+        expect(harness.platform.played, [first, first]);
+        expect(harness.platform.seeks, hasLength(seeks + 1));
+        await tester.runAsync(() async {});
+        await tester.pump();
+        expect(harness.platform.disposeCounts[spare], 1);
+
+        await tester.tap(harness.key('clip-editor-play'));
+        await tester.pumpAndSettle();
+      });
+    }
   });
 
   testWidgets(

@@ -686,13 +686,20 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     final source = project.sourceOf(piece);
     bool stale() => generation != _waitGeneration || !_playing || !_current;
     final player = source.id == _activeSourceId
-        ? await _spares.spareFor(source, main: _players[source.id])
+        ? await _spares.spareFor(source)
         : await _player(source);
     if (player == null || stale() || player.value.isPlaying) return;
     try {
       await clipEditSeekAndShow(player, _duration(piece.startSeconds),
           startGrace: clipEditSeekStartGrace);
     } catch (_) {
+      return;
+    }
+    if (stale()) return;
+    // A spare is checked once it has drawn a picture, when the phone has
+    // surely picked its decoder.
+    if (_spares.holds(source.id, player) &&
+        !await _spares.confirm(source.id, player, main: _players[source.id])) {
       return;
     }
     if (stale()) return;
@@ -711,8 +718,11 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     var index = project.indexOfPiece(_activePieceId ?? '');
     if (index < 0) return;
     // Where the player is at this frame by its last report: playing moves on
-    // at a seam on the frame it is due, not at the report after it.
-    final ahead = _playhead.ahead(_now);
+    // at a seam on the frame it is due, not at the report after it. Not while
+    // the player is fetching its picture: it is not moving then.
+    final ahead = (_players[_activeSourceId ?? '']?.value.isBuffering ?? true)
+        ? null
+        : _playhead.ahead(_now);
     if (ahead != null) {
       final piece = project.pieces[index];
       if (_moveOn(project, index,

@@ -99,6 +99,7 @@ class ClipEditSparePlayers {
   final _spares = <String, VideoPlayerController>{};
   final _loads = <String, Future<VideoPlayerController?>>{};
   final _failed = <String>{};
+  final _confirmed = Set<VideoPlayerController>.identity();
   int _generation = 0;
 
   /// Whether [player] is the spare of [sourceId].
@@ -106,23 +107,21 @@ class ClipEditSparePlayers {
       identical(_spares[sourceId], player);
 
   /// The spare player of [source], made and opened when it has none. Null
-  /// when one cannot be made, or it would show the clip worse than [main]
-  /// (a phone with no video chip left draws it in software, slowly).
-  Future<VideoPlayerController?> spareFor(ClipEditSource source,
-      {VideoPlayerController? main}) {
+  /// when one cannot be made, or an earlier one showed the clip worse (see
+  /// [confirm]).
+  Future<VideoPlayerController?> spareFor(ClipEditSource source) {
     final existing = _spares[source.id];
     if (existing != null) return Future.value(existing);
     if (_failed.contains(source.id)) return Future.value();
     // A block body: an arrow would hand whenComplete the removed load itself
     // to wait for, and the load would never finish.
-    return _loads[source.id] ??=
-        _load(source, main, _generation).whenComplete(() {
+    return _loads[source.id] ??= _load(source, _generation).whenComplete(() {
       _loads.remove(source.id);
     });
   }
 
-  Future<VideoPlayerController?> _load(ClipEditSource source,
-      VideoPlayerController? main, int generation) async {
+  Future<VideoPlayerController?> _load(
+      ClipEditSource source, int generation) async {
     VideoPlayerController player;
     try {
       player = create(File(source.path));
@@ -133,11 +132,6 @@ class ClipEditSparePlayers {
     var keep = false;
     try {
       await player.initialize().timeout(loadLimit);
-      if (generation != _generation || !isActive()) return null;
-      if (await _drawsWorse(player, main)) {
-        _failed.add(source.id);
-        return null;
-      }
       if (generation != _generation || !isActive()) return null;
       player.addListener(() => onTick(source.id));
       _spares[source.id] = player;
@@ -151,12 +145,34 @@ class ClipEditSparePlayers {
     }
   }
 
+  /// Whether the spare [spare] of [sourceId], once it has drawn a picture,
+  /// shows the clip as well as the clip's own player [main]. On a phone that
+  /// reports its decoders, a spare drawn in software while [main] uses the
+  /// video chip would play on slowly after the seam (a phone with no chip
+  /// left for a second player), and a decoder the phone does not report
+  /// cannot be trusted either. Such a spare is let go, and the clip gets no
+  /// other: its seams seek as before.
+  Future<bool> confirm(String sourceId, VideoPlayerController spare,
+      {VideoPlayerController? main}) async {
+    if (_confirmed.contains(spare)) return true;
+    final worse = await _drawsWorse(spare, main);
+    if (!holds(sourceId, spare)) return false;
+    if (!worse) {
+      _confirmed.add(spare);
+      return true;
+    }
+    _failed.add(sourceId);
+    drop(sourceId);
+    return false;
+  }
+
   static Future<bool> _drawsWorse(
       VideoPlayerController spare, VideoPlayerController? main) async {
     final read = previewVideoDecoderReader;
     if (read == null) return false;
     final spareDecoder = await read(spare);
-    if (spareDecoder == null || !spareDecoder.software) return false;
+    if (spareDecoder == null) return true;
+    if (!spareDecoder.software) return false;
     final mainDecoder = main == null ? null : await read(main);
     return !(mainDecoder?.software ?? false);
   }
@@ -177,7 +193,9 @@ class ClipEditSparePlayers {
   /// Lets go of the spare of [sourceId], when the clip's own player goes.
   void drop(String sourceId) {
     final player = _spares.remove(sourceId);
-    if (player != null) unawaited(player.dispose().catchError((_) {}));
+    if (player == null) return;
+    _confirmed.remove(player);
+    unawaited(player.dispose().catchError((_) {}));
   }
 
   /// Lets go of every spare, when playing stops or the editor closes. A
@@ -189,5 +207,6 @@ class ClipEditSparePlayers {
       unawaited(player.dispose().catchError((_) {}));
     }
     _spares.clear();
+    _confirmed.clear();
   }
 }

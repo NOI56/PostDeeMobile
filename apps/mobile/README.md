@@ -15,10 +15,13 @@
   picture drawn: the other clip's own player, or a second player of the same
   clip, which takes over and leaves the first as its spare. Playing moves on
   the frame the seam is due, from the play line's per-frame estimate
-  (`ClipEditPlayheadGlide.ahead`), not at the next report. A waiting player
-  that is not ready in time, or that the phone could only draw in software
-  while the clip's own player uses the video chip, falls back to the seek. A
-  spare exists only while the edit plays and goes when playing stops.
+  (`ClipEditPlayheadGlide.ahead`), not at the next report; the estimate is
+  used only once two reports show the player moving and it is not buffering,
+  so a player still starting is not cut short. A waiting player that is not
+  ready in time, or a spare the phone draws in software while the clip's own
+  player uses the video chip (or whose decoder it does not report, checked
+  once its picture is drawn), falls back to the seek. A spare exists only
+  while the edit plays and goes when playing stops.
 - Also fixed: the editor's player load handed `whenComplete` the load itself to
   wait for, so a Play pressed before a clip's player had opened never started.
 - No new text. Tests: `test/clip_edit_playback_test.dart` and three playing

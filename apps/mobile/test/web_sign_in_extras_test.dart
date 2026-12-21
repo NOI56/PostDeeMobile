@@ -167,12 +167,16 @@ void main() {
         final linkText = link.style!.textStyle!.resolve(<WidgetState>{})!;
         expect(linkText.fontSize, PostDeeWebMetrics.signInNoteSize);
         expect(linkText.fontWeight, FontWeight.w600);
-        // Under the Terms line, with a 16 dp gap.
+        // Under the Terms line: the website line 24 dp below it (batch 2,
+        // 2026-12-22: on every device, not only with the Android offer),
+        // then the help line 16 dp below that, still last on the page.
         final terms = tester.getRect(find
             .ancestor(of: _key('login-terms'), matching: find.byType(Text))
             .first);
         final help = tester.getRect(_helpLine);
-        expect(help.top - terms.bottom, closeTo(AppTheme.spaceLg, 0.5));
+        final appOnly = tester.getRect(_key('sign-in-web-app-only'));
+        expect(appOnly.top - terms.bottom, closeTo(AppTheme.spaceXl, 0.5));
+        expect(help.top - appOnly.bottom, closeTo(AppTheme.spaceLg, 0.5));
         expect(tester.takeException(), isNull);
       });
     }
@@ -241,9 +245,16 @@ void main() {
       expect(button, findsOneWidget);
       expect(tester.widget(button), isA<OutlinedButton>());
       expect(find.text('Get the app on Google Play'), findsOneWidget);
+      // Its note is the website line every device shows (batch 2,
+      // 2026-12-22), once.
       expect(
-          findDisplayText(
-              'Trimming clips and buying plans happen in the mobile app.'),
+          findDisplayText('Post and schedule on the web.\nVerify your phone, '
+              'trim clips and buy plans in the mobile app.'),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byType(SignInWebGetTheApp),
+              matching: _key('sign-in-web-app-only')),
           findsOneWidget);
       expect(find.descendant(of: button, matching: find.byType(Icon)),
           findsNothing);

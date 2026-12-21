@@ -29,6 +29,7 @@ import 'web_shell_scope.dart';
 
 part 'web_calendar_day_create.dart';
 part 'web_calendar_post_chip.dart';
+part 'web_calendar_week_slot.dart';
 
 /// The website's Calendar destination.
 ///
@@ -1123,6 +1124,8 @@ class _WeekDayColumn extends StatelessWidget {
     final selected = _sameDay(day, view.selectedDay);
     final today = _sameDay(day, view.today);
     final posts = showPosts ? view.postsOn(day) : const <CalendarPostResult>[];
+    final offersSlot = _weekDayOffersSlot(view, day,
+        showPosts: showPosts, hasPosts: posts.isNotEmpty);
     return _SelectableDay(
       view: view,
       day: day,
@@ -1163,7 +1166,8 @@ class _WeekDayColumn extends StatelessWidget {
                   _DayNumber(
                       day: day, today: today, selected: selected, muted: false),
                   const Spacer(),
-                  _DayCreateButton(view: view, day: day),
+                  // An empty day's slot below is its create control.
+                  if (!offersSlot) _DayCreateButton(view: view, day: day),
                 ],
               ),
             ),
@@ -1172,6 +1176,7 @@ class _WeekDayColumn extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (offersSlot) _WeekDaySlot(view: view, day: day),
                   for (final (index, post) in posts.indexed) ...[
                     if (index > 0) const SizedBox(height: AppTheme.spaceXs),
                     _PostChip(view: view, post: post, twoLines: true),

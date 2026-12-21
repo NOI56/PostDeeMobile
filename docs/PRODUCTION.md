@@ -4,6 +4,18 @@
 แผนการตั้งค่าสำหรับการทดสอบแบบปิดบน Google Play อยู่ที่
 `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`
 
+## อัปเดตเว็บไซต์ `postdee.app` เป็น main `5073d095` (หน้าเว็บปรับตามจุดเด่นของคู่แข่ง PR #760) — 22 ธันวาคม 2026
+
+- **ที่มา:** หลังขึ้นเว็บ Staging แล้ว ผมถามว่า “ให้ผมขึ้นหน้าเว็บใหม่นี้บนเว็บจริง `postdee.app` ด้วยไหมครับ?” พร้อมบอกว่าเว็บจริงใช้ API ตัวเดิม และย้อนกลับได้ในไม่กี่นาที เจ้าของตอบ “ขึ้นเว็บจริง postdee.app เลย”
+- **ความเข้ากันกับ API:** API Production รัน `57478b57` (deploy `dep-dckl6b2vcj2c73bo4nmg`, โค้ดเซิร์ฟเวอร์เหมือน `651315de`); `git diff --name-only 57478b57 5073d095 -- apps/api shared render.yaml` มีแค่ `renderConfig.test.ts` และ `render.yaml` (ค่า `REMINDER_CHANNELS` เป็น `"on"` ตรงกับที่ตั้งบน Production แล้วเมื่อ 21 ธ.ค.) โค้ดแอปถึง `a4912fa9` ตรวจแล้วว่าใช้กับ API นี้ได้ตอนสร้างรุ่น 2035 และหลังจากนั้นมีแค่ PR #760 (หน้าเว็บอย่างเดียว ไม่แก้ API) กับเอกสาร
+- **Build:** worktree แยก `E:/PostDeeWork/web-prod-5073d095` (detached ที่ `5073d09561cd19cb2dde40d645f076971713cec2`) `flutter build web --release --no-pub` ด้วย `production.local.json` ของ root checkout และ `SENTRY_DSN` ว่าง ไม่ใส่ `POSTDEE_STAGING_BUILD`; `main.dart.js` 8,496,166 ไบต์ SHA-256 `897d9ebd18dcef2e…` มีที่อยู่ API แค่ `postdee-api.onrender.com` ไม่มี `api-staging` และไม่มีคำว่า `STAGING`; ใส่ `_headers` ชุดเดิม
+- **จุดย้อนกลับ:** Cloudflare Pages `postdee-web` deployment `9d3a8b23` (main `651315de`, `main.dart.js` `e0fb5306e2b2bd61…` ที่ `postdee.app` เสิร์ฟอยู่ก่อนอัปโหลด)
+- **อัปโหลด:** เช็กว่า deployment ล่าสุดยังเป็น `9d3a8b23` แล้ว `wrangler pages deploy` (4.169.0) ติดป้าย commit `5073d095`: deployment `4e3cacd9`
+- **ตรวจ:** `main.dart.js` SHA-256 `897d9ebd18dcef2e…` ตรงกับไฟล์ที่ build ทั้ง `postdee.app`, `app.postdee.link`, `postdee-web.pages.dev` และ `4e3cacd9.postdee-web.pages.dev`; `/`, `main.dart.js` และ `/app/` ตอบ 200 พร้อม `cache-control: no-cache`, `x-robots-tag: noindex, nofollow` และ `x-frame-options: DENY` ทั้งสี่ host; ในเบราว์เซอร์ หน้าแรกของ `postdee.app` ขึ้นครบ และ `/app/` ขึ้นหน้าเข้าสู่ระบบ ไม่มีแถบ STAGING และไม่มี error ใน console
+- **ผลต่อลูกค้า:** บนเว็บจอกว้าง หน้าหลัก ปฏิทิน โพสต์ทั้งหมด ช่องทาง ลิงก์ร้าน บัญชี และหน้าสร้างโพสต์เปลี่ยนตาม PR #760 (สองฝั่งบนจอโน้ตบุ๊ก กระดิ่งทุกหน้า แถบ "ต้องจัดการ" ลากวางวิดีโอ ปุ่มบอกจำนวนช่องทาง ฯลฯ); แอปมือถือไม่เปลี่ยน
+- **ไม่ได้ทำ / ไม่ได้แตะ:** API Production, environment variable, ฐานข้อมูล, Firebase, กฎ CORS, DNS; ยังไม่ได้เข้าสู่ระบบด้วยบัญชีจริงบนเว็บนี้ (เป็นของเจ้าของบัญชี); ยังไม่ได้ลองลากวางไฟล์บน Safari และ Firefox
+- **วิธีย้อนกลับ:** Cloudflare Pages: Rollback `postdee-web` ไป deployment `9d3a8b23` ทำได้ในไม่กี่นาที
+
 ## สร้างรุ่น 2035 จาก main `a4912fa9` อัปโหลดเป็นร่างด้วยสคริปต์ แล้วส่งตรวจในแทร็กใช้งานจริง — 22 ธันวาคม 2026
 
 - เจ้าของสั่ง “สร้างรุ่น 2035 แล้วอัปโหลดเป็นร่างไว้เลย” แล้วขอ “เช็คให้หน่อยโค้ดล่าสุดหรือยังเช็คแชทอื่นให้หน่อยว่าทำงานเสร็จหรือยังแล้วก็ค่อยรวมขึ้นอัปโหลดทีเดียวบน Google Play” เมื่อถามว่าจะรวม #756 ไหม เจ้าของตอบ “รอให้เสร็จหมดก่อนแล้วค่อยรวมทั้งหมด” การส่งตรวจได้คำตอบตกลงแยก (ข้อสุดท้าย)

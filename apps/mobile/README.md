@@ -41,6 +41,34 @@
   `test/caption_settings_guide_test.dart`,
   `test/uploader_separate_schedule_test.dart`. Not checked on a device.
 
+## Instagram "ส่วนตัว" changes the page in the same sheet (2026-12-21)
+
+- Owner request 2026-12-21: tapping "ส่วนตัว" on the Instagram account type
+  sheet slid a second sheet ("เช็กบัญชี Instagram") up over it. Facebook's
+  personal profile changes the page inside the same sheet, so Instagram now
+  does the same: the five switching steps show in the account type sheet,
+  "ย้อนกลับ" returns to the picker (or to the reminder page when it came
+  from there), and "เปลี่ยนเสร็จแล้ว เชื่อมต่อ Instagram" goes on as a
+  professional account as before. The reminder page's "เปลี่ยนเป็นบัญชี
+  มืออาชีพแทน" works the same way. "ดูประเภทบัญชีของฉันได้จากที่ไหน" and the
+  hint after an Instagram attempt still open the separate check.
+- The steps moved to `lib/features/platforms/instagram_pro_account_steps.dart`
+  (`InstagramProAccountSteps`), used by both the type sheet and
+  `instagram_pro_account_guide.dart`.
+- Owner request the same day: a kind that cannot post automatically now says
+  what the seller can do. With reminder channels off (`REMINDER_CHANNELS=off`,
+  both servers today) Facebook's personal profile and group read "โพสต์
+  อัตโนมัติไม่ได้ ใช้เพจแทนได้", and "ดูว่าแต่ละแบบทำอะไรได้" adds "ถ้าอยากให้
+  PostDee โพสต์ให้ สร้างเพจได้ฟรี แล้วเชื่อมเพจแทน". With reminders on, those
+  rows and Instagram's personal row read "โพสต์อัตโนมัติไม่ได้ แต่ PostDee
+  เตือนให้โพสต์ได้", and the details add "ถึงเวลาโพสต์ PostDee จะแจ้งเตือน
+  แล้วส่งคลิปกับแคปชั่นไปที่แอป Facebook (Instagram) ให้คุณกดโพสต์เอง". Seven
+  languages (`postdee_copy_connect_account_type.dart`); the old lines left
+  the catalogs.
+- Tests: `test/connect_account_type_sheet_test.dart`,
+  `test/reminder_connect_test.dart`, `test/connections_facebook_page_hint_test.dart`.
+  Not checked on a device; customers get it with the next Play build.
+
 ## Review fixes: preview wait and phone number (2026-12-21)
 
 - The owner asked for a check of Codex's PRs #741 to #746. Three small gaps

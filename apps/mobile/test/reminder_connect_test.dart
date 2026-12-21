@@ -345,7 +345,7 @@ void main() {
           platform: SocialPlatform.instagramReels, offersReminder: true)));
       await _tap(tester, _key('open'));
       _expectKindOrder(tester, ['professional', 'personal']);
-      expect(_text('โพสต์อัตโนมัติไม่ได้ ใช้การแจ้งเตือนให้โพสต์ได้'),
+      expect(_text('โพสต์อัตโนมัติไม่ได้ แต่ PostDee เตือนให้โพสต์ได้'),
           findsOneWidget);
       await _tap(tester, _key('connect-account-type-personal'));
       expect(_key('connect-account-type-reminder-PERSONAL'), findsOneWidget);
@@ -359,6 +359,24 @@ void main() {
       expect(_results(tester), [ConnectAccountType.reminderPersonal]);
       expect(ConnectAccountType.reminderPersonal.reminderKind,
           ReminderAccountKind.personal);
+    });
+
+    testWidgets(
+        'switching to professional from the reminder page stays in the sheet '
+        'and Back returns to the reminder page (2026-12-21)', (tester) async {
+      _tallView(tester);
+      await tester.pumpWidget(_app(const _SheetHost(
+          platform: SocialPlatform.instagramReels, offersReminder: true)));
+      await _tap(tester, _key('open'));
+      await _tap(tester, _key('connect-account-type-personal'));
+      await _tap(tester, _key('connect-account-type-reminder-switch'));
+      expect(_key('instagram-pro-guide'), findsNothing);
+      expect(_key('connect-account-type-pro-steps'), findsOneWidget);
+      await _tap(tester, _key('instagram-pro-guide-back'));
+      expect(_key('connect-account-type-reminder-PERSONAL'), findsOneWidget);
+      await _tap(tester, _key('connect-account-type-reminder-switch'));
+      await _tap(tester, _key('instagram-pro-guide-connect'));
+      expect(_results(tester), [ConnectAccountType.professional]);
     });
 
     testWidgets('without the switch the sheet is as before', (tester) async {

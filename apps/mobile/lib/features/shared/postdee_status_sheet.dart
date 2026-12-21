@@ -73,7 +73,7 @@ Future<bool?> showPostDeeStatusSheet(
   // A centred dialog over the whole window on the wide website.
   return showPostDeeFloatingCard<bool>(
     context: context,
-    barrierColor: const Color(0xFF0A120E).withValues(alpha: 0.5),
+    barrierColor: AppTheme.sheetScrim,
     builder: (sheetContext) {
       final viewData = localizeData?.call(sheetContext, data) ?? data;
       return KeyedSubtree(

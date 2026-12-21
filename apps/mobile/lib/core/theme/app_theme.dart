@@ -173,34 +173,38 @@ class AppTheme {
 
   static var _isLightMode = false;
 
+  // Dark mode is a soft near-black with plain greys (owner 2026-12-22): the
+  // earlier surfaces and greys were all tinted green, which looked odd and hid
+  // the brand green. Green stays on buttons, links and selected choices only.
+  // The page is not pure black so a clip with black bars keeps a visible edge.
   static const _darkPalette = _AppThemePalette(
-    pitchBlack: Color(0xFF0E1411),
-    ink: Color(0xFF101812),
-    midnight: Color(0xFF151D18),
-    charcoal: Color(0xFF19221D),
-    glass: Color(0xFF19221D),
-    glassDeep: Color(0xFF212C25),
-    border: Color(0xFF2B362F),
-    borderSoft: Color(0xFF26302A),
-    textPrimary: Color(0xFFECF2ED),
-    textSecondary: Color(0xFFA0B3A7),
-    textMuted: Color(0xFF7C9085),
-    navSurface: Color(0xFF151D18),
-    navBorder: Color(0xFF26302A),
+    pitchBlack: Color(0xFF0A0A0A),
+    ink: Color(0xFF0E0E0E),
+    midnight: Color(0xFF121212),
+    charcoal: Color(0xFF181818),
+    glass: Color(0xFF181818),
+    glassDeep: Color(0xFF212121),
+    border: Color(0xFF2A2A2A),
+    borderSoft: Color(0xFF262626),
+    textPrimary: Color(0xFFF2F2F2),
+    textSecondary: Color(0xFFADADAD),
+    textMuted: Color(0xFF8E8E8E),
+    navSurface: Color(0xFF121212),
+    navBorder: Color(0xFF262626),
     navActive: Color(0xFF36D6A0),
-    navInactive: Color(0xFFA0B3A7),
+    navInactive: Color(0xFFADADAD),
     panelGradient: LinearGradient(
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
-      colors: [Color(0xFF19221D), Color(0xFF212C25)],
+      colors: [Color(0xFF181818), Color(0xFF212121)],
     ),
     screenGradient: LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
       colors: [
-        Color(0xFF0E1411),
-        Color(0xFF101812),
-        Color(0xFF0E1411),
+        Color(0xFF0A0A0A),
+        Color(0xFF0A0A0A),
+        Color(0xFF0A0A0A),
       ],
     ),
   );
@@ -300,10 +304,22 @@ class AppTheme {
   static const selectedOutline = accent;
 
   // Off-state toggle track color (--track in the design handoff).
-  static const _trackDark = Color(0xFF39443D);
+  static const _trackDark = Color(0xFF3D3D3D);
   static const _trackLight = Color(0xFFCFD8D1);
 
   static Color get track => _lerp(_trackDark, _trackLight);
+
+  /// Dims the screen behind a floating card or a guide.
+  static Color get sheetScrim =>
+      _lerp(const Color(0x80000000), const Color(0x800A120E));
+
+  /// Behind a clip's picture where it does not fill its frame.
+  static Color get videoStage =>
+      _lerp(const Color(0xFF0A0A0A), const Color(0xFF07120D));
+
+  /// Top of the gradient over [videoStage] while that picture loads.
+  static Color get videoStageLoading =>
+      _lerp(const Color(0xFF333333), const Color(0xFF27483A));
 
   // Post status pills (post_status.dart). Light values follow the design
   // handoff; dark values are deep tints so pills do not glare on dark cards.
@@ -331,16 +347,16 @@ class AppTheme {
   /// Fill of a destructive button with a white label.
   static const dangerFill = _dangerLight;
   static Color get statusNeutralBackground =>
-      _lerp(const Color(0xFF26302A), const Color(0xFFEEF2EF));
+      _lerp(const Color(0xFF2A2A2A), const Color(0xFFEEF2EF));
   static Color get statusNeutralInk =>
-      _lerp(const Color(0xFFA0B3A7), const Color(0xFF5F6B61));
+      _lerp(const Color(0xFFADADAD), const Color(0xFF5F6B61));
 
   // Bottom toasts (features/shared/postdee_toast.dart): a card tinted by
   // what the message is about, with the matching status ink for its icon.
   // Opaque, unlike the status pill tints, because a toast floats over cards.
-  static const _toastInfoBackgroundDark = Color(0xFF26302A);
+  static const _toastInfoBackgroundDark = Color(0xFF2A2A2A);
   static const _toastInfoBackgroundLight = Color(0xFFEEF2EF);
-  static const _toastInfoBorderDark = Color(0xFF36433B);
+  static const _toastInfoBorderDark = Color(0xFF3D3D3D);
   static const _toastInfoBorderLight = Color(0xFFD7DFD9);
   static Color get toastInfoBackground =>
       _lerp(_toastInfoBackgroundDark, _toastInfoBackgroundLight);
@@ -387,11 +403,30 @@ class AppTheme {
   static ThemeData get light => _theme(Brightness.light, _lightPalette);
 
   static ThemeData _theme(Brightness brightness, _AppThemePalette palette) {
-    final colorScheme = ColorScheme.fromSeed(
+    final seeded = ColorScheme.fromSeed(
       seedColor: accent,
       brightness: brightness,
       surface: palette.charcoal,
     );
+    // Material tints every surface and grey it derives from a green seed.
+    // Dialogs, menus, switches and pickers read these, so dark mode replaces
+    // them with greys of the same lightness.
+    final colorScheme = brightness == Brightness.dark
+        ? seeded.copyWith(
+            onSurfaceVariant: const Color(0xFFC4C4C4),
+            outline: const Color(0xFF909090),
+            outlineVariant: const Color(0xFF444444),
+            surfaceDim: palette.pitchBlack,
+            surfaceBright: const Color(0xFF383838),
+            surfaceContainerLowest: palette.pitchBlack,
+            surfaceContainerLow: palette.charcoal,
+            surfaceContainer: const Color(0xFF1E1E1E),
+            surfaceContainerHigh: const Color(0xFF282828),
+            surfaceContainerHighest: const Color(0xFF333333),
+            inverseSurface: const Color(0xFFE2E2E2),
+            onInverseSurface: const Color(0xFF2F2F2F),
+          )
+        : seeded;
     final textTheme = (brightness == Brightness.dark
             ? Typography.whiteMountainView
             : Typography.blackMountainView)

@@ -2104,7 +2104,7 @@ class _DeleteAccountButton extends StatelessWidget {
     // A centred dialog over the whole window on the wide website.
     final confirmed = await showPostDeeFloatingCard<bool>(
       context: context,
-      barrierColor: const Color(0xFF0A120E).withValues(alpha: 0.5),
+      barrierColor: AppTheme.sheetScrim,
       builder: (sheetContext) => AccountUiOriginScope(
         originTicker: originTicker,
         child: Padding(

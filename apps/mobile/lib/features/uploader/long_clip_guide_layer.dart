@@ -86,8 +86,6 @@ double? longClipRevealOffset(BuildContext target) {
 bool longClipSellerScrolling(ScrollPosition position) =>
     position.userScrollDirection != ScrollDirection.idle;
 
-/// The scrim of the app's floating confirmation sheets and the caption guide.
-const _scrim = Color(0x800A120E);
 const _gap = AppTheme.spaceSm;
 const _edge = AppTheme.spaceMd;
 
@@ -232,8 +230,8 @@ class _LongClipGuideLayerState extends State<LongClipGuideLayer>
                     builder: (context, _) => ModalBarrier(
                       key: const ValueKey('long-clip-guide-barrier'),
                       dismissible: false,
-                      color: _scrim.withValues(
-                          alpha: _scrim.a * _entranceCurve.value),
+                      color: AppTheme.sheetScrim.withValues(
+                          alpha: AppTheme.sheetScrim.a * _entranceCurve.value),
                     ),
                   ),
                 ),

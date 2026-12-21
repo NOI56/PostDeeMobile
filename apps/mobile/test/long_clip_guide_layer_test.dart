@@ -9,7 +9,7 @@ import 'package:postdee_mobile/features/uploader/long_clip_guide_layer.dart';
 
 import 'support/line_break_expectations.dart';
 
-const _scrim = Color(0x800A120E);
+Color get _scrim => AppTheme.sheetScrim;
 
 /// Kept between a revealed box and the bottom edge of the list.
 const _revealGap = AppTheme.spaceMd;

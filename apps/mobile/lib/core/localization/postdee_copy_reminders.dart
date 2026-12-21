@@ -72,10 +72,6 @@ const remindersUiTranslations = <String, (String, String)>{
     'Chuyển sang tài khoản chuyên nghiệp thay vào đó',
     'Lumipat na lang sa professional account'
   ),
-  "Can't post automatically. Reminders to post work.": (
-    'Không đăng tự động được. Có thể dùng lời nhắc để đăng.',
-    'Hindi makakapag-post nang awtomatiko. Gumagana ang mga paalala para mag-post.'
-  ),
   // Channels page.
   'Reminder channel added. PostDee will remind you when it is time to post.': (
     'Đã thêm kênh nhắc đăng. PostDee sẽ nhắc bạn khi đến giờ đăng.',
@@ -474,8 +470,6 @@ const remindersJapaneseUiTranslations = <String, String>{
       'すべてのプランで使えます。時間になったら、AndroidスマホでPostDeeアプリを開いてください。',
   'Use reminders to post': 'リマインダーで投稿する',
   'Switch to a professional account instead': '代わりにプロアカウントに切り替える',
-  "Can't post automatically. Reminders to post work.":
-      '自動投稿はできません。リマインダーで投稿できます。',
   'Reminder channel added. PostDee will remind you when it is time to post.':
       'リマインダーチャンネルを追加しました。投稿の時間になるとPostDeeがお知らせします。',
   'Remove reminder channel {name}?': 'リマインダーチャンネル「{name}」を削除しますか？',
@@ -678,8 +672,6 @@ const remindersSpanishUiTranslations = <String, String>{
   'Use reminders to post': 'Usar recordatorios para publicar',
   'Switch to a professional account instead':
       'Mejor cambiar a una cuenta profesional',
-  "Can't post automatically. Reminders to post work.":
-      'No publica automáticamente. Los recordatorios para publicar sí funcionan.',
   'Reminder channel added. PostDee will remind you when it is time to post.':
       'Canal de recordatorio agregado. PostDee te avisará cuando sea hora de publicar.',
   'Remove reminder channel {name}?': '¿Quitar el canal de recordatorio {name}?',
@@ -888,8 +880,6 @@ const remindersPortugueseUiTranslations = <String, String>{
   'Use reminders to post': 'Usar lembretes para publicar',
   'Switch to a professional account instead':
       'Mudar para uma conta profissional',
-  "Can't post automatically. Reminders to post work.":
-      'Não publica automaticamente. Lembretes para publicar funcionam.',
   'Reminder channel added. PostDee will remind you when it is time to post.':
       'Canal de lembrete adicionado. O PostDee vai avisar quando for hora de publicar.',
   'Remove reminder channel {name}?': 'Remover o canal de lembrete {name}?',

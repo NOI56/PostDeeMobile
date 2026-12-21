@@ -93,9 +93,21 @@ const connectAccountTypeUiTranslations = <String, (String, String)>{
     'Trang cá nhân Facebook của chính bạn',
     'Ang sarili mong Facebook profile'
   ),
-  "Can't post automatically": (
-    'Không đăng tự động được',
-    'Hindi makakapag-post nang awtomatiko'
+  "Can't post automatically. Use a Page instead.": (
+    'Không đăng tự động được. Hãy dùng Trang thay thế.',
+    'Hindi makakapag-post nang awtomatiko. Gumamit ng Page sa halip.'
+  ),
+  "Can't post automatically, but PostDee can remind you to post.": (
+    'Không đăng tự động được, nhưng PostDee có thể nhắc bạn đăng.',
+    'Hindi makakapag-post nang awtomatiko, pero kaya kang paalalahanan ng PostDee na mag-post.'
+  ),
+  'For PostDee to post for you, create a Page for free and connect it instead.': (
+    'Để PostDee đăng giúp bạn, hãy tạo Trang miễn phí rồi kết nối Trang thay thế.',
+    'Para PostDee ang mag-post para sa iyo, gumawa ng Page nang libre at iyon ang ikonekta.'
+  ),
+  'When it is time, PostDee reminds you and hands the clip and caption to the {app} app, where you post it yourself.': (
+    'Đến giờ đăng, PostDee sẽ nhắc bạn và chuyển clip cùng chú thích sang ứng dụng {app} để bạn tự đăng.',
+    'Pagdating ng oras, paaalalahanan ka ng PostDee at ipapasa ang clip at caption sa {app} app, kung saan ikaw ang magpo-post.'
   ),
   "Facebook doesn't let other apps post to personal profiles": (
     'Facebook không cho phép ứng dụng khác đăng lên trang cá nhân',
@@ -168,7 +180,12 @@ const connectAccountTypeJapaneseUiTranslations = <String, String>{
       'ページを管理しているFacebookアカウントでログインし、ページを選びます',
   'Personal profile': '個人のプロフィール',
   'Your own Facebook profile': 'あなた自身のFacebookプロフィール',
-  "Can't post automatically": '自動投稿はできません',
+  "Can't post automatically. Use a Page instead.": '自動投稿はできません。代わりにページを使えます',
+  "Can't post automatically, but PostDee can remind you to post.": '自動投稿はできませんが、PostDeeが投稿の時間をお知らせします',
+  'For PostDee to post for you, create a Page for free and connect it instead.':
+      'PostDeeに投稿を任せるなら、無料でページを作成して、代わりにページを連携してください',
+  'When it is time, PostDee reminds you and hands the clip and caption to the {app} app, where you post it yourself.':
+      '投稿の時間になるとPostDeeがお知らせし、動画とキャプションを{app}アプリに渡します。投稿はご自身で行います',
   "Facebook doesn't let other apps post to personal profiles":
       'Facebookは、ほかのアプリから個人のプロフィールへの投稿を許可していません',
   'Group': 'グループ',
@@ -224,7 +241,13 @@ const connectAccountTypeSpanishUiTranslations = <String, String>{
       'Inicia sesión con la cuenta de Facebook que administra la página y elige la página',
   'Personal profile': 'Perfil personal',
   'Your own Facebook profile': 'Tu propio perfil de Facebook',
-  "Can't post automatically": 'No se puede publicar automáticamente',
+  "Can't post automatically. Use a Page instead.": 'No se puede publicar automáticamente. Usa una página en su lugar.',
+  "Can't post automatically, but PostDee can remind you to post.":
+      'No se puede publicar automáticamente, pero PostDee puede recordarte publicar.',
+  'For PostDee to post for you, create a Page for free and connect it instead.':
+      'Para que PostDee publique por ti, crea una página gratis y conéctala en su lugar.',
+  'When it is time, PostDee reminds you and hands the clip and caption to the {app} app, where you post it yourself.':
+      'Cuando sea la hora, PostDee te avisa y pasa el clip y la descripción a la app de {app}, donde lo publicas tú.',
   "Facebook doesn't let other apps post to personal profiles":
       'Facebook no permite que otras apps publiquen en perfiles personales',
   'Group': 'Grupo',
@@ -281,7 +304,13 @@ const connectAccountTypePortugueseUiTranslations = <String, String>{
       'Entre com a conta do Facebook que gerencia a Página e escolha a Página',
   'Personal profile': 'Perfil pessoal',
   'Your own Facebook profile': 'Seu próprio perfil do Facebook',
-  "Can't post automatically": 'Não dá para publicar automaticamente',
+  "Can't post automatically. Use a Page instead.": 'Não dá para publicar automaticamente. Use uma Página no lugar.',
+  "Can't post automatically, but PostDee can remind you to post.":
+      'Não dá para publicar automaticamente, mas o PostDee pode lembrar você de publicar.',
+  'For PostDee to post for you, create a Page for free and connect it instead.':
+      'Para o PostDee publicar por você, crie uma Página de graça e conecte-a no lugar.',
+  'When it is time, PostDee reminds you and hands the clip and caption to the {app} app, where you post it yourself.':
+      'Na hora, o PostDee avisa você e passa o clipe e a legenda para o app do {app}, onde você mesmo publica.',
   "Facebook doesn't let other apps post to personal profiles":
       'O Facebook não deixa outros apps publicarem em perfis pessoais',
   'Group': 'Grupo',

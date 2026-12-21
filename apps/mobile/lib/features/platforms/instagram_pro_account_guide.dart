@@ -1,4 +1,3 @@
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/localization/postdee_text.dart';
@@ -9,6 +8,7 @@ import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
 import '../shared/postdee_spring_motion.dart';
 import 'instagram_pro_account_art.dart';
+import 'instagram_pro_account_steps.dart';
 import 'social_platform.dart';
 import 'social_platform_logo.dart';
 
@@ -98,70 +98,21 @@ class _InstagramProAccountGuideState extends State<InstagramProAccountGuide> {
     );
   }
 
-  Widget _padded(Widget child) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppTheme.spaceLg),
-        child: child,
-      );
+  Widget _padded(Widget child) => instagramProGuidePadded(child);
 
   Widget _wrapped(String text, TextStyle style, {TextAlign? align}) =>
-      PostDeeBalancedWrap(
-        child: Text(keepWordsTogether(text), style: style, textAlign: align),
-      );
+      instagramProGuideWrapped(text, style, align: align);
 
-  /// The mint ground every drawing sits on.
-  Widget _artGround(Widget art) => DecoratedBox(
-        decoration: BoxDecoration(
-          color: AppTheme.mint,
-          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppTheme.spaceMd),
-          child: Center(child: art),
-        ),
-      );
+  Widget _artGround(Widget art) => instagramProGuideArtGround(art);
 
-  Widget _mintBox(String title, [String? body]) => DecoratedBox(
-        decoration: BoxDecoration(
-          color: AppTheme.mint,
-          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(AppTheme.spaceMd),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _wrapped(title, AppTheme.bodyStrong),
-              if (body != null) ...[
-                const SizedBox(height: AppTheme.spaceXs),
-                _wrapped(body, AppTheme.labelText),
-              ],
-            ],
-          ),
-        ),
-      );
+  Widget _mintBox(String title, [String? body]) =>
+      instagramProGuideMintBox(title, body);
 
-  Widget _connectButton(String label) => _padded(
-        PostDeePressFeedback(
-          child: FilledButton(
-            key: const ValueKey('instagram-pro-guide-connect'),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: PostDeeBalancedWrap(child: Text(keepWordsTogether(label))),
-          ),
-        ),
-      );
+  Widget _connectButton(String label) => instagramProGuideConnectButton(
+      label, () => Navigator.of(context).pop(true));
 
-  Widget _backButton() => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppTheme.spaceSm),
-        child: Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: TextButton.icon(
-            key: const ValueKey('instagram-pro-guide-back'),
-            onPressed: () => _show(_GuidePage.ask),
-            icon: const Icon(Icons.chevron_left),
-            label: PostDeeBalancedWrap(child: Text(_text('ย้อนกลับ', 'Back'))),
-          ),
-        ),
-      );
+  Widget _backButton() => instagramProGuideBackButton(
+      _text('ย้อนกลับ', 'Back'), () => _show(_GuidePage.ask));
 
   Widget _askPage() => Column(
         key: const ValueKey('instagram-pro-guide-ask'),
@@ -198,85 +149,10 @@ class _InstagramProAccountGuideState extends State<InstagramProAccountGuide> {
         ],
       );
 
-  Widget _stepsPage() {
-    final steps = [
-      (
-        InstagramProAccountScreen.profileTab,
-        _text('เปิดแอป Instagram แล้วกดรูปโปรไฟล์ที่มุมขวาล่าง',
-            'Open the Instagram app and tap your profile picture at the bottom right.'),
-      ),
-      (
-        InstagramProAccountScreen.menuButton,
-        _text('กดปุ่มเมนูสามขีดที่มุมขวาบน',
-            'Tap the three-line menu at the top right.'),
-      ),
-      (
-        InstagramProAccountScreen.accountType,
-        _text('เลื่อนลงแล้วกด "ประเภทบัญชีและเครื่องมือ"',
-            'Scroll down and tap "Account type and tools".'),
-      ),
-      (
-        InstagramProAccountScreen.switchAccount,
-        _text('กด "เปลี่ยนเป็นบัญชีมืออาชีพ"',
-            'Tap "Switch to professional account".'),
-      ),
-      (
-        InstagramProAccountScreen.accountKind,
-        _text('เลือกหมวดหมู่ แล้วเลือก "ธุรกิจ" หรือ "ครีเอเตอร์" จนเสร็จ',
-            'Pick a category, then choose "Business" or "Creator" and finish.'),
-      ),
-    ];
-    return Column(
-      key: const ValueKey('instagram-pro-guide-steps'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _padded(_mintBox(
-          _text('ต้องเปลี่ยนเป็นบัญชีมืออาชีพก่อน',
-              'Switch to a professional account first'),
-          _text(
-              'ฟรี ใช้เวลาประมาณ 1 นาที ทำในแอป Instagram ผู้ติดตามและโพสต์เดิมอยู่ครบ',
-              'It is free and takes about a minute in the Instagram app. Your followers and posts stay.'),
-        )),
-        const SizedBox(height: AppTheme.spaceMd),
-        // Swiped by touch on phones and dragged by mouse on the website.
-        ScrollConfiguration(
-          behavior: ScrollConfiguration.of(context)
-              .copyWith(dragDevices: PointerDeviceKind.values.toSet()),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: AppTheme.spaceLg),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (var index = 0; index < steps.length; index++) ...[
-                  if (index > 0) const SizedBox(width: AppTheme.spaceSm),
-                  _StepCard(
-                    key: ValueKey('instagram-pro-guide-step-${index + 1}'),
-                    label: _text('ขั้นที่ ${index + 1} จาก ${steps.length}',
-                        'Step ${index + 1} of ${steps.length}'),
-                    text: steps[index].$2,
-                    art: _artGround(InstagramProAccountArt(
-                        screen: steps[index].$1, width: 128)),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: AppTheme.spaceXs),
-        _padded(_wrapped(
-            _text('เลื่อนการ์ดไปทางซ้ายเพื่อดูขั้นต่อไป',
-                'Swipe the cards to see the next step.'),
-            AppTheme.captionText,
-            align: TextAlign.center)),
-        const SizedBox(height: AppTheme.spaceLg),
-        _connectButton(_text('เปลี่ยนเสร็จแล้ว เชื่อมต่อ Instagram',
-            "I've switched. Connect Instagram")),
-        const SizedBox(height: AppTheme.spaceXs),
-        _backButton(),
-      ],
-    );
-  }
+  Widget _stepsPage() => InstagramProAccountSteps(
+        onConnect: () => Navigator.of(context).pop(true),
+        onBack: () => _show(_GuidePage.ask),
+      );
 
   Widget _tipsPage() {
     final tips = [
@@ -398,55 +274,4 @@ class _Choice extends StatelessWidget {
       ),
     );
   }
-}
-
-/// One step of switching to a professional account: the drawn screen, the
-/// step number and what to tap.
-class _StepCard extends StatelessWidget {
-  const _StepCard({
-    super.key,
-    required this.label,
-    required this.text,
-    required this.art,
-  });
-
-  final String label;
-  final String text;
-  final Widget art;
-
-  static const double width = 168;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        width: width,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border.all(color: AppTheme.border),
-            borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(AppTheme.spaceSm),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                art,
-                const SizedBox(height: AppTheme.spaceSm),
-                Text(
-                  label,
-                  style: AppTheme.captionText.copyWith(
-                    color: AppTheme.accentCyanInk,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                PostDeeBalancedWrap(
-                  child: Text(keepWordsTogether(text),
-                      style: AppTheme.labelText
-                          .copyWith(color: AppTheme.textPrimary)),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
 }

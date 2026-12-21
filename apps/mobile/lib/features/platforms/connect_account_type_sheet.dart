@@ -15,6 +15,7 @@ import 'connect_account_type_rows.dart';
 import 'connect_guide_sheet.dart';
 import 'facebook_page_help.dart';
 import 'instagram_pro_account_guide.dart';
+import 'instagram_pro_account_steps.dart';
 import 'social_platform.dart';
 import 'social_platform_logo.dart';
 
@@ -154,6 +155,12 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
   /// cannot post automatically while reminders are offered.
   ReminderAccountKind? _reminderKind;
 
+  /// Instagram only: the steps of switching to a professional account,
+  /// shown in this sheet after "ส่วนตัว" (or the reminder page's switch)
+  /// instead of a second sheet (owner request 2026-12-21). Back returns to
+  /// the page it came from.
+  bool _proSteps = false;
+
   bool get _instagram => widget.platform == SocialPlatform.instagramReels;
 
   /// Whether the account set already has [kind].
@@ -176,6 +183,25 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
   void _choose(ConnectAccountType type) {
     if (ModalRoute.of(context)?.isCurrent != true) return;
     Navigator.of(context).pop(type);
+  }
+
+  /// Shows or leaves the switching steps in this sheet ([_proSteps]).
+  void _showProSteps(bool show) => setState(() => _proSteps = show);
+
+  /// "เปลี่ยนเสร็จแล้ว เชื่อมต่อ Instagram" on the switching steps: goes on as
+  /// a professional account. One already in the set is not connected again,
+  /// so the sheet goes back to the picker, which shows it added.
+  void _connectAfterSwitch() {
+    if (_automaticAdded) {
+      setState(() {
+        _proSteps = false;
+        _reminderKind = null;
+      });
+      return;
+    }
+    _choose(widget.automaticNeedsPlan
+        ? ConnectAccountType.plans
+        : ConnectAccountType.professional);
   }
 
   /// The professional-account check on [page]; connecting from there goes
@@ -204,7 +230,13 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
   Widget build(BuildContext context) {
     final platform = widget.platform;
     final reminderKind = _reminderKind;
-    final page = reminderKind != null
+    final page = _proSteps
+        ? InstagramProAccountSteps(
+            key: const ValueKey('connect-account-type-pro-steps'),
+            onConnect: _connectAfterSwitch,
+            onBack: () => _showProSteps(false),
+          )
+        : reminderKind != null
         ? ConnectReminderOptionPage(
             kind: reminderKind,
             onUseReminder: () => _choose(switch (reminderKind) {
@@ -212,8 +244,7 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
               ReminderAccountKind.profile => ConnectAccountType.reminderProfile,
               ReminderAccountKind.group => ConnectAccountType.reminderGroup,
             }),
-            onSwitchToProfessional: () =>
-                _openProGuide(InstagramProAccountGuidePage.steps),
+            onSwitchToProfessional: () => _showProSteps(true),
             onConnectPage: () => _choose(ConnectAccountType.page),
             onCreatePage: _createPage,
             onBack: () => setState(() => _reminderKind = null),
@@ -383,19 +414,19 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
       added: personalAdded,
       addedLabel: _addedLabel(SocialPlatform.instagramPersonal),
       problem: widget.offersReminder
-          ? _text('โพสต์อัตโนมัติไม่ได้ ใช้การแจ้งเตือนให้โพสต์ได้',
-              "Can't post automatically. Reminders to post work.")
+          ? _cannotPostWithReminder
           : _text('ยังเชื่อมไม่ได้ เปลี่ยนเป็นมืออาชีพได้ฟรี',
               "Can't connect yet. Switching to professional is free."),
       details: [
         _text('Instagram ไม่เปิดให้แอปอื่นโพสต์ลงบัญชีส่วนตัว',
             "Instagram doesn't let other apps post to personal accounts"),
+        if (widget.offersReminder) _reminderDetail('Instagram'),
         _text('เปลี่ยนในแอป Instagram ประมาณ 1 นาที ผู้ติดตามและโพสต์เดิมอยู่ครบ',
             'Switch in the Instagram app in about a minute. Your followers and posts stay.'),
       ],
       onTap: widget.offersReminder
           ? () => setState(() => _reminderKind = ReminderAccountKind.personal)
-          : () => _openProGuide(InstagramProAccountGuidePage.steps),
+          : () => _showProSteps(true),
     );
     return [
       _padded(ConnectAccountTypeCard(
@@ -455,11 +486,29 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
         )),
       ];
 
+  /// Under a kind that cannot post automatically while reminders are
+  /// offered: what the seller can do instead (owner request 2026-12-21).
+  String get _cannotPostWithReminder => _text(
+      'โพสต์อัตโนมัติไม่ได้ แต่ PostDee เตือนให้โพสต์ได้',
+      "Can't post automatically, but PostDee can remind you to post.");
+
+  /// The details line that says how a reminder works on [app].
+  String _reminderDetail(String app) => _text(
+      'ถึงเวลาโพสต์ PostDee จะแจ้งเตือน แล้วส่งคลิปกับแคปชั่นไปที่แอป $app ให้คุณกดโพสต์เอง',
+      'When it is time, PostDee reminds you and hands the clip and caption to the $app app, where you post it yourself.');
+
   List<Widget> _facebookGroups() {
+    // A Facebook profile or group cannot post automatically: with reminders
+    // offered it says PostDee can remind the seller, otherwise it points to
+    // a Page (owner request 2026-12-21).
     final cannotPost = widget.offersReminder
-        ? _text('โพสต์อัตโนมัติไม่ได้ ใช้การแจ้งเตือนให้โพสต์ได้',
-            "Can't post automatically. Reminders to post work.")
-        : _text('โพสต์อัตโนมัติไม่ได้', "Can't post automatically");
+        ? _cannotPostWithReminder
+        : _text('โพสต์อัตโนมัติไม่ได้ ใช้เพจแทนได้',
+            "Can't post automatically. Use a Page instead.");
+    final insteadDetail = widget.offersReminder
+        ? _reminderDetail('Facebook')
+        : _text('ถ้าอยากให้ PostDee โพสต์ให้ สร้างเพจได้ฟรี แล้วเชื่อมเพจแทน',
+            'For PostDee to post for you, create a Page for free and connect it instead.');
     void pageOnly() => setState(() => _pageOnly = true);
     // With reminders offered, a profile or group leads to its reminder page.
     VoidCallback kindTap(ReminderAccountKind kind) => widget.offersReminder
@@ -495,6 +544,7 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
           details: [
             _text('Facebook ไม่เปิดให้แอปอื่นโพสต์ลงโปรไฟล์ส่วนตัว',
                 "Facebook doesn't let other apps post to personal profiles"),
+            insteadDetail,
           ],
           onTap: kindTap(ReminderAccountKind.profile),
         ),
@@ -509,6 +559,7 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
           details: [
             _text('Facebook ไม่เปิดให้แอปอื่นโพสต์ลงกลุ่ม',
                 "Facebook doesn't let other apps post to groups"),
+            insteadDetail,
           ],
           onTap: kindTap(ReminderAccountKind.group),
         ),

@@ -12,20 +12,25 @@ typedef UploaderCollapsingHeaderBuilder = Widget Function(
 /// The create-post header above a scrolling step.
 ///
 /// Scrolling the step toward its end shrinks the header and lifts it a
-/// little, so the step gets more room. Scrolling back toward the start grows
-/// it again straight away, the way a feed header behaves. While the seller
-/// drags, the step content follows the finger one to one: the header takes
-/// the part of the drag it uses to shrink or grow. The fling after a drag
-/// keeps the same rule, so the content glides on at the pace the finger
-/// left it instead of speeding up while the header changes (a friend of the
-/// owner found that speed-up not smooth, 2026-12-10).
+/// little, so the step gets more room. Scrolling back toward the start moves
+/// only the step: the header grows again once the step is back at its top
+/// (the owner found a header that grew back as soon as they scrolled up came
+/// down too early, 2026-12-21). While the seller drags, the step content
+/// follows the finger one to one: the header takes the part of the drag it
+/// uses to shrink or grow. The fling after a drag keeps the same rule, so
+/// the content glides on at the pace the finger left it instead of speeding
+/// up while the header changes (a friend of the owner found that speed-up
+/// not smooth, 2026-12-10). A fling back up that reaches the top carries on
+/// into the header, slowing to a stop, instead of stopping at the top.
 ///
 /// When the seller lets go part way, the header finishes changing the way
 /// they were scrolling: small after a scroll down, full size after a scroll
-/// up. It never turns back by itself (the owner found a header that grew
-/// back after a short scroll down bouncy, 2026-12-01), and a finger's wobble
-/// as it lifts does not count as turning back. That finish starts from
-/// rest, because the step has stopped by then.
+/// up. Letting go at the top after a scroll up shows the whole header too.
+/// It never turns back by itself (the owner found a header that grew back
+/// after a short scroll down bouncy, 2026-12-01), and a finger's wobble as
+/// it lifts does not count as turning back. A finish after a slow release
+/// starts from rest, because the step has stopped by then; after a quick
+/// release it carries on at the finger's speed.
 ///
 /// A step that fits on screen once the header is small stops scrolling, so
 /// its scroll view should accept drags anyway
@@ -71,12 +76,19 @@ class _UploaderCollapsingHeaderState extends State<UploaderCollapsingHeader>
   /// finger never turns the header back.
   static const _turnDistance = 8.0;
 
+  /// How long a finish that carries on from a moving step may take: short
+  /// enough that a fast fling does not leave the header snapping into
+  /// place, long enough that a slow one is not caught up with a jolt.
+  static const _carryMinMs = 120.0;
+  static const _carryMaxMs = 500.0;
+
   // Created up front: a lazy controller would first be made in dispose()
   // when the step was never scrolled, and a ticker cannot start there.
   late final AnimationController _settle;
   double _collapse = 0;
   double _settleFrom = 0;
   double _settleTo = 0;
+  Curve _settleCurve = Curves.fastOutSlowIn;
 
   /// Which way a release finishes the header in this gesture: positive to
   /// small, negative to full size, 0 before the seller has moved.
@@ -211,31 +223,61 @@ class _UploaderCollapsingHeaderState extends State<UploaderCollapsingHeader>
         _recordDrag(drag, delta);
       }
       if (drag == null && atStart) {
-        // A fling or a jump that reaches the top shows the whole header.
-        _settle.stop();
-        _setCollapse(0);
+        if (!_sellerScrolling) {
+          // A jump to the top shows the whole header at once.
+          _settle.stop();
+          _setCollapse(0);
+        } else if (metrics.pixels < metrics.minScrollExtent) {
+          // A fling bouncing past the top (a step that springs back) brings
+          // the header back while it settles. A fling that stops at the top
+          // carries on into the header through its overscroll below.
+          _animateTo(0);
+        }
       } else if (delta != 0 && _sellerScrolling) {
         // The fling after a drag moves the content at its own pace, like
         // the finger before it: the header's change comes out of the
         // scroll instead of being added to it.
         if (drag == null) _recordMove(delta, delta);
         _follow(delta);
-        _setCollapse(_collapse + delta / _range);
+        if (delta > 0) {
+          _setCollapse(_collapse + delta / _range);
+        } else if (metrics.pixels < metrics.minScrollExtent) {
+          // Scrolling back toward the start leaves the header small until
+          // the step is at its top. Only a pull past the top of a step that
+          // bounces grows it, like the overscroll below.
+          final pastTop = metrics.pixels - metrics.minScrollExtent;
+          _setCollapse(_collapse + math.max(delta, pastTop) / _range);
+        }
       }
     } else if (notification is OverscrollNotification) {
       final drag = notification.dragDetails;
+      final overscroll = notification.overscroll;
       if (drag != null) {
         _recordDrag(drag, 0);
-        _follow(notification.overscroll);
+        _follow(overscroll);
       }
       // Pulling down at the top grows a small header before anything else.
       // Pushing past the end never shrinks it, so a short step keeps its
       // full header.
-      if (drag != null && notification.overscroll < 0 && atStart) {
-        _setCollapse(_collapse + notification.overscroll / _range);
+      if (overscroll < 0 && atStart) {
+        if (drag != null) {
+          _setCollapse(_collapse + overscroll / _range);
+        } else if (_sellerScrolling) {
+          // A fling back up reached the top: the part of this frame's move
+          // past the top grows the header, and the rest of the header
+          // follows at the fling's speed, so the content glides on.
+          _settle.stop();
+          _setCollapse(_collapse + overscroll / _range);
+          _animateTo(0, speed: notification.velocity.abs());
+        }
       }
     } else if (notification is ScrollEndNotification) {
-      if (_sellerScrolling) _settleAfterScroll();
+      if (_sellerScrolling) {
+        // A release with no fling after it reports the finger's speed
+        // (positive while it moves down, toward the step's start).
+        final release = notification.dragDetails?.primaryVelocity ?? 0;
+        _settleAfterScroll(atStart: atStart, speed: math.max(0.0, release));
+      }
       _sellerScrolling = false;
     }
     return false;
@@ -253,27 +295,51 @@ class _UploaderCollapsingHeaderState extends State<UploaderCollapsingHeader>
     }
   }
 
-  void _settleAfterScroll() {
-    if (_collapse <= 0 || _collapse >= 1) return;
-    // Finish the way the seller was scrolling; never turn back.
-    _animateTo(_heading < 0 ? 0.0 : 1.0);
+  /// [speed] is how fast the finger was moving toward the step's start as
+  /// it lifted, in pixels a second; 0 after a slow release.
+  void _settleAfterScroll({required bool atStart, required double speed}) {
+    if (_collapse <= 0) return;
+    if (_heading < 0) {
+      // Finish the way the seller was scrolling; never turn back. A small
+      // header grows only at the top of the step.
+      if (_collapse < 1 || atStart) _animateTo(0, speed: speed);
+    } else if (_collapse < 1) {
+      _animateTo(1);
+    }
   }
 
-  void _animateTo(double target) {
+  /// Animates the header to [target]. With a [speed] (pixels a second) the
+  /// change starts at that speed and slows to a stop, carrying on from a
+  /// moving step; without one it eases in from rest. A finish already on its
+  /// way to [target] carries on unless a new speed takes over.
+  void _animateTo(double target, {double speed = 0}) {
     if (!_motionAllowed) {
+      _settle.stop();
       _setCollapse(target);
+      return;
+    }
+    if (_settle.isAnimating && _settleTo == target && speed <= 0) return;
+    final distance = (target - _collapse).abs() * _range;
+    if (distance == 0) {
+      _settle.stop();
       return;
     }
     _settleFrom = _collapse;
     _settleTo = target;
+    if (speed > 0) {
+      // Curves.decelerate starts at twice its average speed.
+      _settleCurve = Curves.decelerate;
+      final ms = (2 * distance / speed * 1000).clamp(_carryMinMs, _carryMaxMs);
+      _settle.duration = Duration(microseconds: (ms * 1000).round());
+    } else {
+      _settleCurve = Curves.fastOutSlowIn;
+      _settle.duration = const Duration(milliseconds: 200);
+    }
     _settle.forward(from: 0);
   }
 
   void _onSettleTick() {
-    // A finish starts once the step has stopped (a release without a fling,
-    // or the end of one), so it eases in from rest rather than jumping
-    // straight to full speed.
-    final eased = Curves.fastOutSlowIn.transform(_settle.value);
+    final eased = _settleCurve.transform(_settle.value);
     _setCollapse(lerpDouble(_settleFrom, _settleTo, eased)!);
   }
 

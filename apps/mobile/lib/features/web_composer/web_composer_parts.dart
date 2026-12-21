@@ -74,20 +74,8 @@ class WebVideoPickArea extends StatelessWidget {
               horizontal: AppTheme.spaceLg, vertical: AppTheme.spaceXl),
           child: Column(
             children: [
-              ExcludeSemantics(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: AppTheme.mint,
-                    borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppTheme.spaceMd),
-                    child: Icon(Icons.video_file_outlined,
-                        size: 28, color: AppTheme.accentCyanInk),
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppTheme.spaceMd),
+              // No tinted icon square above the title (owner rule
+              // 2026-12-01; the approved mockup of 2026-12-22 has none).
               Semantics(
                 liveRegion: true,
                 child: PostDeeBalancedWrap(
@@ -107,11 +95,10 @@ class WebVideoPickArea extends StatelessWidget {
                   style: AppTheme.captionText)),
               const SizedBox(height: AppTheme.spaceLg),
               PostDeePressFeedback(
-                child: OutlinedButton.icon(
+                child: OutlinedButton(
                   key: const ValueKey('web-composer-pick-video'),
                   onPressed: onPick,
-                  icon: const Icon(Icons.folder_open_rounded, size: 18),
-                  label: PostDeeBalancedWrap(child: Text(
+                  child: PostDeeBalancedWrap(child: Text(
                       webComposerText(context, 'เลือกวิดีโอ', 'Choose video'))),
                 ),
               ),

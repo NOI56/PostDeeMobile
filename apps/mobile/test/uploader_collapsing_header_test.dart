@@ -14,9 +14,10 @@ import 'support/test_publish_draft_store.dart';
 import 'support/uploader_wizard_test_navigation.dart' show uploaderMainScroll;
 
 /// The create-post header (title, draft buttons and step progress) shrinks
-/// and lifts while the seller scrolls a step down, and grows back as soon as
-/// they scroll up, like a feed header. Letting go part way finishes the way
-/// the seller was scrolling; the header never turns back by itself.
+/// and lifts while the seller scrolls a step down. Scrolling back up moves
+/// the step first: the header grows back only once the step is at its top
+/// (owner, 2026-12-21). Letting go part way finishes the way the seller was
+/// scrolling; the header never turns back by itself.
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
@@ -106,22 +107,40 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('scrolling up a little restores the full header mid-step',
-      (tester) async {
+  testWidgets('scrolling up mid-step keeps the header small', (tester) async {
     await open(tester);
     final expanded = headerHeight(tester);
     await tester.drag(uploaderMainScroll, const Offset(0, -420));
     await tester.pumpAndSettle();
-    expect(headerHeight(tester), lessThan(expanded - 60));
+    final small = headerHeight(tester);
+    expect(small, lessThan(expanded - 60));
     final scrolled = listOffset(tester);
     expect(scrolled, greaterThan(150));
 
     await tester.drag(uploaderMainScroll, const Offset(0, 70));
     await tester.pumpAndSettle();
 
+    expect(headerHeight(tester), moreOrLessEquals(small, epsilon: 0.5),
+        reason: 'the header waits until the step is back at its top');
+    expect(listOffset(tester), moreOrLessEquals(scrolled - 70, epsilon: 1),
+        reason: 'the whole scroll goes to the step');
+  });
+
+  testWidgets('scrolling back to the top brings the whole header back',
+      (tester) async {
+    await open(tester);
+    final expanded = headerHeight(tester);
+    await tester.drag(uploaderMainScroll, const Offset(0, -420));
+    await tester.pumpAndSettle();
+    final small = headerHeight(tester);
+    expect(small, lessThan(expanded - 60));
+
+    // Exactly back to the top, then the finger lifts.
+    await tester.drag(uploaderMainScroll, Offset(0, listOffset(tester)));
+    await tester.pumpAndSettle();
+
+    expect(listOffset(tester), 0);
     expect(headerHeight(tester), moreOrLessEquals(expanded, epsilon: 0.5));
-    expect(listOffset(tester), greaterThan(100),
-        reason: 'the header grows back before the step reaches its top');
   });
 
   testWidgets('the step content follows the finger while the header shrinks',
@@ -148,7 +167,7 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('scrolling up mid-step grows the header under the finger',
+  testWidgets('scrolling up mid-step moves only the step under the finger',
       (tester) async {
     await open(tester);
     await tester.drag(uploaderMainScroll, const Offset(0, -420));
@@ -165,15 +184,49 @@ void main() {
       await tester.pump();
     }
 
-    final grown = headerHeight(tester) - startHeader;
-    expect(grown, moreOrLessEquals(40, epsilon: 1),
-        reason: 'the header grows back as fast as the finger moves');
-    // The content moves down by the step's scroll plus the header's growth,
-    // which together match the finger.
-    expect(startOffset - listOffset(tester) + grown,
-        moreOrLessEquals(40, epsilon: 1));
+    expect(headerHeight(tester), moreOrLessEquals(startHeader, epsilon: 0.01),
+        reason: 'the header does not grow before the step is at its top');
+    expect(startOffset - listOffset(tester), moreOrLessEquals(40, epsilon: 1),
+        reason: 'the step follows the finger');
     await gesture.up();
     await tester.pumpAndSettle();
+    expect(headerHeight(tester), moreOrLessEquals(startHeader, epsilon: 0.01),
+        reason: 'letting go mid-step leaves the header small');
+  });
+
+  testWidgets('at the top, pulling on grows the header under the finger',
+      (tester) async {
+    await open(tester);
+    final expanded = headerHeight(tester);
+    await tester.drag(uploaderMainScroll, const Offset(0, -420));
+    await tester.pumpAndSettle();
+    final small = headerHeight(tester);
+    // Back up to 16 px short of the step's top: the header is still small.
+    await tester.drag(uploaderMainScroll, Offset(0, listOffset(tester) - 16));
+    await tester.pumpAndSettle();
+    expect(headerHeight(tester), moreOrLessEquals(small, epsilon: 0.5));
+
+    final anchor = key('uploader-step-video');
+    final gesture =
+        await tester.startGesture(tester.getCenter(uploaderMainScroll));
+    // Past the touch slop, so every later move is a real drag.
+    await gesture.moveBy(const Offset(0, 24));
+    await tester.pump();
+    final startY = tester.getTopLeft(anchor).dy;
+    for (var move = 0; move < 6; move++) {
+      await gesture.moveBy(const Offset(0, 8));
+      await tester.pump();
+    }
+
+    expect(listOffset(tester), 0);
+    expect(headerHeight(tester), greaterThan(small + 20),
+        reason: 'once the step is at its top the pull grows the header');
+    expect(tester.getTopLeft(anchor).dy,
+        moreOrLessEquals(startY + 48, epsilon: 1),
+        reason: 'the content follows the finger one to one throughout');
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(headerHeight(tester), moreOrLessEquals(expanded, epsilon: 0.5));
   });
 
   /// Drags the step slowly (no fling) by [moves], then lets go, and returns
@@ -230,14 +283,18 @@ void main() {
     expect(headerHeight(tester), lessThan(expanded - 60));
   });
 
-  testWidgets('letting go while scrolling up lets the header finish growing',
-      (tester) async {
+  testWidgets('letting go while pulling at the top lets the header finish '
+      'growing', (tester) async {
     await open(tester);
     final expanded = headerHeight(tester);
     await tester.drag(uploaderMainScroll, const Offset(0, -420));
     await tester.pumpAndSettle();
     final small = headerHeight(tester);
     expect(small, lessThan(expanded - 60));
+    // Back up to just short of the step's top.
+    await tester.drag(uploaderMainScroll, Offset(0, listOffset(tester) - 4));
+    await tester.pumpAndSettle();
+    expect(headerHeight(tester), moreOrLessEquals(small, epsilon: 0.5));
 
     final released =
         await slowDragThenLetGo(tester, [8, 8, 8, 8, 8, 8]);
@@ -399,7 +456,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a flick back up glides on while the header grows',
+  testWidgets('a flick back up mid-step glides on and keeps the header small',
       (tester) async {
     final controller = await openLongStep(tester);
     controller.jumpTo(900);
@@ -411,9 +468,48 @@ void main() {
 
     expectGlide(moves, 16);
     await tester.pumpAndSettle();
+    expect(longHeader(tester), moreOrLessEquals(60, epsilon: 0.5),
+        reason: 'the header comes back only at the top of the step');
+    expect(controller.position.pixels, greaterThan(600));
+  });
+
+  testWidgets('a flick back up that reaches the top carries on into the '
+      'header', (tester) async {
+    final controller = await openLongStep(tester);
+    await tester.drag(key('long-step'), const Offset(0, -160));
+    await tester.pumpAndSettle();
+    expect(longHeader(tester), moreOrLessEquals(60, epsilon: 0.5));
+    expect(controller.position.pixels, greaterThan(40));
+
+    final moves = await flick(tester, controller, 16, frames: 30);
+
+    // No jump and no stop at the top: the content keeps gliding down while
+    // the header grows, slowing to a stop.
+    expectGlide(moves, 16);
+    expect(controller.position.pixels, 0);
+    await tester.pumpAndSettle();
     expect(longHeader(tester), moreOrLessEquals(140, epsilon: 0.5));
-    expect(controller.position.pixels, greaterThan(600),
-        reason: 'the header came back mid-step');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a quick release while pulling at the top carries on',
+      (tester) async {
+    final controller = await openLongStep(tester);
+    await tester.drag(key('long-step'), const Offset(0, -200));
+    await tester.pumpAndSettle();
+    // The app scrolling by itself leaves the header small, 10 px short of
+    // the top.
+    controller.jumpTo(10);
+    await tester.pumpAndSettle();
+    expect(longHeader(tester), moreOrLessEquals(60, epsilon: 0.5));
+
+    // Up to the top and on into the header, lifting while still moving.
+    final moves = await flick(tester, controller, 12, frames: 20);
+
+    expectGlide(moves, 12);
+    await tester.pumpAndSettle();
+    expect(controller.position.pixels, 0);
+    expect(longHeader(tester), moreOrLessEquals(140, epsilon: 0.5));
   });
 
   testWidgets('the finish after a slow release eases in from rest',

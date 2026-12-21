@@ -1,5 +1,31 @@
 # PostDee Mobile
 
+## Review fixes: preview wait and phone number (2026-12-21)
+
+- The owner asked for a check of Codex's PRs #741 to #746. Three small gaps
+  were fixed; nothing else changed.
+- Preview: while a smooth copy of a clip that plays but stutters is made, the
+  wait says "คลิปนี้อาจกระตุกบนมือถือเครื่องนี้ กำลังเตรียมตัวอย่างที่เล่นลื่นกว่า"
+  instead of saying the phone cannot play it, and "ดูคลิปเดิมเลย" opens the
+  original at once (`post_video_preview_screen.dart`). A copy made because the
+  original fails keeps its old wording and has no such button.
+- Phone number: typing or pasting past the country's length shows
+  "เบอร์นี้ยาวเกินไป ตรวจเบอร์และประเทศอีกครั้ง" instead of doing nothing,
+  and deleting always works, the `+` of a full number included
+  (`phone_verification_screen.dart`).
+- SMS wait: the 65-second wait for a first answer from the SMS provider
+  pauses while PostDee is off screen (a browser check for robots) and starts
+  again on return, so the seller is not told to retry and charged a second
+  SMS meanwhile (`_SendDeadline`, `phone_verification_service.dart`).
+- New text in all seven languages (Spanish, Portuguese, Japanese, Vietnamese
+  and Filipino by AI, not reviewed by native speakers).
+- The owner checked build 2033 on the OPPO A15 on 2026-12-21: previews play
+  without a stutter, so the SurfaceTexture change below works on that phone.
+- Tests: `test/post_video_preview_unplayable_clip_test.dart`,
+  `test/phone_verification_screen_test.dart`,
+  `test/phone_verification_english_test.dart`,
+  `test/phone_verification_service_test.dart`. Not checked on a device.
+
 ## Smooth preview on the OPPO A15 (2026-12-19)
 
 - The owner's OPPO A15 opened its clips with build 2031 but played them with

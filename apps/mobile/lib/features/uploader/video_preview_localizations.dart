@@ -52,6 +52,9 @@ const _messages = <String, String>{
   'กำลังเปิดคลิป…': 'Opening video…',
   'มือถือเครื่องนี้เล่นคลิปนี้โดยตรงไม่ได้ กำลังเตรียมตัวอย่างให้ดู':
       'This phone cannot play this video directly. Getting a preview ready for you.',
+  'คลิปนี้อาจกระตุกบนมือถือเครื่องนี้ กำลังเตรียมตัวอย่างที่เล่นลื่นกว่า':
+      'This video may stutter on this phone. Getting a smoother preview ready.',
+  'ดูคลิปเดิมเลย': 'Watch the original now',
   'คลิปที่จะโพสต์ไม่เปลี่ยน': 'The video you post does not change.',
   'ยังเปิดคลิปไม่ได้': 'Could not open this video',
   'ลองเปิดอีกครั้ง หรือกลับไปเลือกคลิปอื่น':

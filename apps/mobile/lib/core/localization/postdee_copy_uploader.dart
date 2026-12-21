@@ -3225,6 +3225,11 @@ const _reviewAndPreviewCopy = <String, (String, String)>{
     'Điện thoại này không phát trực tiếp được video này. Đang chuẩn bị bản xem trước cho bạn.',
     'Hindi direktang mapatugtog ng teleponong ito ang video na ito. Inihahanda ang preview para sa iyo.'
   ),
+  'This video may stutter on this phone. Getting a smoother preview ready.': (
+    'Video này có thể bị giật trên điện thoại này. Đang chuẩn bị bản xem trước mượt hơn.',
+    'Maaaring pumutol-putol ang video na ito sa teleponong ito. Inihahanda ang mas maayos na preview.'
+  ),
+  'Watch the original now': ('Xem video gốc ngay', 'Panoorin na ang orihinal'),
   'The video you post does not change.': (
     'Video bạn đăng không thay đổi.',
     'Hindi nagbabago ang video na ipo-post mo.'

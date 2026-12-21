@@ -14,6 +14,15 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Review fixes for the preview wait and phone verification (2026-12-21, mobile)
+
+- After reviewing Codex's PRs #741 and #745: the smooth preview copy no
+  longer tells the seller the phone cannot play the clip, and its wait offers
+  "ดูคลิปเดิมเลย". A phone number paste that is too long now says why it
+  stayed out, and deleting always works. The 65-second wait for the SMS
+  provider pauses while PostDee is off screen.
+- The owner checked the OPPO A15 with build 2033: previews play smoothly.
+
 ## Channel selection across plans (2026-12-21, mobile)
 
 - On Create post, TikTok audience options appear below the connected

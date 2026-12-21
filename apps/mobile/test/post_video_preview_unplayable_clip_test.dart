@@ -3,7 +3,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/monitoring/postdee_handled_problems.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/uploader/post_video_preview_light_copy.dart';
@@ -111,9 +113,22 @@ Widget _app({
   PreviewLightCopyMaker? makeLightCopy,
   String clip = 'clip.mp4',
   bool hdr = false,
+  Locale? locale,
 }) =>
     MaterialApp(
       theme: AppTheme.light,
+      locale: locale,
+      supportedLocales: locale == null
+          ? const [Locale('en', 'US')]
+          : PostDeeLocalizations.supportedLocales,
+      localizationsDelegates: locale == null
+          ? null
+          : [
+              PostDeeLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
       home: PostVideoPreviewScreen(
         videoFile: File(clip),
         videoName: 'clip.mp4',
@@ -124,6 +139,8 @@ Widget _app({
 
 final _player = find.byKey(const ValueKey('post-video-preview-player'));
 final _percent = find.byKey(const ValueKey('post-video-preview-copy-percent'));
+final _watchOriginal =
+    find.byKey(const ValueKey('post-video-preview-watch-original'));
 
 void main() {
   late VideoPlayerPlatform previous;
@@ -179,6 +196,8 @@ void main() {
     expect(tester.widget<Text>(_percent).data, '0%');
     expect(find.textContaining('กำลังเตรียมตัวอย่างให้ดู'), findsOneWidget);
     expect(find.text('คลิปที่จะโพสต์ไม่เปลี่ยน'), findsOneWidget);
+    expect(_watchOriginal, findsNothing,
+        reason: 'This phone cannot play the original at all');
 
     work.report!(.426);
     await tester.pump();
@@ -336,6 +355,60 @@ void main() {
     });
   }
 
+  testWidgets('a smooth copy says the clip may stutter and can be skipped',
+      (tester) async {
+    final player = use(_PickyPlayer(
+        plays: {'clip.mp4', 'copy.mp4'}, size: const Size(1920, 1080)));
+    final asked = <int>[];
+    decodedBy('OMX.google.h264.decoder', asked: asked);
+    final work = _CopyWork();
+    await tester.pumpWidget(_app(makeLightCopy: work.make));
+    await tester.pump();
+    await tester.pump();
+    expect(_percent, findsOneWidget);
+    // The original plays, so the phone is not said to be unable to play it.
+    expect(find.textContaining('เล่นคลิปนี้โดยตรงไม่ได้'), findsNothing);
+    expect(
+        find.text('คลิปนี้อาจกระตุกบนมือถือเครื่องนี้ '
+            'กำลังเตรียมตัวอย่างที่เล่นลื่นกว่า'),
+        findsOneWidget);
+    expect(find.text('คลิปที่จะโพสต์ไม่เปลี่ยน'), findsOneWidget);
+
+    await tester.tap(_watchOriginal);
+    await tester.pumpAndSettle();
+    expect(work.cancelled, isTrue);
+    expect(player.opened, ['clip.mp4', 'clip.mp4']);
+    expect(_player, findsOneWidget);
+    expect(_percent, findsNothing);
+
+    // A copy that still arrives is not shown, and no new copy is asked for.
+    work.result.complete(File('copy.mp4'));
+    await tester.pumpAndSettle();
+    expect(player.opened, ['clip.mp4', 'clip.mp4']);
+    expect(work.sources, hasLength(1));
+    expect(asked, hasLength(1));
+    expect(_player, findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('the smooth copy wait reads in English', (tester) async {
+    use(_PickyPlayer(
+        plays: {'clip.mp4', 'copy.mp4'}, size: const Size(1920, 1080)));
+    decodedBy('OMX.google.h264.decoder');
+    final work = _CopyWork();
+    await tester.pumpWidget(
+        _app(makeLightCopy: work.make, locale: const Locale('en')));
+    await tester.pump();
+    await tester.pump();
+    expect(
+        find.text('This video may stutter on this phone. '
+            'Getting a smoother preview ready.'),
+        findsOneWidget);
+    expect(find.text('Watch the original now'), findsOneWidget);
+    work.result.complete(null);
+    await close(tester);
+  });
+
   testWidgets('a stuttering clip still shows when no copy can be made',
       (tester) async {
     final player = use(
@@ -457,21 +530,31 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('the wait stays readable on a narrow phone with large text',
-      (tester) async {
-    tester.view.physicalSize = const Size(320, 568);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    use(_PickyPlayer());
-    final work = _CopyWork();
-    await tester.pumpWidget(MediaQuery(
-        data: const MediaQueryData(textScaler: TextScaler.linear(1.6)),
-        child: _app(makeLightCopy: work.make)));
-    await tester.pump();
-    await tester.pump();
-    expect(_percent, findsOneWidget);
-    expect(tester.takeException(), isNull);
-    work.result.complete(null);
-    await close(tester);
-  });
+  for (final smooth in [false, true]) {
+    testWidgets(
+        'the ${smooth ? 'smooth copy ' : ''}wait stays readable on a narrow '
+        'phone with large text', (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      if (smooth) {
+        use(_PickyPlayer(
+            plays: {'clip.mp4', 'copy.mp4'}, size: const Size(1920, 1080)));
+        decodedBy('OMX.google.h264.decoder');
+      } else {
+        use(_PickyPlayer());
+      }
+      final work = _CopyWork();
+      await tester.pumpWidget(MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(1.6)),
+          child: _app(makeLightCopy: work.make)));
+      await tester.pump();
+      await tester.pump();
+      expect(_percent, findsOneWidget);
+      expect(_watchOriginal, smooth ? findsOneWidget : findsNothing);
+      expect(tester.takeException(), isNull);
+      work.result.complete(null);
+      await close(tester);
+    });
+  }
 }

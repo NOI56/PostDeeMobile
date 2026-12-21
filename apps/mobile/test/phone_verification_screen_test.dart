@@ -100,6 +100,35 @@ void main() {
     }
   });
 
+  testWidgets('an over-long paste says why it stays out, and deleting works',
+      (tester) async {
+    final field = find.byKey(const ValueKey('phone-verification-phone-field'));
+    await tester.pumpWidget(MaterialApp(
+      home: PhoneVerificationScreen(
+        sessionStore: PostDeeAuthSessionStore(initialSession: _sessionA),
+      ),
+    ));
+    String text() => tester.widget<TextField>(field).controller!.text;
+    // The country code without its +: too long for a Thai number.
+    await tester.enterText(field, '66812345678');
+    await tester.pump();
+    expect(text(), isEmpty);
+    expect(find.text(phoneVerificationTooLongMessage), findsOneWidget);
+
+    await tester.enterText(field, '0812345678');
+    await tester.pump();
+    expect(text(), '0812345678');
+    expect(find.text(phoneVerificationTooLongMessage), findsNothing);
+
+    // Deleting the + of a full number leaves more digits than a local
+    // number has; deleting still goes through.
+    await tester.enterText(field, '+66812345678');
+    await tester.enterText(field, '66812345678');
+    await tester.pump();
+    expect(text(), '66812345678');
+    expect(find.text(phoneVerificationTooLongMessage), findsNothing);
+  });
+
   testWidgets('locks the OTP during confirmation and allows a correction',
       (tester) async {
     final pending = Completer<AuthSession>();

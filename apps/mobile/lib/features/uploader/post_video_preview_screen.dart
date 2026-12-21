@@ -565,6 +565,23 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
     return true;
   }
 
+  /// A copy is being made only so a clip that plays shows smoothly; the
+  /// seller may watch the clip itself instead.
+  bool get _copyingForSmoothness =>
+      _lightCopyPercent != null && _copiedProblem == null;
+
+  /// Opens the clip itself, stutter and all, instead of waiting for its
+  /// smooth copy. _lightCopyTried stays set, so no copy is made again.
+  void _watchOriginalNow() {
+    if (!mounted || !_copyingForSmoothness) return;
+    _cancelLightCopy();
+    setState(() {
+      _loading = true;
+      _errorMessage = null;
+    });
+    unawaited(_initialize());
+  }
+
   void _cancelLightCopy() {
     final cancel = _lightCopyCancel;
     _lightCopyCancel = null;
@@ -1007,8 +1024,9 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
           TickerMode.valuesOf(context).enabled &&
           !MediaQuery.disableAnimationsOf(context);
       final copyPercent = _lightCopyPercent;
+      final smooth = _copyingForSmoothness;
       return Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: _failureSideInset),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1027,8 +1045,11 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
                 Text('$copyPercent%',
                     key: const ValueKey('post-video-preview-copy-percent')),
                 const SizedBox(height: 8),
-                const VideoPreviewText(
-                  'มือถือเครื่องนี้เล่นคลิปนี้โดยตรงไม่ได้ กำลังเตรียมตัวอย่างให้ดู',
+                VideoPreviewText(
+                  // The clip itself plays here, only not smoothly.
+                  smooth
+                      ? 'คลิปนี้อาจกระตุกบนมือถือเครื่องนี้ กำลังเตรียมตัวอย่างที่เล่นลื่นกว่า'
+                      : 'มือถือเครื่องนี้เล่นคลิปนี้โดยตรงไม่ได้ กำลังเตรียมตัวอย่างให้ดู',
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
@@ -1036,6 +1057,20 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
                   'คลิปที่จะโพสต์ไม่เปลี่ยน',
                   textAlign: TextAlign.center,
                 ),
+                if (smooth) ...[
+                  const SizedBox(height: 16),
+                  PostDeePressFeedback(
+                      child: OutlinedButton(
+                    key: const ValueKey('post-video-preview-watch-original'),
+                    onPressed: _watchOriginalNow,
+                    // White on the black preview, like the retry button.
+                    style: OutlinedButton.styleFrom(
+                        backgroundColor: Colors.transparent,
+                        foregroundColor: Colors.white,
+                        side: const BorderSide(color: Colors.white70)),
+                    child: const VideoPreviewText('ดูคลิปเดิมเลย'),
+                  )),
+                ],
               ],
             ],
           ),

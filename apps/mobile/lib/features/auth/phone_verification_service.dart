@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
+import 'package:flutter/widgets.dart';
 
 import '../../core/auth/auth_session.dart';
 import 'auth_controller.dart';
@@ -20,6 +21,12 @@ typedef BoundPhoneAuthOperation = Future<void> Function({
 /// provider rejects the number.
 const phoneVerificationNumberMessage =
     'ตรวจสอบเบอร์โทรมือถือและประเทศที่เลือก แล้วลองใหม่';
+
+/// Shown when typing or pasting would make the number longer than the
+/// country's numbers: the field keeps what it had rather than cut the paste
+/// down to some other number.
+const phoneVerificationTooLongMessage =
+    'เบอร์นี้ยาวเกินไป ตรวจเบอร์และประเทศอีกครั้ง';
 
 /// Shown when a typed `+` country code belongs to a country that is not open.
 const phoneVerificationUnsupportedCountryMessage =
@@ -207,7 +214,7 @@ class FirebasePhoneVerificationGateway {
       _ensureCurrent(request);
       // The native timeout covers automatic SMS retrieval only. Allow its
       // callback to arrive first, but recover if no callback arrives at all.
-      final deadline = Timer(timeout + const Duration(seconds: 5), () {
+      final deadline = _SendDeadline(timeout + const Duration(seconds: 5), () {
         // Never offer a retry while a claimed credential is being linked.
         if (request.autoClosed) return;
         _failStart(request, TimeoutException('No phone verification response'),
@@ -426,4 +433,58 @@ class _PhoneVerificationRequest {
   bool autoClosed = false;
   bool linking = false;
   bool consumed = false;
+}
+
+/// How long the first answer from the SMS provider may take. Time outside
+/// PostDee does not count: the provider may send the seller to a browser
+/// page that checks they are not a robot, which can take minutes, and
+/// failing meanwhile would cost a second SMS. Once PostDee is back on
+/// screen the whole wait starts again.
+class _SendDeadline {
+  _SendDeadline(this._length, this._expired) {
+    _app = AppLifecycleListener(onStateChange: _changed);
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state == null ||
+        state == AppLifecycleState.resumed ||
+        state == AppLifecycleState.inactive) {
+      _start();
+    }
+  }
+
+  final Duration _length;
+  final void Function() _expired;
+  late final AppLifecycleListener _app;
+  Timer? _timer;
+  bool _ended = false;
+
+  void _start() {
+    _timer = Timer(_length, () {
+      cancel();
+      _expired();
+    });
+  }
+
+  void _changed(AppLifecycleState state) {
+    if (_ended) return;
+    switch (state) {
+      case AppLifecycleState.resumed:
+        if (_timer == null) _start();
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.paused:
+      case AppLifecycleState.detached:
+        _timer?.cancel();
+        _timer = null;
+      // A dialog or the notification shade over PostDee is not leaving it.
+      case AppLifecycleState.inactive:
+        break;
+    }
+  }
+
+  void cancel() {
+    if (_ended) return;
+    _ended = true;
+    _timer?.cancel();
+    _timer = null;
+    _app.dispose();
+  }
 }

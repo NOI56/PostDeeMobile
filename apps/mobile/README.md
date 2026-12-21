@@ -42,6 +42,43 @@
   previews per platform, a renewal date, a warning before a channel
   expires, and a QR code for the Store link.
 
+## Playing across a cut in the clip editor no longer hitches (2026-12-22)
+
+- Owner report 2026-12-22 (phone screenshot of the clip editor with a split
+  clip): playing in the editor hitched a little at the cut, while the finished
+  clip played smoothly.
+- Cause: at every seam the editor sought the player to the next piece's start,
+  and noticed the seam only at the player's next position report (ten a
+  second), so up to a tenth of a second late. Where the next piece carries
+  straight on (a split), the picture stepped back and waited for the seek.
+- Now (`clip_edit_playback.dart`): a seam a split left plays straight through,
+  with no seek. Before any other seam (a part cut out between two pieces, or
+  an added clip) the next piece's player waits at its start, paused, with its
+  picture drawn: the other clip's own player, or a second player of the same
+  clip, which takes over and leaves the first as its spare. Playing moves on
+  the frame the seam is due, from the play line's per-frame estimate
+  (`ClipEditPlayheadGlide.ahead`), not at the next report; the estimate is
+  used only once two reports show the player moving and it is not buffering,
+  so a player still starting is not cut short. A waiting player that is not
+  ready in time, or a spare the phone draws in software while the clip's own
+  player uses the video chip (or whose decoder it does not report, checked
+  once its picture is drawn), falls back to the seek. There is one spare at
+  most, only while the edit plays; it goes when playing stops.
+- Also fixed: the editor's player load handed `whenComplete` the load itself to
+  wait for, so a Play pressed before a clip's player had opened never started.
+  Now it starts once the clip has opened, and only the latest Play counts.
+  When the next clip still opens at a seam, the clip before it stops there
+  instead of playing on past its end, and the next one starts once. A trim by
+  the screen reader's handle actions stops playing, like every other edit.
+- No new text. Tests: `test/clip_edit_playback_test.dart`,
+  `test/clip_edit_spare_players_test.dart`, the "where the
+  player is now" cases in `test/clip_edit_playhead_test.dart`, and the
+  "playing across a seam" cases in `test/clip_editor_screen_test.dart` (split,
+  cut-out part, added clip, players still opening or starting, a pause while
+  a spare opens or waits, a spare drawn in software or with an unreported
+  decoder, a piece with its own crop, a screen reader trim).
+- Device check on the Pixel_8 or the POCO: not yet.
+
 ## Website pages adopt competitors' strengths (2026-12-22)
 
 - Owner request 2026-12-22: a page-by-page study of competitors' websites

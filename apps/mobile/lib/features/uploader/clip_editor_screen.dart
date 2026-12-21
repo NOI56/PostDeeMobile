@@ -18,6 +18,7 @@ import '../shared/postdee_system_bars.dart';
 import 'channel_trim.dart';
 import 'clip_crop_screen.dart';
 import 'clip_edit_export.dart';
+import 'clip_edit_playback.dart';
 import 'clip_edit_playhead.dart';
 import 'clip_edit_project.dart';
 import 'clip_edit_seek.dart';
@@ -269,6 +270,21 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     isActive: () => _current,
   );
 
+  // While the edit plays, the player of the next piece that does not carry
+  // straight on waits at its start, paused (see clip_edit_playback.dart).
+  late final _spares = ClipEditSparePlayers(
+    create: _request.createPlayer ?? VideoPlayerController.file,
+    isActive: () => _current,
+    onTick: _playerTick,
+  );
+  ({String pieceId, VideoPlayerController player})? _waiting;
+  int _waitGeneration = 0;
+
+  // The piece playing is about to start on while its player still opens; a
+  // newer start, a jump or a pause replaces the one before it.
+  String? _startingPieceId;
+  int _startGeneration = 0;
+
   bool _adding = false;
   String? _toast;
   bool _toastWarning = false;
@@ -317,6 +333,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     _clockTick.dispose();
     _scroll.dispose();
     _seeks.dispose();
+    _spares.dropAll();
     for (final controller in _players.values) {
       unawaited(controller.dispose().catchError((_) {}));
     }
@@ -508,8 +525,11 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
       return Future.value(existing);
     }
     if (_playerFailed.contains(source.id)) return Future.value();
-    return _playerLoads[source.id] ??=
-        _loadPlayer(source).whenComplete(() => _playerLoads.remove(source.id));
+    // The block body matters: an arrow would hand whenComplete the removed
+    // load itself to wait for, and the load would never finish.
+    return _playerLoads[source.id] ??= _loadPlayer(source).whenComplete(() {
+      _playerLoads.remove(source.id);
+    });
   }
 
   Future<VideoPlayerController?> _loadPlayer(ClipEditSource source) async {
@@ -556,6 +576,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
       _playerOrder.remove(oldest);
       final controller = _players.remove(oldest);
       _playerReady.remove(oldest);
+      _spares.drop(oldest);
       if (controller != null) {
         unawaited(controller.dispose().catchError((_) {}));
       }
@@ -564,6 +585,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
 
   void _playerTick(String sourceId) {
     if (!_playing || sourceId != _activeSourceId || !_current) return;
+    if (_startingPieceId != null) return;
     final controller = _players[sourceId];
     if (controller == null) return;
     final project = _history!.current;
@@ -572,32 +594,128 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
       _pause();
       return;
     }
-    final piece = project.pieces[index];
     final value = controller.value;
     final position =
         value.position.inMicroseconds / Duration.microsecondsPerSecond;
     final sourceEnded = value.isCompleted ||
         (!value.isPlaying &&
             position >= value.duration.inMicroseconds / 1e6 - 0.1);
-    if (position >= piece.endSeconds - 0.04 || sourceEnded) {
-      _playhead.reset();
-      if (index + 1 < project.pieces.length) {
-        _time = project.startOf(index + 1);
-        unawaited(_startPieceAt(_time));
-      } else {
-        _time = project.durationSeconds;
-        _pause();
+    if (!_moveOn(project, index, sourceEnded ? double.infinity : position)) {
+      final playing = project.indexOfPiece(_activePieceId!);
+      final piece = project.pieces[playing];
+      if (position >= piece.startSeconds - 0.25) {
+        _time = _playhead.report(
+            project.startOf(playing) +
+                (position - piece.startSeconds)
+                    .clamp(0.0, piece.durationSeconds)
+                    .toDouble(),
+            _now);
       }
-    } else if (position >= piece.startSeconds - 0.25) {
-      _time = _playhead.report(
-          project.startOf(index) +
-              (position - piece.startSeconds)
-                  .clamp(0.0, piece.durationSeconds)
-                  .toDouble(),
-          _now);
     }
     _followTime();
     setState(() {});
+  }
+
+  /// Moves playing on once the playing clip is at [sourceSeconds]: into the
+  /// next piece when it carries straight on, over to the next piece's
+  /// waiting player (or a seek) when it does not, or to a stop at the end.
+  /// Returns false while playing stays in the same clip's run of pieces.
+  bool _moveOn(ClipEditProject project, int index, double sourceSeconds) {
+    final step = clipEditPlayStep(project, index, sourceSeconds);
+    if (step.end) {
+      _playhead.reset();
+      _time = project.durationSeconds;
+      _pause();
+      return true;
+    }
+    if (step.jump) {
+      _jumpTo(project, step.index);
+      return true;
+    }
+    if (step.index != index) _activePieceId = project.pieces[step.index].id;
+    return false;
+  }
+
+  /// Plays piece [index] from its start: on its player waiting there when it
+  /// is ready, which then shows at once; otherwise by a seek.
+  void _jumpTo(ClipEditProject project, int index) {
+    final piece = project.pieces[index];
+    final source = project.sourceOf(piece);
+    final waiting = _waiting;
+    _waiting = null;
+    _waitGeneration++;
+    _startGeneration++;
+    _playhead.reset();
+    _time = project.startOf(index);
+    final player = waiting?.player;
+    final own = _players[source.id];
+    final ready = waiting != null &&
+        player != null &&
+        own != null &&
+        waiting.pieceId == piece.id &&
+        player.value.isInitialized &&
+        (identical(own, player) || _spares.holds(source.id, player));
+    final previous = _players[_activeSourceId ?? ''];
+    if (!ready) {
+      unawaited(_startPieceAt(_time));
+      if (!_playerReady.contains(source.id)) {
+        // The next clip still opens: nothing past the seam is shown or heard
+        // meanwhile.
+        unawaited(previous?.pause().catchError((_) {}));
+      }
+      return;
+    }
+    if (!identical(own, player)) {
+      // The clip's spare player takes over; its own player becomes the
+      // spare, for the clip's next cut-out part.
+      _spares.swap(source.id, own);
+      _players[source.id] = player;
+    }
+    _activePieceId = piece.id;
+    _activeSourceId = source.id;
+    unawaited(player.play().catchError((_) {
+      if (_current && identical(_players[_activeSourceId], player)) _pause();
+    }));
+    if (previous != null && !identical(previous, player)) {
+      unawaited(previous.pause().catchError((_) {}));
+    }
+    unawaited(_waitAtNextPiece());
+  }
+
+  /// Gets the player of the next piece that playing cannot reach by playing
+  /// on ready at that piece's start, paused, with its picture drawn: the
+  /// clip's spare player when the piece is in the clip playing, or the
+  /// other clip's own player.
+  Future<void> _waitAtNextPiece() async {
+    final generation = ++_waitGeneration;
+    _waiting = null;
+    final project = _history!.current;
+    final index = project.indexOfPiece(_activePieceId ?? '');
+    if (index < 0) return;
+    final next = clipEditNextJump(project, index);
+    if (next == null) return;
+    final piece = project.pieces[next];
+    final source = project.sourceOf(piece);
+    bool stale() => generation != _waitGeneration || !_playing || !_current;
+    final player = source.id == _activeSourceId
+        ? await _spares.spareFor(source)
+        : await _player(source);
+    if (player == null || stale() || player.value.isPlaying) return;
+    try {
+      await clipEditSeekAndShow(player, _duration(piece.startSeconds),
+          startGrace: clipEditSeekStartGrace);
+    } catch (_) {
+      return;
+    }
+    if (stale()) return;
+    // A spare is checked once it has drawn a picture, when the phone has
+    // surely picked its decoder.
+    if (_spares.holds(source.id, player) &&
+        !await _spares.confirm(source.id, player, main: _players[source.id])) {
+      return;
+    }
+    if (stale()) return;
+    _waiting = (pieceId: piece.id, player: player);
   }
 
   /// The glide's clock: the time of the latest frame since playing began.
@@ -608,16 +726,41 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
   void _glideFrame() {
     final history = _history;
     if (!_playing || _userScrolling || history == null || !_current) return;
+    if (_startingPieceId != null) return;
     final project = history.current;
-    final index = project.indexOfPiece(_activePieceId ?? '');
+    var index = project.indexOfPiece(_activePieceId ?? '');
     if (index < 0) return;
-    final limit =
-        project.startOf(index) + project.pieces[index].durationSeconds;
-    final shown = _playhead.at(_now, limit: limit);
-    if (shown == null || shown == _time) return;
-    _time = shown;
+    // Where the player is at this frame by its last report: playing moves on
+    // at a seam on the frame it is due, not at the report after it. Not while
+    // the player is fetching its picture: it is not moving then.
+    final ahead = (_players[_activeSourceId ?? '']?.value.isBuffering ?? true)
+        ? null
+        : _playhead.ahead(_now);
+    var entered = false;
+    if (ahead != null) {
+      final piece = project.pieces[index];
+      if (_moveOn(project, index,
+          piece.startSeconds + ahead - project.startOf(index))) {
+        _followTime();
+        if (mounted && !_disposed) setState(() {});
+        return;
+      }
+      final playing = project.indexOfPiece(_activePieceId!);
+      entered = playing != index;
+      index = playing;
+    }
+    final start = project.startOf(index);
+    final shown = _playhead.at(_now,
+        limit: start + project.pieces[index].durationSeconds);
+    if (shown == null || (shown == _time && !entered)) return;
+    _time = entered ? math.max(shown, start) : shown;
     _followTime();
-    _clockTick.value++;
+    if (entered) {
+      // The piece played into may have a crop of its own: draw it now.
+      setState(() {});
+    } else {
+      _clockTick.value++;
+    }
   }
 
   Future<void> _togglePlay() async {
@@ -647,10 +790,14 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     final position = project.positionAt(time);
     final piece = project.pieces[position.index];
     final source = project.sourceOf(piece);
+    final start = ++_startGeneration;
+    bool stale() => start != _startGeneration || !_playing || !_current;
+    _startingPieceId = piece.id;
     final controller = await _player(source);
-    if (!_current || !_playing) return;
+    if (stale()) return;
+    _startingPieceId = null;
     if (controller == null) {
-      setState(() => _playing = false);
+      _pause();
       return;
     }
     for (final entry in _players.entries) {
@@ -658,27 +805,38 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
         unawaited(entry.value.pause().catchError((_) {}));
       }
     }
+    for (final spare in _spares.players) {
+      if (spare.value.isPlaying) unawaited(spare.pause().catchError((_) {}));
+    }
     _activePieceId = piece.id;
     _activeSourceId = source.id;
     try {
       await controller
           .seekTo(_duration(piece.startSeconds + position.offsetSeconds));
-      if (!_current || !_playing) return;
+      if (stale()) return;
       await controller.play();
     } catch (_) {
-      if (mounted) setState(() => _playing = false);
+      if (!stale()) _pause();
+      return;
     }
+    if (!stale()) unawaited(_waitAtNextPiece());
   }
 
   void _pause() {
     _playing = false;
     _playhead.reset();
+    _waiting = null;
+    _waitGeneration++;
+    _startingPieceId = null;
+    _startGeneration++;
     if (!_disposed && (_glideTicker?.isActive ?? false)) _glideTicker!.stop();
     for (final controller in _players.values) {
       if (controller.value.isPlaying) {
         unawaited(controller.pause().catchError((_) {}));
       }
     }
+    // Spare players are only for playing on: they go when it stops.
+    _spares.dropAll();
     if (mounted && !_disposed) setState(() {});
   }
 
@@ -1086,6 +1244,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
   void _nudgeTrim(bool start, double seconds) {
     final index = _selectedIndex;
     if (index < 0) return;
+    _pause();
     final project = _history!.current;
     final piece = project.pieces[index];
     final next = _trimmed(project, index,

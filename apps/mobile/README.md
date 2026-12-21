@@ -1,5 +1,60 @@
 # PostDee Mobile
 
+## "Start here" for a seller with nothing connected (2026-12-21)
+
+- Owner request 2026-12-21: a new seller may not know that the tinted
+  "ยังไม่ได้เชื่อมต่อช่องทาง" strip on the channels step is where to start.
+  Of three drawn options the owner picked C ("แบบ C"): the strip becomes a
+  plain card with a green outline and a "เชื่อมต่อ" button, and a dark green
+  bubble under it says "เริ่มตรงนี้ก่อน" and what the button leads to
+  (choose an app such as TikTok or YouTube, sign in, allow, done once).
+- The card (`uploader_channel_status_card.dart`, moved out of
+  `uploader_screen.dart`) looks like this only while nothing is connected and
+  nothing must be connected again; loading, a failed check, a connected count
+  and "เชื่อมช่องทางอีกครั้ง" keep the old strip. The whole card and its button
+  both open Connect channels. On a narrow screen or with large text the button
+  moves under the text.
+- The bubble (`uploader_connect_first_guide.dart`) shows once per account on
+  the device: "เข้าใจแล้ว" or opening Connect channels from the card ends it
+  (`connect_first_guide_store.dart`, cleared on account deletion). It never
+  dims the screen, waits for the saved answer instead of flashing, and skips
+  the clip-set editor, a chosen account set with nothing connected (that
+  member already knows how) and a signed-out screen.
+- Copy in seven languages (`postdee_copy_connect_first_guide.dart`); each
+  sentence names the button by its own label. Tests:
+  `uploader_connect_first_guide_test.dart`, `connect_first_guide_store_test.dart`;
+  other tests treat the bubble as seen through `flutter_test_config.dart`.
+- Checked in widget renders (Thai light and dark at 393 dp, 360 dp at 1.3x,
+  320 dp at 2x, English, Japanese layout). Not yet seen on a phone.
+
+## Instagram "ส่วนตัว" changes the page in the same sheet (2026-12-21)
+
+- Owner request 2026-12-21: tapping "ส่วนตัว" on the Instagram account type
+  sheet slid a second sheet ("เช็กบัญชี Instagram") up over it. Facebook's
+  personal profile changes the page inside the same sheet, so Instagram now
+  does the same: the five switching steps show in the account type sheet,
+  "ย้อนกลับ" returns to the picker (or to the reminder page when it came
+  from there), and "เปลี่ยนเสร็จแล้ว เชื่อมต่อ Instagram" goes on as a
+  professional account as before. The reminder page's "เปลี่ยนเป็นบัญชี
+  มืออาชีพแทน" works the same way. "ดูประเภทบัญชีของฉันได้จากที่ไหน" and the
+  hint after an Instagram attempt still open the separate check.
+- The steps moved to `lib/features/platforms/instagram_pro_account_steps.dart`
+  (`InstagramProAccountSteps`), used by both the type sheet and
+  `instagram_pro_account_guide.dart`.
+- Owner request the same day: a kind that cannot post automatically now says
+  what the seller can do. With reminder channels off (`REMINDER_CHANNELS=off`,
+  both servers today) Facebook's personal profile and group read "โพสต์
+  อัตโนมัติไม่ได้ ใช้เพจแทนได้", and "ดูว่าแต่ละแบบทำอะไรได้" adds "ถ้าอยากให้
+  PostDee โพสต์ให้ สร้างเพจได้ฟรี แล้วเชื่อมเพจแทน". With reminders on, those
+  rows and Instagram's personal row read "โพสต์อัตโนมัติไม่ได้ แต่ PostDee
+  เตือนให้โพสต์ได้", and the details add "ถึงเวลาโพสต์ PostDee จะแจ้งเตือน
+  แล้วส่งคลิปกับแคปชั่นไปที่แอป Facebook (Instagram) ให้คุณกดโพสต์เอง". Seven
+  languages (`postdee_copy_connect_account_type.dart`); the old lines left
+  the catalogs.
+- Tests: `test/connect_account_type_sheet_test.dart`,
+  `test/reminder_connect_test.dart`, `test/connections_facebook_page_hint_test.dart`.
+  Not checked on a device; customers get it with the next Play build.
+
 ## Review fixes: preview wait and phone number (2026-12-21)
 
 - The owner asked for a check of Codex's PRs #741 to #746. Three small gaps

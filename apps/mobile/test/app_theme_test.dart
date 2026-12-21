@@ -63,6 +63,7 @@ void main() {
     expect(AppTheme.pitchBlack, const Color(0xFF0A0A0A));
     expect(AppTheme.navSurface, const Color(0xFF121212));
     expect(AppTheme.glass, const Color(0xFF181818));
+    expect(AppTheme.sheetScrim, const Color(0x80000000));
     expect(
       AppTheme.panelGradient.colors,
       const [
@@ -98,6 +99,7 @@ void main() {
       'toastInfoBorder': AppTheme.toastInfoBorder,
       'sheetScrim': AppTheme.sheetScrim,
       'videoStage': AppTheme.videoStage,
+      'videoStageLoading': AppTheme.videoStageLoading,
       // Material draws dialogs, menus, switches and list subtitles from these.
       'scheme.surface': scheme.surface,
       'scheme.onSurface': scheme.onSurface,

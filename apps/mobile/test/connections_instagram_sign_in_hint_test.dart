@@ -25,30 +25,40 @@ const _nonce = 'abcdefghijklmnopqrstuvwxyz0123456789_-ABCDE';
 // lines say to use the Instagram username and password instead. Both
 // channels then say the Instagram password is not the Facebook one and what
 // to do without one (owner, 2026-12-14).
-const _instagramGuideThai =
-    'บัญชีส่วนตัวเชื่อมไม่ได้ เปลี่ยนเป็นบัญชีมืออาชีพได้ฟรีในการตั้งค่าของแอป Instagram\n'
-    'เข้าสู่ระบบด้วยชื่อผู้ใช้และรหัสผ่าน Instagram ซึ่งเป็นคนละรหัสกับ Facebook อย่ากดปุ่ม Facebook เพราะหน้าอาจค้าง\n'
-    'ถ้าเคยสมัคร Instagram ด้วย Facebook หรือจำรหัสไม่ได้ ให้กด "ลืมรหัสผ่าน" ในหน้านั้นเพื่อตั้งรหัสก่อน';
 const _threadsGuideThai =
     'บัญชี Instagram ต้องมีโปรไฟล์ Threads ถ้ายังไม่มี ให้เปิดแอป Threads เพื่อสร้างก่อน\n'
     'เข้าสู่ระบบด้วยชื่อผู้ใช้และรหัสผ่าน Instagram ซึ่งเป็นคนละรหัสกับ Facebook\n'
     'ถ้าเคยสมัคร Instagram ด้วย Facebook หรือจำรหัสไม่ได้ ให้กด "ลืมรหัสผ่าน" ในหน้านั้นเพื่อตั้งรหัสก่อน';
+// 2026-12-21: the hint after an attempt is one short line per check (owner:
+// the earlier five long sentences took fifteen lines on a phone). The
+// connect guide keeps its fuller sentences.
+const _signInThai = 'ใช้รหัส Instagram ไม่ใช่ Facebook\n'
+    'ไม่มีหรือลืมรหัส ให้กด "ลืมรหัสผ่าน"';
 // 2026-12-16: on a phone Instagram's page can hand the seller to the
 // Instagram app, so the phone app's hint also points to the website on a
 // computer. The website itself does not say it.
 const _computerThai =
-    'ถ้าเชื่อมบนมือถือไม่สำเร็จ ให้เข้าสู่ระบบบัญชี PostDee เดียวกันบนคอมพิวเตอร์ที่ postdee.app แล้วเชื่อมที่นั่น จากนั้นโพสต์จากมือถือได้ตามปกติ';
-const _instagramHintThaiWeb = 'ยังเชื่อม Instagram ไม่สำเร็จ\n$_instagramGuideThai';
+    'ยังไม่ได้ ลองเชื่อมบนคอมพิวเตอร์ที่ postdee.app ด้วยบัญชีเดียวกัน';
+const _instagramHintThaiWeb = 'ยังเชื่อม Instagram ไม่สำเร็จ\n'
+    'ต้องเป็นบัญชีมืออาชีพ เปลี่ยนได้ฟรี\n'
+    '$_signInThai';
 const _instagramHintThai = '$_instagramHintThaiWeb\n$_computerThai';
-const _threadsHintThai =
-    'ยังเชื่อม Threads ไม่สำเร็จ\n$_threadsGuideThai\n$_computerThai';
+const _threadsHintThai = 'ยังเชื่อม Threads ไม่สำเร็จ\n'
+    'Instagram ต้องมีโปรไฟล์ Threads\n'
+    '$_signInThai\n'
+    '$_computerThai';
 // 2026-12-16: Instagram's Connect asks the account type first instead of
 // opening the guide; its sheet keeps the forgotten-password line.
 const _instagramForgotThai =
     'จำรหัส Instagram ไม่ได้ ให้กด "ลืมรหัสผ่าน" ในหน้าเข้าสู่ระบบเพื่อตั้งรหัสใหม่';
-const _facebookHintThai = 'ยังเชื่อม Instagram ผ่าน Facebook ไม่สำเร็จ\n'
-    'บัญชี Instagram ต้องเป็นบัญชีมืออาชีพที่ผูกกับเพจ Facebook ที่คุณดูแล ถ้ายังไม่ได้ผูก ให้เชื่อมด้วยชื่อผู้ใช้และรหัสผ่าน Instagram แทน\n'
+const _facebookHintThai = 'ยังเชื่อมผ่าน Facebook ไม่สำเร็จ\n'
+    'บัญชีมืออาชีพต้องผูกกับเพจ Facebook\n'
+    'ยังไม่ผูก ให้เชื่อมผ่าน Instagram\n'
     '$_computerThai';
+
+/// The most lines the phone's Instagram hint may draw at 393 dp: six today,
+/// against twelve before 2026-12-21.
+const _maxHintLines = 6;
 
 List<SocialConnectionResult> _connections(
         {bool instagram = false,
@@ -410,10 +420,10 @@ void main() {
 
     expect(
         findDisplayText('Instagram is not connected yet.\n'
-            "A personal account cannot connect. You can switch to a professional account for free in the Instagram app's settings.\n"
-            "Sign in with your Instagram username and password, which is not your Facebook password. Don't use the Facebook button: the page can get stuck there.\n"
-            'If you signed up for Instagram with Facebook or forgot the password, tap "Forgot password" on that page to set one first.\n'
-            'If connecting on your phone does not work, sign in to the same PostDee account on a computer at postdee.app and connect there. Then post from your phone as usual.'),
+            'Professional accounts only, free to switch.\n'
+            'Use your Instagram password, not your Facebook one.\n'
+            'No password, or forgot it? Tap "Forgot password" there.\n'
+            'Still not working? Connect on a computer at postdee.app with the same account.'),
         findsOneWidget);
   });
 
@@ -456,7 +466,7 @@ void main() {
         'ครีเอเตอร์');
   });
 
-  for (final (width, scale) in [(393.0, 1.0), (360.0, 1.3)]) {
+  for (final (width, scale) in [(393.0, 1.0), (393.0, 1.3), (360.0, 1.3)]) {
     testWidgets(
         'the Instagram sign-in lines keep their words whole at $width dp, ${scale}x text',
         (tester) async {
@@ -500,17 +510,114 @@ void main() {
       expect(_hint, findsOneWidget);
       for (final word in [
         'มืออาชีพ',
-        'ชื่อผู้ใช้',
         'รหัสผ่าน',
         'Facebook',
-        'จำรหัส',
-        'ลืมรหัสผ่าน'
+        'ลืมรหัสผ่าน',
+        'คอมพิวเตอร์',
+        'บัญชีเดียวกัน',
+        'postdee.app',
       ]) {
         expectWordOnOneLine(tester, _messageOf(_hint), word);
+      }
+      // No line of the short hint leaves a word alone (owner, 2026-12-06).
+      expectNoShortLastLine(tester, _messageOf(_hint),
+          width: tester
+              .getSize(find
+                  .ancestor(
+                      of: _messageOf(_hint), matching: find.byType(Expanded))
+                  .first)
+              .width);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  // Owner, 2026-12-06 and 2026-12-21: none of the short hints leaves a word
+  // alone on a line, in Thai or English, at the sizes a phone uses.
+  for (final (width, scale) in [(393.0, 1.0), (393.0, 1.3), (360.0, 1.3)]) {
+    testWidgets(
+        'the short hints leave no word alone at $width dp, ${scale}x text',
+        (tester) async {
+      tester.view.physicalSize = Size(width, 852);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.runAsync(() async {
+        final fonts = FontLoader('Anuphan');
+        for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+          fonts.addFont(
+              rootBundle.load('assets/fonts/anuphan/Anuphan-$weight.ttf'));
+        }
+        await fonts.load();
+      });
+
+      Future<void> check(Locale locale, String platform,
+          {bool throughFacebook = false}) async {
+        // A fresh screen for every attempt.
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(
+            _app(_Api(_connections(facebookLogin: true)), locale: locale));
+        await tester.pumpAndSettle();
+        await _tap(tester, _key('profile-platform-connect-$platform'));
+        await _tap(
+            tester,
+            throughFacebook
+                ? _key('connect-account-type-through-facebook')
+                : _continueFor(platform));
+        tester.binding
+            .handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        await tester.pump();
+        tester.binding
+            .handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await tester.pumpAndSettle();
+        final reason = '$locale $platform'
+            '${throughFacebook ? ' through Facebook' : ''}';
+        expect(_hint, findsOneWidget, reason: reason);
+        expectNoShortLastLine(tester, _messageOf(_hint),
+            width: tester
+                .getSize(find
+                    .ancestor(
+                        of: _messageOf(_hint),
+                        matching: find.byType(Expanded))
+                    .first)
+                .width);
+      }
+
+      for (final locale in const [Locale('th'), Locale('en')]) {
+        await check(locale, 'INSTAGRAM_REELS');
+        await check(locale, 'INSTAGRAM_REELS', throughFacebook: true);
+        await check(locale, 'THREADS');
       }
       expect(tester.takeException(), isNull);
     });
   }
+
+  // Owner, 2026-12-21: the hint read as a wall of text, about fifteen lines
+  // on a phone. Each check now takes one short line.
+  testWidgets('the Instagram hint stays short on a phone', (tester) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.runAsync(() async {
+      final fonts = FontLoader('Anuphan');
+      for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+        fonts.addFont(
+            rootBundle.load('assets/fonts/anuphan/Anuphan-$weight.ttf'));
+      }
+      await fonts.load();
+    });
+    await tester.pumpWidget(_app(_Api(_connections())));
+    await tester.pumpAndSettle();
+
+    await _connectAndReturn(tester, 'INSTAGRAM_REELS');
+
+    expect(findDisplayText(_instagramHintThai), findsOneWidget);
+    final lines = drawnLines(tester, _messageOf(_hint));
+    expect(lines.length, lessThanOrEqualTo(_maxHintLines),
+        reason: 'the hint drew ${lines.length} lines');
+  });
 
   testWidgets('fits a small phone with large text', (tester) async {
     tester.view.physicalSize = const Size(360, 780);

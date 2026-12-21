@@ -1,5 +1,32 @@
 # PostDee Mobile
 
+## "Start here" for a seller with nothing connected (2026-12-21)
+
+- Owner request 2026-12-21: a new seller may not know that the tinted
+  "ยังไม่ได้เชื่อมต่อช่องทาง" strip on the channels step is where to start.
+  Of three drawn options the owner picked C ("แบบ C"): the strip becomes a
+  plain card with a green outline and a "เชื่อมต่อ" button, and a dark green
+  bubble under it says "เริ่มตรงนี้ก่อน" and what the button leads to
+  (choose an app such as TikTok or YouTube, sign in, allow, done once).
+- The card (`uploader_channel_status_card.dart`, moved out of
+  `uploader_screen.dart`) looks like this only while nothing is connected and
+  nothing must be connected again; loading, a failed check, a connected count
+  and "เชื่อมช่องทางอีกครั้ง" keep the old strip. The whole card and its button
+  both open Connect channels. On a narrow screen or with large text the button
+  moves under the text.
+- The bubble (`uploader_connect_first_guide.dart`) shows once per account on
+  the device: "เข้าใจแล้ว" or opening Connect channels from the card ends it
+  (`connect_first_guide_store.dart`, cleared on account deletion). It never
+  dims the screen, waits for the saved answer instead of flashing, and skips
+  the clip-set editor, a chosen account set with nothing connected (that
+  member already knows how) and a signed-out screen.
+- Copy in seven languages (`postdee_copy_connect_first_guide.dart`); each
+  sentence names the button by its own label. Tests:
+  `uploader_connect_first_guide_test.dart`, `connect_first_guide_store_test.dart`;
+  other tests treat the bubble as seen through `flutter_test_config.dart`.
+- Checked in widget renders (Thai light and dark at 393 dp, 360 dp at 1.3x,
+  320 dp at 2x, English, Japanese layout). Not yet seen on a phone.
+
 ## Instagram "ส่วนตัว" changes the page in the same sheet (2026-12-21)
 
 - Owner request 2026-12-21: tapping "ส่วนตัว" on the Instagram account type

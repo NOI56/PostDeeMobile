@@ -5,6 +5,7 @@ import 'package:postdee_mobile/features/captions/caption_ai_target_memory_store.
 import 'package:postdee_mobile/features/captions/caption_episode_memory_store.dart';
 import 'package:postdee_mobile/features/captions/caption_settings_guide_store.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
+import 'package:postdee_mobile/features/uploader/connect_first_guide_store.dart';
 import 'package:postdee_mobile/features/uploader/long_clip_guide_store.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart'
     show debugChannelReadyToasts;
@@ -25,6 +26,10 @@ import 'support/short_line_audit.dart';
 /// The clip step's first-time guide to the long-clip actions is also seen,
 /// so it does not cover a too-long clip. `uploader_long_clip_test.dart`
 /// passes its own store to test the guide.
+///
+/// The channels step's "start here" bubble for a seller with nothing
+/// connected is seen too, so it does not push the channels down.
+/// `uploader_connect_first_guide_test.dart` sets its own store to test it.
 ///
 /// The seller has never chosen channels for AI captions, so the choice
 /// sheet opens with the post's own choice, as before it remembered.
@@ -50,6 +55,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   debugAiCaptionConsentStoreOverride = const _AlreadyAgreedConsentStore();
   debugCaptionSettingsGuideStoreOverride = const _AlreadySeenGuideStore();
   debugLongClipGuideStoreOverride = const _AlreadySeenLongClipGuideStore();
+  debugConnectFirstGuideStoreOverride = const _AlreadySeenConnectGuideStore();
   debugCaptionAiTargetMemoryStoreOverride = const _NoAiTargetMemoryStore();
   debugCaptionEpisodeMemoryStoreOverride = const _EpisodesOnStore();
   debugUploaderChannelsSkippable = true;
@@ -83,6 +89,16 @@ class _AlreadySeenGuideStore implements CaptionSettingsGuideStore {
 
 class _AlreadySeenLongClipGuideStore implements LongClipGuideStore {
   const _AlreadySeenLongClipGuideStore();
+
+  @override
+  Future<bool> hasSeen(String ownerUserId) async => true;
+
+  @override
+  Future<void> markSeen(String ownerUserId) async {}
+}
+
+class _AlreadySeenConnectGuideStore implements ConnectFirstGuideStore {
+  const _AlreadySeenConnectGuideStore();
 
   @override
   Future<bool> hasSeen(String ownerUserId) async => true;

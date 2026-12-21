@@ -88,8 +88,8 @@ describe('render.yaml production config', () => {
     expect(source).not.toContain('key: TIKTOK_PUBLISHER');
     // Quoted: a bare off is a YAML 1.1 boolean.
     expectEnvValue(source, 'SOCIAL_GROUP_CLEANUP', '"off"');
-    // Reminder channels stay off until the owner approves them.
-    expectEnvValue(source, 'REMINDER_CHANNELS', '"off"');
+    // Reminder channels: switched on in Production by the owner (2026-12-21).
+    expectEnvValue(source, 'REMINDER_CHANNELS', '"on"');
     expect(source).not.toContain('SOCIAL_PUBLISH_REQUIRE_EMPTY_BACKLOG');
     // Publishing key of the free plan on PostPeer, also used to delete
     // PostPeer profiles with the account.

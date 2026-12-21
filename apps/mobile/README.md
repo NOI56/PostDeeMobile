@@ -166,8 +166,8 @@ error, so nothing said why; the phone was not available to read its logs.
   Facebook group, so the member adds one as a reminder channel
   ("ช่องทางแจ้งเตือน") and posts it by hand when PostDee reminds them. Shown
   only while the connection list says `reminderChannelsEnabled`, which follows
-  the server switch `REMINDER_CHANNELS` (off on Staging and Production), so
-  installed builds see nothing new until the owner turns it on.
+  the server switch `REMINDER_CHANNELS` (on in Production since 2026-12-21),
+  so installed builds saw nothing new until the owner turned it on.
 - Connect: on the account type sheet, Instagram "ส่วนตัว" and Facebook
   "โปรไฟล์ส่วนตัว" / "กลุ่ม" open a page that says PostDee cannot post there
   automatically, offers "ใช้การแจ้งเตือนให้โพสต์" and keeps the automatic way

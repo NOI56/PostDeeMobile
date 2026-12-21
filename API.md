@@ -4289,8 +4289,9 @@ name only: no sign-in, and no publishing provider is ever called for it. When a
 post to it is due, PostDee sends one push instead of posting; the member posts
 by hand in the Instagram or Facebook app and then tells PostDee the result.
 
-Switch: `REMINDER_CHANNELS` (`off` by default; pinned `off` in `render.yaml`
-and `render.staging.yaml`; `on` needs `PUBLISH_QUEUE=memory`, or startup
+Switch: `REMINDER_CHANNELS` (`off` by default; pinned `on` in `render.yaml`
+since 2026-12-21, when the owner switched it on in Production, and `off` in
+`render.staging.yaml`; `on` needs `PUBLISH_QUEUE=memory`, or startup
 fails). While it is off, new reminder channels and new posts to them are
 refused with `409 REMINDER_CHANNELS_DISABLED`; removing a reminder channel,
 reading reminders, answering them, and reminders already scheduled (they still
@@ -4519,7 +4520,8 @@ reminder becomes `FACEBOOK_GROUP` when its channel (bound through
 no-op where there are none (Production). Channel presets and app drafts keep
 their old entries (the app reads a stale entry as an unavailable account).
 Then a Mobile build that names the reminder platforms and registers
-`capabilities: ["reminder_platforms"]`. Rollback: `REMINDER_CHANNELS=off`
+`capabilities: ["reminder_platforms"]`. 2026-12-21: the owner switched it on
+in Production (no code change). Rollback: `REMINDER_CHANNELS=off`
 stops new ones. Rolling the API back to a build older than 2026-12-18 first
 needs `apps/api/prisma/rollback/20261218_reminder_platform_values_reverse.sql`
 (see `docs/history/API-history.md`), because an older build's database client

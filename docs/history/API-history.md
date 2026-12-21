@@ -15,6 +15,14 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Reminder channels switched on in Production (2026-12-21)
+
+- The owner approved `REMINDER_CHANNELS=on` on the Production service; deploy
+  `dep-dckl6b2vcj2c73bo4nmg` (commit `57478b57`, the same API code as the Live
+  `651315de`) went Live at 16:28:37 UTC. No contract change: the reminder routes
+  and `reminderChannelsEnabled` documented under "Reminder channels" now answer
+  as enabled. `render.yaml` pins `"on"`. Record: `docs/PRODUCTION.md`.
+
 ## First comment checks, TikTok pin and the not-posted push (2026-12-18, local candidate)
 
 - Owner request 2026-12-18: pin the automatic first comment on TikTok and

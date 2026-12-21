@@ -25,8 +25,8 @@ back by signed webhook. The owner's decisions and the remaining switch steps
 are in
 [docs/superpowers/plans/2026-11-22-postproxy-switch.md](docs/superpowers/plans/2026-11-22-postproxy-switch.md).
 
-Reminder channels (built 2026-12-16, off until the owner turns on
-`REMINDER_CHANNELS`): no provider can post to an Instagram personal account,
+Reminder channels (built 2026-12-16; `REMINDER_CHANNELS` on in Production
+since 2026-12-21): no provider can post to an Instagram personal account,
 a Facebook personal profile or a Facebook group, so a member adds one by name
 only. At the post time PostDee sends a push instead of posting; the Android app
 downloads the clip, copies the caption and hands the clip to the Instagram or
@@ -1716,7 +1716,7 @@ public SDK key, and signed AAB are prepared, but Play Console app/subscriptions,
 internal testing, service credentials, and a real Google Play purchase remain
 blocked until the developer account is verified with a physical Android device;
 the Emulator cannot complete that verification.
-Reminder channels are off in every environment; the hand-off to the real
+Reminder channels are on in Production since 2026-12-21 (owner); the hand-off to the real
 Instagram and Facebook apps on phones (including Facebook Lite and groups), a
 real reminder push and any iPhone hand-off are not verified yet.
 Sentry activation/native-crash acceptance remains a release gate. Social post

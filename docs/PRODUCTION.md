@@ -4,6 +4,16 @@
 แผนการตั้งค่าสำหรับการทดสอบแบบปิดบน Google Play อยู่ที่
 `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`
 
+## เปิดช่องทางแจ้งเตือน (`REMINDER_CHANNELS=on`) บน Production — 21 ธันวาคม 2026
+
+- เจ้าของถามว่าทำไมกด "ส่วนตัว" ของ Instagram แล้วไม่ได้ใส่แค่ชื่อแบบ Buffer ผมอธิบายว่าสวิตช์ช่องทางแจ้งเตือนบน Production ยังปิด แล้วถามว่า “ให้ผมเปิดระบบแจ้งเตือนให้โพสต์บนเซิร์ฟเวอร์จริง (Production) เพื่อให้คุณลองบนมือถือตัวเองเลยไหมครับ?” พร้อมบอกว่ายังไม่เคยทดสอบการส่งคลิปเข้าแอป Instagram บนมือถือจริง และปิดกลับได้ เจ้าของตอบ “เปิดเลย”
+- ก่อนเปลี่ยน: Live `dep-dciep58n74is7382rshg` ที่ `651315de` (1 instance, auto-deploy ปิด); `git ls-remote origin refs/heads/main` = `57478b57`; `git diff 651315de 57478b57 -- apps/api shared render.yaml` ว่าง คือโค้ดเซิร์ฟเวอร์และ migration เหมือนเดิมทุกไฟล์ จึงใช้ `update_environment_variables` ของ Render ได้ตาม `postdee-production-release` (deploy ทันทีหลังบันทึก); `render.yaml` ตั้ง `PUBLISH_QUEUE=memory` ซึ่งสวิตช์นี้ต้องใช้
+- เปลี่ยน: `REMINDER_CHANNELS=on` (ค่าไม่ลับ ค่าอื่นไม่แตะ) → [`dep-dckl6b2vcj2c73bo4nmg`](https://dashboard.render.com/web/srv-d8uf2sbtqb8s73b6ptmg/deploys/dep-dckl6b2vcj2c73bo4nmg) commit `57478b57` (Merge PR #751, trigger `api`) เริ่ม 23:26:20 น. Live 21 ธ.ค. 23:28:37 น. (16:28:37 UTC); pre-deploy “No pending migrations to apply.”; log หลังเริ่ม: “PostDee API listening on port 10000”, “In-process publish scheduler started (PUBLISH_QUEUE=memory)” ไม่มี error; `/health` และ `/ready` ได้ 200 (database ok, queue ok)
+- ผลที่ลูกค้าเห็น: แอปรุ่นบน Play ที่มีช่องทางแจ้งเตือนอยู่แล้ว (2029 ขึ้นไป) เห็นแถว "ส่วนตัว" ของ Instagram และ "โปรไฟล์ส่วนตัว" / "กลุ่ม" ของ Facebook เป็นแบบใส่ชื่อ ไม่ต้องล็อกอิน เมื่อเปิดหน้าเชื่อมต่อช่องทางใหม่
+- `render.yaml` ตั้ง `REMINDER_CHANNELS` เป็น `"on"` ใน PR เดียวกับบันทึกนี้ (Blueprint `postdee-production` sync ด้วยมือเท่านั้น ไม่ได้ sync)
+- ยังไม่ได้ตรวจ: ค่าสวิตช์จาก API ที่ต้องล็อกอิน (เจ้าของดูในแอปบนมือถือตัวเอง); การส่งคลิปและแคปชั่นเข้าแอป Instagram หรือ Facebook บนมือถือจริง; push แจ้งเตือนจริงเมื่อถึงเวลาโพสต์
+- ถอยกลับ: ตั้ง `REMINDER_CHANNELS=off` แล้ว deploy (commit ที่ Live หรือ main ที่โค้ดเซิร์ฟเวอร์เหมือนกัน) ช่องทางแจ้งเตือนที่เพิ่มแล้วยังอยู่ และโพสต์ที่ตั้งเวลาไว้ยังเตือนตามเวลา แต่เพิ่มใหม่หรือโพสต์ใหม่ไม่ได้ (`409 REMINDER_CHANNELS_DISABLED`)
+
 ## สร้างและส่งรุ่น 2034 จาก main `74b981c5` ให้ Google Play ตรวจเพื่อเปิดตัวเต็มรูปแบบ — 21 ธันวาคม 2026
 
 - เจ้าของขอ “เดี๋ยวพาอัปเดตหน่อย บน Google Play เช็คให้หน่อยมีโค้ดอะไรบ้างที่ยังไม่ใส่เข้าไป” หลังรายงานว่างานหลัง 2033 ที่ยังไม่อยู่บน Play คือ #748 และ #749 (#747 เป็นเอกสาร) และถามว่า “ให้ผมสร้างแอปรุ่น 2034 จาก main ล่าสุด แล้วเตรียมร่างใน Google Play เลยไหมครับ?” เจ้าของตอบ “สร้างรุ่น 2034 เลย” และเมื่อถามว่า “ให้ผมตั้งเปิดตัว 100% ทุกประเทศ แล้วส่งรุ่น 2034 ให้ Google ตรวจเลยไหมครับ?” เจ้าของตอบ “ส่งตรวจเลย”

@@ -61,8 +61,8 @@ Core items:
   `platform: 'facebook'` with `platformSpecificData.contentType: 'reel'`, with no
   Page feed fallback. Real-account E2E remains pending. Direct platform API
   integrations are deferred until post-launch.
-- Reminder channels (owner decisions 2026-12-16, built 2026-12-16, off until
-  the owner turns on `REMINDER_CHANNELS`): Instagram personal accounts and
+- Reminder channels (owner decisions 2026-12-16, built 2026-12-16,
+  `REMINDER_CHANNELS` on in Production since 2026-12-21): Instagram personal accounts and
   Facebook personal profiles or groups, which no provider can post to, are
   added by name only; since 2026-12-18 each kind is its own platform, so an
   account set holds one of each kind beside the automatic Instagram and
@@ -886,8 +886,8 @@ Package rules:
   504, 583, 662, 741 THB); only 1–5 are offered now, and 6–9 stay for members
   already billed (never delete or repurpose them). The products were created by the owner first;
   design in `docs/superpowers/plans/2026-11-22-postproxy-switch.md` §6.
-- Reminder channels (owner decisions 2026-12-16, off until `REMINDER_CHANNELS`
-  is on): every plan may add and post to them, Basic included. On Pro and
+- Reminder channels (owner decisions 2026-12-16, `REMINDER_CHANNELS` on in
+  Production since 2026-12-21): every plan may add and post to them, Basic included. On Pro and
   Business a reminder post uses no post unit (stored on the post at creation,
   `Post.unitFree`, so a later plan change never rewrites past months); on
   Basic (welcome credits) and Starter it counts like any post, one unit per

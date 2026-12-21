@@ -25,7 +25,7 @@ import 'support/line_break_expectations.dart';
 // automatically", and it links to Facebook to create a Page.
 const _nonce = 'abcdefghijklmnopqrstuvwxyz0123456789_-ABCDE';
 
-const _cannotPostThai = 'โพสต์อัตโนมัติไม่ได้';
+const _cannotPostThai = 'โพสต์อัตโนมัติไม่ได้ ใช้เพจแทนได้';
 const _pageOnlyThai =
     'Facebook ไม่เปิดให้แอปอื่นโพสต์ลงโปรไฟล์ส่วนตัวหรือกลุ่ม สร้างเพจได้ฟรี ใช้เวลาไม่กี่นาที แล้วกลับมาเชื่อมเพจที่นี่';
 const _hintThai =
@@ -347,7 +347,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await _tap(tester, _connectFacebook);
-    expect(findDisplayText("Can't post automatically"), findsNWidgets(2));
+    expect(findDisplayText("Can't post automatically. Use a Page instead."),
+        findsNWidgets(2));
     expect(findDisplayText('No Page yet? Create a Facebook Page'),
         findsOneWidget);
     await _tap(tester, _sheetClose);

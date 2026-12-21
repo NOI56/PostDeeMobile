@@ -465,6 +465,7 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
         ScaffoldMessenger.of(context).showSnackBar(postDeeToast(
             Text(_text('คัดลอกลิงก์ไม่สำเร็จ กรุณาลองใหม่',
                 'Could not copy the link. Please try again.')),
+            icon: Icons.link_rounded,
             tone: PostDeeToastTone.error));
       }
       return;

@@ -976,6 +976,7 @@ class YouTubeUploadNotice extends StatelessWidget {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(postDeeToast(
         const ReviewText(
             'เปิดข้อกำหนด YouTube ไม่สำเร็จ ลองใหม่หรือเปิด m.youtube.com/terms ในเบราว์เซอร์'),
+        icon: Icons.open_in_new_rounded,
         tone: PostDeeToastTone.error,
       ));
     }

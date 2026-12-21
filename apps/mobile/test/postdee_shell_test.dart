@@ -3617,9 +3617,10 @@ void main() {
       find.byKey(const ValueKey('postdee-undo-toast')),
     );
     expect(toast.behavior, SnackBarBehavior.floating);
-    expect(toast.action, isNull);
+    expect(find.byType(SnackBarAction), findsNothing);
     expect(find.text('Account deleted and signed out'), findsOneWidget);
-    expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
+    expect(find.byKey(const ValueKey('postdee-toast-icon-success')),
+        findsOneWidget);
     expect(find.text('Undo'), findsNothing);
     expect(find.text('เลิกทำ'), findsNothing);
   });

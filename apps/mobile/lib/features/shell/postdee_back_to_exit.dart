@@ -79,6 +79,7 @@ class _PostDeeBackToExitGuardState extends State<PostDeeBackToExitGuard> {
         Text(postDeeText(context, 'กดย้อนกลับอีกครั้งเพื่อออกจากแอป',
             'Press back again to exit')),
         key: const ValueKey('back-to-exit-hint'),
+        icon: Icons.arrow_back_rounded,
         tone: PostDeeToastTone.info,
         duration: PostDeeBackToExitGuard.exitWindow,
       ));

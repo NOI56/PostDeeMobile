@@ -223,7 +223,8 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
         'Could not open Facebook to create a Page. Please try again.');
     if (await launchFacebookPageCreation()) return;
     messenger?.showSnackBar(
-        postDeeToast(Text(failure), tone: PostDeeToastTone.error));
+        postDeeToast(Text(failure), picture: const SocialPlatformLogo(
+                platform: SocialPlatform.facebookReels, size: 40), tone: PostDeeToastTone.error));
   }
 
   @override

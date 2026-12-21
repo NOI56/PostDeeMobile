@@ -118,6 +118,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(postDeeToast(
       Text(message),
+      icon: Icons.image_rounded,
       tone: PostDeeToastTone.error,
     ));
   }

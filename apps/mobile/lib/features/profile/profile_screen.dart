@@ -388,6 +388,7 @@ class _ProfileScreenState extends State<ProfileScreen>
             ScaffoldMessenger.of(context).showSnackBar(postDeeToast(
                 Text(_text('ถอนความยินยอมไม่สำเร็จ กรุณาลองใหม่',
                     'Could not withdraw consent. Please try again.')),
+                icon: Icons.shield_rounded,
                 tone: PostDeeToastTone.error));
           }
           return;
@@ -566,6 +567,7 @@ class _ProfileScreenState extends State<ProfileScreen>
     if (!launched && mounted && binding.isCurrent) {
       ScaffoldMessenger.of(context).showSnackBar(
         postDeeToast(
+          icon: Icons.open_in_new_rounded,
           tone: PostDeeToastTone.error,
           // App Store guideline 2.3.10: iPhone copy names only Apple's store.
           Text(Theme.of(context).platform == TargetPlatform.iOS
@@ -774,6 +776,14 @@ class _ProfileScreenState extends State<ProfileScreen>
     showPostDeeUndoToast(
       context,
       message: _text('บันทึกโปรไฟล์แล้ว', 'Profile saved'),
+      picture: ProfileAvatar(
+        size: 40,
+        fallback: ProfileInitialCircle(
+            size: 40,
+            initial: updated.displayName.trim().isEmpty
+                ? null
+                : updated.displayName.trim().characters.first.toUpperCase()),
+      ),
       undoLabel: _text('เลิกทำ', 'Undo'),
       // Sit right on top of the tab bar and leave after 2 seconds.
       bottomMargin: profileSavedToastBottomGap,
@@ -842,6 +852,7 @@ class _ProfileScreenState extends State<ProfileScreen>
     final stillUnverified =
         refresh && !PostDeeAuthSessionStore.instance.session.emailVerified;
     ScaffoldMessenger.of(context).showSnackBar(postDeeToast(
+        icon: Icons.mail_rounded,
         tone: !success
             ? PostDeeToastTone.error
             : stillUnverified

@@ -218,8 +218,7 @@ void main() {
           find.text(
               'เปิดแอปอีเมลไม่ได้ เขียนถึงเราที่ postdee.support@gmail.com'),
           findsOneWidget);
-      final toast = tester.widget<SnackBar>(find.byType(SnackBar));
-      expect(toast.backgroundColor, AppTheme.toastErrorBackground);
+      expect(_key('postdee-toast-icon-error'), findsOneWidget);
     });
   });
 

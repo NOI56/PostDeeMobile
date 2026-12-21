@@ -31,6 +31,7 @@ import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_publishing_motion.dart';
 import '../shared/postdee_shared_clip.dart';
 import '../shared/postdee_notice.dart';
+import '../shared/postdee_notice_card.dart';
 import '../shared/postdee_toast.dart';
 import '../shared/tiktok_draft_next_step.dart';
 import '../uploader/post_video_immersive_frame.dart'
@@ -395,6 +396,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     if (updated != null) {
       ScaffoldMessenger.of(context).showSnackBar(postDeeToast(
           Text(postCaptionText(context, 'บันทึกแคปชั่นแล้ว')),
+          picture: PostDeeNoticeClip(post: _post),
           tone: PostDeeToastTone.success));
       if (widget.embedded) widget.onChanged?.call();
     }
@@ -541,7 +543,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
       if (!_ownerStillCurrent || _failedPlatforms.isEmpty) return;
       if (_failedPlatforms.any((platform) =>
           _resultFor(platform)?.errorMessage?.trim() ==
-          'Publishing result could not be confirmed. Check the platform before trying again.')) {
+          publishResultUnconfirmedError)) {
         final proceed = await _confirm(
           title: 'ตรวจช่องทางก่อนส่งใหม่',
           englishTitle: 'Check the channel first',
@@ -730,7 +732,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
         _text(
             'ตอนนี้ยังโพสต์ตรงไป TikTok ไม่ได้ คลิปนี้จึงยังไม่ถูกส่ง กรุณาส่งเป็นร่างเข้า TikTok แทน',
             message),
-      'Publishing result could not be confirmed. Check the platform before trying again.' =>
+      publishResultUnconfirmedError =>
         _text(
             'ยังยืนยันผลการโพสต์ไม่ได้ กรุณาตรวจสอบช่องทางนี้ก่อนลองใหม่ เพื่อป้องกันโพสต์ซ้ำ',
             'The result could not be confirmed. Check the channel before trying again.'),
@@ -791,6 +793,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
         postDeeToast(
             Text(_text(
                 'เปิดลิงก์โพสต์ไม่สำเร็จ', 'Could not open the post link.')),
+            icon: Icons.link_rounded,
             tone: PostDeeToastTone.error),
       );
     }
@@ -811,6 +814,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                     'Could not copy the link. Please try again.')
                 : _text('คัดลอกรหัสโพสต์ไม่สำเร็จ กรุณาลองใหม่',
                     'Could not copy the post ID. Please try again.')),
+            icon: Icons.link_rounded,
             tone: PostDeeToastTone.error));
       }
       return;
@@ -1068,6 +1072,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
           Text(
             _publishNowErrorMessage(error),
           ),
+          picture: PostDeeNoticeClip(post: _post),
           tone: PostDeeToastTone.error,
         ),
       );
@@ -1078,6 +1083,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
         postDeeToast(
             Text(_text('โพสต์ทันทีไม่สำเร็จ ลองใหม่อีกครั้ง',
                 'Could not post now. Please try again.')),
+            picture: PostDeeNoticeClip(post: _post),
             tone: PostDeeToastTone.error),
       );
     } finally {
@@ -1186,7 +1192,9 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                           'ยังยกเลิกไม่สำเร็จ โพสต์นี้ยังรอส่งตามเวลาเดิม กรุณาลองยกเลิกอีกครั้ง',
                           'Not canceled. This post is still scheduled and will be sent. Please try again.');
       ScaffoldMessenger.of(context).showSnackBar(
-        postDeeToast(Text(message), tone: PostDeeToastTone.error),
+        postDeeToast(Text(message),
+            picture: PostDeeNoticeClip(post: _post),
+            tone: PostDeeToastTone.error),
       );
     } finally {
       _syncRefreshTimer();
@@ -1300,6 +1308,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
           Text(_text(
               'ตัวอย่างคลิปยังไม่พร้อม กรุณาลองตรวจสถานะอีกครั้ง',
               'The video preview is not ready. Please refresh the status and try again.')),
+          picture: PostDeeNoticeClip(post: _post),
           tone: PostDeeToastTone.error));
       return;
     }

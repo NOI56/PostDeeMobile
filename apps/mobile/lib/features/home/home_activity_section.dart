@@ -577,6 +577,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
               _text('เปิดหน้าโพสต์ไม่สำเร็จ กรุณาลองใหม่',
                   'Could not open the post. Please retry.'),
             ),
+            icon: Icons.movie_rounded,
             tone: PostDeeToastTone.error));
       }
     } finally {

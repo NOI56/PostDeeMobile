@@ -56,6 +56,7 @@ extension _ConnectionsYouTubeChannelHint on _ConnectedPlatformsCardState {
   Future<void> _openYouTubeChannelCreation() async {
     if (await launchYouTubeChannelCreation()) return;
     _showMessage(_text('เปิดหน้าสร้างช่อง YouTube ไม่ได้ กรุณาลองใหม่อีกครั้ง',
-        'Could not open the YouTube channel page. Please try again.'));
+        'Could not open the YouTube channel page. Please try again.'),
+        about: SocialPlatform.youtubeShorts);
   }
 }

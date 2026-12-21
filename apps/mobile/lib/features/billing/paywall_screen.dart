@@ -734,6 +734,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
     ScaffoldMessenger.of(context).showSnackBar(postDeeToast(
       const _PaywallText(
           'ร้านค้าแอปยังไม่ได้รับการชำระเงิน แพ็กเกจจะเริ่มเมื่อชำระเงินแล้ว'),
+      icon: Icons.credit_card_rounded,
       tone: PostDeeToastTone.info,
     ));
   }
@@ -865,6 +866,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
         'ดำเนินการซื้อไม่สำเร็จ กรุณาลองใหม่ภายหลัง',
         'Could not complete the purchase. Please try again later.',
       )))),
+      icon: Icons.credit_card_rounded,
       tone: PostDeeToastTone.error,
     ));
   }

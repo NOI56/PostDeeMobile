@@ -110,6 +110,7 @@ extension _CalendarAccountOffer on _CalendarScreenState {
           Text(offer == _CalendarMoreAccounts.buy
               ? extraAccountSetsBuyInAppText(context)
               : plansBuyInAppText(context)),
+          icon: Icons.workspace_premium_rounded,
           tone: PostDeeToastTone.info));
       return;
     }

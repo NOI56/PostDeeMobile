@@ -35,6 +35,7 @@ Future<void> openPostDeeSupportEmail(BuildContext context,
     Text(postDeeText(context, 'เปิดแอปอีเมลไม่ได้ เขียนถึงเราที่ {email}',
             'Could not open your mail app. Write to us at {email}.')
         .replaceAll('{email}', postDeeSupportEmail)),
+    icon: Icons.mail_rounded,
     tone: PostDeeToastTone.error,
   ));
 }

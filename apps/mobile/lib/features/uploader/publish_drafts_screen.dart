@@ -314,6 +314,7 @@ class _PublishDraftsScreenState extends State<PublishDraftsScreen>
       ..showSnackBar(postDeeToast(
         key: const ValueKey('publish-drafts-delete-result'),
         Text(message),
+        icon: Icons.video_library_rounded,
         tone: done.failed == 0
             ? PostDeeToastTone.success
             : PostDeeToastTone.error,

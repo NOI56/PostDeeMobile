@@ -35,6 +35,7 @@ extension _ConnectionsFacebookPageHint on _ConnectedPlatformsCardState {
   Future<void> _openFacebookPageCreation() async {
     if (await launchFacebookPageCreation()) return;
     _showMessage(_text('เปิดหน้าสร้างเพจ Facebook ไม่ได้ กรุณาลองใหม่อีกครั้ง',
-        'Could not open Facebook to create a Page. Please try again.'));
+        'Could not open Facebook to create a Page. Please try again.'),
+        about: SocialPlatform.facebookReels);
   }
 }

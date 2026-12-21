@@ -211,6 +211,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
       Text(_text(
           'เปิดการตั้งค่าไม่ได้ กรุณาเปิดการแจ้งเตือนของ PostDee ในการตั้งค่าของเครื่อง',
           "Could not open Settings. Turn on PostDee notifications in your phone's settings.")),
+      icon: Icons.notifications_rounded,
       tone: PostDeeToastTone.error,
     ));
   }

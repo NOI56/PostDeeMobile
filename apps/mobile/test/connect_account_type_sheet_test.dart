@@ -392,36 +392,42 @@ void main() {
     });
 
     testWidgets(
-        'personal opens the switching steps, and connecting there goes on as professional',
-        (tester) async {
+        'personal shows the switching steps in the same sheet, and connecting '
+        'there goes on as professional', (tester) async {
       await tester.pumpWidget(_app(SocialPlatform.instagramReels));
       await _open(tester);
       await _tap(tester, _personal);
-      expect(_key('instagram-pro-guide'), findsOneWidget);
+      // The same sheet changes its page; no second sheet slides up
+      // (owner request 2026-12-21).
+      expect(_key('instagram-pro-guide'), findsNothing);
+      expect(_sheet, findsOneWidget);
+      expect(_picker, findsNothing);
+      expect(_key('connect-account-type-pro-steps'), findsOneWidget);
       expect(_key('instagram-pro-guide-steps'), findsOneWidget);
-      expect(_key('instagram-pro-guide-ask'), findsNothing);
+      expect(_key('instagram-pro-guide-step-5'), findsOneWidget);
       expect(findDisplayText('เปลี่ยนเสร็จแล้ว เชื่อมต่อ Instagram'),
           findsOneWidget);
 
-      // Back still goes to the guide's question, as it always did.
+      // Back returns to the picker in the same sheet.
       await _tap(tester, _key('instagram-pro-guide-back'));
-      expect(_key('instagram-pro-guide-ask'), findsOneWidget);
-      await _tap(tester, _key('instagram-pro-guide-personal'));
+      expect(_picker, findsOneWidget);
+      expect(_key('instagram-pro-guide-steps'), findsNothing);
+      expect(_results(tester), isEmpty);
+
+      await _tap(tester, _personal);
       await _tap(tester, _key('instagram-pro-guide-connect'));
-      expect(_key('instagram-pro-guide'), findsNothing);
       expect(_sheet, findsNothing);
       expect(_results(tester), [ConnectAccountType.professional]);
     });
 
-    testWidgets('closing the switching steps keeps the type sheet open',
+    testWidgets('closing the sheet on the switching steps connects nothing',
         (tester) async {
       await tester.pumpWidget(_app(SocialPlatform.instagramReels));
       await _open(tester);
       await _tap(tester, _personal);
-      await _tap(tester, _key('instagram-pro-guide-close'));
-      expect(_key('instagram-pro-guide'), findsNothing);
-      expect(_sheet, findsOneWidget);
-      expect(_results(tester), isEmpty);
+      await _tap(tester, _key('connect-account-type-close'));
+      expect(_sheet, findsNothing);
+      expect(_results(tester), [null]);
     });
 
     testWidgets('"where can I see my account type" opens the check at its question',

@@ -361,6 +361,24 @@ void main() {
           ReminderAccountKind.personal);
     });
 
+    testWidgets(
+        'switching to professional from the reminder page stays in the sheet '
+        'and Back returns to the reminder page (2026-12-21)', (tester) async {
+      _tallView(tester);
+      await tester.pumpWidget(_app(const _SheetHost(
+          platform: SocialPlatform.instagramReels, offersReminder: true)));
+      await _tap(tester, _key('open'));
+      await _tap(tester, _key('connect-account-type-personal'));
+      await _tap(tester, _key('connect-account-type-reminder-switch'));
+      expect(_key('instagram-pro-guide'), findsNothing);
+      expect(_key('connect-account-type-pro-steps'), findsOneWidget);
+      await _tap(tester, _key('instagram-pro-guide-back'));
+      expect(_key('connect-account-type-reminder-PERSONAL'), findsOneWidget);
+      await _tap(tester, _key('connect-account-type-reminder-switch'));
+      await _tap(tester, _key('instagram-pro-guide-connect'));
+      expect(_results(tester), [ConnectAccountType.professional]);
+    });
+
     testWidgets('without the switch the sheet is as before', (tester) async {
       _tallView(tester);
       await tester.pumpWidget(_app(const _SheetHost(

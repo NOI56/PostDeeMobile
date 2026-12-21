@@ -15,6 +15,7 @@ import 'connect_account_type_rows.dart';
 import 'connect_guide_sheet.dart';
 import 'facebook_page_help.dart';
 import 'instagram_pro_account_guide.dart';
+import 'instagram_pro_account_steps.dart';
 import 'social_platform.dart';
 import 'social_platform_logo.dart';
 
@@ -154,6 +155,12 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
   /// cannot post automatically while reminders are offered.
   ReminderAccountKind? _reminderKind;
 
+  /// Instagram only: the steps of switching to a professional account,
+  /// shown in this sheet after "ส่วนตัว" (or the reminder page's switch)
+  /// instead of a second sheet (owner request 2026-12-21). Back returns to
+  /// the page it came from.
+  bool _proSteps = false;
+
   bool get _instagram => widget.platform == SocialPlatform.instagramReels;
 
   /// Whether the account set already has [kind].
@@ -176,6 +183,25 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
   void _choose(ConnectAccountType type) {
     if (ModalRoute.of(context)?.isCurrent != true) return;
     Navigator.of(context).pop(type);
+  }
+
+  /// Shows or leaves the switching steps in this sheet ([_proSteps]).
+  void _showProSteps(bool show) => setState(() => _proSteps = show);
+
+  /// "เปลี่ยนเสร็จแล้ว เชื่อมต่อ Instagram" on the switching steps: goes on as
+  /// a professional account. One already in the set is not connected again,
+  /// so the sheet goes back to the picker, which shows it added.
+  void _connectAfterSwitch() {
+    if (_automaticAdded) {
+      setState(() {
+        _proSteps = false;
+        _reminderKind = null;
+      });
+      return;
+    }
+    _choose(widget.automaticNeedsPlan
+        ? ConnectAccountType.plans
+        : ConnectAccountType.professional);
   }
 
   /// The professional-account check on [page]; connecting from there goes
@@ -204,7 +230,13 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
   Widget build(BuildContext context) {
     final platform = widget.platform;
     final reminderKind = _reminderKind;
-    final page = reminderKind != null
+    final page = _proSteps
+        ? InstagramProAccountSteps(
+            key: const ValueKey('connect-account-type-pro-steps'),
+            onConnect: _connectAfterSwitch,
+            onBack: () => _showProSteps(false),
+          )
+        : reminderKind != null
         ? ConnectReminderOptionPage(
             kind: reminderKind,
             onUseReminder: () => _choose(switch (reminderKind) {
@@ -212,8 +244,7 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
               ReminderAccountKind.profile => ConnectAccountType.reminderProfile,
               ReminderAccountKind.group => ConnectAccountType.reminderGroup,
             }),
-            onSwitchToProfessional: () =>
-                _openProGuide(InstagramProAccountGuidePage.steps),
+            onSwitchToProfessional: () => _showProSteps(true),
             onConnectPage: () => _choose(ConnectAccountType.page),
             onCreatePage: _createPage,
             onBack: () => setState(() => _reminderKind = null),
@@ -395,7 +426,7 @@ class _ConnectAccountTypeSheetState extends State<ConnectAccountTypeSheet> {
       ],
       onTap: widget.offersReminder
           ? () => setState(() => _reminderKind = ReminderAccountKind.personal)
-          : () => _openProGuide(InstagramProAccountGuidePage.steps),
+          : () => _showProSteps(true),
     );
     return [
       _padded(ConnectAccountTypeCard(

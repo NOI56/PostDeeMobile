@@ -24,8 +24,14 @@ class WebBreadcrumb {
 /// breadcrumbs) on the left, actions on the right, an optional tab row
 /// under it.
 ///
-/// Actions are outlined 36-40 px buttons with at most one filled primary;
-/// [PostDeeWebNotificationsButton] is ready to use as one.
+/// Actions are outlined 36-40 px buttons with at most one filled primary.
+///
+/// Inside the website shell a page without breadcrumbs (a destination such
+/// as Home, Calendar or Channels) ends its actions with the notifications
+/// bell ([PostDeeWebNotificationsButton]), so the bell sits in the same
+/// place on every page (competitor study 2026-12-22). A bell passed in
+/// [actions] moves to that place instead of showing twice; a page opened
+/// from another page (with breadcrumbs) shows it only when it passes one.
 class PostDeeWebPageHeader extends StatelessWidget {
   const PostDeeWebPageHeader({
     super.key,
@@ -33,6 +39,7 @@ class PostDeeWebPageHeader extends StatelessWidget {
     this.breadcrumbs,
     this.actions = const [],
     this.bottom,
+    this.showNotifications = true,
   });
 
   final String title;
@@ -42,9 +49,25 @@ class PostDeeWebPageHeader extends StatelessWidget {
   /// Usually a [PostDeeWebPageTabs].
   final Widget? bottom;
 
+  /// Whether a destination page adds the notifications bell by itself.
+  final bool showNotifications;
+
   @override
   Widget build(BuildContext context) {
     final crumbs = breadcrumbs ?? const <WebBreadcrumb>[];
+    final passedBell =
+        actions.whereType<PostDeeWebNotificationsButton>().firstOrNull;
+    final bell = passedBell ??
+        (showNotifications &&
+                crumbs.isEmpty &&
+                PostDeeWebNotificationsButton.isAvailable(context)
+            ? const PostDeeWebNotificationsButton()
+            : null);
+    final shownActions = [
+      for (final action in actions)
+        if (action is! PostDeeWebNotificationsButton) action,
+      if (bell != null) bell,
+    ];
     final titleStyle = AppTheme.uiFont(
       fontSize: PostDeeWebMetrics.pageTitleSize,
       fontWeight: FontWeight.w700,
@@ -88,7 +111,7 @@ class PostDeeWebPageHeader extends StatelessWidget {
                       ),
                     ),
                   ),
-                  for (final action in actions) ...[
+                  for (final action in shownActions) ...[
                     const SizedBox(width: AppTheme.spaceSm),
                     action,
                   ],
@@ -298,11 +321,18 @@ class PostDeeWebPhoneScreenColumn extends StatelessWidget {
 
 /// The header's notifications bell: an outlined 40 px button with the unread
 /// dot Home's bell shows. It opens the list inside the content area. Needs a
-/// [WebShellScope] above it.
+/// [WebShellScope] above it ([isAvailable]).
+///
+/// [PostDeeWebPageHeader] adds it to destination pages by itself; a page
+/// that draws its own header puts it last among its actions.
 class PostDeeWebNotificationsButton extends StatelessWidget {
   const PostDeeWebNotificationsButton({super.key});
 
   static const _dot = 8.0;
+
+  /// Whether [context] is inside the website shell, which the bell needs.
+  static bool isAvailable(BuildContext context) =>
+      WebShellScope.maybeOf(context) != null;
 
   @override
   Widget build(BuildContext context) {

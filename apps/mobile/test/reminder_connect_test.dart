@@ -620,6 +620,9 @@ void main() {
       expect(_key('reminder-channel-remove-FACEBOOK_GROUP'), findsOneWidget);
       // The Page (to the plans) and the profile are still free.
       expect(_key('profile-platform-add-FACEBOOK_REELS'), findsOneWidget);
+      // The phone keeps its filled Add; only the website outlines it.
+      expect(tester.widget(_key('profile-platform-add-FACEBOOK_REELS')),
+          isA<FilledButton>());
     });
 
     testWidgets(
@@ -987,6 +990,24 @@ void main() {
             findsOneWidget);
         // Instagram has nothing added: its card is as before.
         expect(_key('profile-platform-connect-INSTAGRAM_REELS'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets(
+          "a brand card's Add is outlined on the website, so the page keeps "
+          'one filled button', (tester) async {
+        _tallView(tester, size: const Size(1440, 1200));
+        await tester.pumpWidget(_app(ConnectionsScreen(
+            apiClient: _Api(_withReminderGroup()), webLayout: true)));
+        await tester.pumpAndSettle();
+        final add = _key('profile-platform-add-FACEBOOK_REELS');
+        expect(add, findsOneWidget);
+        expect(tester.widget(add), isA<OutlinedButton>());
+        expect(
+            find.descendant(
+                of: _key('web-channel-card-FACEBOOK_REELS'),
+                matching: find.byType(FilledButton)),
+            findsNothing);
         expect(tester.takeException(), isNull);
       });
 

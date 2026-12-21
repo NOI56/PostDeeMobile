@@ -31,6 +31,49 @@
   or with an unreported decoder), which fail on the old code.
 - Device check on the Pixel_8 or the POCO: not yet.
 
+## Website pages adopt competitors' strengths (2026-12-22)
+
+- Owner request 2026-12-22: a page-by-page study of competitors' websites
+  (`reports/เทียบหน้าเว็บ PostDee กับคู่แข่ง.md`, local), then "adapt their
+  strengths, UI/UX only". A before/after mockup of each page was drawn on a
+  design canvas and the owner said to go ahead with it.
+- Laptop windows (1280-1366 px) keep two panes where they used to stack:
+  Home's side column, Calendar's day panel, All posts' details panel and
+  the Store link preview. A 1024 px window still stacks.
+- Every destination page has the notifications bell at the right end of
+  its header (`web_page_header.dart`), not only Home.
+- Home: a "ต้องจัดการ" strip lists channels to connect again and posts that
+  failed in the last 7 days, each with one outlined button
+  (`web_home_attention_strip.dart`); the failed tile keeps only its number.
+  A new account's first-post card shows two numbered steps, connect first
+  and then create, with the free plan's phone line under the second. The
+  post stats card from the phone sits in the side column for plans that
+  have it. Thumbnails are 34x60.
+- All posts: status tabs and "ล้างตัวกรอง (N)" (`web_posts_filters.dart`);
+  a row sent to several channels opens in place with one line per channel.
+- Calendar: hover "+" on a day from today on, channel logos on chips,
+  clearer waiting/sending/sent/failed tones, remembered month or week
+  view, and the time zone line.
+- Create post: drag a video from the computer onto the page, the button
+  says how many channels ("ตั้งเวลาโพสต์ 3 ช่องทาง"), every missing step is
+  listed under it, and the schedule shows the time zone.
+- Channels: connect buttons are outlined (the Instagram/Facebook group
+  card's "เพิ่ม" too, website only); a channel to connect again comes first
+  with an amber edge; "เชื่อมไม่ติด?" opens three tips.
+- Store link: outlined "+ เพิ่มลิงก์" and a tip while there are no links.
+- Account: a time zone row, and the delete section says deleting does not
+  cancel a plan bought in Google Play or the App Store.
+- New text in all seven languages (`postdee_copy_web_*_polish.dart`,
+  `postdee_copy_web_time_zone.dart`; Vietnamese, Filipino, Japanese,
+  Spanish and Portuguese by AI, not reviewed by native speakers).
+- Tests: `test/web_home_polish_test.dart`, `web_posts_polish_test.dart`,
+  `web_calendar_polish_test.dart`, `web_composer_polish_test.dart`,
+  `web_channels_polish_test.dart`, `web_store_link_polish_test.dart`,
+  `web_account_polish_test.dart`, `web_page_header_bell_test.dart`,
+  `postdee_time_zone_note_test.dart`, and the group card's Add in
+  `reminder_connect_test.dart`. Drag and drop was not tried in Safari or
+  Firefox.
+
 ## Shorter first post: credits on review, phone at the moment it matters (2026-12-21)
 
 - Codex reviewed the first-post experience (brief of 2026-12-18). The owner

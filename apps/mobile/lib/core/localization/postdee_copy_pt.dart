@@ -13,6 +13,11 @@ import 'postdee_copy_clip_file_gone.dart';
 import 'postdee_copy_facebook_page.dart';
 import 'postdee_copy_channel_ready.dart';
 import 'postdee_copy_connect_first_guide.dart';
+import 'postdee_copy_web_composer_polish.dart';
+import 'postdee_copy_web_home_polish.dart';
+import 'postdee_copy_web_calendar_polish.dart';
+import 'postdee_copy_web_pages_polish.dart';
+import 'postdee_copy_web_time_zone.dart';
 import 'postdee_copy_first_post.dart';
 import 'postdee_copy_clip_gallery.dart';
 import 'postdee_copy_cloud_clip.dart';
@@ -52,6 +57,11 @@ const portugueseUiTranslations = <String, String>{
   ...channelReadyPortugueseUiTranslations,
   ...firstPostPortugueseUiTranslations,
   ...connectFirstGuidePortugueseUiTranslations,
+  ...webComposerPolishPortugueseUiTranslations,
+  ...webHomePolishPortugueseUiTranslations,
+  ...webCalendarPolishPortugueseUiTranslations,
+  ...webPagesPolishPortugueseUiTranslations,
+  ...webTimeZonePortugueseUiTranslations,
   ...youTubeChannelPortugueseUiTranslations,
   ...instagramSignInPortugueseUiTranslations,
   ...instagramProAccountPortugueseUiTranslations,

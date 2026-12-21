@@ -277,14 +277,16 @@ void main() {
         _key('profile-platform-disconnect-TIKTOK'));
     expect(disconnect.style?.foregroundColor?.resolve({}), AppTheme.danger);
 
-    // Not connected: one filled "connect <channel>" button, no account line.
+    // Not connected: one outlined "connect <channel>" button (the sidebar's
+    // create is the page's one filled button), no account line.
     for (final (platform, label) in [
       ('YOUTUBE_SHORTS', 'เชื่อมต่อ YouTube Shorts'),
       ('INSTAGRAM_REELS', 'เชื่อมต่อ Instagram Reels'),
       ('FACEBOOK_REELS', 'เชื่อมต่อ Facebook Reels'),
     ]) {
       expect(_inCard(platform, find.text('ยังไม่ได้เชื่อม')), findsOneWidget);
-      expect(_inCard(platform, find.byType(FilledButton)), findsOneWidget);
+      expect(_inCard(platform, find.byType(FilledButton)), findsNothing);
+      expect(_inCard(platform, find.byType(OutlinedButton)), findsOneWidget);
       expect(_inCard(platform, find.text(label)), findsOneWidget);
       expect(_key('profile-platform-disconnect-$platform'), findsNothing);
     }

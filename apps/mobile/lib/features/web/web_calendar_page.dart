@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 
 import '../../core/layout/postdee_layout.dart';
 import '../../core/localization/postdee_text.dart';
+import '../../core/motion/postdee_motion_tokens.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../calendar/calendar_screen.dart';
@@ -20,8 +22,13 @@ import '../shared/postdee_date_format.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_skeleton.dart';
+import '../shared/postdee_time_zone_note.dart';
+import 'web_calendar_view_memory.dart';
 import 'web_page_header.dart';
 import 'web_shell_scope.dart';
+
+part 'web_calendar_day_create.dart';
+part 'web_calendar_post_chip.dart';
 
 /// The website's Calendar destination.
 ///
@@ -57,8 +64,10 @@ class WebCalendarPage extends StatelessWidget {
       loadSocialConnections: scope.loadSocialConnections,
       onOpenCalendarPostDetail: (post) => unawaited(scope.openPostDetail(post)),
       // A desktop window has room for the whole month, so the website opens
-      // on it; the phone keeps its week.
-      initialWeekView: !scope.wide,
+      // on it unless the member last chose the week; the phone keeps its
+      // week.
+      initialWeekView:
+          scope.wide ? WebCalendarViewMemory.cachedWeekView ?? false : true,
       layoutBuilder:
           scope.wide ? (context, view) => _WebCalendarLayout(view: view) : null,
     );
@@ -70,11 +79,17 @@ class WebCalendarPage extends StatelessWidget {
   }
 }
 
-/// Content-area width from which the day panel sits beside the grid and
-/// the period controls fit in the header row.
-const _splitMinWidth = 1100.0;
+/// Content-area width from which the day panel takes its full width.
+const _widePanelMinWidth = 1100.0;
+
+/// Content-area width from which the day panel sits beside the grid: a
+/// 1280 px laptop window (1032 px beside the sidebar) keeps it there with
+/// the narrower panel, a 1024 px window puts it under the grid.
+const _panelBesideMinWidth = 960.0;
 const _panelWidth = 320.0;
+const _narrowPanelWidth = 280.0;
 const _panelGap = 20.0;
+const _narrowPanelGap = AppTheme.spaceLg;
 const _monthCellHeight = 112.0;
 const _chipHeight = 22.0;
 const _chipGap = 3.0;
@@ -87,15 +102,46 @@ const _summaryBesideMinWidth = 960.0;
 /// "+N".
 const _maxMonthChips = 3;
 
-class _WebCalendarLayout extends StatelessWidget {
+class _WebCalendarLayout extends StatefulWidget {
   const _WebCalendarLayout({required this.view});
 
   final CalendarLayoutView view;
 
   @override
+  State<_WebCalendarLayout> createState() => _WebCalendarLayoutState();
+}
+
+class _WebCalendarLayoutState extends State<_WebCalendarLayout> {
+  /// The member switched views on this page, so a remembered view that
+  /// arrives later must not override that choice.
+  bool _chose = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!WebCalendarViewMemory.isLoaded) unawaited(_restoreView());
+  }
+
+  /// The page opened on the month before the remembered view was read;
+  /// switch once it arrives.
+  Future<void> _restoreView() async {
+    final week = await WebCalendarViewMemory.load();
+    if (!mounted || _chose || week == null) return;
+    if (week != widget.view.isWeekView) widget.view.showWeek(week);
+  }
+
+  void _chooseView(bool week) {
+    _chose = true;
+    widget.view.showWeek(week);
+    unawaited(WebCalendarViewMemory.save(week));
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final view = widget.view;
     return LayoutBuilder(builder: (context, constraints) {
-      final split = constraints.maxWidth >= _splitMinWidth;
+      final widePanel = constraints.maxWidth >= _widePanelMinWidth;
+      final beside = constraints.maxWidth >= _panelBesideMinWidth;
       final title = keepWordsTogether(
           webDestinationTitle(context, WebDestination.calendar));
       return Column(
@@ -105,26 +151,44 @@ class _WebCalendarLayout extends StatelessWidget {
           PostDeeWebPageHeader(
             title: title,
             actions: [
-              if (split) _PeriodControls(view: view),
-              _ViewSwitch(view: view),
+              _ViewSwitch(view: view, onChoose: _chooseView),
               _RefreshButton(view: view),
               _CreateButton(view: view),
             ],
-            // A narrower window moves the period controls to their own row
-            // instead of squeezing the title.
-            bottom: split
-                ? null
-                : Padding(
-                    padding: const EdgeInsets.only(bottom: AppTheme.spaceMd),
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: _PeriodControls(view: view),
+            // The period controls and the time zone line have their own row
+            // under the title at every width, so a long month or week range
+            // in any language never squeezes the title or the actions.
+            bottom: Padding(
+              padding: const EdgeInsets.only(bottom: AppTheme.spaceMd),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Wrap(
+                  spacing: AppTheme.spaceLg,
+                  runSpacing: AppTheme.spaceSm,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    _PeriodControls(view: view),
+                    // Said once for the page: every time on it is the
+                    // member's clock.
+                    Text(
+                      postDeeLocalTimeZoneNote(context,
+                          now: WebCalendarPage.debugNow?.call()),
+                      key: const ValueKey('web-calendar-time-zone'),
+                      style: AppTheme.labelText,
                     ),
-                  ),
+                  ],
+                ),
+              ),
+            ),
           ),
           Expanded(
             child: PostDeeWebPageBody(
-              child: _CalendarBody(view: view, split: split),
+              child: _CalendarBody(
+                view: view,
+                beside: beside,
+                panelWidth: widePanel ? _panelWidth : _narrowPanelWidth,
+                gap: widePanel ? _panelGap : _narrowPanelGap,
+              ),
             ),
           ),
         ],
@@ -205,7 +269,8 @@ class _PeriodControls extends StatelessWidget {
               minimumSize: const Size(0, PostDeeWebMetrics.headerActionSize),
               padding: const EdgeInsets.symmetric(horizontal: AppTheme.spaceMd),
             ),
-            child: PostDeeBalancedWrap(child: Text(postDeeText(context, 'วันนี้', 'Today'))),
+            child: PostDeeBalancedWrap(
+                child: Text(postDeeText(context, 'วันนี้', 'Today'))),
           ),
         ),
       ],
@@ -216,9 +281,12 @@ class _PeriodControls extends StatelessWidget {
 /// "เดือน / สัปดาห์": two segments, the selected one mint with the
 /// selected-choice outline.
 class _ViewSwitch extends StatelessWidget {
-  const _ViewSwitch({required this.view});
+  const _ViewSwitch({required this.view, required this.onChoose});
 
   final CalendarLayoutView view;
+
+  /// Shows the week for true and the month for false, and remembers it.
+  final ValueChanged<bool> onChoose;
 
   @override
   Widget build(BuildContext context) {
@@ -229,14 +297,14 @@ class _ViewSwitch extends StatelessWidget {
           key: const ValueKey('web-calendar-view-month'),
           label: postDeeText(context, 'เดือน', 'Month'),
           selected: !view.isWeekView,
-          onTap: () => view.showWeek(false),
+          onTap: () => onChoose(false),
         ),
         const SizedBox(width: AppTheme.spaceXs),
         _Segment(
           key: const ValueKey('web-calendar-view-week'),
           label: postDeeText(context, 'สัปดาห์', 'Week'),
           selected: view.isWeekView,
-          onTap: () => view.showWeek(true),
+          onTap: () => onChoose(true),
         ),
       ],
     );
@@ -342,7 +410,8 @@ class _CreateButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: AppTheme.spaceLg),
         ),
         icon: const Icon(Icons.add_rounded, size: 20),
-        label: PostDeeBalancedWrap(child: Text(postDeeText(context, 'สร้างโพสต์', 'Create post'))),
+        label: PostDeeBalancedWrap(
+            child: Text(postDeeText(context, 'สร้างโพสต์', 'Create post'))),
       ),
     );
   }
@@ -405,10 +474,20 @@ class _OutlinedIconButton extends StatelessWidget {
 // -------------------------------------------------------------------- body
 
 class _CalendarBody extends StatelessWidget {
-  const _CalendarBody({required this.view, required this.split});
+  const _CalendarBody({
+    required this.view,
+    required this.beside,
+    required this.panelWidth,
+    required this.gap,
+  });
 
   final CalendarLayoutView view;
-  final bool split;
+
+  /// The day panel sits beside the grid, [panelWidth] wide after [gap];
+  /// otherwise it moves under the grid.
+  final bool beside;
+  final double panelWidth;
+  final double gap;
 
   @override
   Widget build(BuildContext context) {
@@ -429,19 +508,19 @@ class _CalendarBody extends StatelessWidget {
           errorNotice,
           const SizedBox(height: AppTheme.spaceMd),
         ],
-        if (split)
+        if (beside)
           Row(
             key: const ValueKey('web-calendar-split'),
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(child: grid),
-              const SizedBox(width: _panelGap),
-              SizedBox(width: _panelWidth, child: panel),
+              SizedBox(width: gap),
+              SizedBox(width: panelWidth, child: panel),
             ],
           )
         else ...[
           grid,
-          const SizedBox(height: _panelGap),
+          SizedBox(height: gap),
           panel,
         ],
       ],
@@ -784,57 +863,70 @@ class _MonthDayCell extends StatelessWidget {
         bottom:
             lastRow ? BorderSide.none : BorderSide(color: AppTheme.borderSoft),
       ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: _monthCellHeight),
-        child: Padding(
-          padding: const EdgeInsets.all(AppTheme.spaceSm - 2),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: _DayNumber(
-                  day: day,
-                  today: today,
-                  selected: selected,
-                  muted: !inMonth,
-                ),
-              ),
-              for (final post in shown) ...[
-                const SizedBox(height: _chipGap),
-                _PostChip(view: view, post: post),
-              ],
-              if (more > 0) ...[
-                const SizedBox(height: _chipGap),
-                ExcludeSemantics(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: AppTheme.spaceXs),
-                    child: Text(
-                      '+$more',
-                      key: ValueKey('web-calendar-more-${_dayKey(day)}'),
-                      maxLines: 1,
-                      style: AppTheme.uiFont(
-                        fontSize: AppTheme.fontCaption,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.textSecondary,
-                      ),
+      // The hover "+" floats in the corner above the day's first chip, so
+      // the chips sit where they always did.
+      child: Stack(
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: _monthCellHeight),
+            child: Padding(
+              padding: const EdgeInsets.all(AppTheme.spaceSm - 2),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: _DayNumber(
+                      day: day,
+                      today: today,
+                      selected: selected,
+                      muted: !inMonth,
                     ),
                   ),
-                ),
-              ],
-            ],
+                  for (final post in shown) ...[
+                    const SizedBox(height: _chipGap),
+                    _PostChip(view: view, post: post),
+                  ],
+                  if (more > 0) ...[
+                    const SizedBox(height: _chipGap),
+                    ExcludeSemantics(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: AppTheme.spaceXs),
+                        child: Text(
+                          '+$more',
+                          key: ValueKey('web-calendar-more-${_dayKey(day)}'),
+                          maxLines: 1,
+                          style: AppTheme.uiFont(
+                            fontSize: AppTheme.fontCaption,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ),
-        ),
+          PositionedDirectional(
+            top: 2,
+            end: 2,
+            child: _DayCreateButton(view: view, day: day),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// A day the seller can pick: the cell (or week column) itself is the
-/// button, and the post chips inside it stay their own buttons. The
-/// selected day is mint with a 2 px outline.
-class _SelectableDay extends StatelessWidget {
+/// A day the seller can pick: the whole cell (or week column) is the
+/// button, and the post chips and the hover "+" inside it stay their own
+/// buttons. The selected day is mint with a 2 px outline. A day from today
+/// on also offers "create a post for this day" to screen readers as an
+/// action of the cell.
+class _SelectableDay extends StatefulWidget {
   const _SelectableDay({
     required this.view,
     required this.day,
@@ -852,30 +944,58 @@ class _SelectableDay extends StatelessWidget {
   final Widget child;
 
   @override
+  State<_SelectableDay> createState() => _SelectableDayState();
+}
+
+class _SelectableDayState extends State<_SelectableDay> {
+  bool _hovered = false;
+
+  void _setHovered(bool hovered) {
+    if (_hovered != hovered) setState(() => _hovered = hovered);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final view = widget.view;
+    final day = widget.day;
     void select() => view.selectDay(day);
+    final canCreate = _dayTakesNewPost(view, day);
     return Semantics(
       key: ValueKey('web-calendar-day-${_dayKey(day)}'),
       container: true,
       button: true,
-      selected: selected,
+      selected: widget.selected,
       label: view.dayLabel(day),
       onTap: select,
-      child: PostDeePressFeedback(
-        child: Material(
-          color: background,
-          child: InkWell(
-            onTap: select,
-            excludeFromSemantics: true,
-            child: Container(
-              decoration: BoxDecoration(border: border),
-              foregroundDecoration: selected
-                  ? BoxDecoration(
-                      border:
-                          Border.all(color: AppTheme.selectedOutline, width: 2),
-                    )
-                  : null,
-              child: child,
+      customSemanticsActions: canCreate
+          ? {
+              CustomSemanticsAction(
+                      label: _createForDayLabel(context, view, day)):
+                  () => _createPostOnDay(context, view, day),
+            }
+          : null,
+      child: MouseRegion(
+        onEnter: (_) => _setHovered(true),
+        onExit: (_) => _setHovered(false),
+        child: _DayHover(
+          hovered: _hovered,
+          child: PostDeePressFeedback(
+            child: Material(
+              color: widget.background,
+              child: InkWell(
+                onTap: select,
+                excludeFromSemantics: true,
+                child: Container(
+                  decoration: BoxDecoration(border: widget.border),
+                  foregroundDecoration: widget.selected
+                      ? BoxDecoration(
+                          border: Border.all(
+                              color: AppTheme.selectedOutline, width: 2),
+                        )
+                      : null,
+                  child: widget.child,
+                ),
+              ),
             ),
           ),
         ),
@@ -943,98 +1063,6 @@ String _timeOf(CalendarLayoutView view, CalendarPostResult post) {
   // Calendar times are already in the display time zone; format the wall
   // clock as it is.
   return postDeeTime(DateTime(at.year, at.month, at.day, at.hour, at.minute));
-}
-
-/// A post inside a day: its time and caption on the status tint. [twoLines]
-/// gives the week view's taller chip.
-class _PostChip extends StatelessWidget {
-  const _PostChip({
-    required this.view,
-    required this.post,
-    this.twoLines = false,
-  });
-
-  final CalendarLayoutView view;
-  final CalendarPostResult post;
-  final bool twoLines;
-
-  @override
-  Widget build(BuildContext context) {
-    final info = postStatusInfo(post,
-        languageCode: postDeeLanguageCode(context), compact: true);
-    final time = _timeOf(view, post);
-    final caption = _oneLineCaption(post);
-    final ink = info.foreground;
-    final timeStyle = AppTheme.uiFont(
-        fontSize: AppTheme.fontCaption,
-        fontWeight: FontWeight.w600,
-        color: ink);
-    final captionStyle = AppTheme.uiFont(
-        fontSize: AppTheme.fontCaption,
-        fontWeight: FontWeight.w400,
-        color: ink);
-    final shape = RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppTheme.radiusSm));
-    void open() => _openPost(context, view, post);
-    final content = twoLines
-        ? Padding(
-            padding: const EdgeInsets.symmetric(
-                horizontal: AppTheme.spaceSm, vertical: AppTheme.spaceXs + 2),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(time, maxLines: 1, style: timeStyle),
-                if (caption.isNotEmpty)
-                  PostDeeBalancedWrap(child: Text(caption,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: captionStyle)),
-              ],
-            ),
-          )
-        : SizedBox(
-            height: MediaQuery.textScalerOf(context).scale(_chipHeight),
-            child: Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: AppTheme.spaceXs + 2),
-              // One run of text, so a narrow cell cuts the caption (and at
-              // worst the time) instead of overflowing.
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Text.rich(
-                  TextSpan(children: [
-                    TextSpan(text: time, style: timeStyle),
-                    if (caption.isNotEmpty)
-                      TextSpan(text: ' $caption', style: captionStyle),
-                  ]),
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ),
-          );
-    return Semantics(
-      key: ValueKey('web-calendar-chip-${post.id}'),
-      button: true,
-      label: '$time $caption ${info.label}',
-      onTap: open,
-      child: PostDeePressFeedback(
-        child: ExcludeSemantics(
-          child: Material(
-            color: info.background,
-            shape: shape,
-            child: InkWell(
-              onTap: open,
-              customBorder: shape,
-              child: content,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _WeekGrid extends StatelessWidget {
@@ -1134,6 +1162,8 @@ class _WeekDayColumn extends StatelessWidget {
                   const SizedBox(width: AppTheme.spaceXs),
                   _DayNumber(
                       day: day, today: today, selected: selected, muted: false),
+                  const Spacer(),
+                  _DayCreateButton(view: view, day: day),
                 ],
               ),
             ),
@@ -1230,8 +1260,11 @@ class _DayPanel extends StatelessWidget {
                           horizontal: AppTheme.spaceSm),
                     ),
                     icon: const Icon(Icons.add_rounded, size: 18),
-                    label: PostDeeBalancedWrap(child: Text(postDeeText(context, 'สร้างโพสต์ในวันที่เลือก',
-                        'Create post for this day'))),
+                    label: PostDeeBalancedWrap(
+                        child: Text(postDeeText(
+                            context,
+                            'สร้างโพสต์ในวันที่เลือก',
+                            'Create post for this day'))),
                   ),
               ],
             ),
@@ -1323,7 +1356,8 @@ class _EmptyDay extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          PostDeeBalancedWrap(child: Text(
+          PostDeeBalancedWrap(
+              child: Text(
             keepWordsTogether(view.platformFilter == 'all'
                 ? postDeeText(
                     context, 'วันที่เลือกยังไม่มีโพสต์', 'No posts on this day')
@@ -1337,8 +1371,9 @@ class _EmptyDay extends StatelessWidget {
               key: const ValueKey('web-calendar-back-to-today'),
               onPressed: view.showToday,
               style: linkStyle,
-              child:
-                  PostDeeBalancedWrap(child: Text(postDeeText(context, 'กลับไปวันนี้', 'Back to today'))),
+              child: PostDeeBalancedWrap(
+                  child: Text(
+                      postDeeText(context, 'กลับไปวันนี้', 'Back to today'))),
             ),
           if (next != null)
             TextButton.icon(
@@ -1347,10 +1382,11 @@ class _EmptyDay extends StatelessWidget {
               style: linkStyle,
               iconAlignment: IconAlignment.end,
               icon: const Icon(Icons.chevron_right_rounded, size: 20),
-              label: PostDeeBalancedWrap(child: Text(postDeeText(
-                  context,
-                  'โพสต์ถัดไป · ${postDeeDate(next, languageCode: language)}',
-                  'Next post · ${postDeeDate(next, languageCode: language)}'))),
+              label: PostDeeBalancedWrap(
+                  child: Text(postDeeText(
+                      context,
+                      'โพสต์ถัดไป · ${postDeeDate(next, languageCode: language)}',
+                      'Next post · ${postDeeDate(next, languageCode: language)}'))),
             ),
         ],
       ),
@@ -1412,7 +1448,8 @@ class _DayPostRow extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          PostDeeBalancedWrap(child: Text(
+                          PostDeeBalancedWrap(
+                              child: Text(
                             shownCaption,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
@@ -1427,7 +1464,9 @@ class _DayPostRow extends StatelessWidget {
                             runSpacing: AppTheme.spaceXs,
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              PostDeeBalancedWrap(child: Text('$time ·', style: AppTheme.labelText)),
+                              PostDeeBalancedWrap(
+                                  child: Text('$time ·',
+                                      style: AppTheme.labelText)),
                               for (final platform in platforms)
                                 SocialPlatformLogo(
                                   key: ValueKey(

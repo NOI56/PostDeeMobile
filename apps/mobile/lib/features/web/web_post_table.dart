@@ -22,12 +22,17 @@ import '../shared/postdee_skeleton.dart';
 class WebPostTableColumns {
   const WebPostTableColumns._(this.channels, this.time, this.status);
 
-  /// Narrower time and status columns below [_roomyWidth] of table.
-  factory WebPostTableColumns.forWidth(double width) => width < _roomyWidth
-      ? const WebPostTableColumns._(104, 128, 136)
-      : const WebPostTableColumns._(120, 152, 168);
+  /// Narrower time and status columns below [_roomyWidth] of table, and
+  /// narrower still below [_tightWidth] (All posts with its details panel
+  /// beside it on a 1280 px laptop), so the caption keeps some room.
+  factory WebPostTableColumns.forWidth(double width) => width < _tightWidth
+      ? const WebPostTableColumns._(88, 112, 120)
+      : width < _roomyWidth
+          ? const WebPostTableColumns._(104, 128, 136)
+          : const WebPostTableColumns._(120, 152, 168);
 
   static const _roomyWidth = 820.0;
+  static const _tightWidth = 640.0;
 
   final double channels;
   final double time;
@@ -42,9 +47,11 @@ const _cellGap = AppTheme.spaceLg;
 const _rowPadding = EdgeInsets.symmetric(
     horizontal: AppTheme.spaceLg, vertical: AppTheme.spaceSm + 2);
 
-/// A clip thumbnail in its 9:16 frame, as small as a table row allows.
-const _thumbWidth = 28.0;
-const _thumbHeight = 50.0;
+/// A clip thumbnail in about its 9:16 frame. 34x60 (competitor study and
+/// owner-approved mockup 2026-12-22, up from 28x50) is large enough to tell
+/// clips apart and keeps a row at about 80 px.
+const _thumbWidth = 34.0;
+const _thumbHeight = 60.0;
 
 /// The faint header row: Post, Channels, Time, Status.
 class WebPostTableHeader extends StatelessWidget {
@@ -147,6 +154,7 @@ class WebPostTableRow extends StatelessWidget {
     this.loadVideoFrame = false,
     this.showDivider = true,
     this.roundBottom = false,
+    this.expanded,
   });
 
   final PostSummaryResult post;
@@ -172,6 +180,12 @@ class WebPostTableRow extends StatelessWidget {
   /// does not clip), so a hover or selection tint stays inside it.
   final bool roundBottom;
 
+  /// For a row of posts sent together that opens in place: whether its
+  /// channels show under it, said under the caption as "ดู N ช่อง" or
+  /// "ซ่อน" (owner-approved mockup 2026-12-22). Null for a row that does
+  /// not expand.
+  final bool? expanded;
+
   @override
   Widget build(BuildContext context) {
     final languageCode = postDeeLanguageCode(context);
@@ -190,7 +204,14 @@ class WebPostTableRow extends StatelessWidget {
       time,
       status.label,
     ].join(', ');
-
+    final expanded = this.expanded;
+    final channelCount = platforms.length;
+    final String? toggleLabel = expanded == null
+        ? null
+        : expanded
+            ? postDeeText(context, 'ซ่อน', 'Hide')
+            : postDeeText(context, 'ดู $channelCount ช่อง',
+                'Show $channelCount channels');
     final content = Padding(
       padding: _rowPadding,
       child: Row(children: [
@@ -242,6 +263,33 @@ class WebPostTableRow extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: AppTheme.captionText,
                     ),
+                  if (toggleLabel != null)
+                    Row(
+                      key: ValueKey('web-post-row-expand-${post.id}'),
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            toggleLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTheme.uiFont(
+                              fontSize: AppTheme.fontLabel,
+                              fontWeight: FontWeight.w600,
+                              color: AppTheme.accentCyanInk,
+                            ),
+                          ),
+                        ),
+                        // The arrow belongs to the "show" / "hide" words.
+                        Icon(
+                          expanded == true
+                              ? Icons.expand_less_rounded
+                              : Icons.expand_more_rounded,
+                          size: 18,
+                          color: AppTheme.accentCyanInk,
+                        ),
+                      ],
+                    ),
                 ],
               ),
             ),
@@ -287,7 +335,9 @@ class WebPostTableRow extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
+      expanded: expanded,
       label: rowLabel,
+      hint: toggleLabel,
       excludeSemantics: true,
       child: PostDeePressFeedback(
         child: Material(
@@ -385,5 +435,150 @@ class WebPostTableSkeleton extends StatelessWidget {
           ]),
         ),
     ]);
+  }
+}
+
+/// One channel of a row of posts sent together, opened in place under it
+/// (All posts, competitor study 2026-12-22, after Publer's "show each
+/// post"): the channel's logo and name (and the account it went to), its own
+/// time and its status in words. A tap opens that channel's post, as the
+/// "choose a channel" sheet did.
+class WebPostTableChannelRow extends StatelessWidget {
+  const WebPostTableChannelRow({
+    super.key,
+    required this.post,
+    required this.columns,
+    required this.onTap,
+    required this.now,
+    this.selected = false,
+    this.showDivider = true,
+    this.roundBottom = false,
+  });
+
+  final PostSummaryResult post;
+  final WebPostTableColumns columns;
+  final VoidCallback onTap;
+  final DateTime now;
+  final bool selected;
+  final bool showDivider;
+  final bool roundBottom;
+
+  @override
+  Widget build(BuildContext context) {
+    final languageCode = postDeeLanguageCode(context);
+    final platforms =
+        post.platforms.map(_platformFor).whereType<SocialPlatform>().toList();
+    final names = platforms.isEmpty
+        ? post.platforms.join(', ')
+        : platforms.map((p) => p.localizedLabel(languageCode)).join(', ');
+    final accounts = [
+      for (final value in post.platforms)
+        if (post.platformAccountNames[value] case final name?
+            when name.trim().isNotEmpty)
+          name.trim(),
+    ];
+    final status =
+        postStatusInfo(post, languageCode: languageCode, compact: true);
+    final sending = post.status.toUpperCase() == 'PUBLISHING' &&
+        !hasUnconfirmedDeliveryOutcome(post.platformResults);
+    final time = webPostTimeLabel(post, languageCode: languageCode, now: now);
+    final corners =
+        roundBottom ? const BorderRadius.vertical(bottom: _innerCorner) : null;
+    // The channel lines up with the caption above it.
+    const indent = _thumbWidth + AppTheme.spaceMd;
+    final content = Padding(
+      padding: _rowPadding.add(const EdgeInsetsDirectional.only(start: indent)),
+      child: Row(children: [
+        Expanded(
+          child: Row(children: [
+            for (final platform in platforms) ...[
+              SocialPlatformLogo(platform: platform, size: 20, flat: true),
+              const SizedBox(width: AppTheme.spaceSm),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    names,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.uiFont(
+                      fontSize: AppTheme.fontLabel,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textPrimary,
+                    ),
+                  ),
+                  if (accounts.isNotEmpty)
+                    Text(
+                      accounts.join(', '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.captionText,
+                    ),
+                ],
+              ),
+            ),
+          ]),
+        ),
+        const SizedBox(width: _cellGap),
+        SizedBox(
+          width: columns.time,
+          child: PostDeeBalancedWrap(
+            child: Text(
+              time,
+              maxLines: 2,
+              style: AppTheme.uiFont(
+                fontSize: AppTheme.fontLabel,
+                color: AppTheme.textSecondary,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: _cellGap),
+        SizedBox(
+          width: columns.status,
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: PostStatusPill(info: status, compact: true, sending: sending),
+          ),
+        ),
+      ]),
+    );
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: [names, ...accounts, time, status.label].join(', '),
+      excludeSemantics: true,
+      child: PostDeePressFeedback(
+        child: Material(
+          color: selected ? AppTheme.sel : AppTheme.glassDeep,
+          borderRadius: corners,
+          clipBehavior: roundBottom ? Clip.antiAlias : Clip.none,
+          child: InkWell(
+            key: ValueKey('web-post-channel-row-${post.id}'),
+            onTap: onTap,
+            hoverColor: AppTheme.borderSoft,
+            borderRadius: corners,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
+              decoration: BoxDecoration(
+                border: Border(
+                  left: BorderSide(
+                    color: selected ? AppTheme.accent : Colors.transparent,
+                    width: 3,
+                  ),
+                  bottom: showDivider
+                      ? BorderSide(color: AppTheme.borderSoft)
+                      : BorderSide.none,
+                ),
+              ),
+              child: content,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

@@ -9,6 +9,11 @@ import 'postdee_copy_clip_file_gone.dart';
 import 'postdee_copy_facebook_page.dart';
 import 'postdee_copy_channel_ready.dart';
 import 'postdee_copy_connect_first_guide.dart';
+import 'postdee_copy_web_composer_polish.dart';
+import 'postdee_copy_web_home_polish.dart';
+import 'postdee_copy_web_calendar_polish.dart';
+import 'postdee_copy_web_pages_polish.dart';
+import 'postdee_copy_web_time_zone.dart';
 import 'postdee_copy_first_post.dart';
 import 'postdee_copy_clip_gallery.dart';
 import 'postdee_copy_cloud_clip.dart';
@@ -41,6 +46,11 @@ const japaneseUiTranslations = <String, String>{
   ...channelReadyJapaneseUiTranslations,
   ...firstPostJapaneseUiTranslations,
   ...connectFirstGuideJapaneseUiTranslations,
+  ...webComposerPolishJapaneseUiTranslations,
+  ...webHomePolishJapaneseUiTranslations,
+  ...webCalendarPolishJapaneseUiTranslations,
+  ...webPagesPolishJapaneseUiTranslations,
+  ...webTimeZoneJapaneseUiTranslations,
   ...youTubeChannelJapaneseUiTranslations,
   ...instagramSignInJapaneseUiTranslations,
   ...instagramProAccountJapaneseUiTranslations,
@@ -4873,8 +4883,6 @@ const japaneseUiTranslations = <String, String>{
       '1チャンネルで',
   'On {count} channels':
       '{count}チャンネルで',
-  'Open to see why':
-      '開くと理由を確認できます',
   'Plan and credits':
       'プランとクレジット',
   'Plans':

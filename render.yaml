@@ -127,10 +127,10 @@ services:
       - key: SOCIAL_GROUP_CLEANUP
         value: "off"
       # Reminder channels (Instagram personal accounts, Facebook profiles and
-      # groups the member posts to after a push) stay off until the owner
-      # approves switching them on.
+      # groups the member posts to after a push): switched on by the owner on
+      # 2026-12-21. Rollback: "off" stops new ones.
       - key: REMINDER_CHANNELS
-        value: "off"
+        value: "on"
       # Publishing key of the free plan on PostPeer; account deletion also
       # removes PostPeer profiles with it.
       - key: POSTPEER_API_KEY

@@ -151,7 +151,10 @@ void main() {
     expect(_inTile('delivered', '3'), findsOneWidget);
     expect(_inTile('delivered', 'On 2 channels'), findsOneWidget);
     expect(_inTile('failed', '1'), findsOneWidget);
-    expect(_inTile('failed', 'Open to see why'), findsOneWidget);
+    // The attention strip says what to do once; the tile keeps the number.
+    expect(find.text('Open to see why'), findsNothing);
+    expect(find.byKey(const ValueKey('web-home-attention-failed-action')),
+        findsOneWidget);
     // The channels moved to the side column, one row each.
     expect(find.byKey(const ValueKey('web-home-tile-channels')), findsNothing);
     final summary = tester.getRect(find.byKey(const ValueKey('web-home-tiles')));
@@ -416,8 +419,10 @@ void main() {
     final summary = tester.getRect(find.byKey(const ValueKey('web-home-tiles')));
     expect(rail.width, 340);
     expect(rail.left, greaterThan(latest.right));
-    // Both columns start at the same line under the header.
-    expect(rail.top, summary.top);
+    // Both columns start at the same line under the header (the main column
+    // opens with its needs-attention strip since 2026-12-22).
+    expect(rail.top,
+        tester.getRect(find.byKey(const ValueKey('web-home-main'))).top);
     expect(latest.left, summary.left);
     expect(latest.width, summary.width);
   });
@@ -428,10 +433,12 @@ void main() {
         loadRecentPosts: () async => const [],
         week: () => const []);
     expect(tester.takeException(), isNull);
-    final card =
-        tester.getRect(find.byKey(const ValueKey('web-home-first-post')));
+    final main = tester.getRect(find.byKey(const ValueKey('web-home-main')));
     final rail = tester.getRect(find.byKey(const ValueKey('web-home-rail')));
-    expect(card.top, rail.top);
+    expect(main.top, rail.top);
+    expect(
+        tester.getRect(find.byKey(const ValueKey('web-home-first-post'))).left,
+        main.left);
   });
 
   testWidgets('at 1024 px the columns stack without overflowing',

@@ -50,7 +50,7 @@ void main() {
     await saveYouTubeAnswers(tester);
     await tapKey(tester, 'web-composer-schedule-later');
     await tapKey(tester, 'web-composer-schedule-time-0900');
-    expect(find.text('Schedule post'), findsOneWidget);
+    expect(find.text('Schedule 4 posts'), findsOneWidget);
 
     await tester.tap(submitButton());
     await tester.pumpAndSettle();
@@ -217,7 +217,7 @@ void main() {
 
     expect(find.text('Scheduling requires a paid plan (Starter or higher).'),
         findsOneWidget);
-    expect(find.text('Post'), findsOneWidget);
+    expect(find.text('Post to 1 channel'), findsOneWidget);
   });
 
   testWidgets('success shows in place and pops true from Calendar',

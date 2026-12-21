@@ -9,22 +9,23 @@ import '../../core/localization/postdee_text.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../posts/posts_screen.dart';
-import '../shared/post_send_group_sheet.dart';
 import '../shared/post_send_groups.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import 'web_page_header.dart';
 import 'web_post_table.dart';
+import 'web_posts_filters.dart';
 import 'web_shell_scope.dart';
 
-/// A status filter another page asked All posts to show (Home's tiles), until
-/// All posts applies it. The values are [PostsScreen]'s status filters.
+/// A status filter another page asked All posts to show (Home's tiles and its
+/// needs-attention strip), until All posts applies it. The values are
+/// [PostsScreen]'s status filters, shown as the status tabs.
 final _statusRequest = ValueNotifier<String?>(null);
 
 /// Opens the website's All posts with its status filter set to [status]
-/// (`PENDING`, `PUBLISHED`, `FAILED`, ...), the same values as the filter
-/// menu.
+/// (`PENDING`, `PUBLISHED`, `FAILED`, ...), the same values as the status
+/// tabs.
 void openWebPostsWithStatus(WebShellScope scope, String status) {
   _statusRequest.value = status;
   scope.open(WebDestination.posts);
@@ -34,8 +35,10 @@ void openWebPostsWithStatus(WebShellScope scope, String status) {
 @visibleForTesting
 void debugResetWebPostsStatusRequest() => _statusRequest.value = null;
 
-/// The website's All posts destination: a toolbar, a table of the seller's
-/// posts and a details panel beside it.
+/// The website's All posts destination: status tabs, a toolbar, a table of
+/// the seller's posts and a details panel beside it. A row of posts sent
+/// together opens in place to show each channel's status (competitor study
+/// 2026-12-22); each channel opens its own details.
 ///
 /// The list itself is [PostsScreen] with a table layout, so loading, paging,
 /// search and filters follow exactly the phone's rules, and the panel is
@@ -71,6 +74,15 @@ class _WebPostsPageState extends State<WebPostsPage> {
   /// a post that left it (canceled) closes the panel.
   var _checkSelection = false;
 
+  /// Rows of posts sent together that show their channels, by the row's
+  /// first post. Kept here so opening the panel (which moves the table in
+  /// the tree) keeps them open.
+  final _expandedRows = <String>{};
+
+  void _toggleRow(String leadId) => setState(() {
+        if (!_expandedRows.remove(leadId)) _expandedRows.add(leadId);
+      });
+
   @override
   void initState() {
     super.initState();
@@ -104,6 +116,7 @@ class _WebPostsPageState extends State<WebPostsPage> {
       // Another account never sees the previous one's open post.
       _selectedOwner = scope.ownerUserId;
       _selected = null;
+      _expandedRows.clear();
     }
     final screen = _opened
         ? PostsScreen(
@@ -176,6 +189,8 @@ class _WebPostsPageState extends State<WebPostsPage> {
       view: view,
       selected: selected,
       now: widget.now,
+      expandedRows: _expandedRows,
+      onToggleRow: _toggleRow,
       onSelect: _select,
       onClose: _closePanel,
       onChanged: () async {
@@ -191,19 +206,29 @@ class _WebPostsLayout extends StatelessWidget {
     required this.view,
     required this.selected,
     required this.now,
+    required this.expandedRows,
+    required this.onToggleRow,
     required this.onSelect,
     required this.onClose,
     required this.onChanged,
   });
 
   /// From this content width the panel sits beside the table; narrower, it
-  /// slides over the table as a drawer.
-  static const sidePanelMinWidth = 1100.0;
+  /// slides over the table as a drawer. A 1280 px window (1032 px of
+  /// content) keeps it beside the table; a 1024 px one gets the drawer.
+  static const sidePanelMinWidth = 1000.0;
   static const panelWidth = 400.0;
+
+  /// Beside the table below [roomyPanelMinWidth], so a 1280-1366 px laptop
+  /// keeps room for the table's columns (study 2026-12-22).
+  static const narrowPanelWidth = 360.0;
+  static const roomyPanelMinWidth = 1100.0;
 
   final PostsListView view;
   final PostSummaryResult? selected;
   final DateTime Function()? now;
+  final Set<String> expandedRows;
+  final ValueChanged<String> onToggleRow;
   final ValueChanged<PostSummaryResult> onSelect;
   final VoidCallback onClose;
   final VoidCallback onChanged;
@@ -218,6 +243,8 @@ class _WebPostsLayout extends StatelessWidget {
         view: view,
         selectedId: post?.id,
         now: now,
+        expandedRows: expandedRows,
+        onToggleRow: onToggleRow,
         onSelect: onSelect,
         endPadding: beside
             ? AppTheme.spaceXl
@@ -250,7 +277,11 @@ class _WebPostsLayout extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(child: table),
-            SizedBox(width: panelWidth, child: panel),
+            SizedBox(
+                width: width >= roomyPanelMinWidth
+                    ? panelWidth
+                    : narrowPanelWidth,
+                child: panel),
           ],
         );
       }
@@ -284,6 +315,8 @@ class _PostsTableArea extends StatelessWidget {
     required this.view,
     required this.selectedId,
     required this.now,
+    required this.expandedRows,
+    required this.onToggleRow,
     required this.onSelect,
     required this.endPadding,
   });
@@ -291,17 +324,23 @@ class _PostsTableArea extends StatelessWidget {
   final PostsListView view;
   final String? selectedId;
   final DateTime Function()? now;
+  final Set<String> expandedRows;
+  final ValueChanged<String> onToggleRow;
   final ValueChanged<PostSummaryResult> onSelect;
   final double endPadding;
 
   String _text(BuildContext context, String thai, String english) =>
       postDeeText(context, thai, english);
 
-  /// A row of posts sent together asks which channel to open first.
-  Future<void> _openRow(
-      BuildContext context, PostSendGroup<PostSummaryResult> row) async {
-    final post = await pickPostFromSendGroup(context, row);
-    if (post != null && context.mounted) onSelect(post);
+  /// One post opens its details; a row of posts sent together opens in
+  /// place to show each channel (each channel is its own post), instead of
+  /// first asking for a channel in a sheet.
+  void _openRow(PostSendGroup<PostSummaryResult> row) {
+    if (row.isGroup) {
+      onToggleRow(row.lead.id);
+    } else {
+      onSelect(row.lead);
+    }
   }
 
   bool _onScroll(ScrollNotification notification) {
@@ -342,6 +381,40 @@ class _PostsTableArea extends StatelessWidget {
           PostDeeWebMetrics.pageSidePadding -
           endPadding;
       final columns = WebPostTableColumns.forWidth(tableWidth);
+      // The table's lines: each row, and under an opened row of posts sent
+      // together, one line per channel.
+      final lines = <Widget Function({required bool last})>[];
+      for (final row in visible) {
+        final open = row.isGroup && expandedRows.contains(row.lead.id);
+        lines.add(({required bool last}) => WebPostTableRow(
+              key: ValueKey('web-posts-row-${row.lead.id}'),
+              post: row.display,
+              columns: columns,
+              now: clock,
+              isActive: isActive,
+              // An opened row marks the channel line that is open instead.
+              selected:
+                  !open && row.posts.any((post) => post.id == selectedId),
+              showId: !row.isGroup,
+              showDivider: !last,
+              roundBottom: last,
+              expanded: row.isGroup ? open : null,
+              onTap: () => _openRow(row),
+            ));
+        if (!open) continue;
+        for (final post in row.postsInChannelOrder) {
+          lines.add(({required bool last}) => WebPostTableChannelRow(
+                key: ValueKey('web-posts-channel-${post.id}'),
+                post: post,
+                columns: columns,
+                now: clock,
+                selected: post.id == selectedId,
+                showDivider: !last,
+                roundBottom: last,
+                onTap: () => onSelect(post),
+              ));
+        }
+      }
       return NotificationListener<ScrollNotification>(
         onNotification: _onScroll,
         child: CustomScrollView(
@@ -354,10 +427,13 @@ class _PostsTableArea extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (!view.ownerInvalidated)
+                    if (!view.ownerInvalidated) ...[
+                      WebPostsStatusTabs(view: view),
+                      const SizedBox(height: AppTheme.spaceMd),
                       _Toolbar(
                           view: view,
                           countLabel: showCount ? view.countLabel : null),
+                    ],
                     if (view.errorMessage != null) ...[
                       const SizedBox(height: AppTheme.spaceMd),
                       PostDeeNotice(
@@ -409,26 +485,14 @@ class _PostsTableArea extends StatelessWidget {
                             ),
                           )
                         : SliverList.builder(
-                            itemCount: visible.length + 1,
+                            itemCount: lines.length + 1,
                             itemBuilder: (context, index) {
                               if (index == 0) {
                                 return WebPostTableHeader(
-                                  columns: columns, roundTop: true);
+                                    columns: columns, roundTop: true);
                               }
-                              final row = visible[index - 1];
-                              return WebPostTableRow(
-                                key: ValueKey('web-posts-row-${row.lead.id}'),
-                                post: row.display,
-                                columns: columns,
-                                now: clock,
-                                isActive: isActive,
-                                selected: row.posts
-                                    .any((post) => post.id == selectedId),
-                                showId: !row.isGroup,
-                                showDivider: index < visible.length,
-                                roundBottom: index == visible.length,
-                                onTap: () => unawaited(_openRow(context, row)),
-                              );
+                              return lines[index - 1](
+                                  last: index == lines.length);
                             },
                           ),
                 ),
@@ -448,7 +512,8 @@ class _PostsTableArea extends StatelessWidget {
   }
 }
 
-/// Search, the three filter menus and the count, in one row.
+/// Search, the channel and date menus, "clear filters" while any filter is
+/// on, and the count, in one row.
 class _Toolbar extends StatelessWidget {
   const _Toolbar({required this.view, required this.countLabel});
 
@@ -510,13 +575,7 @@ class _Toolbar extends StatelessWidget {
                   ),
                 ),
               ),
-              _FilterMenu(
-                key: const ValueKey('web-posts-status-filter'),
-                label: text('สถานะ', 'Status'),
-                value: view.status,
-                options: view.statusOptions,
-                onChanged: view.onStatusChanged,
-              ),
+              // Status is the tabs above.
               _FilterMenu(
                 key: const ValueKey('web-posts-platform-filter'),
                 label: text('ช่องทาง', 'Channel'),
@@ -531,6 +590,7 @@ class _Toolbar extends StatelessWidget {
                 options: view.dateRangeOptions,
                 onChanged: view.onDateRangeChanged,
               ),
+              WebPostsClearFilters(view: view),
             ],
           ),
         ),

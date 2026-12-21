@@ -1,9 +1,16 @@
 part of 'link_in_bio_screen.dart';
 
-/// Content width from which the live preview sits beside the editor. Below
+/// Content width from which the live preview sits beside the editor: a
+/// 1280 px laptop window (968 px of content) and wider (competitor study
+/// 2026-12-22: it used to drop under the editor below about 1,412 px). Below
 /// it (a 1024 px window) the preview follows the editor card, so the editor
 /// keeps a usable width and the preview stays live.
-const _webTwoPaneMinWidth = 1100.0;
+const _webTwoPaneMinWidth = 900.0;
+
+/// Content width from which the preview column has the mockup's room
+/// around the phone; narrower two-pane pages give it just the phone's
+/// width, so the editor keeps about 620 px at 1280.
+const _webPreviewPaneFullMinWidth = 1100.0;
 
 /// Header width below which Copy link shows its icon only, so the title,
 /// the status and the publish button keep their room.
@@ -32,6 +39,9 @@ extension _LinkInBioWebLayout on _LinkInBioScreenState {
       final contentWidth =
           constraints.maxWidth - 2 * PostDeeWebMetrics.pageSidePadding;
       final twoPane = contentWidth >= _webTwoPaneMinWidth;
+      final previewWidth = contentWidth >= _webPreviewPaneFullMinWidth
+          ? _webPreviewPaneWidth
+          : _webPhoneWidth;
       final editor = SingleChildScrollView(
           key: const ValueKey('link-in-bio-content'),
           controller: _scrollController,
@@ -73,7 +83,7 @@ extension _LinkInBioWebLayout on _LinkInBioScreenState {
                                         const SizedBox(
                                             width: AppTheme.spaceXl),
                                         SizedBox(
-                                            width: _webPreviewPaneWidth,
+                                            width: previewWidth,
                                             child: _webPreviewPane(
                                                 scrolls: true)),
                                       ])
@@ -218,6 +228,11 @@ extension _LinkInBioWebLayout on _LinkInBioScreenState {
                                         'Publish changes')
                                     : localizeLinkInBioMessage(
                                         context, 'เผยแพร่'))))),
+                    // Last, as on every website page header.
+                    if (PostDeeWebNotificationsButton.isAvailable(context)) ...[
+                      const SizedBox(width: AppTheme.spaceSm),
+                      const PostDeeWebNotificationsButton(),
+                    ],
                   ]);
                 }))));
   }
@@ -396,13 +411,14 @@ extension _LinkInBioWebLayout on _LinkInBioScreenState {
                   ],
                 ])),
             const SizedBox(width: AppTheme.spaceMd),
-            // The card's one filled action; publishing lives in the header.
+            // Outlined (competitor study 2026-12-22): "เผยแพร่" in the header
+            // is the page's one filled button.
             BioUiPress(
                 enabled: addEnabled,
-                child: FilledButton.icon(
+                child: OutlinedButton.icon(
                     key: const ValueKey('link-in-bio-add'),
                     onPressed: addEnabled ? _showAddLinkSheet : null,
-                    style: FilledButton.styleFrom(
+                    style: OutlinedButton.styleFrom(
                         minimumSize: const Size(
                             0, PostDeeWebMetrics.headerActionSize)),
                     icon: const Icon(Icons.add, size: 18),
@@ -421,6 +437,18 @@ extension _LinkInBioWebLayout on _LinkInBioScreenState {
               const SizedBox(height: AppTheme.spaceXs),
               LinkInBioText('เช่น ร้านค้า สินค้า หรือช่องทางติดต่อ',
                   textAlign: TextAlign.center, style: AppTheme.labelText),
+              // How sellers usually start (competitor study 2026-12-22);
+              // shown only while the store has no links.
+              const SizedBox(height: AppTheme.spaceMd),
+              PostDeeBalancedWrap(
+                  child: Text(
+                      keepWordsTogether(linkInBioText(
+                          context,
+                          'เริ่มที่ 3–5 ลิงก์ ลิงก์ที่อยากให้กดที่สุดไว้บนสุด',
+                          'Start with 3–5 links. Put the one you most want tapped at the top.')),
+                      key: const ValueKey('link-in-bio-web-links-tip'),
+                      textAlign: TextAlign.center,
+                      style: AppTheme.labelText)),
             ]))
       else
         ReorderableList(

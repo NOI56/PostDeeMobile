@@ -400,24 +400,42 @@ class _WebKindGroupCard extends StatelessWidget {
         !s._isTransferConfirmationOpen &&
         !s._isFacebookPageSheetOpen &&
         !s._isWebOpenSheetOpen;
+    final key = ValueKey('profile-platform-add-${brand.apiValue}');
+    final onPressed = s._actionsLocked ? null : () => s._connect(brand);
+    final labelText = PostDeeBalancedWrap(
+        child: Text(label, semanticsLabel: '$label ${s._brandName(brand)}'));
+    // The website's sidebar already holds the page's one filled button, so
+    // the card's Add is outlined there; the phone keeps its filled Add.
     return Align(
       alignment: AlignmentDirectional.centerStart,
-      child: PostDeePressFeedback(
-        child: FilledButton(
-          key: ValueKey('profile-platform-add-${brand.apiValue}'),
-          onPressed: s._actionsLocked ? null : () => s._connect(brand),
-          style: automatic._buttonSize,
-          child: spinning
-              ? const SizedBox.square(
-                  dimension: 16,
-                  child: CircularProgressIndicator(
-                      strokeWidth: 2, color: Colors.white),
-                )
-              : PostDeeBalancedWrap(
-                  child: Text(label,
-                      semanticsLabel: '$label ${s._brandName(brand)}')),
-        ),
-      ),
+      child: s.widget.webLayout
+          ? PostDeePressFeedback(
+              child: OutlinedButton(
+                key: key,
+                onPressed: onPressed,
+                style: automatic._buttonSize,
+                child: spinning
+                    ? const SizedBox.square(
+                        dimension: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : labelText,
+              ),
+            )
+          : PostDeePressFeedback(
+              child: FilledButton(
+                key: key,
+                onPressed: onPressed,
+                style: automatic._buttonSize,
+                child: spinning
+                    ? const SizedBox.square(
+                        dimension: 16,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white),
+                      )
+                    : labelText,
+              ),
+            ),
     );
   }
 

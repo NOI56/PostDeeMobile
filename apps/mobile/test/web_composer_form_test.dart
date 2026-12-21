@@ -23,7 +23,8 @@ void main() {
       await harness.pump(tester);
 
       expect(
-          find.text('Choose a video file from your computer'), findsOneWidget);
+          find.text('Drag a video here or choose a file from your computer'),
+          findsOneWidget);
       await pickWebVideo(tester, picker, webVideo());
 
       expect(find.byKey(const ValueKey('web-composer-video-name')),

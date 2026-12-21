@@ -1976,8 +1976,6 @@ const portugueseAccountUiTranslations = <String, String>{
       'Em {count} canais',
   'Failed in the last 7 days':
       'Com falha nos últimos 7 dias',
-  'Open to see why':
-      'Abra para ver o motivo',
   'No failed posts':
       'Nenhum post com falha',
   'Connected channels':

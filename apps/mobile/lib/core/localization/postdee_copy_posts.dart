@@ -437,7 +437,6 @@ const postUiTranslations = <String, (String, String)>{
     'Gửi thất bại trong 7 ngày qua',
     'Hindi naipadala sa nakaraang 7 araw'
   ),
-  'Open to see why': ('Mở để xem lý do', 'Buksan para makita kung bakit'),
   'No failed posts': ('Không có bài đăng gửi thất bại', 'Walang post na hindi naipadala'),
   'Connected channels': ('Kênh đã kết nối', 'Mga nakakonektang channel'),
   'All channels connected': ('Đã kết nối đủ các kênh', 'Nakakonekta na ang lahat ng channel'),

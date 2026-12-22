@@ -20,6 +20,11 @@
 - Checked in Chromium: seven languages at 49 widths from 320 to 1920 px, text
   contrast in both modes with axe-core and a script, the button by mouse and
   keyboard, and going on into the app. Not seen on a real phone or in Safari.
+- Then on phones (owner: "ได้" to fixing it first): the green band, the channel
+  row and the footer have their space above and below again (the side padding's
+  short form had removed it). The calendar picture shows each clip above its
+  time up to 980 px and the stats picture has two numbers per row on phones;
+  both had text outside its box. All older than the dark mode.
 - Not changed: the Terms and Privacy pages and `/tokushoho` still follow the
   device's own setting.
 

@@ -288,7 +288,7 @@ html[data-theme="dark"] #site .theme .moon { display: none; }
 #site .mini-week i { height: 58px; border-radius: 8px; }
 #site .caption-card { width: 100%; max-width: 420px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
 #site .caption-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 15px; }
-#site .caption-top span { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line-ui); font-size: 13px; display: flex; align-items: center; color: var(--ink-2); }
+#site .caption-top span { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line-ui); font-size: 13px; display: flex; align-items: center; color: var(--ink-2); white-space: nowrap; }
 #site .caption-card p { font-size: 15px; line-height: 1.6; }
 #site .caption-card .btn { align-self: flex-start; }
 #site .store-art { gap: 28px; flex-wrap: wrap; }
@@ -402,6 +402,10 @@ html:is([data-lang="es"], [data-lang="pt"], [data-lang="tl"]) #site .menu a { fo
 }
 @media (max-width: 980px) {
   #site h1 { font-size: 52px; }
+  /* The clip above its time: side by side the time left its box. */
+  #site .day { padding: 6px; }
+  #site .post { flex-direction: column; align-items: stretch; gap: 4px; padding: 4px; font-size: 11px; line-height: 1.3; text-align: center; }
+  #site .post i { width: 100%; height: 28px; }
   #site .steps { grid-template-columns: 1fr; max-width: 560px; }
   #site .cards { grid-template-columns: 1fr; }
   #site .duo { grid-template-columns: 1fr; gap: 40px; }
@@ -421,10 +425,14 @@ html:is([data-lang="es"], [data-lang="pt"], [data-lang="tl"]) #site .menu a { fo
   #site .theme { margin-right: 0; }
   #site .lang { margin-right: 6px; }
   #site .btn-sign-in { margin-right: 8px; }
+  /* Room for the calendar picture's seven days. */
+  #site .mock-side { display: none; }
 }
 @media (max-width: 640px) {
   #site { font-size: 16px; }
-  #site .wrap { padding: 0 20px; }
+  /* Sides only: the short form also took the space above and below the
+     channel row, the green band and the footer. */
+  #site .wrap { padding-left: 20px; padding-right: 20px; }
   #site .top-row, html[data-lang] #site .top-row { height: 64px; gap: 8px; }
   #site .brand img { height: 28px; }
   #site .btn-sign-in { display: none; }
@@ -442,15 +450,18 @@ html:is([data-lang="es"], [data-lang="pt"], [data-lang="tl"]) #site .menu a { fo
   #site .store b { font-size: 16px; }
   #site .store-qr { display: none; }
   #site .shot { margin-top: 24px; }
-  #site .mock-side { display: none; }
   #site .browser-body { min-height: 300px; }
   #site .week { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   #site .week .day:nth-child(n+5) { display: none; }
+  #site .mock-main { padding: 14px; }
   #site .phone { display: none; }
   #site .sec { padding: 64px 0; }
   #site h2 { font-size: 30px; }
   #site .sub { font-size: 17px; }
-  #site .card-art { height: auto; min-height: 240px; }
+  #site .card-art { height: auto; min-height: 240px; padding: 24px 16px; }
+  /* Two by two: four numbers in a row ran into each other. */
+  #site .stats-card { padding: 16px; }
+  #site .stats-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 8px; }
   #site .card-text { padding: 24px; }
   #site .card-text h3 { font-size: 22px; }
   #site .plans { grid-template-columns: 1fr; }
@@ -461,6 +472,7 @@ html:is([data-lang="es"], [data-lang="pt"], [data-lang="tl"]) #site .menu a { fo
   #site .phone-small .ps { height: 52px; }
   #site summary { font-size: 17px; }
   #site details p { padding-right: 0; font-size: 16px; }
+  #site .final-in { padding-top: 64px; padding-bottom: 64px; }
   #site .final h2 { font-size: 32px; }
   #site .foot-cols { grid-template-columns: 1fr; }
 }

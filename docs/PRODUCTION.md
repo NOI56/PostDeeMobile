@@ -4,6 +4,32 @@
 แผนการตั้งค่าสำหรับการทดสอบแบบปิดบน Google Play อยู่ที่
 `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`
 
+## อัปเดตเว็บไซต์ `postdee.app` เป็น main `9cd19c4b` (ปุ่มดาวน์โหลดแอปจาก Google Play และป้าย iPhone "เร็วๆ นี้" PR #770) — 22 ธันวาคม 2026
+
+- **ที่มา:** เจ้าของบอกว่าเว็บยังไม่มีปุ่มดาวน์โหลด อยากให้กดแล้วไปดาวน์โหลดบน Android ส่วน iPhone เขียนว่าเร็วๆ นี้ ผมถามว่า “ให้ผมเอาขึ้นเว็บจริง postdee.app ต่อเลยไหม?” พร้อมบอกว่าย้อนกลับได้ เจ้าของตอบ “ขึ้นเว็บจริงเลย”
+- **ความเข้ากันกับ API:** API Production รัน `57478b57` ตามบันทึกล่าสุด; ตั้งแต่เว็บตัวก่อน `5ec818e7` ไม่มีการแก้ `apps/api`, `shared` หรือ `apps/mobile/lib/core/network`; `/health` และ `/ready` ตอบ 200
+- **หลักฐาน CI:** รอบ `ci.yml` 50979988604 บน head `2f0fa00d` ผ่านทั้ง Backend API และ Flutter Mobile; main ไม่ขยับระหว่างตรวจกับ merge และไฟล์หลัง merge ตรงกับ head ที่ตรวจ; เว็บ Staging รัน commit เดียวกัน (deployment `52740747`)
+- **Build:** worktree แยก detached `E:/PostDeeBuild/web-get-app-src` ที่ `9cd19c4b5545cd33bcd9d9cc883bb0f87ab2841b` (มีเพียงไฟล์ Windows ที่ Flutter สร้าง 3 ไฟล์เปลี่ยน) `flutter build web --release --no-pub` ด้วย `production.local.json` ของ root checkout และ `SENTRY_DSN` ว่าง ไม่ใส่ `POSTDEE_STAGING_BUILD`; `main.dart.js` 8,556,895 ไบต์ SHA-256 `4735df121f52ea1a…` มีที่อยู่ API แค่ `postdee-api.onrender.com` และไม่มีคำว่า `STAGING`; ใส่ `_headers` ชุดเดิม
+- **จุดย้อนกลับ:** Cloudflare Pages `postdee-web` deployment `6e08ac32` (main `5ec818e7`, `main.dart.js` `6bb533393e2b1f73…` ที่ `postdee.app` เสิร์ฟอยู่ก่อนอัปโหลด)
+- **อัปโหลด:** เช็กว่า deployment ล่าสุดยังเป็น `6e08ac32` แล้ว `wrangler pages deploy` (4.169.0) ติดป้าย commit `9cd19c4b`: deployment `000b5d82`
+- **ตรวจ:** `main.dart.js` SHA-256 `4735df121f52ea1a…` ตรงกับไฟล์ที่ build ทั้ง `postdee.app`, `app.postdee.link`, `postdee-web.pages.dev` และ `000b5d82.postdee-web.pages.dev`; `/`, `main.dart.js` และ `/app/` ของสาม host แรกตอบ 200 พร้อม `cache-control: no-cache`, `x-robots-tag: noindex, nofollow` และ `x-frame-options: DENY`; ในเบราว์เซอร์ หน้าแรกที่ 1440 และ 375 px มีปุ่มครบ ไม่เลื่อนซ้ายขวา ไม่โหลดไฟล์แอป และ QR ขึ้น; กดปุ่มแล้วเปิดหน้า PostDee ใน Google Play; ลิงก์เก่า `/#/calendar` พาไปหน้าเข้าสู่ระบบ ไม่มีแถบ STAGING และไม่มี error ใน console
+- **ผลต่อลูกค้า:** หน้าแรกมีปุ่ม Google Play กับป้าย "แอปสำหรับ iPhone เร็วๆ นี้" สามจุด และ QR ในช่วง "คอมและมือถือ"; หน้าเข้าสู่ระบบบนมือถือ Android มีปุ่มดาวน์โหลดแอป และบน iPhone บอกว่าแอปจะมาเร็วๆ นี้; หน้าแรกบนมือถือไม่เลื่อนซ้ายขวาแล้ว; แอปมือถือไม่เปลี่ยน
+- **ไม่ได้ทำ / ไม่ได้แตะ:** API Production, environment variable, ฐานข้อมูล, Firebase, กฎ CORS, DNS; ยังไม่ได้สแกน QR ด้วยมือถือจริง (ถอดรหัสด้วยสคริปต์แล้วได้ลิงก์ถูกต้อง) และยังไม่ได้เปิดบน iPhone จริง (ข้อความ iPhone ตรวจด้วย widget test)
+- **วิธีย้อนกลับ:** Cloudflare Pages: Rollback `postdee-web` ไป deployment `6e08ac32` ทำได้ในไม่กี่นาที
+
+## อัปเดตเว็บไซต์ `postdee.app` เป็น main `5ec818e7` (โหมดมืดสีดำนุ่ม PR #766, การ์ดแจ้งเตือนแบบใหม่ PR #767, หน้าเว็บชุดที่ 2 PR #764) — 22 ธันวาคม 2026
+
+- **ที่มา:** หลังขึ้นเว็บ Staging แล้ว ผมถามว่า “ให้ผมอัปเว็บชุดนี้ขึ้น postdee.app เลยไหมครับ?” พร้อมบอกว่าจะขึ้นพร้อมกันสามเรื่อง แอปมือถือไม่เปลี่ยน และย้อนกลับได้ เจ้าของตอบ “อัปขึ้นเลย”
+- **ความเข้ากันกับ API:** API Production รัน `57478b57` ตามบันทึกล่าสุด; `git diff --stat 57478b57 5ec818e7 -- apps/api shared` มีแค่ `renderConfig.test.ts` (เทสต์) และตั้งแต่เว็บตัวก่อน `5073d095` ไม่มีการแก้ `apps/api`, `shared` หรือ `apps/mobile/lib/core/network`; `/health` และ `/ready` ตอบปกติ
+- **หลักฐาน CI:** รอบ `ci.yml` 50968583393 บน main `5ec818e7` ผ่านทั้ง Backend API และ Flutter Mobile; เว็บ Staging รัน commit เดียวกัน (deployment `020fc65b`)
+- **Build:** worktree `.worktrees/dark-mode-black` ที่ `5ec818e78fec6ce1050cbf43d7582ee593f48b34` ไม่มีไฟล์ที่แก้ค้าง `flutter build web --release --no-pub` ด้วย `production.local.json` ของ root checkout และ `SENTRY_DSN` ว่าง ไม่ใส่ `POSTDEE_STAGING_BUILD`; `main.dart.js` 8,554,622 ไบต์ SHA-256 `6bb533393e2b1f73…` มีที่อยู่ API แค่ `postdee-api.onrender.com` ไม่มี `api-staging` และไม่มีคำว่า `STAGING`; รายชื่อไฟล์ตรงกับเว็บตัวก่อน; ใส่ `_headers` ชุดเดิม
+- **จุดย้อนกลับ:** Cloudflare Pages `postdee-web` deployment `4e3cacd9` (main `5073d095`, `main.dart.js` `897d9ebd18dcef2e…` ที่ `postdee.app` เสิร์ฟอยู่ก่อนอัปโหลด)
+- **อัปโหลด:** เช็กว่า deployment ล่าสุดยังเป็น `4e3cacd9` แล้ว `wrangler pages deploy` (4.169.0) ติดป้าย commit `5ec818e7`: deployment `6e08ac32`
+- **ตรวจ:** `main.dart.js` SHA-256 `6bb533393e2b1f73…` ตรงกับไฟล์ที่ build ทั้ง `postdee.app`, `app.postdee.link`, `postdee-web.pages.dev` และ `6e08ac32.postdee-web.pages.dev`; `/`, `main.dart.js` และ `/app/` ของสาม host แรกตอบ 200 พร้อม `cache-control: no-cache`, `x-robots-tag: noindex, nofollow` และ `x-frame-options: DENY`; ในเบราว์เซอร์ หน้าแรกของ `postdee.app` ขึ้นครบโดยไม่โหลดไฟล์แอป, `/app/` ขึ้นหน้าเข้าสู่ระบบทั้งโหมดสว่างและโหมดมืด (พื้นดำนุ่ม) ไม่มีแถบ STAGING, `/#/calendar` พาไป `/app/#/calendar` แล้วจบที่หน้าเข้าสู่ระบบเพราะยังไม่ได้เข้าสู่ระบบ, ไม่มี error ใน console
+- **ผลต่อลูกค้า:** คนที่ใช้โหมดมืดบนเว็บเห็นพื้นเกือบดำและการ์ดเทาแทนสีอมเขียว; ข้อความแจ้งเตือนเป็นการ์ดที่มีรูปของเรื่องนั้น; หน้าเว็บเปลี่ยนตาม PR #764 (แผงรายละเอียดโพสต์ด้านขวา ชุดช่องทางในหน้าสร้างโพสต์ คืนแคปชั่นหลังเผลอปิดแท็บ ฯลฯ); โหมดสว่างใช้สีเดิม; แอปมือถือไม่เปลี่ยน
+- **ไม่ได้ทำ / ไม่ได้แตะ:** API Production, environment variable, ฐานข้อมูล, Firebase, กฎ CORS, DNS; ยังไม่ได้เข้าสู่ระบบด้วยบัญชีจริงบนเว็บนี้ (เป็นของเจ้าของบัญชี) หน้าข้างในดูจากโค้ดเดียวกันที่เปิดในเครื่องด้วยข้อมูลตัวอย่าง; ยังไม่ได้ดูบนมือถือจริง
+- **วิธีย้อนกลับ:** Cloudflare Pages: Rollback `postdee-web` ไป deployment `4e3cacd9` ทำได้ในไม่กี่นาที
+
 ## อัปเดตเว็บไซต์ `postdee.app` เป็น main `5073d095` (หน้าเว็บปรับตามจุดเด่นของคู่แข่ง PR #760) — 22 ธันวาคม 2026
 
 - **ที่มา:** หลังขึ้นเว็บ Staging แล้ว ผมถามว่า “ให้ผมขึ้นหน้าเว็บใหม่นี้บนเว็บจริง `postdee.app` ด้วยไหมครับ?” พร้อมบอกว่าเว็บจริงใช้ API ตัวเดิม และย้อนกลับได้ในไม่กี่นาที เจ้าของตอบ “ขึ้นเว็บจริง postdee.app เลย”

@@ -40,6 +40,8 @@ const _owner = 'web-batch2-s-user';
 
 const _appOnlyEnglish = 'Post and schedule on the web.\nVerify your phone, '
     'trim clips and buy plans in the mobile app.';
+const _iphoneSoonEnglish = 'The app for iPhone is coming soon.';
+const _iphoneSoonThai = 'แอปสำหรับ iPhone จะมาเร็วๆ นี้';
 const _appOnlyThai = 'บนเว็บโพสต์และตั้งเวลาได้\nส่วนยืนยันเบอร์โทร ตัดคลิป '
     'และสมัครแพ็กเกจทำในแอปมือถือ';
 
@@ -283,7 +285,10 @@ void main() {
           await _pumpShell(tester,
               language: _language('en'), signedIn: false, platform: platform);
 
-          final line = findDisplayText(_appOnlyEnglish);
+          // An iPhone also reads that its app is still to come.
+          final line = findDisplayText(platform == TargetPlatform.iOS
+              ? '$_appOnlyEnglish\n$_iphoneSoonEnglish'
+              : _appOnlyEnglish);
           expect(line, findsOneWidget);
           expect(_key('sign-in-web-app-only'), findsOneWidget);
           expect(find.byType(SignInWebGetTheApp), findsNothing);
@@ -319,6 +324,19 @@ void main() {
       await tester.pumpAndSettle();
       expectNoShortLastLine(tester, line,
           width: tester.getSize(find.byType(SignInWebExtras)).width);
+    });
+
+    testWidgets('an iPhone reads in Thai that its app is coming soon',
+        (tester) async {
+      _useWeb(true);
+      _setScreen(tester, const Size(375, 812));
+      await _pumpShell(tester,
+          language: _language('th'),
+          signedIn: false,
+          platform: TargetPlatform.iOS);
+      expect(
+          findDisplayText('$_appOnlyThai\n$_iphoneSoonThai'), findsOneWidget);
+      expect(find.byType(SignInWebGetTheApp), findsNothing);
     });
 
     testWidgets('with the Android offer it is the offer\'s note, once',

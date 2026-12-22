@@ -1,5 +1,12 @@
 # PostDee Staging
 
+## เว็บ Staging: ปุ่มดาวน์โหลดแอปจาก Google Play และป้าย iPhone "เร็วๆ นี้" (PR #770) — 22 ธ.ค. 2026
+
+- **ที่มา:** เจ้าของบอกว่าเว็บยังไม่มีปุ่มดาวน์โหลด อยากให้กดแล้วไปดาวน์โหลดบน Android ส่วน iPhone เขียนว่าเร็วๆ นี้ โดยดูจากเว็บอื่นแล้วปรับมาใช้
+- **ตัวที่อัปโหลด:** main `9cd19c4b` (merge PR #770 จาก head `2f0fa00d`; รอบ `ci.yml` 50979988604 ของ head นั้นผ่านทั้ง Backend API และ Flutter Mobile; main ไม่ขยับระหว่างตรวจกับ merge)
+- **เว็บ Staging:** worktree แยก detached ที่ `9cd19c4b`, `flutter build web --release --no-pub` ด้วย `staging.local.json`, `SENTRY_DSN` ว่าง, `POSTDEE_STAGING_BUILD=true`; อัปโหลดเป็น Cloudflare Pages deployment `52740747` (ก่อนหน้า `020fc65b` = main `5ec818e7`); `main.dart.js` SHA-256 `9b726fbec4d5522b…` (8,581,370 ไบต์) ตรงกันทั้ง `staging.postdee.link` และ `postdee-web-staging.pages.dev`; `/` มี `cache-control: no-cache` และ `x-robots-tag: noindex, nofollow`; ที่ 390 px หน้าแรกมีปุ่ม Google Play กับป้าย iPhone และ `/app/` ขึ้นหน้าเข้าสู่ระบบพร้อมแถบ STAGING และปุ่ม "ดาวน์โหลดแอปจาก Google Play" ไม่มี error ใน console
+- **ไม่ได้ทำ:** API Staging ไม่เปลี่ยน; ยังไม่ได้สแกน QR ด้วยมือถือจริง และยังไม่ได้เปิดบน iPhone จริง
+
 ## เว็บ Staging: การ์ดแจ้งเตือนแบบใหม่ (PR #767) และโหมดมืดสีดำนุ่ม (PR #766) — 22 ธ.ค. 2026
 
 - **ที่มา:** เจ้าของบอกว่าหน้าตาการแจ้งเตือนดูเฉย ๆ เลือก "เอาแบบ3" (การ์ดที่มีรูปคลิป) จากตัวอย่าง แล้วสั่ง "อัปโหลดเลย"; main ตอนนั้นมีโหมดมืดสีดำนุ่มของอีกแชทรวมอยู่แล้ว จึงขึ้นพร้อมกัน

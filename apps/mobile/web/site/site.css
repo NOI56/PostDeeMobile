@@ -71,12 +71,29 @@ html[lang="ja"] #site h3 { letter-spacing: 0; word-break: auto-phrase; }
 #site .btn-sm { min-height: 38px; padding: 0 14px; font-size: 14px; border-radius: 10px; }
 #site .btn-white { background: #FFFFFF; border-color: #FFFFFF; color: var(--green-dark); }
 #site .btn-white:hover { background: var(--mint); color: var(--green-dark); }
-/* "Get the app" links wait hidden until site.js knows the Google Play page;
-   .btn would otherwise show them. */
-#site [hidden] { display: none !important; }
-#site .duo-text .js-get-app { align-self: flex-start; }
-#site .get-app-row { text-align: center; }
-#site .get-app-row .btn { margin-top: 16px; }
+
+/* The mobile app: a link to Google Play beside the iPhone app that is not
+   out yet, which is plain text so it never looks like something to press.
+   The shapes are ours: Apple allows neither its logo alone nor its badge
+   redrawn, and Google's badge may not be altered. */
+#site .stores { display: flex; flex-wrap: wrap; gap: 12px; }
+#site .hero .stores, #site .stores-center { justify-content: center; }
+#site .stores-center { margin-top: 20px; }
+#site .store {
+  display: inline-flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 22px 8px 16px;
+  border: 1px solid var(--ink); border-radius: 14px; background: var(--ink); color: #FFFFFF; text-align: left;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+#site .store svg { flex: none; }
+#site .store span { display: flex; flex-direction: column; }
+#site .store small { font-size: 13px; line-height: 1.35; }
+#site .store b { font-size: 18px; line-height: 1.3; font-weight: 600; }
+#site a.store:hover { background: #2A3A31; border-color: #2A3A31; color: #FFFFFF; }
+#site .store-soon { background: transparent; border-color: var(--line-strong); color: var(--ink-2); }
+/* For someone reading on a computer; a phone cannot scan its own screen. */
+#site .store-qr { display: flex; align-items: center; gap: 16px; font-size: 15px; line-height: 1.5; color: var(--ink-2); }
+#site .store-qr img { flex: none; border: 1px solid var(--line); border-radius: 12px; }
+#site .store-qr span { max-width: 240px; }
 
 /* Top bar */
 #site .top { position: sticky; top: 0; z-index: 10; background: rgba(255, 255, 255, .96); border-bottom: 1px solid #E8EDE9; backdrop-filter: saturate(1.2) blur(8px); }
@@ -105,7 +122,7 @@ html[lang="ja"] #site h3 { letter-spacing: 0; word-break: auto-phrase; }
 #site h1 { font-size: 68px; line-height: 1.12; font-weight: 700; letter-spacing: -.02em; max-width: 900px; text-wrap: balance; }
 #site .lead { max-width: 740px; font-size: 21px; line-height: 1.6; color: var(--ink-2); text-wrap: pretty; }
 #site .cta-row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
-#site .fine { font-size: 15px; color: var(--ink-2); }
+#site .fine { font-size: 15px; color: var(--ink-2); text-wrap: balance; }
 #site .center { text-align: center; }
 
 /* Product picture made of page elements (no screenshot to go stale). */
@@ -303,15 +320,26 @@ html[lang="ja"] #site h3 { letter-spacing: 0; word-break: auto-phrase; }
 @media (max-width: 640px) {
   #site { font-size: 16px; }
   #site .wrap { padding: 0 20px; }
-  #site .top-row { height: 64px; gap: 12px; }
+  #site .top-row { height: 64px; gap: 8px; }
   #site .brand img { height: 28px; }
   #site .btn-sign-in { display: none; }
-  #site .lang select { padding-right: 4px; font-size: 14px; }
+  /* Only the globe: the closed box is as wide as the longest language name,
+     which pushed the start button off the screen. */
+  #site .lang svg { left: 13px; }
+  #site .lang select { width: 44px; padding: 0; color: transparent; }
+  #site .lang option { color: var(--ink); }
   #site .top-actions .btn { min-height: 40px; padding: 0 14px; font-size: 15px; }
   #site .hero-in { padding-top: 48px; gap: 18px; }
   #site h1 { font-size: 38px; }
   #site .lead { font-size: 18px; }
   #site .cta-row .btn { width: 100%; }
+  #site .stores { width: 100%; gap: 10px; }
+  /* Side by side where both fit, else one under the other. */
+  #site .store { flex: 1 1 auto; justify-content: center; gap: 8px; padding: 8px 9px; }
+  #site .store svg { width: 20px; height: 20px; }
+  #site .store small { font-size: 12px; }
+  #site .store b { font-size: 16px; }
+  #site .store-qr { display: none; }
   #site .shot { margin-top: 24px; }
   #site .mock-side { display: none; }
   #site .browser-body { min-height: 300px; }
@@ -337,5 +365,5 @@ html[lang="ja"] #site h3 { letter-spacing: 0; word-break: auto-phrase; }
 }
 @media (prefers-reduced-motion: reduce) {
   html[data-mode="site"] { scroll-behavior: auto; }
-  #site .btn { transition: none; }
+  #site .btn, #site .store { transition: none; }
 }

@@ -88,7 +88,9 @@ class SignInWebHelpLine extends StatelessWidget {
 /// 2026-12-22): posting and scheduling here; phone verification, trimming
 /// and buying plans in the mobile app ([PostDeeLayout.canBuyPlans] is off
 /// on the website and its composer cannot trim), one sentence per line.
-/// Shown once: on an Android phone it is the note of [SignInWebGetTheApp].
+/// Shown once: on an Android phone it is the note of [SignInWebGetTheApp],
+/// and on an iPhone it ends by saying that app is still to come
+/// ([postDeeSaysIphoneAppIsComing]).
 class SignInWebAppOnlyLine extends StatelessWidget {
   const SignInWebAppOnlyLine({super.key});
 
@@ -100,8 +102,15 @@ class SignInWebAppOnlyLine extends StatelessWidget {
         context,
         'ส่วนยืนยันเบอร์โทร ตัดคลิป และสมัครแพ็กเกจทำในแอปมือถือ',
         'Verify your phone, trim clips and buy plans in the mobile app.');
+    final lines = [
+      web,
+      app,
+      if (postDeeSaysIphoneAppIsComing(context))
+        postDeeText(context, 'แอปสำหรับ iPhone จะมาเร็วๆ นี้',
+            'The app for iPhone is coming soon.'),
+    ];
     return PostDeeBalancedWrap(child: Text(
-      keepWordsTogether('$web\n$app'),
+      keepWordsTogether(lines.join('\n')),
       key: const ValueKey('sign-in-web-app-only'),
       textAlign: TextAlign.center,
       style: _noteStyle(),

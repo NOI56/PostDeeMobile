@@ -4,13 +4,6 @@
 // Home at /app/ (owner, 2026-12-03: "open the app" read like the phone app).
 (function () {
   'use strict';
-  // The PostDee app's Google Play page. Empty until the Play listing is
-  // public; then set it here, once, to the listing's address
-  // (https://play.google.com/store/apps/details?id=...) and every "get the
-  // app" link on the page appears with it. While it is empty the links stay
-  // hidden and the page looks as before (launch audit 2026-12-08, B24).
-  var PLAY_STORE_URL = '';
-
   var root = document.documentElement;
   if (root.getAttribute('data-mode') !== 'site') return;
   var copy = window.PostDeeSiteCopy || {};
@@ -62,15 +55,6 @@
 
   applyLanguage(root.getAttribute('data-lang') || 'th');
 
-  // "Get the app" links (index.html, class js-get-app, hidden): shown only
-  // with a Google Play address, so a half-set value never shows a broken
-  // link.
-  if (/^https:\/\/play\.google\.com\//.test(PLAY_STORE_URL)) {
-    each('.js-get-app', function (link) {
-      link.setAttribute('href', PLAY_STORE_URL);
-      link.removeAttribute('hidden');
-    });
-  }
   each('.js-lang', function (select) {
     select.addEventListener('change', function () { chooseLanguage(select.value); });
   });

@@ -182,11 +182,12 @@
 - [ ] ยืนยัน Play Console ด้วยมือถือ Android จริง จากนั้นสร้าง Play Console
       app/subscriptions, service credentials และ internal testing แล้วอัปโหลด AAB
       เพื่อทดสอบซื้อ/Restore ผ่าน Google Play จริง; Emulator ใช้ยืนยันบัญชีไม่ได้
-- [ ] เมื่อหน้า Google Play ของแอปเปิดให้ทุกคนเห็นแล้ว (ไม่ใช่แค่ closed testing)
-      ตั้ง `postDeePlayListingIsPublic` เป็น `true` ใน
-      `apps/mobile/lib/features/profile/postdee_store_listing.dart` เพื่อให้หน้า
-      เข้าสู่ระบบบนเว็บแสดงปุ่ม "ดาวน์โหลดแอปจาก Google Play" กับผู้ที่เปิดเว็บจาก
-      มือถือ Android แล้ว deploy เว็บใหม่
+- [x] หน้า Google Play เปิดให้ทุกคนเห็นแล้ว: ตั้ง `postDeePlayListingIsPublic`
+      เป็น `true` และหน้าแรกของเว็บมีปุ่ม Google Play กับป้าย "แอปสำหรับ iPhone
+      เร็วๆ นี้" แล้ว (22 ธ.ค. 2026)
+- [ ] เมื่อหน้า App Store เปิด ให้เปลี่ยนป้าย "เร็วๆ นี้" ใน
+      `apps/mobile/web/index.html` เป็นลิงก์ App Store และเปลี่ยนบรรทัด iPhone ใน
+      หน้าเข้าสู่ระบบบนเว็บ (`postDeeSaysIphoneAppIsComing`) แล้ว deploy เว็บใหม่
 - [ ] ตั้ง product ใน App Store Connect และทดสอบซื้อบน iOS sandbox แยกต่างหาก
 - [ ] สินค้ารายปี (เจ้าของตัดสินใจ 14 พ.ย. 2026): หลัง API และแอปรุ่นที่รองรับขึ้นแล้ว
       สร้าง `postdee_starter_yearly` / `postdee_pro_yearly` (และ

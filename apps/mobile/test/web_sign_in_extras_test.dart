@@ -149,7 +149,8 @@ void main() {
           (tester) async {
         _useWeb(true);
         _setScreen(tester, size);
-        await _pumpSignIn(tester);
+        // A computer: an Android phone has the app offer in between.
+        await _pumpSignIn(tester, platform: TargetPlatform.windows);
 
         await tester.ensureVisible(_key('login-help-email'));
         await tester.pumpAndSettle();
@@ -286,10 +287,10 @@ void main() {
       expect(_key('login-help-email'), findsOneWidget);
     });
 
-    test('Production builds wait for the public page', () {
-      expect(postDeePlayListingIsPublic, isFalse);
-      // Tests build like Production, so nothing offers the page yet.
-      expect(PostDeeGetTheApp.listingOffered, isFalse);
+    test('Production builds offer the page: it is public', () {
+      // Tests build like Production.
+      expect(postDeePlayListingIsPublic, isTrue);
+      expect(PostDeeGetTheApp.listingOffered, isTrue);
     });
 
     for (final (name, platform) in const [

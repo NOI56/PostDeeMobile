@@ -1,5 +1,28 @@
 # PostDee Mobile
 
+## The website shows where to get the mobile app (2026-12-22)
+
+- Owner: the website had no download button; Android should go to the
+  download page and iPhone should say "เร็วๆ นี้".
+- Cause: the front page's Google Play links had waited hidden for the store
+  page to open (launch audit 2026-12-08, B24). The page is public now.
+- Looked at first: Duolingo (two plain two-line buttons), Canva and Grab (a
+  QR code for computers), Metricool and Buffer (page end and footer).
+- Front page (`web/index.html`, `web/site/`): a "ดาวน์โหลดบน Android /
+  Google Play" button beside an unclickable "แอปสำหรับ iPhone / เร็วๆ นี้" under
+  the start buttons, in the computer-and-phone section with a QR code for the
+  same address (hidden on phones), and under the plans; the footer has the
+  Google Play link. `PLAY_STORE_URL` in `site.js` is gone: the links have
+  their address in the page. Seven languages.
+- Sign-in page on the website: visitors on Android phones get the "ดาวน์โหลด
+  แอปจาก Google Play" button in every build (`postDeePlayListingIsPublic` is
+  true), and on an iPhone the note ends with "แอปสำหรับ iPhone จะมาเร็วๆ นี้".
+- Also fixed: on phones the closed language menu was as wide as "Português
+  (Brasil)", so the front page scrolled sideways (97 px in Filipino). It
+  shows only its globe there.
+- The QR code was decoded back to the store address by a separate script; it
+  has not been scanned with a real phone.
+
 ## Dark mode is soft near-black, not green (2026-12-22)
 
 - Owner: the green dark mode looked odd. Shown the old look, a soft near-black

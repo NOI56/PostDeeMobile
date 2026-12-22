@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/features/profile/postdee_store_listing.dart';
 
 /// The website's front page is plain HTML in web/ (index.html with site/),
 /// not Flutter code, so these checks read the files: every message in seven
@@ -355,41 +356,74 @@ void main() {
     }
   });
 
-  // Launch audit 2026-12-08, B24: the page sends visitors to the mobile app
-  // in several places, so "get the app" links wait hidden for the Google
-  // Play address, kept in one place, empty until the listing is public.
-  test('the Google Play links wait hidden for one Play address', () {
-    final constant = RegExp(r"var PLAY_STORE_URL = '([^']*)';")
-        .allMatches(siteJs)
-        .toList();
-    expect(constant, hasLength(1), reason: 'one place holds the address');
-    final address = constant.single.group(1)!;
-    expect(address.isEmpty || address.startsWith('https://play.google.com/'),
-        isTrue,
-        reason: address);
-    final links = RegExp(r'<a [^>]*js-get-app[^>]*>')
-        .allMatches(indexHtml)
-        .map((match) => match.group(0)!)
-        .toList();
-    expect(links.length, greaterThanOrEqualTo(2));
-    for (final link in links) {
-      expect(link, contains(' hidden>'), reason: link);
-      expect(link, contains('data-i18n="getApp"'), reason: link);
-      expect(link, isNot(contains('href=')),
-          reason: 'site.js sets the address with the link');
-    }
-    // `.btn` sets a display, so the page needs its own hidden rule.
-    expect(siteCss, contains('#site [hidden] { display: none !important; }'));
-    // Only a Google Play address shows the links.
-    expect(siteJs,
-        contains(r"if (/^https:\/\/play\.google\.com\//.test(PLAY_STORE_URL))"));
-    expect(siteJs, contains("link.setAttribute('href', PLAY_STORE_URL);"));
-    expect(siteJs, contains("link.removeAttribute('hidden');"));
-    final copy = readCopy();
-    for (final entry in copy.entries) {
-      expect(entry.value['getApp'], contains('Google Play'), reason: entry.key);
-    }
-    expect(copy['th']!['getApp'], startsWith('ดาวน์โหลดแอป'));
+  // Owner, 2026-12-22: the page shows where to get the mobile app. Android
+  // goes to Google Play; the app for iPhone is not out, so it is plain text.
+  group('the mobile app on the front page', () {
+    const play = 'https://play.google.com/store/apps/details'
+        '?id=com.postdee.postdee_mobile';
+
+    test('Android buttons and the footer link open the Google Play page', () {
+      final buttons = RegExp(r'<a class="store" href="([^"]*)">')
+          .allMatches(indexHtml)
+          .map((match) => match.group(1))
+          .toList();
+      expect(buttons, [play, play, play],
+          reason: 'top of the page, computer and phone, plans');
+      expect(indexHtml, contains('<a href="$play" data-i18n="getApp">'));
+      // No other or half-set store address, and nothing waits hidden.
+      expect(
+          RegExp(r'href="(https://play\.google\.com[^"]*)"')
+              .allMatches(indexHtml)
+              .map((match) => match.group(1))
+              .toSet(),
+          {play});
+      expect(indexHtml, isNot(contains('js-get-app')));
+      expect(postDeePlayStoreListing.toString(), play);
+    });
+
+    test('iPhone says coming soon and cannot be pressed', () {
+      final soon = RegExp(r'<span class="store store-soon">(.*?)</b></span>',
+              dotAll: true)
+          .allMatches(indexHtml)
+          .toList();
+      expect(soon, hasLength(3), reason: 'beside every Android button');
+      for (final match in soon) {
+        expect(match.group(1), contains('data-i18n="getApp.iphone"'));
+        expect(match.group(1), contains('data-i18n="getApp.soon"'));
+        expect(match.group(1), isNot(contains('href')));
+      }
+      expect(indexHtml, isNot(contains('apps.apple.com')));
+    });
+
+    test('names Android, iPhone and Google Play in every language', () {
+      final copy = readCopy();
+      for (final entry in copy.entries) {
+        final table = entry.value;
+        expect(table['getApp'], contains('Google Play'), reason: entry.key);
+        expect(table['getApp.android'], contains('Android'), reason: entry.key);
+        expect(table['getApp.iphone'], contains('iPhone'), reason: entry.key);
+        expect(table['getApp.scan'], contains('Android'), reason: entry.key);
+      }
+      expect(copy['th']!['getApp.soon'], 'เร็วๆ นี้');
+      expect(copy['en']!['getApp.soon'], 'Coming soon');
+    });
+
+    test('the QR code is a local picture of the same address', () {
+      expect(indexHtml, contains('<img src="site/google-play-qr.svg"'));
+      expect(File('web/site/google-play-qr.svg').readAsStringSync(),
+          startsWith('<!-- PostDee on Google Play: $play -->'));
+      // Phones cannot scan their own screen.
+      final phones = siteCss.substring(siteCss.indexOf('/* Phones */'));
+      expect(phones, contains('#site .store-qr { display: none; }'));
+    });
+  });
+
+  // 2026-12-22: the closed language box took the width of "Português
+  // (Brasil)", so phones scrolled sideways (97 px in Filipino).
+  test('phones show the language menu as its globe only', () {
+    final phones = siteCss.substring(siteCss.indexOf('/* Phones */'));
+    expect(phones, contains('#site .lang select { width: 44px;'));
+    expect(indexHtml, contains('<span class="sr" data-i18n="lang.label">'));
   });
 
   test('the page only uses images and fonts the web build ships', () {

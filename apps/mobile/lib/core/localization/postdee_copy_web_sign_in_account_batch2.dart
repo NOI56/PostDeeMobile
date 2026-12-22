@@ -13,6 +13,11 @@ const webSignInAccountBatch2UiTranslations = <String, (String, String)>{
     'Xác minh số điện thoại, cắt video và mua gói trong ứng dụng di động.',
     'Sa mobile app ang pag-verify ng phone, pag-trim ng clip at pagbili ng plan.'
   ),
+  // The same note's last line, on an iPhone only.
+  'The app for iPhone is coming soon.': (
+    'Ứng dụng cho iPhone sắp ra mắt.',
+    'Malapit na ang app para sa iPhone.'
+  ),
   // Onboarding on the website: the first slide names Threads too.
   'Connect TikTok, YouTube Shorts, Instagram Reels, Facebook Page Reels, and Threads without switching between apps.':
       (
@@ -32,6 +37,8 @@ const webSignInAccountBatch2JapaneseUiTranslations = <String, String>{
       'ウェブでは投稿と予約投稿ができます。',
   'Verify your phone, trim clips and buy plans in the mobile app.':
       '電話番号の確認、クリップの編集、プランの購入はモバイルアプリで行えます。',
+  'The app for iPhone is coming soon.':
+      'iPhone版アプリは近日公開予定です。',
   'Connect TikTok, YouTube Shorts, Instagram Reels, Facebook Page Reels, and Threads without switching between apps.':
       'アプリを切り替えずに、TikTok、YouTube Shorts、Instagram Reels、Facebookページのリール、Threadsを連携できます。',
   "Prices appear in your country's currency on Google Play or the App Store when you subscribe.":
@@ -44,6 +51,8 @@ const webSignInAccountBatch2SpanishUiTranslations = <String, String>{
       'Publica y programa en la web.',
   'Verify your phone, trim clips and buy plans in the mobile app.':
       'Verifica tu teléfono, recorta clips y compra planes en la app del celular.',
+  'The app for iPhone is coming soon.':
+      'La app para iPhone llegará pronto.',
   'Connect TikTok, YouTube Shorts, Instagram Reels, Facebook Page Reels, and Threads without switching between apps.':
       'Conecta TikTok, YouTube Shorts, Instagram Reels, Reels de páginas de Facebook y Threads sin cambiar de app.',
   "Prices appear in your country's currency on Google Play or the App Store when you subscribe.":
@@ -56,6 +65,8 @@ const webSignInAccountBatch2PortugueseUiTranslations = <String, String>{
       'Publique e agende na web.',
   'Verify your phone, trim clips and buy plans in the mobile app.':
       'Verifique seu telefone, corte clipes e compre planos no app de celular.',
+  'The app for iPhone is coming soon.':
+      'O app para iPhone chega em breve.',
   'Connect TikTok, YouTube Shorts, Instagram Reels, Facebook Page Reels, and Threads without switching between apps.':
       'Conecte TikTok, YouTube Shorts, Instagram Reels, Reels de páginas do Facebook e Threads sem ficar trocando de app.',
   "Prices appear in your country's currency on Google Play or the App Store when you subscribe.":

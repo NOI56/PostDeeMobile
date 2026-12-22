@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/core/theme/theme_controller.dart';
@@ -446,6 +448,61 @@ void main() {
     final phones = siteCss.substring(siteCss.indexOf('/* Phones */'));
     expect(phones, contains('#site .lang select { width: 44px;'));
     expect(indexHtml, contains('<span class="sr" data-i18n="lang.label">'));
+  });
+
+  // Owner, 2026-12-23: the website's top left corner showed an old paper-plane
+  // icon instead of the app's P.
+  test('the word mark starts with the same P as the app icon', () async {
+    Future<(ui.Image, ByteData)> read(String name) async {
+      final codec = await ui.instantiateImageCodec(
+          File('assets/images/brand/$name.png').readAsBytesSync());
+      final image = (await codec.getNextFrame()).image;
+      return (image, (await image.toByteData())!);
+    }
+
+    bool filled((ui.Image, ByteData) picture, int x, int y) =>
+        picture.$2.getUint8((y * picture.$1.width + x) * 4 + 3) > 127;
+
+    // The box around the first shape: from the first filled column to the
+    // empty column after it.
+    Rect firstShape((ui.Image, ByteData) picture) {
+      final (image, _) = picture;
+      bool column(int x) => Iterable<int>.generate(image.height)
+          .any((y) => filled(picture, x, y));
+      var left = 0;
+      while (!column(left)) {
+        left++;
+      }
+      var right = left;
+      while (right < image.width && column(right)) {
+        right++;
+      }
+      final rows = Iterable<int>.generate(image.height)
+          .where((y) => Iterable<int>.generate(right - left)
+              .any((x) => filled(picture, left + x, y)))
+          .toList();
+      return Rect.fromLTRB(left.toDouble(), rows.first.toDouble(),
+          right.toDouble(), rows.last + 1.0);
+    }
+
+    final mark = await read('postdee_mark');
+    final markBox = firstShape(mark);
+    for (final name in ['postdee_logo', 'postdee_logo_dark']) {
+      final logo = await read(name);
+      final box = firstShape(logo);
+      var different = 0;
+      const steps = 40;
+      for (var i = 0; i < steps * steps; i++) {
+        final x = (i % steps + 0.5) / steps;
+        final y = (i ~/ steps + 0.5) / steps;
+        bool at((ui.Image, ByteData) picture, Rect area) => filled(
+            picture,
+            (area.left + x * area.width).floor(),
+            (area.top + y * area.height).floor());
+        if (at(mark, markBox) != at(logo, box)) different++;
+      }
+      expect(different / (steps * steps), lessThan(0.03), reason: name);
+    }
   });
 
   // Owner, 2026-12-22: the front page can be light or dark, like the app.

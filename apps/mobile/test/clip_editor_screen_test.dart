@@ -872,7 +872,7 @@ void main() {
           scaffold.backgroundColor,
           mode == ThemeMode.light
               ? const Color(0xFFF2F5F2)
-              : const Color(0xFF0E1411));
+              : const Color(0xFF0A0A0A));
       await tester.pumpWidget(const SizedBox.shrink());
     }
   });

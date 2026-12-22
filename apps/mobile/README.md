@@ -1,5 +1,23 @@
 # PostDee Mobile
 
+## Dark mode is soft near-black, not green (2026-12-22)
+
+- Owner: the green dark mode looked odd. Shown the old look, a soft near-black
+  and a pure black side by side, the owner picked the soft near-black.
+- Cause: every dark surface, border and grey text was tinted green, and so were
+  the surface colours Material derives from the green seed (dialogs, menus,
+  switches, pickers), so the brand green did not stand out.
+- Now (`app_theme.dart`): a flat `#0A0A0A` page, `#121212` bottom nav,
+  `#181818` cards and plain greys. Green stays on buttons, links, selected
+  choices and success tints. New tokens `AppTheme.sheetScrim` and
+  `AppTheme.videoStage` replace the green-black literals behind floating cards,
+  the two create-post guides and the cover editor. Light mode is unchanged.
+- `test/app_theme_test.dart` fails when a dark neutral carries a tint, and
+  checks that text reads at 4.5:1 or better on every dark surface.
+- Looked at as offline renders of the real screens (the four tabs, onboarding,
+  create post, captions, clip split, post preview, pickers, dialogs, the
+  delete-account card). Not yet seen on a phone.
+
 ## Notices are clip cards (2026-12-22)
 
 - Owner 2026-12-22: the app's pop-up notices looked plain and a little odd.

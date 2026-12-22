@@ -447,7 +447,7 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(20),
             child: ColoredBox(
-              color: const Color(0xFF07120D),
+              color: AppTheme.videoStage,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -457,11 +457,14 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
                     ..._profileTrimBands(),
                   ] else
                     DecoratedBox(
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: [Color(0xFF27483A), Color(0xFF07120D)],
+                          colors: [
+                            AppTheme.videoStageLoading,
+                            AppTheme.videoStage,
+                          ],
                         ),
                       ),
                       child: Center(
@@ -585,7 +588,7 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
         _durationMs > 0 ? _design.coverFrameTimeMs / _durationMs : 0,
       );
       cover = still == null
-          ? const ColoredBox(color: Color(0xFF07120D))
+          ? ColoredBox(color: AppTheme.videoStage)
           : Image.memory(still, fit: BoxFit.cover, gaplessPlayback: true);
     }
     await Navigator.of(context).push<void>(

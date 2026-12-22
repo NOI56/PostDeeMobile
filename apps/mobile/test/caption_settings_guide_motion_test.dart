@@ -16,7 +16,7 @@ import 'uploader_caption_english_test.dart';
 import 'uploader_video_english_test.dart';
 
 const _directory = String.fromEnvironment('POSTDEE_UI_CAPTURE_DIR');
-const _scrim = Color(0x800A120E);
+Color get _scrim => AppTheme.sheetScrim;
 
 Finder _key(String key) => find.byKey(ValueKey(key));
 Finder get _barrier => _key('caption-settings-guide-barrier');

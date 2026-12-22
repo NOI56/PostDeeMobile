@@ -102,11 +102,11 @@ class _ArtPalette {
   factory _ArtPalette.of(Brightness brightness) =>
       brightness == Brightness.dark
           ? const _ArtPalette(
-              screen: Color(0xFF0B0C0C),
-              bezel: Color(0xFF3A443E),
-              block: Color(0xFF2A2E2C),
-              softBlock: Color(0xFF1E2120),
-              ink: Color(0xFFF1F3F2),
+              screen: Color(0xFF0B0B0B),
+              bezel: Color(0xFF404040),
+              block: Color(0xFF2C2C2C),
+              softBlock: Color(0xFF202020),
+              ink: Color(0xFFF2F2F2),
               link: Color(0xFF8EA2FF),
             )
           : const _ArtPalette(

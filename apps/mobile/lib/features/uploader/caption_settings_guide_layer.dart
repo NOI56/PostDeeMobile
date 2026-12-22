@@ -62,8 +62,6 @@ class CaptionSettingsGuideLayer extends StatefulWidget {
       _CaptionSettingsGuideLayerState();
 }
 
-/// The scrim of the app's floating confirmation sheets.
-const _scrim = Color(0x800A120E);
 const _gap = AppTheme.spaceSm;
 const _edge = AppTheme.spaceMd;
 
@@ -215,8 +213,8 @@ class _CaptionSettingsGuideLayerState extends State<CaptionSettingsGuideLayer>
                     builder: (context, _) => ModalBarrier(
                       key: const ValueKey('caption-settings-guide-barrier'),
                       dismissible: false,
-                      color: _scrim.withValues(
-                          alpha: _scrim.a * _entranceCurve.value),
+                      color: AppTheme.sheetScrim.withValues(
+                          alpha: AppTheme.sheetScrim.a * _entranceCurve.value),
                     ),
                   ),
                 ),

@@ -58,14 +58,108 @@ void main() {
     expect(label.text.style?.fontFamily, 'Anuphan');
   });
 
-  test('uses the Claude quiet dark surfaces', () {
+  test('dark surfaces are near-black, cards one step lighter', () {
+    // Owner 2026-12-22: the green-tinted dark mode looked odd.
+    expect(AppTheme.pitchBlack, const Color(0xFF0A0A0A));
+    expect(AppTheme.navSurface, const Color(0xFF121212));
+    expect(AppTheme.glass, const Color(0xFF181818));
+    expect(AppTheme.sheetScrim, const Color(0x80000000));
     expect(
       AppTheme.panelGradient.colors,
       const [
-        Color(0xFF19221D),
-        Color(0xFF212C25),
+        Color(0xFF181818),
+        Color(0xFF212121),
       ],
     );
+    // One flat page colour: the old gradient had a greener middle band.
+    expect(AppTheme.screenGradient.colors.toSet(), {AppTheme.pitchBlack});
+  });
+
+  test('dark neutrals carry no colour tint', () {
+    final scheme = AppTheme.dark.colorScheme;
+    final neutrals = <String, Color>{
+      'pitchBlack': AppTheme.pitchBlack,
+      'ink': AppTheme.ink,
+      'midnight': AppTheme.midnight,
+      'charcoal': AppTheme.charcoal,
+      'glass': AppTheme.glass,
+      'glassDeep': AppTheme.glassDeep,
+      'border': AppTheme.border,
+      'borderSoft': AppTheme.borderSoft,
+      'textPrimary': AppTheme.textPrimary,
+      'textSecondary': AppTheme.textSecondary,
+      'textMuted': AppTheme.textMuted,
+      'navSurface': AppTheme.navSurface,
+      'navBorder': AppTheme.navBorder,
+      'navInactive': AppTheme.navInactive,
+      'track': AppTheme.track,
+      'statusNeutralBackground': AppTheme.statusNeutralBackground,
+      'statusNeutralInk': AppTheme.statusNeutralInk,
+      'noticeCard': AppTheme.noticeCard,
+      'sheetScrim': AppTheme.sheetScrim,
+      'videoStage': AppTheme.videoStage,
+      'videoStageLoading': AppTheme.videoStageLoading,
+      // Material draws dialogs, menus, switches and list subtitles from these.
+      'scheme.surface': scheme.surface,
+      'scheme.onSurface': scheme.onSurface,
+      'scheme.onSurfaceVariant': scheme.onSurfaceVariant,
+      'scheme.outline': scheme.outline,
+      'scheme.outlineVariant': scheme.outlineVariant,
+      'scheme.surfaceDim': scheme.surfaceDim,
+      'scheme.surfaceBright': scheme.surfaceBright,
+      'scheme.surfaceContainerLowest': scheme.surfaceContainerLowest,
+      'scheme.surfaceContainerLow': scheme.surfaceContainerLow,
+      'scheme.surfaceContainer': scheme.surfaceContainer,
+      'scheme.surfaceContainerHigh': scheme.surfaceContainerHigh,
+      'scheme.surfaceContainerHighest': scheme.surfaceContainerHighest,
+      'scheme.inverseSurface': scheme.inverseSurface,
+      'scheme.onInverseSurface': scheme.onInverseSurface,
+    };
+    for (final entry in neutrals.entries) {
+      final color = entry.value;
+      expect(color.r == color.g && color.g == color.b, isTrue,
+          reason: '${entry.key} is $color');
+    }
+  });
+
+  test('dark text reads on every dark surface', () {
+    for (final surface in [
+      AppTheme.pitchBlack,
+      AppTheme.navSurface,
+      AppTheme.glass,
+      AppTheme.glassDeep,
+    ]) {
+      for (final text in [
+        AppTheme.textPrimary,
+        AppTheme.textSecondary,
+        AppTheme.textMuted,
+        AppTheme.accentCyanInk,
+      ]) {
+        expect(_contrast(text, surface), greaterThanOrEqualTo(4.5),
+            reason: '$text on $surface');
+      }
+    }
+  });
+
+  test('a floating notice stands out from the dark cards and reads', () {
+    expect(AppTheme.noticeCard.computeLuminance(),
+        greaterThan(AppTheme.glass.computeLuminance()));
+    for (final text in [
+      AppTheme.textPrimary,
+      AppTheme.textSecondary,
+      AppTheme.accentCyanInk,
+    ]) {
+      expect(_contrast(text, AppTheme.noticeCard), greaterThanOrEqualTo(4.5),
+          reason: '$text on the notice card');
+    }
+  });
+
+  test('light mode keeps its scrim and video stage', () {
+    AppTheme.applyThemeMode(ThemeMode.light);
+
+    expect(AppTheme.sheetScrim, const Color(0x800A120E));
+    expect(AppTheme.videoStage, const Color(0xFF07120D));
+    expect(AppTheme.videoStageLoading, const Color(0xFF27483A));
   });
 
   test('switches shared theme colors to the Claude mint palette', () {

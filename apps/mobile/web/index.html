@@ -83,6 +83,15 @@
       lang = lang || 'en';
       root.setAttribute('data-lang', lang);
       root.setAttribute('lang', { tl: 'fil', es: 'es-419', pt: 'pt-BR' }[lang] || lang);
+
+      // Light or dark, for both modes too: the choice made in the app or with
+      // the front page's button (one saved setting), else light, which is
+      // how the app opens. Set here so no light page flashes first.
+      var theme = 'light';
+      try {
+        if (JSON.parse(localStorage.getItem('flutter.postdee_theme_mode')) === 'dark') theme = 'dark';
+      } catch (e) {}
+      root.setAttribute('data-theme', theme);
       if (isApp) return;
 
       // The markup is Thai; hide it for a moment while another language is
@@ -140,8 +149,11 @@
       .postdee-loading-bar span { animation: none; left: 30%; }
     }
     html[data-mode="app"] #site { display: none; }
-    /* No dark variant: the app opens in its light theme by default, so a
-       dark loading page would flash before it. */
+    /* Dark only for someone who chose dark: the app then opens dark, so a
+       light loading page would flash before it. */
+    html[data-mode="app"][data-theme="dark"], html[data-mode="app"][data-theme="dark"] body { background: #0A0A0A; }
+    html[data-theme="dark"] #postdee-loading p { color: #ADADAD; }
+    html[data-theme="dark"] .postdee-loading-bar { background: #2A2A2A; }
   </style>
 </head>
 <body>
@@ -181,7 +193,7 @@
 
     <header class="top">
       <div class="wrap top-row">
-        <a class="brand" href="/" aria-label="PostDee"><img src="assets/assets/images/brand/postdee_logo.png" alt="PostDee" width="118" height="34"></a>
+        <a class="brand" href="/" aria-label="PostDee"><img class="logo-light" src="assets/assets/images/brand/postdee_logo.png" alt="PostDee" width="118" height="34"><img class="logo-dark" src="assets/assets/images/brand/postdee_logo_dark.png" alt="PostDee" width="118" height="34" loading="lazy"></a>
         <nav class="menu" aria-label="Menu" data-i18n-aria="menu.label">
           <a href="#how" data-i18n="menu.how">วิธีใช้งาน</a>
           <a href="#features" data-i18n="menu.features">ฟีเจอร์</a>
@@ -190,6 +202,10 @@
           <a href="#faq" data-i18n="menu.faq">คำถามที่พบบ่อย</a>
         </nav>
         <div class="top-actions">
+          <button type="button" class="theme js-theme" aria-pressed="false" aria-label="โหมดมืด" data-i18n-aria="theme.dark">
+            <svg class="moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"></path></svg>
+            <svg class="sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"></circle><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"></path></svg>
+          </button>
           <label class="lang">
             <span class="sr" data-i18n="lang.label">ภาษา</span>
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"></path></svg>
@@ -546,7 +562,8 @@
     <footer class="foot">
       <div class="wrap foot-cols">
         <div class="foot-brand">
-          <img src="assets/assets/images/brand/postdee_logo.png" alt="PostDee" width="104" height="30">
+          <img class="logo-light" src="assets/assets/images/brand/postdee_logo.png" alt="PostDee" width="104" height="30">
+          <img class="logo-dark" src="assets/assets/images/brand/postdee_logo_dark.png" alt="PostDee" width="104" height="30" loading="lazy">
           <span data-i18n="foot.tagline">โพสต์คลิปสั้นไปทุกช่องทางจากที่เดียว สำหรับร้านออนไลน์และครีเอเตอร์</span>
         </div>
         <div class="foot-col">

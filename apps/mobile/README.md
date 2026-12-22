@@ -1,5 +1,28 @@
 # PostDee Mobile
 
+## The website's front page can be light or dark (2026-12-22)
+
+- Owner: "ทำให้มีมืดสว่างหน่อย". The app already had both; only the front page
+  was always white.
+- A moon / sun button in the top bar, beside the language menu. The choice is
+  the app's own setting (`flutter.postdee_theme_mode` in the browser), so the
+  front page, the sign-in page and the app always agree. A first visit is
+  light even on a dark device, because that is how the app opens.
+- Dark is the app's soft near-black with plain greys. The colours are tokens
+  at the top of `web/site/site.css`: a light list on `#site` and a dark list on
+  `html[data-theme="dark"] #site`. Light looks the same as before.
+- The head script sets `data-theme` before anything is drawn, and the app's
+  loading page is dark for someone who chose dark, so neither flashes white.
+- Top bar: the start button wraps to two lines only where it does not fit
+  (Filipino on phones), and the section menu hides a little earlier in Spanish
+  (1320 px), Portuguese and Filipino (1240 px). Those three scrolled sideways
+  on some window widths before.
+- Checked in Chromium: seven languages at 49 widths from 320 to 1920 px, text
+  contrast in both modes with axe-core and a script, the button by mouse and
+  keyboard, and going on into the app. Not seen on a real phone or in Safari.
+- Not changed: the Terms and Privacy pages and `/tokushoho` still follow the
+  device's own setting.
+
 ## Failures say what happened and what to do (2026-12-22)
 
 - Owner: asked whether any failure stays silent or reads as developer talk,

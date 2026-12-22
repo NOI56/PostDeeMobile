@@ -397,6 +397,33 @@ void main() {
       expect(rest.first.clientRequestId, isNot(tried.first.clientRequestId));
     });
 
+    testWidgets('a second half send still leaves the next one free to go',
+        (tester) async {
+      await sendHalf(tester, const ApiException('no', statusCode: 500));
+      gateway.onPostAccepted = (_) {
+        gateway.onPostAccepted = null;
+        gateway.postErrors.add(const ApiException('no', statusCode: 500));
+      };
+      await toggleChannel(tester, 'FACEBOOK_REELS');
+      await tester.tap(submitButton());
+      await tester.pumpAndSettle();
+      expect(find.textContaining(partly), findsOneWidget);
+
+      await toggleChannel(tester, 'INSTAGRAM_REELS');
+      await tester.tap(submitButton());
+      await tester.pumpAndSettle();
+      // The server refuses an id that already carried other channels.
+      final automatic = [
+        for (final post in gateway.posts)
+          if (!post.platforms.contains('INSTAGRAM_PERSONAL'))
+            post.clientRequestId,
+      ];
+      expect(automatic, hasLength(3));
+      expect(automatic.toSet(), hasLength(3));
+      expect(gateway.posts.last.platforms, ['INSTAGRAM_PERSONAL']);
+      expect(find.text('Post sent'), findsOneWidget);
+    });
+
     testWidgets('a send that fails whole says nothing was sent',
         (tester) async {
       gateway.postErrors.add(const ApiException('no', statusCode: 500));

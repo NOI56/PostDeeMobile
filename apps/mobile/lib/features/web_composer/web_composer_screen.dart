@@ -222,10 +222,11 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   _WebComposerOutcome? _result;
   bool _postedSomething = false;
 
-  /// The automatic channels of a mixed send were accepted, but its reminder
-  /// channels were not. The accepted channels are unticked, and what is left
-  /// keeps the split send's request ids, so nothing goes out twice.
-  bool _partlySent = false;
+  /// How many times the automatic channels of this mixed send were accepted
+  /// while its reminder channels were not. The accepted channels are unticked,
+  /// and what is left keeps the split send's request ids, so nothing goes out
+  /// twice.
+  int _acceptedParts = 0;
 
   // The account's saved channel sets, applied here and edited on the phone.
   List<ChannelPresetResult> _channelPresets = const [];
@@ -1383,7 +1384,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
           requestId: _requestId,
           platforms: platforms,
           isReminder: (platform) => platform.isReminder,
-          partlySent: _partlySent);
+          acceptedParts: _acceptedParts);
       for (final group in groups) {
         await widget.gateway.createPost(CreatePostRequest(
           clientRequestId: group.requestId,
@@ -1394,7 +1395,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
               sent.toApiJson(selectedPlatforms: group.platforms.toSet()),
           scheduledAt: scheduledAt,
           accountSet: _accountSetForRequest,
-          sendGroupId: groups.length > 1 || _partlySent ? _requestId : null,
+          sendGroupId: groups.length > 1 || _acceptedParts > 0 ? _requestId : null,
         ));
         if (!mounted || !current()) return;
         accepted.addAll(group.platforms);
@@ -1407,7 +1408,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       setState(() {
         _phase = _SubmitPhase.idle;
         _postedSomething = true;
-        _partlySent = false;
+        _acceptedParts = 0;
         _restoredWithChannels = null;
         _result =
             _WebComposerOutcome(platforms: platforms, scheduledAt: scheduledAt);
@@ -1433,7 +1434,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
         if (accepted.isEmpty) return;
         // Half of a mixed send is done: say so, and leave only the rest
         // ticked, for this try and for the form the page keeps.
-        _partlySent = true;
+        _acceptedParts++;
         _postedSomething = true;
         _submitErrorOffersCalendar = true;
         _selected.removeAll(accepted);
@@ -1505,7 +1506,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     _caption.text = '';
     setState(() {
       _requestId = _newRequestId();
-      _partlySent = false;
+      _acceptedParts = 0;
       _videoGeneration++;
       _file = null;
       _fileSize = null;

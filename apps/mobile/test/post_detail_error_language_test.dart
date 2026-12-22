@@ -22,6 +22,8 @@ const _messages = {
   'Threads posts must not exceed 500 characters. Shorten the Threads caption before posting.':
       'แคปชั่น Threads ยาวได้ไม่เกิน 500 ตัวอักษร กรุณาย่อแคปชั่น Threads ก่อนโพสต์',
   'Threads is not available yet': 'Threads ยังใช้ไม่ได้',
+  "TikTok's daily posting limit for this account was reached, so this video was not posted. This is not a problem with your video. Try again tomorrow.":
+      'วันนี้บัญชี TikTok นี้โพสต์ครบจำนวนที่ TikTok กำหนดแล้ว คลิปนี้จึงยังไม่ได้โพสต์ ไม่ใช่ปัญหาที่คลิปของคุณ ลองใหม่พรุ่งนี้',
   'A new public failure reason.':
       'โพสต์ไปยังช่องทางนี้ไม่สำเร็จ กรุณาลองใหม่ภายหลัง',
 };

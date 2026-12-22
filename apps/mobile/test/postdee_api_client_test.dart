@@ -499,7 +499,7 @@ void main() {
                 .having(
                   (error) => error.message,
                   'message',
-                  contains('อัปเดต PostDee API'),
+                  contains('ระบบกำลังอัปเดต'),
                 ),
           ),
         );

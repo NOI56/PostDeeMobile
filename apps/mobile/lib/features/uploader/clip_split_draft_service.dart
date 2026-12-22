@@ -96,6 +96,7 @@ class ClipSplitDraftException implements Exception {
 
 bool _isStorageFull(Object error) {
   if (error is ClipSplitDraftException) return error.storageFull;
+  if (error is ClipSegmentException) return error.isStorageFull;
   if (error is! FileSystemException) return false;
   const enospc = 28;
   final text = '${error.message} ${error.osError?.message ?? ''}'.toLowerCase();

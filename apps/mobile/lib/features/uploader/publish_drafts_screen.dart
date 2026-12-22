@@ -278,6 +278,14 @@ class _PublishDraftsScreenState extends State<PublishDraftsScreen>
     PublishDraftsDeleteResult? result;
     try {
       result = await widget.onDelete(chosen);
+    } catch (_) {
+      if (mounted) {
+        _showDeleteResult(
+            uploaderText(context, 'ลบฉบับร่างไม่สำเร็จ',
+                'Could not delete the draft.'),
+            failed: true);
+      }
+      return;
     } finally {
       if (mounted) setState(() => _deleting = false);
     }
@@ -309,17 +317,18 @@ class _PublishDraftsScreenState extends State<PublishDraftsScreen>
             context,
             'ลบได้ ${done.deleted} จาก $total ฉบับร่าง ลองลบที่เหลืออีกครั้ง',
             'Deleted ${done.deleted} of $total drafts. Try again for the rest.');
-    ScaffoldMessenger.maybeOf(context)
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(postDeeToast(
-        key: const ValueKey('publish-drafts-delete-result'),
-        Text(message),
-        icon: Icons.video_library_rounded,
-        tone: done.failed == 0
-            ? PostDeeToastTone.success
-            : PostDeeToastTone.error,
-      ));
+    _showDeleteResult(message, failed: done.failed > 0);
   }
+
+  void _showDeleteResult(String message, {required bool failed}) =>
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(postDeeToast(
+          key: const ValueKey('publish-drafts-delete-result'),
+          Text(message),
+          icon: Icons.video_library_rounded,
+          tone: failed ? PostDeeToastTone.error : PostDeeToastTone.success,
+        ));
 
   @override
   Widget build(BuildContext context) {

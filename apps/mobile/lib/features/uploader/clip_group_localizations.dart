@@ -13,8 +13,10 @@ import 'clip_group_draft_store.dart';
 import 'clip_group_part_numbers.dart';
 import 'clip_group_submission.dart';
 import 'clip_split_localizations.dart';
+import 'device_storage_full.dart';
 import 'first_comment_targets.dart';
 import 'publish_draft.dart';
+import 'uploader_failure_messages.dart';
 import 'uploader_localizations.dart';
 
 String clipGroupText(BuildContext context, String thai, String english) =>
@@ -84,19 +86,27 @@ String clipGroupActivityText(
           : clipGroupText(context, 'กำลังตรวจความพร้อม', 'Checking readiness'),
     };
 
-/// Only recognized app-owned reasons are displayed. Unknown errors never expose
-/// exception names, provider responses, or untranslated technical details.
-String clipGroupErrorText(BuildContext context, Object? error) {
-  final fallback = clipGroupText(
-      context,
-      'ดำเนินการกับชุดคลิปไม่สำเร็จ ดูรายการโพสต์ก่อนลองใหม่ จะได้ไม่โพสต์ซ้ำ',
-      'Could not complete this set. Check your post list before trying again, so nothing is posted twice.');
+/// Only app-owned reasons are displayed: in Thai the app's own Thai wording,
+/// in another language one the app can translate. Unknown errors never expose
+/// exception names, provider responses, or untranslated technical details;
+/// they show [unknown], or the send's "check your post list" line.
+String clipGroupErrorText(BuildContext context, Object? error,
+    {String? unknown}) {
+  final fallback = unknown ??
+      clipGroupText(
+          context,
+          'ดำเนินการกับชุดคลิปไม่สำเร็จ ดูรายการโพสต์ก่อนลองใหม่ จะได้ไม่โพสต์ซ้ำ',
+          'Could not complete this set. Check your post list before trying again, so nothing is posted twice.');
   if (error == null) return fallback;
   if (error is AuthSessionChangedException) {
     return clipGroupText(
         context,
         'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง',
         'You switched PostDee accounts. Please reopen this set.');
+  }
+  if (isDeviceStorageFull(error)) {
+    return clipGroupText(
+        context, deviceStorageFullMessage, deviceStorageFullEnglishMessage);
   }
   if (error is ClipGroupAccountSetUnavailableException) {
     return accountSetUnavailableText(
@@ -147,7 +157,7 @@ String clipGroupErrorText(BuildContext context, Object? error) {
   }
   final message = switch (error) {
     ClipGroupDraftException() => error.message,
-    PublishDraftValidationException() => error.message,
+    PublishDraftValidationException() => knownDraftProblemMessage(error),
     ApiException() => error.message,
     _ => null,
   };
@@ -158,18 +168,15 @@ String clipGroupErrorText(BuildContext context, Object? error) {
       recognized = clipGroupText(context, message, english);
     } else {
       final localized = localizeUploaderMessage(context, message);
-      if (!uploaderUsesThai(context) &&
-          localized != message &&
-          !RegExp(r'[\u0E00-\u0E7F]').hasMatch(localized) &&
+      final thai = uploaderUsesThai(context);
+      // Every Thai text in these exceptions was written in the app, so a
+      // Thai member sees each reason a single post shows, not a fixed list
+      // of them (notification audit 2026-12-22).
+      if ((thai || localized != message) &&
+          RegExp(r'[\u0E00-\u0E7F]').hasMatch(localized) == thai &&
           !localized.contains('Exception') &&
           !localized.contains('<')) {
         recognized = localized;
-      } else if (uploaderUsesThai(context) &&
-          (_existingValidationMessages.contains(message) ||
-              _knownValidationPattern.hasMatch(message) ||
-              // A part refused by a platform's daily limit (2026-11-24).
-              isPlatformDailyLimitMessage(message))) {
-        recognized = message;
       }
     }
   }
@@ -193,9 +200,6 @@ String clipGroupIncompleteText(
   final reason = clipGroupErrorText(context, cause);
   return reason == summary ? summary : '$summary\n$reason';
 }
-
-final _knownValidationPattern = RegExp(
-    r'^(?:ตั้งเวลาโพสต์ล่วงหน้าได้สูงสุด (?:36[0-5]|3[0-5][0-9]|[12][0-9]{2}|[1-9][0-9]?) วัน กรุณาเลือกเวลาใหม่|บัญชี (?:TikTok|YouTube Shorts|Instagram Reels|Facebook Page Reels) เปลี่ยนแล้ว กรุณารีเฟรชช่องทางและตรวจทานใหม่|TikTok ต้องใช้คลิปยาวไม่เกิน (?:(?:\d+) นาที(?: \d+ วินาที)?|\d+ วินาที))(?: จึงโพสต์ช่องทางนี้ไม่ได้| กรุณายกเลิกช่องทางนี้หรือเลือกคลิปใหม่| กรุณาตรวจรายการเดิมก่อนเริ่มรายการโพสต์ใหม่)?$');
 
 const _clipGroupErrors = <String, String>{
   reminderMixedSendMessage: reminderMixedSendEnglishMessage,
@@ -277,25 +281,6 @@ const _clipGroupErrors = <String, String>{
   'ไม่พบชุดคลิปนี้ กรุณาเปิดหน้าฉบับร่างอีกครั้ง': 'This set could not be identified. Reopen Drafts.',
   'อ่านไฟล์ชุดคลิปไม่ได้ กรุณาเปิดหน้าฉบับร่างอีกครั้ง':
       'Could not read the set file. Reopen Drafts and try again.',
-};
-
-const _existingValidationMessages = {
-  'เพิ่มแคปชั่นก่อนโพสต์',
-  'แคปชั่น TikTok ต้องไม่เกิน 2,200 ตัวอักษร',
-  'บัญชีหรือตัวเลือก TikTok เปลี่ยนแล้ว กรุณาเปิดการตั้งค่า TikTok และยืนยันอีกครั้ง',
-  // Older wording that saved parts may still hold.
-  'บัญชีหรือตัวเลือก TikTok เปลี่ยนแล้ว กรุณาเปิดการตั้งค่า TikTok และยืนยันใหม่',
-  'บันทึกร่างไม่สำเร็จ ตรวจสอบพื้นที่ว่างในเครื่อง',
-  'บันทึกร่างในเครื่องไม่สำเร็จ',
-  'ยังเปิดพื้นที่เก็บฉบับร่างในเครื่องไม่ได้',
-  'ไม่พบไฟล์วิดีโอในเครื่อง',
-  'เวลาตั้งโพสต์ต้องเป็นเวลาในอนาคต',
-  'วิดีโอมีสัดส่วนกว้างหรือสูงเกินไป จึงปรับขนาดให้ TikTok รับไม่ได้ กรุณาเลือกวิดีโอใหม่',
-  'วิดีโอนี้กว้างหรือสูงเกินกว่าจะปรับให้ TikTok รับได้ กรุณาเลือกวิดีโออื่น',
-  'ยังไม่แน่ใจว่าโพสต์นี้ส่งไปแล้วหรือยัง ดูรายการโพสต์ก่อนลองใหม่ จะได้ไม่โพสต์ซ้ำ',
-  'ตรวจสอบแพ็กเกจไม่สำเร็จ กรุณาลองใหม่ก่อนตั้งเวลา',
-  'YouTube Shorts ต้องใช้คลิปยาวไม่เกิน 3 นาที',
-  'Instagram Reels ต้องใช้คลิปยาวตั้งแต่ 3 วินาทีถึง 15 นาที',
 };
 
 String clipGroupDate(BuildContext context, DateTime value) =>

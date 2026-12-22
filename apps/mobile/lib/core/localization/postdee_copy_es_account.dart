@@ -1788,12 +1788,12 @@ const spanishAccountUiTranslations = <String, String>{
       'Tu plan de pago venció antes de la hora programada, así que esta publicación no se envió. Renueva tu plan y crea una publicación nueva.',
   'Could not post to this channel. Please try again later.':
       'No se pudo publicar en este canal. Intenta de nuevo más tarde.',
-  'TikTok did not accept this video file (frame rate). Save it again from your editing app, then try again.':
-      'TikTok no aceptó este archivo de video (cuadros por segundo). Vuelve a guardarlo desde tu app de edición y luego intenta de nuevo.',
-  'TikTok publishing options changed. Review the account and publishing settings before trying again.':
-      'Cambiaron las opciones de publicación de TikTok. Revisa la cuenta y la configuración de publicación antes de intentar de nuevo.',
-  'TikTok publishing options could not be checked. No video was sent to TikTok. Review the settings before trying again.':
-      'No se pudieron revisar las opciones de publicación de TikTok. No se envió ningún video a TikTok. Revisa la configuración antes de intentar de nuevo.',
+  'TikTok did not accept this video file. Save it again from your editing app, then try again.':
+      'TikTok no aceptó este archivo de video. Vuelve a guardarlo desde tu app de edición y luego intenta de nuevo.',
+  'Your TikTok account or its options changed. Open the channel settings, check them, then try again.':
+      'Tu cuenta de TikTok o sus opciones cambiaron. Abre la configuración del canal, revísalas y luego intenta de nuevo.',
+  'Could not check your TikTok account, so the video was not sent. Open the channel settings, then try again.':
+      'No se pudo revisar tu cuenta de TikTok, así que el video no se envió. Abre la configuración del canal y luego intenta de nuevo.',
   'The result could not be confirmed. Check the channel before trying again.':
       'No se pudo confirmar el resultado. Revisa el canal antes de intentar de nuevo.',
   'Could not prepare the video. Please try again later.':

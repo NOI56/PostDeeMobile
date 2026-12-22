@@ -16,8 +16,8 @@ const _apiMessages = <int, (String, String)>{
     'Please sign in again and retry.'
   ),
   429: (
-    'มีคำขอมากเกินไป กรุณารอสักครู่แล้วลองใหม่',
-    'Too many requests. Wait a moment and try again.'
+    'กดถี่เกินไป รอสักครู่แล้วลองใหม่',
+    'Too many tries in a short time. Wait a moment and try again.'
   ),
   503: (
     'ระบบ PostDee ไม่พร้อมใช้งานชั่วคราว กรุณาลองใหม่ภายหลัง',

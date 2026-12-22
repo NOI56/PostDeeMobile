@@ -2679,7 +2679,7 @@ final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
             pickVideo: () async => _createPickedVideoFixture('old-api.mp4'),
             checkPublishingReadiness: () async {
               throw const ApiException(
-                'ระบบโพสต์ยังไม่รองรับการตั้งค่าช่องทางรุ่นนี้ กรุณาอัปเดต PostDee API ก่อนลองใหม่',
+                'ระบบกำลังอัปเดต ยังโพสต์ไม่ได้ตอนนี้ กรุณาลองใหม่ภายหลัง',
                 code: platformSettingsUnsupportedCode,
               );
             },
@@ -2722,7 +2722,7 @@ final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
     expect(createUploadCalls, 0);
     expect(uploadCalls, 0);
     expect(createPostCalls, 0);
-    expect(find.textContaining('อัปเดต PostDee API'), findsWidgets);
+    expect(find.textContaining('ระบบกำลังอัปเดต'), findsWidgets);
     expect(find.text('รับรายการแล้ว'), findsNothing);
   });
 

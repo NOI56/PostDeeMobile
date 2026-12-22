@@ -49,6 +49,27 @@ void main() {
     });
   });
 
+  group('isStorageFullAt', () {
+    late Directory folder;
+    setUp(() =>
+        folder = Directory.systemTemp.createTempSync('postdee-space-check-'));
+    tearDown(() {
+      debugStorageFullProbe = null;
+      if (folder.existsSync()) folder.deleteSync(recursive: true);
+    });
+
+    test('a phone with room says no and keeps no file', () async {
+      expect(await isStorageFullAt(folder), isFalse);
+      expect(folder.listSync(), isEmpty);
+    });
+
+    test('a folder that is gone is another problem, not a full phone',
+        () async {
+      folder.deleteSync();
+      expect(await isStorageFullAt(folder), isFalse);
+    });
+  });
+
   group('picking a clip on a full phone', () {
     setUp(() {
       SharedPreferences.setMockInitialValues({});

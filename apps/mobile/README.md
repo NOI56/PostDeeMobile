@@ -1,5 +1,26 @@
 # PostDee Mobile
 
+## Failures say what happened and what to do (2026-12-22)
+
+- Owner: asked whether any failure stays silent or reads as developer talk,
+  then "เริ่มแก้เลย" to the list found by reading the code.
+- Connect channels: coming back from TikTok or Facebook without finishing says
+  so, and a link that failed keeps the other channels on screen
+  (`connections_unfinished_connect.dart`). The "account moved" push opens this
+  screen.
+- Create post: a send names a lost connection, a full phone or a missing cover;
+  a split set names each part's reason; error boxes scroll into view
+  (`uploader_failure_messages.dart`). A video render that fails is checked for
+  a full phone before another try (`isStorageFullAt`).
+- Website: when the automatic half of a mixed send is accepted and the reminder
+  half is not, the page says so, unticks what was sent, and the same button
+  sends only the rest.
+- Post details: "Post now" shows the platform's daily limit, and reads the post
+  again when the answer was lost. "Post again", post links, copy buttons and
+  deleting drafts report their failures.
+- Friendlier wording in all seven languages (`postdee_copy_clear_failures.dart`).
+- Checked with widget and unit tests only; not yet seen on a phone.
+
 ## The website shows where to get the mobile app (2026-12-22)
 
 - Owner: the website had no download button; Android should go to the

@@ -55,6 +55,7 @@ part 'connections_kind_groups.dart';
 part 'connections_plan_lock.dart';
 part 'connections_platform_row.dart';
 part 'connections_reminder_channels.dart';
+part 'connections_unfinished_connect.dart';
 part 'connections_web_layout.dart';
 part 'connections_youtube_channel_hint.dart';
 
@@ -1298,6 +1299,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     final explicitCheck = !PostDeeLayout.isWeb || _webDoneCheck;
     final youTubeHintWasShown = _youTubeChannelHint;
     final instagramHintShown = _instagramSignInHint;
+    final attemptNoticeShown = _attemptNotice;
     _webDoneCheck = false;
     String? sentNonce;
     _justConnected = null;
@@ -1356,6 +1358,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
               consumed: consumed,
               explicitCheck: explicitCheck,
               shown: instagramHintShown);
+          _attemptNotice = _unfinishedConnectNoticeAfterCheck(attemptPlatform,
+              consumed: consumed,
+              explicitCheck: explicitCheck,
+              shown: attemptNoticeShown);
         }
       });
       if (justConnected) _showConnectedMessage(attemptPlatform!);
@@ -1379,13 +1385,18 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       if (error.code == 'SOCIAL_CONNECTION_FAILED' &&
           sentNonce != null &&
           hadStatuses &&
-          _hasFailedLinkHint(attemptPlatform)) {
+          attemptPlatform != null) {
         // Linking the account failed, which a Google account with no YouTube
-        // channel or an Instagram account Instagram refused can cause. The
-        // channels on screen are unchanged, and the attempt stays so a later
-        // refresh can still finish it.
+        // channel or an Instagram account Instagram refused can cause; the
+        // other channels say only that it failed. The channels on screen are
+        // unchanged, and the attempt stays so a later refresh can still
+        // finish it.
         setState(() {
           _loading = false;
+          if (!_hasFailedLinkHint(attemptPlatform)) {
+            _attemptNotice = _failedConnectNotice(attemptPlatform);
+            return;
+          }
           _youTubeChannelHint = attemptPlatform == SocialPlatform.youtubeShorts;
           _instagramSignInHint = _youTubeChannelHint ? null : attemptPlatform;
         });
@@ -1784,7 +1795,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   }
 
   String get _accountSetsChangedMessage => _text(
-      'รายการบนหน้านี้ไม่เป็นปัจจุบัน กรุณารีเฟรชแล้วลองอีกครั้ง',
+      'ข้อมูลบนหน้านี้เก่าแล้ว กดรีเฟรชแล้วลองอีกครั้ง',
       'This list is out of date. Refresh and try again.');
 
   String get _accountSetNameInvalidMessage => _text(

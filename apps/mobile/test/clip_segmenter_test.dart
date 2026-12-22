@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/features/uploader/clip_segmenter.dart';
+import 'package:postdee_mobile/features/uploader/device_storage_full.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_preflight.dart';
 import 'package:postdee_mobile/features/uploader/publish_picture_shape.dart';
 import 'package:postdee_mobile/features/uploader/publish_video_plan.dart';
@@ -1245,6 +1246,29 @@ void main() {
         }).call(request()),
         throwsA(isA<ClipSegmentException>()));
     expect(calls, 2);
+    expect(temporary.existsSync(), isFalse);
+    expect(input.readAsBytesSync(), [1, 2, 3]);
+  });
+
+  test('a render that fails on a full phone stops there and says so',
+      () async {
+    debugStorageFullProbe = (_) async => true;
+    addTearDown(() => debugStorageFullProbe = null);
+    var calls = 0;
+    await expectLater(
+        processor(
+            source: media(colorTransfer: 'smpte2084'),
+            run: (args) async {
+              calls += 1;
+              return ClipSegmentTask(
+                  result: Future.value(false), cancel: () async {});
+            }).call(request()),
+        throwsA(isA<ClipSegmentException>()
+            .having((error) => error.isStorageFull, 'storage full', isTrue)
+            .having((error) => error.message, 'message',
+                deviceStorageFullMessage)));
+    // Not the retry without tone-mapping, which would fill the phone again.
+    expect(calls, 1);
     expect(temporary.existsSync(), isFalse);
     expect(input.readAsBytesSync(), [1, 2, 3]);
   });

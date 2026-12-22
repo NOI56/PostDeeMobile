@@ -20,6 +20,7 @@ import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_skeleton.dart';
 import '../shared/postdee_toast.dart';
+import '../uploader/device_storage_full.dart';
 import 'reminder_clip_downloader.dart';
 import 'reminder_finish_texts.dart';
 import 'reminder_share_channel.dart';
@@ -77,6 +78,9 @@ class _ChannelWork {
   bool downloading = false;
   double? progress;
   bool downloadFailed = false;
+
+  /// The phone had no space for the clip.
+  bool storageFull = false;
   File? clip;
   ReminderHandOff? handOff;
   bool answering = false;
@@ -222,6 +226,7 @@ class _ReminderFinishScreenState extends State<ReminderFinishScreen> {
     try {
       await Clipboard.setData(ClipboardData(text: reminder.caption));
     } catch (_) {
+      if (mounted) showPostDeeCopyFailed(context);
       return;
     }
     if (!mounted) return;
@@ -266,6 +271,7 @@ class _ReminderFinishScreenState extends State<ReminderFinishScreen> {
         setState(() {
           work.downloading = false;
           work.downloadFailed = true;
+          work.storageFull = error.storageFull;
         });
         // An expired link: read the reminders again for a fresh one.
         if (error.expired) unawaited(_load(quiet: true));
@@ -791,8 +797,11 @@ class _ReminderFinishScreenState extends State<ReminderFinishScreen> {
         if (work.downloadFailed)
           line(
               key: ValueKey('reminder-finish-download-failed-${reminder.platform}'),
-              _text('โหลดคลิปไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง',
-                  'Could not get the clip. Check your internet and try again.'),
+              work.storageFull
+                  ? _text(deviceStorageFullMessage,
+                      deviceStorageFullEnglishMessage)
+                  : _text('โหลดคลิปไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง',
+                      'Could not get the clip. Check your internet and try again.'),
               color: AppTheme.statusProblemInk),
         if (handOff != null && !work.downloading)
           line(_nextStep(handOff, app),

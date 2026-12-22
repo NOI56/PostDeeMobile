@@ -96,6 +96,7 @@ class _ReminderFirstCommentBoxState extends State<ReminderFirstCommentBox> {
     try {
       await Clipboard.setData(ClipboardData(text: widget.comment));
     } catch (_) {
+      if (mounted) showPostDeeCopyFailed(context);
       return;
     }
     if (!mounted) return;

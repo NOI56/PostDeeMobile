@@ -225,8 +225,8 @@ const _englishMessages = <String, String>{
       'The Facebook caption must be no longer than 63,206 characters.',
   'แคปชั่น Threads ต้องไม่เกิน 500 ตัวอักษร':
       'The Threads caption must be no longer than 500 characters.',
-  'คำอธิบาย YouTube ต้องไม่เกิน 5,000 ไบต์ กรุณาย่อแคปชั่นก่อนโพสต์':
-      'The YouTube description must be no longer than 5,000 bytes. Shorten the caption before posting.',
+  'แคปชั่นยาวเกินที่ YouTube รับได้ กรุณาย่อแคปชั่นก่อนโพสต์':
+      'The caption is too long for YouTube. Shorten it before posting.',
   'YouTube นับตัวอักษรไทยและอีโมจิมากกว่า 1 ต่อตัว จึงเต็มเร็วกว่าจำนวนตัวอักษรที่เห็น':
       'YouTube counts emoji and non-English letters as more than one each, so the limit fills faster than the letters you see.',
   'กรุณาตรวจว่าแคปชั่นตรงกับคลิปที่เลือกก่อนใช้':
@@ -375,8 +375,6 @@ const _englishMessages = <String, String>{
       'Could not upload the video for AI. Try a smaller MP4 video.',
   'AI เขียนแคปชั่นไม่สำเร็จ กรุณาลองใหม่อีกครั้ง':
       'AI could not write a caption. Please try again.',
-  'เกิดข้อผิดพลาดระหว่างที่ AI เขียนแคปชั่น':
-      'An error occurred while AI was writing a caption.',
   'เลือกคลิปจากเครื่องก่อนให้ AI เขียนแคปชั่น':
       'Choose a video from your phone before asking AI to write a caption.',
   'ไม่พบไฟล์วิดีโอในเครื่อง': 'The video file was not found on this device.',

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import '../uploader/device_storage_full.dart';
 import 'reminder_share_channel.dart';
 
 /// Reports a download's progress: 0-1, or null while the size is unknown.
@@ -9,9 +10,13 @@ typedef ReminderClipProgress = void Function(double? progress);
 /// The clip could not be downloaded; [expired] when its link no longer
 /// works (the screen then reads the reminders again for a fresh one).
 class ReminderClipDownloadException implements Exception {
-  const ReminderClipDownloadException({this.expired = false});
+  const ReminderClipDownloadException(
+      {this.expired = false, this.storageFull = false});
 
   final bool expired;
+
+  /// The phone ran out of space, so another try alone cannot help.
+  final bool storageFull;
 
   @override
   String toString() => 'ReminderClipDownloadException(expired: $expired)';
@@ -93,9 +98,10 @@ class HttpReminderClipDownloader implements ReminderClipDownloader {
     } on ReminderClipDownloadException {
       await _discard(sink, folder);
       rethrow;
-    } catch (_) {
+    } catch (error) {
       await _discard(sink, folder);
-      throw const ReminderClipDownloadException();
+      throw ReminderClipDownloadException(
+          storageFull: isDeviceStorageFull(error));
     } finally {
       client.close(force: true);
     }

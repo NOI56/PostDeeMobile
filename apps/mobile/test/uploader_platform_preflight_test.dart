@@ -305,7 +305,8 @@ void main() {
     expect(find.byKey(const ValueKey('publish-review-confirm')), findsNothing);
     expect(posts, isEmpty);
     expect(effects, isEmpty);
-    expect(find.textContaining('5,000'), findsWidgets);
+    expect(
+        find.textContaining('แคปชั่นยาวเกินที่ YouTube รับได้'), findsWidgets);
   });
 
   testWidgets('caption overflow stays visible without counters and never opens progress',
@@ -316,7 +317,8 @@ void main() {
     await goToUploaderStep(tester, 1);
     expect(find.byKey(const ValueKey('uploader-caption-limits')), findsNothing);
     expect(find.textContaining('5,100 / 5,000 ไบต์'), findsNothing);
-    expect(find.textContaining('คำอธิบาย YouTube ต้องไม่เกิน'), findsWidgets);
+    expect(
+        find.textContaining('แคปชั่นยาวเกินที่ YouTube รับได้'), findsWidgets);
     await attemptReview(tester);
     expect(find.byKey(const ValueKey('uploader-step-caption')), findsOneWidget);
     expect(find.byKey(const ValueKey('publish-review-confirm')), findsNothing);
@@ -641,7 +643,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('uploader-recover-submission')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('ยังไม่พบรายการ'), findsWidgets);
+    expect(find.textContaining('ยังไม่พบว่าโพสต์เดิมถูกส่ง'), findsWidgets);
     expect(posts, isEmpty);
     expect(effects, isEmpty);
     expect(

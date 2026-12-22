@@ -538,6 +538,9 @@ class _PostDetailScreenState extends State<PostDetailScreen>
       // failed destination may have succeeded since the detail was opened.
       if ((widget.refreshOnOpen || widget.loadPost != null) &&
           !await _refresh()) {
+        _showPostError(_text(
+            'เช็กโพสต์นี้ไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่',
+            'Could not check this post. Check your internet connection and try again.'));
         return;
       }
       if (!_ownerStillCurrent || _failedPlatforms.isEmpty) return;
@@ -702,7 +705,10 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     final uri = Uri.tryParse(value);
     if (uri == null || !_isWebLink(value)) return;
 
-    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    var opened = false;
+    try {
+      opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {/* No app could open it: the same answer as a refusal. */}
     if (!opened && mounted && _ownerStillCurrent) {
       ScaffoldMessenger.of(context).showSnackBar(
         postDeeToast(
@@ -979,31 +985,37 @@ class _PostDetailScreenState extends State<PostDetailScreen>
         return;
       }
       Navigator.of(context).pop(true);
-    } on ApiException catch (error) {
+    } catch (error) {
       if (!mounted || !_ownerStillCurrent) return;
       setState(() => _isWorking = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        postDeeToast(
-          Text(
-            _publishNowErrorMessage(error),
-          ),
-          picture: PostDeeNoticeClip(post: _post),
-          tone: PostDeeToastTone.error,
-        ),
-      );
-    } catch (_) {
-      if (!mounted || !_ownerStillCurrent) return;
-      setState(() => _isWorking = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        postDeeToast(
-            Text(_text('โพสต์ทันทีไม่สำเร็จ ลองใหม่อีกครั้ง',
-                'Could not post now. Please try again.')),
-            picture: PostDeeNoticeClip(post: _post),
-            tone: PostDeeToastTone.error),
-      );
+      var message = _publishNowErrorMessage(error);
+      if (isRequestResultUnknown(error)) {
+        // The answer was lost, so the post may be on its way already.
+        await _readOperation;
+        if (!mounted || !_ownerStillCurrent) return;
+        final checked = await _refresh();
+        if (!mounted || !_ownerStillCurrent) return;
+        if (!checked) {
+          message = _text(
+              'ยังไม่รู้ว่าโพสต์นี้ถูกส่งไปแล้วหรือยัง เมื่อมีอินเทอร์เน็ตให้รีเฟรชก่อนลองใหม่',
+              'We could not tell if this post was sent. Refresh when you are online before trying again.');
+        } else if (!_isScheduled || _postUnavailable) {
+          message = _text('สถานะโพสต์เปลี่ยนแล้ว กำลังแสดงผลล่าสุด',
+              'The post status has changed. Showing the latest information.');
+        }
+      }
+      _showPostError(message);
     } finally {
       _syncRefreshTimer();
     }
+  }
+
+  /// An error about this post, with its picture.
+  void _showPostError(String message) {
+    if (!mounted || !_ownerStillCurrent) return;
+    ScaffoldMessenger.of(context).showSnackBar(postDeeToast(Text(message),
+        picture: PostDeeNoticeClip(post: _post),
+        tone: PostDeeToastTone.error));
   }
 
   /// A panel stays on screen after a post now or cancel, so it reads the
@@ -1014,20 +1026,24 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     unawaited(_refresh(includeMedia: true));
   }
 
-  String _publishNowErrorMessage(ApiException error) {
-    if (isPublishingUnavailable(error)) {
+  String _publishNowErrorMessage(Object error) {
+    if (error is ApiException && isPublishingUnavailable(error)) {
       return getPublishingUnavailableActionMessage(languageCode: _languageCode);
     }
 
-    return switch (error.code) {
+    return switch (error is ApiException ? error.code : null) {
       scheduledPostNotFoundCode => _text(
           'ไม่พบโพสต์ที่ตั้งเวลาไว้ กรุณากลับไปตรวจสอบรายการโพสต์',
           'Scheduled post not found. Return to All posts to check.'),
       publishQueueUnavailableCode => _text(
           'ตอนนี้ยังส่งโพสต์ไม่ได้ชั่วคราว กรุณาลองใหม่ภายหลัง',
           'Posting is temporarily unavailable. Please try again later.'),
-      _ => _text('โพสต์ทันทีไม่สำเร็จ ลองใหม่อีกครั้ง',
-          'Could not post now. Please try again.'),
+      // Names a cause the member can act on, such as the platform's daily
+      // limit or no internet.
+      _ => apiErrorMessage(error,
+          languageCode: _languageCode,
+          fallbackMessage: _text('โพสต์ทันทีไม่สำเร็จ ลองใหม่อีกครั้ง',
+              'Could not post now. Please try again.')),
     };
   }
 

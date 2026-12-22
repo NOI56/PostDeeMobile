@@ -1092,7 +1092,7 @@ void main() {
         'This account is locked, so you cannot connect channels to it. Use this account instead of another first.'
       ),
       (
-        'รายการบนหน้านี้ไม่เป็นปัจจุบัน กรุณารีเฟรชแล้วลองอีกครั้ง',
+        'ข้อมูลบนหน้านี้เก่าแล้ว กดรีเฟรชแล้วลองอีกครั้ง',
         'This list is out of date. Refresh and try again.'
       ),
       ('เลือกบัญชีที่จะพักไว้', 'Choose which account to pause'),

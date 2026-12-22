@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/features/uploader/clip_edit_export.dart';
 import 'package:postdee_mobile/features/uploader/clip_edit_media3.dart';
 import 'package:postdee_mobile/features/uploader/clip_edit_project.dart';
+import 'package:postdee_mobile/features/uploader/device_storage_full.dart';
 import 'package:postdee_mobile/features/uploader/clip_segmenter.dart';
 import 'package:postdee_mobile/features/uploader/media3_render_check.dart';
 import 'package:postdee_mobile/features/uploader/native_media_render.dart';
@@ -701,6 +702,22 @@ void main() {
               ClipEditExportRequest(project: twoPieces())),
           throwsA(isA<ClipEditExportException>()
               .having((error) => error.isStorageFull, 'storage full', isFalse)));
+    });
+
+    test('a render that fails on a full phone says so and is not retried',
+        () async {
+      debugStorageFullProbe = (_) async => true;
+      addTearDown(() => debugStorageFullProbe = null);
+      await expectLater(
+          exporter(run: (arguments) async {
+            commands.add(arguments);
+            return TikTokVideoTask(
+                result: Future.value(false), cancel: () async {});
+          }).call(ClipEditExportRequest(project: twoPieces())),
+          throwsA(isA<ClipEditExportException>()
+              .having((error) => error.isStorageFull, 'storage full', isTrue)));
+      expect(commands, hasLength(1));
+      expect(workingFolders(), isEmpty);
     });
 
     test('a clip that cannot be measured fails before rendering', () async {

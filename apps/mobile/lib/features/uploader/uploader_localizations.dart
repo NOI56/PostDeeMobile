@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/localization/postdee_localizations.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/network/api_error_message.dart';
+import '../../core/network/postdee_api_client.dart';
 import '../platforms/social_platform_kinds.dart';
 import '../shared/postdee_line_breaks.dart';
 import 'caption_localizations.dart';
@@ -13,6 +14,7 @@ import 'first_comment_targets.dart';
 import 'plan_prompt_copy.dart';
 import 'review_localizations.dart';
 import 'publish_submission_localizations.dart';
+import 'uploader_failure_messages.dart';
 import 'uploader_step_order.dart';
 
 bool uploaderUsesThai(BuildContext context) =>
@@ -423,6 +425,9 @@ const _englishMessages = <String, String>{
   postCreditsOutBusinessBody: postCreditsOutBusinessEnglishBody,
   scheduleNeedsPlanTitle: scheduleNeedsPlanEnglishTitle,
   deviceStorageFullMessage: deviceStorageFullEnglishMessage,
+  draftCoverGoneMessage: draftCoverGoneEnglishMessage,
+  instagramFileRejectedMessage: instagramFileRejectedEnglishMessage,
+  platformSettingsUnsupportedMessage: platformSettingsUnsupportedEnglishMessage,
 };
 
 class UploaderText extends StatelessWidget {

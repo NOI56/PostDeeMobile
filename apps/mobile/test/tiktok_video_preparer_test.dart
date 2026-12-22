@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/uploader/publish_picture_shape.dart';
 import 'package:postdee_mobile/features/uploader/publish_video_plan.dart';
+import 'package:postdee_mobile/features/uploader/device_storage_full.dart';
 import 'package:postdee_mobile/features/uploader/tiktok_video_preparer.dart';
 
 void main() {
@@ -2238,6 +2239,18 @@ void main() {
           throwsA(isA<TikTokVideoPreparationException>().having(
               (error) => error.isOverPlatformLimit, 'over limit', isFalse)));
       expect(commands, hasLength(1));
+    });
+
+    test('an encode that fails on a full phone says so', () async {
+      debugStorageFullProbe = (_) async => true;
+      addTearDown(() => debugStorageFullProbe = null);
+      await expectLater(
+          processor(run: failUntil(99)).call(TikTokVideoPreparationRequest(
+              inputFile: input, fileName: 'seller.mp4')),
+          throwsA(isA<TikTokVideoPreparationException>().having(
+              (error) => error.message, 'message', deviceStorageFullMessage)));
+      expect(commands, hasLength(1));
+      expect(temporary.existsSync(), isFalse);
     });
 
     test('rejects an output larger than its file limit', () async {

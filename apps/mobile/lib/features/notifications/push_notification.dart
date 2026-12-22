@@ -20,6 +20,13 @@ const socialAccountSetCleanupPushType = 'social_account_set_cleanup';
 /// (2026-12-15, see `socialConnectionDisconnectedNotifier.ts`).
 const socialConnectionDisconnectedPushType = 'social_connection_disconnected';
 
+/// The `type` the API puts in a push's data when one of the member's social
+/// accounts was connected to another PostDee account, so it left this one
+/// and its scheduled posts were cancelled (see
+/// `socialConnectionMovedNotifier.ts`). The message says to connect it again
+/// when the member did not do it, so a tap opens Connect channels.
+const socialConnectionMovedPushType = 'social_connection_moved';
+
 /// The `type` the API puts in a push's data when a capacity check reaches its
 /// watch or problem level. Sent to administrators only (see
 /// `supportTeamNotifier.ts`).
@@ -73,7 +80,8 @@ class PostDeeNotification {
   /// A tap on this notification opens the Connect channels screen.
   bool get opensConnectChannels =>
       type == socialAccountSetCleanupPushType ||
-      type == socialConnectionDisconnectedPushType;
+      type == socialConnectionDisconnectedPushType ||
+      type == socialConnectionMovedPushType;
 
   /// A tap on this notification opens the admin console in the browser.
   bool get opensAdminConsole => type == teamCapacityAlertPushType;

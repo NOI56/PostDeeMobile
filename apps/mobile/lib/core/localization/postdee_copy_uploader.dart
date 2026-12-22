@@ -474,10 +474,6 @@ const uploaderUiTranslations = <String, (String, String)>{
     'Chú thích Facebook không được quá 63.206 ký tự.',
     'Hindi dapat lumampas sa 63,206 character ang Facebook caption.'
   ),
-  'The YouTube description must be no longer than 5,000 bytes. Shorten the caption before posting.': (
-    'Mô tả YouTube không được quá 5.000 byte. Rút gọn chú thích trước khi đăng.',
-    'Hindi dapat lumampas sa 5,000 byte ang YouTube description. Paikliin ang caption bago mag-post.'
-  ),
   'YouTube counts emoji and non-English letters as more than one each, so the limit fills faster than the letters you see.': (
     'YouTube tính chữ có dấu và emoji nhiều hơn 1, nên giới hạn đầy nhanh hơn số chữ bạn thấy.',
     'Mas malaki ang bilang ng YouTube sa emoji at mga letrang may tuldik, kaya mas mabilis mapuno ang limit kaysa sa nakikita mong letra.'
@@ -782,10 +778,6 @@ const uploaderUiTranslations = <String, (String, String)>{
   'AI could not write a caption. Please try again.': (
     'AI không viết được chú thích. Vui lòng thử lại.',
     'Hindi makasulat ng caption ang AI. Subukan muli.'
-  ),
-  'An error occurred while AI was writing a caption.': (
-    'Có lỗi khi AI viết chú thích.',
-    'Nagkaroon ng error habang sumusulat ng caption ang AI.'
   ),
   'Choose a video from your phone before asking AI to write a caption.': (
     'Chọn video trong điện thoại trước khi nhờ AI viết chú thích.',
@@ -2045,9 +2037,9 @@ const _publishingCopy = <String, (String, String)>{
     'Bản nháp đã thay đổi so với lần gửi trước. Bản nháp vẫn trên thiết bị. Kiểm tra kênh trước khi gửi lại.',
     'Nagbago ang draft mula sa naunang padala. Nasa device pa ang draft. Suriin ang mga channel bago ipadala ulit.'
   ),
-  'An error occurred while creating the post.': (
-    'Có lỗi khi tạo bài đăng.',
-    'Nagkaroon ng error sa paggawa ng post.'
+  'Could not send your post. Your draft is still on this device. Please try again.': (
+    'Không gửi được bài đăng. Bản nháp vẫn còn trên thiết bị này. Vui lòng thử lại.',
+    'Hindi naipadala ang post mo. Nasa device pa rin ang draft mo. Subukan muli.'
   ),
   'Could not remove temporary video files. Check the free space on this device.':
       (

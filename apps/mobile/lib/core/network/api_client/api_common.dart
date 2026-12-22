@@ -2,6 +2,13 @@ part of '../postdee_api_client.dart';
 
 const socialPublishingUnavailableCode = 'SOCIAL_PUBLISHING_UNAVAILABLE';
 const platformSettingsUnsupportedCode = 'PLATFORM_SETTINGS_UNSUPPORTED';
+
+/// The server is older than this app's channel settings, which happens only
+/// while it is being updated.
+const platformSettingsUnsupportedMessage =
+    'ระบบกำลังอัปเดต ยังโพสต์ไม่ได้ตอนนี้ กรุณาลองใหม่ภายหลัง';
+const platformSettingsUnsupportedEnglishMessage =
+    'PostDee is being updated, so it cannot post right now. Please try again later.';
 const scheduledPostNotFoundCode = 'SCHEDULED_POST_NOT_FOUND';
 const publishQueueUnavailableCode = 'PUBLISH_QUEUE_UNAVAILABLE';
 const idempotentPostFailedCode = 'IDEMPOTENT_POST_FAILED';

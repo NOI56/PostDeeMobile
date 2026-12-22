@@ -72,23 +72,28 @@ import '../shared/post_delivery_outcome.dart';
       ),
     'The YouTube upload limit was reached, so this video was not posted. This is not a problem with your video. Try again later.' =>
       (
-        'YouTube ถึงขีดจำกัดการอัปโหลดแล้ว คลิปนี้จึงยังไม่ได้โพสต์ ไม่ใช่ปัญหาที่คลิปของคุณ กรุณาลองใหม่ภายหลัง',
+        'YouTube ยังไม่รับคลิปเพิ่มในตอนนี้ คลิปนี้จึงยังไม่ได้โพสต์ ไม่ใช่ปัญหาที่คลิปของคุณ กรุณาลองใหม่ภายหลัง',
+        message
+      ),
+    "TikTok's daily posting limit for this account was reached, so this video was not posted. This is not a problem with your video. Try again tomorrow." =>
+      (
+        'วันนี้บัญชี TikTok นี้โพสต์ครบจำนวนที่ TikTok กำหนดแล้ว คลิปนี้จึงยังไม่ได้โพสต์ ไม่ใช่ปัญหาที่คลิปของคุณ ลองใหม่พรุ่งนี้',
         message
       ),
     'TikTok rejected this video because its frame rate validation failed. Export the video again before retrying.' =>
       (
-        'TikTok ไม่รับไฟล์คลิปนี้ (อัตราเฟรม) บันทึกคลิปใหม่จากแอปตัดต่อ แล้วลองอีกครั้ง',
-        'TikTok did not accept this video file (frame rate). Save it again from your editing app, then try again.'
+        'TikTok ไม่รับไฟล์คลิปนี้ บันทึกคลิปใหม่จากแอปตัดต่อ แล้วลองอีกครั้ง',
+        'TikTok did not accept this video file. Save it again from your editing app, then try again.'
       ),
     'TikTok publishing options changed. Review the account and publishing settings before trying again.' =>
       (
-        'สิทธิ์หรือตัวเลือกการโพสต์ TikTok เปลี่ยนไป กรุณาเปิดการตั้งค่าช่องทางและทบทวนก่อนลองอีกครั้ง',
-        message
+        'บัญชี TikTok หรือตัวเลือกของบัญชีเปลี่ยนไป เปิดตั้งค่าช่องทาง ตรวจดู แล้วลองใหม่',
+        'Your TikTok account or its options changed. Open the channel settings, check them, then try again.'
       ),
     'TikTok publishing options could not be checked. No video was sent to TikTok. Review the settings before trying again.' =>
       (
-        'ตรวจสอบสิทธิ์การโพสต์ TikTok ไม่ได้ คลิปนี้จึงยังไม่ถูกส่ง กรุณาทบทวนการตั้งค่าแล้วลองใหม่',
-        message
+        'ยังเช็กบัญชี TikTok ไม่ได้ คลิปยังไม่ถูกส่ง เปิดตั้งค่าช่องทางแล้วลองใหม่',
+        'Could not check your TikTok account, so the video was not sent. Open the channel settings, then try again.'
       ),
     'TikTok Direct Post is not available right now. No video was sent to TikTok. Send it to TikTok as a draft instead.' =>
       (

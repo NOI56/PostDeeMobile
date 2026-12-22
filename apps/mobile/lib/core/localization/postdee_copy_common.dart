@@ -45,9 +45,9 @@ const commonUiTranslations = <String, (String, String)>{
     'Vui lòng đăng nhập lại rồi thử lại.',
     'Mag-sign in ulit at subukan muli.'
   ),
-  'Too many requests. Wait a moment and try again.': (
-    'Quá nhiều yêu cầu. Vui lòng chờ một lát rồi thử lại.',
-    'Masyadong maraming request. Maghintay sandali at subukan muli.'
+  'Too many tries in a short time. Wait a moment and try again.': (
+    'Bạn thử quá nhiều lần trong thời gian ngắn. Vui lòng chờ một lát rồi thử lại.',
+    'Masyadong maraming subok sa maikling oras. Maghintay sandali at subukan muli.'
   ),
   'Could not complete the action. Please try again.': (
     'Không thể hoàn tất thao tác. Vui lòng thử lại.',

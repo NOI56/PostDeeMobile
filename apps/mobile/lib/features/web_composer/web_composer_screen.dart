@@ -222,6 +222,12 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   _WebComposerOutcome? _result;
   bool _postedSomething = false;
 
+  /// How many times the automatic channels of this mixed send were accepted
+  /// while its reminder channels were not. The accepted channels are unticked,
+  /// and what is left keeps the split send's request ids, so nothing goes out
+  /// twice.
+  int _acceptedParts = 0;
+
   // The account's saved channel sets, applied here and edited on the phone.
   List<ChannelPresetResult> _channelPresets = const [];
   String? _channelSetNotice;
@@ -1031,8 +1037,8 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     return switch (problem?.code) {
       null => null,
       'YOUTUBE_DESCRIPTION_TOO_LONG' => _t(
-          'คำอธิบาย YouTube ต้องไม่เกิน 5,000 ไบต์ กรุณาย่อแคปชั่นก่อนโพสต์',
-          'The YouTube description must be no longer than 5,000 bytes. Shorten the caption before posting.'),
+          'แคปชั่นยาวเกินที่ YouTube รับได้ กรุณาย่อแคปชั่นก่อนโพสต์',
+          'The caption is too long for YouTube. Shorten it before posting.'),
       'YOUTUBE_DESCRIPTION_INVALID' => _t(
           'คำอธิบาย YouTube ห้ามมี < หรือ > กรุณาแก้แคปชั่นก่อนโพสต์',
           'YouTube descriptions cannot contain < or >. Edit the caption before posting.'),
@@ -1302,6 +1308,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
         if (_selected.contains(platform)) platform,
     ];
     final scheduledAt = _scheduledAt;
+    final accepted = <SocialPlatform>[];
     setState(() {
       _phase = _SubmitPhase.preparing;
       _submitError = null;
@@ -1376,7 +1383,8 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       final groups = webComposerPostGroups(
           requestId: _requestId,
           platforms: platforms,
-          isReminder: (platform) => platform.isReminder);
+          isReminder: (platform) => platform.isReminder,
+          acceptedParts: _acceptedParts);
       for (final group in groups) {
         await widget.gateway.createPost(CreatePostRequest(
           clientRequestId: group.requestId,
@@ -1387,9 +1395,10 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
               sent.toApiJson(selectedPlatforms: group.platforms.toSet()),
           scheduledAt: scheduledAt,
           accountSet: _accountSetForRequest,
-          sendGroupId: groups.length > 1 ? _requestId : null,
+          sendGroupId: groups.length > 1 || _acceptedParts > 0 ? _requestId : null,
         ));
         if (!mounted || !current()) return;
+        accepted.addAll(group.platforms);
       }
       if (!mounted) return;
       PostDeeHaptics.success(context);
@@ -1399,6 +1408,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       setState(() {
         _phase = _SubmitPhase.idle;
         _postedSomething = true;
+        _acceptedParts = 0;
         _restoredWithChannels = null;
         _result =
             _WebComposerOutcome(platforms: platforms, scheduledAt: scheduledAt);
@@ -1421,7 +1431,20 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
         _phase = _SubmitPhase.idle;
         _uploadFraction = null;
         _submitError = message;
+        if (accepted.isEmpty) return;
+        // Half of a mixed send is done: say so, and leave only the rest
+        // ticked, for this try and for the form the page keeps.
+        _acceptedParts++;
+        _postedSomething = true;
+        _submitErrorOffersCalendar = true;
+        _selected.removeAll(accepted);
+        _submitError = '${_t(
+            'ส่งไปช่องทางอัตโนมัติแล้ว แต่ช่องทางที่ให้แจ้งเตือนยังไม่สำเร็จ กดปุ่มเดิมอีกครั้งเพื่อส่งเฉพาะส่วนที่เหลือ',
+            'Your automatic channels were sent, but the reminder channels were not. Press the same button again to send only the rest.')}'
+            '\n$message';
       });
+      // A page opened again brings back only what is left to send.
+      if (accepted.isNotEmpty) _rememberForm();
     }
   }
 
@@ -1483,6 +1506,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     _caption.text = '';
     setState(() {
       _requestId = _newRequestId();
+      _acceptedParts = 0;
       _videoGeneration++;
       _file = null;
       _fileSize = null;

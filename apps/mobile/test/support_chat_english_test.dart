@@ -22,7 +22,7 @@ const _offline =
     'Cannot connect to PostDee. Check your internet connection and try again.';
 const _timeout = 'The request took too long. Please try again.';
 const _auth = 'Please sign in again and retry.';
-const _rate = 'Too many requests. Wait a moment and try again.';
+const _rate = 'Too many tries in a short time. Wait a moment and try again.';
 
 class _Chat {
   final messages = <SupportMessageResult>[];

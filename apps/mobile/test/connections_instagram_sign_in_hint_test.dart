@@ -339,7 +339,9 @@ void main() {
     expect(_hint, findsNothing);
   });
 
-  testWidgets('Facebook and TikTok keep their quiet return', (tester) async {
+  // Since 2026-12-22 the return says the channel is not connected yet, without
+  // this hint (connections_unfinished_connect_test.dart).
+  testWidgets('Facebook and TikTok never show this hint', (tester) async {
     final api = _Api(_connections()
         .map((c) => c.platform == 'TIKTOK'
             ? const SocialConnectionResult(platform: 'TIKTOK', connected: false)

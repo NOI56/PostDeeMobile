@@ -47,11 +47,13 @@ class _Harness {
   final deleteCalls = <List<String>>[];
   int failNext = 0;
   bool cancelDelete = false;
+  Object? deleteError;
 
   Future<PublishDraftsDeleteResult?> delete(
       List<ClipGroupDraftListEntry> chosen) async {
     deleteCalls.add([for (final entry in chosen) entry.primaryDraft.id]);
     if (cancelDelete) return null;
+    if (deleteError case final error?) throw error;
     final failing = failNext;
     failNext = 0;
     final removed = chosen.skip(failing).map((e) => e.primaryDraft.id).toSet();
@@ -271,6 +273,31 @@ void main() {
     ]);
     expect(_tile('a'), findsOneWidget);
     expect(find.text('เลือกแล้ว 1'), findsOneWidget);
+  });
+
+  testWidgets('a delete that breaks says so and can be tried again',
+      (tester) async {
+    harness.deleteError = StateError('private detail');
+    await _open(tester, harness);
+    await tester.longPress(_tile('a'));
+    await tester.pumpAndSettle();
+    Future<void> delete() async {
+      await tester.tap(find.byKey(_deleteSelected));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(_confirm));
+      await tester.pumpAndSettle();
+    }
+
+    await delete();
+    expect(find.text('ลบฉบับร่างไม่สำเร็จ'), findsOneWidget);
+    expect(find.textContaining('private detail'), findsNothing);
+    expect(_tile('a'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    harness.deleteError = null;
+    await delete();
+    expect(find.text('ลบฉบับร่างแล้ว'), findsOneWidget);
+    expect(_tile('a'), findsNothing);
   });
 
   testWidgets('a clip set is one tile with a clip count and a whole-set warning',

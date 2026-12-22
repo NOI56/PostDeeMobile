@@ -217,8 +217,8 @@ void main() {
         (
           name: 'rate limit',
           error: ApiException('private-provider-token', statusCode: 429),
-          thai: 'มีคำขอมากเกินไป กรุณารอสักครู่แล้วลองใหม่',
-          english: 'Too many requests. Wait a moment and try again.',
+          thai: 'กดถี่เกินไป รอสักครู่แล้วลองใหม่',
+          english: 'Too many tries in a short time. Wait a moment and try again.',
         ),
         (
           name: 'request deadline',

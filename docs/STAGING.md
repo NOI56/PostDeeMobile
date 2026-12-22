@@ -7,6 +7,14 @@
 - **เว็บ Staging:** worktree แยก detached ที่ `9cd19c4b`, `flutter build web --release --no-pub` ด้วย `staging.local.json`, `SENTRY_DSN` ว่าง, `POSTDEE_STAGING_BUILD=true`; อัปโหลดเป็น Cloudflare Pages deployment `52740747` (ก่อนหน้า `020fc65b` = main `5ec818e7`); `main.dart.js` SHA-256 `9b726fbec4d5522b…` (8,581,370 ไบต์) ตรงกันทั้ง `staging.postdee.link` และ `postdee-web-staging.pages.dev`; `/` มี `cache-control: no-cache` และ `x-robots-tag: noindex, nofollow`; ที่ 390 px หน้าแรกมีปุ่ม Google Play กับป้าย iPhone และ `/app/` ขึ้นหน้าเข้าสู่ระบบพร้อมแถบ STAGING และปุ่ม "ดาวน์โหลดแอปจาก Google Play" ไม่มี error ใน console
 - **ไม่ได้ทำ:** API Staging ไม่เปลี่ยน; ยังไม่ได้สแกน QR ด้วยมือถือจริง และยังไม่ได้เปิดบน iPhone จริง
 
+## เว็บ Staging: การ์ดแจ้งเตือนแบบใหม่ (PR #767) และโหมดมืดสีดำนุ่ม (PR #766) — 22 ธ.ค. 2026
+
+- **ที่มา:** เจ้าของบอกว่าหน้าตาการแจ้งเตือนดูเฉย ๆ เลือก "เอาแบบ3" (การ์ดที่มีรูปคลิป) จากตัวอย่าง แล้วสั่ง "อัปโหลดเลย"; main ตอนนั้นมีโหมดมืดสีดำนุ่มของอีกแชทรวมอยู่แล้ว จึงขึ้นพร้อมกัน
+- **สิ่งที่เห็นบนเว็บ:** ข้อความแจ้งเตือนทุกจุดเป็นการ์ดสีพื้น มีรูปของเรื่องนั้นพร้อมเครื่องหมายถูกหรือกากบาทที่มุม; โหมดมืดเป็นสีดำนุ่ม ไม่ติดเขียว (รายละเอียดใน `apps/mobile/README.md`)
+- **ตัวที่อัปโหลด:** main `5ec818e7` (merge PR #766 ต่อจาก `a16a409c` ของ PR #767; รอบ `ci.yml` 50968583393 บน main ตัวนี้ผ่านทั้ง Backend API และ Flutter Mobile)
+- **เว็บ Staging:** `flutter build web --release --no-pub` จาก `5ec818e7` ด้วย `staging.local.json`, `SENTRY_DSN` ว่าง, `POSTDEE_STAGING_BUILD=true`; อัปโหลดเป็น Cloudflare Pages deployment `020fc65b` แทน `baebaf2b`; `main.dart.js` SHA-256 `d1cd8055…` (8,580,717 ไบต์) ตรงกันทั้ง `staging.postdee.link` และ `postdee-web-staging.pages.dev`; `/` และ `main.dart.js` มี `cache-control: no-cache` และ `x-robots-tag: noindex, nofollow`; หน้าแรกแสดงหัวเรื่อง, `/app/` ขึ้นหน้าเข้าสู่ระบบพร้อมแถบ STAGING, `/#/calendar` พาไปหน้าแอป (ยังไม่ได้เข้าสู่ระบบ จึงจบที่หน้าเข้าสู่ระบบ); ไม่มี error ใน console
+- **ไม่ได้ทำ:** API Staging ไม่เปลี่ยน (ทั้งสองงานแก้แค่แอปและเว็บ); ยังไม่ได้เข้าสู่ระบบบนเว็บนี้ จึงยังไม่เห็นการ์ดแจ้งเตือนกับข้อมูลจริง; ยังไม่ได้ดูบนมือถือ; เว็บ Production (`postdee.app`) ยังไม่แตะ
+
 ## เว็บ Staging: หน้าเว็บปรับตามจุดเด่นของคู่แข่ง ชุดที่ 2 เฉพาะ UI/UX (PR #764) — 22 ธ.ค. 2026
 
 - **ที่มา:** หลังชุดแรก (PR #760) ขึ้นทั้ง Staging และเว็บจริงแล้ว เจ้าของสั่ง "ทำชุดถัดไปที่ยังไม่ได้ทำต่อเลย"

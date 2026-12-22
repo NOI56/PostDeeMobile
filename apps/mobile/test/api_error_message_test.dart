@@ -216,7 +216,7 @@ void main() {
     expect(
       apiErrorMessage(const ApiException('private', statusCode: 429),
           languageCode: 'en'),
-      'Too many requests. Wait a moment and try again.',
+      'Too many tries in a short time. Wait a moment and try again.',
     );
   });
 

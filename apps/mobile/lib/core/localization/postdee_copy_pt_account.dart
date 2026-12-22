@@ -1788,12 +1788,12 @@ const portugueseAccountUiTranslations = <String, String>{
       'Seu plano pago expirou antes do horário agendado, então este post não foi enviado. Renove seu plano e crie um novo post.',
   'Could not post to this channel. Please try again later.':
       'Não foi possível postar neste canal. Tente de novo mais tarde.',
-  'TikTok did not accept this video file (frame rate). Save it again from your editing app, then try again.':
-      'O TikTok não aceitou este arquivo de vídeo (taxa de quadros). Salve o vídeo de novo no seu app de edição e depois tente de novo.',
-  'TikTok publishing options changed. Review the account and publishing settings before trying again.':
-      'As opções de publicação do TikTok mudaram. Revise a conta e as configurações de publicação antes de tentar de novo.',
-  'TikTok publishing options could not be checked. No video was sent to TikTok. Review the settings before trying again.':
-      'Não foi possível verificar as opções de publicação do TikTok. Nenhum vídeo foi enviado ao TikTok. Revise as configurações antes de tentar de novo.',
+  'TikTok did not accept this video file. Save it again from your editing app, then try again.':
+      'O TikTok não aceitou este arquivo de vídeo. Salve o vídeo de novo no seu app de edição e depois tente de novo.',
+  'Your TikTok account or its options changed. Open the channel settings, check them, then try again.':
+      'Sua conta do TikTok ou as opções dela mudaram. Abra as configurações do canal, confira e depois tente de novo.',
+  'Could not check your TikTok account, so the video was not sent. Open the channel settings, then try again.':
+      'Não foi possível verificar sua conta do TikTok, então o vídeo não foi enviado. Abra as configurações do canal e depois tente de novo.',
   'The result could not be confirmed. Check the channel before trying again.':
       'Não foi possível confirmar o resultado. Confira o canal antes de tentar de novo.',
   'Could not prepare the video. Please try again later.':

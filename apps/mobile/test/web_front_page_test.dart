@@ -542,6 +542,22 @@ void main() {
     });
   });
 
+  // 2026-12-22: on phones the page's side padding was written as "0 20px", so
+  // the green band's heading, the channel row and the footer touched the
+  // edges, and numbers in the calendar and stats pictures left their boxes.
+  test('phones keep the space above and below each band', () {
+    final phones = siteCss.substring(siteCss.indexOf('/* Phones */'));
+    expect(phones, isNot(contains(RegExp(r'#site \.wrap \{ padding: '))));
+    expect(phones,
+        contains('#site .wrap { padding-left: 20px; padding-right: 20px; }'));
+    expect(phones, contains('#site .stats-row { grid-template-columns: repeat(2,'));
+    // Tablets and phones: the calendar picture's days are narrow there.
+    final narrow = siteCss.substring(
+        siteCss.indexOf('@media (max-width: 980px)'),
+        siteCss.indexOf('/* Phones */'));
+    expect(narrow, contains('#site .post { flex-direction: column;'));
+  });
+
   test('the page only uses images and fonts the web build ships', () {
     final pubspec = File('pubspec.yaml').readAsStringSync();
     final paths = {

@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:io' show FileSystemException, OSError;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
+import 'package:postdee_mobile/core/network/api_error_message.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft.dart';
@@ -12,7 +14,9 @@ import 'package:postdee_mobile/features/uploader/clip_group_draft_store.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_localizations.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_review_screen.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_submission.dart';
+import 'package:postdee_mobile/features/uploader/device_storage_full.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
+import 'package:postdee_mobile/features/uploader/uploader_failure_messages.dart';
 import 'package:postdee_mobile/features/shared/postdee_sheet.dart';
 
 const _owner = 'group-review-owner';
@@ -998,6 +1002,69 @@ void main() {
                 platformDailyLimit: PlatformDailyLimitDetails(
                     platform: 'INSTAGRAM_REELS', limit: 50, accountSet: 1))),
         'Instagram Reels allows up to 50 posts per account each day. Choose another time.');
+  });
+  testWidgets('a set names the reason a part failed, in Thai and in English',
+      (tester) async {
+    const fallback =
+        'ดำเนินการกับชุดคลิปไม่สำเร็จ ดูรายการโพสต์ก่อนลองใหม่ จะได้ไม่โพสต์ซ้ำ';
+    const full = FileSystemException(
+        'Write failed', 'part.mp4', OSError('No space left on device', 28));
+    await mount(tester);
+    var context = tester.element(find.byType(ClipGroupReviewScreen));
+    // Reasons a single post shows, none of them on a fixed list here.
+    for (final reason in const [
+      'บัญชี Instagram ของคุณหลุดการเชื่อมต่อ กรุณาเชื่อมต่อใหม่ก่อนโพสต์',
+      'คลิป Instagram ต้องมีขนาดไม่เกิน 300 MB',
+      networkUnavailableMessage,
+    ]) {
+      expect(clipGroupErrorText(context, ClipGroupDraftException(reason)),
+          reason);
+      expect(clipGroupErrorText(context, ApiException(reason)), reason);
+    }
+    expect(clipGroupErrorText(context, full), deviceStorageFullMessage);
+    expect(
+        clipGroupErrorText(
+            context,
+            const PublishDraftValidationException(
+                'Cover image is unavailable.')),
+        draftCoverGoneMessage);
+    // Never a developer's or a server's words.
+    for (final error in const <Object>[
+      ClipGroupDraftException('member revision conflict'),
+      ClipGroupDraftException('FormatException: ข้อมูลเสีย'),
+      ApiException('<html>ข้อผิดพลาด</html>'),
+      PublishDraftValidationException('Draft metadata is invalid.'),
+    ]) {
+      expect(clipGroupErrorText(context, error), fallback);
+    }
+
+    await mount(tester, english: true);
+    context = tester.element(find.byType(ClipGroupReviewScreen));
+    expect(clipGroupErrorText(context, full), deviceStorageFullEnglishMessage);
+    expect(
+        clipGroupErrorText(
+            context,
+            const PublishDraftValidationException(
+                'Cover image is unavailable.')),
+        draftCoverGoneEnglishMessage);
+  });
+  testWidgets('saving a set on a full phone says to free space',
+      (tester) async {
+    Object error = const FileSystemException(
+        'Write failed', 'set.json', OSError('No space left on device', 28));
+    await mount(tester, saveGroup: (_) async => throw error);
+    await tester.enterText(
+        find.byKey(const ValueKey('clip-group-shared-caption')), 'ข้อความใหม่');
+    await tap(tester, 'clip-group-save');
+    expect(find.text(deviceStorageFullMessage, skipOffstage: false),
+        findsOneWidget);
+    // Nothing was sent, so an unknown problem does not talk about posts.
+    error = StateError('private detail');
+    await tap(tester, 'clip-group-save');
+    expect(
+        find.text('บันทึกชุดคลิปไม่สำเร็จ กรุณาลองอีกครั้ง',
+            skipOffstage: false),
+        findsOneWidget);
   });
   testWidgets(
       'save retries use the committed revision after a member save fails',

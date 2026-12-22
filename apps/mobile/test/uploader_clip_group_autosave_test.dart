@@ -7,6 +7,8 @@ import 'package:postdee_mobile/features/uploader/clip_group_draft.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/line_break_expectations.dart';
+import 'support/uploader_wizard_test_navigation.dart';
 import 'uploader_video_english_test.dart';
 
 // Pre-release review 2026-12-10: a split clip set's caption was saved only on
@@ -187,5 +189,27 @@ void main() {
             .controller!
             .text,
         'Phone is full');
+  });
+
+  testWidgets('Next without a caption brings its message into view',
+      (tester) async {
+    // Notification audit 2026-12-22: the message is at the top of the form,
+    // and the seller presses Next from further down.
+    await _openSet(tester);
+    await tester.binding.setSurfaceSize(const Size(360, 560));
+    await tester.pumpAndSettle();
+    await _typeSharedCaption(tester, '');
+    final scroll = tester.state<ScrollableState>(uploaderMainScroll);
+    scroll.position.jumpTo(scroll.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    final before = scroll.position.pixels;
+    expect(before, greaterThan(200));
+
+    await tester.tap(find.byKey(const ValueKey('uploader-wizard-next')));
+    await tester.pumpAndSettle();
+
+    expect(scroll.position.pixels, lessThan(before));
+    expect(findDisplayText('Add a caption before posting.').hitTestable(),
+        findsOneWidget);
   });
 }

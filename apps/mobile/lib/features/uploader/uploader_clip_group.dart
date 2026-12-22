@@ -805,8 +805,11 @@ extension _UploaderClipGroups on _UploaderScreenState {
             }, cancellation);
             guard();
             if (post == null) {
+              // A credit or plan refusal has no line of its own, only the
+              // card it opens.
               throw ClipGroupDraftException(_errorMessage ??
                   _pendingInlineError ??
+                  _pendingStatusSheet?.body ??
                   _submissionInlineError ??
                   'ส่งคลิปนี้ไม่สำเร็จ คลิปที่เหลือยังอยู่ในชุด');
             }

@@ -570,13 +570,14 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
         }
       });
       return true;
-    } catch (_) {
+    } catch (error) {
       await _refreshAfterFailure();
       if (mounted && _owned) {
         setState(() {
           _dirty = true;
-          _error = _text('บันทึกชุดคลิปไม่สำเร็จ กรุณาลองอีกครั้ง',
-              'Could not save this set. Please try again.');
+          _error = clipGroupErrorText(context, error,
+              unknown: _text('บันทึกชุดคลิปไม่สำเร็จ กรุณาลองอีกครั้ง',
+                  'Could not save this set. Please try again.'));
         });
       }
       return false;
@@ -650,11 +651,12 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
         }
         _dirty = false;
       });
-    } catch (_) {
+    } catch (error) {
       await _refreshAfterFailure();
       if (mounted && _owned) {
-        setState(() => _error = _text('เปิดแก้ไขคลิปไม่สำเร็จ กรุณาลองใหม่',
-            'Could not edit this clip. Please try again.'));
+        setState(() => _error = clipGroupErrorText(context, error,
+            unknown: _text('เปิดแก้ไขคลิปไม่สำเร็จ กรุณาลองใหม่',
+                'Could not edit this clip. Please try again.')));
       }
     } finally {
       if (mounted) setState(() => _busy = false);

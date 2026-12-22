@@ -680,7 +680,7 @@ class PostDeeApiClient with ReminderApiCalls {
     final platformSettingsVersion = response['platformSettingsVersion'];
     if (platformSettingsVersion is! int || platformSettingsVersion < 1) {
       throw const ApiException(
-        'ระบบโพสต์ยังไม่รองรับการตั้งค่าช่องทางรุ่นนี้ กรุณาอัปเดต PostDee API ก่อนลองใหม่',
+        platformSettingsUnsupportedMessage,
         code: platformSettingsUnsupportedCode,
       );
     }
@@ -2292,7 +2292,7 @@ class PostDeeApiClient with ReminderApiCalls {
       if (decoded['code'] == 'PLATFORM_CAPTION_INVALID') {
         final message = switch (decoded['reason']) {
           'YOUTUBE_DESCRIPTION_TOO_LONG' =>
-            'คำอธิบาย YouTube ต้องไม่เกิน 5,000 ไบต์ กรุณาย่อแคปชั่นก่อนโพสต์',
+            'แคปชั่นยาวเกินที่ YouTube รับได้ กรุณาย่อแคปชั่นก่อนโพสต์',
           'YOUTUBE_DESCRIPTION_INVALID_CHARACTERS' =>
             'คำอธิบาย YouTube ห้ามมี < หรือ > กรุณาแก้แคปชั่นก่อนโพสต์',
           'INSTAGRAM_CAPTION_TOO_LONG' =>

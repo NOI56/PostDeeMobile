@@ -309,7 +309,7 @@ void main() {
       ),
       (
         error: const ApiException('provider-private', statusCode: 429),
-        message: 'Too many requests. Wait a moment and try again.'
+        message: 'Too many tries in a short time. Wait a moment and try again.'
       ),
       (
         error: const ApiException('<html>provider-private</html>',

@@ -444,6 +444,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
         if (mounted && !quiet) {
           _updateClipGroupState(
               () => _errorMessage = clipGroupErrorText(context, error));
+          _revealFormError();
         }
       }
       return null;
@@ -558,10 +559,12 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
           context,
           'ตรวจข้อความเดิมและเลือกใช้แคปชั่นเดียวกันทุกตอนก่อนไปต่อ',
           'Review the original captions and choose to use one caption for every part before continuing.'));
+      _revealFormError();
       return;
     }
     if (pastCaption && !c.sharedLocked && !_composerHasCaption) {
       _updateClipGroupState(() => _errorMessage = 'เพิ่มแคปชั่นก่อนโพสต์');
+      _revealFormError();
       return;
     }
     if (step == 3 && !c.sharedLocked) {

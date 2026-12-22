@@ -129,6 +129,7 @@ class _PostFirstCommentSectionState extends State<PostFirstCommentSection> {
     try {
       await Clipboard.setData(ClipboardData(text: comment));
     } catch (_) {
+      if (mounted) showPostDeeCopyFailed(context);
       return;
     }
     if (!mounted) return;

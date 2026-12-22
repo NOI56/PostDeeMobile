@@ -59,7 +59,7 @@ String _localizeLinkInBioMessage(BuildContext context, String message) {
 String localizeLinkInBioNotice(BuildContext context, String message) =>
     ensureNoticeLanguage(localizeLinkInBioMessage(context, message),
         postDeeLanguageCode(context),
-        'ดำเนินการไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+        'ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง',
         'Could not complete the action. Please try again.');
 
 /// Store Thai app copy in state so a pending request follows locale changes.

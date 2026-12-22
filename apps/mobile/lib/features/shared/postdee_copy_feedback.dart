@@ -1,7 +1,20 @@
 import 'package:flutter/material.dart';
 
+import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 import 'postdee_spring_motion.dart';
+import 'postdee_toast.dart';
+
+/// A copy button's answer when the phone or browser refused the copy; the
+/// check mark of [PostDeeCopyIcon] is the answer when it worked.
+void showPostDeeCopyFailed(BuildContext context) =>
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(postDeeToast(
+          Text(postDeeText(context, 'คัดลอกไม่สำเร็จ ลองอีกครั้ง',
+              'Could not copy. Please try again.')),
+          icon: Icons.copy_rounded,
+          tone: PostDeeToastTone.error));
 
 /// The icon of a copy button that turns into a check for a moment after a
 /// successful copy: the copy icon shrinks and turns away while the check

@@ -20,27 +20,17 @@ String postCaptionEditorIntroText(
   return postDeeText(context, thai, english);
 }
 
-// The shared caption check names YouTube's byte limit, which a seller cannot
-// count; the caption editor says it plainly.
-const _youtubeByteLimitThai =
-    'คำอธิบาย YouTube ต้องไม่เกิน 5,000 ไบต์ กรุณาย่อแคปชั่นก่อนโพสต์';
-
 String postCaptionValidationText(BuildContext context, String thai) =>
-    thai == _youtubeByteLimitThai
-        ? postDeeText(
-            context,
-            'แคปชั่นยาวเกินที่ YouTube รับได้ กรุณาย่อแคปชั่นก่อนโพสต์',
-            'The caption is too long for YouTube. Shorten it before posting.')
-        : _english.containsKey(thai)
-            ? postCaptionText(context, thai)
-            : localizeCaptionMessage(context, thai);
+    _english.containsKey(thai)
+        ? postCaptionText(context, thai)
+        : localizeCaptionMessage(context, thai);
 
 String postCaptionErrorText(BuildContext context, Object error) {
   final code = error is ApiException ? error.code : null;
   if (error is ApiException &&
       code == 'PLATFORM_CAPTION_INVALID' &&
       const {
-        'คำอธิบาย YouTube ต้องไม่เกิน 5,000 ไบต์ กรุณาย่อแคปชั่นก่อนโพสต์',
+        'แคปชั่นยาวเกินที่ YouTube รับได้ กรุณาย่อแคปชั่นก่อนโพสต์',
         'คำอธิบาย YouTube ห้ามมี < หรือ > กรุณาแก้แคปชั่นก่อนโพสต์',
         'แคปชั่น Instagram ต้องไม่เกิน 2,200 ตัวอักษร',
         'แคปชั่น Facebook ต้องไม่เกิน 63,206 ตัวอักษร',

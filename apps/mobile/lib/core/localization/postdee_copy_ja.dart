@@ -9,6 +9,7 @@ import 'postdee_copy_clip_file_gone.dart';
 import 'postdee_copy_facebook_page.dart';
 import 'postdee_copy_channel_ready.dart';
 import 'postdee_copy_connect_first_guide.dart';
+import 'postdee_copy_clear_failures.dart';
 import 'postdee_copy_notice_card.dart';
 import 'postdee_copy_web_post_panel.dart';
 import 'postdee_copy_web_composer_batch2.dart';
@@ -53,6 +54,7 @@ const japaneseUiTranslations = <String, String>{
   ...firstPostJapaneseUiTranslations,
   ...connectFirstGuideJapaneseUiTranslations,
   ...noticeCardJapaneseUiTranslations,
+  ...clearFailureJapaneseUiTranslations,
   ...webPostPanelJapaneseUiTranslations,
   ...webComposerBatch2JapaneseUiTranslations,
   ...webHomeConnectJapaneseUiTranslations,
@@ -2138,8 +2140,8 @@ const japaneseUiTranslations = <String, String>{
       '前回の投稿は失敗しました。下書きはこの端末に残っています。再送信する前にチャンネルを確認してください。',
   'This draft changed since the earlier send. The draft is still on this device. Check your channels before sending again.':
       'この下書きは前回の送信後に変更されています。下書きはこの端末に残っています。再送信する前にチャンネルを確認してください。',
-  'An error occurred while creating the post.':
-      '投稿の作成中にエラーが発生しました。',
+  'Could not send your post. Your draft is still on this device. Please try again.':
+      '投稿を送信できませんでした。下書きはこの端末に残っています。もう一度お試しください。',
   'Could not remove temporary video files. Check the free space on this device.':
       '一時的な動画ファイルを削除できませんでした。この端末の空き容量を確認してください。',
   'No cover selected':
@@ -2950,8 +2952,6 @@ const japaneseUiTranslations = <String, String>{
       'Instagramのキャプションは2,200文字以内にしてください。',
   'The Facebook caption must be no longer than 63,206 characters.':
       'Facebookのキャプションは63,206文字以内にしてください。',
-  'The YouTube description must be no longer than 5,000 bytes. Shorten the caption before posting.':
-      'YouTubeの説明は5,000バイト以内にしてください。投稿する前にキャプションを短くしてください。',
   'YouTube counts emoji and non-English letters as more than one each, so the limit fills faster than the letters you see.':
       'YouTubeでは絵文字や英語以外の文字を1文字につき複数として数えるため、見た目の文字数より早く上限に達します。',
   'Check that the caption matches your selected video before using it.':
@@ -3134,8 +3134,6 @@ const japaneseUiTranslations = <String, String>{
       'アプリを更新するか、選択したチャンネルを確認してから、もう一度キャプションを生成してください。',
   'AI could not write a caption. Please try again.':
       'AIがキャプションを書けませんでした。もう一度お試しください。',
-  'An error occurred while AI was writing a caption.':
-      'AIがキャプションを書いている間にエラーが発生しました。',
   'The video file was not found on this device.':
       '動画ファイルがこの端末に見つかりませんでした。',
   'This video is too long for AI captions. Try a shorter video.':
@@ -3906,12 +3904,12 @@ const japaneseUiTranslations = <String, String>{
       '予約時刻より前に有料プランの期限が切れたため、この投稿は送信されませんでした。プランを更新して、新しい投稿を作成してください。',
   'Could not post to this channel. Please try again later.':
       'このチャンネルに投稿できませんでした。しばらくしてからもう一度お試しください。',
-  'TikTok did not accept this video file (frame rate). Save it again from your editing app, then try again.':
-      'TikTokがこの動画ファイルを受け付けませんでした（フレームレート）。編集アプリで保存し直してから、もう一度お試しください。',
-  'TikTok publishing options changed. Review the account and publishing settings before trying again.':
-      'TikTokの投稿オプションが変更されました。もう一度試す前に、アカウントと投稿設定を確認してください。',
-  'TikTok publishing options could not be checked. No video was sent to TikTok. Review the settings before trying again.':
-      'TikTokの投稿オプションを確認できませんでした。TikTokに動画は送信されていません。もう一度試す前に設定を確認してください。',
+  'TikTok did not accept this video file. Save it again from your editing app, then try again.':
+      'TikTokがこの動画ファイルを受け付けませんでした。編集アプリで保存し直してから、もう一度お試しください。',
+  'Your TikTok account or its options changed. Open the channel settings, check them, then try again.':
+      'TikTokのアカウントまたはその設定が変わりました。チャンネル設定を開いて確認してから、もう一度お試しください。',
+  'Could not check your TikTok account, so the video was not sent. Open the channel settings, then try again.':
+      'TikTokのアカウントを確認できなかったため、動画は送信されていません。チャンネル設定を開いてから、もう一度お試しください。',
   'The result could not be confirmed. Check the channel before trying again.':
       '結果を確認できませんでした。もう一度試す前にチャンネルを確認してください。',
   'Could not prepare the video. Please try again later.':
@@ -4146,8 +4144,8 @@ const japaneseUiTranslations = <String, String>{
       'PostDeeに接続できません。インターネット接続を確認して、もう一度お試しください。',
   'Please sign in again and retry.':
       'もう一度ログインしてから再試行してください。',
-  'Too many requests. Wait a moment and try again.':
-      'リクエストが多すぎます。少し待ってから、もう一度お試しください。',
+  'Too many tries in a short time. Wait a moment and try again.':
+      '短い時間に操作が重なりました。少し待ってから、もう一度お試しください。',
   'Could not complete the action. Please try again.':
       '操作を完了できませんでした。もう一度お試しください。',
   'Step {current} of {total}':

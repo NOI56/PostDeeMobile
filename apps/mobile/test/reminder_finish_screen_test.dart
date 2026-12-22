@@ -15,6 +15,7 @@ import 'package:postdee_mobile/features/notifications/push_notification.dart';
 import 'package:postdee_mobile/features/reminders/reminder_clip_downloader.dart';
 import 'package:postdee_mobile/features/reminders/reminder_finish_screen.dart';
 import 'package:postdee_mobile/features/reminders/reminder_share_channel.dart';
+import 'package:postdee_mobile/features/shared/postdee_copy_feedback.dart';
 import 'package:postdee_mobile/features/shared/postdee_line_breaks.dart';
 
 import 'push_messaging_test.dart' show FakeFirebaseMessagingClient;
@@ -451,6 +452,42 @@ void main() {
       expect(find.text('ลองอีกครั้ง'), findsOneWidget);
       expect(share.handOffs, isEmpty);
       expect(api.loads, 1);
+    });
+
+    testWidgets('a download that filled the phone says to free space',
+        (tester) async {
+      final downloader = _Downloader()
+        ..error = const ReminderClipDownloadException(storageFull: true);
+      await _open(tester, api: _Api([_due]), downloader: downloader);
+      await _tap(tester, _key('reminder-finish-hand-off-INSTAGRAM_REELS'));
+      expect(_textContaining('พื้นที่ในมือถือไม่พอ'), findsOneWidget);
+      expect(_textContaining('ตรวจอินเทอร์เน็ต'), findsNothing);
+
+      // The next failure is a connection again.
+      downloader.error = const ReminderClipDownloadException();
+      await _tap(tester, find.text('ลองอีกครั้ง'));
+      expect(_textContaining('พื้นที่ในมือถือไม่พอ'), findsNothing);
+      expect(_textContaining('ตรวจอินเทอร์เน็ต'), findsOneWidget);
+    });
+
+    testWidgets('a refused copy says so', (tester) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          throw PlatformException(code: 'refused');
+        }
+        return null;
+      });
+      await _open(tester, api: _Api([_due]));
+      await _tap(tester, _key('reminder-finish-copy-INSTAGRAM_REELS'));
+      expect(find.text('คัดลอกไม่สำเร็จ ลองอีกครั้ง'), findsOneWidget);
+      expect(
+          tester
+              .widget<PostDeeCopyLabel>(find.descendant(
+                  of: _key('reminder-finish-copy-INSTAGRAM_REELS'),
+                  matching: find.byType(PostDeeCopyLabel)))
+              .copied,
+          isFalse);
     });
 
     testWidgets('an expired link reads the reminders again', (tester) async {

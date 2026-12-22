@@ -291,7 +291,7 @@ void main() {
     expect(_key('connections-connected-message-YOUTUBE_SHORTS'), findsOneWidget);
   });
 
-  testWidgets('a failed link on another channel keeps its old answer',
+  testWidgets('a failed link on another channel shows no YouTube hint',
       (tester) async {
     final api = _Api(_connections())
       ..attemptError = const ApiException('provider said no',
@@ -300,12 +300,12 @@ void main() {
     await tester.pumpAndSettle();
 
     // Instagram and Threads have their own hint
-    // (connections_instagram_sign_in_hint_test.dart).
+    // (connections_instagram_sign_in_hint_test.dart); Facebook and TikTok say
+    // that connecting failed (connections_unfinished_connect_test.dart).
     await _connectAndReturn(tester, 'FACEBOOK_REELS');
 
     expect(_hint, findsNothing);
-    expect(findDisplayText('ตรวจสอบช่องทางไม่ได้'), findsOneWidget);
-    expect(_key('profile-platforms-retry'), findsOneWidget);
+    expect(findDisplayText('ตรวจสอบช่องทางไม่ได้'), findsNothing);
   });
 
   testWidgets('says so when YouTube\'s page cannot open', (tester) async {

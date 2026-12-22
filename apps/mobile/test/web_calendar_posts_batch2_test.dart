@@ -160,6 +160,7 @@ const _knownReasons = [
   'The video could not be processed for publishing. Export the video again before trying again.',
   'The YouTube upload limit was reached, so this video was not posted. This is not a problem with your video. Try again later.',
   'TikTok rejected this video because its frame rate validation failed. Export the video again before retrying.',
+  "TikTok's daily posting limit for this account was reached, so this video was not posted. This is not a problem with your video. Try again tomorrow.",
   'TikTok publishing options changed. Review the account and publishing settings before trying again.',
   'TikTok publishing options could not be checked. No video was sent to TikTok. Review the settings before trying again.',
   'TikTok Direct Post is not available right now. No video was sent to TikTok. Send it to TikTok as a draft instead.',

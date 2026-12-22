@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_kinds.dart';
 import 'threads_topic.dart';
+import 'uploader_failure_messages.dart';
 
 /// Metadata read from the file that is actually sent, including rendered files.
 /// A missing value remains unknown and never implies provider compatibility.
@@ -301,7 +302,7 @@ PublishPreflightProblem? validatePlatformPublishPreflight({
     if (platform == SocialPlatform.youtubeShorts) {
       if (utf8.encode(text).length > 5000) {
         return problem(platform, 'YOUTUBE_DESCRIPTION_TOO_LONG',
-            'คำอธิบาย YouTube ต้องไม่เกิน 5,000 ไบต์ กรุณาย่อแคปชั่นก่อนโพสต์');
+            'แคปชั่นยาวเกินที่ YouTube รับได้ กรุณาย่อแคปชั่นก่อนโพสต์');
       }
       if (text.contains('<') || text.contains('>')) {
         return problem(platform, 'YOUTUBE_DESCRIPTION_INVALID',
@@ -409,11 +410,11 @@ PublishPreflightProblem? validatePlatformMediaPreflight({
     final fps = media.fps;
     if (fps == null || !fps.isFinite || fps < 23 || fps > 60) {
       return problem(platform, 'INSTAGRAM_FRAME_RATE_INVALID',
-          'คลิป Instagram ต้องมีเฟรมเรต 23–60 FPS กรุณาเลือกคลิปที่รองรับ');
+          instagramFileRejectedMessage);
     }
     if (media.videoCodec != 'h264' && media.videoCodec != 'hevc') {
       return problem(platform, 'INSTAGRAM_VIDEO_CODEC_INVALID',
-          'คลิป Instagram ต้องเข้ารหัสวิดีโอแบบ H.264 หรือ HEVC');
+          instagramFileRejectedMessage);
     }
     if (media.hasAudio &&
         (media.audioCodec != 'aac' ||
@@ -422,7 +423,7 @@ PublishPreflightProblem? validatePlatformMediaPreflight({
             media.sampleRate! > 48000 ||
             (media.channels != 1 && media.channels != 2))) {
       return problem(platform, 'INSTAGRAM_AUDIO_INVALID',
-          'เสียง Instagram ต้องเป็น AAC แบบโมโนหรือสเตอริโอ และไม่เกิน 48 kHz');
+          instagramFileRejectedMessage);
     }
   }
   // The provider still checks actual Reel encoding. Facebook Feed Video

@@ -94,20 +94,17 @@ const postUiTranslations = <String, (String, String)>{
     'Không đăng được lên kênh này. Vui lòng thử lại sau.',
     'Hindi mai-post sa channel na ito. Subukan muli mamaya.'
   ),
-  'TikTok did not accept this video file (frame rate). Save it again from your editing app, then try again.':
-      (
-    'TikTok không nhận tệp video này (tốc độ khung hình). Hãy lưu lại video từ ứng dụng chỉnh sửa rồi thử lại.',
-    'Hindi tinanggap ng TikTok ang video file na ito (frame rate). I-save ito ulit mula sa editing app mo, saka subukan muli.'
+  'TikTok did not accept this video file. Save it again from your editing app, then try again.': (
+    'TikTok không nhận tệp video này. Hãy lưu lại video từ ứng dụng chỉnh sửa rồi thử lại.',
+    'Hindi tinanggap ng TikTok ang video file na ito. I-save ito ulit mula sa editing app mo, saka subukan muli.'
   ),
-  'TikTok publishing options changed. Review the account and publishing settings before trying again.':
-      (
-    'Tùy chọn đăng TikTok đã thay đổi. Kiểm tra tài khoản và cài đặt đăng trước khi thử lại.',
-    'Nagbago ang mga opsyon sa pag-post sa TikTok. Suriin ang account at mga setting bago subukan muli.'
+  'Your TikTok account or its options changed. Open the channel settings, check them, then try again.': (
+    'Tài khoản TikTok hoặc các tùy chọn của tài khoản đã thay đổi. Hãy mở cài đặt kênh, kiểm tra lại rồi thử lại.',
+    'Nagbago ang TikTok account mo o ang mga opsyon nito. Buksan ang settings ng channel, suriin ang mga ito, saka subukan muli.'
   ),
-  'TikTok publishing options could not be checked. No video was sent to TikTok. Review the settings before trying again.':
-      (
-    'Không kiểm tra được tùy chọn đăng TikTok. Chưa gửi video đến TikTok. Kiểm tra cài đặt trước khi thử lại.',
-    'Hindi masuri ang mga opsyon sa pag-post sa TikTok. Walang video na naipadala sa TikTok. Suriin ang mga setting bago subukan muli.'
+  'Could not check your TikTok account, so the video was not sent. Open the channel settings, then try again.': (
+    'Chưa kiểm tra được tài khoản TikTok nên video chưa được gửi. Hãy mở cài đặt kênh rồi thử lại.',
+    'Hindi masuri ang TikTok account mo kaya hindi naipadala ang video. Buksan ang settings ng channel, saka subukan muli.'
   ),
   'The result could not be confirmed. Check the channel before trying again.':
       (

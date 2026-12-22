@@ -753,6 +753,35 @@ void main() {
     await gateway.dispose();
   });
 
+  test('tapping a channel-moved push opens Connect channels for its owner',
+      () async {
+    final center = PostDeeNotificationCenter();
+    final client = FakeFirebaseMessagingClient();
+    final openedPosts = <String>[];
+    var connectionOpens = 0;
+    final gateway = FirebasePushMessagingGateway(
+      client: client,
+      center: center,
+      sessionStore: PostDeeAuthSessionStore(initialSession: owner),
+      onOpenPost: openedPosts.add,
+      onOpenSupportChat: () {},
+      onOpenConnectChannels: () => connectionOpens += 1,
+    );
+    await gateway.start();
+    // The server's type (socialMovedNotice in apps/api).
+    expect(socialConnectionMovedPushType, 'social_connection_moved');
+    client.opened.add(const PushNotificationMessage(
+        title: 'TikTok moved',
+        body: 'This account is now connected to another PostDee account.',
+        userId: 'owner',
+        type: socialConnectionMovedPushType));
+    await Future<void>.delayed(Duration.zero);
+    expect(connectionOpens, 1);
+    expect(openedPosts, isEmpty);
+    expect(center.items.single.opensConnectChannels, isTrue);
+    await gateway.dispose();
+  });
+
   test('tapping a channel-disconnected push opens Connect channels for its owner',
       () async {
     final store = PostDeeAuthSessionStore(initialSession: owner);

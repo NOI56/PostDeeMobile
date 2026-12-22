@@ -89,6 +89,7 @@ import 'clip_split_screen.dart';
 import 'caption_credit_shortage.dart';
 import 'caption_fallback_notice.dart';
 import 'device_storage_full.dart';
+import 'uploader_failure_messages.dart';
 import 'plan_prompt_copy.dart';
 import 'caption_quota_strip.dart';
 import 'caption_settings_guide_layer.dart';
@@ -2480,6 +2481,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       if (store == null) {
         setState(() =>
             _errorMessage = 'เปิดพื้นที่เก็บร่างไม่ได้ กรุณาลองอีกครั้ง');
+        _revealFormError();
         return;
       }
       notifier.value = notifier.value.withSourceSaved();
@@ -4300,8 +4302,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       return await _prepareCaptionMediaOrThrow(
           tier, previewCancellation, windows);
     } catch (_) {
-      return const _PreparedCaptionMediaFailed(
-          'เกิดข้อผิดพลาดระหว่างที่ AI เขียนแคปชั่น');
+      return const _PreparedCaptionMediaFailed(aiCaptionFailedMessage);
     }
   }
 
@@ -5366,8 +5367,7 @@ class _UploaderScreenState extends State<UploaderScreen>
             'อัปโหลดคลิปให้ AI ไม่สำเร็จ ลองเลือกคลิป MP4 ที่ไฟล์เล็กลง',
           _ => apiErrorMessage(error,
               languageCode: 'th',
-              fallbackMessage:
-                  'AI เขียนแคปชั่นไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'),
+              fallbackMessage: aiCaptionFailedMessage),
         };
       });
     } on SocketException {
@@ -5399,13 +5399,14 @@ class _UploaderScreenState extends State<UploaderScreen>
           _aiCaptionErrorMessage = aiCaptionBusyMessage;
         }
       });
-    } catch (_) {
+    } catch (error) {
       if (!stillCurrent()) {
         return;
       }
 
       setState(() {
-        _aiCaptionErrorMessage = 'เกิดข้อผิดพลาดระหว่างที่ AI เขียนแคปชั่น';
+        _aiCaptionErrorMessage = apiErrorMessage(error,
+            languageCode: 'th', fallbackMessage: aiCaptionFailedMessage);
       });
     } finally {
       screenHold.release();
@@ -5618,6 +5619,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           _errorMessage = 'ไฟล์คลิปนี้ใช้ไม่ได้ ลองเลือกคลิปอื่น';
           _successMessage = null;
         });
+        _revealFormError();
         return;
       }
 
@@ -5857,7 +5859,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       return null;
     } on PublishDraftValidationException catch (error) {
       if (!mounted) return null;
-      setState(() => _errorMessage = error.message);
+      setState(() => _errorMessage = publishDraftProblemMessage(error));
       _revealFormError();
       return null;
     } catch (_) {
@@ -5901,6 +5903,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         _errorMessage = 'ยังเปิดพื้นที่เก็บฉบับร่างในเครื่องไม่ได้';
         _successMessage = null;
       });
+      _revealFormError();
       return null;
     }
 
@@ -5913,6 +5916,7 @@ class _UploaderScreenState extends State<UploaderScreen>
             : uploaderClipFileGoneMessage;
         _successMessage = null;
       });
+      _revealFormError();
       return null;
     }
 
@@ -5923,6 +5927,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         _errorMessage = 'เวลาโพสต์ไม่ถูกต้อง กรุณาเลือกใหม่';
         _successMessage = null;
       });
+      _revealFormError();
       return null;
     }
 
@@ -6339,11 +6344,19 @@ class _UploaderScreenState extends State<UploaderScreen>
       return null;
     }
     final store = await _resolveDraftStore();
-    if (store == null || !mounted) return null;
+    if (!mounted) return null;
     if (!_draftOperationStillOwned(
         ownerUserId: ownerUserIdAtStart, generation: generationAtStart)) {
       _showDraftOwnerChangedError();
       return null;
+    }
+    if (store == null) {
+      // The drafts could not be opened, so every one of them is still there.
+      return PublishDraftsDeleteResult(
+          deleted: 0,
+          failed: entries.length,
+          entries:
+              clipGroupDraftList(_drafts, groups: _clipGroupRecords.values));
     }
     // Deleting the open draft clears the form and its running caption.
     final activeId = _activeDraftId;
@@ -6776,9 +6789,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       if (!isCurrent()) return;
       setState(() {
         if (post == null) {
-          _errorMessage =
-              'ยังไม่พบรายการที่ระบบรับไว้ ร่างและข้อมูลอัปโหลดเดิมยังอยู่ '
-              'ไม่ได้ส่งโพสต์ใหม่';
+          _errorMessage = earlierSendNotFoundMessage;
           return;
         }
         final status = switch (post.status.toUpperCase()) {
@@ -7826,24 +7837,11 @@ class _UploaderScreenState extends State<UploaderScreen>
         }
       }
       return null;
-    } on SocketException {
-      if (cancelRequested()) return _stopCancelledPublish();
-      unawaited(_analytics.logPublishFailed(reason: 'network'));
-      if (!mounted) {
-        return null;
-      }
-
-      setState(() {
-        _errorMessage = null;
-        _successMessage = null;
-      });
-      const message =
-          'เชื่อมต่อ PostDee ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่';
-      _setUploadStatus(message);
-      throw const ApiException(message, code: 'NETWORK_UNAVAILABLE');
     } catch (error) {
       if (cancelRequested()) return _stopCancelledPublish();
-      unawaited(_analytics.logPublishFailed(reason: 'unknown'));
+      final offline = isConnectionFailure(error);
+      unawaited(
+          _analytics.logPublishFailed(reason: offline ? 'network' : 'unknown'));
       if (!mounted) {
         return null;
       }
@@ -7852,9 +7850,19 @@ class _UploaderScreenState extends State<UploaderScreen>
         _errorMessage = null;
         _successMessage = null;
       });
-      _setUploadStatus(isDeviceStorageFull(error)
-          ? deviceStorageFullMessage
-          : 'เกิดข้อผิดพลาดระหว่างสร้างโพสต์');
+      if (offline) {
+        _setUploadStatus(networkUnavailableMessage);
+        throw const ApiException(networkUnavailableMessage,
+            code: 'NETWORK_UNAVAILABLE');
+      }
+      // The set names its own problems, and warns to check the post list
+      // first when this clip may already have been received.
+      if (_clipGroupAcceptedCheckpoint != null) rethrow;
+      _setUploadStatus(switch (error) {
+        _ when isDeviceStorageFull(error) => deviceStorageFullMessage,
+        PublishDraftValidationException() => publishDraftProblemMessage(error),
+        _ => postNotSentMessage,
+      });
       return null;
     } finally {
       // Files made before the attempt failed, and not all uploaded yet, are
@@ -8472,7 +8480,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                           : ensureNoticeLanguage(
                                               localizeUploaderMessage(context, _errorMessage!),
                                               postDeeLanguageCode(context),
-                                              'ดำเนินการไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+                                              'ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง',
                                               'Could not complete the action. Please try again.'),
                                       color:
                                           Theme.of(context).colorScheme.error,

@@ -602,6 +602,7 @@ class FfmpegClipEditExporter {
       }
     } on ClipSegmentException catch (error) {
       if (error.isCancelled) throw _cancelled;
+      if (error.isStorageFull) throw _storageFull;
     } on ClipEditExportException {
       await _cleanupBatch(batch);
       rethrow;
@@ -769,6 +770,10 @@ class FfmpegClipEditExporter {
           } finally {
             await watch.stop();
             await _deleteQuietly(progressFile);
+          }
+          // Another render would run out of space too.
+          if (!succeeded && await isStorageFullAt(directory)) {
+            throw _storageFull;
           }
           if (succeeded &&
               await attemptFile.exists() &&

@@ -393,7 +393,7 @@ void main() {
                           SocialPlatform.tiktok =>
                             'แคปชั่น TikTok ต้องไม่เกิน 2,200 ตัวอักษร',
                           SocialPlatform.youtubeShorts =>
-                            'คำอธิบาย YouTube ต้องไม่เกิน 5,000 ไบต์ กรุณาย่อแคปชั่นก่อนโพสต์',
+                            'แคปชั่นยาวเกินที่ YouTube รับได้ กรุณาย่อแคปชั่นก่อนโพสต์',
                           SocialPlatform.instagramReels =>
                             'แคปชั่น Instagram ต้องไม่เกิน 2,200 ตัวอักษร',
                           SocialPlatform.threads =>
@@ -417,7 +417,7 @@ void main() {
               : '$brand caption';
           _readable(tester, find.text(label));
           final error = platform == SocialPlatform.youtubeShorts
-              ? 'The YouTube description must be no longer than 5,000 bytes. Shorten the caption before posting.'
+              ? 'The caption is too long for YouTube. Shorten it before posting.'
               : 'The $brand caption must be no longer than ${switch (platform) {
                   SocialPlatform.facebookReels => '63,206',
                   SocialPlatform.threads => '500',

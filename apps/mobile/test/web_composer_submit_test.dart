@@ -322,6 +322,91 @@ void main() {
     }
   });
 
+  group('half of a mixed send', () {
+    // Notification audit 2026-12-22: the automatic post was accepted and the
+    // reminder post was not, and the page said the whole post had failed. A
+    // new post from there sent the automatic channels twice.
+    Future<void> sendHalf(WidgetTester tester, Object error) async {
+      gateway.connections = [
+        ...allWebConnections(),
+        const SocialConnectionResult(
+          platform: 'INSTAGRAM_PERSONAL',
+          connected: true,
+          connectionId: 'rem-personal',
+          displayName: 'Me',
+          deliveryMode: reminderDeliveryMode,
+          accountKind: ReminderAccountKind.personal,
+        ),
+      ];
+      useWebLayout();
+      setWebScreen(tester, const Size(1280, 2600));
+      await harness.pump(tester,
+          initialCaption: 'Mango sticky rice', now: () => now);
+      await pickWebVideo(tester, picker, webVideo());
+      await toggleChannel(tester, 'INSTAGRAM_REELS');
+      await toggleChannel(tester, 'INSTAGRAM_PERSONAL');
+      gateway.onPostAccepted = (_) {
+        gateway.onPostAccepted = null;
+        gateway.postErrors.add(error);
+      };
+      await tester.tap(submitButton());
+      await tester.pumpAndSettle();
+    }
+
+    const partly =
+        'Your automatic channels were sent, but the reminder channels were not. Press the same button again to send only the rest.';
+
+    testWidgets('says what was sent, and the button sends only the rest',
+        (tester) async {
+      await sendHalf(tester, TimeoutException('answer lost'));
+
+      final tried = List.of(gateway.posts);
+      expect(tried.first.platforms, ['INSTAGRAM_REELS']);
+      expect(find.textContaining(partly), findsOneWidget);
+      expect(find.textContaining('took too long'), findsOneWidget);
+      expect(find.text('Post sent'), findsNothing);
+      expect(submitEnabled(tester), isTrue);
+
+      await tester.tap(submitButton());
+      await tester.pumpAndSettle();
+      final rest = gateway.posts.skip(tried.length).toList();
+      expect(rest, hasLength(1));
+      expect(rest.single.platforms, ['INSTAGRAM_PERSONAL']);
+      // The same request as the one whose answer was lost, so a post the
+      // server did take is answered and not made twice.
+      final first = tried.first.clientRequestId;
+      expect(rest.single.clientRequestId,
+          first.replaceFirst(RegExp(r':automatic$'), ':reminder'));
+      expect(rest.single.sendGroupId, tried.first.sendGroupId);
+      expect(find.text('Post sent'), findsOneWidget);
+    });
+
+    testWidgets('a channel added afterwards is a post of its own',
+        (tester) async {
+      await sendHalf(tester, const ApiException('no', statusCode: 500));
+      final tried = List.of(gateway.posts);
+
+      await toggleChannel(tester, 'FACEBOOK_REELS');
+      await tester.tap(submitButton());
+      await tester.pumpAndSettle();
+      final rest = gateway.posts.skip(tried.length).toList();
+      expect([for (final post in rest) post.platforms], [
+        ['FACEBOOK_REELS'],
+        ['INSTAGRAM_PERSONAL'],
+      ]);
+      expect(rest.first.clientRequestId, isNot(tried.first.clientRequestId));
+    });
+
+    testWidgets('a send that fails whole says nothing was sent',
+        (tester) async {
+      gateway.postErrors.add(const ApiException('no', statusCode: 500));
+      await readyInstagramPost(tester);
+      await tester.tap(submitButton());
+      await tester.pumpAndSettle();
+      expect(find.textContaining(partly), findsNothing);
+    });
+  });
+
   testWidgets('a reminder kind that is not added has no row', (tester) async {
     useWebLayout();
     setWebScreen(tester, const Size(1280, 2600));

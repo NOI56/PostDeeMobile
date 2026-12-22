@@ -9,6 +9,7 @@ import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_session.dart';
 import 'package:ffmpeg_kit_flutter_new_video/ffprobe_session.dart';
 import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
 
+import 'device_storage_full.dart';
 import 'media3_render_check.dart';
 import 'native_media_render.dart' show nativeMediaRenderEnabled;
 import 'picture_content_box.dart' show pictureContentCropFilter;
@@ -1150,7 +1151,9 @@ class FfmpegTikTokVideoPreparer {
       return await _encode(request, probed, source, spec, messages);
     } catch (error) {
       if (error is TikTokVideoPreparationException) rethrow;
-      throw TikTokVideoPreparationException(messages.failed);
+      throw TikTokVideoPreparationException(isDeviceStorageFull(error)
+          ? deviceStorageFullMessage
+          : messages.failed);
     }
   }
 
@@ -1555,6 +1558,10 @@ class FfmpegTikTokVideoPreparer {
         }
       }
       lastOverLimit = overLimit;
+      if (!succeeded && await isStorageFullAt(output.parent)) {
+        // Another render would run out of space too.
+        throw const TikTokVideoPreparationException(deviceStorageFullMessage);
+      }
       if (target.path != output.path) await _deleteQuietly(target);
       final smaller = triedSmallerFrame
           ? null

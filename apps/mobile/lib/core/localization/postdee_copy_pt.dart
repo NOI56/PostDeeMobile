@@ -13,6 +13,7 @@ import 'postdee_copy_clip_file_gone.dart';
 import 'postdee_copy_facebook_page.dart';
 import 'postdee_copy_channel_ready.dart';
 import 'postdee_copy_connect_first_guide.dart';
+import 'postdee_copy_clear_failures.dart';
 import 'postdee_copy_notice_card.dart';
 import 'postdee_copy_web_post_panel.dart';
 import 'postdee_copy_web_composer_batch2.dart';
@@ -64,6 +65,7 @@ const portugueseUiTranslations = <String, String>{
   ...firstPostPortugueseUiTranslations,
   ...connectFirstGuidePortugueseUiTranslations,
   ...noticeCardPortugueseUiTranslations,
+  ...clearFailurePortugueseUiTranslations,
   ...webPostPanelPortugueseUiTranslations,
   ...webComposerBatch2PortugueseUiTranslations,
   ...webHomeConnectPortugueseUiTranslations,
@@ -162,8 +164,8 @@ const portugueseUiTranslations = <String, String>{
       'Não foi possível conectar à PostDee. Verifique sua conexão com a internet e tente de novo.',
   'Please sign in again and retry.':
       'Entre de novo e tente outra vez.',
-  'Too many requests. Wait a moment and try again.':
-      'Muitas solicitações. Aguarde um momento e tente de novo.',
+  'Too many tries in a short time. Wait a moment and try again.':
+      'Muitas tentativas em pouco tempo. Aguarde um momento e tente de novo.',
   'Could not complete the action. Please try again.':
       'Não foi possível concluir a ação. Tente de novo.',
   'Step {current} of {total}':

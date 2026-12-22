@@ -489,8 +489,8 @@ const _knownMessages = <String, String>{
       'This draft changed since the earlier send. The draft is still on this device. Check your channels before sending again.',
   'เชื่อมต่อ PostDee ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่':
       'Cannot connect to PostDee. Check your internet connection and try again.',
-  'เกิดข้อผิดพลาดระหว่างสร้างโพสต์':
-      'An error occurred while creating the post.',
+  'ส่งโพสต์ไม่สำเร็จ ร่างยังอยู่ในเครื่อง กรุณาลองใหม่อีกครั้ง':
+      'Could not send your post. Your draft is still on this device. Please try again.',
   'ล้างไฟล์วิดีโอชั่วคราวไม่สำเร็จ กรุณาตรวจพื้นที่ว่างในเครื่อง':
       'Could not remove temporary video files. Check the free space on this device.',
   'ยังไม่ได้เลือกหน้าปก': 'No cover selected',

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show SocketException;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -127,11 +128,13 @@ class _VideoPlatform extends VideoPlayerPlatform {
 
 class _LinkPlatform extends UrlLauncherPlatform {
   final launched = <String>[];
+  Object? error;
   @override
   get linkDelegate => null;
   @override
   Future<bool> launchUrl(String url, LaunchOptions options) async {
     launched.add(url);
+    if (error case final error?) throw error;
     return false;
   }
 }
@@ -789,6 +792,50 @@ void main() {
     await _dispose(tester);
   });
 
+  testWidgets('a lost answer to post now reads the post before saying more',
+      (tester) async {
+    final post = _post(status: 'QUEUED', scheduledAt: _created);
+    Future<_Client> postNow(void Function(_Client api) prepare) async {
+      final api = _Client(post)
+        ..publishError = const SocketException('private host');
+      prepare(api);
+      await tester.pumpWidget(_app(_detail(post, api: api)));
+      await tester.pumpAndSettle();
+      await _openConfirmation(tester);
+      await _tap(tester, _dialogText('Post now'));
+      await tester.pumpAndSettle();
+      expect(api.published, [_id]);
+      expect(find.textContaining('private host'), findsNothing);
+      return api;
+    }
+
+    // The post never left: the connection is the news.
+    await postNow((_) {});
+    expect(
+        find.text(
+            'Cannot connect to PostDee. Check your internet connection and try again.'),
+        findsOneWidget);
+    await _dispose(tester);
+
+    // It did leave.
+    await postNow((api) => api.latest = _post(status: 'PUBLISHING'));
+    expect(
+        find.text(
+            'The post status has changed. Showing the latest information.'),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('post-detail-publish-now')), findsNothing);
+    await _dispose(tester);
+
+    // Still offline: nobody knows yet.
+    await postNow((api) => api.readError = const SocketException('offline'));
+    expect(
+        find.text(
+            'We could not tell if this post was sent. Refresh when you are online before trying again.'),
+        findsOneWidget);
+    _expectEnglish(tester);
+    await _dispose(tester);
+  });
+
   for (final cancel in [false, true]) {
     testWidgets(
         'account change during ${cancel ? 'cancel' : 'publish'} confirmation prevents the command',
@@ -835,6 +882,16 @@ void main() {
       label: 'other API failure',
       error: const ApiException('provider diagnostic'),
       message: 'Could not post now. Please try again.'
+    ),
+    (
+      label: 'daily limit',
+      error: const ApiException('provider diagnostic',
+          statusCode: 409,
+          code: platformDailyLimitReachedCode,
+          platformDailyLimit: PlatformDailyLimitDetails(
+              platform: 'INSTAGRAM_REELS', limit: 50, accountSet: 1)),
+      message:
+          'Instagram Reels allows up to 50 posts per account each day. Choose another time.'
     ),
     (
       label: 'unexpected failure',
@@ -915,7 +972,11 @@ void main() {
     'Publishing to this platform failed. Please try again later.':
         'Could not post to this channel. Please try again later.',
     'TikTok rejected this video because its frame rate validation failed. Export the video again before retrying.':
-        'TikTok did not accept this video file (frame rate). Save it again from your editing app, then try again.',
+        'TikTok did not accept this video file. Save it again from your editing app, then try again.',
+    'TikTok publishing options changed. Review the account and publishing settings before trying again.':
+        'Your TikTok account or its options changed. Open the channel settings, check them, then try again.',
+    'TikTok publishing options could not be checked. No video was sent to TikTok. Review the settings before trying again.':
+        'Could not check your TikTok account, so the video was not sent. Open the channel settings, then try again.',
     'Publishing result could not be confirmed. Check the platform before trying again.':
         'The result could not be confirmed. Check the channel before trying again.',
   };
@@ -1145,6 +1206,14 @@ void main() {
     await _tap(tester, find.text('Open in YouTube Shorts'));
     expect(launcher.launched, [link]);
     expect(find.text('Could not open the post link.'), findsOneWidget);
+    // A phone with no app for the link throws instead of answering.
+    ScaffoldMessenger.of(tester.element(find.byType(PostDetailScreen)))
+        .clearSnackBars();
+    await tester.pumpAndSettle();
+    launcher.error = PlatformException(code: 'ACTIVITY_NOT_FOUND');
+    await _tap(tester, find.text('Open in YouTube Shorts'));
+    expect(find.text('Could not open the post link.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
     expect(api.published, isEmpty);
     expect(api.canceled, isEmpty);
     _expectEnglish(tester);

@@ -13,9 +13,9 @@ void main() {
       'เชื่อมต่อ PostDee ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่':
           'Cannot connect to PostDee. Check your internet connection and try again.',
       'กรุณาเข้าสู่ระบบใหม่ แล้วลองอีกครั้ง': 'Please sign in again and retry.',
-      'มีคำขอมากเกินไป กรุณารอสักครู่แล้วลองใหม่':
-          'Too many requests. Wait a moment and try again.',
-      'ดำเนินการไม่สำเร็จ กรุณาลองใหม่อีกครั้ง':
+      'กดถี่เกินไป รอสักครู่แล้วลองใหม่':
+          'Too many tries in a short time. Wait a moment and try again.',
+      'ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง':
           'Could not complete the action. Please try again.',
       postCreditShortageMessage: postCreditShortageEnglishMessage,
     };

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 /// The phone ran out of space while the app copied or made a clip file
@@ -28,4 +29,32 @@ bool isDeviceStorageFull(Object error) {
         text.contains('no space left');
   }
   return false;
+}
+
+/// What [isStorageFullAt] tries to write.
+const _spaceProbeBytes = 4 * 1024 * 1024;
+
+/// Replaces the disk write of [isStorageFullAt] in tests.
+@visibleForTesting
+Future<bool> Function(Directory directory)? debugStorageFullProbe;
+
+/// Whether the phone has no space left at [directory]. A video renderer that
+/// ran out of space reports only that it failed, never why, so its caller
+/// asks here before it deletes the unfinished file, which still fills the
+/// phone at that moment. Any other write problem answers false.
+Future<bool> isStorageFullAt(Directory directory) async {
+  final probe = debugStorageFullProbe;
+  if (probe != null) return probe(directory);
+  final file = File(
+      '${directory.path}${Platform.pathSeparator}.postdee-space-check');
+  try {
+    await file.writeAsBytes(Uint8List(_spaceProbeBytes), flush: true);
+    return false;
+  } catch (error) {
+    return isDeviceStorageFull(error);
+  } finally {
+    try {
+      if (await file.exists()) await file.delete();
+    } catch (_) {/* Removed with its folder. */}
+  }
 }

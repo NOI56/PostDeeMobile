@@ -6,7 +6,7 @@ import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 
 void main() {
   for (final entry in {
-    'YOUTUBE_DESCRIPTION_TOO_LONG': '5,000',
+    'YOUTUBE_DESCRIPTION_TOO_LONG': 'ยาวเกินที่ YouTube รับได้',
     'YOUTUBE_DESCRIPTION_INVALID_CHARACTERS': 'ห้ามมี',
     'INSTAGRAM_CAPTION_TOO_LONG': '2,200',
     'FACEBOOK_CAPTION_TOO_LONG': '63,206',

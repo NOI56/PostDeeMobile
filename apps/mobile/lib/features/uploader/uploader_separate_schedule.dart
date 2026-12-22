@@ -605,9 +605,8 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
       }
     }
     if (lastFound == null) {
-      _updateSeparateScheduleState(() => _errorMessage =
-          'ยังไม่พบรายการที่ระบบรับไว้ ร่างและข้อมูลอัปโหลดเดิมยังอยู่ '
-          'ไม่ได้ส่งโพสต์ใหม่');
+      _updateSeparateScheduleState(
+          () => _errorMessage = earlierSendNotFoundMessage);
       return;
     }
     if (accepted.isNotEmpty) {

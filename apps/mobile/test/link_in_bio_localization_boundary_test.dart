@@ -57,7 +57,7 @@ void main() {
     apiErrorMessage(const ApiException('expired', statusCode: 401), languageCode: 'th'):
         'Please sign in again and retry.',
     apiErrorMessage(const ApiException('limit', statusCode: 429), languageCode: 'th'):
-        'Too many requests. Wait a moment and try again.',
+        'Too many tries in a short time. Wait a moment and try again.',
   };
   for (final entry in cachedMessages.entries) {
     testWidgets('cached app message follows the current locale: ${entry.key}',

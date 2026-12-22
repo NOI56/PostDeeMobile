@@ -7,6 +7,23 @@ import 'postdee_api_client.dart';
 const apiUnavailableMessage =
     'ระบบ PostDee ไม่พร้อมใช้งานชั่วคราว กรุณาลองใหม่ภายหลัง';
 const apiTimeoutMessage = 'ระบบตอบกลับช้าเกินไป กรุณาลองใหม่อีกครั้ง';
+const networkUnavailableMessage =
+    'เชื่อมต่อ PostDee ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่';
+
+/// Whether [error] is a connection that could not be made or was dropped on
+/// the way: no answer came, and the internet is what to check.
+bool isConnectionFailure(Object error) =>
+    error is SocketException ||
+    error is HttpException ||
+    error is HandshakeException;
+
+/// Whether the request behind [error] may have reached PostDee although no
+/// answer came back, so what it asked for may already have happened.
+bool isRequestResultUnknown(Object error) =>
+    isConnectionFailure(error) ||
+    error is TimeoutException ||
+    (error is ApiException &&
+        (error.code == apiRequestTimeoutCode || error.statusCode == 408));
 
 /// The API answers `402 POST_LIMIT_REACHED` when the selected channels need
 /// more post credits than the account has. Name the credits so a seller does
@@ -348,12 +365,12 @@ final _apiErrorTranslations = <String, String>{
   apiUnavailableMessage:
       'PostDee is temporarily unavailable. Please try again later.',
   apiTimeoutMessage: 'The request took too long. Please try again.',
-  'เชื่อมต่อ PostDee ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่':
+  networkUnavailableMessage:
       'Cannot connect to PostDee. Check your internet connection and try again.',
   'กรุณาเข้าสู่ระบบใหม่ แล้วลองอีกครั้ง': 'Please sign in again and retry.',
-  'มีคำขอมากเกินไป กรุณารอสักครู่แล้วลองใหม่':
-      'Too many requests. Wait a moment and try again.',
-  'ดำเนินการไม่สำเร็จ กรุณาลองใหม่อีกครั้ง':
+  'กดถี่เกินไป รอสักครู่แล้วลองใหม่':
+      'Too many tries in a short time. Wait a moment and try again.',
+  'ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง':
       'Could not complete the action. Please try again.',
   postCreditShortageMessage: postCreditShortageEnglishMessage,
   postCreditShortageBusinessMessage: postCreditShortageBusinessEnglishMessage,
@@ -425,7 +442,7 @@ String _apiErrorMessage(
   final isThai = languageCode == 'th';
   final fallback = fallbackMessage ??
       (isThai
-          ? 'ดำเนินการไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'
+          ? 'ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง'
           : 'Could not complete the action. Please try again.');
   if (error is TimeoutException ||
       (error is ApiException &&
@@ -434,11 +451,9 @@ String _apiErrorMessage(
         ? apiTimeoutMessage
         : 'The request took too long. Please try again.';
   }
-  if (error is SocketException ||
-      error is HttpException ||
-      error is HandshakeException) {
+  if (isConnectionFailure(error)) {
     return isThai
-        ? 'เชื่อมต่อ PostDee ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่'
+        ? networkUnavailableMessage
         : 'Cannot connect to PostDee. Check your internet connection and try again.';
   }
   if (error is! ApiException) return fallback;
@@ -516,8 +531,8 @@ String _apiErrorMessage(
   }
   if (error.statusCode == 429) {
     return isThai
-        ? 'มีคำขอมากเกินไป กรุณารอสักครู่แล้วลองใหม่'
-        : 'Too many requests. Wait a moment and try again.';
+        ? 'กดถี่เกินไป รอสักครู่แล้วลองใหม่'
+        : 'Too many tries in a short time. Wait a moment and try again.';
   }
   // Keep useful Thai validation copy, without exposing raw provider/HTML errors.
   if (isThai &&

@@ -546,7 +546,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
         find.text(
-            'สาเหตุ: TikTok ไม่รับไฟล์คลิปนี้ (อัตราเฟรม) บันทึกคลิปใหม่จากแอปตัดต่อ แล้วลองอีกครั้ง'),
+            'สาเหตุ: TikTok ไม่รับไฟล์คลิปนี้ บันทึกคลิปใหม่จากแอปตัดต่อ แล้วลองอีกครั้ง'),
         findsOneWidget);
     expect(find.textContaining('frame rate validation'), findsNothing);
     expect(api.publishedNowPostIds, isEmpty);
@@ -555,9 +555,9 @@ void main() {
 
   for (final error in const {
     'TikTok publishing options changed. Review the account and publishing settings before trying again.':
-        'สิทธิ์หรือตัวเลือกการโพสต์ TikTok เปลี่ยนไป กรุณาเปิดการตั้งค่าช่องทางและทบทวนก่อนลองอีกครั้ง',
+        'บัญชี TikTok หรือตัวเลือกของบัญชีเปลี่ยนไป เปิดตั้งค่าช่องทาง ตรวจดู แล้วลองใหม่',
     'TikTok publishing options could not be checked. No video was sent to TikTok. Review the settings before trying again.':
-        'ตรวจสอบสิทธิ์การโพสต์ TikTok ไม่ได้ คลิปนี้จึงยังไม่ถูกส่ง กรุณาทบทวนการตั้งค่าแล้วลองใหม่',
+        'ยังเช็กบัญชี TikTok ไม่ได้ คลิปยังไม่ถูกส่ง เปิดตั้งค่าช่องทางแล้วลองใหม่',
     'TikTok Direct Post is not available right now. No video was sent to TikTok. Send it to TikTok as a draft instead.':
         'ตอนนี้ยังโพสต์ตรงไป TikTok ไม่ได้ คลิปนี้จึงยังไม่ถูกส่ง กรุณาส่งเป็นร่างเข้า TikTok แทน',
   }.entries) {

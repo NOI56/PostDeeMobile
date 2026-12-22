@@ -984,8 +984,8 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'O post anterior falhou. O rascunho continua neste dispositivo. Confira seus canais antes de enviar de novo.',
   'This draft changed since the earlier send. The draft is still on this device. Check your channels before sending again.':
       'Este rascunho mudou desde o envio anterior. O rascunho continua neste dispositivo. Confira seus canais antes de enviar de novo.',
-  'An error occurred while creating the post.':
-      'Ocorreu um erro ao criar o post.',
+  'Could not send your post. Your draft is still on this device. Please try again.':
+      'Não foi possível enviar seu post. Seu rascunho continua neste dispositivo. Tente de novo.',
   'Could not remove temporary video files. Check the free space on this device.':
       'Não foi possível remover os arquivos de vídeo temporários. Verifique o espaço livre neste dispositivo.',
   'No cover selected':
@@ -1788,8 +1788,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'A legenda do Instagram não pode ter mais de 2.200 caracteres.',
   'The Facebook caption must be no longer than 63,206 characters.':
       'A legenda do Facebook não pode ter mais de 63.206 caracteres.',
-  'The YouTube description must be no longer than 5,000 bytes. Shorten the caption before posting.':
-      'A descrição do YouTube não pode ter mais de 5.000 bytes. Encurte a legenda antes de postar.',
   'YouTube counts emoji and non-English letters as more than one each, so the limit fills faster than the letters you see.':
       'O YouTube conta emojis e letras fora do inglês como mais de um cada, então o limite enche mais rápido do que as letras que você vê.',
   'Check that the caption matches your selected video before using it.':
@@ -1978,8 +1976,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Não foi possível enviar o vídeo para a IA. Tente um vídeo MP4 menor.',
   'AI could not write a caption. Please try again.':
       'A IA não conseguiu escrever uma legenda. Tente de novo.',
-  'An error occurred while AI was writing a caption.':
-      'Ocorreu um erro enquanto a IA escrevia uma legenda.',
   'Choose a video from your phone before asking AI to write a caption.':
       'Escolha um vídeo do seu celular antes de pedir para a IA escrever uma legenda.',
   'The video file was not found on this device.':

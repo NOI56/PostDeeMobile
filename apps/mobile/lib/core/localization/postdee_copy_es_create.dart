@@ -984,8 +984,8 @@ const spanishCreatePostUiTranslations = <String, String>{
       'La publicación anterior falló. El borrador sigue en este dispositivo. Revisa tus canales antes de enviarla de nuevo.',
   'This draft changed since the earlier send. The draft is still on this device. Check your channels before sending again.':
       'Este borrador cambió desde el envío anterior. El borrador sigue en este dispositivo. Revisa tus canales antes de enviarlo de nuevo.',
-  'An error occurred while creating the post.':
-      'Ocurrió un error al crear la publicación.',
+  'Could not send your post. Your draft is still on this device. Please try again.':
+      'No se pudo enviar tu publicación. Tu borrador sigue en este dispositivo. Intenta de nuevo.',
   'Could not remove temporary video files. Check the free space on this device.':
       'No se pudieron borrar los archivos de video temporales. Revisa el espacio libre en este dispositivo.',
   'No cover selected':
@@ -1788,8 +1788,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'La descripción de Instagram no puede tener más de 2,200 caracteres.',
   'The Facebook caption must be no longer than 63,206 characters.':
       'La descripción de Facebook no puede tener más de 63,206 caracteres.',
-  'The YouTube description must be no longer than 5,000 bytes. Shorten the caption before posting.':
-      'La descripción de YouTube no puede tener más de 5,000 bytes. Acorta la descripción antes de publicar.',
   'YouTube counts emoji and non-English letters as more than one each, so the limit fills faster than the letters you see.':
       'YouTube cuenta los emojis y las letras que no son del inglés como más de uno cada uno, así que el límite se llena más rápido que las letras que ves.',
   'Check that the caption matches your selected video before using it.':
@@ -1978,8 +1976,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'No se pudo subir el video para la IA. Prueba con un video MP4 más pequeño.',
   'AI could not write a caption. Please try again.':
       'La IA no pudo escribir una descripción. Intenta de nuevo.',
-  'An error occurred while AI was writing a caption.':
-      'Ocurrió un error mientras la IA escribía una descripción.',
   'Choose a video from your phone before asking AI to write a caption.':
       'Elige un video de tu celular antes de pedirle a la IA que escriba una descripción.',
   'The video file was not found on this device.':

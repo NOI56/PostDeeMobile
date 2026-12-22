@@ -18,27 +18,35 @@ typedef WebComposerPostGroup = ({
 /// of its own derived from [requestId], so a retry after one of them was
 /// accepted is answered with that same post instead of a second one. Any
 /// other choice stays the one post it always was, under [requestId].
+///
+/// [partlySent]: the automatic post of an earlier mixed send was accepted and
+/// its channels are no longer in [platforms]. The rest keeps its split ids,
+/// and automatic channels ticked since then are a post of their own.
 List<WebComposerPostGroup> webComposerPostGroups({
   required String requestId,
   required List<SocialPlatform> platforms,
   required bool Function(SocialPlatform platform) isReminder,
+  bool partlySent = false,
 }) {
   final reminders = [
     for (final platform in platforms)
       if (isReminder(platform)) platform,
   ];
-  if (reminders.isEmpty || reminders.length == platforms.length) {
+  if (!partlySent &&
+      (reminders.isEmpty || reminders.length == platforms.length)) {
     return [(requestId: requestId, platforms: platforms)];
   }
   return [
-    (
-      requestId: '$requestId:automatic',
-      platforms: [
-        for (final platform in platforms)
-          if (!isReminder(platform)) platform,
-      ],
-    ),
-    (requestId: '$requestId:reminder', platforms: reminders),
+    if (reminders.length < platforms.length)
+      (
+        requestId: '$requestId:automatic${partlySent ? '-more' : ''}',
+        platforms: [
+          for (final platform in platforms)
+            if (!isReminder(platform)) platform,
+        ],
+      ),
+    if (reminders.isNotEmpty)
+      (requestId: '$requestId:reminder', platforms: reminders),
   ];
 }
 

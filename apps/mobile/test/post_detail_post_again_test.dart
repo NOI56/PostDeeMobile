@@ -99,6 +99,9 @@ void main() {
     await tapAgain(tester);
     expect(calls, isEmpty);
     expect(find.text('อัปเดตไม่สำเร็จ กำลังแสดงข้อมูลเดิม'), findsOneWidget);
+    // That line is at the top of the page, far from this button.
+    expect(find.text('เช็กโพสต์นี้ไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่'),
+        findsOneWidget);
   });
 
   testWidgets('changing owner during refresh cannot carry the old content',

@@ -60,7 +60,7 @@ const _lost = (
 // returns the channel's post credit with it.
 const _youTubeLimit = (
   'The YouTube upload limit was reached, so this video was not posted. This is not a problem with your video. Try again later.',
-  'YouTube ถึงขีดจำกัดการอัปโหลดแล้ว คลิปนี้จึงยังไม่ได้โพสต์ ไม่ใช่ปัญหาที่คลิปของคุณ กรุณาลองใหม่ภายหลัง'
+  'YouTube ยังไม่รับคลิปเพิ่มในตอนนี้ คลิปนี้จึงยังไม่ได้โพสต์ ไม่ใช่ปัญหาที่คลิปของคุณ กรุณาลองใหม่ภายหลัง'
 );
 const _unconfirmed = (
   'Publishing result could not be confirmed. Check the platform before trying again.',

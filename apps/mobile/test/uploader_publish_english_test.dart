@@ -71,8 +71,8 @@ void main() {
       (
         error: ApiException('private-provider-token', statusCode: 429),
         retryable: true,
-        thai: 'มีคำขอมากเกินไป กรุณารอสักครู่แล้วลองใหม่',
-        english: 'Too many requests. Wait a moment and try again.',
+        thai: 'กดถี่เกินไป รอสักครู่แล้วลองใหม่',
+        english: 'Too many tries in a short time. Wait a moment and try again.',
       ),
       (
         error: ApiException('private-provider-token',

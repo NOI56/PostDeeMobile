@@ -9,6 +9,7 @@ import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_session.dart';
 import 'package:ffmpeg_kit_flutter_new_video/ffprobe_session.dart';
 import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
 
+import 'device_storage_full.dart';
 import 'kept_work_directory.dart';
 import 'platform_publish_preflight.dart';
 import 'publish_media_probe.dart';
@@ -248,9 +249,13 @@ class ClipSegmentBatchResult {
 }
 
 class ClipSegmentException implements Exception {
-  const ClipSegmentException(this.message, {this.isCancelled = false});
+  const ClipSegmentException(this.message,
+      {this.isCancelled = false, this.isStorageFull = false});
   final String message;
   final bool isCancelled;
+
+  /// The phone ran out of space while the part was made.
+  final bool isStorageFull;
   @override
   String toString() => message;
 }
@@ -422,6 +427,8 @@ Future<Directory> createClipSplitWorkDirectory(String prefix,
 
 const _cancelled = ClipSegmentException('หยุดแบ่งคลิปแล้ว', isCancelled: true);
 const _failed = ClipSegmentException('แบ่งคลิปไม่สำเร็จ กรุณาลองอีกครั้ง');
+const _storageFull =
+    ClipSegmentException(deviceStorageFullMessage, isStorageFull: true);
 
 /// Creates local publish copies only. It never uploads, posts, or spends quota.
 class FfmpegClipSegmenter {
@@ -878,6 +885,10 @@ class FfmpegClipSegmenter {
               overLimit = true;
             }
           }
+          if (!succeeded && await isStorageFullAt(directory)) {
+            // Another render would run out of space too.
+            throw _storageFull;
+          }
           await discardAttempt();
           if (overLimit) {
             // The encoder overshot Instagram's hard limit.
@@ -934,7 +945,7 @@ class FfmpegClipSegmenter {
         await discard();
       } catch (_) {/* Preserve the failure and allow late-session cleanup. */}
       if (error is ClipSegmentException) rethrow;
-      throw _failed;
+      throw isDeviceStorageFull(error) ? _storageFull : _failed;
     }
   }
 }

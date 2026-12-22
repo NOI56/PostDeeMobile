@@ -1,4 +1,4 @@
-// PostDee front page behaviour: language, and fetching the app code early
+// PostDee front page behaviour: language, light or dark, and fetching the app code early
 // when someone is about to enter. Every visitor sees the same "sign in" and
 // "start free" buttons; a browser that is still signed in goes straight to
 // Home at /app/ (owner, 2026-12-03: "open the app" read like the phone app).
@@ -10,6 +10,8 @@
   // The app saves its language here (shared_preferences on the web), so the
   // front page and the app stay in the same language.
   var LANGUAGE_KEY = 'flutter.postdee_language';
+  // The app's own light or dark setting, shared the same way.
+  var THEME_KEY = 'flutter.postdee_theme_mode';
 
   function each(selector, fn) {
     var list = document.querySelectorAll(selector);
@@ -31,6 +33,7 @@
       var href = table[el.getAttribute('data-i18n-href')];
       if (typeof href === 'string') el.setAttribute('href', href);
     });
+    each('.js-theme', function (button) { button.title = button.getAttribute('aria-label'); });
     if (table['site.title']) document.title = table['site.title'];
     // Search results and share cards read the head's description; the
     // markup holds a bilingual one for visitors without scripts.
@@ -53,7 +56,27 @@
     applyLanguage(lang);
   }
 
+  // The colours are in site.css under html[data-theme]; the head script has
+  // already set it from the saved choice.
+  var themeColor = document.querySelector('meta[name="theme-color"]');
+  var lightThemeColor = themeColor && themeColor.getAttribute('content');
+  function applyTheme(theme) {
+    var dark = theme === 'dark';
+    root.setAttribute('data-theme', dark ? 'dark' : 'light');
+    each('.js-theme', function (button) { button.setAttribute('aria-pressed', dark ? 'true' : 'false'); });
+    if (themeColor) themeColor.setAttribute('content', dark ? '#0A0A0A' : lightThemeColor);
+  }
+
   applyLanguage(root.getAttribute('data-lang') || 'th');
+  applyTheme(root.getAttribute('data-theme'));
+
+  each('.js-theme', function (button) {
+    button.addEventListener('click', function () {
+      var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem(THEME_KEY, JSON.stringify(next)); } catch (e) {}
+      applyTheme(next);
+    });
+  });
 
   each('.js-lang', function (select) {
     select.addEventListener('change', function () { chooseLanguage(select.value); });

@@ -1,7 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/core/theme/app_theme.dart';
+import 'package:postdee_mobile/core/theme/theme_controller.dart';
 import 'package:postdee_mobile/features/profile/postdee_store_listing.dart';
 
 /// The website's front page is plain HTML in web/ (index.html with site/),
@@ -11,7 +15,9 @@ import 'package:postdee_mobile/features/profile/postdee_store_listing.dart';
 void main() {
   final indexHtml = File('web/index.html').readAsStringSync();
   final siteJs = File('web/site/site.js').readAsStringSync();
-  final siteCss = File('web/site/site.css').readAsStringSync();
+  final siteCss = File('web/site/site.css')
+      .readAsStringSync()
+      .replaceAll('\r\n', '\n');
 
   Map<String, Map<String, String>> readCopy() {
     final source = File('web/site/copy.js').readAsStringSync();
@@ -424,6 +430,116 @@ void main() {
     final phones = siteCss.substring(siteCss.indexOf('/* Phones */'));
     expect(phones, contains('#site .lang select { width: 44px;'));
     expect(indexHtml, contains('<span class="sr" data-i18n="lang.label">'));
+  });
+
+  // Owner, 2026-12-22: the front page can be light or dark, like the app.
+  group('light and dark', () {
+    // The app's setting as shared_preferences writes it on the web.
+    const key =
+        'flutter.${SharedPreferencesThemePreferenceStore.themeModeKey}';
+
+    Map<String, String> tokens(String selector) {
+      final start = siteCss.indexOf('\n$selector {');
+      if (start < 0) throw StateError('site.css has no $selector');
+      final block = siteCss.substring(start, siteCss.indexOf('\n}', start));
+      return {
+        for (final match in RegExp(r'(--[a-z0-9-]+): ([^;]+);').allMatches(block))
+          match.group(1)!: match.group(2)!,
+      };
+    }
+
+    final light = tokens('#site');
+    final dark = {...light, ...tokens('html[data-theme="dark"] #site')};
+
+    Color colour(String value) =>
+        Color(int.parse('FF${value.substring(1)}', radix: 16));
+
+    double contrast(Color a, Color b) {
+      final one = a.computeLuminance();
+      final two = b.computeLuminance();
+      return (math.max(one, two) + 0.05) / (math.min(one, two) + 0.05);
+    }
+
+    test('the page and the app share one saved choice, light when unset', () {
+      final head = indexHtml.substring(0, indexHtml.indexOf('</head>'));
+      final read = head.indexOf("localStorage.getItem('$key')");
+      expect(read, isNonNegative);
+      expect(head, contains("var theme = 'light';"));
+      // Both modes, so the app's loading page is dark too.
+      final set = head.indexOf("root.setAttribute('data-theme', theme);");
+      expect(set, greaterThan(read));
+      expect(head.indexOf('if (isApp) return;'), greaterThan(set));
+      expect(siteJs, contains("var THEME_KEY = '$key';"));
+      expect(siteJs,
+          contains('localStorage.setItem(THEME_KEY, JSON.stringify(next))'));
+    });
+
+    test('one named button in the top bar switches it', () {
+      final buttons = RegExp(r'<button type="button" class="theme js-theme"'
+              r' aria-pressed="false" aria-label="([^"]+)"'
+              r' data-i18n-aria="theme.dark">')
+          .allMatches(indexHtml)
+          .toList();
+      expect(buttons, hasLength(1));
+      final copy = readCopy();
+      expect(buttons.single.group(1), copy['th']!['theme.dark']);
+      expect(copy['th']!['theme.dark'], 'โหมดมืด');
+      expect(copy['en']!['theme.dark'], 'Dark mode');
+      expect(buttons.single.start, lessThan(indexHtml.indexOf('</header>')));
+    });
+
+    test('dark uses the app colours', () {
+      AppTheme.applyThemeMode(ThemeMode.dark);
+      addTearDown(() => AppTheme.applyThemeMode(ThemeMode.dark));
+      expect(colour(dark['--bg']!), AppTheme.pitchBlack);
+      expect(colour(dark['--surface']!), AppTheme.glass);
+      expect(colour(dark['--ink']!), AppTheme.textPrimary);
+      expect(colour(dark['--ink-2']!), AppTheme.textSecondary);
+      expect(colour(dark['--green-ink']!), AppTheme.accentCyanInk);
+      // White labels sit on the same green in both.
+      expect(dark['--green'], light['--green']);
+    });
+
+    test('text stays readable on every fill in both', () {
+      const fills = ['--bg', '--tint', '--surface', '--hover', '--page', '--art'];
+      for (final (name, table) in [('light', light), ('dark', dark)]) {
+        for (final fill in fills) {
+          for (final text in ['--ink', '--ink-2', '--green-ink']) {
+            expect(contrast(colour(table[text]!), colour(table[fill]!)),
+                greaterThanOrEqualTo(4.5),
+                reason: '$name: $text on $fill');
+          }
+        }
+        expect(contrast(colour(table['--on-solid']!), colour(table['--solid']!)),
+            greaterThanOrEqualTo(4.5),
+            reason: name);
+      }
+    });
+
+    test('no white fill is fixed outside the colour lists', () {
+      // White on purpose: the light page itself, the button on the green
+      // band, and the picture of a seller's own cream page.
+      final fixed = siteCss
+          .split('\n')
+          .where((line) => line.contains('background: #FFFFFF'))
+          .where((line) => !line.startsWith('html[data-mode="site"] body'))
+          .where((line) => !line.startsWith('#site .btn-white'))
+          .where((line) => !line.startsWith('#site .mini-phone span'));
+      expect(fixed, isEmpty);
+    });
+
+    test('dark has its own word mark and loading page', () {
+      expect(
+          RegExp(r'class="logo-light" src="[^"]*/postdee_logo\.png"')
+              .allMatches(indexHtml),
+          hasLength(2));
+      expect(
+          RegExp(r'class="logo-dark" src="[^"]*/postdee_logo_dark\.png"')
+              .allMatches(indexHtml),
+          hasLength(2));
+      expect(indexHtml,
+          contains('html[data-mode="app"][data-theme="dark"] body { background: #0A0A0A; }'));
+    });
   });
 
   test('the page only uses images and fonts the web build ships', () {

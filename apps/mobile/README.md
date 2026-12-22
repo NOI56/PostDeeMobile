@@ -1,5 +1,16 @@
 # PostDee Mobile
 
+## The website's logo is the app's P (2026-12-23)
+
+- Owner: "แก้มุมซ้ายบนให้หน่อยทำไมไม่เป็นโลโก้เรา". The word-mark files
+  (`postdee_logo.png`, `postdee_logo_dark.png`) still had the old green tile
+  with a paper plane, while the app icon, splash and phone sign-in use the P.
+- Both files now have the P from `postdee_mark.png` (made solid, in the
+  lettering's green) beside the same lettering; on dark, "Dee" is the app's
+  vivid green as on the phone sign-in. Half the old size in pixels, so they
+  load faster. Shown on the front page (top and footer), the wide sign-in page
+  and the website's sidebar. The phone app does not use these files.
+
 ## The website says an Android phone is needed for now (2026-12-23)
 
 - Someone with only an iPhone could sign up on the website and then not post:

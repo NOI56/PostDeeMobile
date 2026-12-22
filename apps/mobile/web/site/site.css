@@ -167,7 +167,7 @@ html[lang="ja"] #site h3 { letter-spacing: 0; word-break: auto-phrase; }
 #site .top-row { height: 76px; display: flex; align-items: center; gap: 32px; }
 #site .brand { flex: none; display: flex; }
 #site .brand img { height: 34px; width: auto; }
-/* The word mark is dark ink, so dark mode has the app's light one. */
+/* "Post" is dark ink in one file and white in the other. */
 #site .logo-dark { display: none; }
 html[data-theme="dark"] #site .logo-light { display: none; }
 html[data-theme="dark"] #site .logo-dark { display: block; }

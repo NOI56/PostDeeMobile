@@ -33,6 +33,15 @@ Since 2026-11-30 the owner's standing delivery authorization (`AGENTS.md`, "Stan
 
    The Production site uses `--dart-define-from-file=<root>/apps/mobile/production.local.json --dart-define=SENTRY_DSN=` and no `POSTDEE_STAGING_BUILD`, which selects the Production web app "PostDee Web". Before uploading, check that `main.dart.js` names only `postdee-api.onrender.com` and has no `STAGING` text.
 3. The upload folder is `build/web` plus a `_headers` file (not in the repo; add it each time) with `X-Robots-Tag: noindex, nofollow`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, and `Cache-Control: no-cache`. Flutter web file names carry no version, so without `no-cache` browsers keep an old app.
+
+   The Production `_headers` file has one more rule after that `/*` block, because the owner opened the front page to search engines on 2026-12-22. Leaving it out hides `postdee.app` from Google again:
+
+   ```text
+   https://postdee.app/
+     ! X-Robots-Tag
+   ```
+
+   It opens only `/` on `postdee.app`. `/app/`, `/tokushoho`, unknown paths, `app.postdee.link` and `*.pages.dev` stay hidden. Never add it to the Staging folder. In the real file the first line starts at column 1 and the second is indented by two spaces.
 4. `ci.yml` does not build the web. This local build is the only compile check for web-only code (conditional imports, `PostDeeLayout` web branches); a failed build is a blocker, not a deploy problem.
 
 ## Upload
@@ -46,7 +55,7 @@ On Windows run the npx cache copy of `wrangler.js` with `node`; `npx.cmd` breaks
 ## Verify
 
 - `main.dart.js` served by both hosts of the site has the same SHA-256 as `build/web/main.dart.js` (download each with `curl.exe` to a scratch folder outside the repository, compare `Get-FileHash -Algorithm SHA256`).
-- Responses for `/` and `main.dart.js` carry `cache-control: no-cache` and `x-robots-tag: noindex, nofollow` (`curl.exe -sI`).
+- Responses for `/` and `main.dart.js` carry `cache-control: no-cache` and `x-robots-tag: noindex, nofollow` (`curl.exe -sI`), except `https://postdee.app/`, which must have no `x-robots-tag` at all. Right after an upload some answers still carry the previous headers for a minute or so; repeat the check until it is steady.
 - `/` shows the front page (headline, plans, questions) with no console errors and no app files loaded, and `/app/` shows the sign-in page with no console errors: with the STAGING strip on Staging, without it on Production. `/#/calendar` must end at `/app/#/calendar`. A brand-new Pages project can answer 522 for a minute or two after its first upload.
 - Say plainly what was not proven: a real-account sign-in on the website is the owner's to do, and so are flows that need it (posting, connecting a channel).
 

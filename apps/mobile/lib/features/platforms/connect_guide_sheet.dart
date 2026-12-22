@@ -165,6 +165,7 @@ class _ConnectGuideSheetState extends State<ConnectGuideSheet>
               final messenger = ScaffoldMessenger.maybeOf(context);
               if (await open()) return;
               messenger?.showSnackBar(postDeeToast(Text(failure),
+                  icon: Icons.open_in_new_rounded,
                   tone: PostDeeToastTone.error));
             },
             icon: const Icon(Icons.open_in_new, size: 18),

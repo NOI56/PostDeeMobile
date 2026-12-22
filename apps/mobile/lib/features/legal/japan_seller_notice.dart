@@ -36,6 +36,7 @@ Future<bool> openJapanSellerNotice(BuildContext context,
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(postDeeToast(
         Text(postDeeText(context, 'เปิดหน้านี้ไม่ได้ กรุณาลองใหม่',
             'Could not open the page. Please try again.')),
+        icon: Icons.open_in_new_rounded,
         tone: PostDeeToastTone.error));
   }
   return opened;

@@ -510,6 +510,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
             Text(postDeeTextForLocale(languageCode,
                 'เปิดการแจ้งเตือนไม่สำเร็จ กรุณาลองอีกครั้ง',
                 'Could not turn on notifications. Please try again.')),
+            icon: Icons.notifications_rounded,
             tone: PostDeeToastTone.error));
       }
     }
@@ -1417,6 +1418,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
       }
       showPostDeeUndoToast(
         context,
+        icon: Icons.person_off_rounded,
         message: localDraftCleanupFailed
             ? deletionText(
                 'ลบบัญชีแล้ว แต่ยังมีข้อมูลค้างในเครื่อง ให้ลบแอปออกจากเครื่องเพื่อล้างข้อมูลที่เหลือ',

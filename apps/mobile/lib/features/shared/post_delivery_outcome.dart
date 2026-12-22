@@ -21,6 +21,11 @@ String? postDeliveryOutcomeLabel(
   return translatePostDeeEnglish(languageCode, label);
 }
 
+/// The server's text on a channel whose result it could not confirm. Its row
+/// is saved as failed, but the clip may be there.
+const publishResultUnconfirmedError =
+    'Publishing result could not be confirmed. Check the platform before trying again.';
+
 bool isKnownDeliveryOutcome(String? value) => const {
       'DRAFT',
       'PRIVATE',

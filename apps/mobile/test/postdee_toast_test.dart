@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
+import 'package:postdee_mobile/features/shared/postdee_notice_card.dart';
 import 'package:postdee_mobile/features/shared/postdee_toast.dart';
 import 'package:postdee_mobile/features/shared/postdee_undo_toast.dart';
 
@@ -56,65 +57,198 @@ void main() {
   for (final mode in [ThemeMode.light, ThemeMode.dark]) {
     final modeName = mode.name;
     for (final tone in PostDeeToastTone.values) {
-      testWidgets('$modeName ${tone.name} toast is a tinted floating card',
-          (tester) async {
+      testWidgets(
+          '$modeName ${tone.name} toast is the notice card with its picture '
+          'and mark', (tester) async {
         _phone(tester);
         await tester.pumpWidget(_app(mode));
-        await _show(tester, postDeeToast(const Text('message'), tone: tone));
+        await _show(
+            tester,
+            postDeeToast(const Text('message'),
+                icon: Icons.link_rounded, tone: tone));
 
-        final (icon, ink, background, border) = switch (tone) {
-          PostDeeToastTone.error => (
-              Icons.error_rounded,
-              AppTheme.danger,
-              AppTheme.toastErrorBackground,
-              AppTheme.toastErrorBorder,
-            ),
-          PostDeeToastTone.success => (
-              Icons.check_circle_rounded,
-              AppTheme.statusDoneInk,
-              AppTheme.toastSuccessBackground,
-              AppTheme.toastSuccessBorder,
-            ),
-          PostDeeToastTone.info => (
-              Icons.info_rounded,
-              AppTheme.statusNeutralInk,
-              AppTheme.toastInfoBackground,
-              AppTheme.toastInfoBorder,
-            ),
-        };
         final toast = tester.widget<SnackBar>(find.byType(SnackBar));
         expect(toast.behavior, SnackBarBehavior.floating);
         expect(toast.margin, AppTheme.toastMargin);
-        expect(toast.backgroundColor, background);
-        expect(toast.backgroundColor!.a, 1,
-            reason: 'A toast floats over cards, so its tint is opaque.');
-        final shape = toast.shape! as RoundedRectangleBorder;
-        expect(shape.side.color, border);
-        expect(shape.borderRadius,
-            BorderRadius.circular(AppTheme.radiusMd));
+        // The card draws its own surface, the same for every tone.
+        expect(toast.backgroundColor, Colors.transparent);
+        final surface = tester.widget<Material>(find.descendant(
+            of: find.byKey(const ValueKey('postdee-toast-card')),
+            matching: find.byType(Material)));
+        expect(surface.color, AppTheme.noticeCard);
+        expect(surface.color!.a, 1, reason: 'A toast floats over cards.');
+        expect(surface.borderRadius,
+            BorderRadius.circular(AppTheme.cardRadius));
 
-        final iconWidget = tester.widget<Icon>(
-            find.byKey(ValueKey('postdee-toast-icon-${tone.name}')));
-        expect(iconWidget.icon, icon);
-        expect(iconWidget.color, ink);
+        expect(find.byIcon(Icons.link_rounded), findsOneWidget);
+        final mark = find.byKey(ValueKey('postdee-toast-icon-${tone.name}'));
+        final (icon, fill) = switch (tone) {
+          PostDeeToastTone.error => (Icons.close_rounded, AppTheme.dangerFill),
+          PostDeeToastTone.success => (
+              Icons.check_rounded,
+              AppTheme.actionBackground
+            ),
+          PostDeeToastTone.info => (null, null),
+        };
+        if (icon == null) {
+          expect(find.byType(PostDeeNoticeBadge), findsNothing,
+              reason: 'A plain hint is neither good nor bad news.');
+        } else {
+          final badge = tester.widget<PostDeeNoticeBadge>(mark);
+          expect(badge.mark.icon, icon);
+          expect(badge.mark.fill, fill);
+        }
 
         final style = _textStyle(tester, 'message');
         expect(style.fontFamily, AppTheme.fontFamily);
         expect(style.fontSize, AppTheme.fontButton);
         expect(style.color, AppTheme.textPrimary);
       });
+
+      testWidgets('$modeName ${tone.name} toast without a picture shows its '
+          'tone', (tester) async {
+        _phone(tester);
+        await tester.pumpWidget(_app(mode));
+        await _show(tester, postDeeToast(const Text('message'), tone: tone));
+        final mark = find.byKey(ValueKey('postdee-toast-icon-${tone.name}'));
+        expect(mark, findsOneWidget);
+        expect(find.byType(PostDeeNoticeBadge), findsNothing);
+      });
     }
   }
 
-  testWidgets('action labels use the tone ink, or green on a neutral toast',
+  testWidgets('a picture replaces the tile and keeps the mark',
       (tester) async {
     _phone(tester);
     await tester.pumpWidget(_app(ThemeMode.light));
-    for (final (tone, ink) in [
-      (PostDeeToastTone.error, AppTheme.danger),
-      (PostDeeToastTone.success, AppTheme.statusDoneInk),
-      (PostDeeToastTone.info, AppTheme.accentCyanInk),
+    await _show(
+        tester,
+        postDeeToast(const Text('message'),
+            picture: const ColoredBox(
+                key: ValueKey('clip'),
+                color: Colors.black,
+                child: SizedBox.square(dimension: 40)),
+            tone: PostDeeToastTone.success));
+    expect(tester.getSize(find.byKey(const ValueKey('clip'))),
+        const Size.square(40));
+    expect(find.byType(PostDeeNoticeTile), findsNothing);
+    expect(find.byKey(const ValueKey('postdee-toast-icon-success')),
+        findsOneWidget);
+  });
+
+  testWidgets('the card rises into place and stays there', (tester) async {
+    _phone(tester);
+    await tester.pumpWidget(_app(ThemeMode.light));
+    final card = find.byKey(const ValueKey('postdee-toast-card'));
+    _messengerKey.currentState!.showSnackBar(postDeeToast(const Text('up')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    final start = tester.getRect(card).bottom;
+    await tester.pumpAndSettle();
+    final rest = tester.getRect(card).bottom;
+    expect(start, greaterThan(rest + 10));
+    expect(rest, moreOrLessEquals(915 - AppTheme.spaceMd, epsilon: .5));
+  });
+
+  testWidgets('with animations off the card is in place at once',
+      (tester) async {
+    _phone(tester);
+    AppTheme.applyThemeMode(ThemeMode.light);
+    await tester.pumpWidget(MaterialApp(
+      scaffoldMessengerKey: _messengerKey,
+      theme: AppTheme.light,
+      builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!),
+      home: const Scaffold(body: SizedBox.expand()),
+    ));
+    _messengerKey.currentState!.showSnackBar(postDeeToast(const Text('still'),
+        icon: Icons.link_rounded, tone: PostDeeToastTone.success));
+    await tester.pump();
+    final card = find.byKey(const ValueKey('postdee-toast-card'));
+    final first = tester.getRect(card);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(card), first);
+  });
+
+  testWidgets('on a wide window the card stays a card in the middle',
+      (tester) async {
+    tester.view
+      ..physicalSize = const Size(1440, 900)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    AppTheme.applyThemeMode(ThemeMode.light);
+    await tester.pumpWidget(MaterialApp(
+      scaffoldMessengerKey: _messengerKey,
+      theme: AppTheme.light,
+      home: const Scaffold(body: SizedBox.expand()),
+    ));
+    await _show(tester, postDeeToast(const Text('message')));
+    final card =
+        tester.getRect(find.byKey(const ValueKey('postdee-toast-card')));
+    expect(card.width, postDeeToastMaxWidth);
+    expect(card.center.dx, 720);
+  });
+
+  testWidgets('on a wide window the page beside the card takes clicks',
+      (tester) async {
+    tester.view
+      ..physicalSize = const Size(1440, 900)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    AppTheme.applyThemeMode(ThemeMode.light);
+    var taps = 0;
+    await tester.pumpWidget(MaterialApp(
+      scaffoldMessengerKey: _messengerKey,
+      theme: AppTheme.light,
+      home: Scaffold(
+          body: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => taps++,
+              child: const SizedBox.expand())),
+    ));
+    for (final (margin, bottom) in [
+      (AppTheme.toastMargin, 12.0),
+      (postDeeToastAboveButtonsMargin, 90.0),
     ]) {
+      await _show(tester, postDeeToast(const Text('wide'), margin: margin));
+      final card =
+          tester.getRect(find.byKey(const ValueKey('postdee-toast-card')));
+      expect(900 - card.bottom, moreOrLessEquals(bottom, epsilon: .5));
+      taps = 0;
+      await tester.tapAt(card.centerLeft - const Offset(60, 0));
+      await tester.tapAt(card.centerRight + const Offset(60, 0));
+      expect(taps, 2);
+      _messengerKey.currentState!.hideCurrentSnackBar();
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('a long button label goes under the message', (tester) async {
+    _phone(tester);
+    await tester.pumpWidget(_app(ThemeMode.light));
+    for (final (label, below) in [
+      ('เลิกทำ', false),
+      ('Tingnan ang lahat ng plano', true),
+    ]) {
+      await _show(
+          tester,
+          postDeeToast(const Text('ช่องทางนี้ใช้ได้เมื่อสมัครแพ็กเกจ'),
+              actionLabel: label, onAction: () {}));
+      final message = tester
+          .getRect(find.text('ช่องทางนี้ใช้ได้เมื่อสมัครแพ็กเกจ'));
+      final button = tester.getRect(find.text(label));
+      expect(button.top >= message.bottom, below, reason: label);
+      expect(tester.takeException(), isNull);
+      _messengerKey.currentState!.hideCurrentSnackBar();
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('every action label is the app green', (tester) async {
+    _phone(tester);
+    await tester.pumpWidget(_app(ThemeMode.light));
+    for (final tone in PostDeeToastTone.values) {
       var taps = 0;
       _messengerKey.currentState!.hideCurrentSnackBar();
       await _show(
@@ -122,11 +256,13 @@ void main() {
           postDeeToast(const Text('message'),
               tone: tone, actionLabel: 'ดูแพ็กเกจ', onAction: () => taps++));
       final action = tester.widget<SnackBarAction>(find.byType(SnackBarAction));
-      expect(action.textColor, ink, reason: tone.name);
+      expect(action.textColor, AppTheme.accentCyanInk, reason: tone.name);
       await tester.tap(find.text('ดูแพ็กเกจ'));
       await tester.pump();
       expect(taps, 1);
       await tester.pumpAndSettle();
+      expect(find.text('message'), findsNothing,
+          reason: 'Using the button puts the toast away.');
     }
   });
 
@@ -187,7 +323,7 @@ void main() {
     expect(card.bottom, lessThanOrEqualTo(915 - 48 - AppTheme.spaceMd));
   });
 
-  testWidgets('a bare SnackBar takes the neutral floating toast look',
+  testWidgets('a bare SnackBar takes the plain notice card look',
       (tester) async {
     _phone(tester);
     for (final mode in [ThemeMode.light, ThemeMode.dark]) {
@@ -196,7 +332,7 @@ void main() {
       await _show(tester, const SnackBar(content: Text('bare')));
       final theme = Theme.of(tester.element(find.text('bare')));
       expect(theme.snackBarTheme.behavior, SnackBarBehavior.floating);
-      expect(theme.snackBarTheme.backgroundColor, AppTheme.toastInfoBackground);
+      expect(theme.snackBarTheme.backgroundColor, AppTheme.noticeCard);
       expect(theme.snackBarTheme.insetPadding, AppTheme.toastMargin);
       expect(_textStyle(tester, 'bare').color, AppTheme.textPrimary);
       final card = _card(tester);
@@ -221,7 +357,6 @@ void main() {
 
     final toast = tester.widget<SnackBar>(
         find.byKey(const ValueKey('postdee-undo-toast')));
-    expect(toast.backgroundColor, AppTheme.toastSuccessBackground);
     expect(toast.duration, const Duration(milliseconds: 4500));
     expect(toast.persist, isFalse);
     expect(toast.margin, const EdgeInsets.fromLTRB(16, 0, 16, 90));
@@ -233,8 +368,8 @@ void main() {
   });
 
   test('screens build bottom toasts with postDeeToast only', () {
-    // A hand-made SnackBar skips the tone icon and tint the owner chose
-    // (2026-12-01). Use postDeeToast(...) or showPostDeeUndoToast(...).
+    // A hand-made SnackBar skips the card, picture and mark the owner chose
+    // (2026-12-22). Use postDeeToast(...) or showPostDeeUndoToast(...).
     final construction = RegExp(r'(?<![A-Za-z_])(?:const\s+)?SnackBar\(');
     final offenders = <String>[];
     for (final entity in Directory('lib').listSync(recursive: true)) {
@@ -250,5 +385,34 @@ void main() {
     expect(offenders, isEmpty,
         reason: 'Build bottom toasts with postDeeToast from '
             'lib/features/shared/postdee_toast.dart.');
+  });
+
+  test('every toast says what it is about', () {
+    // The picture is the point of the card (owner's pick 2026-12-22): give
+    // each toast an `icon:` or, better, the `picture:` of the thing itself.
+    final call = RegExp(r'\b(?:postDeeToast|showPostDeeUndoToast)\(');
+    final offenders = <String>[];
+    for (final entity in Directory('lib').listSync(recursive: true)) {
+      if (entity is! File || !entity.path.endsWith('.dart')) continue;
+      final path = entity.path.replaceAll(r'\', '/');
+      if (path.endsWith('lib/features/shared/postdee_toast.dart') ||
+          path.endsWith('lib/features/shared/postdee_undo_toast.dart')) {
+        continue;
+      }
+      final source = entity.readAsStringSync();
+      final starts = [for (final match in call.allMatches(source)) match.start];
+      for (final (index, start) in starts.indexed) {
+        // Every argument sits within a few lines of the call.
+        final next =
+            index + 1 < starts.length ? starts[index + 1] : source.length;
+        final end = [next, start + 1200, source.length]
+            .reduce((a, b) => a < b ? a : b);
+        final text = source.substring(start, end);
+        if (text.contains('icon:') || text.contains('picture:')) continue;
+        final line = '\n'.allMatches(source.substring(0, start)).length;
+        offenders.add('$path:${line + 1}');
+      }
+    }
+    expect(offenders, isEmpty);
   });
 }

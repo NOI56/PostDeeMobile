@@ -65,6 +65,7 @@ Future<void> openPostDeeStoreListing(BuildContext context,
   ScaffoldMessenger.maybeOf(context)?.showSnackBar(postDeeToast(
     Text(postDeeText(context, 'เปิด Google Play ไม่ได้ กรุณาลองอีกครั้ง',
         'Could not open Google Play. Please try again.')),
+    icon: Icons.open_in_new_rounded,
     tone: PostDeeToastTone.error,
   ));
 }

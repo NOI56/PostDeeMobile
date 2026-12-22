@@ -448,6 +448,7 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
         ..showSnackBar(postDeeToast(
             const PublishFlowText(
                 'เริ่มสร้างโพสต์แล้ว ยกเลิกไม่ได้ กรุณารอจนเสร็จ'),
+            icon: Icons.send_rounded,
             tone: PostDeeToastTone.info));
     }
   }
@@ -473,6 +474,7 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
       ScaffoldMessenger.of(context).showSnackBar(postDeeToast(
           const PublishFlowText(
               'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดรายการโพสต์อีกครั้ง'),
+          icon: Icons.person_rounded,
           tone: PostDeeToastTone.info));
       return;
     }
@@ -517,7 +519,8 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
-          postDeeToast(PublishFlowText(message), tone: PostDeeToastTone.info));
+          postDeeToast(PublishFlowText(message),
+              icon: Icons.send_rounded, tone: PostDeeToastTone.info));
   }
 
   @override

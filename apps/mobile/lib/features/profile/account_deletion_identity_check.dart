@@ -54,6 +54,7 @@ Future<bool> confirmIdentityBeforeAccountDeletion(
   if (context.mounted) {
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(postDeeToast(
       Text(_accountNotDeleted(context)),
+      icon: Icons.person_rounded,
       tone: PostDeeToastTone.info,
     ));
   }

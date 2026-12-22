@@ -238,9 +238,11 @@ void main() {
       await tester.tap(find.text('Show confirmation'));
       await tester.pumpAndSettle();
 
-      final toast = tester.widget<SnackBar>(_key('postdee-undo-toast'));
-      expect(toast.backgroundColor, AppTheme.toastSuccessBackground);
-      expect(toast.action!.textColor, AppTheme.statusDoneInk);
+      expect(_key('postdee-undo-toast'), findsOneWidget);
+      expect(_key('postdee-toast-icon-success'), findsOneWidget);
+      expect(
+          tester.widget<SnackBarAction>(find.byType(SnackBarAction)).textColor,
+          AppTheme.accentCyanInk);
       expect(find.text(message), findsOneWidget);
       expect(find.text('เลิกทำ').hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);

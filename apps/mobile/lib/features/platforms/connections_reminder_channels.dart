@@ -54,6 +54,7 @@ extension _ConnectionsReminderChannels on _ConnectedPlatformsCardState {
         _showMessage(
             _text('เพิ่มช่องทางแจ้งเตือนแล้ว PostDee จะเตือนเมื่อถึงเวลาโพสต์',
                 'Reminder channel added. PostDee will remind you when it is time to post.'),
+            about: kind,
             tone: PostDeeToastTone.success);
       }
     } finally {
@@ -156,7 +157,8 @@ extension _ConnectionsReminderChannels on _ConnectedPlatformsCardState {
     } catch (_) {
       if (!_operationIsCurrent(generation, owner)) return;
       _showMessage(_text('ลบช่องทางไม่สำเร็จ ลองใหม่อีกครั้ง',
-          'Could not remove the channel. Please try again.'));
+          'Could not remove the channel. Please try again.'),
+          about: kind);
     } finally {
       if (_operationIsCurrent(generation, owner)) {
         _updateState(() {

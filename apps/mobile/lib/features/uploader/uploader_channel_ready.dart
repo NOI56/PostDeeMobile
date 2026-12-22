@@ -382,6 +382,10 @@ extension _UploaderChannelReady on _UploaderScreenState {
       ..showSnackBar(postDeeToast(
         ChannelText(message),
         key: const ValueKey('uploader-channel-ready-toast'),
+        icon: platform == null ? Icons.tune_rounded : null,
+        picture: platform == null
+            ? null
+            : SocialPlatformLogo(platform: platform, size: 40),
         tone: PostDeeToastTone.success,
         margin: postDeeToastAboveButtonsMargin,
         duration: const Duration(seconds: 3),

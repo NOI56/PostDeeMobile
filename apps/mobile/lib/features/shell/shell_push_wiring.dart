@@ -69,7 +69,11 @@ extension _ShellPushWiring on _PostDeeShellState {
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     if (overlay == null) return;
     final reminder = message.type == postReminderPushType;
+    final api = PostDeeApiClient(
+        sessionBinding: PostDeeAuthSessionStore.instance.captureSession());
     _postResultBanner.showMessage(overlay, message,
+        // The clip's picture and how each channel went.
+        loadPost: (postId) => api.getPostById(postId, includeMedia: true),
         onOpenPost: (postId) => unawaited(reminder
             ? _openReminderPost(postId)
             : _openNotificationPost(postId)));

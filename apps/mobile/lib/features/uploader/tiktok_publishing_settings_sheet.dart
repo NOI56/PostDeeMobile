@@ -307,6 +307,7 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(postDeeToast(
           ChannelText('เปิดเงื่อนไข TikTok ไม่สำเร็จ '
               'ลองใหม่หรือเปิดลิงก์นี้ในเบราว์เซอร์: $url'),
+          icon: Icons.open_in_new_rounded,
           tone: PostDeeToastTone.error));
     }
   }

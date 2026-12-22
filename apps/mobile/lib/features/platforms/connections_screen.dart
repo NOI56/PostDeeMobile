@@ -929,6 +929,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       ..hideCurrentSnackBar()
       ..showSnackBar(postDeeToast(
           key: ValueKey('connections-connected-message-${platform.apiValue}'),
+          picture: SocialPlatformLogo(platform: platform, size: 40),
           tone: PostDeeToastTone.success,
           Text(_text('เชื่อม ${platform.label} แล้ว',
               '${platform.label} is now connected'))));
@@ -981,11 +982,19 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   bool get _actionsLocked =>
       !_statusKnown || _busyPlatform != null || _finishingConnection;
 
+  /// [about] is the channel the message is about: its logo starts the toast.
+  /// Anything else is about the accounts, or [icon].
   void _showMessage(String message,
-      {PostDeeToastTone tone = PostDeeToastTone.error}) {
+      {PostDeeToastTone tone = PostDeeToastTone.error,
+      SocialPlatform? about,
+      IconData icon = Icons.switch_account_rounded}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(postDeeToast(Text(message), tone: tone));
+    ScaffoldMessenger.of(context).showSnackBar(postDeeToast(Text(message),
+        icon: about == null ? icon : null,
+        picture: about == null
+            ? null
+            : SocialPlatformLogo(platform: about, size: 40),
+        tone: tone));
   }
 
   /// The accounts just bought are usable now: the same result dialog with
@@ -1110,7 +1119,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       if (!_operationIsCurrent(generation, owner)) return;
       if (!isTrustedSocialConnectUrl(link.connectUrl, platform)) {
         _showMessage(_text('เปิดหน้าเชื่อมต่อไม่ได้ กรุณาลองใหม่อีกครั้ง',
-            'Could not open the connection page. Please try again.'));
+            'Could not open the connection page. Please try again.'),
+            about: platform);
         return;
       }
       final nonce = link.nonce;
@@ -1121,7 +1131,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
           !expiresAt.isAfter(DateTime.now())) {
         _showMessage(_text(
             'เริ่มเชื่อมต่อไม่ได้ กรุณาลองใหม่ หรือติดต่อทีมงาน',
-            'Could not start the connection. Try again or contact support.'));
+            'Could not start the connection. Try again or contact support.'),
+            about: platform);
         return;
       }
       _pendingConnectNonce = nonce;
@@ -1203,7 +1214,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       }
       _showMessage(_connectAttemptErrorMessage(error) ??
           _requestErrorMessage(error, 'เชื่อมบัญชีไม่สำเร็จ ลองใหม่อีกครั้ง',
-              'Could not connect your account. Please try again.'));
+              'Could not connect your account. Please try again.'),
+          about: platform);
       if (const {'SOCIAL_ACCOUNT_SET_LOCKED', 'SOCIAL_ACCOUNT_SET_INVALID'}
           .contains(error.code)) {
         // The sets changed on the server; show them as they are now.
@@ -1218,7 +1230,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       _showMessage(_requestErrorMessage(
           error,
           'เชื่อมบัญชีไม่สำเร็จ ลองใหม่อีกครั้ง',
-          'Could not connect your account. Please try again.'));
+          'Could not connect your account. Please try again.'),
+          about: platform);
     } finally {
       if (_operationIsCurrent(generation, owner)) {
         setState(() => _busyPlatform = null);
@@ -1307,7 +1320,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         _clearConnectAttempt();
         _showMessage(_text(
             'คำขอเชื่อมต่อหมดอายุ กรุณากดเชื่อมต่อช่องทางอีกครั้ง',
-            'This connection request has expired. Connect the channel again.'));
+            'This connection request has expired. Connect the channel again.'),
+            icon: Icons.link_rounded);
       }
       final nonce = _pendingConnectNonce;
       sentNonce = nonce;
@@ -1450,7 +1464,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       _loading = false;
       _facebookPageHint = true;
     });
-    _showMessage(message);
+    _showMessage(message, about: SocialPlatform.facebookReels);
   }
 
   /// Checks the attempt again after [retryAfterSeconds] (2 to 10 seconds),
@@ -1462,7 +1476,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     if (_pendingRetryCount >= _maxPendingRetries) {
       _pendingRetryCount = 0;
       setState(() => _finishingConnection = false);
-      _showMessage(_stillFinishingMessage, tone: PostDeeToastTone.info);
+      _showMessage(_stillFinishingMessage,
+          icon: Icons.link_rounded, tone: PostDeeToastTone.info);
       return;
     }
     _pendingRetryCount += 1;
@@ -1513,7 +1528,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         _clearConnectAttempt();
         _showMessage(_text(
             'คำขอเชื่อมต่อหมดอายุ กรุณากดเชื่อมต่อช่องทางอีกครั้ง',
-            'This connection request has expired. Connect the channel again.'));
+            'This connection request has expired. Connect the channel again.'),
+            about: platform);
         return;
       }
       final wasConnected = _statusFor(platform)?.usable ?? false;
@@ -1533,25 +1549,27 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       if (!_operationIsCurrent(generation, owner)) return;
       if (error.code == socialFacebookPageInvalidCode) {
         // Keep the attempt and offer its Pages again.
-        _showMessage(_facebookPageInvalidMessage);
+        _showMessage(_facebookPageInvalidMessage, about: platform);
         chooseAgain = true;
       } else if (error.code == socialConnectionPendingCode) {
         _schedulePendingRetry(error.retryAfterSeconds);
       } else if (error.code == socialFacebookPageMissingCode) {
         _clearConnectAttempt();
         setState(() => _facebookPageHint = true);
-        _showMessage(_facebookPageMissingMessage);
+        _showMessage(_facebookPageMissingMessage, about: platform);
       } else {
         final attemptMessage = _connectAttemptErrorMessage(error);
         if (attemptMessage != null) _clearConnectAttempt();
         _showMessage(attemptMessage ??
             _requestErrorMessage(error, _facebookPageChoiceFailedThai,
-                _facebookPageChoiceFailedEnglish));
+                _facebookPageChoiceFailedEnglish),
+            about: platform);
       }
     } catch (error) {
       if (!_operationIsCurrent(generation, owner)) return;
       _showMessage(_requestErrorMessage(error, _facebookPageChoiceFailedThai,
-          _facebookPageChoiceFailedEnglish));
+          _facebookPageChoiceFailedEnglish),
+          about: platform);
     } finally {
       if (_operationIsCurrent(generation, owner)) {
         setState(() {
@@ -1652,7 +1670,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         _clearConnectAttempt();
         _showMessage(_text(
             'คำขอเชื่อมต่อหมดอายุ กรุณากดเชื่อมต่อช่องทางอีกครั้ง',
-            'This connection request has expired. Connect the channel again.'));
+            'This connection request has expired. Connect the channel again.'),
+            about: platform);
         return;
       }
       final result = await _apiClient.transferSocialConnection(nonce: nonce);
@@ -1667,18 +1686,21 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       widget.onConnectionsChanged?.call(_reportedConnectedCount);
       _showMessage(_text('ย้าย ${platform.label} มาที่บัญชี PostDee นี้แล้ว',
           'Moved ${platform.label} to this PostDee account.'),
+          about: platform,
           tone: PostDeeToastTone.success);
     } on ApiException catch (error) {
       if (!_operationIsCurrent(generation, owner)) return;
       _clearConnectAttempt();
       _showMessage(_connectAttemptErrorMessage(error) ??
           _requestErrorMessage(error, 'ย้ายบัญชีไม่สำเร็จ ลองใหม่อีกครั้ง',
-              'Could not move the account. Please try again.'));
+              'Could not move the account. Please try again.'),
+          about: platform);
     } catch (error) {
       if (!_operationIsCurrent(generation, owner)) return;
       _clearConnectAttempt();
       _showMessage(_requestErrorMessage(error, 'ย้ายบัญชีไม่สำเร็จ ลองใหม่อีกครั้ง',
-          'Could not move the account. Please try again.'));
+          'Could not move the account. Please try again.'),
+          about: platform);
     } finally {
       if (_operationIsCurrent(generation, owner)) {
         setState(() {
@@ -1748,7 +1770,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     } catch (_) {
       if (!_operationIsCurrent(generation, owner)) return;
       _showMessage(_text('ตัดการเชื่อมต่อไม่สำเร็จ ลองใหม่อีกครั้ง',
-          'Could not disconnect. Please try again.'));
+          'Could not disconnect. Please try again.'),
+          about: platform);
     } finally {
       if (_operationIsCurrent(generation, owner)) {
         setState(() {

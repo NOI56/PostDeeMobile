@@ -188,6 +188,8 @@
 - [ ] เมื่อหน้า App Store เปิด ให้เปลี่ยนป้าย "เร็วๆ นี้" ใน
       `apps/mobile/web/index.html` เป็นลิงก์ App Store และเปลี่ยนบรรทัด iPhone ใน
       หน้าเข้าสู่ระบบบนเว็บ (`postDeeSaysIphoneAppIsComing`) แล้ว deploy เว็บใหม่
+      และเอาบรรทัด "ตอนนี้ต้องมีมือถือ Android…" (`hero.android`) ใต้ปุ่ม
+      เริ่มใช้ฟรีออกพร้อมกัน
 - [ ] ตั้ง product ใน App Store Connect และทดสอบซื้อบน iOS sandbox แยกต่างหาก
 - [ ] สินค้ารายปี (เจ้าของตัดสินใจ 14 พ.ย. 2026): หลัง API และแอปรุ่นที่รองรับขึ้นแล้ว
       สร้าง `postdee_starter_yearly` / `postdee_pro_yearly` (และ

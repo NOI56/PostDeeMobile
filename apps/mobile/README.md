@@ -1,5 +1,14 @@
 # PostDee Mobile
 
+## The website says an Android phone is needed for now (2026-12-23)
+
+- Someone with only an iPhone could sign up on the website and then not post:
+  the phone check and the plans are in the mobile app, which is on Android
+  only. The front page did not say so. Owner: "โอเคตามนั้น" to the wording.
+- One line under the start buttons in all seven languages (`hero.android` in
+  `web/site/copy.js`). Take it out, with the "เร็วๆ นี้" boxes, when the app for
+  iPhone is on the App Store.
+
 ## The website's front page can be light or dark (2026-12-22)
 
 - Owner: "ทำให้มีมืดสว่างหน่อย". The app already had both; only the front page

@@ -401,6 +401,22 @@ void main() {
       expect(indexHtml, isNot(contains('apps.apple.com')));
     });
 
+    // Owner, 2026-12-23: someone with only an iPhone could sign up and then
+    // find that nothing posts. Remove this line with the "coming soon" boxes.
+    test('says under the start button that an Android phone is needed', () {
+      final start = indexHtml.indexOf('data-i18n="hero.start"');
+      final note = indexHtml.indexOf('<p class="fine" data-i18n="hero.android">');
+      expect(note, greaterThan(start));
+      expect(note, lessThan(indexHtml.indexOf('<div class="stores">')));
+      final copy = readCopy();
+      for (final entry in copy.entries) {
+        expect(entry.value['hero.android'], contains('Android'),
+            reason: entry.key);
+      }
+      expect(copy['th']!['hero.android'],
+          'ตอนนี้ต้องมีมือถือ Android เพื่อยืนยันเบอร์หรือสมัครแพ็กเกจ');
+    });
+
     test('names Android, iPhone and Google Play in every language', () {
       final copy = readCopy();
       for (final entry in copy.entries) {

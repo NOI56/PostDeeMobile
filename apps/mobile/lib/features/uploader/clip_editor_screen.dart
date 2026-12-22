@@ -12,6 +12,7 @@ import '../../core/auth/auth_session.dart';
 import '../../core/platform/postdee_screen_awake.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_line_breaks.dart';
+import '../shared/postdee_notice_card.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_status_sheet.dart';
 import '../shared/postdee_system_bars.dart';
@@ -995,7 +996,8 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     final next = _history!.current.splitAt(_time);
     if (next == null) {
       _showToast(clipEditText(context, 'ตำแหน่งนี้ชิดขอบคลิปเกินไป แยกไม่ได้',
-          "Too close to the clip's edge to split"));
+          "Too close to the clip's edge to split"),
+          warning: true);
       return;
     }
     final index = next.positionAt(_time).index;
@@ -1029,7 +1031,8 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
       if (!mounted || !_current) return;
       if (metadata == null || metadata.width < 1 || metadata.height < 1) {
         _showToast(clipEditText(context, 'อ่านขนาดคลิปไม่ได้ ครอบตัดไม่ได้',
-            'Could not read the clip size, so it cannot be cropped'));
+            'Could not read the clip size, so it cannot be cropped'),
+          warning: true);
         return;
       }
       source = ClipEditSource(
@@ -1091,7 +1094,8 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
       _showToast(clipEditText(
           context,
           'เพิ่มได้สูงสุด $clipEditorMaxSources คลิป',
-          'You can add up to $clipEditorMaxSources clips'));
+          'You can add up to $clipEditorMaxSources clips'),
+          warning: true);
       return;
     }
     _pause();
@@ -1106,7 +1110,8 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
             ? clipEditText(context, deviceStorageFullMessage,
                 deviceStorageFullEnglishMessage)
             : clipEditText(context, 'เพิ่มคลิปไม่สำเร็จ ลองเลือกคลิปอื่น',
-                'Could not add the clip. Try another clip.'));
+                'Could not add the clip. Try another clip.'),
+            warning: true);
       }
     }
     if (!mounted || !_current) return;
@@ -1131,7 +1136,8 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
         duration < clipEditMinPieceSeconds) {
       setState(() => _adding = false);
       _showToast(clipEditText(context, 'เพิ่มคลิปไม่สำเร็จ ลองเลือกคลิปอื่น',
-          'Could not add the clip. Try another clip.'));
+          'Could not add the clip. Try another clip.'),
+            warning: true);
       return;
     }
     final project = _history!.current;
@@ -1748,30 +1754,22 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
 
   Widget _toastChip(String text) => Semantics(
         liveRegion: true,
-        child: DecoratedBox(
+        // The clip is right above it, so the card needs no picture: only the
+        // same card and mark as the app's other floating notices.
+        child: PostDeeNoticeCard(
           key: const ValueKey('clip-editor-toast'),
-          decoration: BoxDecoration(
-            color: ClipEditStyle.toast,
-            border: Border.all(color: ClipEditStyle.border),
-            borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-          ),
           child: Padding(
             padding: const EdgeInsets.symmetric(
-                horizontal: AppTheme.spaceMd, vertical: 6),
+                horizontal: AppTheme.spaceMd, vertical: AppTheme.spaceSm),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // The icon is the toast's meaning, as in the bottom toasts
-                // the owner picked (2026-12-01, "แบบ 3").
-                Icon(
-                    _toastWarning
-                        ? Icons.error_outline_rounded
-                        : Icons.check_rounded,
-                    size: 16,
-                    color: _toastWarning
-                        ? AppTheme.warning
-                        : ClipEditStyle.toastIcon),
-                const SizedBox(width: 6),
+                PostDeeNoticeBadge(
+                    key: ValueKey(text),
+                    mark: _toastWarning
+                        ? PostDeeNoticeMark.failure
+                        : PostDeeNoticeMark.success),
+                const SizedBox(width: AppTheme.spaceSm),
                 Flexible(
                   child: PostDeeBalancedWrap(child: Text(text,
                       style: AppTheme.labelText.copyWith(

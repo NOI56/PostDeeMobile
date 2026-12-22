@@ -8,6 +8,9 @@ void showPostDeeUndoToast(
   required String message,
   String undoLabel = 'เลิกทำ',
   FutureOr<void> Function()? onUndo,
+  // What the message is about, as in postDeeToast.
+  IconData? icon,
+  Widget? picture,
   // The default (postDeeToastAboveButtonsMargin) clears the bottom action
   // buttons of screens without the tab bar. On a tab screen the shell
   // Scaffold already lifts the toast above the tab bar, so callers there pass
@@ -22,6 +25,8 @@ void showPostDeeUndoToast(
         Text(message),
         key: const ValueKey('postdee-undo-toast'),
         tone: PostDeeToastTone.success,
+        icon: icon,
+        picture: picture,
         margin: EdgeInsets.fromLTRB(16, 0, 16, bottomMargin),
         duration: duration,
         persist: false,

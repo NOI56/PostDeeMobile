@@ -369,6 +369,9 @@ Current mobile pieces:
   `publish_result` push received while the app is open (Android shows nothing
   then) reaches the shell through `onForegroundPostResult`, which drops down
   `PostResultBannerPresenter` (`post_result_banner.dart`) on the root overlay.
+  It reads the post (`GET /posts/:id`) for at most 0.9 seconds before it drops
+  down, so it can show the clip and how each channel went
+  (`post_result_channels.dart`); without an answer it shows the push's text.
 - Reminder channels (`features/reminders/`, 2026-12-16; shown only while the
   connection list says `reminderChannelsEnabled`): the account type sheet's
   personal Instagram, Facebook profile and Facebook group rows offer a

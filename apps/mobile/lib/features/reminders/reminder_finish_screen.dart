@@ -384,6 +384,7 @@ class _ReminderFinishScreenState extends State<ReminderFinishScreen> {
               ? _text('บันทึกแล้ว ว่าคุณโพสต์แล้ว', 'Saved: you posted it.')
               : _text('บันทึกแล้ว ว่ายังไม่ได้โพสต์',
                   "Saved: you didn't post it.")),
+          icon: Icons.notifications_active_rounded,
           tone: PostDeeToastTone.success));
     } catch (error) {
       if (!_current || !mounted) return;
@@ -397,6 +398,7 @@ class _ReminderFinishScreenState extends State<ReminderFinishScreen> {
               languageCode: postDeeLanguageCode(context),
               fallbackMessage: _text('บันทึกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
                   'Could not save. Please try again.'))),
+          icon: Icons.notifications_active_rounded,
           tone: PostDeeToastTone.error));
     } finally {
       if (_current) setState(() => work.answering = false);

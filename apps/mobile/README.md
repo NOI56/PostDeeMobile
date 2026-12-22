@@ -18,6 +18,37 @@
   create post, captions, clip split, post preview, pickers, dialogs, the
   delete-account card). Not yet seen on a phone.
 
+## Notices are clip cards (2026-12-22)
+
+- Owner 2026-12-22: the app's pop-up notices looked plain and a little odd.
+  Five styles were shown as samples and the owner picked number 3, the clip
+  card, for every notice.
+- One card for all of them (`lib/features/shared/postdee_notice_card.dart`):
+  plain surface, soft shadow, no tint and no border, starting with a picture
+  of what the message is about, with a green check or a red cross on its
+  corner. `AppTheme.toastInfo/Success/Error/Warning*` are gone; the card uses
+  `noticeCard`, `noticeShadow` and `noticePartialFill`.
+- Bottom messages (`postDeeToast`) take `icon:` or `picture:`. All of the
+  app's calls give one: the post's clip for caption, time and cancel messages,
+  the channel's logo on Connect channels and Create post, the member's picture
+  after a profile edit, and a link, letter, calendar or bell elsewhere. The
+  card rises into place, stays at most 560 dp wide on the website, and a long
+  button label moves under the message.
+- The post result at the top reads the post when the push arrives and shows
+  the clip, "ส่งครบ 4 ช่องทางแล้ว" or "ส่งได้ 3 จาก 4 ช่องทาง", the caption and
+  each channel's logo with its mark. It waits at most 0.9 seconds for the
+  post, then shows the push's own text and fills the rest in. The push's text
+  also stays when the member has something to do: finish a draft in TikTok, or
+  check a channel whose result could not be confirmed (that channel is shown
+  without a mark, never as failed).
+- The clip editor's own small notice uses the same card and mark.
+- Four new texts in all seven languages (`postdee_copy_notice_card.dart`).
+- Tests: `test/postdee_toast_test.dart` (every call must give a picture or an
+  icon), `test/postdee_toast_app_font_test.dart`,
+  `test/post_result_banner_test.dart` (with the post, late, unread, replaced,
+  every language at 320 dp with 1.0x, 1.3x and 2.0x text, and the words).
+- Device check on the Pixel_8 or the POCO: not yet.
+
 ## Website pages adopt competitors' strengths, batch 2 (2026-12-22)
 
 - Owner request 2026-12-22 ("ทำชุดถัดไปที่ยังไม่ได้ทำต่อเลย"): the next

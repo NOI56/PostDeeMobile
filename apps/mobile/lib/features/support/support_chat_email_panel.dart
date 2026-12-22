@@ -40,6 +40,7 @@ class SupportChatEmailPanel extends StatelessWidget {
     await Clipboard.setData(ClipboardData(text: email));
     messenger?.showSnackBar(postDeeToast(Text(message),
         key: const ValueKey('support-email-copied'),
+        icon: Icons.mail_rounded,
         tone: PostDeeToastTone.success));
   }
 

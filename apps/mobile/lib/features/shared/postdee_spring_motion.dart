@@ -12,6 +12,9 @@ abstract final class PostDeeSprings {
   /// Larger moves, such as a line filling toward the current step.
   static const soft = SpringDescription(mass: 1, stiffness: 260, damping: 24);
 
+  /// A notice card dropping into place from the top of the screen.
+  static const drop = SpringDescription(mass: 1, stiffness: 210, damping: 22);
+
   /// An icon popping in when it is selected or finished.
   static const pop = SpringDescription(mass: 1, stiffness: 520, damping: 16);
 

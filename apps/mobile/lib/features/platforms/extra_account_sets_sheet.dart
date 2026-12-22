@@ -48,6 +48,7 @@ Future<bool> openStoreSubscriptionManagement(BuildContext context,
             context,
             'เปิดหน้าจัดการแพ็กเกจที่สมัครไม่ได้ กรุณาเปิดจากการตั้งค่าร้านค้าแอป',
             'Could not open subscription management. Open it from your app store settings.')),
+        icon: Icons.open_in_new_rounded,
         tone: PostDeeToastTone.error));
   }
   return opened;

@@ -95,8 +95,7 @@ void main() {
       'track': AppTheme.track,
       'statusNeutralBackground': AppTheme.statusNeutralBackground,
       'statusNeutralInk': AppTheme.statusNeutralInk,
-      'toastInfoBackground': AppTheme.toastInfoBackground,
-      'toastInfoBorder': AppTheme.toastInfoBorder,
+      'noticeCard': AppTheme.noticeCard,
       'sheetScrim': AppTheme.sheetScrim,
       'videoStage': AppTheme.videoStage,
       'videoStageLoading': AppTheme.videoStageLoading,
@@ -139,6 +138,19 @@ void main() {
         expect(_contrast(text, surface), greaterThanOrEqualTo(4.5),
             reason: '$text on $surface');
       }
+    }
+  });
+
+  test('a floating notice stands out from the dark cards and reads', () {
+    expect(AppTheme.noticeCard.computeLuminance(),
+        greaterThan(AppTheme.glass.computeLuminance()));
+    for (final text in [
+      AppTheme.textPrimary,
+      AppTheme.textSecondary,
+      AppTheme.accentCyanInk,
+    ]) {
+      expect(_contrast(text, AppTheme.noticeCard), greaterThanOrEqualTo(4.5),
+          reason: '$text on the notice card');
     }
   });
 

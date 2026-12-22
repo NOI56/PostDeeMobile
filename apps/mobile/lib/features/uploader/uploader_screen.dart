@@ -2552,6 +2552,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       if (toneMapSkipped && mounted && session.isCurrent) {
         ScaffoldMessenger.of(context).showSnackBar(postDeeToast(
           key: const ValueKey('uploader-clip-split-hdr-notice'),
+          icon: Icons.movie_rounded,
           tone: PostDeeToastTone.info,
           margin: postDeeToastAboveButtonsMargin,
           Text(keepWordsTogether(uploaderText(
@@ -3303,6 +3304,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       ?..hideCurrentSnackBar()
       ..showSnackBar(postDeeToast(
           key: const ValueKey('uploader-ai-style-save-failed'),
+          icon: Icons.edit_note_rounded,
           tone: PostDeeToastTone.error,
           margin: postDeeToastAboveButtonsMargin,
           Text(localizeCaptionMessage(context, message))));
@@ -3318,6 +3320,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _LearnedCaptionEdit? earlierEdit) {
     showPostDeeUndoToast(
       context,
+      icon: Icons.edit_note_rounded,
       message: localizeCaptionMessage(context,
           'จำสไตล์จากข้อความที่คุณแก้แล้ว (${learned.style.examples.length}/3)'),
       undoLabel: localizeCaptionMessage(context, 'เลิกทำ'),
@@ -8235,6 +8238,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       ScaffoldMessenger.of(context).showSnackBar(postDeeToast(
           const ChannelText(
               'ใช้การตั้งค่ากับคลิปนี้แล้ว แต่จำค่าไว้ใช้ครั้งถัดไปไม่สำเร็จ'),
+          icon: Icons.tune_rounded,
           tone: PostDeeToastTone.error,
           margin: postDeeToastAboveButtonsMargin));
     }

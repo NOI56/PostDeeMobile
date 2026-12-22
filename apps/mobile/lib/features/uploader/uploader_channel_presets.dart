@@ -202,6 +202,7 @@ extension _UploaderChannelPresets on _UploaderScreenState {
     ScaffoldMessenger.maybeOf(context)
       ?..hideCurrentSnackBar()
       ..showSnackBar(postDeeToast(Text(message),
+          icon: Icons.bookmark_rounded,
           tone: tone, margin: postDeeToastAboveButtonsMargin));
   }
 

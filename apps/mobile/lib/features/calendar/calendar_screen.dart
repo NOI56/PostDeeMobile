@@ -34,6 +34,7 @@ import '../shared/postdee_sheet.dart';
 import '../shared/postdee_skeleton.dart';
 import '../shared/postdee_status_sheet.dart';
 import '../shared/postdee_time_picker.dart';
+import '../shared/postdee_notice_card.dart';
 import '../shared/postdee_toast.dart';
 import '../shared/publishing_availability.dart';
 import 'calendar_cover_preview_cache.dart';
@@ -1004,7 +1005,7 @@ class _CalendarScreenState extends State<CalendarScreen>
   Future<void> _reschedule(CalendarPostResult post) async {
     if (!_canEditQueue(post) || _pendingActionPostId != null) return;
     if (!_canReschedule(post)) {
-      _showScheduleMessage(_rescheduleClosedMessage);
+      _showScheduleMessage(_rescheduleClosedMessage, post: post);
       return;
     }
     final ownerUserId = PostDeeAuthSessionStore.instance.session.stableUserId;
@@ -1044,10 +1045,14 @@ class _CalendarScreenState extends State<CalendarScreen>
   Future<SubscriptionStatusResult> _loadScheduleSubscription() =>
       (widget.loadSubscription ?? _apiClient.loadCurrentSubscription)();
 
+  /// With [post] the message shows that post's clip.
   void _showScheduleMessage(String message,
-          {PostDeeToastTone tone = PostDeeToastTone.error}) =>
-      ScaffoldMessenger.of(context)
-          .showSnackBar(postDeeToast(Text(message), tone: tone));
+          {PostDeeToastTone tone = PostDeeToastTone.error,
+          CalendarPostResult? post}) =>
+      ScaffoldMessenger.of(context).showSnackBar(postDeeToast(Text(message),
+          icon: post == null ? Icons.calendar_month_rounded : null,
+          picture: post == null ? null : PostDeeNoticeClip(post: post),
+          tone: tone));
 
   Future<void> _rescheduleWhileLocked(CalendarPostResult post, Duration limit,
       String? ownerUserId, int generation) async {
@@ -1099,7 +1104,7 @@ class _CalendarScreenState extends State<CalendarScreen>
 
     // The pickers may have stayed open until the post was too close to move.
     if (!_canReschedule(post)) {
-      _showScheduleMessage(_rescheduleClosedMessage);
+      _showScheduleMessage(_rescheduleClosedMessage, post: post);
       return;
     }
 
@@ -1108,6 +1113,7 @@ class _CalendarScreenState extends State<CalendarScreen>
         postDeeToast(
             Text(_text('เวลาที่เลื่อนต้องเป็นเวลาในอนาคต',
                 'The rescheduled time must be in the future.')),
+            picture: PostDeeNoticeClip(post: post),
             tone: PostDeeToastTone.error),
       );
       return;
@@ -1118,6 +1124,7 @@ class _CalendarScreenState extends State<CalendarScreen>
         postDeeToast(
             Text(subscription.scheduleLimitMessage(
                 rescheduling: true, languageCode: _languageCode)),
+            picture: PostDeeNoticeClip(post: post),
             tone: PostDeeToastTone.info),
       );
       return;
@@ -1194,6 +1201,7 @@ class _CalendarScreenState extends State<CalendarScreen>
                       _text('เลื่อนเวลาไม่สำเร็จ ลองใหม่อีกครั้ง',
                           'Could not reschedule. Please try again.'),
             ),
+            picture: PostDeeNoticeClip(post: post),
             tone: PostDeeToastTone.error,
           ),
         );
@@ -1205,6 +1213,7 @@ class _CalendarScreenState extends State<CalendarScreen>
           postDeeToast(
               Text(_text('เลื่อนเวลาไม่สำเร็จ ลองใหม่อีกครั้ง',
                   'Could not reschedule. Please try again.')),
+              picture: PostDeeNoticeClip(post: post),
               tone: PostDeeToastTone.error),
         );
       }
@@ -1223,6 +1232,7 @@ class _CalendarScreenState extends State<CalendarScreen>
           Text(_text(
               'เลื่อนเป็น ${_formatDate(next)} ${_formatTime(next)}',
               'Rescheduled to ${_formatDate(next)} ${_formatTime(next)}')),
+          picture: PostDeeNoticeClip(post: post),
           tone: PostDeeToastTone.success),
     );
   }
@@ -1230,7 +1240,7 @@ class _CalendarScreenState extends State<CalendarScreen>
   Future<void> _cancel(CalendarPostResult post) async {
     if (!_canEditQueue(post) || _pendingActionPostId != null) return;
     if (!_canCancel(post)) {
-      _showScheduleMessage(_cancelClosedMessage);
+      _showScheduleMessage(_cancelClosedMessage, post: post);
       return;
     }
     final generation = _ownerGeneration;
@@ -1262,7 +1272,7 @@ class _CalendarScreenState extends State<CalendarScreen>
     }
     // The dialog may have stayed open until the post was about to go out.
     if (!_canCancel(post)) {
-      _showScheduleMessage(_cancelClosedMessage);
+      _showScheduleMessage(_cancelClosedMessage, post: post);
       return;
     }
 
@@ -1362,7 +1372,7 @@ class _CalendarScreenState extends State<CalendarScreen>
         }
         if (!mounted || !_loadStillOwned(generation, ownerUserId)) return;
         ScaffoldMessenger.of(context).showSnackBar(
-            postDeeToast(Text(message), tone: PostDeeToastTone.error));
+            postDeeToast(Text(message), picture: PostDeeNoticeClip(post: post), tone: PostDeeToastTone.error));
       }
       return;
     } finally {
@@ -1378,6 +1388,7 @@ class _CalendarScreenState extends State<CalendarScreen>
     setState(() => _posts = _posts.where((p) => p.id != post.id).toList());
     ScaffoldMessenger.of(context).showSnackBar(
       postDeeToast(Text(_text('ยกเลิกโพสต์แล้ว', 'Post canceled')),
+          picture: PostDeeNoticeClip(post: post),
           tone: PostDeeToastTone.success),
     );
   }

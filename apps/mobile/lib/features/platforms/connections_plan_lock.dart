@@ -136,6 +136,7 @@ extension _ConnectionsPlanLock on _ConnectedPlatformsCardState {
         key: const ValueKey('connections-plan-locked-refusal'),
         Text(_text('ช่องทางนี้ใช้ได้เมื่อสมัครแพ็กเกจ',
             'This channel needs a paid plan')),
+        icon: Icons.workspace_premium_rounded,
         tone: PostDeeToastTone.info,
         actionLabel: _seePlansLabel,
         onAction: () => unawaited(_openPlans()),

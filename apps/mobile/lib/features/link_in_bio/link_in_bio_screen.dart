@@ -1299,6 +1299,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
       Builder(builder: (context) => PostDeeBalancedWrap(child: Text(linkInBioText(context,
           'ลบ “${link.title}” จากฉบับร่างแล้ว',
           'Removed “${link.title}” from the draft.')))),
+      icon: Icons.link_rounded,
       tone: PostDeeToastTone.success,
       duration: const Duration(milliseconds: 4500),
       actionLabel: localizeLinkInBioMessage(context, 'เลิกทำ'), onAction: () {

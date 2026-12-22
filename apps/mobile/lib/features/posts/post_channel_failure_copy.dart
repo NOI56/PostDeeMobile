@@ -1,4 +1,5 @@
 import '../../core/network/api_error_message.dart';
+import '../shared/post_delivery_outcome.dart';
 
 /// The member-facing words, as a (Thai, English) pair, for a failed
 /// channel's stored reason ([PostPlatformResult.errorMessage]): the fixed,
@@ -94,7 +95,7 @@ import '../../core/network/api_error_message.dart';
         'ตอนนี้ยังโพสต์ตรงไป TikTok ไม่ได้ คลิปนี้จึงยังไม่ถูกส่ง กรุณาส่งเป็นร่างเข้า TikTok แทน',
         message
       ),
-    'Publishing result could not be confirmed. Check the platform before trying again.' =>
+    publishResultUnconfirmedError =>
       (
         'ยังยืนยันผลการโพสต์ไม่ได้ กรุณาตรวจสอบช่องทางนี้ก่อนลองใหม่ เพื่อป้องกันโพสต์ซ้ำ',
         'The result could not be confirmed. Check the channel before trying again.'

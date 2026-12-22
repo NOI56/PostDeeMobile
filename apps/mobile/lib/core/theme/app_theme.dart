@@ -351,31 +351,32 @@ class AppTheme {
   static Color get statusNeutralInk =>
       _lerp(const Color(0xFFADADAD), const Color(0xFF5F6B61));
 
-  // Bottom toasts (features/shared/postdee_toast.dart): a card tinted by
-  // what the message is about, with the matching status ink for its icon.
-  // Opaque, unlike the status pill tints, because a toast floats over cards.
-  static const _toastInfoBackgroundDark = Color(0xFF2A2A2A);
-  static const _toastInfoBackgroundLight = Color(0xFFEEF2EF);
-  static const _toastInfoBorderDark = Color(0xFF3D3D3D);
-  static const _toastInfoBorderLight = Color(0xFFD7DFD9);
-  static Color get toastInfoBackground =>
-      _lerp(_toastInfoBackgroundDark, _toastInfoBackgroundLight);
-  static Color get toastInfoBorder =>
-      _lerp(_toastInfoBorderDark, _toastInfoBorderLight);
-  static Color get toastSuccessBackground =>
-      _lerp(const Color(0xFF1D3328), const Color(0xFFE2F3EA));
-  static Color get toastSuccessBorder =>
-      _lerp(const Color(0xFF2E5140), const Color(0xFFBEE2CD));
-  static Color get toastErrorBackground =>
-      _lerp(const Color(0xFF3A2526), const Color(0xFFFDECEC));
-  static Color get toastErrorBorder =>
-      _lerp(const Color(0xFF5C3537), const Color(0xFFF4C7C7));
-  // Amber, for a post that reached only some channels (the top banner in
-  // features/notifications/post_result_banner.dart), with [warning] ink.
-  static Color get toastWarningBackground =>
-      _lerp(const Color(0xFF362E1E), const Color(0xFFFCF1DC));
-  static Color get toastWarningBorder =>
-      _lerp(const Color(0xFF5B4A28), const Color(0xFFF0D7A4));
+  // Notices that float over a page: the bottom toasts and the post result
+  // card at the top (features/shared/postdee_notice_card.dart). One plain
+  // card for every message (owner's pick 2026-12-22, "แบบ 3 การ์ดคลิป"): the
+  // small mark on its picture carries the colour, not the card. In dark mode
+  // it is a step lighter than the page's own cards, so it still stands out.
+  static const _noticeCardDark = Color(0xFF2A2A2A);
+  static const _noticeCardLight = Color(0xFFFFFFFF);
+  static Color get noticeCard => _lerp(_noticeCardDark, _noticeCardLight);
+
+  /// Fill of the "some channels only" mark under a white icon.
+  static const noticePartialFill = Color(0xFFB45309);
+
+  /// The soft shadow that lifts a floating notice off the page. Cards that
+  /// are part of a page stay flat; only floating notices use this.
+  static List<BoxShadow> get noticeShadow => [
+        BoxShadow(
+          color: _lerp(const Color(0x99000000), const Color(0x3806281D)),
+          offset: const Offset(0, 14),
+          blurRadius: 34,
+        ),
+        BoxShadow(
+          color: _lerp(const Color(0x33000000), const Color(0x1F06281D)),
+          offset: const Offset(0, 2),
+          blurRadius: 8,
+        ),
+      ];
 
   /// Space between a bottom toast and the screen edges (or the tab bar).
   static const toastMargin = EdgeInsets.fromLTRB(spaceLg, 0, spaceLg, spaceMd);
@@ -499,22 +500,17 @@ class AppTheme {
         modalBackgroundColor: palette.glass,
         surfaceTintColor: Colors.transparent,
       ),
-      // A bare SnackBar still floats as the neutral toast card. Screens use
-      // postDeeToast, which adds the tone icon and the success/error tint.
+      // A bare SnackBar still floats as a plain notice card. Screens use
+      // postDeeToast, which adds the picture of what the message is about.
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         insetPadding: toastMargin,
-        elevation: 3,
+        elevation: 6,
         backgroundColor: brightness == Brightness.dark
-            ? _toastInfoBackgroundDark
-            : _toastInfoBackgroundLight,
+            ? _noticeCardDark
+            : _noticeCardLight,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radiusMd),
-          side: BorderSide(
-            color: brightness == Brightness.dark
-                ? _toastInfoBorderDark
-                : _toastInfoBorderLight,
-          ),
+          borderRadius: BorderRadius.circular(cardRadius),
         ),
         contentTextStyle: toastText(palette.textPrimary),
         actionTextColor: focusInk,

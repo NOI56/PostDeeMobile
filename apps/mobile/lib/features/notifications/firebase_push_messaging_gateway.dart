@@ -39,7 +39,8 @@ class PushNotificationMessage {
   final String? messageId;
 }
 
-const _publishResultPushType = 'publish_result';
+/// The data `type` of a finished post's push.
+const publishResultPushType = 'publish_result';
 
 /// Maps an FCM message to the app's plain push message.
 PushNotificationMessage pushNotificationMessageFromRemote(
@@ -484,7 +485,7 @@ class FirebasePushMessagingGateway
     }
     if (!opened) {
       _playResultSound(message);
-      if (message.type == _publishResultPushType ||
+      if (message.type == publishResultPushType ||
           notification.opensReminder ||
           notification.isFirstCommentResult) {
         _onForegroundPostResult?.call(PushNotificationMessage(
@@ -518,7 +519,7 @@ class FirebasePushMessagingGateway
   /// A delivery result that arrives while the app is open sounds once; a tap
   /// that opened the app already got the phone's own notification sound.
   void _playResultSound(PushNotificationMessage message) {
-    if (message.type != _publishResultPushType) return;
+    if (message.type != publishResultPushType) return;
     switch (message.outcome?.trim().toUpperCase()) {
       case 'PUBLISHED':
         _playSuccessSound();

@@ -16,6 +16,7 @@ import 'package:postdee_mobile/features/uploader/clip_crop_screen.dart';
 import 'package:postdee_mobile/features/uploader/clip_edit_export.dart';
 import 'package:postdee_mobile/features/uploader/clip_edit_project.dart';
 import 'package:postdee_mobile/features/uploader/clip_edit_style.dart';
+import 'package:postdee_mobile/features/shared/postdee_notice_card.dart';
 import 'package:postdee_mobile/features/uploader/clip_editor_screen.dart';
 import 'package:postdee_mobile/features/uploader/device_storage_full.dart';
 import 'package:postdee_mobile/features/uploader/preview_video_decoder.dart';
@@ -1203,6 +1204,10 @@ void main() {
     expect(harness.picks, 1);
     expect(find.text(deviceStorageFullMessage), findsOneWidget);
     expect(find.text('เพิ่มคลิปไม่สำเร็จ ลองเลือกคลิปอื่น'), findsNothing);
+    // A failure never carries the green check.
+    expect(
+        tester.widget<PostDeeNoticeBadge>(find.byType(PostDeeNoticeBadge)).mark,
+        PostDeeNoticeMark.failure);
   });
 
   testWidgets('an export can be cancelled', (tester) async {

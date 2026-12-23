@@ -886,6 +886,25 @@ void main() {
           findsOneWidget);
     });
 
+    testWidgets('a clip that cannot be read leaves the form the one it had',
+        (tester) async {
+      server.lostAnswers = 1;
+      var unreadable = false;
+      await open(tester,
+          probe: (file) async =>
+              unreadable ? throw StateError('unreadable') : fakeProbe()(file));
+      await send(tester);
+      unreadable = true;
+      await pickWebVideo(tester, picker, otherVideo());
+      expect(_key('web-composer-video-error'), findsOneWidget);
+      await closeTab(tester);
+
+      await open(tester);
+      expect(findDisplayText(reached), findsOneWidget);
+      expect(_switchOn(tester, 'INSTAGRAM_REELS'), isFalse);
+      expect(_captionText(tester), isEmpty);
+    });
+
     testWidgets('a space typed after the send changes nothing',
         (tester) async {
       server.lostAnswers = 1;

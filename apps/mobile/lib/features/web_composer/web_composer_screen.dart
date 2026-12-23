@@ -247,11 +247,13 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   // The caption and channels kept on this device for a tab closed by
   // accident. [_pendingRestore] holds channels brought back before the
   // channel list arrived; [_restoredWithChannels] is non-null while the
-  // "brought back" line shows, and [_restoredClipBytes] is the clip it had.
+  // "brought back" line shows. [_formerClipBytes] is the clip this form had
+  // while none is chosen: at the earlier visit, or before a file that could
+  // not be read.
   late final WebComposerFormMemory _formMemory;
   WebComposerSavedForm? _pendingRestore;
   bool? _restoredWithChannels;
-  int? _restoredClipBytes;
+  int? _formerClipBytes;
 
   @override
   void initState() {
@@ -654,6 +656,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       }
       setState(() {
         _probe = probe;
+        _formerClipBytes = size;
         _probing = false;
         _selected.removeWhere((platform) => _durationProblem(platform) != null);
       });
@@ -1616,7 +1619,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       _uploadFraction = null;
       _result = null;
       _pendingRestore = null;
-      _restoredClipBytes = null;
+      _formerClipBytes = null;
       _restoredWithChannels = null;
       _channelSetNotice = null;
     });

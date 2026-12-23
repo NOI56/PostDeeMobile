@@ -55,7 +55,7 @@ extension _WebComposerFormAndSets on _WebComposerScreenState {
       // Before the caption, so the save it triggers keeps everything.
       _pendingRestore = saved;
       _restoredWithChannels = false;
-      _restoredClipBytes = saved.clipBytes;
+      _formerClipBytes = saved.clipBytes;
       _caption.text = saved.caption;
       _update(() {
         if (_openSends.where(_isAgain).firstOrNull case final send?) {
@@ -78,9 +78,9 @@ extension _WebComposerFormAndSets on _WebComposerScreenState {
   // - it cannot say: what may be the same post waits, and any other one goes
   //   out while the send stays known.
 
-  /// The size of this form's clip. Until one is chosen, a form that came back
-  /// still stands for the clip it had.
-  int? get _clipBytes => _fileSize ?? _restoredClipBytes;
+  /// The size of this form's clip. While none is chosen, the form still stands
+  /// for the clip it had.
+  int? get _clipBytes => _fileSize ?? _formerClipBytes;
 
   /// Whether the form is [send] once more: the same clip for the same
   /// accounts, whatever the words are now.
@@ -312,7 +312,7 @@ extension _WebComposerFormAndSets on _WebComposerScreenState {
   void _clearRestoredForm() {
     if (_busy) return;
     _pendingRestore = null;
-    _restoredClipBytes = null;
+    _formerClipBytes = null;
     // Set outside setState: the caption listener rebuilds by itself.
     _caption.text = '';
     _update(() {

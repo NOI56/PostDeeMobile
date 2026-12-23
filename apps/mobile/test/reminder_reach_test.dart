@@ -13,6 +13,7 @@ import 'package:postdee_mobile/features/calendar/calendar_screen.dart';
 import 'package:postdee_mobile/features/home/home_channel_warning_bar.dart';
 import 'package:postdee_mobile/features/home/home_screen.dart';
 import 'package:postdee_mobile/features/reminders/reminder_clip_downloader.dart';
+import 'package:postdee_mobile/features/reminders/reminder_home_card.dart';
 import 'package:postdee_mobile/features/shared/postdee_publishing_motion.dart';
 
 // Full check 2026-12-23: a reminder post waits for the member for 7 days and
@@ -108,6 +109,47 @@ void main() {
   tearDown(() {
     sessions.clear();
     AppTheme.applyThemeMode(ThemeMode.dark);
+  });
+
+  // The two parts of one split clip, posted now, came up as part 2 above
+  // part 1 with the same words on both rows (simulated phone, 2026-12-23).
+  test('posts reminded together are listed in the order they were made', () {
+    PostSummaryResult post(String id, {required int made, required int told}) =>
+        PostSummaryResult(
+          id: id,
+          caption: 'Red shoes 490 baht',
+          videoS3Key: 'k',
+          platforms: const ['FACEBOOK_GROUP'],
+          status: 'PUBLISHING',
+          createdAt: _created.add(Duration(seconds: made)),
+          platformResults: [
+            PostPlatformResult(
+              postId: id,
+              platform: 'FACEBOOK_GROUP',
+              status: 'PENDING',
+              deliveryMode: reminderDeliveryMode,
+              memberAction: ReminderState.due,
+              memberNotifiedAt: _created.add(Duration(seconds: told)),
+            )
+          ],
+        );
+    List<String> listed(List<PostSummaryResult> posts) =>
+        [for (final post in postsWaitingForMember(posts)) post.id];
+
+    final parts = [
+      post('part 3', made: 2, told: 9),
+      post('part 2', made: 1, told: 5),
+      post('part 1', made: 0, told: 4),
+    ];
+    expect(listed(parts), ['part 1', 'part 2', 'part 3']);
+    // Another time stays newest first, whenever the post was made.
+    expect(
+        listed([
+          post('an hour before', made: 60, told: -3600),
+          ...parts,
+          post('an hour later', made: -60, told: 3600),
+        ]),
+        ['an hour later', 'part 1', 'part 2', 'part 3', 'an hour before']);
   });
 
   group('Home', () {

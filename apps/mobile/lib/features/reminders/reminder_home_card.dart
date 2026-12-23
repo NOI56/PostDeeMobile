@@ -13,9 +13,14 @@ import 'reminder_status.dart';
 /// The most posts the Home card lists; the rest are in All posts.
 const reminderHomeCardMaxRows = 3;
 
+/// Reminders sent this close together count as one moment.
+const _sameMoment = Duration(minutes: 2);
+
 /// The posts of [posts] that wait for the member to post a reminder by
-/// hand, newest reminder first. Home passes the waiting posts that came
-/// with its latest posts, so the card costs no request of its own.
+/// hand, newest reminder first. Those of one moment, such as the parts of a
+/// split clip posted now, keep the order they were made in: their rows read
+/// the same, and part 1 is posted first. Home passes the waiting posts that
+/// came with its latest posts, so the card costs no request of its own.
 List<PostSummaryResult> postsWaitingForMember(
     Iterable<PostSummaryResult> posts) {
   final waiting = posts.where(postWaitsForMember).toList();
@@ -28,7 +33,20 @@ List<PostSummaryResult> postsWaitingForMember(
       post.scheduledAt ??
       DateTime.fromMillisecondsSinceEpoch(0);
   waiting.sort((a, b) => notifiedAt(b).compareTo(notifiedAt(a)));
-  return waiting;
+  final moments = <List<PostSummaryResult>>[];
+  for (final post in waiting) {
+    final last = moments.lastOrNull?.last;
+    if (last != null &&
+        notifiedAt(last).difference(notifiedAt(post)) <= _sameMoment) {
+      moments.last.add(post);
+    } else {
+      moments.add([post]);
+    }
+  }
+  return [
+    for (final moment in moments)
+      ...moment..sort((a, b) => a.createdAt.compareTo(b.createdAt)),
+  ];
 }
 
 /// Home's card of posts waiting for the member to post them by hand

@@ -11,6 +11,7 @@ import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/platforms/connections_screen.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/platforms/social_platform_logo.dart';
+import 'package:postdee_mobile/features/shared/postdee_line_breaks.dart';
 import 'support/connect_guide.dart';
 import 'support/line_break_expectations.dart';
 
@@ -438,7 +439,11 @@ void main() {
       expect(disconnects, 0);
       expect(find.text('ตัดการเชื่อมต่อ TikTok?'), findsOneWidget);
       expect(find.textContaining('@mina'), findsWidgets);
-      expect(find.textContaining('โพสต์ที่ตั้งเวลาไว้'), findsOneWidget);
+      // The breaker cut "เชื่อม|ต่อ" and "ไม่ถูก|ส่ง" on a phone (2026-12-23).
+      expect(
+          find.textContaining(
+              'จะไม่ถูก$postDeeWordJoinerส่ง และได้เครดิตคืน ถ้าเชื่อม$postDeeWordJoinerต่อ'),
+          findsOneWidget);
       if (action == 'owner-change') _signIn('owner-b');
       await tester.tap(find.byKey(ValueKey(action == 'cancel'
           ? 'disconnect-cancel' : 'disconnect-confirm')));

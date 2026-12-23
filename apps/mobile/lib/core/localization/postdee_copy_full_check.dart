@@ -42,6 +42,10 @@ const fullCheckUiTranslations = <String, (String, String)>{
     'PostDee đã nhận bài đăng trước của bạn. Bài này chưa được gửi. Nhấn lại nút đó để gửi.',
     'Natanggap ng PostDee ang huli mong post. Hindi pa naipapadala ang isang ito. Pindutin ulit ang parehong button para ipadala.'
   ),
+  'Your last post reached PostDee, but posting failed. See why in Calendar.': (
+    'PostDee đã nhận bài đăng trước của bạn nhưng đăng không thành công. Xem lý do trong Lịch.',
+    'Natanggap ng PostDee ang huli mong post, pero hindi ito na-post. Tingnan ang dahilan sa Kalendaryo.'
+  ),
   'Your last post reached PostDee, but it was not sent to: {platforms}': (
     'PostDee đã nhận bài đăng trước của bạn, nhưng bài chưa được gửi đến: {platforms}',
     'Natanggap ng PostDee ang huli mong post, pero hindi ito naipadala sa: {platforms}'
@@ -69,6 +73,8 @@ const fullCheckJapaneseUiTranslations = <String, String>{
       'このクリップがすでに送信されたかどうかを確認できませんでした。インターネット接続を確認して、もう一度お試しください。',
   'Your last post reached PostDee. This one has not been sent yet. Press the same button again to send it.':
       '前回の投稿はPostDeeに届いています。この投稿はまだ送信していません。同じボタンをもう一度押すと送信します。',
+  'Your last post reached PostDee, but posting failed. See why in Calendar.':
+      '前回の投稿はPostDeeに届いていますが、投稿に失敗しました。理由はカレンダーで確認できます。',
   'Your last post reached PostDee, but it was not sent to: {platforms}':
       '前回の投稿はPostDeeに届いていますが、{platforms}には送信されていません。',
   'PostDee cannot post to this channel until you connect it again. Posts scheduled on this channel will not be sent, and their credits come back. If you connect it again later, check Calendar and schedule again the posts that were not sent.':
@@ -92,6 +98,8 @@ const fullCheckSpanishUiTranslations = <String, String>{
       'No se pudo revisar si este clip ya se envió. Revisa tu conexión a internet e intenta de nuevo.',
   'Your last post reached PostDee. This one has not been sent yet. Press the same button again to send it.':
       'Tu última publicación llegó a PostDee. Esta todavía no se ha enviado. Presiona el mismo botón de nuevo para enviarla.',
+  'Your last post reached PostDee, but posting failed. See why in Calendar.':
+      'Tu última publicación llegó a PostDee, pero no se pudo publicar. Mira el motivo en el Calendario.',
   'Your last post reached PostDee, but it was not sent to: {platforms}':
       'Tu última publicación llegó a PostDee, pero no se envió a: {platforms}',
   'PostDee cannot post to this channel until you connect it again. Posts scheduled on this channel will not be sent, and their credits come back. If you connect it again later, check Calendar and schedule again the posts that were not sent.':
@@ -115,6 +123,8 @@ const fullCheckPortugueseUiTranslations = <String, String>{
       'Não foi possível verificar se este clipe já foi enviado. Confira sua conexão com a internet e tente de novo.',
   'Your last post reached PostDee. This one has not been sent yet. Press the same button again to send it.':
       'Seu último post chegou ao PostDee. Este ainda não foi enviado. Toque no mesmo botão de novo para enviar.',
+  'Your last post reached PostDee, but posting failed. See why in Calendar.':
+      'Seu último post chegou ao PostDee, mas não foi publicado. Veja o motivo no Calendário.',
   'Your last post reached PostDee, but it was not sent to: {platforms}':
       'Seu último post chegou ao PostDee, mas não foi enviado para: {platforms}',
   'PostDee cannot post to this channel until you connect it again. Posts scheduled on this channel will not be sent, and their credits come back. If you connect it again later, check Calendar and schedule again the posts that were not sent.':

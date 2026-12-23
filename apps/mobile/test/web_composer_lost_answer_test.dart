@@ -46,6 +46,27 @@ class _Server extends FakeWebComposerGateway implements WebComposerSendLookup {
   /// A request thought lost that gets there while the clip goes up again.
   CreatePostRequest? landsDuringUpload;
 
+  /// Holds the credits read before a send until completed.
+  Completer<void>? subscriptionGate;
+
+  @override
+  Future<SubscriptionStatusResult> loadSubscription() async {
+    await subscriptionGate?.future;
+    return super.loadSubscription();
+  }
+
+  /// Posts that ended as failed, by request id.
+  final failed = <String>{};
+
+  /// Holds the channel list back until completed.
+  Completer<void>? connectionsGate;
+
+  @override
+  Future<List<SocialConnectionResult>> loadConnections() async {
+    await connectionsGate?.future;
+    return super.loadConnections();
+  }
+
   @override
   Future<UploadResult> uploadVideo({
     required CreateUploadRequest request,
@@ -77,6 +98,11 @@ class _Server extends FakeWebComposerGateway implements WebComposerSendLookup {
       posts.add(request);
       throw const ApiException('used',
           statusCode: 409, code: 'IDEMPOTENCY_KEY_REUSED');
+    }
+    if (failed.contains(request.clientRequestId)) {
+      posts.add(request);
+      throw const ApiException('failed',
+          statusCode: 409, code: 'IDEMPOTENT_POST_FAILED');
     }
     made[request.clientRequestId] = request;
     final answer = await super.createPost(request);
@@ -224,6 +250,8 @@ void main() {
       'Could not check whether this clip was already sent. Check your internet connection and try again.';
   const alreadySent =
       'This post was already sent. Check Calendar before creating a new post.';
+  const didFail =
+      'Your last post reached PostDee, but posting failed. See why in Calendar.';
 
   testWidgets('a page opened again says the post arrived and starts empty',
       (tester) async {
@@ -440,6 +468,24 @@ void main() {
       expect(_switchOn(tester, 'INSTAGRAM_REELS'), isFalse);
     });
 
+    testWidgets('words written anew before the answer do not send it twice',
+        (tester) async {
+      server.lostAnswers = 1;
+      await open(tester);
+      await send(tester);
+      await closeTab(tester);
+
+      server.lookupGate = Completer<void>();
+      await open(tester);
+      await write(tester, '');
+      await write(tester, 'Mango sticky rice, fresh');
+      server.lookupGate!.complete();
+      await tester.pumpAndSettle();
+      expect(findDisplayText(reached), findsOneWidget);
+      expect(_captionText(tester), 'Mango sticky rice, fresh');
+      expect(_switchOn(tester, 'INSTAGRAM_REELS'), isFalse);
+    });
+
     testWidgets('a channel ticked meanwhile keeps the words, without the rest',
         (tester) async {
       server.lostAnswers = 1;
@@ -612,6 +658,62 @@ void main() {
 
   // Second review of this fix, 2026-12-23: the page knew the earlier post by
   // its words alone, and could keep only one.
+  testWidgets('channels read again meanwhile do not change what was pressed',
+      (tester) async {
+    server.connections = [
+      webConnection('INSTAGRAM_REELS'),
+      webConnection('FACEBOOK_REELS'),
+    ];
+    await open(tester);
+    await write(tester, 'Mango sticky rice');
+    await toggleChannel(tester, 'INSTAGRAM_REELS');
+    await toggleChannel(tester, 'FACEBOOK_REELS');
+    await pickWebVideo(tester, picker, webVideo());
+    // A refusal that makes the page read its channels again.
+    server.postErrors.add(const ApiException('reconnect',
+        statusCode: 409, code: 'SOCIAL_ACCOUNT_RECONNECT_REQUIRED'));
+    server.connectionsGate = Completer<void>();
+    await tester.tap(_key('web-composer-submit'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(_key('web-composer-submit-error'), findsOneWidget);
+
+    // Post again, before the list is there: it says that one has to be
+    // connected again.
+    server.postErrors.add(TimeoutException('request lost'));
+    server.connections = [
+      webConnection('INSTAGRAM_REELS'),
+      webConnection('FACEBOOK_REELS', connected: false),
+    ];
+    server.subscriptionGate = Completer<void>();
+    await tester.tap(_key('web-composer-submit'));
+    await tester.pump(const Duration(seconds: 1));
+    server.connectionsGate!.complete();
+    await tester.pump(const Duration(seconds: 1));
+    server.subscriptionGate!.complete();
+    await tester.pumpAndSettle();
+    expect(server.posts, hasLength(2));
+    expect(
+        server.posts.last.platforms, ['INSTAGRAM_REELS', 'FACEBOOK_REELS']);
+  });
+
+  testWidgets('a post that failed is told so and can be sent again',
+      (tester) async {
+    server.lostAnswers = 1;
+    await open(tester);
+    await send(tester);
+    server.failed.addAll(server.made.keys);
+    await tapKey(tester, 'web-composer-submit');
+    expect(findDisplayText(didFail), findsOneWidget);
+    expect(findDisplayText(alreadySent), findsNothing);
+    expect(_captionText(tester), 'Mango sticky rice');
+    expect(_switchOn(tester, 'INSTAGRAM_REELS'), isFalse);
+
+    await toggleChannel(tester, 'INSTAGRAM_REELS');
+    await tapKey(tester, 'web-composer-submit');
+    expect(_key('web-composer-success'), findsOneWidget);
+    expect(server.made, hasLength(2));
+  });
+
   group('the clip and its accounts tell which post it is', () {
     /// An earlier request got lost; the page opened again sends the same
     /// post, which arrives, but the answer gets lost this time.
@@ -780,6 +882,8 @@ void main() {
       expect(findDisplayText(reached), findsOneWidget);
       expect(_captionText(tester), 'Mango sticky rice, fresh');
       expect(_switchOn(tester, 'INSTAGRAM_REELS'), isFalse);
+      expect(findDisplayText('Your unfinished caption is back.'),
+          findsOneWidget);
     });
 
     testWidgets('a space typed after the send changes nothing',
@@ -998,7 +1102,7 @@ void main() {
       await clearAndSend(tester);
     });
 
-    testWidgets('goes when its post arrived, though the words stay',
+    testWidgets('stays with corrected words when its post arrived',
         (tester) async {
       server.lostAnswers = 1;
       await open(tester);
@@ -1007,18 +1111,65 @@ void main() {
       await pickWebVideo(tester, picker, webVideo());
       await tapKey(tester, 'web-composer-schedule-later');
       await tapKey(tester, 'web-composer-submit');
-      expect(server.made.values.single.scheduledAt, isNotNull);
+      final first = server.made.values.single;
+      expect(first.scheduledAt, isNotNull);
       await write(tester, 'Mango sticky rice, fresh');
       await closeTab(tester);
 
       await open(tester);
       expect(findDisplayText(reached), findsOneWidget);
       expect(_captionText(tester), 'Mango sticky rice, fresh');
-      await toggleChannel(tester, 'INSTAGRAM_REELS');
-      await pickWebVideo(tester, picker, otherVideo());
+      await toggleChannel(tester, 'FACEBOOK_REELS');
+      await pickWebVideo(tester, picker, webVideo());
       await tapKey(tester, 'web-composer-submit');
       expect(_key('web-composer-success'), findsOneWidget);
-      expect(server.made.values.last.scheduledAt, isNull);
+      expect(server.made.values.last.scheduledAt, first.scheduledAt,
+          reason: 'never at once although a time shows');
+    });
+
+    /// A scheduled send without an answer is back on the page, which cannot
+    /// ask about it, and the member chooses another time.
+    Future<void> chooseAnotherTime(WidgetTester tester) async {
+      server.lostAnswers = 1;
+      await open(tester);
+      await write(tester, 'Mango sticky rice');
+      await toggleChannel(tester, 'INSTAGRAM_REELS');
+      await pickWebVideo(tester, picker, webVideo());
+      await tapKey(tester, 'web-composer-schedule-later');
+      await tapKey(tester, 'web-composer-submit');
+      await closeTab(tester);
+      server.lookupError = TimeoutException('offline');
+      await open(tester);
+      await tapKey(tester, 'web-composer-schedule-time-0900');
+    }
+
+    final another = DateTime(2026, 12, 24, 9);
+
+    testWidgets('is the member\'s own once changed, and Clear leaves it',
+        (tester) async {
+      await chooseAnotherTime(tester);
+      await tapKey(tester, 'web-composer-restored-clear');
+      server.lookupError = null;
+      await write(tester, 'Coconut pancakes');
+      await toggleChannel(tester, 'FACEBOOK_REELS');
+      await pickWebVideo(tester, picker, otherVideo());
+      await tapKey(tester, 'web-composer-submit');
+      await tapKey(tester, 'web-composer-submit');
+      expect(_key('web-composer-success'), findsOneWidget);
+      expect(server.made.values.last.scheduledAt, another);
+    });
+
+    testWidgets('and an arrived post does not take it away', (tester) async {
+      await chooseAnotherTime(tester);
+      server.lookupError = null;
+      await pickWebVideo(tester, picker, webVideo());
+      await tapKey(tester, 'web-composer-submit');
+      expect(findDisplayText(alreadySent), findsOneWidget);
+      expect(_switchOn(tester, 'INSTAGRAM_REELS'), isFalse);
+      await toggleChannel(tester, 'FACEBOOK_REELS');
+      await tapKey(tester, 'web-composer-submit');
+      expect(_key('web-composer-success'), findsOneWidget);
+      expect(server.made.values.last.scheduledAt, another);
     });
 
     testWidgets('and after another try failed', (tester) async {
@@ -1173,11 +1324,18 @@ void main() {
       server.loseSecondRequest = true;
       await open(tester);
       await send(tester, channels: both);
+      // A click into the caption changes nothing; other words do.
+      expect(halfSent, findsOneWidget);
+      expect(_key('web-composer-reached'), findsNothing, reason: 'said once');
+      await tapKey(tester, 'web-composer-caption');
+      expect(halfSent, findsOneWidget);
+      await write(tester, 'Coconut pancakes');
+      expect(halfSent, findsNothing);
       await closeTab(tester);
 
       server.lookupError = TimeoutException('offline');
       await open(tester);
-      expect(halfSent, findsOneWidget);
+      expect(findDisplayText(partly), findsOneWidget);
       expect(_switchOn(tester, 'INSTAGRAM_REELS'), isFalse);
       expect(_switchOn(tester, 'FACEBOOK_GROUP'), isTrue);
       await closeTab(tester);
@@ -1185,17 +1343,10 @@ void main() {
       server.lookupError = null;
       server.lookupGate = Completer<void>();
       await open(tester);
-      expect(halfSent, findsOneWidget);
+      expect(findDisplayText(partly), findsOneWidget);
       server.lookupGate!.complete();
       await tester.pumpAndSettle();
-      expect(halfSent, findsOneWidget);
-
-      // A click into the caption changes nothing; other words do.
-      await tapKey(tester, 'web-composer-caption');
-      expect(halfSent, findsOneWidget);
-      await tester.enterText(_key('web-composer-caption'), 'Coconut pancakes');
-      await tester.pumpAndSettle();
-      expect(halfSent, findsNothing);
+      expect(findDisplayText(partly), findsOneWidget);
     });
 
     testWidgets('sending the rest says what went wrong with it',
@@ -1275,7 +1426,7 @@ void main() {
       await pickWebVideo(tester, picker, webVideo());
       server.lookupGate!.complete();
       await tester.pumpAndSettle();
-      expect(halfSent, findsOneWidget);
+      expect(findDisplayText(partly), findsOneWidget);
       expect(_captionText(tester), 'Mango sticky rice');
       expect(_switchOn(tester, 'INSTAGRAM_REELS'), isFalse);
       expect(_switchOn(tester, 'FACEBOOK_GROUP'), isTrue);
@@ -1301,7 +1452,7 @@ void main() {
       await closeTab(tester);
 
       await open(tester);
-      expect(halfSent, findsOneWidget);
+      expect(findDisplayText(partly), findsOneWidget);
       await pickWebVideo(tester, picker, webVideo());
       await tapKey(tester, 'web-composer-submit');
       expect(_key('web-composer-success'), findsOneWidget);
@@ -1369,7 +1520,7 @@ void main() {
       await closeTab(tester);
 
       await open(tester);
-      expect(halfSent, findsOneWidget);
+      expect(findDisplayText(partly), findsOneWidget);
       expect(_captionText(tester), 'Mango sticky rice, fresh');
       await pickWebVideo(tester, picker, webVideo());
       await tapKey(tester, 'web-composer-submit');
@@ -1416,12 +1567,12 @@ void main() {
       await closeTab(tester);
 
       await open(tester, probe: (_) async => throw StateError('unreadable'));
-      expect(halfSent, findsOneWidget);
+      expect(findDisplayText(partly), findsOneWidget);
       await pickWebVideo(tester, picker, otherVideo());
       await closeTab(tester);
 
       await open(tester);
-      expect(halfSent, findsOneWidget);
+      expect(findDisplayText(partly), findsOneWidget);
       expect(_switchOn(tester, 'FACEBOOK_GROUP'), isTrue);
     });
 
@@ -1488,6 +1639,48 @@ void main() {
       ]);
     });
 
+    testWidgets('an automatic post that failed is not said to be sent',
+        (tester) async {
+      server.lostAnswers = 1;
+      await open(tester);
+      await send(tester, channels: both);
+      server.failed.addAll(server.made.keys);
+      await tapKey(tester, 'web-composer-submit');
+      expect(halfSent, findsNothing);
+      expect(findDisplayText(didFail), findsOneWidget);
+      expect(_switchOn(tester, 'INSTAGRAM_REELS'), isFalse);
+      expect(_switchOn(tester, 'FACEBOOK_GROUP'), isTrue);
+
+      await tapKey(tester, 'web-composer-submit');
+      expect(_key('web-composer-success'), findsOneWidget);
+      final [first, rest] = server.made.values.toList();
+      expect(rest.platforms, ['FACEBOOK_GROUP']);
+      expect(rest.sendGroupId, first.sendGroupId);
+    });
+
+    testWidgets('an emptied page keeps nothing of the post that arrived',
+        (tester) async {
+      server.lostAnswers = 1;
+      await open(tester);
+      await send(tester, channels: const ['FACEBOOK_GROUP']);
+      await closeTab(tester);
+      server.lookupError = TimeoutException('offline');
+      await open(tester);
+      await pickWebVideo(tester, picker, webVideo());
+      await tester.enterText(_key('web-composer-reminder-note'), 'Song A');
+      await tester.pumpAndSettle();
+      server.lookupError = null;
+      await tapKey(tester, 'web-composer-submit');
+      expect(findDisplayText(alreadySent), findsOneWidget);
+      expect(_captionText(tester), isEmpty);
+      expect(_key('web-composer-change-video'), findsNothing);
+
+      await send(tester, channels: const ['FACEBOOK_GROUP']);
+      expect(_key('web-composer-success'), findsOneWidget);
+      expect(jsonEncode(server.made.values.last.toJson()),
+          isNot(contains('Song A')));
+    });
+
     testWidgets('one left out after a lost answer was sent all the same',
         (tester) async {
       server.lostAnswers = 1;
@@ -1495,7 +1688,8 @@ void main() {
       await send(tester, channels: both);
       await toggleChannel(tester, 'INSTAGRAM_REELS');
       await tapKey(tester, 'web-composer-submit');
-      expect(halfSent, findsOneWidget);
+      expect(findDisplayText(partly), findsOneWidget);
+      expect(findDisplayText(notThisOne), findsOneWidget);
       expect(server.made, hasLength(1));
       await tapKey(tester, 'web-composer-submit');
       expect(_key('web-composer-success'), findsOneWidget);
@@ -1546,10 +1740,7 @@ void main() {
       expect(_captionText(tester), 'Mango sticky rice');
       expect(_switchOn(tester, 'INSTAGRAM_REELS'), isFalse);
       expect(_switchOn(tester, 'FACEBOOK_GROUP'), isTrue);
-      expect(
-          find.textContaining(
-              'Your automatic channels were sent, but the reminder channels were not.'),
-          findsOneWidget);
+      expect(findDisplayText(partly), findsOneWidget);
       await pickWebVideo(tester, picker, webVideo());
       await tapKey(tester, 'web-composer-submit');
       expect(_key('web-composer-success'), findsOneWidget);

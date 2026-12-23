@@ -45,7 +45,7 @@ extension _WebComposerFormAndSets on _WebComposerScreenState {
       return;
     }
     if (saved == null || !mounted) return;
-    _openSends = saved.openSends;
+    _openSends = [..._openSends, ...saved.openSends];
     if (bringBack &&
         saved.caption.trim().isNotEmpty &&
         !_busy &&
@@ -61,7 +61,7 @@ extension _WebComposerFormAndSets on _WebComposerScreenState {
         if (_openSends.where(_isAgain).firstOrNull case final send?) {
           _bringBackTime(send.scheduledAt);
           // Known without asking, so no channel is ticked and sent twice.
-          if (send.isReminderHalf) _sayWhatIsLeft(send);
+          if (send.isReminderHalf) _sayArrived(send);
         }
         if (_connections != null) _applyConnections();
       });
@@ -80,8 +80,7 @@ extension _WebComposerFormAndSets on _WebComposerScreenState {
 
   /// The size of this form's clip. Until one is chosen, a form that came back
   /// still stands for the clip it had.
-  int? get _clipBytes =>
-      _fileSize ?? (_restoredWithChannels == null ? null : _restoredClipBytes);
+  int? get _clipBytes => _fileSize ?? _restoredClipBytes;
 
   /// Whether the form is [send] once more: the same clip for the same
   /// accounts, whatever the words are now.
@@ -143,7 +142,7 @@ extension _WebComposerFormAndSets on _WebComposerScreenState {
   /// passed is not brought back.
   void _bringBackTime(DateTime? at) {
     if (at == null || !at.isAfter(widget.now())) return;
-    _timeCameBack = true;
+    _broughtBackTime = at;
     _scheduled = true;
     _scheduleDate = DateTime(at.year, at.month, at.day);
     _scheduleTime = TimeOfDay.fromDateTime(at);
@@ -222,80 +221,62 @@ extension _WebComposerFormAndSets on _WebComposerScreenState {
     ];
   }
 
-  /// PostDee has [reached] of [send] and not the rest. A form that is that
-  /// send once more loses those channels, and is emptied when it came back for
-  /// nothing else. The reminder half keeps the name, so both show as one post;
-  /// anything else that is left gets a new one, since the server takes the
-  /// name of a reminder post only once. Any other form stays as it is, and the
-  /// page says what became of the send.
-  void _takeOff(
-      WebComposerOpenSend send, Iterable<WebComposerPostGroup> reached) {
+  /// PostDee has [reached] of [send] and not the rest; the page says so above
+  /// the caption. A form that is that send once more loses those channels, and
+  /// is emptied when it came back for nothing else. The reminder half keeps the
+  /// name, so both show as one post; anything else that is left gets a new one,
+  /// since the server takes the name of a reminder post only once.
+  void _takeOff(WebComposerOpenSend send, Iterable<WebComposerPostGroup> reached,
+      {bool failed = false}) {
     final left = send.without(reached);
     final again = _isAgain(send);
-    final keepsName = again && left.isReminderHalf && _sharesChannel(left);
+    // Nothing leaves in this press any more.
+    _pressed = null;
     _postedSomething = true;
-    _replaceOpenSend(send, keepsName ? left : null);
     _update(() {
-      if (again) {
-        final sent = {for (final post in reached) ...post.platforms};
-        _selected.removeAll(sent);
-        _pendingRestore = _pendingRestore
-            ?.without({for (final platform in sent) platform.apiValue});
-        _submitError = null;
-        _submitErrorOffersCalendar = false;
+      _sayArrived(left);
+      if (!again) return;
+      final sent = {for (final post in reached) ...post.platforms};
+      _selected.removeAll(sent);
+      _pendingRestore = _pendingRestore
+          ?.without({for (final platform in sent) platform.apiValue});
+      if (_restoredWithChannels == true) {
+        _restoredWithChannels = composerChannelOrder.any(_isTicked);
       }
-      _sayWhatIsLeft(left);
     });
-    if (again && _ticked.isEmpty) {
-      if (_restoredWithChannels != null && _hasWordsOf(send)) {
-        _clearForm(withTime: true);
-      } else if (_timeCameBack) {
-        _update(_clearTime);
-      }
+    _replaceOpenSend(send,
+        again && left.isReminderHalf && _sharesChannel(left) ? left : null);
+    final at = _scheduledAt;
+    if (again &&
+        !failed &&
+        _restoredWithChannels != null &&
+        _hasWordsOf(send) &&
+        (at == null || at == send.scheduledAt) &&
+        !composerChannelOrder.any(_isTicked)) {
+      _startNewPost();
+      _update(_clearTime);
     }
     _rememberForm();
   }
 
-  Iterable<SocialPlatform> get _ticked =>
-      composerChannelOrder.where(_isTicked);
-
   bool _isTicked(SocialPlatform platform) =>
-      _selected.contains(platform) ||
+      (_pressed ?? _selected).contains(platform) ||
       (_pendingRestore?.platforms.contains(platform.apiValue) ?? false);
 
   /// Inside setState: PostDee has what is not in [left] of an earlier send.
-  /// Says how to send the reminder half when only that is ticked, else names
-  /// the channels it did not reach above the caption.
-  void _sayWhatIsLeft(WebComposerOpenSend left) {
-    _arrivedSends = {..._arrivedSends}..remove(left.requestId);
-    if (_isRestOf(left)) {
-      _submitError = _halfSentText();
-      _submitErrorOffersCalendar = true;
-    } else {
-      _arrivedSends[left.requestId] = {
-        for (final post in left.posts) ...post.platforms,
+  void _sayArrived(WebComposerOpenSend left) => _arrivedSends = {
+        ..._arrivedSends,
+        left.requestId: {for (final post in left.posts) ...post.platforms},
       };
-    }
-  }
-
-  /// Whether the form is the reminder half of [send] and nothing else.
-  bool _isRestOf(WebComposerOpenSend send) =>
-      send.isReminderHalf &&
-      _wouldRepeat(send) &&
-      _ticked.every((platform) =>
-          send.posts.any((post) => post.platforms.contains(platform)));
 
   /// Why nothing left although Post was pressed: an earlier send turned out
   /// to be there. Said before anything else goes out, so the member never
   /// makes that post a second time.
-  String _arrivedText() {
-    if (_selected.isEmpty) return _alreadySentText();
-    return _openSends.any(_isRestOf)
-        ? _halfSentText()
-        : _t(
-            'โพสต์ครั้งก่อนส่งถึง PostDee แล้ว โพสต์นี้ยังไม่ได้ส่ง กดปุ่มเดิมอีกครั้งเพื่อส่ง',
-            'Your last post reached PostDee. This one has not been sent yet. Press the same button again to send it.');
-  }
+  String _arrivedText() => _selected.isEmpty
+      ? _alreadySentText()
+      : _t(
+          'โพสต์ครั้งก่อนส่งถึง PostDee แล้ว โพสต์นี้ยังไม่ได้ส่ง กดปุ่มเดิมอีกครั้งเพื่อส่ง',
+          'Your last post reached PostDee. This one has not been sent yet. Press the same button again to send it.');
 
   /// Inside setState, once the channel list is known: the saved account set
   /// when the page was not opened for one, then each saved channel that can
@@ -327,15 +308,11 @@ extension _WebComposerFormAndSets on _WebComposerScreenState {
   }
 
   /// "ล้าง": an empty caption and no channels, and nothing kept but the
-  /// sends PostDee has not told about yet.
+  /// sends PostDee has not told about yet. A time the member chose stays.
   void _clearRestoredForm() {
     if (_busy) return;
-    _clearForm(withTime: _timeCameBack);
-    _rememberForm();
-  }
-
-  void _clearForm({required bool withTime}) {
     _pendingRestore = null;
+    _restoredClipBytes = null;
     // Set outside setState: the caption listener rebuilds by itself.
     _caption.text = '';
     _update(() {
@@ -344,12 +321,15 @@ extension _WebComposerFormAndSets on _WebComposerScreenState {
       _channelSetNotice = null;
       _submitError = null;
       _submitErrorOffersCalendar = false;
-      if (withTime) _clearTime();
+      if (_broughtBackTime != null && _scheduledAt == _broughtBackTime) {
+        _clearTime();
+      }
     });
+    _rememberForm();
   }
 
   void _clearTime() {
-    _timeCameBack = false;
+    _broughtBackTime = null;
     _scheduled = false;
     _scheduleDate = _requestedDay();
     _scheduleTime = null;

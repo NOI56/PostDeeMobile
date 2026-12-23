@@ -40,7 +40,11 @@ class WebComposerOpenSend {
   /// The account set it went to; null while account sets are off.
   final int? accountSet;
 
-  /// The posts of this send without an answer.
+  /// The posts of this send without an answer, with the channels they were
+  /// last sent to. Under a name tried before with other channels PostDee may
+  /// hold that earlier post instead, if it got there late. The page still
+  /// counts every channel as reached and points to Calendar, which lists them:
+  /// one to send again is better than one sent twice.
   final List<WebComposerPostGroup> posts;
 
   /// How many automatic posts of this send were accepted while its reminder

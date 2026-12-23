@@ -221,10 +221,14 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   DateTime? _scheduleDate;
   TimeOfDay? _scheduleTime;
   String? _scheduleError;
-  // The time belongs to what this page brought back, and goes with it.
-  bool _timeCameBack = false;
+  // The time this page brought back. While it still shows, it goes with the
+  // rest of what came back.
+  DateTime? _broughtBackTime;
 
   _SubmitPhase _phase = _SubmitPhase.idle;
+  // The channels of the Post under way. A channel list read meanwhile changes
+  // the form, never what was pressed.
+  List<SocialPlatform>? _pressed;
   double? _uploadFraction;
   bool _cancelRequested = false;
   int _submitGeneration = 0;
@@ -346,7 +350,9 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   bool get _busy =>
       _phase != _SubmitPhase.idle || _generatingCaption || _result != null;
 
-  List<SocialPlatform> get _chosenPlatforms => [
+  List<SocialPlatform> get _chosenPlatforms =>
+      _pressed ??
+      [
         for (final platform in composerChannelOrder)
           if (_selected.contains(platform)) platform,
       ];
@@ -1325,7 +1331,8 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     final fileSize = _fileSize!;
     final generation = ++_submitGeneration;
     bool current() => mounted && generation == _submitGeneration;
-    final platforms = _chosenPlatforms;
+    final platforms = _pressed = _chosenPlatforms;
+    final accountSet = _accountSetForRequest;
     final scheduledAt = _scheduledAt;
     // What leaves now, and the send of the same clip it goes on with.
     WebComposerOpenSend? sending;
@@ -1428,7 +1435,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
           requestId: requestId,
           caption: _caption.text,
           clipBytes: fileSize,
-          accountSet: _accountSetForRequest,
+          accountSet: accountSet,
           posts: groups,
           acceptedParts: acceptedParts,
           scheduledAt: scheduledAt);
@@ -1447,7 +1454,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
           platformSettings:
               sent.toApiJson(selectedPlatforms: group.platforms.toSet()),
           scheduledAt: scheduledAt,
-          accountSet: _accountSetForRequest,
+          accountSet: accountSet,
           sendGroupId: groups.length > 1 || acceptedParts > 0 ? requestId : null,
         ));
         if (!mounted || !current()) return;
@@ -1482,12 +1489,12 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       if (!mounted || !current()) return;
       final message = _submitErrorText(error);
       final send = sending;
+      final code = error is ApiException ? error.code : null;
+      final failed = code == idempotentPostFailedCode;
       // A name "used already" is an answer too: PostDee has that post, and
       // perhaps the one after it.
-      final refused = send != null &&
-          error is ApiException &&
-          (error.code == idempotencyKeyReusedCode ||
-              error.code == idempotentPostFailedCode);
+      final refused =
+          send != null && (failed || code == idempotencyKeyReusedCode);
       if (refused) {
         accepted.addAll(
             await _postsSentBefore(accepted, send: send, before: before));
@@ -1497,15 +1504,24 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       if (send != null && accepted.isNotEmpty) {
         // Leaves only the rest ticked, for this try and for the form the page
         // keeps.
-        _takeOff(send, accepted);
-        told = refused ? _arrivedText() : '${_halfSentText()}\n$message';
+        _takeOff(send, accepted, failed: failed);
+        told = failed
+            ? _t('โพสต์ครั้งก่อนส่งถึง PostDee แล้ว แต่โพสต์ไม่สำเร็จ ดูเหตุผลในปฏิทิน',
+                'Your last post reached PostDee, but posting failed. See why in Calendar.')
+            : refused
+                ? _arrivedText()
+                : '${_halfSentText()}\n$message';
       }
       setState(() {
         _phase = _SubmitPhase.idle;
         _uploadFraction = null;
         _submitError = told ?? message;
         if (told != null) _submitErrorOffersCalendar = true;
+        // The half that was accepted just now is said there in full.
+        if (!refused) _arrivedSends = const {};
       });
+    } finally {
+      _pressed = null;
     }
   }
 
@@ -1599,6 +1615,8 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       _submitErrorOffersCalendar = false;
       _uploadFraction = null;
       _result = null;
+      _pendingRestore = null;
+      _restoredClipBytes = null;
       _restoredWithChannels = null;
       _channelSetNotice = null;
     });

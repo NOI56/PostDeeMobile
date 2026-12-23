@@ -1,5 +1,35 @@
 # PostDee Mobile
 
+## Fixes from the full code check, app and website part (2026-12-23)
+
+- Owner: "แก้เลย" to the nine findings of the check. The server part is PR #783
+  and must be deployed before a build or website that carries this part.
+- Free AI captions: after the first welcome caption the screen showed 0 credits
+  and a button to the plans while four were left. The welcome credits stay.
+- A time per channel: taking channels off until one was left sent the post at
+  once. It now goes at that channel's own time (`_keepLastChannelTime`).
+- Website on an iPhone: the sign-in page put "Sign in with Apple" first, which
+  always failed there. A browser on an iPhone is no longer taken for the iPhone
+  app (`PostDeeLayout`), also for the store names on the plans page.
+- Store link: a device with an older copy could publish it over a newer page.
+  A copy remembers the page it was made from. Without edits of its own it
+  follows the newer page; when both changed, the seller chooses which to keep
+  before anything is published (`link_in_bio_page_versions.dart`).
+- Website, a send whose answer got lost: the clip could go out twice. The page
+  keeps the names of that send with the form, asks the server about them when
+  it opens again, and says the post arrived (`web_composer_open_send.dart`).
+- Disconnecting a channel says what happens: its scheduled posts are not sent,
+  their credits come back, and connecting again does not bring them back.
+- Reminder posts: Home lists every one that waits for the seller, the phone's
+  Calendar opens them, a member with only reminder channels is no longer told
+  that nothing is connected, and the clip's download says when the phone is
+  full instead of stopping at 100%. On Pro and Business they count no post
+  credit on the website and in clip sets either (`postCreditsCharged`). A clip
+  too long for a reminder channel gets "trim to fit" and "split into parts",
+  and the free plan is no longer told that reminders are free.
+- Checked with widget and unit tests only; not yet seen on a phone or in an
+  iPhone's browser.
+
 ## The website's logo is the app's P (2026-12-23)
 
 - Owner: "แก้มุมซ้ายบนให้หน่อยทำไมไม่เป็นโลโก้เรา". The word-mark files

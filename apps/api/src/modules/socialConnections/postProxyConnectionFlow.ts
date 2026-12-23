@@ -269,7 +269,8 @@ export const createPostProxyConnectionFlow = ({
   now,
   findTransferableHolder,
   onAccountLeft,
-  groupCreateRetryDelayMs = 250
+  groupCreateRetryDelayMs = 250,
+  profileLookupTimeoutMs = 5_000
 }: {
   settings: PostProxyConnectionSettings;
   store: SocialConnectionStore;
@@ -283,6 +284,9 @@ export const createPostProxyConnectionFlow = ({
   // changes the connect answer.
   onAccountLeft?: (previous: SocialConnection) => Promise<void>;
   groupCreateRetryDelayMs?: number;
+  // How long a refresh waits for confirmProfileGone's answer. The app gives a
+  // refresh 20 seconds, less than the client's own request timeout.
+  profileLookupTimeoutMs?: number;
 }) => {
   const { client } = settings;
   const returnBase = settings.publicApiBaseUrl.replace(/\/+$/, '');
@@ -458,25 +462,54 @@ export const createPostProxyConnectionFlow = ({
     }
   };
 
+  // Whether a listed or looked-up profile is still the account the row saved
+  // (Facebook rows hold the Page, which profiles do not name).
+  const isSavedAccount = (existing: SocialConnection, profile: PostProxyProfile) =>
+    profile.platform === postProxySlugOf(existing.platform) &&
+    (existing.platform === 'FACEBOOK_REELS' || !existing.externalAccountId || !profile.platformId ||
+      profile.platformId === existing.externalAccountId);
+
+  const lookUpProfile = async (profileId: string) => {
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      return await Promise.race([
+        client.getProfile(profileId),
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(
+            () => reject(new PostProxyRequestError({ operation: 'getProfile', kind: 'timeout' })), profileLookupTimeoutMs
+          );
+        })
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
   // Whether a saved profile its group's list left out is really gone. The
   // list alone is not proof (full code check 2026-12-23, S6): treating it as
   // one costs the member the channel and its waiting posts. Only "not found",
   // or an answer naming another group, says so. Anything else keeps the row
-  // for the next refresh and logs one line, never an id or a name.
-  const confirmProfileGone = async (existing: SocialConnection, groupId: string | undefined) => {
+  // for the next refresh and logs one line, never an id or a name; an answer
+  // about the saved account comes back too, for its sign-in status.
+  const confirmProfileGone = async (
+    existing: SocialConnection,
+    groupId: string
+  ): Promise<{ gone: boolean; profile?: PostProxyProfile }> => {
+    let found: PostProxyProfile | undefined;
     let reason: string;
     try {
-      const { profileGroupId } = await client.getProfile(existing.postPeerAccountId);
-      if (groupId !== undefined && profileGroupId !== undefined && profileGroupId !== groupId) return true;
-      reason = 'still_there';
+      const profile = await lookUpProfile(existing.postPeerAccountId);
+      if (profile.profileGroupId !== undefined && profile.profileGroupId !== groupId) return { gone: true };
+      if (isSavedAccount(existing, profile)) found = profile;
+      reason = found ? 'still_there' : 'account_changed';
     } catch (error) {
-      if (isPostProxyNotFound(error)) return true;
+      if (isPostProxyNotFound(error)) return { gone: true };
       reason = error instanceof PostProxyApiError || error instanceof PostProxyRequestError ? error.kind : 'unknown';
     }
     console.warn('PostProxy list left out a saved profile', {
       code: 'SOCIAL_POSTPROXY_PROFILE_NOT_LISTED', platform: existing.platform, reason
     });
-    return false;
+    return { gone: false, ...(found ? { profile: found } : {}) };
   };
 
   const connectInGroup = async ({ authUser, platform, setNumber, returnTarget, instagramLogin, groupId }: {
@@ -831,20 +864,19 @@ export const createPostProxyConnectionFlow = ({
       !skip.some((slot) => slot.platform === existing.platform && slot.setNumber === readConnectionSetNumber(existing)));
     // Looked up together, so a slow PostProxy holds the refresh for one
     // timeout, not one per missing channel.
-    const checked = await Promise.all(rows.map(async (existing) => {
+    const checked = await Promise.all(rows.map(async (existing): Promise<{
+      existing: SocialConnection; gone: boolean; profile?: PostProxyProfile;
+    }> => {
       const group = groups.find((candidate) => candidate.setNumber === readConnectionSetNumber(existing));
-      const profiles = group ? profilesByGroup.get(group.groupId) : [];
-      const listed = profiles?.find((candidate) => candidate.id === existing.postPeerAccountId);
-      if (profiles && !listed) {
-        return { existing, profile: undefined, gone: await confirmProfileGone(existing, group?.groupId) };
-      }
+      const profiles = group && profilesByGroup.get(group.groupId);
+      // No group: the row cannot post, and there is no list to doubt.
+      if (!group || !profiles) return { existing, gone: true };
+      const listed = profiles.find((candidate) => candidate.id === existing.postPeerAccountId);
+      if (!listed) return { existing, ...await confirmProfileGone(existing, group.groupId) };
       // A listed profile that is now another account is not the saved one.
-      const profile = listed && listed.platform === postProxySlugOf(existing.platform) &&
-        (existing.platform === 'FACEBOOK_REELS' || !existing.externalAccountId || !listed.platformId ||
-          listed.platformId === existing.externalAccountId) ? listed : undefined;
-      return { existing, profile, gone: !profile };
+      return isSavedAccount(existing, listed) ? { existing, gone: false, profile: listed } : { existing, gone: true };
     }));
-    for (const { existing, profile, gone } of checked) {
+    for (const { existing, gone, profile } of checked) {
       const expected = {
         userId,
         platform: existing.platform,
@@ -854,6 +886,7 @@ export const createPostProxyConnectionFlow = ({
       if (gone) {
         await store.reconcileExistingConnection(expected);
         await notifyAccountLeft(existing);
+        continue;
       }
       if (!profile) continue;
       await syncProviderDisconnected(userId, existing, profile);

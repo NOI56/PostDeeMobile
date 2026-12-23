@@ -3398,10 +3398,12 @@ Route shapes stay as documented above; only these behaviours differ:
   missing from the group's list is asked for once by id before that: "not
   found", or an answer naming another group, removes the connection and
   cancels its waiting posts as before; any other answer (still there, an
-  error, a timeout, a rate limit) leaves both until the next refresh and logs
-  one line, `SOCIAL_POSTPROXY_PROFILE_NOT_LISTED`, with the platform and a
-  `reason`, never an id or a name. A group PostProxy confirms gone needs no
-  such lookup. A refresh without a nonce (since
+  error, no answer within 5 seconds, a rate limit) leaves both until the next
+  refresh and logs one line, `SOCIAL_POSTPROXY_PROFILE_NOT_LISTED`, with the
+  platform and a `reason`, never an id or a name. An answer about the saved
+  account also updates its name and its `disconnected` mark, as a listed
+  profile does. A group PostProxy confirms gone, and a set without a group,
+  need no such lookup. A refresh without a nonce (since
   2026-12-10) also completes the caller's own unexpired PostProxy attempt when
   its group's profile is active, unsaved and has a `platform_id` (Facebook:
   one Page after a finished sync) and saves without a conflict; every other

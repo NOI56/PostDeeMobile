@@ -24,6 +24,9 @@ Dated change records that used to sit at the top of the root
   found", or an answer naming another group, disconnects it and cancels its
   waiting posts; anything else leaves both and logs
   `SOCIAL_POSTPROXY_PROFILE_NOT_LISTED` (platform and reason only).
+- The lookup has 5 seconds, so a slow answer does not outlast the app's own
+  20-second wait. An answer about the saved account also updates its name and
+  its "reconnect needed" mark, as a listed profile does.
 - Unchanged: a group confirmed gone, a disconnect the member asks for,
   disconnect webhooks, and a channel replaced by a new connection. No request
   or response shape, error code, setting or migration changes.

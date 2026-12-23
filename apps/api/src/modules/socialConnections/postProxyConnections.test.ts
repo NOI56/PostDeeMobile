@@ -12,6 +12,7 @@ import type { PostPeerConnectClient } from './postPeerConnectClient.js';
 import {
   buildPostProxyGroupIdempotencyKey,
   buildPostProxyGroupName,
+  createPostProxyConnectionFlow,
   readPostProxyReturnQuery
 } from './postProxyConnectionFlow.js';
 import { registerSocialConnectionRoutes } from './socialConnectionRoutes.js';
@@ -1322,6 +1323,76 @@ describe('PostProxy refresh with a profile missing from the list', () => {
       await fixture.refresh();
       expect(await fixture.connectionsOf()).toEqual([]);
       expect(fixture.cancelPendingPlatformPosts).toHaveBeenCalledWith(waitingPostsOf(profile.id, 'tt-1'));
+    } finally {
+      warnings.mockRestore();
+    }
+  });
+
+  // An unlisted account whose sign-in expired must still ask for a reconnect.
+  it('marks a kept channel by the status its lookup answers, without touching its posts', async () => {
+    const { connectAccount, refresh, store, fake, unlisted, cancelPendingPlatformPosts } = createPartialListFixture();
+    const { profile } = await connectAccount('TIKTOK', 'tt-1');
+    unlisted.add(profile.id);
+    fake.setProfileStatus(profile.id, 'expired');
+    const warnings = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      await refresh();
+      expect(await store.findPostProxyConnectionByProfileId!(profile.id))
+        .toMatchObject({ providerDisconnectedAt: '2026-11-22T01:00:00.000Z' });
+      fake.setProfileStatus(profile.id, 'active');
+      await refresh();
+      expect(await store.findPostProxyConnectionByProfileId!(profile.id)).not.toHaveProperty('providerDisconnectedAt');
+      expect(cancelPendingPlatformPosts).not.toHaveBeenCalled();
+    } finally {
+      warnings.mockRestore();
+    }
+  });
+
+  it('keeps a channel whose lookup answers another account, and logs that', async () => {
+    const fixture = createPartialListFixture(async (id) => ({
+      ...await fixture.fake.getProfile(id), platformId: 'tt-2', name: 'Other shop', status: 'expired'
+    }));
+    const { profile } = await fixture.connectAccount('TIKTOK', 'tt-1');
+    fixture.unlisted.add(profile.id);
+    const before = await fixture.connectionsOf();
+    const warnings = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      await fixture.refresh();
+      expect(await fixture.connectionsOf()).toEqual(before);
+      expect(fixture.cancelPendingPlatformPosts).not.toHaveBeenCalled();
+      expect(warnings.mock.calls[0]?.[1]).toMatchObject({ platform: 'TIKTOK', reason: 'account_changed' });
+    } finally {
+      warnings.mockRestore();
+    }
+  });
+
+  it('removes a channel whose set has no group, without a lookup', async () => {
+    const { connectAccount, refresh, store, connectionsOf, lookups } = createPartialListFixture();
+    await connectAccount('TIKTOK', 'tt-1');
+    await store.deletePostProxyGroup!({ userId: 'seller', setNumber: 1, groupId: 'grp_1' });
+    await refresh();
+    expect(await connectionsOf()).toEqual([]);
+    expect(lookups).toEqual([]);
+  });
+
+  it('answers without waiting for a lookup that hangs, and keeps the channel', async () => {
+    const { connectAccount, connectionsOf, store, fake } = createFixture();
+    await connectAccount('TIKTOK', 'tt-1');
+    const onAccountLeft = vi.fn(async () => undefined);
+    const flow = createPostProxyConnectionFlow({
+      settings: {
+        client: { ...fake, listProfiles: async () => [], getProfile: () => new Promise(() => undefined) },
+        publicApiBaseUrl: 'https://api.postdee.test', nameSecret: 'test-secret'
+      },
+      store, userStore: createUserStore(), now: () => new Date('2026-11-22T01:00:00.000Z'),
+      findTransferableHolder: async () => undefined, onAccountLeft, profileLookupTimeoutMs: 10
+    });
+    const warnings = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      expect((await flow.refresh({ userId: 'seller' })).kind).toBe('ok');
+      expect(await connectionsOf()).toHaveLength(1);
+      expect(onAccountLeft).not.toHaveBeenCalled();
+      expect(warnings.mock.calls[0]?.[1]).toMatchObject({ reason: 'timeout' });
     } finally {
       warnings.mockRestore();
     }

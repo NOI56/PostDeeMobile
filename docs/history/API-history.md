@@ -15,6 +15,23 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## A refresh confirms a missing channel before it disconnects it (2026-12-23, local candidate)
+
+- `POST /social-connections/refresh` (`SOCIAL_PUBLISHER=postproxy`): a saved
+  channel whose profile is missing from an otherwise successful profile list is
+  no longer disconnected on that alone. The API asks for that one profile
+  first, once per missing channel and never when nothing is missing. Only "not
+  found", or an answer naming another group, disconnects it and cancels its
+  waiting posts; anything else leaves both and logs
+  `SOCIAL_POSTPROXY_PROFILE_NOT_LISTED` (platform and reason only).
+- The lookup has 5 seconds, so a slow answer does not outlast the app's own
+  20-second wait. An answer about the saved account also updates its name and
+  its "reconnect needed" mark, as a listed profile does.
+- Unchanged: a group confirmed gone, a disconnect the member asks for,
+  disconnect webhooks, and a channel replaced by a new connection. No request
+  or response shape, error code, setting or migration changes.
+- A guard only: no real case of an incomplete list has been seen.
+
 ## Fixes from the full code check, server part (2026-12-23, local candidate)
 
 - `POST /link-in-bio/publish` takes an optional `expectedUpdatedAt` and answers

@@ -40,26 +40,36 @@ abstract final class WebPostPanel {
   /// The API client the panel's details use; null reads the real API.
   @visibleForTesting
   static PostDeeApiClient? debugApiClient;
+
+  /// The clock of the panel's details; null reads the real time.
+  @visibleForTesting
+  static DateTime Function()? debugNow;
 }
 
 /// Opens [post]'s details as the side panel on [navigator] (the website's
 /// content navigator). Completes with true when the post changed while it
 /// was open (posted now, canceled, caption saved), as the pushed page's
 /// `true` result does, so the page behind reads its posts again.
+/// [onLateChange] is called instead for a change that was still being saved
+/// when the panel closed.
 Future<bool> openWebPostPanel(
   NavigatorState navigator, {
   required PostSummaryResult post,
   PostAgainHandler? onPostAgain,
+  VoidCallback? onLateChange,
 }) =>
     pushWebPostPanel(
         navigator,
         WebPostPanelRoute.forPost(navigator,
-            post: post, onPostAgain: onPostAgain));
+            post: post, onPostAgain: onPostAgain),
+        onLateChange: onLateChange);
 
 /// Pushes [route] on [navigator] and completes with whether the post
 /// changed while it was open.
 Future<bool> pushWebPostPanel(
-    NavigatorState navigator, WebPostPanelRoute route) async {
+    NavigatorState navigator, WebPostPanelRoute route,
+    {VoidCallback? onLateChange}) async {
+  route._onLateChange = onLateChange;
   final popped = await navigator.push<bool>(route);
   return popped == true || route.changed;
 }
@@ -90,6 +100,7 @@ class WebPostPanelRoute extends PopupRoute<bool> {
         key: ValueKey(('web-post-panel-detail', post.id)),
         post: post,
         apiClient: WebPostPanel.debugApiClient,
+        now: WebPostPanel.debugNow,
         onPostAgain: onPostAgain,
         embedded: true,
         onClose: () => unawaited(Navigator.of(context).maybePop()),
@@ -135,7 +146,15 @@ class WebPostPanelRoute extends PopupRoute<bool> {
   bool get changed => _changed;
   bool _changed = false;
 
-  void _markChanged() => _changed = true;
+  VoidCallback? _onLateChange;
+
+  void _markChanged() {
+    if (isActive) {
+      _changed = true;
+    } else {
+      _onLateChange?.call();
+    }
+  }
 
   @override
   final String barrierLabel;
@@ -297,6 +316,7 @@ class _WebPostPanelLoaderState extends State<_WebPostPanelLoader> {
         key: ValueKey(('web-post-panel-detail', post.id)),
         post: post,
         apiClient: WebPostPanel.debugApiClient,
+        now: WebPostPanel.debugNow,
         onPostAgain: widget.onPostAgain,
         loadPost: widget.loadPost,
         // Just read with its media.

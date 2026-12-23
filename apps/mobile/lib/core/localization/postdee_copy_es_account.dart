@@ -654,6 +654,8 @@ const spanishAccountUiTranslations = <String, String>{
       'Escribe un mensaje',
   'The team has been told and will reply here. Meanwhile you can keep asking Dee.':
       'Ya avisamos al equipo y responderá aquí. Mientras tanto, puedes seguir preguntándole a Dee.',
+  'The PostDee team replies here. Never send passwords, OTP codes or card details.':
+      'El equipo de PostDee responde aquí. Nunca envíes contraseñas, códigos OTP ni datos de tarjetas.',
   'The PostDee team replies here and notifies you. Never send passwords, OTP codes or card details.':
       'El equipo de PostDee responde aquí y te avisa. Nunca envíes contraseñas, códigos OTP ni datos de tarjetas.',
   'Dee, the AI helper, answers right away (AI can be wrong). Tap "Talk to the team" for a person. Never send passwords, OTP codes or card details.':
@@ -2082,6 +2084,8 @@ const spanishAccountUiTranslations = <String, String>{
       'Notificaciones que recibió este teléfono en los últimos 30 días',
   'No notifications':
       'No hay notificaciones',
+  'The website does not send notifications. See post results in All posts.':
+      'El sitio web no envía notificaciones. Consulta los resultados en Todas las publicaciones.',
   'Post delivery results received on this device will appear here.':
       'Aquí aparecerán los resultados de envío de publicaciones que reciba este dispositivo.',
   'Video delivered':

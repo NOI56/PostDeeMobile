@@ -450,6 +450,8 @@ class _PostDeeShellState extends State<PostDeeShell> {
   }
 
   Future<void> _requestOptionalNotifications() async {
+    // The website cannot deliver a push notification, so it never asks.
+    if (PostDeeLayout.isWeb) return;
     try {
       await _pushMessagingGateway.initialize();
     } catch (_) {
@@ -480,8 +482,9 @@ class _PostDeeShellState extends State<PostDeeShell> {
     _notificationRoutes.add(route);
     // The list opens at once. The permission check runs alongside it, so a
     // slow network never leaves the bell looking dead; the system prompt may
-    // appear over the open list.
-    unawaited(_connectNotifications(binding));
+    // appear over the open list. The website cannot deliver a push
+    // notification, so there it only opens the list.
+    if (!PostDeeLayout.isWeb) unawaited(_connectNotifications(binding));
     try {
       await _pageNavigator.push<void>(route);
     } finally {
@@ -1170,7 +1173,9 @@ class _PostDeeShellState extends State<PostDeeShell> {
   Future<bool> _openPostDetail(PostSummaryResult post) async {
     final changed = _isWideWebShell
         ? await openWebPostPanel(_pageNavigator,
-            post: post, onPostAgain: _postAgain)
+            post: post,
+            onPostAgain: _postAgain,
+            onLateChange: _reloadPostPages)
         : await _pageNavigator.push<bool>(
             MaterialPageRoute<bool>(
               builder: (context) => PostDetailScreen(
@@ -1180,10 +1185,13 @@ class _PostDeeShellState extends State<PostDeeShell> {
             ),
           );
 
-    if (changed == true && mounted) {
-      setState(() => _calendarRefreshToken += 1);
-    }
+    if (changed == true) _reloadPostPages();
     return changed == true;
+  }
+
+  /// Calendar and the website's Home read their posts again.
+  void _reloadPostPages() {
+    if (mounted) setState(() => _calendarRefreshToken += 1);
   }
 
   Future<void> _handleDeleteAccount() async {

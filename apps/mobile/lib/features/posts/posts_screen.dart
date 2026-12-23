@@ -182,6 +182,8 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
   bool _loadingMore = false;
   bool _loadMoreFailed = false;
   DateTime? _lastLoadedAt;
+  // When that read started.
+  DateTime? _lastReadStartedAt;
   String _status = 'ALL';
   String _platform = 'ALL';
   String _dateRange = 'ALL';
@@ -252,7 +254,7 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
     }
     // A scheduled post whose time passed while the app was away.
     if (postStatusMayHaveChanged(_posts,
-        now: _now(), limitSendingAge: true)) {
+        now: _now(), lastReadAt: _lastReadStartedAt, limitSendingAge: true)) {
       _refreshWhenVisible = true;
     }
     _runPendingRefresh();
@@ -298,8 +300,8 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
     _statusRecheckTimer?.cancel();
     _statusRecheckTimer = null;
     if (!mounted || !_appIsResumed || _ownerInvalidated) return;
-    final wait =
-        postStatusRecheckDelay(_posts, now: _now(), limitSendingAge: true);
+    final wait = postStatusRecheckDelay(_posts,
+        now: _now(), lastReadAt: _lastReadStartedAt, limitSendingAge: true);
     if (wait == null) return;
     _statusRecheckTimer = Timer(wait, () {
       _statusRecheckTimer = null;
@@ -371,6 +373,7 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
     _statusRecheckTimer = null;
     final generation = ++_generation;
     final owner = _sessions.session.stableUserId;
+    final startedAt = _now();
     bool stillCurrent() =>
         mounted &&
         generation == _generation &&
@@ -421,6 +424,7 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
         });
       }
       loaded = true;
+      _lastReadStartedAt = startedAt;
     } catch (_) {
       if (!quiet &&
           mounted &&

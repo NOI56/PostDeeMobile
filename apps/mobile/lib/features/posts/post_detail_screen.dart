@@ -45,6 +45,7 @@ import 'post_first_comment_section.dart';
 import 'post_platform_stats_row.dart';
 import 'post_change_window.dart';
 import 'post_channel_failure_copy.dart';
+import 'post_reschedule.dart';
 
 export 'post_again_request.dart' show PostAgainHandler, PostAgainRequest;
 
@@ -122,6 +123,8 @@ class _PostDetailScreenState extends State<PostDetailScreen>
   late final String? _ownerUserId;
   bool _ownerChanged = false;
   bool _isWorking = false;
+  // Set while the panel moves the post to another time (with [_isWorking]).
+  PostRescheduleStep? _rescheduleStep;
   bool _confirming = false;
   bool _openingPostAgain = false;
   late PostSummaryResult _post;
@@ -228,6 +231,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     final next = [
       postWindowClosesIn(scheduledAt, now, postDetailCaptionLead(rules)),
       postWindowClosesIn(scheduledAt, now, postCancelLead(rules)),
+      postWindowClosesIn(scheduledAt, now, postRescheduleLead(rules)),
     ].whereType<Duration>().fold<Duration?>(
         null, (soonest, value) => soonest == null || value < soonest ? value : soonest);
     if (next == null) return;
@@ -1047,6 +1051,67 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     };
   }
 
+  /// The website's panel only: moves the post as the phone's Calendar does,
+  /// with the same rules and messages.
+  Future<void> _reschedule() async {
+    if (!_ownerStillCurrent ||
+        !_isScheduled ||
+        _postUnavailable ||
+        _isWorking) {
+      return;
+    }
+    final post = _post;
+    // The panel may close, or show another post, while the time is saved.
+    final messenger = ScaffoldMessenger.of(context);
+    final languageCode = _languageCode;
+    final onChanged = widget.onChanged;
+    bool sameOwner() =>
+        !_ownerChanged && _sessions.session.stableUserId == _ownerUserId;
+    _readGeneration++;
+    _refreshTimer?.cancel();
+    setState(() => _isWorking = true);
+    ScheduledPostResult? updated;
+    try {
+      updated = await reschedulePostWithPickers(
+        context,
+        post: post,
+        currentTime: post.scheduledAt!.toLocal(),
+        now: () => _now,
+        isCurrent: sameOwner,
+        loadSubscription: _apiClient.loadCurrentSubscription,
+        reschedulePost: _apiClient.reschedulePost,
+        readPost: widget.loadPost ?? _apiClient.getPostById,
+        onStep: (step) {
+          if (mounted) setState(() => _rescheduleStep = step);
+        },
+      );
+      // A read begun before the change must not bring the old time back.
+      if (mounted) await _readOperation;
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isWorking = false;
+          _rescheduleStep = null;
+        });
+        _syncRefreshTimer();
+      }
+    }
+    if (!sameOwner()) return;
+    if (updated == null) {
+      // Refused, or the member changed their mind: show the latest state.
+      if (mounted) unawaited(_refresh());
+      return;
+    }
+    if (mounted) {
+      setState(() => _post = rescheduledPost(post, updated!));
+      _changedInPanel();
+    } else {
+      onChanged?.call();
+    }
+    showPostRescheduled(
+        messenger, post, updated.scheduledAt.toLocal(), languageCode);
+  }
+
   Future<void> _cancelPost() async {
     if (!_ownerStillCurrent ||
         !_canCancel ||
@@ -1763,10 +1828,11 @@ class _PostDetailScreenState extends State<PostDetailScreen>
   }
 
   /// The panel's actions in one row, as the website's buttons are: post now
-  /// (the one filled button), edit caption, and cancel in red. The rules are
-  /// the phone action bar's.
+  /// (the one filled button), another time (on the phone Calendar's sheet
+  /// has it), edit caption, and cancel in red. The rules are the phone's.
   Widget _buildPanelActions() {
     const buttonSize = Size(0, PostDeeWebMetrics.headerActionSize);
+    final canReschedule = canReschedulePost(_post, _now);
     return DecoratedBox(
       key: const ValueKey('post-detail-panel-actions'),
       decoration: BoxDecoration(
@@ -1783,6 +1849,18 @@ class _PostDetailScreenState extends State<PostDetailScreen>
               _buildChangeWindowNote(),
               const SizedBox(height: AppTheme.spaceSm),
             ],
+            // Once canceling closed too, the note above already says that
+            // nothing can change.
+            if (!canReschedule && (_canCancel || _canEditCaption)) ...[
+              PostDeeBalancedWrap(child: Text(
+                _text(postRescheduleWindowClosedThai,
+                    postRescheduleWindowClosedEnglish),
+                key: const ValueKey('post-detail-reschedule-closed'),
+                style: TextStyle(
+                    fontSize: AppTheme.fontCaption, color: AppTheme.textMuted),
+              )),
+              const SizedBox(height: AppTheme.spaceSm),
+            ],
             Wrap(
               spacing: AppTheme.spaceSm,
               runSpacing: AppTheme.spaceSm,
@@ -1796,10 +1874,21 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                     backgroundColor: AppTheme.actionBackground,
                     foregroundColor: Colors.white,
                   ),
-                  child: PostDeeBalancedWrap(child: Text(_isWorking
-                      ? _text('กำลังส่ง...', 'Sending...')
-                      : _text('โพสต์เลย', 'Post now'))),
+                  child: PostDeeBalancedWrap(child: Text(
+                      _isWorking && _rescheduleStep == null
+                          ? _text('กำลังส่ง...', 'Sending...')
+                          : _text('โพสต์เลย', 'Post now'))),
                 )),
+                if (canReschedule)
+                  PostDeePressFeedback(
+                      child: OutlinedButton(
+                    key: const ValueKey('post-detail-reschedule'),
+                    onPressed: _isWorking ? null : _reschedule,
+                    style: OutlinedButton.styleFrom(minimumSize: buttonSize),
+                    child: PostDeeBalancedWrap(child: Text(
+                        postRescheduleStepLabel(context, _rescheduleStep) ??
+                            _text('เลื่อนเวลา', 'Reschedule'))),
+                  )),
                 if (_canEditCaption)
                   PostDeePressFeedback(
                       child: OutlinedButton(

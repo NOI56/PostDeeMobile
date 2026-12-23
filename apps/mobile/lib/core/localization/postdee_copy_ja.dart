@@ -748,6 +748,8 @@ const japaneseUiTranslations = <String, String>{
       'メッセージを入力',
   'The team has been told and will reply here. Meanwhile you can keep asking Dee.':
       'チームに通知しました。返信はここに届きます。その間もDeeに質問を続けられます。',
+  'The PostDee team replies here. Never send passwords, OTP codes or card details.':
+      'PostDeeチームがここで返信します。パスワード、OTPコード、カード情報は絶対に送らないでください。',
   'The PostDee team replies here and notifies you. Never send passwords, OTP codes or card details.':
       'PostDeeチームがここで返信し、通知でお知らせします。パスワード、OTPコード、カード情報は絶対に送らないでください。',
   'Dee, the AI helper, answers right away (AI can be wrong). Tap "Talk to the team" for a person. Never send passwords, OTP codes or card details.':
@@ -4074,6 +4076,8 @@ const japaneseUiTranslations = <String, String>{
       'このスマートフォンが過去30日間に受信した通知',
   'No notifications':
       '通知はありません',
+  'The website does not send notifications. See post results in All posts.':
+      'ウェブサイトは通知を送信しません。投稿の結果は「すべての投稿」で確認できます。',
   'Post delivery results received on this device will appear here.':
       'このデバイスで受信した投稿の配信結果がここに表示されます。',
   'Video delivered':

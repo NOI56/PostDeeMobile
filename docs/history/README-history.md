@@ -26,6 +26,12 @@ so the README describes only the current state.
 - `/account-deletion` said the deletion evidence is kept on without an end; it now
   says at most 3 years, as Privacy Policy section 8 does. Legal pages regenerated.
 
+## Four smaller faults from the full code check (2026-12-23, local candidate)
+
+- Home's "waiting" after a long absence, the clip editor's second play, the
+  website bell that asked for a permission it cannot use, and moving a
+  scheduled post on the wide website. See `apps/mobile/README.md`.
+
 ## Fixes from the full code check, app and website part (2026-12-23, local candidate)
 
 - Owner: "แก้เลย". Free AI credits after the first caption, the time of the last

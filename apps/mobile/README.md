@@ -7,6 +7,30 @@
   date of version 1.5, 24 December 2026. A test keeps the old choices out
   (`test/legal_document_screen_test.dart`).
 
+## Four smaller faults from the full code check (2026-12-23)
+
+- Home and All posts: back in the app more than an hour after a scheduled
+  post's time, the post kept saying "waiting". Coming back now reads the posts
+  once whenever a waiting post's time has passed since the last read, however
+  long ago, also when another page was on top; a read that failed is tried
+  again. The repeating timer otherwise keeps its one-hour limit
+  (`post_status_recheck.dart`).
+- Clip editor: play pressed again after the end could start at the second
+  piece. Android reports "buffering" while the player still stands at the end,
+  which read as the first piece having ended. The editor now ignores the
+  player until its seek is done. The exported clip was always right.
+- Website bell: it opens the list and never asks for the browser's permission,
+  because the website cannot deliver a push notification; a support message
+  does not ask there either. The empty list says so and points to All posts,
+  and the support chat no longer promises a notification there. Phones are
+  unchanged.
+- Wide website: a scheduled post's panel has "เลื่อนเวลา" (Reschedule), with
+  the phone Calendar's rules, messages and pickers, which open as centred
+  dialogs. Both use `lib/features/posts/post_reschedule.dart`, which also asks
+  the server whether the post moved when the answer to the change got lost.
+- Checked with widget and unit tests that failed before the fixes. The first
+  two reach phones only with a new app build; not tried on a real phone.
+
 ## Fixes from the full code check, app and website part (2026-12-23)
 
 - Owner: "แก้เลย" to the nine findings of the check. The server part is PR #783

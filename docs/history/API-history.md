@@ -15,7 +15,7 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
-## A refresh confirms a missing channel before it disconnects it (2026-12-23, local candidate)
+## A refresh confirms a missing channel before it disconnects it (2026-12-23, on Staging)
 
 - `POST /social-connections/refresh` (`SOCIAL_PUBLISHER=postproxy`): a saved
   channel whose profile is missing from an otherwise successful profile list is

@@ -29,6 +29,7 @@ extension _WebComposerFormAndSets on _WebComposerScreenState {
               ? null
               : _postSet?.setNumber,
       openSends: _openSends,
+      clipBytes: _clipBytes,
     );
   }
 
@@ -51,15 +52,16 @@ extension _WebComposerFormAndSets on _WebComposerScreenState {
         _file == null &&
         _caption.text.isEmpty &&
         _selected.isEmpty) {
-      // Before the caption, so the save it triggers keeps the channels.
+      // Before the caption, so the save it triggers keeps everything.
       _pendingRestore = saved;
+      _restoredWithChannels = false;
+      _restoredClipBytes = saved.clipBytes;
       _caption.text = saved.caption;
       _update(() {
-        _restoredWithChannels = false;
         if (_openSends.where(_isAgain).firstOrNull case final send?) {
           _bringBackTime(send.scheduledAt);
           // Known without asking, so no channel is ticked and sent twice.
-          _sayHalfSent(send.acceptedParts > 0 && _wouldRepeat(send));
+          if (send.isReminderHalf) _sayWhatIsLeft(send);
         }
         if (_connections != null) _applyConnections();
       });
@@ -76,17 +78,15 @@ extension _WebComposerFormAndSets on _WebComposerScreenState {
   // - it cannot say: what may be the same post waits, and any other one goes
   //   out while the send stays known.
 
-  /// Whether the form is [send] once more: the same clip for the same
-  /// accounts, whatever the words are now. Until Post is pressed, a form that
-  /// came back with its words is that send too, also while another clip was
-  /// already chosen.
-  bool _isAgain(WebComposerOpenSend send) =>
-      send.accountSet == _formAccountSet &&
-      (send.clipBytes == _fileSize ||
-          (_phase == _SubmitPhase.idle && _cameBackAs(send)));
+  /// The size of this form's clip. Until one is chosen, a form that came back
+  /// still stands for the clip it had.
+  int? get _clipBytes =>
+      _fileSize ?? (_restoredWithChannels == null ? null : _restoredClipBytes);
 
-  bool _cameBackAs(WebComposerOpenSend send) =>
-      _restoredWithChannels != null && _hasWordsOf(send);
+  /// Whether the form is [send] once more: the same clip for the same
+  /// accounts, whatever the words are now.
+  bool _isAgain(WebComposerOpenSend send) =>
+      send.accountSet == _formAccountSet && send.clipBytes == _clipBytes;
 
   bool _hasWordsOf(WebComposerOpenSend send) =>
       _caption.text.trim() == send.caption.trim();
@@ -223,53 +223,74 @@ extension _WebComposerFormAndSets on _WebComposerScreenState {
   }
 
   /// PostDee has [reached] of [send] and not the rest. A form that is that
-  /// send once more loses those channels: what is left of it, when still
-  /// ticked, keeps its name, and a form that came back for nothing else is
-  /// emptied. Any other form stays as it is, and the page says what became of
-  /// the send.
+  /// send once more loses those channels, and is emptied when it came back for
+  /// nothing else. The reminder half keeps the name, so both show as one post;
+  /// anything else that is left gets a new one, since the server takes the
+  /// name of a reminder post only once. Any other form stays as it is, and the
+  /// page says what became of the send.
   void _takeOff(
       WebComposerOpenSend send, Iterable<WebComposerPostGroup> reached) {
     final left = send.without(reached);
-    final missing = [for (final post in left.posts) ...post.platforms];
-    final sent = {for (final post in reached) ...post.platforms};
     final again = _isAgain(send);
-    final rest = again && missing.any(_isTicked);
-    final halfSent = rest && left.acceptedParts > 0;
+    final keepsName = again && left.isReminderHalf && _sharesChannel(left);
     _postedSomething = true;
-    _replaceOpenSend(send, rest ? left : null);
+    _replaceOpenSend(send, keepsName ? left : null);
     _update(() {
-      if (!halfSent) _lastPostMissing = {...?_lastPostMissing, ...missing};
-      if (!again) return;
-      _selected.removeAll(sent);
-      _pendingRestore = _pendingRestore
-          ?.without({for (final platform in sent) platform.apiValue});
-      _sayHalfSent(halfSent);
+      if (again) {
+        final sent = {for (final post in reached) ...post.platforms};
+        _selected.removeAll(sent);
+        _pendingRestore = _pendingRestore
+            ?.without({for (final platform in sent) platform.apiValue});
+        _submitError = null;
+        _submitErrorOffersCalendar = false;
+      }
+      _sayWhatIsLeft(left);
     });
-    if (again &&
-        _cameBackAs(send) &&
-        _selected.isEmpty &&
-        (_pendingRestore?.platforms.isEmpty ?? true)) {
-      _clearForm(withTime: true);
+    if (again && _ticked.isEmpty) {
+      if (_restoredWithChannels != null && _hasWordsOf(send)) {
+        _clearForm(withTime: true);
+      } else if (_timeCameBack) {
+        _update(_clearTime);
+      }
     }
     _rememberForm();
   }
+
+  Iterable<SocialPlatform> get _ticked =>
+      composerChannelOrder.where(_isTicked);
 
   bool _isTicked(SocialPlatform platform) =>
       _selected.contains(platform) ||
       (_pendingRestore?.platforms.contains(platform.apiValue) ?? false);
 
-  void _sayHalfSent(bool halfSent) {
-    _submitError = halfSent ? _halfSentText() : null;
-    _submitErrorOffersCalendar = halfSent;
+  /// Inside setState: PostDee has what is not in [left] of an earlier send.
+  /// Says how to send the reminder half when only that is ticked, else names
+  /// the channels it did not reach above the caption.
+  void _sayWhatIsLeft(WebComposerOpenSend left) {
+    _arrivedSends = {..._arrivedSends}..remove(left.requestId);
+    if (_isRestOf(left)) {
+      _submitError = _halfSentText();
+      _submitErrorOffersCalendar = true;
+    } else {
+      _arrivedSends[left.requestId] = {
+        for (final post in left.posts) ...post.platforms,
+      };
+    }
   }
+
+  /// Whether the form is the reminder half of [send] and nothing else.
+  bool _isRestOf(WebComposerOpenSend send) =>
+      send.isReminderHalf &&
+      _wouldRepeat(send) &&
+      _ticked.every((platform) =>
+          send.posts.any((post) => post.platforms.contains(platform)));
 
   /// Why nothing left although Post was pressed: an earlier send turned out
   /// to be there. Said before anything else goes out, so the member never
   /// makes that post a second time.
   String _arrivedText() {
     if (_selected.isEmpty) return _alreadySentText();
-    final rest = _openSends.where(_wouldRepeat).firstOrNull;
-    return (rest?.acceptedParts ?? 0) > 0
+    return _openSends.any(_isRestOf)
         ? _halfSentText()
         : _t(
             'โพสต์ครั้งก่อนส่งถึง PostDee แล้ว โพสต์นี้ยังไม่ได้ส่ง กดปุ่มเดิมอีกครั้งเพื่อส่ง',
@@ -323,13 +344,16 @@ extension _WebComposerFormAndSets on _WebComposerScreenState {
       _channelSetNotice = null;
       _submitError = null;
       _submitErrorOffersCalendar = false;
-      if (!withTime) return;
-      _timeCameBack = false;
-      _scheduled = false;
-      _scheduleDate = _requestedDay();
-      _scheduleTime = null;
-      _scheduleError = null;
+      if (withTime) _clearTime();
     });
+  }
+
+  void _clearTime() {
+    _timeCameBack = false;
+    _scheduled = false;
+    _scheduleDate = _requestedDay();
+    _scheduleTime = null;
+    _scheduleError = null;
   }
 
   // ------------------------------------------------------ saved channel sets

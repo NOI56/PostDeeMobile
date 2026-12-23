@@ -173,8 +173,9 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   List<WebComposerOpenSend> _openSends = const [];
   // The question what became of them, on its way.
   Future<_OpenSendsAnswer>? _asking;
-  // One of them did arrive, except for these channels; null says nothing.
-  Set<SocialPlatform>? _lastPostMissing;
+  // Those that did arrive, by name, each with the channels it did not reach.
+  // Said above the caption.
+  Map<String, Set<SocialPlatform>> _arrivedSends = const {};
 
   XFile? _file;
   int? _fileSize;
@@ -242,10 +243,11 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   // The caption and channels kept on this device for a tab closed by
   // accident. [_pendingRestore] holds channels brought back before the
   // channel list arrived; [_restoredWithChannels] is non-null while the
-  // "brought back" line shows.
+  // "brought back" line shows, and [_restoredClipBytes] is the clip it had.
   late final WebComposerFormMemory _formMemory;
   WebComposerSavedForm? _pendingRestore;
   bool? _restoredWithChannels;
+  int? _restoredClipBytes;
 
   @override
   void initState() {
@@ -660,6 +662,8 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
             'The browser could not read this video. Try another MP4 file.');
       });
     }
+    // Another clip makes the form another post, also for the next visit.
+    if (_openSends.isNotEmpty) _rememberForm();
   }
 
   /// Why [platform] cannot take this clip, as app copy, or null. Only the
@@ -1334,7 +1338,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       _submitNote = null;
       _cancelRequested = false;
       _uploadFraction = null;
-      _lastPostMissing = null;
+      _arrivedSends = const {};
     });
     try {
       final answer = await _askAboutOpenSends();
@@ -2085,9 +2089,11 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (_lastPostMissing case final missing?) ...[
+                if (_arrivedSends.isNotEmpty) ...[
                   WebComposerReachedLine(
-                      notSentTo: missing,
+                      notSentTo: {
+                        for (final missing in _arrivedSends.values) ...missing,
+                      },
                       onOpenCalendar: _busy ? null : _openCalendar),
                   const SizedBox(height: AppTheme.spaceXs),
                 ],

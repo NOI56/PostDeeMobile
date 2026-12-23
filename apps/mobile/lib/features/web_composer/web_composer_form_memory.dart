@@ -23,6 +23,7 @@ class WebComposerSavedForm {
     this.platforms = const [],
     this.accountSet,
     this.openSends = const [],
+    this.clipBytes,
   });
 
   /// Empty only when nothing but [openSends] is kept.
@@ -35,9 +36,12 @@ class WebComposerSavedForm {
   /// off.
   final int? accountSet;
 
-  /// Sends whose answer never came, the last one first. This form may be one
-  /// of them.
+  /// Sends whose answer never came, the last one first.
   final List<WebComposerOpenSend> openSends;
+
+  /// The size of the clip chosen for it, if any. A page opened again has no
+  /// clip, and this tells which of [openSends] the form is once more.
+  final int? clipBytes;
 
   /// This form without the channels [sent], API values.
   WebComposerSavedForm without(Set<String> sent) => WebComposerSavedForm(
@@ -48,6 +52,7 @@ class WebComposerSavedForm {
         ],
         accountSet: accountSet,
         openSends: openSends,
+        clipBytes: clipBytes,
       );
 
   Map<String, Object?> toJson() => {
@@ -57,6 +62,7 @@ class WebComposerSavedForm {
         if (accountSet != null) 'accountSet': accountSet,
         if (openSends.isNotEmpty)
           'openSends': [for (final send in openSends) send.toJson()],
+        if (clipBytes != null) 'clipBytes': clipBytes,
       };
 
   /// Null for anything this page did not write.
@@ -65,6 +71,7 @@ class WebComposerSavedForm {
     final caption = raw['caption'];
     final platforms = raw['platforms'];
     final accountSet = raw['accountSet'];
+    final clipBytes = raw['clipBytes'];
     final rawSends = raw['openSends'];
     final openSends = [
       if (rawSends is List)
@@ -83,6 +90,7 @@ class WebComposerSavedForm {
       ],
       accountSet: accountSet is int && accountSet > 0 ? accountSet : null,
       openSends: openSends,
+      clipBytes: clipBytes is int ? clipBytes : null,
     );
   }
 }
@@ -196,6 +204,7 @@ class WebComposerFormMemory {
     required Iterable<String> platforms,
     int? accountSet,
     List<WebComposerOpenSend> openSends = const [],
+    int? clipBytes,
   }) {
     final owner = _currentOwner;
     if (owner == null || !_ready) return;
@@ -207,7 +216,8 @@ class WebComposerFormMemory {
         caption: caption,
         platforms: List.unmodifiable(platforms),
         accountSet: accountSet,
-        openSends: openSends);
+        openSends: openSends,
+        clipBytes: clipBytes);
     final encoded = jsonEncode(form.toJson());
     if (encoded == _written) return;
     _written = encoded;

@@ -55,6 +55,13 @@ class WebComposerOpenSend {
   /// Read back from this device, and PostDee has not told about it since.
   final bool earlierVisit;
 
+  /// Its automatic posts were accepted, and only the reminder one is left.
+  bool get isReminderHalf =>
+      acceptedParts > 0 && posts.isNotEmpty && posts.every(_isReminder);
+
+  static bool _isReminder(WebComposerPostGroup post) =>
+      post.platforms.any((platform) => platform.isReminder);
+
   /// What is left once PostDee has [reached] and is known not to have the
   /// rest.
   WebComposerOpenSend without(Iterable<WebComposerPostGroup> reached) {
@@ -71,8 +78,7 @@ class WebComposerOpenSend {
       acceptedParts: acceptedParts +
           posts
               .where((post) =>
-                  names.contains(post.requestId) &&
-                  !post.platforms.any((platform) => platform.isReminder))
+                  names.contains(post.requestId) && !_isReminder(post))
               .length,
       scheduledAt: scheduledAt,
     );

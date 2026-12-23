@@ -551,13 +551,13 @@ void main() {
   // and Facebook draft posts on 2026-12-15, so no summary may offer them.
   test('no summary offers private, unlisted or Facebook draft posts (1.5)', () {
     const words = {
-      'th': (public: 'สาธารณะ', draft: 'ร่าง', free: 'แพ็กเกจฟรี'),
-      'en': (public: 'public', draft: 'draft', free: 'free plan'),
-      'vi': (public: 'công khai', draft: 'nháp', free: 'gói miễn phí'),
-      'tl': (public: 'pampubliko', draft: 'draft', free: 'libreng plan'),
-      'ja': (public: '公開', draft: '下書き', free: '無料プラン'),
-      'es': (public: 'públic', draft: 'borrador', free: 'plan gratis'),
-      'pt': (public: 'públic', draft: 'rascunho', free: 'plano grátis'),
+      'th': (public: 'สาธารณะ', draft: 'ร่าง', free: 'แพ็กเกจฟรี', after: 'หลังแพ็กเกจที่ชำระเงินสิ้นสุด'),
+      'en': (public: 'public', draft: 'draft', free: 'free plan', after: 'After a paid plan ends'),
+      'vi': (public: 'công khai', draft: 'nháp', free: 'gói miễn phí', after: 'Sau khi gói trả phí kết thúc'),
+      'tl': (public: 'pampubliko', draft: 'draft', free: 'libreng plan', after: 'Pagkatapos ng bayad na plan'),
+      'ja': (public: '公開', draft: '下書き', free: '無料プラン', after: '有料プランの終了後'),
+      'es': (public: 'públic', draft: 'borrador', free: 'plan gratis', after: 'Cuando termina un plan de pago'),
+      'pt': (public: 'públic', draft: 'rascunho', free: 'plano grátis', after: 'Quando um plano pago termina'),
     };
     final oldChoice = RegExp(
         r'\b(?:private|unlisted)\b|แบบส่วนตัว|ไม่แสดงต่อสาธารณะ|非公開|限定公開|'
@@ -583,6 +583,10 @@ void main() {
               reason: '$code: $line');
         }
       }
+      // A member whose paid plan ended keeps the public audience until they
+      // reconnect (memberPostingProvider.ts), so the free plan's own choice
+      // of audience is not promised without that exception.
+      expect(terms, contains(word.after), reason: code);
       // YouTube; Instagram, Facebook and Threads; TikTok on paid plans.
       final public = bullets(terms)
           .where((line) => line.toLowerCase().contains(word.public))

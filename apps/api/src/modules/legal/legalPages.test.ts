@@ -134,6 +134,9 @@ describe('public legal pages', () => {
 
     expect(terms).toContain('เผยแพร่แบบสาธารณะทุกช่องทาง');
     expect(terms).toContain('แพ็กเกจฟรี คุณเลือกเองทุกโพสต์ว่าใครดูได้');
+    // memberPostingProvider.ts: BASIC keeps the paid connection for a while.
+    expect(terms).toContain('ยกเว้นหลังแพ็กเกจที่ชำระเงินสิ้นสุด');
+    expect(termsEn).toContain('The exception is after a paid plan ends');
     expect(terms).toContain('ในช่วงที่โพสต์ตรงปิดอยู่ แอปจะส่งคลิปเป็นร่างเข้า TikTok แทน');
     expect(terms).not.toMatch(/Private\/Unlisted|เผยแพร่หรือเก็บเป็นร่าง|เลือกส่งเป็นร่าง/);
     expect(termsEn).toContain('published publicly on every channel');

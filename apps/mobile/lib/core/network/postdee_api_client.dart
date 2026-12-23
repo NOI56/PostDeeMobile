@@ -388,11 +388,15 @@ class PostDeeApiClient with ReminderApiCalls {
     return _readLinkInBioProfile(response);
   }
 
+  /// [madeFrom] names the page this one was made from, with a null time when
+  /// there was none: the server then refuses with
+  /// `LINK_IN_BIO_CHANGED_ELSEWHERE` once another device changed it.
   Future<LinkInBioProfileResult> publishLinkInBioProfile({
     required String storeName,
     required String slug,
     required List<LinkInBioLinkResult> links,
     LinkInBioAppearance? appearance,
+    ({DateTime? updatedAt})? madeFrom,
   }) async {
     Map<String, Object?>? appearanceJson;
     try {
@@ -410,6 +414,8 @@ class PostDeeApiClient with ReminderApiCalls {
       'slug': slug,
       'links': links.map((link) => link.toJson()).toList(growable: false),
       if (appearanceJson != null) 'appearance': appearanceJson,
+      if (madeFrom != null)
+        'expectedUpdatedAt': madeFrom.updatedAt?.toUtc().toIso8601String(),
     });
     final profile = _readLinkInBioProfile(response);
     if (!profile.isPublished) {

@@ -406,6 +406,8 @@ void main() {
     await _tap(tester, 'link-in-bio-link-save');
     pending.complete(_profile());
     await tester.pumpAndSettle();
+    // The page has other links than this new copy, so the seller chooses.
+    await _tap(tester, 'link-in-bio-keep-copy');
     expect(find.text('ลิงก์ใหม่ยังไม่เผยแพร่'), findsOneWidget);
     expect(find.text('https://example.com/local'), findsOneWidget);
     expect(find.text('https://example.com/shop'), findsNothing);

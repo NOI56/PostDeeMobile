@@ -33,6 +33,7 @@ import 'link_in_bio_ui_motion.dart';
 import 'link_in_bio_validation.dart';
 import 'link_in_bio_theme_access.dart';
 
+part 'link_in_bio_page_versions.dart';
 part 'link_in_bio_web_layout.dart';
 
 typedef LinkInBioProfileLoader = Future<LinkInBioProfileResult?> Function();
@@ -76,6 +77,7 @@ class LinkInBioScreen extends StatefulWidget {
     this.loadImage,
     this.protectDraftImages,
     this.sessionStore,
+    this.apiClient,
     this.webLayout = false,
   });
 
@@ -95,6 +97,9 @@ class LinkInBioScreen extends StatefulWidget {
   final LinkInBioImageLoader? loadImage;
   final LinkInBioDraftImageProtector? protectDraftImages;
   final PostDeeAuthSessionStore? sessionStore;
+
+  /// Replaces the account's own client; the closures above win over it.
+  final PostDeeApiClient? apiClient;
 
   /// The wide website's two-pane page (editor tabs beside a live phone
   /// preview, see `link_in_bio_web_layout.dart`) instead of the phone's
@@ -134,6 +139,10 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
   final _imageRevision = ValueNotifier<int>(0);
   final Set<String> _loadingImages = {};
   LinkInBioProfileResult? _profile;
+  // The account's page the copy in the editor was made from, and whether the
+  // seller still has to choose between the two (link_in_bio_page_versions).
+  LinkInBioDraftBase? _draftBase;
+  bool _copyChoiceNeeded = false;
   bool _hasLoadedDraft = false;
   bool _hasLocalDraft = false;
   bool _hasLoadedStoreContent = false;
@@ -188,6 +197,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
         enabledLinkIds: {..._enabledLinkIds},
         customLinks: List.of(_customLinks),
         appearance: _appearance,
+        basedOn: _draftBase,
       );
   String get _draftStatusText => _pendingDraftSaves > 0
       ? 'กำลังบันทึกร่างในเครื่อง...'
@@ -256,7 +266,10 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
     } catch (_) {/* Server protection is already confirmed. */}
   }
 
-  Future<bool> _persistDraft(LinkInBioDraft draft, int version) {
+  /// A [quiet] save is the screen's own, so its failure says nothing: the
+  /// next edit saves again.
+  Future<bool> _persistDraft(LinkInBioDraft draft, int version,
+      {bool quiet = false}) {
     final result = Completer<bool>();
     _pendingDraftSaves++;
     _draftSaveQueue = _draftSaveQueue.then(
@@ -299,7 +312,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                   }
                 }
               } catch (error) {
-                if (_ownerStillCurrent && version == _editVersion) {
+                if (!quiet && _ownerStillCurrent && version == _editVersion) {
                   _draftSaveFailed = true;
                   _errorMessage = _draftErrorMessage(error,
                       fallbackMessage: 'บันทึกร่างไม่สำเร็จ กรุณาลองใหม่');
@@ -322,7 +335,9 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
 
   bool get _hasUnpublishedChanges {
     final profile = _profile;
-    if (profile == null || !profile.isPublished) return false;
+    if (profile == null || !profile.isPublished || _copyChoiceNeeded) {
+      return false;
+    }
     return _storeNameController.text.trim() != profile.storeName ||
         _slugController.text.trim() != profile.slug ||
         jsonEncode(_activeLinks.map((link) => link.toJson()).toList()) !=
@@ -337,7 +352,8 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
     _sessionStore = widget.sessionStore ?? PostDeeAuthSessionStore.instance;
     _screenSession = _sessionStore.captureSession();
     _ownerUserId = _sessionStore.session.stableUserId;
-    _apiClient = PostDeeApiClient(sessionBinding: _screenSession);
+    _apiClient =
+        widget.apiClient ?? PostDeeApiClient(sessionBinding: _screenSession);
     _sessionStore.addListener(_handleSessionChanged);
     WidgetsBinding.instance.addObserver(this);
     _draftStore = widget.draftStore ??
@@ -456,6 +472,8 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
       _appearance = const LinkInBioAppearance();
       _images.clear();
       _profile = null;
+      _draftBase = null;
+      _copyChoiceNeeded = false;
       _hasLocalDraft = false;
       _isLoading = false;
       _isBusy = false;
@@ -651,6 +669,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
           if (_editVersion == editVersion) {
             setState(() {
               _applyDraft(draft);
+              _draftBase = draft.basedOn;
               _savedDraftSignature = _draftSignature(draft);
             });
           }
@@ -669,19 +688,11 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
       final profile =
           await (widget.loadProfile ?? _apiClient.loadLinkInBioProfile)();
       if (!_ownerStillCurrent) return;
+      _takePage(profile, editorFree: _editVersion == editVersion);
       setState(() {
-        _profile = profile;
-        _hasConfirmedProfile = true;
-        _profileLoadFailed = false;
         _publicationUncertain = false;
         if (publicationWasUncertain && profile?.isPublished == true) {
           _step = 1;
-        }
-        if (!_hasLocalDraft &&
-            _editVersion == 0 &&
-            _editVersion == editVersion &&
-            profile != null) {
-          _applyDraft(_profileDraft(profile));
         }
         _synchronizeFreshStoreName();
       });
@@ -713,21 +724,13 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
       // A publish, unpublish or full load that started meanwhile owns the
       // newer answer, so this one is dropped.
       if (!_ownerStillCurrent || generation != _profileReadGeneration) return;
-      setState(() {
-        _profile = profile;
-        _hasConfirmedProfile = true;
-        _profileLoadFailed = false;
-        if (!_hasLocalDraft &&
-            _editVersion == 0 &&
-            _editVersion == editVersion &&
-            !_isBusy &&
-            _pendingDraftSaves == 0 &&
-            snapshot == _editorSnapshot &&
-            profile != null) {
-          _applyDraft(_profileDraft(profile));
-        }
-        _synchronizeFreshStoreName();
-      });
+      _takePage(profile,
+          editorFree: _editVersion == editVersion &&
+              !_isBusy &&
+              _pendingDraftSaves == 0 &&
+              snapshot == _editorSnapshot &&
+              !_ownedModals.any((route) => route.isActive));
+      setState(_synchronizeFreshStoreName);
       unawaited(_loadDraftImages());
     } catch (_) {
       // A failed background re-check keeps the last confirmed answer and the
@@ -936,6 +939,21 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
 
   Future<void> _publish() async {
     if (!_canEdit || _isLoading || _publicationUncertain) return;
+    if (_draftBase == null) {
+      // The copy was not compared with the account's page yet: the first
+      // read failed, or an earlier app version saved the copy.
+      await _loadProfile();
+      if (!_canEdit || _isLoading) return;
+      if (_draftBase == null && !_copyChoiceNeeded) {
+        _showStatus();
+        return;
+      }
+    }
+    if (_copyChoiceNeeded) {
+      setState(() => _errorMessage = _chooseCopyFirst);
+      _showStatus();
+      return;
+    }
     final validation = _publishValidation();
     if (validation != null) {
       setState(() => _errorMessage = validation);
@@ -965,6 +983,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
       _noticeSuccess = false;
     });
     var requested = false;
+    var changedElsewhere = false;
     try {
       final subscription = await _refreshSubscription(force: true);
       if (!_ownerStillCurrent) return;
@@ -987,18 +1006,26 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
       if (!_ownerStillCurrent) return;
       _hasLocalDraft = true;
       requested = true;
-      final profile =
-          await (widget.publishProfile ?? _apiClient.publishLinkInBioProfile)(
+      final publish = widget.publishProfile;
+      final profile = publish != null
+          ? await publish(
               storeName: draft.storeName,
               slug: draft.slug,
               links: links,
-              appearance: draft.appearance);
+              appearance: draft.appearance)
+          : await _apiClient.publishLinkInBioProfile(
+              storeName: draft.storeName,
+              slug: draft.slug,
+              links: links,
+              appearance: draft.appearance,
+              madeFrom: (updatedAt: draft.basedOn?.updatedAt));
       if (!_ownerStillCurrent) return;
       if (!profile.isPublished || profile.publicUrl == null) {
         throw const ApiException('Publication was not confirmed');
       }
       setState(() {
         _profile = profile;
+        _draftBase = _baseOf(profile);
         _hasConfirmedProfile = true;
         _profileLoadFailed = false;
         _publicationUncertain = false;
@@ -1048,6 +1075,8 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
               error.statusCode != 408) ||
               (error.statusCode == 503 &&
                   error.code == 'LINK_IN_BIO_ENTITLEMENTS_UNAVAILABLE'));
+      changedElsewhere = error is ApiException &&
+          error.code == 'LINK_IN_BIO_CHANGED_ELSEWHERE';
       setState(() {
         _publicationUncertain = requested && !definitive;
         _errorMessage =
@@ -1070,6 +1099,13 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
     } finally {
       if (_ownerStillCurrent) setState(() => _isBusy = false);
       if (_ownerStillCurrent) _showStatus();
+    }
+    if (!changedElsewhere || !_ownerStillCurrent) return;
+    // Another device published or hid the page after this copy was made:
+    // read it, and let the seller choose when both changed.
+    await _loadProfile();
+    if (_ownerStillCurrent && !_copyChoiceNeeded && _errorMessage == null) {
+      setState(() => _errorMessage = _pageChangedElsewhere);
     }
   }
 
@@ -1110,11 +1146,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
       if (profile.isPublished) {
         throw const ApiException('Unpublishing was not confirmed');
       }
-      setState(() {
-        _profile = profile;
-        _hasConfirmedProfile = true;
-        _profileLoadFailed = false;
-      });
+      _takePage(profile);
       _message('หยุดเผยแพร่แล้ว ฉบับร่างของคุณยังอยู่');
     } catch (error) {
       if (!_ownerStillCurrent) return;
@@ -2233,6 +2265,11 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.stretch,
                                             children: [
+                                          if (_copyChoiceNeeded)
+                                            Padding(
+                                                padding: const EdgeInsets.only(
+                                                    bottom: 16),
+                                                child: _copyChoice()),
                                           if (_errorMessage != null &&
                                               !(_profileLoadFailed &&
                                                   _errorMessage ==

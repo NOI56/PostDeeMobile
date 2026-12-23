@@ -73,6 +73,34 @@ void main() {
     });
   }
 
+  test('publish names the page it was made from only when asked to', () async {
+    final bodies = <Map<String, Object?>>[];
+    await _withServer((client) async {
+      Future<void> publish(({DateTime? updatedAt})? madeFrom) =>
+          client.publishLinkInBioProfile(
+              storeName: 'ร้านมินา',
+              slug: 'mina-shop',
+              links: const [
+                LinkInBioLinkResult(
+                    id: 'shop',
+                    title: 'ร้านค้า',
+                    url: 'https://example.com/shop')
+              ],
+              madeFrom: madeFrom);
+      await publish(null);
+      await publish((updatedAt: null));
+      await publish((updatedAt: DateTime.utc(2026, 12, 23, 1, 2, 3, 456)));
+    }, (request) async {
+      bodies.add((jsonDecode(await utf8.decoder.bind(request).join()) as Map)
+          .cast<String, Object?>());
+      return {'status': 'ok', 'profile': _profile()};
+    });
+    expect(bodies[0], isNot(contains('expectedUpdatedAt')));
+    expect(bodies[1], containsPair('expectedUpdatedAt', null));
+    expect(bodies[2],
+        containsPair('expectedUpdatedAt', '2026-12-23T01:02:03.456Z'));
+  });
+
   test('older profile responses receive legacy appearance defaults', () {
     final profile = LinkInBioProfileResult.fromJson(_profile(),
         apiBaseUri: Uri.parse('https://api.example.com'));

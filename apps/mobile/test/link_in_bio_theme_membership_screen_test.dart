@@ -23,6 +23,8 @@ import 'link_in_bio_test_navigation.dart';
 const _owner = 'theme-member-owner';
 const _premium = 'dimensional-clay-mint';
 
+final _pageTime = DateTime.utc(2026, 11, 3);
+
 class _Drafts implements LinkInBioDraftStore {
   _Drafts({LinkInBioAppearance appearance = const LinkInBioAppearance()})
       : value = LinkInBioDraft(
@@ -34,7 +36,10 @@ class _Drafts implements LinkInBioDraftStore {
                   id: 'shop', title: 'สินค้า', url: 'https://example.com/shop')
             ],
             enabledLinkIds: {'shop'},
-            appearance: appearance);
+            appearance: appearance,
+            // Edits made here on the page [_Fixture.result] returns.
+            basedOn: LinkInBioDraftBase(
+                updatedAt: _pageTime, content: 'before the edits'));
   LinkInBioDraft value;
   int writes = 0;
   @override
@@ -82,7 +87,7 @@ class _Fixture {
           ],
           appearance: appearance,
           isPublished: true,
-          updatedAt: DateTime.utc(2026, 11, 3),
+          updatedAt: _pageTime,
           publicPath: '/p/theme-shop',
           publicUrl: Uri.parse('https://example.com/p/theme-shop'));
   Widget app({String language = 'th', bool dark = false, double scale = 1}) {

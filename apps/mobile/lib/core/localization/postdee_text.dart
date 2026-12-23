@@ -8,6 +8,7 @@ import 'postdee_copy_facebook_page.dart';
 import 'postdee_copy_channel_ready.dart';
 import 'postdee_copy_connect_first_guide.dart';
 import 'postdee_copy_clear_failures.dart';
+import 'postdee_copy_full_check.dart';
 import 'postdee_copy_notice_card.dart';
 import 'postdee_copy_web_post_panel.dart';
 import 'postdee_copy_web_composer_batch2.dart';
@@ -132,6 +133,7 @@ final postDeeUiTranslations = Map<String, (String, String)>.unmodifiable({
   ...connectFirstGuideUiTranslations,
   ...noticeCardUiTranslations,
   ...clearFailureUiTranslations,
+  ...fullCheckUiTranslations,
   ...webPostPanelUiTranslations,
   ...webComposerBatch2UiTranslations,
   ...webHomeConnectUiTranslations,

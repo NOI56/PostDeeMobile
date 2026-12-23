@@ -266,6 +266,7 @@ extension _LinkInBioWebLayout on _LinkInBioScreenState {
                       style: AppTheme.labelText
                           .copyWith(color: AppTheme.accentCyanInk))),
             ])),
+      if (_copyChoiceNeeded) _copyChoice(),
       if (_errorMessage != null &&
           !(_profileLoadFailed &&
               _errorMessage == _LinkInBioScreenState._profileLoadFailure))

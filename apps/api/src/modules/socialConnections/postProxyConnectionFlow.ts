@@ -4,6 +4,7 @@ import { reportMonitoringError } from '../../monitoring/sentryMonitoring.js';
 import type { AuthUser } from '../auth/authTypes.js';
 import {
   PostProxyApiError,
+  PostProxyRequestError,
   type PostProxyClient,
   type PostProxyPlacement,
   type PostProxyPlatform,
@@ -268,7 +269,8 @@ export const createPostProxyConnectionFlow = ({
   now,
   findTransferableHolder,
   onAccountLeft,
-  groupCreateRetryDelayMs = 250
+  groupCreateRetryDelayMs = 250,
+  profileLookupTimeoutMs = 5_000
 }: {
   settings: PostProxyConnectionSettings;
   store: SocialConnectionStore;
@@ -277,10 +279,14 @@ export const createPostProxyConnectionFlow = ({
   findTransferableHolder: TransferableHolderFinder;
   // A saved PostProxy account left its slot without a disconnect request: a
   // connect saved a different account into the slot, or refresh found its
-  // profile gone from the group. Waiting posts bound to it are cancelled
-  // there. Best effort: a failure never changes the connect answer.
+  // profile gone from the group (confirmed, see confirmProfileGone). Waiting
+  // posts bound to it are cancelled there. Best effort: a failure never
+  // changes the connect answer.
   onAccountLeft?: (previous: SocialConnection) => Promise<void>;
   groupCreateRetryDelayMs?: number;
+  // How long a refresh waits for confirmProfileGone's answer. The app gives a
+  // refresh 20 seconds, less than the client's own request timeout.
+  profileLookupTimeoutMs?: number;
 }) => {
   const { client } = settings;
   const returnBase = settings.publicApiBaseUrl.replace(/\/+$/, '');
@@ -445,15 +451,65 @@ export const createPostProxyConnectionFlow = ({
     return kept;
   };
 
-  // A group PostProxy confirms it no longer has lists as empty, so its rows
-  // read as gone.
-  const listGroupProfiles = async (groupId: string) => {
+  // Undefined: PostProxy confirms it no longer has the group, so every row in
+  // it reads as gone.
+  const listGroupProfiles = async (groupId: string): Promise<PostProxyProfile[] | undefined> => {
     try {
       return await readGroupProfiles(groupId);
     } catch (error) {
-      if (isPostProxyNotFound(error) && await confirmGroupMissing(groupId)) return [];
+      if (isPostProxyNotFound(error) && await confirmGroupMissing(groupId)) return undefined;
       throw error;
     }
+  };
+
+  // Whether a listed or looked-up profile is still the account the row saved
+  // (Facebook rows hold the Page, which profiles do not name).
+  const isSavedAccount = (existing: SocialConnection, profile: PostProxyProfile) =>
+    profile.platform === postProxySlugOf(existing.platform) &&
+    (existing.platform === 'FACEBOOK_REELS' || !existing.externalAccountId || !profile.platformId ||
+      profile.platformId === existing.externalAccountId);
+
+  const lookUpProfile = async (profileId: string) => {
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      return await Promise.race([
+        client.getProfile(profileId),
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(
+            () => reject(new PostProxyRequestError({ operation: 'getProfile', kind: 'timeout' })), profileLookupTimeoutMs
+          );
+        })
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  // Whether a saved profile its group's list left out is really gone. The
+  // list alone is not proof (full code check 2026-12-23, S6): treating it as
+  // one costs the member the channel and its waiting posts. Only "not found",
+  // or an answer naming another group, says so. Anything else keeps the row
+  // for the next refresh and logs one line, never an id or a name; an answer
+  // about the saved account comes back too, for its sign-in status.
+  const confirmProfileGone = async (
+    existing: SocialConnection,
+    groupId: string
+  ): Promise<{ gone: boolean; profile?: PostProxyProfile }> => {
+    let found: PostProxyProfile | undefined;
+    let reason: string;
+    try {
+      const profile = await lookUpProfile(existing.postPeerAccountId);
+      if (profile.profileGroupId !== undefined && profile.profileGroupId !== groupId) return { gone: true };
+      if (isSavedAccount(existing, profile)) found = profile;
+      reason = found ? 'still_there' : 'account_changed';
+    } catch (error) {
+      if (isPostProxyNotFound(error)) return { gone: true };
+      reason = error instanceof PostProxyApiError || error instanceof PostProxyRequestError ? error.kind : 'unknown';
+    }
+    console.warn('PostProxy list left out a saved profile', {
+      code: 'SOCIAL_POSTPROXY_PROFILE_NOT_LISTED', platform: existing.platform, reason
+    });
+    return { gone: false, ...(found ? { profile: found } : {}) };
   };
 
   const connectInGroup = async ({ authUser, platform, setNumber, returnTarget, instagramLogin, groupId }: {
@@ -556,7 +612,7 @@ export const createPostProxyConnectionFlow = ({
     if (attempt.provider !== 'POSTPROXY' || !group || group.groupId !== attempt.profileId) {
       return { outcome: expired('attempt_profile_changed') };
     }
-    return { attempt, profiles: await listGroupProfiles(group.groupId) };
+    return { attempt, profiles: await listGroupProfiles(group.groupId) ?? [] };
   };
 
   const attemptProfile = (attempt: SocialConnectAttempt, profiles: PostProxyProfile[]) =>
@@ -791,10 +847,12 @@ export const createPostProxyConnectionFlow = ({
   };
 
   // Ordinary refresh upkeep: a PostProxy row whose profile left its group is
-  // removed; a renamed account updates its display name; a profile that is
-  // not active marks the row disconnected (and an active one clears that).
-  // PostPeer rows stay untouched (they read as "reconnect needed"). `skip`
-  // holds the slots this refresh just completed.
+  // removed (a profile only missing from the list is asked for first; a group
+  // without an entry in `profilesByGroup` is confirmed gone); a renamed
+  // account updates its display name; a profile that is not active marks the
+  // row disconnected (and an active one clears that). PostPeer rows stay
+  // untouched (they read as "reconnect needed"). `skip` holds the slots this
+  // refresh just completed.
   const reconcile = async (
     userId: string,
     connections: SocialConnection[],
@@ -802,27 +860,35 @@ export const createPostProxyConnectionFlow = ({
     profilesByGroup: Map<string, PostProxyProfile[]>,
     skip: Array<{ platform: SocialConnectionPlatform; setNumber: number }> = []
   ) => {
-    for (const existing of connections) {
-      if (readConnectionProvider(existing) !== 'POSTPROXY') continue;
-      const setNumber = readConnectionSetNumber(existing);
-      if (skip.some((slot) => slot.platform === existing.platform && slot.setNumber === setNumber)) continue;
-      const group = groups.find((candidate) => candidate.setNumber === setNumber);
-      const profile = (group ? profilesByGroup.get(group.groupId) ?? [] : []).find((candidate) =>
-        candidate.id === existing.postPeerAccountId &&
-        candidate.platform === postProxySlugOf(existing.platform) &&
-        (existing.platform === 'FACEBOOK_REELS' || !existing.externalAccountId || !candidate.platformId ||
-          candidate.platformId === existing.externalAccountId));
+    const rows = connections.filter((existing) => readConnectionProvider(existing) === 'POSTPROXY' &&
+      !skip.some((slot) => slot.platform === existing.platform && slot.setNumber === readConnectionSetNumber(existing)));
+    // Looked up together, so a slow PostProxy holds the refresh for one
+    // timeout, not one per missing channel.
+    const checked = await Promise.all(rows.map(async (existing): Promise<{
+      existing: SocialConnection; gone: boolean; profile?: PostProxyProfile;
+    }> => {
+      const group = groups.find((candidate) => candidate.setNumber === readConnectionSetNumber(existing));
+      const profiles = group && profilesByGroup.get(group.groupId);
+      // No group: the row cannot post, and there is no list to doubt.
+      if (!group || !profiles) return { existing, gone: true };
+      const listed = profiles.find((candidate) => candidate.id === existing.postPeerAccountId);
+      if (!listed) return { existing, ...await confirmProfileGone(existing, group.groupId) };
+      // A listed profile that is now another account is not the saved one.
+      return isSavedAccount(existing, listed) ? { existing, gone: false, profile: listed } : { existing, gone: true };
+    }));
+    for (const { existing, gone, profile } of checked) {
       const expected = {
         userId,
         platform: existing.platform,
         expectedPostPeerAccountId: existing.postPeerAccountId,
         expectedExternalAccountId: existing.externalAccountId
       };
-      if (!profile) {
+      if (gone) {
         await store.reconcileExistingConnection(expected);
         await notifyAccountLeft(existing);
         continue;
       }
+      if (!profile) continue;
       await syncProviderDisconnected(userId, existing, profile);
       // Facebook keeps the Page name; profiles carry the account name.
       const displayName = existing.platform === 'FACEBOOK_REELS'
@@ -857,7 +923,10 @@ export const createPostProxyConnectionFlow = ({
     // Capture known identities before asking PostProxy, like PostPeer refresh.
     const connections = await store.listConnections({ userId });
     const profilesByGroup = new Map<string, PostProxyProfile[]>();
-    for (const group of groups) profilesByGroup.set(group.groupId, await listGroupProfiles(group.groupId));
+    for (const group of groups) {
+      const profiles = await listGroupProfiles(group.groupId);
+      if (profiles) profilesByGroup.set(group.groupId, profiles);
+    }
 
     let consumed = false;
     let trace: SocialConnectionTraceFields = { outcome: attempt ? 'no_new_integration' : 'reconciled' };

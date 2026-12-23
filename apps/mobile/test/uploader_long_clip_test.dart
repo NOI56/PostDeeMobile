@@ -6,6 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
+import 'package:postdee_mobile/core/network/api_error_message.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/shared/postdee_line_breaks.dart';
@@ -478,6 +479,68 @@ void main() {
       for (final platform in _allRows) {
         expect(_tooLong(platform), findsNothing, reason: platform);
       }
+    });
+
+    // Full check 2026-12-23: the card listed automatic channels only, so a
+    // clip too long for a reminder channel had no box, and the message named
+    // the brand's automatic channel.
+    group('for a reminder channel', () {
+      testWidgets('offers both ways out and trims it', (tester) async {
+        final harness = await _harness(tester)
+          ..connected = const ['TIKTOK', 'FACEBOOK_GROUP'];
+        await harness.seed(platforms: const {'FACEBOOK_GROUP'});
+        await harness.openClipStep(tester);
+        await _reveal(tester, _box);
+        expect(_key('uploader-clip-split-open'), findsOneWidget);
+        expect(_tooLong('FACEBOOK_GROUP'), findsOneWidget);
+        expect(_key('video-duration-TIKTOK'), findsNothing,
+            reason: 'not chosen for this post');
+
+        await tester.tap(_key('uploader-wizard-next'));
+        await tester.pumpAndSettle();
+        expect(_notice, findsOneWidget);
+        expect(find.textContaining('กลุ่ม Facebook ต้องใช้คลิปยาว'),
+            findsOneWidget);
+
+        await tester
+            .tap(await _reveal(tester, _key('video-duration-trim-to-fit')));
+        await tester.pumpAndSettle();
+        expect(_key('video-trim-choice-row-FACEBOOK_GROUP'), findsOneWidget);
+        final automatic = _key('video-trim-choice-automatic');
+        await tester.ensureVisible(automatic);
+        await tester.pumpAndSettle();
+        await tester.tap(automatic);
+        await tester.pumpAndSettle();
+        await _reveal(tester, _key('video-duration-FACEBOOK_GROUP'));
+        expect(
+            find.descendant(
+                of: _key('video-duration-FACEBOOK_GROUP'),
+                matching: find.text('ตัดเหลือ 1:29.5')),
+            findsOneWidget);
+        expect(_box, findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('beside an automatic one: split says why it cannot',
+          (tester) async {
+        // The server takes the two kinds only as separate posts, which the
+        // parts of a set cannot be; the seller hears it before the wait.
+        final harness = await _harness(tester)
+          ..connected = const ['TIKTOK', 'FACEBOOK_GROUP'];
+        await harness.seed(platforms: const {'TIKTOK', 'FACEBOOK_GROUP'});
+        await harness.openClipStep(tester);
+        await _reveal(tester, _box);
+        expect(_listedRows(), ['TIKTOK']);
+        expect(_tooLong('FACEBOOK_GROUP'), findsOneWidget);
+        await tester
+            .tap(await _reveal(tester, _key('uploader-clip-split-open')));
+        await tester.pumpAndSettle();
+        expect(find.byType(ClipSplitScreen), findsNothing);
+        expect(findDisplayText(reminderMixedSendMessage), findsOneWidget);
+        // Trim to fit still works: each kind goes as its own post.
+        expect(await _reveal(tester, _key('video-duration-trim-to-fit')),
+            findsOneWidget);
+      });
     });
 
     testWidgets('the split tile opens the split screen', (tester) async {

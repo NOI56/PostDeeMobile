@@ -530,7 +530,7 @@ void main() {
       // The lock stays; the note says only automatic posting needs a plan.
       expect(_key('profile-platform-plan-locked-INSTAGRAM_REELS'),
           findsOneWidget);
-      expect(_text('โพสต์อัตโนมัติต้องสมัครแพ็กเกจ ใช้การแจ้งเตือนให้โพสต์ได้ฟรี'),
+      expect(_text('แพ็กเกจฟรีใช้การแจ้งเตือนให้โพสต์ได้ ส่วนโพสต์อัตโนมัติต้องสมัครแพ็กเกจ'),
           findsNWidgets(2));
       expect(_key('profile-platform-plan-locked-action-INSTAGRAM_REELS'),
           findsNothing);

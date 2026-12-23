@@ -4,6 +4,7 @@ import '../../core/localization/postdee_localizations.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
+import '../platforms/social_platform.dart';
 import '../platforms/social_platform_kinds.dart';
 import '../shared/postdee_line_breaks.dart';
 import 'caption_localizations.dart';
@@ -194,6 +195,17 @@ String? _durationMessage(String message, String languageCode) {
   }
   final known = _durationMessages[base];
   if (known != null) return '${translated(known)}${translated(suffix)}';
+  // A reminder kind has its brand's limit under its own name.
+  for (final platform in SocialPlatform.values) {
+    final name = thaiChannelLabel(platform);
+    if (!platform.isReminder || !base.startsWith('$name ')) continue;
+    final brand = platform.brand.label;
+    final limit = _durationMessages[base.replaceFirst(name, brand)];
+    if (limit == null) return null;
+    final sentence = translated(limit)
+        .replaceFirst(brand, platform.localizedLabel(languageCode));
+    return '$sentence${translated(suffix)}';
+  }
   final tikTok = _wholeMatch(
       RegExp(
           r'^TikTok ต้องใช้คลิปยาวไม่เกิน (?:(\d+) นาที(?: (\d+) วินาที)?|(\d+) วินาที)$'),

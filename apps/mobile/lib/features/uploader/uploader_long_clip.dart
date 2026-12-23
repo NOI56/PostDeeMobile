@@ -25,15 +25,16 @@ class _LongClipGuideState {
 extension _UploaderLongClip on _UploaderScreenState {
   /// The channels the length card lists, in the card's order: the selected
   /// ones; with none selected the connected ones; with none connected
-  /// (nothing connected, still loading, or the load failed) all of them.
+  /// (nothing connected, still loading, or the load failed) every automatic
+  /// one.
   List<SocialPlatform> get _lengthGuidePlatforms {
     final selected = [
-      for (final platform in VideoDurationGuide.platforms)
+      for (final platform in VideoDurationGuide.listable)
         if (_selectedPlatforms.contains(platform)) platform,
     ];
     if (selected.isNotEmpty) return selected;
     final connected = [
-      for (final platform in VideoDurationGuide.platforms)
+      for (final platform in VideoDurationGuide.listable)
         if (_connectedPlatforms.contains(platform)) platform,
     ];
     return connected.isEmpty ? VideoDurationGuide.platforms : connected;

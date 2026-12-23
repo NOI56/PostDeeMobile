@@ -2365,6 +2365,11 @@ class _UploaderScreenState extends State<UploaderScreen>
     final sourceDuration = _videoDurationSeconds;
     var sourcePath = _localFilePathController.text.trim();
     if (sourceDuration == null || sourcePath.isEmpty) return;
+    // A set cannot hold both kinds (_reminderMixBlocked): said here, before
+    // the seller waits for the parts.
+    if (_selectionMixesReminderChannels) {
+      return _refuseSplitForReminderMix();
+    }
     final session = PostDeeAuthSessionStore.instance.captureSession();
     final owner = session.userId;
     final generation = ++_clipSplitGeneration;

@@ -293,10 +293,6 @@ const remindersUiTranslations = <String, (String, String)>{
     'Tự động đăng cần gói trả phí. Xem các gói',
     'Kailangan ng bayad na plan para sa awtomatikong pag-post. Tingnan ang mga plan'
   ),
-  'Automatic posting needs a paid plan. Reminders to post are free.': (
-    'Tự động đăng cần gói trả phí. Nhắc đăng bài thì miễn phí.',
-    'Kailangan ng bayad na plan para sa awtomatikong pag-post. Libre ang mga paalala para mag-post.'
-  ),
   // Owner's emulator walk, 2026-12-17: review, the send result, the
   // finish screen and the clip step's credit line.
   'PostDee will remind you when it is time. Then you post it in the {app} app yourself.': (
@@ -565,8 +561,6 @@ const remindersJapaneseUiTranslations = <String, String>{
   'Needs a paid plan. Tap to see plans.': '有料プランが必要です。タップしてプランを見る。',
   'Automatic posting needs a paid plan. See plans':
       '自動投稿には有料プランが必要です。プランを見る',
-  'Automatic posting needs a paid plan. Reminders to post are free.':
-      '自動投稿には有料プランが必要です。投稿のお知らせは無料です。',
   'PostDee will remind you when it is time. Then you post it in the {app} app yourself.':
       '時間になるとPostDeeがお知らせします。そのあと{app}アプリでご自身で投稿してください。',
   'Ready for you to post': '投稿の準備ができました',
@@ -773,8 +767,6 @@ const remindersSpanishUiTranslations = <String, String>{
       'Requiere un plan de pago. Toca para ver los planes.',
   'Automatic posting needs a paid plan. See plans':
       'Publicar automáticamente requiere un plan de pago. Ver planes',
-  'Automatic posting needs a paid plan. Reminders to post are free.':
-      'Publicar automáticamente requiere un plan de pago. Los recordatorios para publicar son gratis.',
   'PostDee will remind you when it is time. Then you post it in the {app} app yourself.':
       'PostDee te avisará cuando sea la hora. Luego publícalo tú en la app de {app}.',
   'Ready for you to post': 'Listo para que publiques',
@@ -981,8 +973,6 @@ const remindersPortugueseUiTranslations = <String, String>{
       'Exige um plano pago. Toque para ver os planos.',
   'Automatic posting needs a paid plan. See plans':
       'Publicar automaticamente exige um plano pago. Ver planos',
-  'Automatic posting needs a paid plan. Reminders to post are free.':
-      'Publicar automaticamente exige um plano pago. Os lembretes para publicar são grátis.',
   'PostDee will remind you when it is time. Then you post it in the {app} app yourself.':
       'O PostDee vai avisar quando for a hora. Depois, publique você mesmo no app do {app}.',
   'Ready for you to post': 'Pronto para você publicar',

@@ -52,24 +52,28 @@ class VideoDurationGuide extends StatelessWidget {
 
   /// The channels to list, normally the connected ones (owner decision
   /// 2026-12-06). Rows keep the card's own order. Null, an empty list, or a
-  /// list with none of the card's channels lists all of them.
+  /// list with none of the card's channels lists [platforms].
   final List<SocialPlatform>? visiblePlatforms;
 
-  /// Every channel the guide can list, in order.
-  static const platforms = _platforms;
-
-  /// The rows drawn: [platforms] filtered by [visiblePlatforms].
+  /// The rows drawn: [listable] filtered by [visiblePlatforms].
   List<SocialPlatform> get listedPlatforms {
     final visible = visiblePlatforms;
-    if (visible == null || visible.isEmpty) return _platforms;
+    if (visible == null || visible.isEmpty) return platforms;
     final listed = [
-      for (final platform in _platforms)
+      for (final platform in listable)
         if (visible.contains(platform)) platform,
     ];
-    return listed.isEmpty ? _platforms : listed;
+    return listed.isEmpty ? platforms : listed;
   }
 
-  static const _platforms = [
+  /// Every channel the guide can list, in order: [platforms], each followed
+  /// by its reminder kinds, which have its limit.
+  static final List<SocialPlatform> listable = [
+    for (final platform in platforms) ...kindsOf(platform),
+  ];
+
+  /// The channels listed while none is chosen or connected, in order.
+  static const platforms = [
     SocialPlatform.tiktok,
     SocialPlatform.facebookReels,
     SocialPlatform.instagramReels,

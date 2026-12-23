@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/features/uploader/post_quota_strip.dart';
 
 import 'support/web_composer_fakes.dart';
 
@@ -72,6 +73,68 @@ void main() {
             matching: find.textContaining(_notEnough)),
         findsOneWidget);
     expect(submitEnabled(tester), isFalse);
+  });
+
+  // Full check 2026-12-23: reminder posts use no credit on Pro and Business,
+  // but the page counted one per channel and stopped a member without any.
+  group('reminder channels', () {
+    Future<void> ready(WidgetTester tester,
+        {required String plan,
+        required int left,
+        required List<String> channels}) async {
+      gateway
+        ..connections = [
+          ...allWebConnections(),
+          webConnection('FACEBOOK_GROUP'),
+        ]
+        ..subscription = webSubscription(plan: plan, availablePostUnits: left);
+      useWebLayout();
+      setWebScreen(tester, const Size(1280, 2600));
+      await harness.pump(tester, initialCaption: 'Mango sticky rice');
+      await pickWebVideo(tester, picker, webVideo());
+      for (final channel in channels) {
+        await toggleChannel(tester, channel);
+      }
+    }
+
+    String creditsUsed(WidgetTester tester) => tester
+        .widgetList<Text>(find.descendant(
+            of: find.byKey(const ValueKey('web-composer-summary-credits')),
+            matching: find.byType(Text)))
+        .last
+        .data!;
+
+    testWidgets('are free on Pro, also with no credits left', (tester) async {
+      await ready(tester,
+          plan: 'PRO', left: 0, channels: const ['FACEBOOK_GROUP']);
+      expect(creditsUsed(tester), '0');
+      expect(submitEnabled(tester), isTrue);
+      expect(
+          tester
+              .widget<PostQuotaStrip>(find.byType(PostQuotaStrip))
+              .reminderChannelsOnly,
+          isTrue);
+      await tester.tap(submitButton());
+      await tester.pumpAndSettle();
+      expect(gateway.posts.single.platforms, ['FACEBOOK_GROUP']);
+    });
+
+    testWidgets('are free on Business beside a paid channel', (tester) async {
+      await ready(tester,
+          plan: 'BUSINESS',
+          left: 1,
+          channels: const ['INSTAGRAM_REELS', 'FACEBOOK_GROUP']);
+      expect(creditsUsed(tester), '1');
+      expect(submitEnabled(tester), isTrue);
+    });
+
+    testWidgets('use one credit each on Starter', (tester) async {
+      await ready(tester,
+          plan: 'STARTER', left: 0, channels: const ['FACEBOOK_GROUP']);
+      expect(creditsUsed(tester), '1');
+      expect(submitEnabled(tester), isFalse);
+      expect(find.textContaining(_notEnough), findsOneWidget);
+    });
   });
 
   testWidgets('a failed credit check still lets the server decide',

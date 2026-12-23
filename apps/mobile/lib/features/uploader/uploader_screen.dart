@@ -34,7 +34,7 @@ import '../platforms/social_platform.dart';
 import '../platforms/social_platform_kinds.dart';
 import '../billing/free_welcome_copy.dart' show freeWelcomeOfferText;
 import '../reminders/reminder_status.dart'
-    show reminderNameRepeats, reminderPostsFreeOnPlan;
+    show postCreditsCharged, reminderNameRepeats, reminderPostsFreeOnPlan;
 import '../platforms/social_platform_logo.dart';
 import '../posts/posts_screen.dart';
 import '../shared/post_thumbnail_store.dart';

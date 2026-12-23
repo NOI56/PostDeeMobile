@@ -68,6 +68,17 @@ bool reminderPostsFreeOnPlan(String? plan) {
   return value == 'PRO' || value == 'BUSINESS';
 }
 
+/// Post credits a send to [platforms] (API values) uses on [plan]: one per
+/// channel, reminder channels as [reminderPostsFreeOnPlan] says. Every screen
+/// that names a cost and every check before a send counts with this, so they
+/// agree with each other and with the server.
+int postCreditsCharged(String? plan, Iterable<String> platforms) {
+  final freeReminders = reminderPostsFreeOnPlan(plan);
+  return platforms
+      .where((platform) => !(freeReminders && isReminderPlatformCode(platform)))
+      .length;
+}
+
 /// One reminder row's step in a few words: before its time, waiting for the
 /// member, or how it ended. Thai or English; callers translate the English.
 String reminderStateLabel(ReminderState state, {required bool isThai}) =>

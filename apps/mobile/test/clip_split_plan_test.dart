@@ -182,6 +182,19 @@ void main() {
         throwsUnsupportedError);
   });
 
+  // Full check 2026-12-23.
+  test('reminder channels use no credit when the plan has them free', () {
+    final plan = ClipSplitPlan.create(sourceDurationSeconds: 180, platforms: {
+      SocialPlatform.instagramReels,
+      SocialPlatform.instagramPersonal,
+    });
+    final automatic =
+        plan.channelPlanFor(SocialPlatform.instagramReels).segments.length;
+    expect(plan.totalPostUnits, greaterThan(automatic));
+    expect(plan.postUnits(freeReminders: true), automatic);
+    expect(plan.postUnits(freeReminders: false), plan.totalPostUnits);
+  });
+
   test('exact per-channel ranges allow gaps and share equal output files', () {
     final plan = ClipSplitPlan.create(
         sourceDurationSeconds: 180,

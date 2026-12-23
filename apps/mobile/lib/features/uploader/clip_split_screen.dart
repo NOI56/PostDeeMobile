@@ -45,6 +45,7 @@ class ClipSplitScreen extends StatefulWidget {
     this.videoFile,
     this.tikTokDirectPost = false,
     this.tikTokMaxDurationSeconds,
+    this.freeReminders = false,
     this.availablePlatforms,
     this.previewSegment,
     this.ownerSession,
@@ -63,6 +64,9 @@ class ClipSplitScreen extends StatefulWidget {
   final File? videoFile;
   final bool tikTokDirectPost;
   final int? tikTokMaxDurationSeconds;
+
+  /// Reminder channels use no post credit on the member's plan.
+  final bool freeReminders;
   final Set<SocialPlatform>? availablePlatforms;
   final Future<void> Function(ClipSplitSegment segment)? previewSegment;
   final AuthSessionBinding? ownerSession;
@@ -584,7 +588,8 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
                 Semantics(
                   liveRegion: true,
                   child: PostDeeBalancedWrap(child: Text(
-                    keepWordsTogether(_costText(plan.totalPostUnits)),
+                    keepWordsTogether(_costText(
+                        plan.postUnits(freeReminders: widget.freeReminders))),
                     key: const ValueKey('clip-split-total-units'),
                     textAlign: TextAlign.center,
                     style: AppTheme.labelText

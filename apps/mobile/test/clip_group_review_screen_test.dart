@@ -33,6 +33,18 @@ const _quota = SubscriptionStatusResult(
     canUseAiCaptions: true,
     canUseAnalytics: false);
 
+SubscriptionStatusResult _noCreditsLeft(String plan) => SubscriptionStatusResult(
+    userId: _owner,
+    plan: plan,
+    status: 'ACTIVE',
+    monthlyPostLimit: 250,
+    remainingPostsThisMonth: 0,
+    usedPostsThisMonth: 250,
+    availablePostUnits: 0,
+    canSchedule: true,
+    canUseAiCaptions: true,
+    canUseAnalytics: false);
+
 PublishDraft _draft(String id,
         {String caption = 'แคปชั่นหลัก', bool receipt = false}) =>
     PublishDraft(
@@ -292,6 +304,34 @@ void main() {
           reason: 'Per-part controls belong to an explicit details view');
       expect(saved, 0);
       expect(submitted, 0);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  // Full check 2026-12-23: a set to reminder channels counted one credit per
+  // part on Pro and Business, where reminder posts use none.
+  for (final (plan, units) in const [('PRO', 0), ('STARTER', 3)]) {
+    testWidgets('a set to a reminder channel uses $units credits on $plan',
+        (tester) async {
+      persisted = persisted.copyWith(items: [
+        for (final item in persisted.items)
+          ClipGroupItem(
+              draftId: item.draftId,
+              index: item.index,
+              sourceStartSeconds: item.sourceStartSeconds,
+              sourceEndSeconds: item.sourceEndSeconds,
+              platformApiValues: const {'FACEBOOK_GROUP'}),
+      ]);
+      await mount(tester,
+          quota: () async => _noCreditsLeft(plan),
+          subscription: () async => _noCreditsLeft(plan));
+      await tap(tester, 'clip-group-next');
+      await tap(tester, 'clip-group-next');
+      expect(
+          find.text('ครั้งนี้ใช้ $units เครดิตโพสต์'), findsOneWidget);
+      final confirm = tester.widget<FilledButton>(
+          find.byKey(const ValueKey('clip-group-confirm')));
+      expect(confirm.onPressed, units == 0 ? isNotNull : isNull);
       expect(tester.takeException(), isNull);
     });
   }

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../platforms/social_platform.dart';
+import '../platforms/social_platform_kinds.dart';
 import 'platform_publish_preflight.dart';
 
 const maxClipSplitParts = 64;
@@ -342,8 +343,14 @@ class ClipSplitPlan {
   final List<ClipSplitChannelPlan> channelPlans;
   final List<ClipSplitPart> groupedParts;
 
-  int get totalPostUnits =>
-      channelPlans.fold(0, (total, channel) => total + channel.segments.length);
+  int get totalPostUnits => postUnits(freeReminders: false);
+
+  /// Post credits every part uses together: one per part and channel, none
+  /// for reminder channels while the member's plan has them free.
+  int postUnits({required bool freeReminders}) => channelPlans
+      .where((channel) => !(freeReminders && channel.platform.isReminder))
+      .fold(0, (total, channel) => total + channel.segments.length);
+
   bool get requiresSplitting =>
       channelPlans.any((channel) => channel.segments.length > 1);
 

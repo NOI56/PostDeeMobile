@@ -19,6 +19,7 @@ import '../platforms/connections_screen.dart'
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_kinds.dart';
 import '../platforms/social_platform_logo.dart';
+import '../reminders/reminder_status.dart' show postCreditsCharged;
 import '../shared/calendar_days.dart';
 import '../shared/post_schedule_policy.dart';
 import '../shared/postdee_card.dart';
@@ -1248,7 +1249,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     if (subscription != null) {
       final welcomeStop = freeWelcomePostBlockedMessage(subscription);
       final available = subscription.availablePostUnits;
-      final count = _selected.length;
+      final count = _creditsUsed;
       if (subscription.requiresPhoneVerification) {
         problems.add(_phoneText());
       } else if (welcomeStop != null) {
@@ -1263,6 +1264,10 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     }
     return problems;
   }
+
+  /// Post credits this post uses; reminder channels are free on some plans.
+  int get _creditsUsed => postCreditsCharged(_subscription?.plan,
+      _selected.map((platform) => platform.apiValue));
 
   String _phoneText() => _t(
       'ยืนยันเบอร์โทรในแอปมือถือก่อน แล้วโพสต์ด้วยแพ็กเกจฟรีได้',
@@ -2275,14 +2280,17 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
                 WebComposerSummaryRow(
                   key: const ValueKey('web-composer-summary-credits'),
                   label: _t('ใช้เครดิตโพสต์', 'Post credits used'),
-                  value: '$count',
+                  value: '$_creditsUsed',
                 ),
             ],
           ),
         ),
         if (subscription != null) ...[
           const SizedBox(height: AppTheme.spaceSm),
-          PostQuotaStrip(subscription: subscription),
+          PostQuotaStrip(
+              subscription: subscription,
+              reminderChannelsOnly: _selected.isNotEmpty &&
+                  _selected.every((platform) => platform.isReminder)),
         ],
         const SizedBox(height: AppTheme.spaceLg),
         if (_phase != _SubmitPhase.idle) ...[

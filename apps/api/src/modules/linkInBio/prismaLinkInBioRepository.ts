@@ -1,6 +1,6 @@
 import {
   type LinkInBioLink, type LinkInBioProfile, type LinkInBioStore,
-  type PublishLinkInBioInput, slugTakenError, LinkInBioError
+  type PublishLinkInBioInput, changedElsewhereError, slugTakenError, LinkInBioError
 } from './linkInBioStore.js';
 import { createDefaultLinkInBioAppearance, normalizeStoredLinkInBioAppearance } from './linkInBioAppearance.js';
 import {
@@ -46,6 +46,9 @@ type PrismaLinkInBioTransaction = {
     updateMany: (args: {
       where: { userId: string };
       data: { isPublished: false; publishedAt: null; updatedAt: Date };
+    } | {
+      where: { userId: string; updatedAt: Date };
+      data: { updatedAt: Date };
     }) => Promise<{ count: number }>;
     deleteMany: (args: { where: { userId: string } }) => Promise<{ count: number }>;
   };
@@ -120,6 +123,24 @@ const reserveReleasedSlug = async (
   }
 };
 
+// Refuses a publish made from an older copy of the page. The conditional write
+// takes the row's lock: of two devices publishing from the same copy, the
+// second waits for the first and then no longer matches. A later refusal rolls
+// the claimed time back with the rest of the transaction.
+const claimExpectedPage = async (
+  transaction: PrismaLinkInBioTransaction,
+  { userId, expectedUpdatedAt, now }: { userId: string; expectedUpdatedAt: Date | null; now: Date }
+) => {
+  if (expectedUpdatedAt === null) {
+    if (await transaction.linkInBioProfile.findUnique({ where: { userId } })) throw changedElsewhereError();
+    return;
+  }
+  const claimed = await transaction.linkInBioProfile.updateMany({
+    where: { userId, updatedAt: expectedUpdatedAt }, data: { updatedAt: now }
+  });
+  if (claimed.count === 0) throw changedElsewhereError();
+};
+
 const mapProfile = (profile: PrismaLinkInBioProfile | null): LinkInBioProfile | null => profile ? ({
   storeName: profile.storeName,
   slug: profile.slug,
@@ -147,6 +168,9 @@ export const createPrismaLinkInBioRepository = ({
     const data = { ...input, isPublished: true, publishedAt: timestamp, updatedAt: timestamp };
     try {
       const mutation = async (transaction: PrismaLinkInBioTransaction) => {
+        if (options?.expectedUpdatedAt !== undefined) {
+          await claimExpectedPage(transaction, { userId, expectedUpdatedAt: options.expectedUpdatedAt, now: timestamp });
+        }
         const current = await transaction.linkInBioProfile.findUnique({ where: { userId } });
         options?.validateCurrentAppearance?.(mapProfile(current));
         if (current?.slug !== input.slug) {

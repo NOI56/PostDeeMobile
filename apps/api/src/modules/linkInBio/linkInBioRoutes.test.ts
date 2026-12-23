@@ -185,6 +185,75 @@ describe('link in bio routes', () => {
     }
   });
 
+  // A phone and the website keep their own drafts. `expectedUpdatedAt` names
+  // the copy of the page a draft was made from (null: it saw no page).
+  describe('a publish that names the copy it was made from', () => {
+    const publishFrom = (app: ReturnType<typeof createApp>, expectedUpdatedAt: unknown, body: object = {}) =>
+      publish(app, 'owner', { ...page, ...body, expectedUpdatedAt } as unknown as typeof page);
+    const changedElsewhere = ({ body }: { body: { code?: string } }) =>
+      expect(body.code).toBe('LINK_IN_BIO_CHANGED_ELSEWHERE');
+    const readPage = async (app: ReturnType<typeof createApp>) =>
+      (await request(app).get('/link-in-bio').set('x-postdee-user-id', 'owner')).body.profile;
+
+    it('refuses an older copy and keeps the newer page', async () => {
+      let clock = new Date('2026-12-23T08:00:00.000Z');
+      const app = createApp({ now: () => clock });
+      const first = await publishFrom(app, null).expect(200);
+      expect(first.body.profile.updatedAt).toBe('2026-12-23T08:00:00.000Z');
+      // The website publishes a newer page from that copy.
+      clock = new Date('2026-12-23T09:00:00.000Z');
+      const newer = { storeName: 'ร้านใหม่จากเว็บ', links: [page.links[0]!, { ...page.links[0]!, id: 'promo' }] };
+      await publishFrom(app, first.body.profile.updatedAt, newer).expect(200);
+      // The phone still holds the first copy.
+      clock = new Date('2026-12-23T10:00:00.000Z');
+      await publishFrom(app, first.body.profile.updatedAt).expect(409).expect('Cache-Control', 'no-store')
+        .expect(changedElsewhere);
+      expect(await readPage(app)).toMatchObject({ ...newer, updatedAt: '2026-12-23T09:00:00.000Z' });
+      const visitor = await request(app).get('/p/my-shop').expect(200);
+      expect(visitor.text).toContain('ร้านใหม่จากเว็บ');
+      // Naming the newer copy, after the seller chose the phone's page, works.
+      await publishFrom(app, '2026-12-23T09:00:00.000Z').expect(200);
+      expect(await readPage(app)).toMatchObject({ storeName: page.storeName, updatedAt: '2026-12-23T10:00:00.000Z' });
+    });
+
+    it('refuses a device that saw no page once one exists', async () => {
+      const app = createApp();
+      await publish(app, 'owner').expect(200);
+      await publishFrom(app, null, { storeName: 'ร้านเปล่า' }).expect(409).expect(changedElsewhere);
+      expect(await readPage(app)).toMatchObject(page);
+    });
+
+    it('counts hiding the page as a change', async () => {
+      let clock = new Date('2026-12-23T08:00:00.000Z');
+      const app = createApp({ now: () => clock });
+      const first = await publishFrom(app, null).expect(200);
+      clock = new Date('2026-12-23T09:00:00.000Z');
+      await request(app).delete('/link-in-bio/publish').set('x-postdee-user-id', 'owner').expect(200);
+      await publishFrom(app, first.body.profile.updatedAt).expect(409).expect(changedElsewhere);
+      await request(app).get('/p/my-shop').expect(404);
+    });
+
+    it('accepts the same moment written with another offset', async () => {
+      const app = createApp({ now: () => new Date('2026-12-23T08:00:00.000Z') });
+      await publishFrom(app, null).expect(200);
+      await publishFrom(app, '2026-12-23T15:00:00.000+07:00').expect(200);
+    });
+
+    it('keeps installed apps, which send no copy, working as before', async () => {
+      const app = createApp();
+      await publish(app, 'owner').expect(200);
+      await publish(app, 'owner', { ...page, storeName: 'ร้านจากแอปรุ่นเก่า' }).expect(200);
+      expect(await readPage(app)).toMatchObject({ storeName: 'ร้านจากแอปรุ่นเก่า' });
+    });
+
+    it.each(['', 'yesterday', 5, true, {}, '2026-12-23'])('rejects an unreadable copy time %j', async (value) => {
+      const app = createApp();
+      await publishFrom(app, value).expect(400)
+        .expect(({ body }) => expect(body.code).toBe('LINK_IN_BIO_INVALID_INPUT'));
+      expect(await readPage(app)).toBeNull();
+    });
+  });
+
   it.each([
     'javascript:alert(1)', 'data:text/html,<script>x</script>', 'ftp://example.com/a',
     '//example.com/a', 'https:example.com', 'https://user:password@example.com',

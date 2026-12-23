@@ -55,6 +55,38 @@ describe.skipIf(!databaseUrl).sequential('link in bio slug reservation on real P
     await expect(prisma.linkInBioSlugReservation.findUnique({ where: { slug: original } })).resolves.toBeNull();
   });
 
+  it('lets only one of two devices publish from the same copy of the page', async () => {
+    for (let round = 0; round < 10; round += 1) {
+      const owner = await member();
+      const value = slug(`devices${round}`);
+      const { updatedAt } = await publish(owner, value);
+      clock = new Date(clock.getTime() + 60_000);
+      const expectedUpdatedAt = new Date(updatedAt);
+      const from = (storeName: string) =>
+        store.publish({ userId: owner, storeName, slug: value, links }, { expectedUpdatedAt });
+
+      const results = await Promise.allSettled([from('phone'), from('website')]);
+
+      expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+      expect(results.find((result) => result.status === 'rejected')).toMatchObject({
+        reason: { statusCode: 409, code: 'LINK_IN_BIO_CHANGED_ELSEWHERE' }
+      });
+      const winner = results[0]!.status === 'fulfilled' ? 'phone' : 'website';
+      await expect(store.getForUser(owner)).resolves.toMatchObject({ storeName: winner });
+    }
+  });
+
+  it('puts the claimed copy back when the publish is refused later', async () => {
+    const [owner, other] = [await member(), await member()];
+    const taken = slug('taken');
+    await publish(other, taken);
+    const { updatedAt } = await publish(owner, slug('claimer'));
+    clock = new Date(clock.getTime() + 60_000);
+    await expect(store.publish({ userId: owner, storeName: 'ร้าน', slug: taken, links },
+      { expectedUpdatedAt: new Date(updatedAt) })).rejects.toMatchObject(slugTaken);
+    await expect(store.getForUser(owner)).resolves.toMatchObject({ updatedAt });
+  });
+
   it('keeps a deleted account slug reserved without its owner id', async () => {
     const [ownerA, ownerB] = [await member(), await member()];
     const value = slug('deleted');

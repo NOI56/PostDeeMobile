@@ -73,6 +73,38 @@ describe('Prisma link in bio repository', () => {
     expect(linkInBioProfile.findUnique).toHaveBeenCalledExactlyOnceWith({ where: { userId: 'owner' } });
   });
 
+  it('claims the expected copy inside the transaction before it reads or writes the page', async () => {
+    const { store, linkInBioProfile } = fixture();
+    const expectedUpdatedAt = new Date('2026-10-05T09:00:00.000Z');
+    await store.publish(input, { expectedUpdatedAt });
+    expect(linkInBioProfile.updateMany).toHaveBeenCalledExactlyOnceWith({
+      where: { userId: 'owner', updatedAt: expectedUpdatedAt }, data: { updatedAt: at }
+    });
+    const order = [linkInBioProfile.updateMany, linkInBioProfile.findUnique, linkInBioProfile.upsert]
+      .map((call) => call.mock.invocationCallOrder[0]!);
+    expect(order).toEqual([...order].sort((left, right) => left - right));
+  });
+
+  it.each([
+    ['an older copy', new Date('2026-10-05T09:00:00.000Z')], ['no page seen', null]
+  ])('refuses a publish made from %s without writing', async (_label, expectedUpdatedAt) => {
+    const { store, linkInBioProfile } = fixture();
+    linkInBioProfile.updateMany.mockResolvedValueOnce({ count: 0 });
+    await expect(store.publish(input, { expectedUpdatedAt })).rejects.toMatchObject({
+      statusCode: 409, code: 'LINK_IN_BIO_CHANGED_ELSEWHERE'
+    });
+    expect(linkInBioProfile.upsert).not.toHaveBeenCalled();
+  });
+
+  it('creates the first page of a device that saw none', async () => {
+    const { store, linkInBioProfile } = fixture();
+    linkInBioProfile.findUnique.mockResolvedValue(null);
+    linkInBioProfile.findFirst.mockResolvedValue(null as never);
+    await expect(store.publish(input, { expectedUpdatedAt: null })).resolves.toMatchObject({ slug: 'my-shop' });
+    expect(linkInBioProfile.updateMany).not.toHaveBeenCalled();
+    expect(linkInBioProfile.upsert).toHaveBeenCalledOnce();
+  });
+
   it('reads owner data by userId and public data only when published', async () => {
     const { store, linkInBioProfile } = fixture();
     await store.getForUser('owner');

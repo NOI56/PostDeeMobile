@@ -28,6 +28,8 @@ export const monitoringOperations: ReadonlySet<string> = new Set([
   'postproxy.firstComment', 'postproxy.firstComment.list', 'postproxy.firstComment.pin', 'postproxy.firstComment.post',
   'postproxy.firstCommentChecks',
   'postproxy.groupCleanup.extraSetsRead', 'postproxy.groupCleanup.notify',
+  'postproxy.groupCleanup.listProfiles', 'postproxy.groupCleanup.getProfileGroup',
+  'postproxy.groupCleanup.deleteProfileGroup',
   'postproxy.forbidden', 'postproxy.groupCleanup.recordEvent', 'postproxy.legacy', 'postproxy.legacyRefund',
   'postproxy.noCredits', 'postproxy.notFound', 'postproxy.owner', 'postproxy.pendingDelete',
   'postproxy.pendingDelete.enqueue', 'postproxy.refund', 'postproxy.scheduleGuard',

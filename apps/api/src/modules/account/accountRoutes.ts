@@ -19,6 +19,7 @@ import type { PostStore } from '../posts/postStore.js';
 import type { PublishQueue } from '../queue/publishQueue.js';
 import type { PlatformPublishStore } from '../platformPublishes/platformPublishStore.js';
 import type { PostProxyClient } from '../postProxy/postProxyClient.js';
+import { describePostProxyError } from '../postProxy/postProxyPublishing.js';
 import type { PostPeerConnectClient } from '../socialConnections/postPeerConnectClient.js';
 import type { SocialConnectionStore } from '../socialConnections/socialConnectionStore.js';
 import type { SubscriptionStore } from '../subscriptions/subscriptionStore.js';
@@ -587,8 +588,13 @@ export const registerAccountRoutes = (
       for (const groupId of postProxyGroupIds) {
         try {
           await postProxyClient.deleteProfileGroup(groupId);
-        } catch {
+        } catch (error) {
           cleanupFailed = true;
+          // The member only reads "try again"; a group PostProxy keeps
+          // refusing needs the team, who find out why here.
+          console.error('Account deletion could not delete a channel group', {
+            code: 'ACCOUNT_SOCIAL_CLEANUP_FAILED', groupId, reason: describePostProxyError(error)
+          });
         }
       }
 

@@ -11,16 +11,34 @@ const mutatingRead = (path: string) =>
   path === '/auth/me' || path === '/social-connections' ||
   path === '/billing/subscription' || /^\/uploads\/[^/]+$/.test(path);
 
+// Writes that never reach a social network. They store rows, and files in the
+// member's own storage folder, that account deletion removes itself, so a
+// failed one leaves no unknown post behind and releases its ticket like a
+// mutating read. Keeping it (as every write did until 2026-12-23) let one
+// failed purchase check or upload block account deletion two hours later,
+// until support released the ticket. Any path not listed here, a new route
+// included, still keeps its ticket.
+const networkFreeWritePaths = [
+  '/billing', '/uploads', '/link-in-bio', '/support/chat', '/devices', '/channel-presets',
+  '/caption-style-memory', '/templates'
+];
+const networkFreeWrite = (path: string) =>
+  networkFreeWritePaths.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+
 // These checks cannot have created a remote post. TikTok creator-info GETs
 // only read capabilities before any post, quota, queue or publish mutation.
 // SOCIAL_CONNECTION_FAILED comes only from the social connection routes
 // (connect, refresh, Page choice, transfer, disconnect), which never post.
+// POST /posts answers SOCIAL_PUBLISHING_UNAVAILABLE,
+// PLATFORM_TARGET_LOOKUP_FAILED and FREE_WELCOME_UNAVAILABLE before it stores
+// or sends anything.
 const unavailableBeforeRemoteWork = new Set([
   'SOCIAL_CONNECTION_UNAVAILABLE', 'SOCIAL_CONNECTION_FAILED', 'STORE_VERIFIER_NOT_CONFIGURED',
   'REVENUECAT_RESYNC_NOT_CONFIGURED', 'GOOGLE_PLAY_ACCESS_TOKEN_NOT_CONFIGURED',
   'APPLE_ROOT_CERTIFICATES_NOT_CONFIGURED',
   'TIKTOK_PUBLISHING_UNAVAILABLE', 'TIKTOK_CREATOR_INFO_UNAVAILABLE',
-  'TIKTOK_CREATOR_INFO_INVALID', 'AI_MEDIA_BUSY', 'AGE_CONFIRMATION_UNAVAILABLE'
+  'TIKTOK_CREATOR_INFO_INVALID', 'AI_MEDIA_BUSY', 'AGE_CONFIRMATION_UNAVAILABLE',
+  'SOCIAL_PUBLISHING_UNAVAILABLE', 'PLATFORM_TARGET_LOOKUP_FAILED', 'FREE_WELCOME_UNAVAILABLE'
 ]);
 
 // Wrap the final registered handler, not the socket/response lifetime. Some
@@ -46,7 +64,8 @@ export const createOwnerOperationRouter = (router: Router, runWithActiveOwner: R
             return (handler as RequestHandler)(request, response, next);
           }
           // Past this point a GET/HEAD is a mutating read.
-          let readFailure: { error: unknown } | undefined;
+          const alwaysReleases = readOnly || networkFreeWrite(path);
+          let releasedFailure: { error: unknown } | undefined;
           void runWithActiveOwner(user.id, async () => {
             let code: string | undefined;
             let captionCreditsRefunded = false;
@@ -60,13 +79,13 @@ export const createOwnerOperationRouter = (router: Router, runWithActiveOwner: R
             };
             try { await (handler as RequestHandler)(request, response, next); }
             catch (error) {
-              // A throw inside the lifetime retains it. A mutating read hands
-              // its error to Express only after its ticket is released.
-              if (!readOnly) throw error;
-              readFailure = { error };
+              // A throw inside the lifetime retains it. A route that always
+              // releases hands its error to Express only after that.
+              if (!alwaysReleases) throw error;
+              releasedFailure = { error };
             } finally { response.json = originalJson; }
-            // A mutating read always releases (see mutatingRead).
-            if (readOnly) return;
+            // See mutatingRead and networkFreeWritePaths.
+            if (alwaysReleases) return;
             // A provider request may have been accepted before a server error.
             // Keep its private blocker until the operator reconciles the result.
             // This POST carries a private lookup intent in the body but never
@@ -85,7 +104,7 @@ export const createOwnerOperationRouter = (router: Router, runWithActiveOwner: R
               (!code || !unavailableBeforeRemoteWork.has(code))) {
               retainCurrentOwnerOperation(user.id);
             }
-          }).then(() => { if (readFailure) next(readFailure.error); }, next);
+          }).then(() => { if (releasedFailure) next(releasedFailure.error); }, next);
         };
         const result = Reflect.apply(registrar, target, [...args.slice(0, -1), wrapped]);
         return result === target ? protectedRouter : result;

@@ -411,6 +411,9 @@ export type PostStore = {
   // `scheduledFrom`, earliest first, at most `limit`. Without it the route
   // filters the owner's full scheduled list the same way.
   listUpcoming?: (input: { userId: string; scheduledFrom: string; limit: number }) => Promise<QueuedPost[]>;
+  // Home's "waiting for you to post" card: one owner's reminder posts that
+  // were pushed and not settled yet, newest created first, at most `limit`.
+  listWaitingReminders?: (input: { userId: string; limit: number }) => Promise<QueuedPost[]>;
   // Direct owner-scoped reads must not scan or return another owner's history.
   findOwned: (input: { postId: string; userId: string }) => Promise<QueuedPost | undefined>;
   // Global aggregate only: used by the opt-in real-publisher activation guard.
@@ -553,6 +556,15 @@ export const selectUpcomingPosts = (
       (left.id < right.id ? -1 : left.id > right.id ? 1 : 0))
     .slice(0, limit);
 };
+
+// PostStore.listWaitingReminders' rule, shared by every store. Pushing a
+// reminder moves its post to PUBLISHING until every channel has an answer.
+export const selectWaitingReminders = (
+  candidates: QueuedPost[], { userId, limit }: { userId: string; limit: number }
+): QueuedPost[] => candidates
+  .filter((post) => post.userId === userId && post.status === 'PUBLISHING' && post.publishProvider === 'REMINDER')
+  .sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt))
+  .slice(0, limit);
 
 export const isValidPlatform = (value: unknown): value is Platform =>
   typeof value === 'string' && validPlatforms.includes(value as Platform);
@@ -732,6 +744,7 @@ export const createPostStore = ({
       };
     },
     listUpcoming: async (input) => selectUpcomingPosts(posts, input),
+    listWaitingReminders: async (input) => selectWaitingReminders(posts, input),
     findOwned: async ({ postId, userId }) => posts.find((post) => post.id === postId && post.userId === userId),
     // PostProxy holds its own posts' schedule, so they are never a backlog
     // the in-process publisher would send.

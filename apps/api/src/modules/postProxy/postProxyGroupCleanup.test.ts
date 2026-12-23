@@ -776,6 +776,41 @@ describe('PostProxy group cleanup modes and failures', () => {
     expect(await harness.groupsOf('owner-b')).toEqual([]);
   });
 
+  // Production 2026-12-17: one unused group was refused every hour, stayed
+  // billed, and neither the log nor Sentry said why.
+  it.each([
+    ['a refusal with a text', new PostProxyApiError({
+      operation: 'deleteProfileGroup', status: 422, kind: 'validation', messages: ['Group still has scheduled posts']
+    }), 'validation 422 | Group still has scheduled posts'],
+    ['a refusal without a text', new PostProxyApiError({
+      operation: 'deleteProfileGroup', kind: 'bad_response'
+    }), 'bad_response'],
+    ['a group it calls missing but still lists', 'not_found' as const, 'answered not found, but the group still exists']
+  ])('logs why PostProxy did not delete a group: %s', async (_label, answer, reason) => {
+    const harness = await createHarness({
+      client: (fake) => ({
+        ...fake,
+        deleteProfileGroup: async () => {
+          if (typeof answer === 'string') return answer;
+          throw answer;
+        }
+      })
+    });
+    const groupId = await harness.ensureGroup(2);
+    const warnings = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await harness.at(0);
+    await harness.at(14 * day + 1);
+    const lines = [...warnings.mock.calls];
+    warnings.mockRestore();
+    expect(lines).toContainEqual(['PostProxy group cleanup skipped a group', {
+      code: 'SOCIAL_GROUP_CLEANUP_GROUP_SKIPPED', operation: 'deleteProfileGroup',
+      // The group to look up at PostProxy; the member only as a one-way hash.
+      groupId, owner: hashCleanupOwner('seller'), setNumber: 2, reason
+    }]);
+    expect(JSON.stringify(lines)).not.toContain('"seller"');
+    expect(await harness.groupsOf()).toHaveLength(1);
+  });
+
   it('resumes after the stored cursor when the API restarts', async () => {
     const state = createInMemoryPostProxyGroupCleanupState();
     const harness = await createHarness({ state, batchSize: 2 });

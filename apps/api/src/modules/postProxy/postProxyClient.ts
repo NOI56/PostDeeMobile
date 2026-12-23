@@ -196,7 +196,8 @@ export class PostProxyApiError extends Error {
   readonly kind: PostProxyApiErrorKind;
   readonly retryable: boolean;
   readonly retryAfterMs: number | undefined;
-  // Sanitized validation messages from PostProxy (each at most 300 characters).
+  // Sanitized validation and conflict messages from PostProxy (each at most
+  // 300 characters).
   readonly messages: readonly string[];
   // PostProxy refused because of the account's plan (for example the Free
   // plan's profile groups are used up). Only the flag is kept, not its text.
@@ -457,7 +458,7 @@ export const createPostProxyClient = ({
         ...(kind === 'rate_limited'
           ? { retryAfterMs: parseRetryAfterMs(response.headers.get('retry-after'), now()) }
           : {}),
-        ...(kind === 'validation' && parsed ? { messages: readValidationMessages(payload) } : {}),
+        ...((kind === 'validation' || kind === 'conflict') && parsed ? { messages: readValidationMessages(payload) } : {}),
         ...(parsed && namesPlanLimit(response.status, payload) ? { limitReached: true } : {})
       });
     }

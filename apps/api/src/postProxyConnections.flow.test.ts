@@ -230,6 +230,22 @@ describe('account deletion with PostProxy groups', () => {
     await expect(socialConnectionStore.listPostProxyGroups!('retry')).resolves.toEqual([]);
   });
 
+  it('logs which group PostProxy would not delete and why, without naming the member', async () => {
+    const { app, fake, socialConnectionStore } = createPostProxyApp();
+    const { first } = await groupsFor(fake, socialConnectionStore, 'stuck-member');
+    fake.failNext(new PostProxyApiError({
+      operation: 'deleteProfileGroup', status: 422, kind: 'validation', messages: ['Group still has scheduled posts']
+    }));
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await request(app).delete('/account').set('x-postdee-user-id', 'stuck-member').expect(503);
+    const lines = [...errors.mock.calls];
+    errors.mockRestore();
+    expect(lines).toContainEqual(['Account deletion could not delete a channel group', {
+      code: 'ACCOUNT_SOCIAL_CLEANUP_FAILED', groupId: first.id, reason: 'validation 422 | Group still has scheduled posts'
+    }]);
+    expect(JSON.stringify(lines)).not.toContain('stuck-member');
+  });
+
   it('deletes PostProxy groups before PostPeer drops the local rows, so a retry still finds every group', async () => {
     const postPeerConnectClient: PostPeerConnectClient = {
       supportsIntegrationCleanup: true,

@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createOwnerOperationRouter } from './ownerOperationRouter.js';
 import type { RunWithActiveOwner } from './ownerOperationQueue.js';
 import { createOwnerOperationRunner } from './prismaOwnerOperationCoordinator.js';
+import { registerRevenueCatRestoreRoutes } from '../billing/revenueCatRestoreRoutes.js';
 import { registerCaptionRoutes } from '../captions/captionRoutes.js';
 import { generateLocalAffiliateCaption, generateLocalRealClipCaption } from '../captions/captionService.js';
 import { createInMemoryRealClipCaptionUsageStore } from '../captions/captionUsageStore.js';
@@ -129,6 +130,10 @@ describe('owner operation route lifetime', () => {
     ['AGE_CONFIRMATION_UNAVAILABLE', false],
     // Only the social connection routes answer it; they never create a post.
     ['SOCIAL_CONNECTION_FAILED', false],
+    // POST /posts answers these before it stores or sends anything.
+    ['SOCIAL_PUBLISHING_UNAVAILABLE', false],
+    ['PLATFORM_TARGET_LOOKUP_FAILED', false],
+    ['FREE_WELCOME_UNAVAILABLE', false],
     ['PUBLISH_OUTCOME_UNKNOWN', true],
     ['POST_PUBLISH_FAILED', true]
   ])('retains only uncertain remote error %s', async (code, retained) => {
@@ -197,6 +202,75 @@ describe('owner operation route lifetime', () => {
       // The original error still reaches Express' error handling.
       expect(errors).toEqual(failure === 'throw' ? [failed] : []);
     }
+  });
+
+  // One failed purchase check or upload used to keep its ticket, and two hours
+  // later the member could not delete the account without support.
+  it.each([
+    ['post', '/billing/revenuecat/resync'],
+    ['post', '/BILLING/STORE/VERIFY/'],
+    ['post', '/billing/extra-account-sets/refresh'],
+    ['post', '/uploads'],
+    ['post', '/uploads/upload-a/parts/2'],
+    ['post', '/uploads/upload-a/complete'],
+    ['delete', '/uploads/upload-a'],
+    ['post', '/link-in-bio/publish'],
+    ['post', '/link-in-bio/images'],
+    ['put', '/link-in-bio/draft-images'],
+    ['post', '/support/chat/images'],
+    ['post', '/devices'],
+    ['put', '/channel-presets/preset-a'],
+    ['put', '/caption-style-memory/settings'],
+    ['delete', '/templates/template-a']
+  ] as const)('releases a write that never reaches a social network: %s %s', async (method, path) => {
+    for (const failure of ['throw', 'answer'] as const) {
+      const { app, router, auth, release, errors, finish } = ticketApp('local-ticket');
+      const failed = new Error('storage unavailable');
+      router[method](path, auth, async (_request, response) => {
+        if (failure === 'throw') throw failed;
+        response.status(502).json({ status: 'error', code: 'UNLISTED_WRITE_FAILURE' });
+      });
+      finish();
+      await request(app)[method](path).expect(failure === 'throw' ? 500 : 502);
+      await vi.waitFor(() => expect(release).toHaveBeenCalledExactlyOnceWith('owner', 'local-ticket'));
+      // The original error still reaches Express' error handling.
+      expect(errors).toEqual(failure === 'throw' ? [failed] : []);
+    }
+  });
+
+  it.each([
+    '/posts/post-a/publish-now', '/captions/generate-from-clip', '/social-connections/TIKTOK/connect',
+    '/billings', '/uploads-extra', '/devices-extra'
+  ])('keeps the ticket of any other write that fails: %s', async (path) => {
+    for (const failure of ['throw', 'answer'] as const) {
+      const { app, router, auth, release, finish } = ticketApp('kept-ticket');
+      const settled = deferred();
+      router.post(path, auth, async (_request, response) => {
+        try {
+          if (failure === 'throw') throw new Error('provider outcome unknown');
+          response.status(502).json({ status: 'error', code: 'UNLISTED_WRITE_FAILURE' });
+        } finally { settled.resolve(); }
+      });
+      finish();
+      await request(app).post(path).expect(failure === 'throw' ? 500 : 502);
+      await settled.promise;
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(release).not.toHaveBeenCalled();
+    }
+  });
+
+  it('releases a purchase check that could not reach the store service', async () => {
+    const { app, router, auth, release, finish } = ticketApp('resync-ticket');
+    const loadSubscriber = vi.fn(async () => { throw new Error('lookup timed out'); });
+    registerRevenueCatRestoreRoutes({
+      router, authMiddleware: auth, config: { billingProvider: 'revenuecat' } as never,
+      subscriberClient: { loadSubscriber }, userStore: createUserStore(), subscriptionStore: createSubscriptionStore()
+    });
+    finish();
+    const response = await request(app).post('/billing/revenuecat/resync').send({}).expect(502);
+    expect(response.body.code).toBe('REVENUECAT_RESYNC_FAILED');
+    expect(loadSubscriber).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(release).toHaveBeenCalledExactlyOnceWith('owner', 'resync-ticket'));
   });
 
   it('releases a HEAD request on a mutating read that throws', async () => {

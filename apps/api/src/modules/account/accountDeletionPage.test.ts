@@ -78,6 +78,15 @@ describe('public account deletion page', () => {
     expect(response.text).not.toContain('Link in Bio');
   });
 
+  it('says deletion evidence is kept for at most 3 years, as the Privacy Policy does', async () => {
+    const response = await request(createApp()).get('/account-deletion').expect(200);
+    const [thai, english] = response.text.split('<section lang="en">');
+
+    expect(thai).toContain('เก็บไม่เกิน 3 ปีหลังการลบ');
+    expect(thai).not.toContain('เก็บไว้ต่อไป');
+    expect(english).toContain('kept for no longer than 3 years after the deletion');
+  });
+
   it('locks the page down with a nonce-only style policy and no scripts', async () => {
     const response = await request(createApp()).get('/account-deletion').expect(200);
 

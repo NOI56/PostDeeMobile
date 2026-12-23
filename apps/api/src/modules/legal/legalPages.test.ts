@@ -53,20 +53,20 @@ describe('public legal pages', () => {
   it('publishes the final header: effective date, version, provider address and link targets', async () => {
     const app = createApp();
     const thai = await request(app).get('/privacy').expect(200);
-    expect(thai.text).toContain('วันที่มีผล: <strong>11 ธันวาคม 2026</strong>');
-    expect(thai.text).toContain('เวอร์ชัน: <strong>1.4</strong>');
+    expect(thai.text).toContain('วันที่มีผล: <strong>24 ธันวาคม 2026</strong>');
+    expect(thai.text).toContain('เวอร์ชัน: <strong>1.5</strong>');
     expect(thai.text).toContain('เขตคันนายาว กรุงเทพมหานคร 10230');
     expect(thai.text).not.toContain('ร่าง 0.');
     expect(thai.text).toContain('<a href="/terms">ข้อกำหนดการใช้บริการ</a>');
     expect(thai.text).toContain('<a href="/privacy/en">Privacy Policy</a>');
 
     const thaiTerms = await request(app).get('/terms').expect(200);
-    expect(thaiTerms.text).toContain('วันที่มีผล: <strong>10 ธันวาคม 2026</strong>');
-    expect(thaiTerms.text).toContain('เวอร์ชัน: <strong>1.4</strong>');
+    expect(thaiTerms.text).toContain('วันที่มีผล: <strong>24 ธันวาคม 2026</strong>');
+    expect(thaiTerms.text).toContain('เวอร์ชัน: <strong>1.5</strong>');
 
     const english = await request(app).get('/terms/en').expect(200);
-    expect(english.text).toContain('Effective date: <strong>10 December 2026</strong>');
-    expect(english.text).toContain('Version: <strong>1.4</strong>');
+    expect(english.text).toContain('Effective date: <strong>24 December 2026</strong>');
+    expect(english.text).toContain('Version: <strong>1.5</strong>');
     expect(english.text).toContain('Khan Na Yao, Bangkok 10230, Thailand');
     expect(english.text).not.toMatch(/Draft 0\./);
     expect(english.text).toContain('<a href="/privacy/en">Privacy Policy</a>');
@@ -89,11 +89,11 @@ describe('public legal pages', () => {
     const app = createApp();
     const thai = await request(app).get('/privacy').expect(200);
     expect(thai.text).toContain('ผู้ช่วยตอบแชตอัตโนมัติ (น้องดี)');
-    expect(thai.text).toContain('วันที่มีผล: <strong>11 ธันวาคม 2026</strong>');
+    expect(thai.text).toContain('วันที่มีผล: <strong>24 ธันวาคม 2026</strong>');
     expect(thai.text).not.toMatch(/\bDot\)/);
     const english = await request(app).get('/privacy/en').expect(200);
     expect(english.text).toContain('automatic chat helper (Dee, called น้องดี in Thai)');
-    expect(english.text).toContain('Version: <strong>1.4</strong>');
+    expect(english.text).toContain('Version: <strong>1.5</strong>');
   });
 
   it('privacy 1.4: TikTok ad measurement in the Android app is disclosed in both languages', async () => {
@@ -121,6 +121,33 @@ describe('public legal pages', () => {
       // Customer text names TikTok, never the measurement SDK or its host.
       expect(page.text).not.toMatch(/JitPack|tiktok-business|com\.github\.tiktok/i);
     }
+  });
+
+  it('version 1.5: every post is public, and the old private and draft choices stay out', async () => {
+    // Owner decision 2026-12-15. Installed older apps may still send the old
+    // choices, so they may appear only in a sentence that says so.
+    const app = createApp();
+    const read = async (path: string) => (await request(app).get(path).expect(200)).text;
+    const [terms, termsEn, privacy, privacyEn] = await Promise.all(
+      ['/terms', '/terms/en', '/privacy', '/privacy/en'].map(read)
+    );
+
+    expect(terms).toContain('เผยแพร่แบบสาธารณะทุกช่องทาง');
+    expect(terms).toContain('แพ็กเกจฟรี คุณเลือกเองทุกโพสต์ว่าใครดูได้');
+    // memberPostingProvider.ts: BASIC keeps the paid connection for a while.
+    expect(terms).toContain('ยกเว้นหลังแพ็กเกจที่ชำระเงินสิ้นสุด');
+    expect(termsEn).toContain('The exception is after a paid plan ends');
+    expect(terms).toContain('ในช่วงที่โพสต์ตรงปิดอยู่ แอปจะส่งคลิปเป็นร่างเข้า TikTok แทน');
+    expect(terms).not.toMatch(/Private\/Unlisted|เผยแพร่หรือเก็บเป็นร่าง|เลือกส่งเป็นร่าง/);
+    expect(termsEn).toContain('published publicly on every channel');
+    expect(termsEn).toContain('On the free plan you choose for every post who can see it');
+    expect(termsEn).toContain('While Direct post is turned off, the app sends the clip to TikTok as a draft instead');
+    expect(termsEn).not.toMatch(/Private, Unlisted or Public|published, or saved as a draft|you choose <strong>Send as draft/);
+
+    expect(privacy).not.toMatch(/สาธารณะ ส่วนตัว|การมองเห็น\/ร่าง|<strong>เก็บเป็นร่างบนเพจ/);
+    expect(privacy.match(/สำหรับโพสต์ที่ส่งจากแอปเวอร์ชันเก่า|มีเฉพาะโพสต์จากแอปเวอร์ชันเก่า/g)).toHaveLength(2);
+    expect(privacyEn).not.toMatch(/public, private|visibility\/draft|<strong>Save as Page draft/);
+    expect(privacyEn.match(/for posts (?:sent )?from older versions of the app/g)).toHaveLength(2);
   });
 
   it('terms 1.4: scheduling ahead is 10 days on Starter, 15 on Pro and 30 on Business', async () => {

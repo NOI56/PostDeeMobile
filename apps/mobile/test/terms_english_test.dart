@@ -36,9 +36,9 @@ const _thaiBody =
     '- ใช้แอปเพื่อโพสต์คอนเทนต์ที่คุณมีสิทธิ์เผยแพร่เท่านั้น\n'
     '- ปฏิบัติตามกฎหมายและนโยบายของแต่ละแพลตฟอร์มโซเชียลที่เชื่อมต่อ\n'
     '- คุณต้องเลือกช่องทางเองและตรวจรูปแบบเผยแพร่ของแต่ละช่องทางก่อนยืนยัน ระบบไม่เลือกช่องทางให้อัตโนมัติ\n'
-    '- TikTok เลือกส่งเป็นร่างเพื่อแก้ต่อใน TikTok หรือโพสต์ตรงตามตัวเลือกผู้ชมล่าสุดของบัญชีเมื่อ PostDee เปิดให้ใช้ สำหรับโพสต์ตรง คุณเลือกผู้ชมและการเปิดคอมเมนต์ Duet หรือ Stitch จากตัวเลือกที่ TikTok ให้บัญชีนั้นในขณะนั้น ระบุว่าเป็นเนื้อหาเชิงพาณิชย์หรือไม่ และต้องยืนยันสิทธิ์เพลงและข้อกำหนดที่เกี่ยวข้องก่อนส่ง ผลเผยแพร่อาจต้องรอ TikTok ประมวลผล\n'
-    '- YouTube Shorts เลือกการมองเห็นได้แบบ Private, Unlisted หรือ Public พร้อมตอบคำถามเรื่องเนื้อหาสำหรับเด็ก และภาพหรือเสียงที่ทำด้วย AI ให้ดูเหมือนจริง\n'
-    '- Instagram โพสต์ไปยังบัญชีที่เชื่อม พร้อมตัวเลือกแชร์ไปฟีด Facebook Reels บนเพจเลือกเผยแพร่หรือเก็บเป็นร่างได้ และ Threads (แพ็กเกจที่ชำระเงิน) ไม่มีตัวเลือกเก็บเป็นร่าง หากยังระบุรูปแบบไม่ได้ อย่ายืนยันโพสต์\n'
+    '- TikTok โพสต์ตรงเมื่อ PostDee เปิดให้ใช้ แพ็กเกจที่ชำระเงินโพสต์แบบสาธารณะ ส่วนแพ็กเกจฟรี คุณเลือกเองทุกโพสต์ว่าใครดูได้ เพราะ TikTok กำหนดให้เลือก หลังแพ็กเกจที่ชำระเงินสิ้นสุด โพสต์ยังเป็นแบบสาธารณะจนกว่าคุณจะเชื่อมบัญชีใหม่ คุณเลือกการเปิดคอมเมนต์ Duet หรือ Stitch จากตัวเลือกที่ TikTok ให้บัญชีนั้นในขณะนั้น ระบุว่าเป็นเนื้อหาเชิงพาณิชย์หรือไม่ และต้องยืนยันสิทธิ์เพลงและข้อกำหนดที่เกี่ยวข้องก่อนส่ง ผลเผยแพร่อาจต้องรอ TikTok ประมวลผล ในช่วงที่โพสต์ตรงปิดอยู่ แอปส่งคลิปเป็นร่างให้คุณโพสต์ต่อเองใน TikTok\n'
+    '- YouTube Shorts โพสต์แบบสาธารณะ พร้อมตอบคำถามเรื่องเนื้อหาสำหรับเด็ก และภาพหรือเสียงที่ทำด้วย AI ให้ดูเหมือนจริง\n'
+    '- Instagram, Facebook Reels บนเพจ และ Threads (แพ็กเกจที่ชำระเงิน) โพสต์แบบสาธารณะไปยังบัญชีที่เชื่อม โดย Instagram มีตัวเลือกแชร์ไปฟีด หากยังระบุรูปแบบไม่ได้ อย่ายืนยันโพสต์\n'
     '- ช่องทางแจ้งเตือน (เมื่อเปิดใช้) ใช้กับบัญชี Instagram ส่วนตัว โปรไฟล์ Facebook และกลุ่ม Facebook ที่ PostDee โพสต์ให้อัตโนมัติไม่ได้ ใช้ได้ทุกแพ็กเกจ เมื่อถึงเวลา PostDee แจ้งเตือนเท่านั้น คุณเป็นผู้โพสต์เองในแอปนั้นและรับผิดชอบสิ่งที่โพสต์ แล้วตอบใน PostDee ภายใน 7 วันว่าโพสต์แล้วหรือยังไม่ได้โพสต์ PostDee ไม่ตรวจว่าโพสต์ขึ้นจริง และเปลี่ยนคำตอบภายหลังไม่ได้\n'
     '- ผลจริงขึ้นกับบัญชี แพลตฟอร์มปลายทาง และการอนุมัติที่แพลตฟอร์มให้ PostDee ทั้งนี้ PostDee ไม่รับรองว่าแพลตฟอร์มจะอนุมัติ แสดง หรือคงเนื้อหาไว้\n'
     '- การตั้งเวลาต้องเป็นเวลาในอนาคต: Starter ไม่เกิน 10 วัน Pro ไม่เกิน 15 วัน และ Business ไม่เกิน 30 วัน; การตั้งหรือเลื่อนเวลาใหม่ใช้สิทธิ์แพ็กเกจปัจจุบัน ส่วนคิวที่รับไว้แล้วคงเวลาเดิมแม้เปลี่ยนกติกาหรือลดแพ็กเกจ\n'
@@ -49,7 +49,7 @@ const _thaiBody =
     'ฉบับร่าง\n'
     '- ฉบับร่างโพสต์เก็บเฉพาะในพื้นที่ของแอป ไม่ใช่โพสต์บนเซิร์ฟเวอร์ ไม่ซิงก์ข้ามเครื่อง และไม่ใช้เครดิตโพสต์\n'
     '- บน iOS ระบบปฏิบัติการอาจสำรองไฟล์ร่างตามการตั้งค่า ส่วนแอป Android ปิดการสำรองข้อมูลแอปไว้ และการลบบัญชีอาจไม่ลบสำเนาเฉพาะเครื่องหรือ backup\n'
-    '- "ร่าง" ที่ TikTok หรือ Facebook คือการส่งไปเก็บเป็นร่างที่แพลตฟอร์มหลังกดยืนยัน จึงมีการอัปโหลด เข้าคิว ใช้โควตา และส่งข้อมูลให้ผู้ให้บริการ ต่างจากฉบับร่างในเครื่อง\n\n'
+    '- "ร่าง" ที่ TikTok คือการส่งไปเก็บเป็นร่างที่ TikTok หลังยืนยัน จึงมีการอัปโหลด เข้าคิว ใช้โควตา และส่งข้อมูลให้ผู้ให้บริการ ต่างจากฉบับร่างในเครื่อง\n\n'
     'แพ็กเกจและการชำระเงิน\n'
     '- PostDee มีแพ็กเกจ Basic, Starter, Pro และ Business สิทธิ โควตา และราคาที่ใช้จริงแสดงในแอปหรือหน้าร้านค้า ณ เวลาซื้อ\n'
     '- สมาชิก Basic ที่ยืนยันหมายเลขโทรศัพท์ได้รับเครดิตฟรีต้อนรับ (เครดิตโพสต์และเครดิตแคปชั่น AI) ครั้งเดียว ใช้ได้ 30 วัน และไม่เติมใหม่ทุกเดือน หนึ่งหมายเลขโทรศัพท์รับได้ครั้งเดียว แม้ลบบัญชีแล้วสมัครใหม่ จำนวนเครดิตแสดงในแอป\n'
@@ -78,7 +78,7 @@ const _thaiBody =
     'การเปลี่ยนแปลง\n'
     '- เราอาจปรับปรุงบริการและข้อกำหนดเมื่อบริการ ผู้ให้บริการ หรือกฎหมายเปลี่ยน และจะแจ้งการเปลี่ยนแปลงสาระสำคัญล่วงหน้าตามสมควรเมื่อกฎหมายกำหนด\n\n'
     'ติดต่อ: postdee.support@gmail.com\n\n'
-    'ฉบับเต็ม: https://postdee.link/terms (มีผลตั้งแต่ 10 ธันวาคม 2026)';
+    'ฉบับเต็ม: https://postdee.link/terms (มีผลตั้งแต่ 24 ธันวาคม 2026)';
 
 class _Api extends PostDeeApiClient {
   int reads = 0;
@@ -261,7 +261,7 @@ void _expectEnglish(WidgetTester tester) {
     'Google Play',
     'Contact: postdee.support@gmail.com',
     'Full terms: https://postdee.link/terms/en',
-    'effective 10 December 2026',
+    'effective 24 December 2026',
   ]) {
     expect(body, contains(text));
   }
@@ -270,14 +270,14 @@ void _expectEnglish(WidgetTester tester) {
     r'(?:only.*(?:right|rights|permission).*publish|(?:right|rights|permission).*publish.*only)',
     r'(?:follow|comply).*(?:policies.*platform|platform.*policies)',
     r'(?:(?:choose|select).*channels.*yourself|manually (?:choose|select).*channels).*review.*(?:delivery|publishing|publication).*before.*confirm',
-    r'TikTok.*draft.*(?:continue editing|edit).*TikTok.*(?:or|alternatively).*direct.*(?:latest|current|most recent).*audience.*account',
+    r'TikTok posts go out directly.*paid plans they are public.*free plan you choose who can see each post',
+    r'direct posting is turned off.*sends the clip as a draft.*finish in TikTok',
     r'confirm.*music rights.*(?:relevant|applicable|related) terms.*before.*send',
     r'(?:publish|publication).*may.*TikTok.*process',
-    r'post directly',
     r'results depend on the account.*destination platform',
-    r'YouTube Shorts.*(?:choose|select).*visibility',
+    r'YouTube Shorts posts are public',
     r'Instagram.*connected account',
-    r'Facebook Page Reels.*(?:publish|publication).*draft',
+    r'Facebook Page Reels.*post publicly',
     r'(?:mode|format).*cannot.*(?:confirm|confirmation)|(?:mode|format).*not.*(?:available|determined|identified).*confirm',
     r'schedul.*future.*Starter.*10.*Pro.*15.*Business.*30',
     r'reschedul.*current.*(?:plan|entitlement)',

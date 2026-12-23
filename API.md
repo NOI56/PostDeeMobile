@@ -3394,7 +3394,14 @@ Route shapes stay as documented above; only these behaviours differ:
   it: the return URL alone never offers one, because anyone holding the URL can
   edit its `platform_id`. Every refresh also removes PostProxy connections
   whose profile left its group and updates their display names; saved PostPeer
-  connections are left as they are. A refresh without a nonce (since
+  connections are left as they are. Since 2026-12-23 a profile that is only
+  missing from the group's list is asked for once by id before that: "not
+  found", or an answer naming another group, removes the connection and
+  cancels its waiting posts as before; any other answer (still there, an
+  error, a timeout, a rate limit) leaves both until the next refresh and logs
+  one line, `SOCIAL_POSTPROXY_PROFILE_NOT_LISTED`, with the platform and a
+  `reason`, never an id or a name. A group PostProxy confirms gone needs no
+  such lookup. A refresh without a nonce (since
   2026-12-10) also completes the caller's own unexpired PostProxy attempt when
   its group's profile is active, unsaved and has a `platform_id` (Facebook:
   one Page after a finished sync) and saves without a conflict; every other
@@ -4003,7 +4010,8 @@ run in this mode). Request shapes are unchanged; responses gain the additive
 - **An account leaves** (cancel hooks; the PostProxy profile is already gone,
   so a failed PostProxy delete is only reported and the local change goes on):
   - Disconnect, a connect that saves a different account into the slot, and a
-    refresh that finds the profile gone from its group: the account's waiting
+    refresh that finds the profile gone from its group (confirmed by asking
+    for that profile when the list only lacks it): the account's waiting
     platforms are deleted at PostProxy and become `FAILED` with today's
     message for an account that is no longer available (`Publishing to this
     platform failed. Please try again later.`), and their units are

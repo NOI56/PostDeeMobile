@@ -1232,6 +1232,126 @@ describe('PostProxy account changes cancel waiting posts', () => {
   });
 });
 
+// Full code check 2026-12-23 (S6): a 200 list that leaves a profile out must
+// not cost the member a working channel and its waiting posts.
+describe('PostProxy refresh with a profile missing from the list', () => {
+  const createPartialListFixture = (getProfile?: PostProxyClient['getProfile']) => {
+    const unlisted = new Set<string>();
+    const lookups: string[] = [];
+    const fixture = createFixture({
+      client: (fake) => ({
+        ...fake,
+        listProfiles: async (input) => (await fake.listProfiles(input)).filter(({ id }) => !unlisted.has(id)),
+        getProfile: async (id) => {
+          lookups.push(id);
+          return (getProfile ?? fake.getProfile)(id);
+        }
+      })
+    });
+    return { ...fixture, unlisted, lookups };
+  };
+  const waitingPostsOf = (profileId: string, externalAccountId: string) =>
+    expect.objectContaining({ accountId: profileId, externalAccountId, mode: 'fail' });
+
+  it('keeps the channel and its posts when the profile still exists, and logs one line without ids', async () => {
+    const { connectAccount, refresh, connectionsOf, unlisted, lookups, cancelPendingPlatformPosts } = createPartialListFixture();
+    const tiktok = await connectAccount('TIKTOK', 'tt-1', { name: 'Shop' });
+    await connectAccount('YOUTUBE_SHORTS', 'yt-1');
+    unlisted.add(tiktok.profile.id);
+    const before = await connectionsOf();
+    const warnings = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const response = await refresh();
+      expect(response.status).toBe(200);
+      expect(await connectionsOf()).toEqual(before);
+      expect(cancelPendingPlatformPosts).not.toHaveBeenCalled();
+      expect(lookups).toEqual([tiktok.profile.id]);
+      expect(warnings.mock.calls).toEqual([['PostProxy list left out a saved profile', {
+        code: 'SOCIAL_POSTPROXY_PROFILE_NOT_LISTED', platform: 'TIKTOK', reason: 'still_there'
+      }]]);
+    } finally {
+      warnings.mockRestore();
+    }
+  });
+
+  it.each([
+    ['unavailable', new PostProxyApiError({ operation: 'getProfile', status: 503, kind: 'unavailable' })],
+    ['rate_limited', new PostProxyApiError({ operation: 'getProfile', status: 429, kind: 'rate_limited' })],
+    ['unauthorized', new PostProxyApiError({ operation: 'getProfile', status: 401, kind: 'unauthorized' })],
+    ['timeout', new PostProxyRequestError({ operation: 'getProfile', kind: 'timeout' })],
+    ['unknown', new Error('seller tt-1')]
+  ])('keeps the channel and its posts when the lookup fails (%s), until a later refresh finds it gone', async (reason, error) => {
+    let failing = true;
+    const fixture = createPartialListFixture(async (id) => {
+      if (failing) throw error;
+      return fixture.fake.getProfile(id);
+    });
+    const { profile } = await fixture.connectAccount('TIKTOK', 'tt-1');
+    await fixture.fake.deleteProfile(profile.id);
+    const warnings = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      expect((await fixture.refresh()).status).toBe(200);
+      expect(await fixture.connectionsOf()).toHaveLength(1);
+      expect(fixture.cancelPendingPlatformPosts).not.toHaveBeenCalled();
+      expect(fixture.lookups).toEqual([profile.id]);
+      expect(warnings.mock.calls).toEqual([['PostProxy list left out a saved profile', {
+        code: 'SOCIAL_POSTPROXY_PROFILE_NOT_LISTED', platform: 'TIKTOK', reason
+      }]]);
+    } finally {
+      warnings.mockRestore();
+    }
+
+    failing = false;
+    expect((await fixture.refresh()).status).toBe(200);
+    expect(await fixture.connectionsOf()).toEqual([]);
+    expect(fixture.cancelPendingPlatformPosts).toHaveBeenCalledWith(waitingPostsOf(profile.id, 'tt-1'));
+  });
+
+  it('disconnects a profile that now belongs to another group, and keeps one whose group is not named', async () => {
+    let profileGroupId: string | undefined;
+    const fixture = createPartialListFixture(async (id) => ({ ...await fixture.fake.getProfile(id), profileGroupId }));
+    const { profile } = await fixture.connectAccount('TIKTOK', 'tt-1');
+    fixture.unlisted.add(profile.id);
+    const warnings = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      await fixture.refresh();
+      expect(await fixture.connectionsOf()).toHaveLength(1);
+      expect(fixture.cancelPendingPlatformPosts).not.toHaveBeenCalled();
+
+      profileGroupId = 'grp_other';
+      await fixture.refresh();
+      expect(await fixture.connectionsOf()).toEqual([]);
+      expect(fixture.cancelPendingPlatformPosts).toHaveBeenCalledWith(waitingPostsOf(profile.id, 'tt-1'));
+    } finally {
+      warnings.mockRestore();
+    }
+  });
+
+  it('asks once per missing channel, and never when nothing is missing or the whole group is gone', async () => {
+    const { connectAccount, refresh, fake, connectionsOf, lookups, cancelPendingPlatformPosts } = createPartialListFixture();
+    const tiktok = await connectAccount('TIKTOK', 'tt-1');
+    const youtube = await connectAccount('YOUTUBE_SHORTS', 'yt-1');
+    await connectAccount('INSTAGRAM_REELS', 'ig-1');
+    await refresh();
+    expect(lookups).toEqual([]);
+
+    await fake.deleteProfile(tiktok.profile.id);
+    await fake.deleteProfile(youtube.profile.id);
+    await refresh();
+    expect([...lookups].sort()).toEqual([tiktok.profile.id, youtube.profile.id].sort());
+    expect((await connectionsOf()).map(({ platform }) => platform)).toEqual(['INSTAGRAM_REELS']);
+
+    lookups.length = 0;
+    cancelPendingPlatformPosts.mockClear();
+    await fake.deleteProfileGroup('grp_1');
+    fake.failNext(new PostProxyApiError({ operation: 'listProfiles', status: 404, kind: 'not_found' }));
+    await refresh();
+    expect(await connectionsOf()).toEqual([]);
+    expect(cancelPendingPlatformPosts).toHaveBeenCalledTimes(1);
+    expect(lookups).toEqual([]);
+  });
+});
+
 describe('PostProxy cleanup warnings on Connect channels', () => {
   const warn = async (store: SocialConnectionStore, setNumber: number, groupId: string) => {
     await store.savePostProxyGroup!({ userId: 'seller', setNumber, groupId });

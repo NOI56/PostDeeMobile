@@ -1275,6 +1275,18 @@ releases a ticket by elapsed time:
   connection routes only: connect, refresh, Page choice, transfer, disconnect)
   joins the codes that release, because those routes never create a post.
   Posting, scheduling and publish workers keep their retention unchanged.
+  Since 2026-12-23 the same holds for the writes that can only change PostDee's
+  own data, whatever they answer: `/billing/*`, `/uploads/*`, `/link-in-bio/*`,
+  `/support/chat/*`, `/devices/*`, `/channel-presets/*`,
+  `/caption-style-memory/*` and `/templates/*` (`networkFreeWritePaths` in
+  `ownerOperationRouter.ts`). Account deletion removes everything they store,
+  so a failed purchase check, upload or Store link save no longer leaves an
+  account that cannot be deleted. `POST /posts` also releases for
+  `SOCIAL_PUBLISHING_UNAVAILABLE`, `PLATFORM_TARGET_LOOKUP_FAILED` and
+  `FREE_WELCOME_UNAVAILABLE`, which it answers before it stores or sends
+  anything. Posts, social connections, captions and any route not listed keep
+  the ticket after an unknown outcome, so a new route is safe by default.
+  Tickets kept before this change still need the operator release below.
 - No sealing behind a stale ticket. A ticket older than
   `staleOwnerOperationMinutes` (120 minutes, `ownerOperationReview.ts`; the
   longest legitimate lifetime found is a PostPeer publish job at about 66

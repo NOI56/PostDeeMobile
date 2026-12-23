@@ -235,6 +235,19 @@ the same response also covers:
   `health`, `official`, `www` and similar, or any slug containing `postdee`. An owner who
   already holds such a slug may keep republishing it.
 
+Since 2026-12-23 a publish may name the copy of the page it was made from, so
+a phone that still holds an older copy cannot overwrite a page published from
+the website (or the other way round). The optional `expectedUpdatedAt` is the
+`updatedAt` of that copy (RFC 3339), or `null` when the device saw no page.
+When the stored page has another `updatedAt` by then, because it was published
+or hidden elsewhere, the answer is `409 LINK_IN_BIO_CHANGED_ELSEWHERE` and
+nothing changes; the client reloads the page and lets the seller choose. The
+check and the write are one transaction, so of two devices publishing from the
+same copy only one succeeds. A value that is not `null` or a full time is
+`400 LINK_IN_BIO_INVALID_INPUT`. A request without the field, as every app
+before 2026-12-23 sends, publishes as before. Deploy the API first: an older
+API ignores the field.
+
 Unpublishing still keeps the slug held by its owner. Invalid payloads
 return 400. An unavailable durable repository returns 503 with
 `LINK_IN_BIO_UNAVAILABLE`; it never silently falls back to in-memory publication.
@@ -1767,6 +1780,7 @@ query parameters:
 | `pageSize=<1-100>` | Since 2026-10-24: return one cursor page, newest created first (`createdAt` desc, then `id` desc), and add `nextCursor` |
 | `cursor=<nextCursor>` | Continue after the page that returned this cursor; `pageSize` defaults to 50 when omitted |
 | `activeSince=<RFC 3339 time>` | Since 2026-10-25, paging only: keep posts created, scheduled or published at or after this time. Calendar passes the start of the oldest period it shows; pass the same value on every page |
+| `waitingReminders=true` | Since 2026-12-23, with `limit` or `includeMedia=true` and without `scheduled=true` only: add `waitingReminderPosts`, the caller's reminder posts that were pushed and wait for the member's answer (see "Waiting reminder posts" below) |
 | `upcoming=true` | Since 2026-11-28, with `scheduled=true` only: return just the caller's waiting (`QUEUED`) posts scheduled at or after server time minus 2 minutes, earliest `scheduledAt` first, at most 10 (see "Upcoming posts" below) |
 
 Upcoming posts (2026-11-28, local candidate): Home's next-post card requests
@@ -1786,6 +1800,17 @@ created posts instead). No migration; deploy order does not matter, though the
 saving needs this API. The Postgres read filters on the owner, status and
 `scheduledAt` without `ORDER BY`/`LIMIT` and sorts in the API, so it cannot
 walk the global `(status, scheduledAt, id)` index across every owner.
+
+Waiting reminder posts (2026-12-23): Home's "waiting for you to post" card was
+filled from the 15 newest posts, so a reminder made before them never showed,
+although it was already waiting and expires after 7 days without giving its
+post credit back. Home now asks for them in the same request
+(`includeMedia=true&limit=15&waitingReminders=true`). `posts` keeps its rule and
+its limit; `waitingReminderPosts` holds at most 50 posts, newest created first,
+each with exactly the fields of the same post in `posts`, and `[]` when none
+waits. A post leaves the list once every one of its reminder channels has an
+answer or expired. Other forms of the request ignore the parameter, and so does
+an older server; the app then looks for waiting posts among `posts`, as before.
 
 Cursor pages (2026-10-24) let Calendar read history in bounded requests. A
 paged response adds `"nextCursor": "<opaque string>"`, or `null` on the last
@@ -4098,7 +4123,10 @@ on the `GET /social-connections` family (below), sent only with `on`.
   is reported (`SOCIAL_GROUP_CLEANUP_PROVIDER_UNAVAILABLE`); the next run
   resumes at the same owner. Any other PostProxy error (validation, conflict,
   a bad response, a lookup that contradicts the list) skips that group only,
-  is reported (`SOCIAL_GROUP_CLEANUP_GROUP_SKIPPED`), and the run goes on. The
+  is reported (`SOCIAL_GROUP_CLEANUP_GROUP_SKIPPED`), and the run goes on. Since
+  2026-12-23 the server log line of a skipped group names the operation, the
+  group, the hashed owner, the set and PostProxy's own reason (error reports
+  carry no provider text), so an operator can see why a group stays. The
   run is skipped while PostProxy publishing is paused.
 - **Pushes** (`type: "social_account_set_cleanup"`, below): one warning and one
   removal notice per set for rules 2, 4 and 5, and one of each per member for rule
@@ -5031,7 +5059,9 @@ Behavior:
   support. Please contact support to finish the deletion." The server logs codes
   and counts only. An operator lists and releases such tickets with
   `npm run owner-operations` (see ARCHITECTURE.md, "Owner operation review");
-  nothing releases them automatically. A failed check answers
+  nothing releases them automatically. Since 2026-12-23 a failed purchase
+  check, upload, Store link save, support-chat message or other write that
+  only changes PostDee's own data no longer leaves such a ticket. A failed check answers
   `503 ACCOUNT_WRITE_DRAIN_FAILED` without sealing. Fresher tickets drain as
   below. (Audit run-4 finding ส2, 2026-12-03.)
 - After sealing, waits for durable operation tickets to drain, then acquires an

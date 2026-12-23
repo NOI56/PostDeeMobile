@@ -327,6 +327,26 @@ describe('createPrismaPostRepository', () => {
     });
   });
 
+  it('lists one owner\'s reminder posts that wait for the member, newest first', async () => {
+    const row = (id: string, createdAt: string) => ({
+      id, userId: 'seller-1', caption: id, videoS3Key: `uploads/${id}.mp4`, selectedPlatforms: ['INSTAGRAM_PERSONAL'],
+      status: 'PUBLISHING', publishProvider: 'REMINDER', createdAt: new Date(createdAt)
+    });
+    const findMany = vi.fn().mockResolvedValue([
+      row('older', '2026-12-20T00:00:00.000Z'), row('newest', '2026-12-22T00:00:00.000Z'),
+      row('middle', '2026-12-21T00:00:00.000Z')
+    ]);
+    const repository = createPrismaPostRepository({ prisma: withPostRepositoryFixture({ post: { findMany } }) });
+
+    const posts = await repository.listWaitingReminders!({ userId: 'seller-1', limit: 2 });
+
+    expect(posts.map((post) => post.id)).toEqual(['newest', 'middle']);
+    // The (userId, status) index reads only this owner's few sending posts.
+    expect(findMany).toHaveBeenCalledExactlyOnceWith({
+      where: { userId: 'seller-1', status: 'PUBLISHING', publishProvider: 'REMINDER' }
+    });
+  });
+
   it('lists one owner\'s upcoming posts without ordering or limiting in SQL', async () => {
     const row = (id: string, scheduledAt: string) => ({
       id,

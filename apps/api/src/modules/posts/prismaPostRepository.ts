@@ -32,7 +32,8 @@ import {
   normalizePlatformVideoS3Keys,
   postFileStorageKeys,
   postStorageKeys,
-  selectUpcomingPosts
+  selectUpcomingPosts,
+  selectWaitingReminders
 } from './postStore.js';
 import { normalizePersistedPlatformSettings } from './platformSettings.js';
 import { normalizePersistedPlatformTargets } from './platformTargets.js';
@@ -116,7 +117,7 @@ type PostDelegate = {
       id?: { gt: string } | { in: string[] };
       userId?: string;
       status?: PrismaPostStatus;
-      publishProvider?: null;
+      publishProvider?: null | 'REMINDER';
       scheduledAt?: null | { not: null } | { gte?: Date; lte: Date } | { gte: Date };
       createdAt?: { gte: Date; lt: Date };
       freeWelcome?: false;
@@ -775,6 +776,13 @@ export const createPrismaPostRepository = ({
       where: { userId, status: 'QUEUED', scheduledAt: { gte: new Date(scheduledFrom) } }
     });
     return selectUpcomingPosts(rows.map(mapPost), { userId, scheduledFrom, limit });
+  },
+  // Sorted and cut here for the same reason; an owner has few sending posts.
+  listWaitingReminders: async ({ userId, limit }) => {
+    const rows = await prisma.post.findMany({
+      where: { userId, status: 'PUBLISHING', publishProvider: 'REMINDER' }
+    });
+    return selectWaitingReminders(rows.map(mapPost), { userId, limit });
   },
   findOwned: async ({ postId, userId }) => {
     const persisted = await prisma.post.findFirst({ where: { id: postId, userId } });

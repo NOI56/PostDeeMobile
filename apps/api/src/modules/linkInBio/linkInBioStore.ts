@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
+
 import { normalizeStoredLinkInBioAppearance, type LinkInBioAppearance, type LinkInBioFont, type LinkInBioIcon } from './linkInBioAppearance.js';
 import {
   isReservedLinkInBioSlug,
@@ -35,6 +37,11 @@ export type PublishLinkInBioOptions = {
   // Synchronous internal policy check against the row actually being changed.
   // Kept separate from persisted input and never accepted from request JSON.
   validateCurrentAppearance?: (current: LinkInBioProfile | null) => undefined;
+  // `updatedAt` of the page this publish was made from, null when its device
+  // saw no page. The write is refused when the page is another one by then,
+  // unless it already holds exactly this publish (its answer was lost).
+  // Missing (apps older than 2026-12-23) skips the check.
+  expectedUpdatedAt?: Date | null;
 };
 
 export type LinkInBioStore = {
@@ -61,6 +68,20 @@ export class LinkInBioError extends Error {
 export const slugTakenError = () => new LinkInBioError(
   409, 'LINK_IN_BIO_SLUG_TAKEN', 'ชื่อหน้าเว็บนี้ถูกใช้แล้ว กรุณาเลือกชื่ออื่น'
 );
+
+export const changedElsewhereError = () => new LinkInBioError(
+  409, 'LINK_IN_BIO_CHANGED_ELSEWHERE', 'หน้าเว็บถูกแก้จากเครื่องอื่นแล้ว กรุณาโหลดข้อมูลล่าสุดก่อนเผยแพร่'
+);
+
+// Whether the stored page is what publishing `input` would make of it. Compared
+// without key order: a jsonb column does not keep it.
+export const isAlreadyPublished = (stored: LinkInBioProfile, input: Omit<PublishLinkInBioInput, 'userId'>) => {
+  const same = (left: unknown, right: unknown) =>
+    isDeepStrictEqual(JSON.parse(JSON.stringify(left)), JSON.parse(JSON.stringify(right)));
+  return stored.isPublished && stored.storeName === input.storeName && stored.slug === input.slug &&
+    same(stored.links, input.links) && (input.appearance === undefined ||
+      same(stored.appearance, normalizeStoredLinkInBioAppearance(input.appearance, input.links)));
+};
 
 const copyProfile = (profile: LinkInBioProfile | undefined): LinkInBioProfile | null =>
   profile ? {
@@ -104,6 +125,12 @@ export const createInMemoryLinkInBioStore = ({ now = () => new Date() } = {}): L
         throw slugTakenError();
       }
       const previous = profiles.get(userId);
+      if (options?.expectedUpdatedAt !== undefined &&
+        (previous?.updatedAt ?? null) !== (options.expectedUpdatedAt?.toISOString() ?? null)) {
+        const stored = copyProfile(previous);
+        if (stored && isAlreadyPublished(stored, { storeName, slug, links, appearance })) return stored;
+        throw changedElsewhereError();
+      }
       options?.validateCurrentAppearance?.(copyProfile(previous));
       const currentTime = now();
       if (previous?.slug !== slug) {

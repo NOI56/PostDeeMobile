@@ -14,6 +14,15 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Owner tickets of writes that never leave PostDee (2026-12-23, local candidate)
+
+- The full code check found that every signed-in write kept its owner ticket
+  after an unexpected failure, not only the ones that may have reached a social
+  platform. After 120 minutes such a ticket stops account deletion until an
+  operator releases it. Writes that can only change PostDee's own data now
+  always release theirs; posts, connections, captions and unknown routes keep
+  the old rule. See "Owner operation review" in the root ARCHITECTURE.md.
+
 ## Review fixes for the preview wait and phone verification (2026-12-21, mobile)
 
 - After reviewing Codex's PRs #741 and #745: the smooth preview copy no

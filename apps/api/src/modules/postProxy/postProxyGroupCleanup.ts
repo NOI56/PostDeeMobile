@@ -33,6 +33,7 @@ import {
   type PostProxyClient,
   type PostProxyProfile
 } from './postProxyClient.js';
+import { describePostProxyError } from './postProxyPublishing.js';
 import type { ReadPaidAccessEnd } from './paidAccessEnd.js';
 import type { PostProxyGroupCleanupEventAction, PostProxyGroupCleanupStateStore } from './postProxyGroupCleanupState.js';
 
@@ -173,6 +174,13 @@ class PostProxyGroupSkippedError extends Error {
   constructor(readonly operation: string, readonly providerError?: unknown) {
     super(`PostProxy ${operation} gave no usable answer for a group during cleanup`);
     this.name = 'PostProxyGroupSkippedError';
+  }
+
+  // For the log: PostProxy's error kind, status and own words, or the
+  // contradiction (it said 404, and a direct lookup still found the group).
+  get reason() {
+    return this.providerError === undefined
+      ? 'answered not found, but the group still exists' : describePostProxyError(this.providerError);
   }
 }
 
@@ -397,11 +405,14 @@ export const createPostProxyGroupCleanupSweeper = ({
     }
   };
 
-  const reportSkippedGroup = (error: PostProxyGroupSkippedError) => {
+  // A group PostProxy keeps refusing stays billed, and Sentry gets no provider
+  // text, so this line is the only record of which group it is and why.
+  const reportSkippedGroup = (error: PostProxyGroupSkippedError, group: PostProxyGroupCleanupRecord) => {
     counts.skipped += 1;
     reportMonitoringError(error.providerError ?? error, { operation: `postproxy.groupCleanup.${error.operation}` });
     console.warn('PostProxy group cleanup skipped a group', {
-      code: 'SOCIAL_GROUP_CLEANUP_GROUP_SKIPPED', operation: error.operation
+      code: 'SOCIAL_GROUP_CLEANUP_GROUP_SKIPPED', operation: error.operation,
+      groupId: group.groupId, owner: hashCleanupOwner(group.userId), setNumber: group.setNumber, reason: error.reason
     });
   };
 
@@ -560,7 +571,7 @@ export const createPostProxyGroupCleanupSweeper = ({
         listed.push({ group, profiles: await listGroupProfiles(group.groupId) });
       } catch (error) {
         if (error instanceof PostProxyGroupSkippedError) {
-          reportSkippedGroup(error);
+          reportSkippedGroup(error, group);
           continue;
         }
         throw error;
@@ -807,7 +818,7 @@ export const createPostProxyGroupCleanupSweeper = ({
           removed = await removeGroup(decision);
         } catch (error) {
           if (error instanceof PostProxyGroupSkippedError) {
-            reportSkippedGroup(error);
+            reportSkippedGroup(error, group);
             continue;
           }
           throw error;

@@ -1,6 +1,6 @@
 import {
   type LinkInBioLink, type LinkInBioProfile, type LinkInBioStore,
-  type PublishLinkInBioInput, slugTakenError, LinkInBioError
+  type PublishLinkInBioInput, changedElsewhereError, isAlreadyPublished, slugTakenError, LinkInBioError
 } from './linkInBioStore.js';
 import { createDefaultLinkInBioAppearance, normalizeStoredLinkInBioAppearance } from './linkInBioAppearance.js';
 import {
@@ -38,6 +38,7 @@ type PrismaLinkInBioTransaction = {
       (args: { where: { slug: string; isPublished: true } }): Promise<PrismaLinkInBioProfile | null>;
       (args: { where: { slug: string }; select: { userId: true } }): Promise<{ userId: string } | null>;
     };
+    create: (args: { data: ProfileData & { userId: string } }) => Promise<PrismaLinkInBioProfile>;
     upsert: (args: {
       where: { userId: string };
       create: ProfileData & { userId: string };
@@ -46,6 +47,9 @@ type PrismaLinkInBioTransaction = {
     updateMany: (args: {
       where: { userId: string };
       data: { isPublished: false; publishedAt: null; updatedAt: Date };
+    } | {
+      where: { userId: string; updatedAt: Date };
+      data: { updatedAt: Date };
     }) => Promise<{ count: number }>;
     deleteMany: (args: { where: { userId: string } }) => Promise<{ count: number }>;
   };
@@ -145,18 +149,31 @@ export const createPrismaLinkInBioRepository = ({
   publish: async ({ userId, ...input }, options) => {
     const timestamp = now();
     const data = { ...input, isPublished: true, publishedAt: timestamp, updatedAt: timestamp };
+    const newPage = { userId, ...data, appearance: input.appearance ?? createDefaultLinkInBioAppearance() };
+    const expected = options?.expectedUpdatedAt;
+    const isRepeatOf = (row: PrismaLinkInBioProfile) => isAlreadyPublished(mapProfile(row)!, input);
     try {
       const mutation = async (transaction: PrismaLinkInBioTransaction) => {
+        // This conditional write takes the row's lock: of two devices that
+        // publish from the same copy, the second waits for the first and then
+        // no longer matches. A later refusal rolls the claimed time back.
+        const claimed = !expected || (await transaction.linkInBioProfile.updateMany({
+          where: { userId, updatedAt: expected }, data: { updatedAt: timestamp }
+        })).count > 0;
         const current = await transaction.linkInBioProfile.findUnique({ where: { userId } });
+        if (!claimed || (expected === null && current)) {
+          if (current && isRepeatOf(current)) return current;
+          throw changedElsewhereError();
+        }
         options?.validateCurrentAppearance?.(mapProfile(current));
         if (current?.slug !== input.slug) {
           await assertSlugClaimable(transaction, { userId, slug: input.slug, now: timestamp });
         }
-        const profile = await transaction.linkInBioProfile.upsert({
-          where: { userId },
-          create: { userId, ...data, appearance: input.appearance ?? createDefaultLinkInBioAppearance() },
-          update: data
-        });
+        // A device that saw no page only inserts: an upsert would replace the
+        // page another device makes at this moment.
+        const profile = expected === null
+          ? await transaction.linkInBioProfile.create({ data: newPage })
+          : await transaction.linkInBioProfile.upsert({ where: { userId }, create: newPage, update: data });
         if (current && current.slug !== input.slug) {
           await reserveReleasedSlug(transaction, { ownerId: userId, slug: current.slug, now: timestamp });
         }
@@ -167,13 +184,20 @@ export const createPrismaLinkInBioRepository = ({
         : await prisma.$transaction(mutation);
       return mapProfile(profile)!;
     } catch (error) {
-      if (options?.validateCurrentAppearance && typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2034') {
+      const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
+      if (code === 'P2034' && expected !== undefined) throw changedElsewhereError();
+      if (code === 'P2034' && options?.validateCurrentAppearance) {
         throw new LinkInBioError(409, 'LINK_IN_BIO_APPEARANCE_CONFLICT', 'รูปแบบหน้าเว็บเปลี่ยนไป กรุณาโหลดข้อมูลล่าสุดก่อนเผยแพร่');
       }
-      if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002') {
-        throw slugTakenError();
+      if (code !== 'P2002' && code !== 'LINK_IN_BIO_SLUG_TAKEN') throw error;
+      if (expected === null) {
+        // The name, or the owner's one page, was taken while this first page
+        // was being made: by the owner's other device, or by another owner.
+        const madeMeanwhile = await prisma.linkInBioProfile.findUnique({ where: { userId } });
+        if (madeMeanwhile && isRepeatOf(madeMeanwhile)) return mapProfile(madeMeanwhile)!;
+        if (madeMeanwhile) throw changedElsewhereError();
       }
-      throw error;
+      throw slugTakenError();
     }
   },
   unpublish: async (userId) => {

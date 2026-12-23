@@ -53,6 +53,19 @@ const readText = (value: unknown, maximum: number) => {
   return trimmed.length > 0 && trimmed.length <= maximum ? trimmed : undefined;
 };
 
+// The page a publish was made from: its `updatedAt`, or null when the device
+// saw no page. Undefined when the request names none (apps older than
+// 2026-12-23); false when it is unreadable.
+const instantPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+const readExpectedUpdatedAt = (body: unknown): Date | null | undefined | false => {
+  const value = typeof body === 'object' && body !== null
+    ? (body as Record<string, unknown>).expectedUpdatedAt : undefined;
+  if (value === undefined || value === null) return value;
+  if (typeof value !== 'string' || !instantPattern.test(value)) return false;
+  const time = Date.parse(value);
+  return Number.isFinite(time) ? new Date(time) : false;
+};
+
 const readPublishInput = (body: unknown) => {
   if (typeof body !== 'object' || body === null) return undefined;
   const input = body as Record<string, unknown>;
@@ -190,7 +203,8 @@ export const registerLinkInBioRoutes = (
     const user = readAuthUser(response.locals);
     if (!user) { response.status(401).json({ status: 'error', message: 'Authenticated user is required' }); return; }
     const input = readPublishInput(request.body);
-    if (!input) {
+    const expectedUpdatedAt = readExpectedUpdatedAt(request.body);
+    if (!input || expectedUpdatedAt === false) {
       response.status(400).json({ status: 'error', code: 'LINK_IN_BIO_INVALID_INPUT', message: 'กรุณาตรวจชื่อร้าน ชื่อหน้าเว็บ และลิงก์ให้ถูกต้อง' });
       return;
     }
@@ -261,9 +275,10 @@ export const registerLinkInBioRoutes = (
             }
             return undefined;
           } : undefined;
-        const published = validateCurrentAppearance
-          ? await store.publish({ ...publishInput, userId: user.id }, { validateCurrentAppearance })
-          : await store.publish({ ...publishInput, userId: user.id });
+        const published = await store.publish({ ...publishInput, userId: user.id }, {
+          ...(validateCurrentAppearance ? { validateCurrentAppearance } : {}),
+          ...(expectedUpdatedAt !== undefined ? { expectedUpdatedAt } : {})
+        });
         // One owner's validate and write run one at a time under the owner
         // image lock, so with this write confirmed no other publish of this
         // owner is between its validate and its write. Every older publication

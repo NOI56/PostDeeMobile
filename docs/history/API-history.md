@@ -15,6 +15,29 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Fixes from the full code check, server part (2026-12-23, local candidate)
+
+- `POST /link-in-bio/publish` takes an optional `expectedUpdatedAt` and answers
+  `409 LINK_IN_BIO_CHANGED_ELSEWHERE` when the page was published or hidden
+  elsewhere since that copy. Before, a device holding an older copy replaced
+  the newer page without a word. Checked and written in one transaction; ten
+  rounds of two devices at once on real PostgreSQL let exactly one through.
+- `GET /posts` takes an optional `waitingReminders=true` on the newest-posts
+  read and adds `waitingReminderPosts`, so Home shows every reminder post that
+  waits for the member, not only those among the 15 newest posts.
+- A failed write that only changes PostDee's own data (purchase check, upload,
+  Store link save, support chat, device, channel set, caption style, template)
+  no longer keeps an owner ticket, so it can no longer block account deletion
+  with `ACCOUNT_DELETION_NEEDS_REVIEW` two hours later. Rule and list:
+  `ARCHITECTURE.md`, "Owner operation review".
+- The hourly channel-group cleanup and account deletion log why PostProxy
+  refused to delete a group. One Production group has been refused every hour
+  since 2026-12-17 without a recorded reason; the reason shows after the next
+  Production deploy.
+- No migration, no new environment variable. Both request fields are optional
+  and older apps keep their behavior. Deploy the API before the app and the
+  website that send them.
+
 ## Reminder channels switched on in Production (2026-12-21)
 
 - The owner approved `REMINDER_CHANNELS=on` on the Production service; deploy

@@ -965,6 +965,13 @@ export const registerPostRoutes = (
 
     response.setHeader('Cache-Control', 'private, no-store');
     const isLimitedList = includeMedia || parsedLimit !== undefined;
+    // Opt-in for the newest-posts read: also the owner's reminder posts that
+    // wait for the member, which newer posts push out of a short list. Older
+    // servers ignore it.
+    const waitingReminders = isLimitedList && !scheduledOnly && request.query.waitingReminders === 'true'
+      ? (await store.listWaitingReminders?.({ userId: authUser.id, limit: 50 }) ?? [])
+          .filter((post) => post.userId === authUser.id)
+      : undefined;
     const upcomingPosts = upcomingOnly
       ? await listUpcomingPosts(authUser.id, Math.min(parsedLimit ?? defaultUpcomingPostLimit, 50))
       : undefined;
@@ -997,14 +1004,15 @@ export const registerPostRoutes = (
         .sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt))
         .slice(0, Math.min(parsedLimit ?? 50, 50));
     }
-    const ownedPostIds = new Set(posts.map((post) => post.id));
+    const answeredPosts = new Map([...posts, ...(waitingReminders ?? [])].map((post) => [post.id, post]));
+    const ownedPostIds = new Set(answeredPosts.keys());
     // Independent reads: run together. The account-set read never throws.
     const [platformResults, accountSetLookup] = await Promise.all([
       platformPublishStore.listForPostIds
         ? platformPublishStore.listForPostIds([...ownedPostIds]).then((results) =>
             results.filter((result) => ownedPostIds.has(result.postId)))
         : Promise.resolve<RecordedPlatformPublish[]>([]),
-      loadAccountSetLookup(authUser.id, posts)
+      loadAccountSetLookup(authUser.id, [...answeredPosts.values()])
     ]);
     const resultsByPostId = new Map<string, RecordedPlatformPublish[]>();
 
@@ -1014,7 +1022,7 @@ export const registerPostRoutes = (
       resultsByPostId.set(result.postId, existingResults);
     }
 
-    const publicPosts = await Promise.all(posts.map(async (post) => {
+    const publicPosts = new Map(await Promise.all([...answeredPosts.values()].map(async (post) => {
       // Files deleted by media retention have no preview link. The
       // thumbnail is kept, so it keeps its link after that.
       const withMedia = includeMedia && !post.mediaDeletedAt;
@@ -1026,17 +1034,18 @@ export const registerPostRoutes = (
         ? await createOptionalPreviewUrl(post.videoS3Key, authUser.id)
         : undefined;
       const results = resultsByPostId.get(post.id) ?? [];
-      return {
+      return [post.id, {
         ...toPublicPost(post, { heldAtProvider: isHeldAtProvider(post.id, results), accountSetLookup }),
         ...(thumbnailUrl ? { thumbnailUrl } : {}),
         ...(coverImageUrl ? { coverImageUrl } : {}),
         ...(videoUrl ? { videoUrl } : {}),
         platformResults: results.map((result) => toPublicPlatformResult(result, post))
-      };
-    }));
+      }] as const;
+    })));
     response.json({
       status: 'ok',
-      posts: publicPosts,
+      posts: posts.map((post) => publicPosts.get(post.id)),
+      ...(waitingReminders ? { waitingReminderPosts: waitingReminders.map((post) => publicPosts.get(post.id)) } : {}),
       ...(postPage ? { nextCursor: postPage.next ? encodePostPageCursor(postPage.next) : null } : {})
     });
   });

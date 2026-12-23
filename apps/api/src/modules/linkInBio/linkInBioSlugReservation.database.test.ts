@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { createDefaultLinkInBioAppearance } from './linkInBioAppearance.js';
 import { linkInBioSlugReservationMs } from './linkInBioSlugPolicy.js';
 import { createPrismaLinkInBioRepository, type PrismaLinkInBioClient } from './prismaLinkInBioRepository.js';
 
@@ -53,6 +54,69 @@ describe.skipIf(!databaseUrl).sequential('link in bio slug reservation on real P
     clock = new Date(clock.getTime() + linkInBioSlugReservationMs);
     await expect(publish(ownerB, original)).resolves.toMatchObject({ slug: original });
     await expect(prisma.linkInBioSlugReservation.findUnique({ where: { slug: original } })).resolves.toBeNull();
+  });
+
+  it('lets only one of two devices publish from the same copy of the page', async () => {
+    for (let round = 0; round < 10; round += 1) {
+      const owner = await member();
+      const value = slug(`devices${round}`);
+      const { updatedAt } = await publish(owner, value);
+      clock = new Date(clock.getTime() + 60_000);
+      const expectedUpdatedAt = new Date(updatedAt);
+      const from = (storeName: string) =>
+        store.publish({ userId: owner, storeName, slug: value, links }, { expectedUpdatedAt });
+
+      const results = await Promise.allSettled([from('phone'), from('website')]);
+
+      expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+      expect(results.find((result) => result.status === 'rejected')).toMatchObject({
+        reason: { statusCode: 409, code: 'LINK_IN_BIO_CHANGED_ELSEWHERE' }
+      });
+      const winner = results[0]!.status === 'fulfilled' ? 'phone' : 'website';
+      await expect(store.getForUser(owner)).resolves.toMatchObject({ storeName: winner });
+    }
+  });
+
+  it.each(['the same name', 'another name'])('lets only one of two devices make the first page, with %s', async (kind) => {
+    for (let round = 0; round < 10; round += 1) {
+      const owner = await member();
+      const value = slug(`first${round}${kind === 'the same name' ? 's' : 'a'}`);
+      const other = kind === 'the same name' ? value : slug(`first${round}b`);
+      const from = (storeName: string, name: string) =>
+        store.publish({ userId: owner, storeName, slug: name, links }, { expectedUpdatedAt: null });
+
+      const results = await Promise.allSettled([from('phone', value), from('website', other)]);
+
+      expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+      expect(results.find((result) => result.status === 'rejected')).toMatchObject({
+        reason: { statusCode: 409, code: 'LINK_IN_BIO_CHANGED_ELSEWHERE' }
+      });
+      const winner = results[0]!.status === 'fulfilled' ? 'phone' : 'website';
+      await expect(store.getForUser(owner)).resolves.toMatchObject({ storeName: winner });
+    }
+  });
+
+  it('answers a repeat of a publish whose answer was lost without writing again', async () => {
+    const owner = await member();
+    const input = {
+      userId: owner, storeName: 'ร้าน', slug: slug('repeat'), appearance: createDefaultLinkInBioAppearance('shop'),
+      links: [{ id: 'shop', title: 'ร้าน', url: 'https://example.com/shop', category: 'โปร', textColor: '#112233' }]
+    };
+    const first = await store.publish(input, { expectedUpdatedAt: null });
+    clock = new Date(clock.getTime() + 60_000);
+    await expect(store.publish(input, { expectedUpdatedAt: null })).resolves.toEqual(first);
+    await expect(store.publish(input, { expectedUpdatedAt: new Date(0) })).resolves.toEqual(first);
+  });
+
+  it('puts the claimed copy back when the publish is refused later', async () => {
+    const [owner, other] = [await member(), await member()];
+    const taken = slug('taken');
+    await publish(other, taken);
+    const { updatedAt } = await publish(owner, slug('claimer'));
+    clock = new Date(clock.getTime() + 60_000);
+    await expect(store.publish({ userId: owner, storeName: 'ร้าน', slug: taken, links },
+      { expectedUpdatedAt: new Date(updatedAt) })).rejects.toMatchObject(slugTaken);
+    await expect(store.getForUser(owner)).resolves.toMatchObject({ updatedAt });
   });
 
   it('keeps a deleted account slug reserved without its owner id', async () => {

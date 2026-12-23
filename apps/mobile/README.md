@@ -1,5 +1,12 @@
 # PostDee Mobile
 
+## Legal summaries match public posting (2026-12-23)
+
+- The Terms and Privacy summaries in all seven languages no longer offer
+  private, unlisted or Facebook draft posts (gone since 2026-12-15) and carry the
+  date of version 1.5, 24 December 2026. A test keeps the old choices out
+  (`test/legal_document_screen_test.dart`).
+
 ## Fixes from the full code check, app and website part (2026-12-23)
 
 - Owner: "แก้เลย" to the nine findings of the check. The server part is PR #783

@@ -50,7 +50,7 @@ class PostDeeLegalDocuments {
         '- ร่างไม่ซิงก์ข้ามอุปกรณ์ แต่อาจรวมอยู่ในข้อมูลสำรองของระบบปฏิบัติการตามการตั้งค่า: บน iOS อาจรวมอยู่ใน backup ของเครื่องหรือ iCloud ส่วนแอป Android ปิดการสำรองข้อมูลแอปไว้\n'
         '- แอปเก็บภาพตัวอย่างขนาดเล็กของโพสต์และร่าง (ทำจากหน้าปกหรือเฟรมในคลิป) ไว้ในพื้นที่ของแอปบนเครื่องนี้ แยกตามบัญชี เพื่อให้รายการแสดงภาพได้ทันทีโดยไม่ต้องโหลดคลิปใหม่ ภาพบนเครื่องใช้กฎสำรองข้อมูลเดียวกับร่าง และถูกลบเมื่อคุณลบบัญชีในแอป เมื่อคุณยืนยันส่งโพสต์ แอปจะอัปโหลดภาพตัวอย่างขนาดเล็กของโพสต์นั้น (ประมาณ 288x512 พิกเซล) ไปเก็บกับโพสต์ด้วย ดูหัวข้อการเก็บและการลบข้อมูล ส่วนภาพของร่างไม่ถูกส่งไปที่ใด\n'
         '- แอปพยายามลบร่างหลัง PostDee รับโพสต์เข้าคิวส่ง หากขั้นตอนก่อนรับเข้าคิวล้มเหลวจะเก็บร่างไว้ และหากลบไฟล์ไม่สำเร็จแอปจะแจ้งเตือนว่าไฟล์อาจยังอยู่\n'
-        '- การส่งเป็นร่างเข้า TikTok หรือเก็บเป็นร่างบนเพจ Facebook ไม่ใช่ฉบับร่างในเครื่อง เมื่อยืนยันแล้วระบบจะอัปโหลด เข้าคิว ใช้โควตา และส่งข้อมูลตามคำสั่ง\n\n'
+        '- ในช่วงที่โพสต์ตรงไป TikTok ปิดอยู่ แอปส่งคลิปเป็นร่างเข้า TikTok แทน ซึ่งไม่ใช่ฉบับร่างในเครื่อง เมื่อยืนยันแล้วระบบจะอัปโหลด เข้าคิว ใช้โควตา และส่งข้อมูลตามคำสั่ง\n\n'
         'การใช้ข้อมูล\n'
         '- ให้คุณเข้าสู่ระบบ ตรวจสิทธิแพ็กเกจ และป้องกันการเข้าถึงโดยไม่ได้รับอนุญาต\n'
         '- อัปโหลดวิดีโอ โพสต์และตั้งเวลาไปยังแพลตฟอร์มที่คุณเลือก ติดตามผล และแจ้งผลการส่ง\n'
@@ -92,7 +92,7 @@ class PostDeeLegalDocuments {
         'การเปลี่ยนแปลง\n'
         '- เราอาจแก้ไขนโยบายนี้เมื่อฟีเจอร์ ผู้ให้บริการ หรือกฎหมายเปลี่ยน และจะแจ้งตามสมควรเมื่อมีการเปลี่ยนแปลงสาระสำคัญ\n\n'
         'ติดต่อ: postdee.support@gmail.com\n\n'
-        'ฉบับเต็ม: https://postdee.link/privacy (มีผลตั้งแต่ 11 ธันวาคม 2026)',
+        'ฉบับเต็ม: https://postdee.link/privacy (มีผลตั้งแต่ 24 ธันวาคม 2026)',
     englishTitle: 'Privacy policy',
     englishBody:
         'This short policy explains what information PostDee uses, why, and who receives it when you choose videos, write captions with AI, connect social accounts, publish or schedule posts, contact the team and manage your plan.\n\n'
@@ -114,7 +114,7 @@ class PostDeeLegalDocuments {
         '- Drafts do not sync across devices, but may be included in operating system backups depending on your settings: on iOS they may be part of a device or iCloud backup, while the Android app turns app backup off.\n'
         '- The app keeps small preview images of your posts and drafts (made from the cover or a frame of the clip) in its storage on this device, separated by account, so lists show them at once without loading the clip again. Images on this device follow the same backup rules as drafts and are deleted when you delete your account in the app. When you confirm a post, the app also uploads a small preview image of that post (about 288x512 pixels) to keep with the post; see Keeping and deleting data. Draft images are not sent anywhere.\n'
         '- The app tries to delete a draft after PostDee accepts the post into the sending queue. If a step fails before the post is accepted into the queue, the draft is kept. If a file cannot be deleted, the app warns you that it may still be on the device.\n'
-        '- Sending a draft to TikTok or saving a draft on a Facebook Page is not a local draft. Once you confirm, the video is uploaded, queued, uses quota and is sent as you instructed.\n\n'
+        '- While direct posting to TikTok is turned off, the app sends the clip to TikTok as a draft instead. This is not a local draft. Once you confirm, the video is uploaded, queued, uses quota and is sent as you instructed.\n\n'
         'How we use your data\n'
         '- To sign you in, check your plan entitlements and prevent unauthorized access\n'
         '- To upload your videos, publish and schedule posts to the platforms you choose, track them and tell you the delivery results\n'
@@ -156,7 +156,7 @@ class PostDeeLegalDocuments {
         'Changes\n'
         '- We may update this policy when features, providers or the law change, and we will give reasonable notice of material changes.\n\n'
         'Contact: postdee.support@gmail.com\n\n'
-        'Full policy: https://postdee.link/privacy/en (effective 11 December 2026)',
+        'Full policy: https://postdee.link/privacy/en (effective 24 December 2026)',
   );
 
   static const termsOfService = LegalDocument(
@@ -177,9 +177,9 @@ class PostDeeLegalDocuments {
         '- ใช้แอปเพื่อโพสต์คอนเทนต์ที่คุณมีสิทธิ์เผยแพร่เท่านั้น\n'
         '- ปฏิบัติตามกฎหมายและนโยบายของแต่ละแพลตฟอร์มโซเชียลที่เชื่อมต่อ\n'
         '- คุณต้องเลือกช่องทางเองและตรวจรูปแบบเผยแพร่ของแต่ละช่องทางก่อนยืนยัน ระบบไม่เลือกช่องทางให้อัตโนมัติ\n'
-        '- TikTok เลือกส่งเป็นร่างเพื่อแก้ต่อใน TikTok หรือโพสต์ตรงตามตัวเลือกผู้ชมล่าสุดของบัญชีเมื่อ PostDee เปิดให้ใช้ สำหรับโพสต์ตรง คุณเลือกผู้ชมและการเปิดคอมเมนต์ Duet หรือ Stitch จากตัวเลือกที่ TikTok ให้บัญชีนั้นในขณะนั้น ระบุว่าเป็นเนื้อหาเชิงพาณิชย์หรือไม่ และต้องยืนยันสิทธิ์เพลงและข้อกำหนดที่เกี่ยวข้องก่อนส่ง ผลเผยแพร่อาจต้องรอ TikTok ประมวลผล\n'
-        '- YouTube Shorts เลือกการมองเห็นได้แบบ Private, Unlisted หรือ Public พร้อมตอบคำถามเรื่องเนื้อหาสำหรับเด็ก และภาพหรือเสียงที่ทำด้วย AI ให้ดูเหมือนจริง\n'
-        '- Instagram โพสต์ไปยังบัญชีที่เชื่อม พร้อมตัวเลือกแชร์ไปฟีด Facebook Reels บนเพจเลือกเผยแพร่หรือเก็บเป็นร่างได้ และ Threads (แพ็กเกจที่ชำระเงิน) ไม่มีตัวเลือกเก็บเป็นร่าง หากยังระบุรูปแบบไม่ได้ อย่ายืนยันโพสต์\n'
+        '- TikTok โพสต์ตรงเมื่อ PostDee เปิดให้ใช้ แพ็กเกจที่ชำระเงินโพสต์แบบสาธารณะ ส่วนแพ็กเกจฟรี คุณเลือกเองทุกโพสต์ว่าใครดูได้ เพราะ TikTok กำหนดให้เลือก คุณเลือกการเปิดคอมเมนต์ Duet หรือ Stitch จากตัวเลือกที่ TikTok ให้บัญชีนั้นในขณะนั้น ระบุว่าเป็นเนื้อหาเชิงพาณิชย์หรือไม่ และต้องยืนยันสิทธิ์เพลงและข้อกำหนดที่เกี่ยวข้องก่อนส่ง ผลเผยแพร่อาจต้องรอ TikTok ประมวลผล ในช่วงที่โพสต์ตรงปิดอยู่ แอปส่งคลิปเป็นร่างให้คุณโพสต์ต่อเองใน TikTok\n'
+        '- YouTube Shorts โพสต์แบบสาธารณะ พร้อมตอบคำถามเรื่องเนื้อหาสำหรับเด็ก และภาพหรือเสียงที่ทำด้วย AI ให้ดูเหมือนจริง\n'
+        '- Instagram, Facebook Reels บนเพจ และ Threads (แพ็กเกจที่ชำระเงิน) โพสต์แบบสาธารณะไปยังบัญชีที่เชื่อม โดย Instagram มีตัวเลือกแชร์ไปฟีด หากยังระบุรูปแบบไม่ได้ อย่ายืนยันโพสต์\n'
         '- ช่องทางแจ้งเตือน (เมื่อเปิดใช้) ใช้กับบัญชี Instagram ส่วนตัว โปรไฟล์ Facebook และกลุ่ม Facebook ที่ PostDee โพสต์ให้อัตโนมัติไม่ได้ ใช้ได้ทุกแพ็กเกจ เมื่อถึงเวลา PostDee แจ้งเตือนเท่านั้น คุณเป็นผู้โพสต์เองในแอปนั้นและรับผิดชอบสิ่งที่โพสต์ แล้วตอบใน PostDee ภายใน 7 วันว่าโพสต์แล้วหรือยังไม่ได้โพสต์ PostDee ไม่ตรวจว่าโพสต์ขึ้นจริง และเปลี่ยนคำตอบภายหลังไม่ได้\n'
         '- ผลจริงขึ้นกับบัญชี แพลตฟอร์มปลายทาง และการอนุมัติที่แพลตฟอร์มให้ PostDee ทั้งนี้ PostDee ไม่รับรองว่าแพลตฟอร์มจะอนุมัติ แสดง หรือคงเนื้อหาไว้\n'
         '- การตั้งเวลาต้องเป็นเวลาในอนาคต: Starter ไม่เกิน 10 วัน Pro ไม่เกิน 15 วัน และ Business ไม่เกิน 30 วัน; การตั้งหรือเลื่อนเวลาใหม่ใช้สิทธิ์แพ็กเกจปัจจุบัน ส่วนคิวที่รับไว้แล้วคงเวลาเดิมแม้เปลี่ยนกติกาหรือลดแพ็กเกจ\n'
@@ -190,7 +190,7 @@ class PostDeeLegalDocuments {
         'ฉบับร่าง\n'
         '- ฉบับร่างโพสต์เก็บเฉพาะในพื้นที่ของแอป ไม่ใช่โพสต์บนเซิร์ฟเวอร์ ไม่ซิงก์ข้ามเครื่อง และไม่ใช้เครดิตโพสต์\n'
         '- บน iOS ระบบปฏิบัติการอาจสำรองไฟล์ร่างตามการตั้งค่า ส่วนแอป Android ปิดการสำรองข้อมูลแอปไว้ และการลบบัญชีอาจไม่ลบสำเนาเฉพาะเครื่องหรือ backup\n'
-        '- "ร่าง" ที่ TikTok หรือ Facebook คือการส่งไปเก็บเป็นร่างที่แพลตฟอร์มหลังกดยืนยัน จึงมีการอัปโหลด เข้าคิว ใช้โควตา และส่งข้อมูลให้ผู้ให้บริการ ต่างจากฉบับร่างในเครื่อง\n\n'
+        '- "ร่าง" ที่ TikTok คือการส่งไปเก็บเป็นร่างที่ TikTok หลังยืนยัน จึงมีการอัปโหลด เข้าคิว ใช้โควตา และส่งข้อมูลให้ผู้ให้บริการ ต่างจากฉบับร่างในเครื่อง\n\n'
         'แพ็กเกจและการชำระเงิน\n'
         '- PostDee มีแพ็กเกจ Basic, Starter, Pro และ Business สิทธิ โควตา และราคาที่ใช้จริงแสดงในแอปหรือหน้าร้านค้า ณ เวลาซื้อ\n'
         '- สมาชิก Basic ที่ยืนยันหมายเลขโทรศัพท์ได้รับเครดิตฟรีต้อนรับ (เครดิตโพสต์และเครดิตแคปชั่น AI) ครั้งเดียว ใช้ได้ 30 วัน และไม่เติมใหม่ทุกเดือน หนึ่งหมายเลขโทรศัพท์รับได้ครั้งเดียว แม้ลบบัญชีแล้วสมัครใหม่ จำนวนเครดิตแสดงในแอป\n'
@@ -219,7 +219,7 @@ class PostDeeLegalDocuments {
         'การเปลี่ยนแปลง\n'
         '- เราอาจปรับปรุงบริการและข้อกำหนดเมื่อบริการ ผู้ให้บริการ หรือกฎหมายเปลี่ยน และจะแจ้งการเปลี่ยนแปลงสาระสำคัญล่วงหน้าตามสมควรเมื่อกฎหมายกำหนด\n\n'
         'ติดต่อ: postdee.support@gmail.com\n\n'
-        'ฉบับเต็ม: https://postdee.link/terms (มีผลตั้งแต่ 10 ธันวาคม 2026)',
+        'ฉบับเต็ม: https://postdee.link/terms (มีผลตั้งแต่ 24 ธันวาคม 2026)',
     englishTitle: 'Terms of service',
     englishBody: 'By using PostDee, you agree to the following terms and the privacy policy. If you do not agree, please do not use the service.\n\n'
         'Who may use PostDee\n'
@@ -236,9 +236,9 @@ class PostDeeLegalDocuments {
         '- Only use the app to post content you have the right to publish.\n'
         '- Follow the law and the policies of each connected social platform.\n'
         '- You must choose the channels yourself and review the delivery mode for each channel before confirming. The app does not choose channels for you.\n'
-        '- For TikTok, you can send a draft to continue editing in TikTok, or, where PostDee has made it available, post directly using the latest audience options for your account. For a direct post, you choose the audience and whether comments, Duet and Stitch are allowed from the options TikTok gives that account at the time, say whether it is commercial content, and must confirm music rights and the relevant terms before sending. Publishing results may take time while TikTok processes the post.\n'
-        '- For YouTube Shorts, you choose Private, Unlisted or Public visibility and answer questions about content for children and AI-made images or audio that look real.\n'
-        '- Instagram posts to the connected account, with an option to share to the feed. For Facebook Page Reels, you can choose to publish or save as a draft. Threads (paid plans) has no draft option. If the delivery mode cannot be determined yet, do not confirm the post.\n'
+        '- TikTok posts go out directly where PostDee has made it available. On paid plans they are public. On the free plan you choose who can see each post, because TikTok requires it. You choose whether comments, Duet and Stitch are allowed from the options TikTok gives that account at the time, say whether it is commercial content, and must confirm music rights and the relevant terms before sending. Publishing results may take time while TikTok processes the post. While direct posting is turned off, the app sends the clip as a draft for you to finish in TikTok.\n'
+        '- YouTube Shorts posts are public. You answer questions about content for children and AI-made images or audio that look real.\n'
+        '- Instagram, Facebook Page Reels and Threads (paid plans) post publicly to the connected account. Instagram has an option to share to the feed. If the delivery mode cannot be determined yet, do not confirm the post.\n'
         '- Reminder channels (when turned on) are for Instagram personal accounts, Facebook profiles and Facebook groups that PostDee cannot post to automatically, on every plan. When it is time, PostDee only reminds you: you post it yourself in that app and are responsible for what you post, then answer in PostDee within 7 days that you posted or did not post. PostDee does not check whether the post went up, and the answer cannot be changed later.\n'
         '- Results depend on the account, the destination platform and the approvals that platform gives PostDee. PostDee does not promise that a platform will approve, show or keep your content.\n'
         '- Scheduled posts must be set for a future time: Starter allows up to 10 days ahead, Pro up to 15 days and Business up to 30 days. Setting a new time or rescheduling uses the entitlements of your current plan. Posts already accepted into the queue keep their original time if the rules change or you move to a lower plan.\n'
@@ -249,7 +249,7 @@ class PostDeeLegalDocuments {
         'Local drafts\n'
         '- Post drafts are stored only in local app storage. They are not server posts, do not sync across devices and do not use post credits.\n'
         '- On iOS, the operating system may back up draft files depending on your settings; the Android app turns app backup off. Deleting your account may not delete copies stored only on your device or in backups.\n'
-        '- A "draft" on TikTok or Facebook means the post is sent to that platform to be kept as a draft after you confirm, so it is uploaded, queued, uses quota and is sent to providers, unlike a local PostDee draft.\n\n'
+        '- A "draft" on TikTok means the clip is sent to TikTok to be kept as a draft after you confirm, so it is uploaded, queued, uses quota and is sent to providers, unlike a local PostDee draft.\n\n'
         'Plans and payments\n'
         '- PostDee offers Basic, Starter, Pro and Business plans. The entitlements, quotas and prices that apply are shown in the app or the store at the time of purchase.\n'
         '- A Basic member who verifies a phone number gets free welcome credits (post credits and AI caption credits) once, usable for 30 days and not renewed every month. Each phone number can receive them only once, even after deleting the account and signing up again. The number of credits is shown in the app.\n'
@@ -278,7 +278,7 @@ class PostDeeLegalDocuments {
         'Changes\n'
         '- We may improve the service and update these terms when the service, providers or the law change. For material changes, we will give reasonable advance notice where the law requires it.\n\n'
         'Contact: postdee.support@gmail.com\n\n'
-        'Full terms: https://postdee.link/terms/en (effective 10 December 2026)',
+        'Full terms: https://postdee.link/terms/en (effective 24 December 2026)',
   );
 }
 

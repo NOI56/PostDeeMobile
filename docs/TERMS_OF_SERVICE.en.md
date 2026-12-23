@@ -1,9 +1,9 @@
 # PostDee Terms of Service
 
-> This is an English translation of the Thai original, [ข้อกำหนดการใช้บริการ PostDee](./TERMS_OF_SERVICE.md), version 1.4. If the two versions differ, the Thai version prevails as described in section 16.
+> This is an English translation of the Thai original, [ข้อกำหนดการใช้บริการ PostDee](./TERMS_OF_SERVICE.md), version 1.5. If the two versions differ, the Thai version prevails as described in section 16.
 
-- Effective date: **10 December 2026**
-- Version: **1.4**
+- Effective date: **24 December 2026**
+- Version: **1.5**
 - Service provider (the contracting party): Engkarat Khanyai (Thai: อิงครัต ขันใหญ่), an individual
 - Address: 1/87 Khu Bon 18, Ram Inthra, Khan Na Yao, Bangkok 10230, Thailand (Thai: 1/87 คู้บอน 18 แขวงรามอินทรา เขตคันนายาว กรุงเทพมหานคร 10230)
 - Contact email: `postdee.support@gmail.com`
@@ -85,9 +85,17 @@ PostDee relies on Google services (sign-in, usage measurement, error reports and
 
 You choose the platforms, accounts, content and time of publication. The system does not choose platforms for you automatically, and the review page shows the publishing format the system knows for each platform before you confirm. If the format cannot be identified yet, do not confirm the post. PostDee does not promise that external platforms will approve, show or keep your content, and it does not control third parties' changes to their systems or rules, account restrictions, content reviews or service shutdowns.
 
-The formats currently shown before you confirm are the following. TikTok: you choose **Send as draft to TikTok** or, when PostDee makes it available, Direct post. Direct post uses the audience and interaction options (comments, Duet and Stitch) that TikTok offers that account at that time. You must confirm the music use and the related TikTok terms before sending, and a Direct post may have to wait for TikTok to process it before it appears. YouTube Shorts: Private, Unlisted or Public, with your answers about children and about AI-made images or audio that look real. Instagram: with the option to share to the feed. Facebook Reels: published, or saved as a draft on the Page. Threads (paid plans only): no draft option. Actual results still depend on the account, the destination platform and the approvals that platform gives PostDee.
+Posts that PostDee sends for you from the current version of the app and website are published publicly on every channel: TikTok, YouTube, Instagram, Facebook and Threads (paid plans only). There is no option to post privately or unlisted, or to keep the post as a draft on the platform, except in the two TikTok cases listed below. The formats currently shown before you confirm are the following.
 
-The word "draft" for TikTok or Facebook means the post is sent to be kept as a draft on that platform after you confirm. It is therefore uploaded, enters the queue, uses quota and its data is sent to providers. This is different from PostDee's local drafts, which have not started any of those steps.
+- **TikTok:** Direct post, when PostDee makes it available. On paid plans the post is public. On the free plan you choose for every post who can see it, from the options TikTok offers that account at that time, because TikTok requires the person posting to choose. You choose the interactions (comments, Duet and Stitch) that TikTok makes available, and you must confirm the music use and the related TikTok terms before sending. A Direct post may have to wait for TikTok to process it before it appears. While Direct post is turned off, the app sends the clip to TikTok as a draft instead, and you must finish posting it in TikTok yourself.
+- **YouTube Shorts:** public, with your answers about children and about AI-made images or audio that look real.
+- **Instagram:** public, with the option to share to the feed.
+- **Facebook Reels:** published on the Page.
+- **Threads:** public.
+
+Actual results still depend on the account, the destination platform and the approvals that platform gives PostDee.
+
+The word "draft" for TikTok means the clip is sent to be kept as a draft on TikTok after you confirm. It is therefore uploaded, enters the queue, uses quota and its data is sent to providers. This is different from PostDee's local drafts, which have not started any of those steps. Older versions of the app that have not been updated may still offer posting privately or unlisted, or keeping the post as a draft on TikTok or on a Facebook Page. The system may still accept and send those posts as you choose, or tell you that the option is no longer available. A draft on a Facebook Page has the same meaning as a draft on TikTok.
 
 **Reminder channels (when turned on)**: Instagram personal accounts, Facebook profiles and Facebook groups are destinations PostDee cannot post to automatically. You can add these accounts as reminder channels with a name only, on every plan, the free plan included (automatic posting to Instagram and Facebook is still part of the paid plans). Each account set can hold, at the same time, one Instagram account for automatic posting and one Instagram personal account as a reminder channel, and one Facebook Page for automatic posting plus one Facebook profile and one Facebook group as reminder channels: one of each kind per account set. When it is time to post (right after you send the post, on a plan that cannot schedule), PostDee sends you a reminder; it does not post for you. You post it yourself in the Instagram or Facebook app and are responsible for what you post under section 5, then answer in PostDee within 7 days of the reminder that you posted or did not post. PostDee does not check whether the post actually went up; the posted status comes from your answer, and the answer cannot be changed later. Handing the clip and caption to the destination app works in the Android app; the website and the iPhone app show the caption and ask you to finish on an Android phone. A reminder may be late or not arrive when notifications are turned off or the device is not connected to the internet; the waiting post still shows on the app's Home page.
 
@@ -195,6 +203,7 @@ We may change these Terms when the service, providers or law change. Every publi
 
 Version history:
 
+- **Version 1.5 (effective 24 December 2026):** corrects the description of posting formats to match the current app: every post is published publicly, and there is no longer an option to post privately or unlisted or to save a draft on a Facebook Page; the free plan still chooses the audience of a TikTok post, and sending a draft to TikTok is used only while Direct post is turned off (section 7).
 - **Version 1.4 (effective 10 December 2026):** posts can be scheduled up to 10 days ahead on Starter (was 14), 15 days on Pro (was 30) and 30 days on Business (unchanged); posts already scheduled keep their time; the service opens in 13 more countries in Latin America, and plans are sold in 14 island countries and territories that get no phone verification SMS and no free welcome credits (sections 2 and 8).
 - **Version 1.3 (effective 9 December 2026):** Sending messages in the in-app support chat is part of the paid plans; on the free plan, contact the team by email at `postdee.support@gmail.com`.
 - **Version 1.2 (effective 9 December 2026):** Business has 700 post credits per month instead of unlimited posts; buying more account sets is limited by plan (Pro 1 set, Business 5 sets; Starter and Basic cannot buy them).

@@ -77,22 +77,22 @@ void main() {
   });
 
   test('discloses current platform modes and scheduling limit', () {
-    // TikTok offers both a draft and Direct Post (API.md "TikTok direct
-    // posting"); docs/TERMS_OF_SERVICE.md section 11 sets the limits.
+    // Every post goes out public (owner decision 2026-12-15); the free plan
+    // still chooses a TikTok post's audience, and a TikTok draft is sent only
+    // while Direct Post is closed. docs/TERMS_OF_SERVICE.md sections 7 and 11.
     final thai = PostDeeLegalDocuments.termsOfService.body;
     final english = PostDeeLegalDocuments.termsOfService.englishBody!;
-    expect(
-      thai,
-      contains(
-          'TikTok เลือกส่งเป็นร่างเพื่อแก้ต่อใน TikTok หรือโพสต์ตรงตามตัวเลือกผู้ชมล่าสุดของบัญชี'),
-    );
+    expect(thai, contains('แพ็กเกจฟรี คุณเลือกเองทุกโพสต์ว่าใครดูได้'));
+    expect(english,
+        contains('On the free plan you choose who can see each post'));
+    expect(thai, contains('ในช่วงที่โพสต์ตรงปิดอยู่ แอปส่งคลิปเป็นร่าง'));
+    expect(english, contains('While direct posting is turned off, the app sends the clip as a draft'));
     expect(thai, contains('ต้องยืนยันสิทธิ์เพลงและข้อกำหนดที่เกี่ยวข้องก่อนส่ง'));
     // Direct posting must not be dropped from the summary again.
     expect(thai, contains('โพสต์ตรง'));
-    expect(english, contains('post directly'));
     // Direct Post is offered only after PostDee opens it (server switch).
-    expect(thai, contains('โพสต์ตรงตามตัวเลือกผู้ชมล่าสุดของบัญชีเมื่อ PostDee เปิดให้ใช้'));
-    expect(english, contains('where PostDee has made it available, post directly'));
+    expect(thai, contains('TikTok โพสต์ตรงเมื่อ PostDee เปิดให้ใช้'));
+    expect(english, contains('TikTok posts go out directly where PostDee has made it available'));
     expect(thai,
         contains('Starter ไม่เกิน 10 วัน Pro ไม่เกิน 15 วัน และ Business ไม่เกิน 30 วัน'));
     expect(thai, isNot(contains('14 วัน')));
@@ -396,7 +396,7 @@ void main() {
       expect(thai, contains('ร้านค้ายังเรียกเก็บเงินค่าชุดที่ซื้อไว้'));
       expect(thai, isNot(contains('ไม่จำกัด')));
       expect(thai, isNot(contains('10 ชุด')));
-      expect(thai, contains('https://postdee.link/terms (มีผลตั้งแต่ 10 ธันวาคม 2026)'));
+      expect(thai, contains('https://postdee.link/terms (มีผลตั้งแต่ 24 ธันวาคม 2026)'));
       expect(english,
           contains('Pro can buy 1 more set and Business up to 5 more'));
       expect(english, contains('Basic and Starter cannot buy sets'));
@@ -404,17 +404,16 @@ void main() {
       expect(english, contains('The store keeps charging for sets you bought'));
       expect(english.toLowerCase(), isNot(contains('unlimited')));
       expect(english, isNot(contains('up to 10 in total')));
-      expect(english, contains('(effective 10 December 2026)'));
-      // The Privacy Policy is version 1.4 (TikTok ad measurement),
-      // effective 11 December, a day after Terms 1.4.
+      expect(english, contains('(effective 24 December 2026)'));
+      // Terms and Privacy Policy 1.5 (public posting) share one date.
       expect(PostDeeLegalDocuments.privacyPolicy.body,
-          contains('(มีผลตั้งแต่ 11 ธันวาคม 2026)'));
+          contains('(มีผลตั้งแต่ 24 ธันวาคม 2026)'));
       for (final (code, unlimited, date) in [
-        ('vi', 'không giới hạn', 'ngày 10 tháng 12 năm 2026'),
-        ('tl', 'walang limitasyon', '10 Disyembre 2026'),
-        ('ja', '無制限', '2026年12月10日'),
-        ('es', 'ilimitad', '10 de diciembre de 2026'),
-        ('pt', 'ilimitad', '10 de dezembro de 2026'),
+        ('vi', 'không giới hạn', 'ngày 24 tháng 12 năm 2026'),
+        ('tl', 'walang limitasyon', '24 Disyembre 2026'),
+        ('ja', '無制限', '2026年12月24日'),
+        ('es', 'ilimitad', '24 de diciembre de 2026'),
+        ('pt', 'ilimitad', '24 de dezembro de 2026'),
       ]) {
         final body = postDeeLegalBody('Terms of service', code)!;
         expect(body, isNot(contains(unlimited)), reason: code);
@@ -432,7 +431,7 @@ void main() {
                 line.contains('30'))
             .toList();
         expect(scheduling, hasLength(1), reason: code);
-        // The effective date (10 December 2026) sits on the full-terms line.
+        // The effective date (24 December 2026) sits on the full-terms line.
         final fullTerms = body
             .split('\n')
             .where((line) => line.contains('https://postdee.link/terms/en'))
@@ -548,6 +547,56 @@ void main() {
     });
   });
 
+  // Terms and Privacy Policy 1.5: the app stopped offering private, unlisted
+  // and Facebook draft posts on 2026-12-15, so no summary may offer them.
+  test('no summary offers private, unlisted or Facebook draft posts (1.5)', () {
+    const words = {
+      'th': (public: 'สาธารณะ', draft: 'ร่าง', free: 'แพ็กเกจฟรี'),
+      'en': (public: 'public', draft: 'draft', free: 'free plan'),
+      'vi': (public: 'công khai', draft: 'nháp', free: 'gói miễn phí'),
+      'tl': (public: 'pampubliko', draft: 'draft', free: 'libreng plan'),
+      'ja': (public: '公開', draft: '下書き', free: '無料プラン'),
+      'es': (public: 'públic', draft: 'borrador', free: 'plan gratis'),
+      'pt': (public: 'públic', draft: 'rascunho', free: 'plano grátis'),
+    };
+    final oldChoice = RegExp(
+        r'\b(?:private|unlisted)\b|แบบส่วนตัว|ไม่แสดงต่อสาธารณะ|非公開|限定公開|'
+        r'no listado|não listado|\bprivado\b|riêng tư,|không công khai',
+        caseSensitive: false);
+    for (final MapEntry(key: code, value: word) in words.entries) {
+      String bodyOf(LegalDocument document) => switch (code) {
+            'th' => document.body,
+            'en' => document.englishBody!,
+            _ => postDeeLegalBody(document.englishTitle!, code)!,
+          };
+      final terms = bodyOf(PostDeeLegalDocuments.termsOfService);
+      final privacy = bodyOf(PostDeeLegalDocuments.privacyPolicy);
+      List<String> bullets(String body) => body
+          .replaceAll('\r\n', '\n')
+          .split('\n')
+          .where((line) => line.startsWith('- '))
+          .toList();
+      for (final line in [...bullets(terms), ...bullets(privacy)]) {
+        expect(line, isNot(matches(oldChoice)), reason: code);
+        if (line.contains('Facebook')) {
+          expect(line.toLowerCase(), isNot(contains(word.draft)),
+              reason: '$code: $line');
+        }
+      }
+      // YouTube; Instagram, Facebook and Threads; TikTok on paid plans.
+      final public = bullets(terms)
+          .where((line) => line.toLowerCase().contains(word.public))
+          .where((line) => line.contains(RegExp('TikTok|YouTube|Threads')))
+          .toList();
+      expect(public, hasLength(3), reason: code);
+      expect(
+          public.where((line) =>
+              line.contains('TikTok') && line.contains(word.free)),
+          hasLength(1),
+          reason: code);
+    }
+  });
+
   test('Thai and English summaries have matching bullet counts', () {
     int bullets(String text) =>
         text.split('\n').where((line) => line.startsWith('- ')).length;
@@ -581,49 +630,49 @@ void main() {
         'ผู้ที่ได้รับข้อมูล',
         'รหัสโฆษณา',
         'การตั้งค่า Android',
-        '(มีผลตั้งแต่ 11 ธันวาคม 2026)',
+        '(มีผลตั้งแต่ 24 ธันวาคม 2026)',
       ),
       'en': (
         PostDeeLegalDocuments.privacyPolicy.englishBody!,
         'Who receives your data',
         'advertising ID',
         'Android settings',
-        '(effective 11 December 2026)',
+        '(effective 24 December 2026)',
       ),
       'vi': (
         postDeeLegalBody('Privacy policy', 'vi')!,
         'Ai nhận dữ liệu của bạn',
         'mã nhận dạng quảng cáo',
         'cài đặt Android',
-        'ngày 11 tháng 12 năm 2026',
+        'ngày 24 tháng 12 năm 2026',
       ),
       'tl': (
         postDeeLegalBody('Privacy policy', 'tl')!,
         'Sino ang tumatanggap ng data mo',
         'advertising ID',
         'setting ng Android',
-        '11 Disyembre 2026',
+        '24 Disyembre 2026',
       ),
       'ja': (
         postDeeLegalBody('Privacy policy', 'ja')!,
         'データの提供先',
         '広告ID',
         'Androidの設定',
-        '2026年12月11日',
+        '2026年12月24日',
       ),
       'es': (
         postDeeLegalBody('Privacy policy', 'es')!,
         'Quién recibe tus datos',
         'ID de publicidad',
         'configuración de Android',
-        '11 de diciembre de 2026',
+        '24 de diciembre de 2026',
       ),
       'pt': (
         postDeeLegalBody('Privacy policy', 'pt')!,
         'Quem recebe seus dados',
         'ID de publicidade',
         'configurações do Android',
-        '11 de dezembro de 2026',
+        '24 de dezembro de 2026',
       ),
     };
     for (final MapEntry(key: code, value: (body, heading, adId, settings, date))

@@ -35,8 +35,8 @@
   credit on the website and in clip sets either (`postCreditsCharged`). A clip
   too long for a reminder channel gets "trim to fit" and "split into parts",
   and the free plan is no longer told that reminders are free.
-  Posts reminded at the same moment, such as the parts of one split clip
-  posted now, are listed in the order they were made, so part 1 comes first.
+  Posts that read the same there, such as the parts of one split clip, stand
+  together in the order they were made, so part 1 is posted first.
 - Checked with widget and unit tests, and the website in Chrome against the API
   running on the same computer with made-up accounts: lost answers, the same
   clip with corrected words, another clip with the same words, a half-sent

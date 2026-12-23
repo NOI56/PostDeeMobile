@@ -113,43 +113,73 @@ void main() {
 
   // The two parts of one split clip, posted now, came up as part 2 above
   // part 1 with the same words on both rows (simulated phone, 2026-12-23).
-  test('posts reminded together are listed in the order they were made', () {
-    PostSummaryResult post(String id, {required int made, required int told}) =>
+  group('the order of the waiting posts', () {
+    // [made] and [told] in minutes: when the post was made, and when the
+    // seller was reminded of it.
+    PostSummaryResult post(String id, String caption,
+            {required int made,
+            required int told,
+            String platform = 'FACEBOOK_GROUP',
+            int accountSet = 1}) =>
         PostSummaryResult(
           id: id,
-          caption: 'Red shoes 490 baht',
+          caption: caption,
           videoS3Key: 'k',
-          platforms: const ['FACEBOOK_GROUP'],
+          platforms: [platform],
           status: 'PUBLISHING',
-          createdAt: _created.add(Duration(seconds: made)),
+          accountSet: accountSet,
+          createdAt: _created.add(Duration(minutes: made)),
           platformResults: [
             PostPlatformResult(
               postId: id,
-              platform: 'FACEBOOK_GROUP',
+              platform: platform,
               status: 'PENDING',
               deliveryMode: reminderDeliveryMode,
               memberAction: ReminderState.due,
-              memberNotifiedAt: _created.add(Duration(seconds: told)),
+              memberNotifiedAt: _created.add(Duration(minutes: told)),
             )
           ],
         );
     List<String> listed(List<PostSummaryResult> posts) =>
         [for (final post in postsWaitingForMember(posts)) post.id];
+    PostSummaryResult part(int number, {required int told}) =>
+        post('part $number', 'Red shoes\nPart $number',
+            made: number, told: told);
 
-    final parts = [
-      post('part 3', made: 2, told: 9),
-      post('part 2', made: 1, told: 5),
-      post('part 1', made: 0, told: 4),
-    ];
-    expect(listed(parts), ['part 1', 'part 2', 'part 3']);
-    // Another time stays newest first, whenever the post was made.
-    expect(
-        listed([
-          post('an hour before', made: 60, told: -3600),
-          ...parts,
-          post('an hour later', made: -60, told: 3600),
-        ]),
-        ['an hour later', 'part 1', 'part 2', 'part 3', 'an hour before']);
+    test('rows that read the same keep the order they were made in', () {
+      // Reminded a moment, a slow upload and an evening apart.
+      for (final apart in [0, 5, 180]) {
+        expect(
+            listed([for (var n = 3; n > 0; n--) part(n, told: n * apart)]),
+            ['part 1', 'part 2', 'part 3'],
+            reason: '$apart minutes apart');
+      }
+    });
+
+    test('any other row stays newest reminder first, however close', () {
+      expect(
+          listed([
+            post('a', 'Hat', made: 1, told: 10),
+            post('b', 'Bag', made: 2, told: 11),
+            post('c', 'Belt', made: 3, told: 12),
+            post('another channel', 'Hat',
+                made: 4, told: 13, platform: 'INSTAGRAM_PERSONAL'),
+            post('another account', 'Hat', made: 5, told: 14, accountSet: 2),
+          ]),
+          ['another account', 'another channel', 'c', 'b', 'a']);
+    });
+
+    test('parts stand where their newest reminder does', () {
+      final parts = [for (var n = 1; n < 4; n++) part(n, told: n * 10)];
+      expect(
+          listed([
+            post('before', 'Hat', made: 40, told: 25),
+            ...parts,
+            post('just now', 'Bag', made: -5, told: 31),
+          ]),
+          // The card shows three rows: the one just reminded is among them.
+          ['just now', 'part 1', 'part 2', 'part 3', 'before']);
+    });
   });
 
   group('Home', () {

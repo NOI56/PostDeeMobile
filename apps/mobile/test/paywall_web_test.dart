@@ -122,6 +122,24 @@ void main() {
     expect(find.text('ดูราคาในแอปมือถือ'), findsWidgets);
   });
 
+  // A browser on an iPhone says nothing about where a plan is paid: the
+  // plans are bought in the mobile app, today on Android only.
+  testWidgets('the website on an iPhone names both stores, not Apple alone',
+      (tester) async {
+    PostDeeLayout.debugIsWebOverride = true;
+    billing.pricesFail = true;
+    await tester.pumpWidget(_app(sessions, billing, language: 'en'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(_key('paywall-legal-links'), 300,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    expect(
+        find.text(
+            'You pay the price your app store shows. Cancel renewal at any time in the App Store or Google Play.'),
+        findsOneWidget);
+    expect(find.textContaining('App Store settings'), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
   testWidgets('the app keeps its subscribe buttons and store prices',
       (tester) async {
     PostDeeLayout.debugIsWebOverride = false;

@@ -2402,7 +2402,7 @@ class _LoginGate extends StatelessWidget {
     final isThai = l10n.locale.languageCode == 'th';
     // App Store guideline 4.8: an app that offers Google sign-in on iPhone
     // must offer Sign in with Apple with at least the same prominence.
-    final showAppleSignIn = Theme.of(context).platform == TargetPlatform.iOS;
+    final showAppleSignIn = PostDeeLayout.isIphoneApp(context);
     final setupMessage = controller.setupMessage ?? '';
     final helperMessage = setupMessage.toLowerCase().contains('local mock auth')
         ? l10n.loginMockHelper

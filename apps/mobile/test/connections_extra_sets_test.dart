@@ -12,6 +12,7 @@ import 'package:postdee_mobile/features/platforms/account_set_picker.dart';
 import 'package:postdee_mobile/features/platforms/connections_screen.dart';
 
 import 'support/line_break_expectations.dart';
+import 'support/web_composer_fakes.dart' show useWebLayout;
 
 // Accounts ("บัญชี") on Connect channels: the selector and its "เลือกบัญชี"
 // sheet with its last row (buy, manage at the maximum, plans for Basic), the
@@ -790,6 +791,42 @@ void main() {
       expect(launched.single.host, 'play.google.com');
     });
 
+    // A browser on an iPhone says nothing about where the member paid, so
+    // the website opens the store the server names, else Google Play.
+    for (final (store, host) in const [
+      (null, 'play.google.com'),
+      ('PLAY_STORE', 'play.google.com'),
+      ('APP_STORE', 'apps.apple.com'),
+    ]) {
+      testWidgets('the website on an iPhone manages a $store add-on on $host',
+          (tester) async {
+        useWebLayout();
+        final api = _Api(_sets(4, limit: 4, max: 10, included: 2, bought: 2),
+            extraSets: _status(
+                paid: 2, subscriptionStatus: 'BILLING_ISSUE', store: store));
+        final launched = await _show(tester, api);
+        await _tap(
+            tester,
+            find.descendant(
+                of: _key('connections-extra-sets-billing-issue'),
+                matching: find.byType(TextButton)));
+        expect(launched.single.host, host);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+    }
+
+    testWidgets('the iPhone app still opens Apple\'s own page',
+        (tester) async {
+      final api = _Api(_sets(4, limit: 4, max: 10, included: 2, bought: 2),
+          extraSets: _status(paid: 2, subscriptionStatus: 'BILLING_ISSUE'));
+      final launched = await _show(tester, api);
+      await _tap(
+          tester,
+          find.descendant(
+              of: _key('connections-extra-sets-billing-issue'),
+              matching: find.byType(TextButton)));
+      expect(launched.single.host, 'apps.apple.com');
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
     testWidgets('an add-on that will not renew names its last day',
         (tester) async {
       final end = DateTime.now().toUtc().add(const Duration(days: 9));
@@ -962,6 +999,23 @@ void main() {
       expect(_textIn(tester, _key('connections-extra-sets-above-max')),
           contains('ในหน้าการสมัครของ App Store'));
     });
+
+    testWidgets('the cancel notice on an iPhone browser names Google Play',
+        (tester) async {
+      useWebLayout();
+      final api = _Api(
+          _sets(10, limit: 10, max: 10, included: 3, bought: 7),
+          extraSets: _status(
+              included: 3,
+              paid: 9,
+              counted: 7,
+              eligible: false,
+              reason: 'AT_MAXIMUM',
+              listed: const []));
+      await _show(tester, api);
+      expect(_textIn(tester, _key('connections-extra-sets-above-max')),
+          contains('ในหน้าการสมัครของ Google Play'));
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
     for (final (code, lower, cancel) in [
       (

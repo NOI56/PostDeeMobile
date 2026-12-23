@@ -865,7 +865,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
 
   Future<void> _manageStoreSubscription() => openStoreSubscriptionManagement(
       context,
-      launch: widget.launchStoreManagement);
+      launch: widget.launchStoreManagement,
+      boughtIn: _extraSetsStatus?.subscription?.store);
 
   SocialAccountSet? get _selectedSet {
     final selected = _selectedSetNumber;
@@ -2290,9 +2291,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       final store = switch (subscription?.store) {
         'APP_STORE' || 'MAC_APP_STORE' => 'App Store',
         'PLAY_STORE' => 'Google Play',
-        _ => Theme.of(context).platform == TargetPlatform.iOS
-            ? 'App Store'
-            : 'Google Play',
+        _ => PostDeeLayout.isIphoneApp(context) ? 'App Store' : 'Google Play',
       };
       notices.add(PostDeeNotice(
         key: const ValueKey('connections-extra-sets-above-max'),

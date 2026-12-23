@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/auth/auth_session.dart';
+import '../../core/layout/postdee_layout.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
@@ -31,10 +32,17 @@ Uri storeSubscriptionManagementUri([TargetPlatform? platform]) =>
         : 'https://play.google.com/store/account/subscriptions');
 
 /// Opens the device store's subscription management, and says so when it
-/// cannot. Returns whether it opened.
+/// cannot. Returns whether it opened. The website has no store of its own
+/// and a visitor's device does not say where they paid, so it opens the
+/// store the server names in [boughtIn] (`APP_STORE`), else Google Play,
+/// where the app is sold.
 Future<bool> openStoreSubscriptionManagement(BuildContext context,
-    {StoreManagementLauncher? launch}) async {
-  final uri = storeSubscriptionManagementUri(Theme.of(context).platform);
+    {StoreManagementLauncher? launch, String? boughtIn}) async {
+  final uri = storeSubscriptionManagementUri(!PostDeeLayout.isWeb
+      ? Theme.of(context).platform
+      : boughtIn == 'APP_STORE' || boughtIn == 'MAC_APP_STORE'
+          ? TargetPlatform.iOS
+          : TargetPlatform.android);
   var opened = false;
   try {
     opened = await (launch?.call(uri) ??

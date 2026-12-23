@@ -305,10 +305,9 @@ void main() {
               closeTo(AppTheme.spaceXl, 0.5));
           expect(_helpRect(tester).top - rect.bottom,
               closeTo(AppTheme.spaceLg, 0.5));
-          // The line adds no button: Google's stays the one filled button
-          // (an iPhone also shows Apple's own black one).
-          expect(find.byType(FilledButton),
-              findsNWidgets(platform == TargetPlatform.iOS ? 2 : 1));
+          // The line adds no button: Google's stays the one filled button,
+          // on an iPhone too (Sign in with Apple is in the app only).
+          expect(find.byType(FilledButton), findsOneWidget);
           expect(tester.takeException(), isNull);
         });
       }

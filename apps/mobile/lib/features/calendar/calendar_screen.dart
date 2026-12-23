@@ -19,6 +19,7 @@ import '../platforms/social_platform.dart';
 import '../platforms/social_platform_kinds.dart';
 import '../platforms/social_platform_logo.dart';
 import '../posts/post_change_window.dart';
+import '../reminders/reminder_status.dart' show postWaitsForMember;
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_screen_header.dart';
 import '../shared/post_schedule_policy.dart';
@@ -2498,6 +2499,7 @@ class _DayPostRow extends StatelessWidget {
     final wrapStatus = MediaQuery.textScalerOf(context).scale(13.5) > 18;
     final sending = busyLabel == null &&
         post.status.toUpperCase() == 'PUBLISHING' &&
+        !info.waitsForMember &&
         !hasUnconfirmedDeliveryOutcome(post.platformResults);
     final channelSummary = sending
         ? post.platforms.toSet().map((value) {
@@ -2835,11 +2837,14 @@ bool _isSameDay(DateTime left, DateTime right) =>
 bool _canEditQueue(CalendarPostResult post) =>
     post.scheduledAt != null && post.status.toUpperCase() == 'QUEUED';
 
+/// A finished post, or one that waits for the member: its details lead to
+/// posting it by hand, which nothing else in Calendar does.
 bool _canOpenPostDetail(CalendarPostResult post) {
   final status = post.status.toUpperCase();
   return status == 'PUBLISHED' ||
       status == 'PARTIAL_PUBLISHED' ||
-      status == 'FAILED';
+      status == 'FAILED' ||
+      postWaitsForMember(post);
 }
 
 bool _needsStatusRefresh(CalendarPostResult post) {

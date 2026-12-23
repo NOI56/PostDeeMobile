@@ -24,6 +24,7 @@ class HomeChannelWarning {
 /// The one warning Home shows for [connections], or null when every channel
 /// is fine. A channel that must be connected again comes first (it names the
 /// channels), then a standing cleanup warning, then no usable channel at all.
+/// A reminder channel counts: the member can make a post for it.
 HomeChannelWarning? homeChannelWarningFor(
     List<SocialConnectionResult> connections) {
   final reconnect = {
@@ -42,8 +43,9 @@ HomeChannelWarning? homeChannelWarningFor(
   }
   final usable = connections.any((connection) =>
       connection.usable &&
-      connectablePlatforms
-          .any((platform) => platform.apiValue == connection.platform));
+      (connection.isReminder ||
+          connectablePlatforms
+              .any((platform) => platform.apiValue == connection.platform)));
   return usable
       ? null
       : const HomeChannelWarning(HomeChannelWarningKind.nothingConnected);

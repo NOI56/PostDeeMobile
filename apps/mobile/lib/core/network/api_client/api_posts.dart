@@ -971,3 +971,13 @@ class TikTokPublishingOptionsResult {
     );
   }
 }
+
+/// The newest posts and, read in the same request, the reminder posts that
+/// wait for the member wherever they are in the list (server since
+/// 2026-12-23): one waits for 7 days while newer posts push it off Home.
+class RecentPostList extends UnmodifiableListView<PostSummaryResult> {
+  RecentPostList(super.posts, {this.waitingReminderPosts});
+
+  /// Null when the server does not send them.
+  final List<PostSummaryResult>? waitingReminderPosts;
+}

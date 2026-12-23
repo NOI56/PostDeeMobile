@@ -1277,10 +1277,15 @@ class PostDeeApiClient with ReminderApiCalls {
 
   /// Lists the user's posts (any state), newest first, with up to 50 previews.
   /// Used by the Home dashboard's latest-post list.
-  Future<List<PostSummaryResult>> listRecentPosts({int limit = 3}) async {
+  /// The newest [limit] posts (0 for all). With [waitingReminders] the answer
+  /// also names the reminder posts that wait for the member.
+  Future<List<PostSummaryResult>> listRecentPosts(
+      {int limit = 3, bool waitingReminders = false}) async {
     final previewLimit = limit.clamp(1, 50);
-    final response = await _getJson(
-        limit > 0 ? '/posts?includeMedia=true&limit=$previewLimit' : '/posts');
+    final response = await _getJson(limit > 0
+        ? '/posts?includeMedia=true&limit=$previewLimit'
+            '${waitingReminders ? '&waitingReminders=true' : ''}'
+        : '/posts');
     final posts = response['posts'];
 
     if (posts is! List<dynamic>) {
@@ -1291,12 +1296,20 @@ class PostDeeApiClient with ReminderApiCalls {
         .map((post) => PostSummaryResult.fromJson(post as Map<String, Object?>))
         .toList()
       ..sort((left, right) => right.createdAt.compareTo(left.createdAt));
+    final newest = limit > 0 && parsed.length > previewLimit
+        ? parsed.sublist(0, previewLimit)
+        : parsed;
+    if (!waitingReminders) return newest;
 
-    if (limit > 0 && parsed.length > previewLimit) {
-      return parsed.sublist(0, previewLimit);
-    }
-
-    return parsed;
+    final waiting = response['waitingReminderPosts'];
+    return RecentPostList(newest,
+        waitingReminderPosts: waiting is List
+            ? [
+                for (final post in waiting)
+                  if (post is Map<String, Object?>)
+                    PostSummaryResult.fromJson(post),
+              ]
+            : null);
   }
 
   Future<CaptionResult> generateCaption(List<String> keywords) async {

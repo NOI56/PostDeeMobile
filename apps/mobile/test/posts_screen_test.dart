@@ -79,7 +79,8 @@ class _SinglePostClient extends PostDeeApiClient {
   }
 
   @override
-  Future<List<PostSummaryResult>> listRecentPosts({int limit = 3}) async {
+  Future<List<PostSummaryResult>> listRecentPosts(
+      {int limit = 3, bool waitingReminders = false}) async {
     historyLoads++;
     throw StateError('Notification must not scan the full history');
   }

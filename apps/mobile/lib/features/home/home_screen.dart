@@ -345,8 +345,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
     try {
       final loader = widget.loadRecentPosts ??
-          () => _apiClient.listRecentPosts(limit: homeLatestPostsReadLimit);
+          () => _apiClient.listRecentPosts(
+              limit: homeLatestPostsReadLimit, waitingReminders: true);
       final posts = await loader();
+      final waiting = posts is RecentPostList ? posts.waitingReminderPosts : null;
 
       if (mounted && ownerGeneration == _ownerGeneration) {
         setState(() {
@@ -357,7 +359,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 in groupPostsBySend(posts).take(homeLatestPostRows))
               ...row.posts,
           ];
-          _reminderPosts = postsWaitingForMember(posts);
+          _reminderPosts = postsWaitingForMember(waiting ?? posts);
           _hasLoadedPosts = true;
           _postsLoadFailed = false;
         });
@@ -1978,7 +1980,9 @@ class _LatestPostRow extends StatelessWidget {
     final status =
         postStatusInfo(post, languageCode: languageCode, compact: true);
     final unconfirmed = hasUnconfirmedDeliveryOutcome(post.platformResults);
-    final sending = post.status.toUpperCase() == 'PUBLISHING' && !unconfirmed;
+    final sending = post.status.toUpperCase() == 'PUBLISHING' &&
+        !unconfirmed &&
+        !status.waitsForMember;
     final stackStatus = MediaQuery.textScalerOf(context).scale(13.5) > 18;
     final statusBadge = ConstrainedBox(
       constraints: BoxConstraints(

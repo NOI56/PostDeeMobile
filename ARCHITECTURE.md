@@ -329,7 +329,12 @@ Current mobile pieces:
   on the phone and on the website alike: `readLinkInBioImageSize`
   (`link_in_bio_image_size.dart`) takes the size from the image descriptor
   where the engine knows it and otherwise (the web engine) decodes the
-  picture once, which also keeps EXIF-rotated photos upright.
+  picture once, which also keeps EXIF-rotated photos upright. Each device's
+  own copy of the page names the published page it was made from
+  (`LinkInBioDraftBase`, 2026-12-23): without edits of its own it follows a
+  newer page, and when both changed the seller chooses before anything is
+  published (`link_in_bio_page_versions.dart`). Publishing sends that page's
+  time as `expectedUpdatedAt`, so the server refuses an older copy.
 - Age confirmation (`features/age_confirmation`): after sign-in and before
   onboarding, an account that has not confirmed sees a one-time self-declaration
   (age of majority where the member lives, at least 18; no date of birth).
@@ -398,10 +403,17 @@ Current mobile pieces:
   PostProxy scheduler, pins it on TikTok and pushes `first_comment_not_posted`
   or `first_comment_unconfirmed`; post results carry `firstComment.status`) and splits a mixed choice into one post per channel in one send
   group (`uploader_reminder_channels.dart`; the website splits automatic and
-  reminder channels into two posts, `web_composer_reminder_split.dart`). A
+  reminder channels into two posts, `web_composer_reminder_split.dart`, each
+  under a request id of its own. It saves those ids with the form right before
+  the first request, and when the answer was lost it asks
+  `POST /posts/submissions/recover` about them once the page is open again and
+  before another post leaves; until it knows, the same clip, told by its size,
+  does not go to the same channels again, `web_composer_open_send.dart`). A
   `post_reminder` push (`shell_push_wiring.dart`, moved out of
-  `postdee_shell.dart`), its notification or the Home card
-  (`reminder_home_card.dart`) opens `reminder_finish_screen.dart`: it
+  `postdee_shell.dart`), its notification, the Home card
+  (`reminder_home_card.dart`, filled from `waitingReminderPosts`) or the
+  post's details (also from the phone's Calendar) opens
+  `reminder_finish_screen.dart`: it
   downloads the clip into a kept-work folder (`reminder_clip_downloader.dart`,
   `reminder_clips`, kept after an answer, stale after 8 days), copies the
   caption and hands the clip over through `reminder_share_channel.dart` and the

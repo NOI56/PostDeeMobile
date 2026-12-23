@@ -30,9 +30,11 @@ extension _ConnectionsPlanLock on _ConnectedPlatformsCardState {
   bool _showsPlansInsteadOfConnect(SocialConnectionResult? status) =>
       _planLocked(status) && !_planLockedOffersReminder(status);
 
+  /// The account type sheet's own sentence. Not "free": a reminder post uses
+  /// one post credit per channel on the free plan.
   String get _planLockedReminderNote => _text(
-      'โพสต์อัตโนมัติต้องสมัครแพ็กเกจ ใช้การแจ้งเตือนให้โพสต์ได้ฟรี',
-      'Automatic posting needs a paid plan. Reminders to post are free.');
+      'แพ็กเกจฟรีใช้การแจ้งเตือนให้โพสต์ได้ ส่วนโพสต์อัตโนมัติต้องสมัครแพ็กเกจ',
+      'On the free plan, use reminders to post. Automatic posting needs a paid plan.');
 
   String get _planChangedNote => _text(
       'แพ็กเกจของคุณเปลี่ยนแล้ว เชื่อมต่ออีกครั้งเพื่อโพสต์ต่อ',

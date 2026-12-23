@@ -14,6 +14,14 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Copies that know what they were made from (2026-12-23, local candidate)
+
+- The Store link's copy on a device names the published page it was made from,
+  and the website keeps the request ids of a send it got no answer for. Both
+  replace a guess ("this copy is newest", "that send failed") by a question to
+  the server. See the Store link and reminder channel entries in the root
+  ARCHITECTURE.md.
+
 ## Owner tickets of writes that never leave PostDee (2026-12-23, local candidate)
 
 - The full code check found that every signed-in write kept its owner ticket

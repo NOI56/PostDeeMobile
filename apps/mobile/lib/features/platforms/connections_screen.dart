@@ -865,7 +865,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
 
   Future<void> _manageStoreSubscription() => openStoreSubscriptionManagement(
       context,
-      launch: widget.launchStoreManagement);
+      launch: widget.launchStoreManagement,
+      boughtIn: _extraSetsStatus?.subscription?.store);
 
   SocialAccountSet? get _selectedSet {
     final selected = _selectedSetNumber;
@@ -1741,15 +1742,18 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         context: context,
         builder: (dialogContext) => AlertDialog(
           scrollable: true,
+          // Long lines would spread it over the whole website page.
+          constraints: const BoxConstraints(minWidth: 280, maxWidth: 480),
           title: PostDeeBalancedWrap(child: Text(_connectionsText(
               dialogContext,
               'ตัดการเชื่อมต่อ ${platform.label}?',
               'Disconnect ${platform.label}?'))),
           content: PostDeeBalancedWrap(child: Text(
             '${name == null || name.isEmpty ? platform.label : name}\n\n'
-            '${_connectionsText(dialogContext, 'PostDee จะส่งโพสต์ใหม่ไปช่องทางนี้ไม่ได้จนกว่าจะเชื่อมต่ออีกครั้ง '
-                'โพสต์ที่ตั้งเวลาไว้อาจส่งไม่สำเร็จ กรุณาตรวจและยกเลิกรายการที่ไม่ต้องการในปฏิทิน '
-                'การตัดการเชื่อมต่อไม่ได้ยกเลิกงานที่ส่งเข้าระบบแล้ว', 'PostDee cannot send new posts to this channel until you reconnect. Scheduled posts may fail. Review the calendar and cancel any posts you no longer need. Disconnecting does not cancel jobs already submitted.')}',
+            // The server cancels the waiting posts of this account.
+            '${_connectionsText(dialogContext, 'PostDee จะโพสต์ไปช่องทางนี้ไม่ได้จนกว่าจะเชื่อมต่ออีกครั้ง '
+                'โพสต์ที่ตั้งเวลาไว้ในช่องทางนี้จะไม่ถูกส่ง และได้เครดิตคืน '
+                'ถ้าเชื่อมต่ออีกครั้งภายหลัง ให้ตรวจในปฏิทินแล้วตั้งเวลาโพสต์ที่ไม่ได้ส่งใหม่', 'PostDee cannot post to this channel until you connect it again. Posts scheduled on this channel will not be sent, and their credits come back. If you connect it again later, check Calendar and schedule again the posts that were not sent.')}',
           )),
           actions: [
             TextButton(
@@ -2290,9 +2294,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       final store = switch (subscription?.store) {
         'APP_STORE' || 'MAC_APP_STORE' => 'App Store',
         'PLAY_STORE' => 'Google Play',
-        _ => Theme.of(context).platform == TargetPlatform.iOS
-            ? 'App Store'
-            : 'Google Play',
+        _ => PostDeeLayout.isIphoneApp(context) ? 'App Store' : 'Google Play',
       };
       notices.add(PostDeeNotice(
         key: const ValueKey('connections-extra-sets-above-max'),

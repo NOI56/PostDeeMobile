@@ -1,5 +1,6 @@
 import '../../core/network/postdee_api_client.dart';
 import 'web_composer_channel_sets.dart';
+import 'web_composer_open_send.dart';
 
 /// Everything the website's create-post page asks the PostDee API for.
 ///
@@ -35,9 +36,13 @@ abstract interface class WebComposerGateway {
 }
 
 /// The real gateway: [PostDeeApiClient], with any loader the caller already
-/// holds used in its place. It also reads the account's saved channel sets.
+/// holds used in its place. It also reads the account's saved channel sets
+/// and looks up a send whose answer never came.
 class ApiWebComposerGateway
-    implements WebComposerGateway, WebComposerChannelPresetSource {
+    implements
+        WebComposerGateway,
+        WebComposerChannelPresetSource,
+        WebComposerSendLookup {
   ApiWebComposerGateway({
     PostDeeApiClient? client,
     Future<List<SocialConnectionResult>> Function()? loadConnections,
@@ -104,4 +109,23 @@ class ApiWebComposerGateway
   @override
   Future<ChannelPresetListResult> loadChannelPresets() =>
       _client.listChannelPresets();
+
+  /// The server compares a whole post with the one it has under an id. The
+  /// page keeps no whole post, so it asks about one nobody sent: an unused
+  /// id is "not found", a used one "another post".
+  @override
+  Future<bool> hasPost(String requestId) async {
+    try {
+      final post = await _client.recoverPostSubmission(CreatePostRequest(
+        clientRequestId: requestId,
+        caption: '-',
+        videoS3Key: '-',
+        platforms: const ['INSTAGRAM_REELS'],
+      ));
+      return post != null;
+    } on ApiException catch (error) {
+      if (error.code == idempotencyKeyReusedCode) return true;
+      rethrow;
+    }
+  }
 }

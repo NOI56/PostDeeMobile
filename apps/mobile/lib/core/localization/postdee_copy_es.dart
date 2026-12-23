@@ -14,6 +14,7 @@ import 'postdee_copy_facebook_page.dart';
 import 'postdee_copy_channel_ready.dart';
 import 'postdee_copy_connect_first_guide.dart';
 import 'postdee_copy_clear_failures.dart';
+import 'postdee_copy_full_check.dart';
 import 'postdee_copy_notice_card.dart';
 import 'postdee_copy_web_post_panel.dart';
 import 'postdee_copy_web_composer_batch2.dart';
@@ -66,6 +67,7 @@ const spanishUiTranslations = <String, String>{
   ...connectFirstGuideSpanishUiTranslations,
   ...noticeCardSpanishUiTranslations,
   ...clearFailureSpanishUiTranslations,
+  ...fullCheckSpanishUiTranslations,
   ...webPostPanelSpanishUiTranslations,
   ...webComposerBatch2SpanishUiTranslations,
   ...webHomeConnectSpanishUiTranslations,
@@ -448,8 +450,6 @@ const spanishUiTranslations = <String, String>{
       'No se pudo mover la cuenta. Intenta de nuevo.',
   'Disconnect {platform}?':
       '¿Desconectar {platform}?',
-  'PostDee cannot send new posts to this channel until you reconnect. Scheduled posts may fail. Review the calendar and cancel any posts you no longer need. Disconnecting does not cancel jobs already submitted.':
-      'PostDee no podrá enviar nuevas publicaciones a este canal hasta que lo vuelvas a conectar. Las publicaciones programadas podrían fallar. Revisa el calendario y cancela las publicaciones que ya no necesites. Desconectar no cancela los envíos que ya se hicieron.',
   'Disconnect':
       'Desconectar',
   'Could not disconnect. Please try again.':

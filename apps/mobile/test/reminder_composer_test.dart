@@ -504,15 +504,17 @@ void main() {
       ]);
     });
 
-    test('one kind of channel stays the one post it was', () {
-      expect(
-          webComposerPostGroups(
+    // Full check 2026-12-23: with the plain id a retry after the other kind
+    // was ticked used another id, and the first post went out twice.
+    test('one kind of channel is one post, under the id it keeps in a mix',
+        () {
+      final automatic = webComposerPostGroups(
               requestId: 'web-1',
               platforms: const [SocialPlatform.tiktok],
-              isReminder: reminder),
-          [
-            (requestId: 'web-1', platforms: const [SocialPlatform.tiktok])
-          ]);
+              isReminder: reminder)
+          .single;
+      expect(automatic.requestId, 'web-1:automatic');
+      expect(automatic.platforms, const [SocialPlatform.tiktok]);
       expect(
           webComposerPostGroups(
                   requestId: 'web-1',
@@ -523,7 +525,7 @@ void main() {
                   isReminder: reminder)
               .single
               .requestId,
-          'web-1');
+          'web-1:reminder');
     });
   });
 }

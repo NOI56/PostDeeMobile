@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
+import 'package:postdee_mobile/core/layout/postdee_layout.dart';
 import 'package:postdee_mobile/core/localization/language_controller.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
@@ -93,6 +94,24 @@ void main() {
       await _pumpLogin(tester, languageCode: 'th');
 
       expect(find.text('เข้าสู่ระบบด้วย Apple'), findsOneWidget);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+
+  // Sign in with Apple is not on the website, and a browser on an iPhone
+  // reports the iPhone as its platform: the button failed on every tap.
+  testWidgets(
+    'the website on an iPhone or iPad offers Google and email only',
+    (tester) async {
+      PostDeeLayout.debugIsWebOverride = true;
+      addTearDown(() => PostDeeLayout.debugIsWebOverride = null);
+      await _pumpLogin(tester);
+
+      expect(_apple, findsNothing);
+      expect(find.text('Sign in with Apple'), findsNothing);
+      expect(_google, findsOneWidget);
+      expect(find.text('Sign in with email'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.iOS),
   );

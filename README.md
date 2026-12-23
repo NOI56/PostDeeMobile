@@ -1098,8 +1098,9 @@ Current mobile pieces:
   plan too), a name sheet saves it, and Connections lists it as "Reminder".
   Create post sends reminder channels as their own post in the send group
   (phone: one post per channel; website: one post for the automatic channels
-  and one for the reminder channels). A `post_reminder` push, its notification
-  or the Home card opens the finish screen, which downloads the clip, copies
+  and one for the reminder channels). A `post_reminder` push, its notification,
+  the Home card or the post's details (also from the phone's Calendar) opens
+  the finish screen, which downloads the clip, copies
   the caption and hands the clip to the Instagram or Facebook app (fallbacks:
   save to the gallery under Movies/PostDee and open the app, or the phone's
   share menu); the member then taps "I posted it" or "I didn't post". Nothing

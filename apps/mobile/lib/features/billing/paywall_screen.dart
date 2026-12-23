@@ -2393,7 +2393,7 @@ String _platformLabel(String apiValue) {
 }
 
 bool _isApplePlatform(BuildContext context) =>
-    Theme.of(context).platform == TargetPlatform.iOS;
+    PostDeeLayout.isIphoneApp(context);
 
 /// A small text link from the paywall to an in-app legal document.
 class _PaywallLegalLink extends StatelessWidget {

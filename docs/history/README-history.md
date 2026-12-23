@@ -14,6 +14,15 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Fixes from the full code check, app and website part (2026-12-23, local candidate)
+
+- Owner: "แก้เลย". Free AI credits after the first caption, the time of the last
+  channel left, sign-in on an iPhone's browser, an old Store link copy over a
+  newer page, a website clip posted twice after a lost answer, what
+  disconnecting does, and reminder posts that were hard to reach or counted as
+  paid. See `apps/mobile/README.md`; the server part is in
+  [API-history.md](API-history.md).
+
 ## Instagram "ส่วนตัว" changes the page in the same sheet (2026-12-21, local candidate)
 
 - Owner: tapping "ส่วนตัว" slid a second sheet up. The switching steps now show inside the account type sheet, like Facebook's personal profile; Back returns to where it came from. Rows that cannot post automatically now say what the seller can do (use a Page, or with reminders on, a reminder to post). See `apps/mobile/README.md`.

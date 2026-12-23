@@ -251,6 +251,9 @@ PublishPreflightProblem? validatePlatformVideoDuration({
   }
   PublishPreflightProblem problem(String code, String message) =>
       PublishPreflightProblem(code: code, message: message, platform: platform);
+  // A reminder kind has its brand's limit under its own name
+  // (uploader_localizations.dart translates both).
+  final name = thaiChannelLabel(platform);
 
   if (platform == SocialPlatform.youtubeShorts) {
     return problem('YOUTUBE_SHORTS_DURATION_INVALID',
@@ -258,11 +261,11 @@ PublishPreflightProblem? validatePlatformVideoDuration({
   }
   if (platform.brand == SocialPlatform.instagramReels) {
     return problem('INSTAGRAM_DURATION_INVALID',
-        'Instagram Reels ต้องใช้คลิปยาวตั้งแต่ 3 วินาทีถึง 15 นาที');
+        '$name ต้องใช้คลิปยาวตั้งแต่ 3 วินาทีถึง 15 นาที');
   }
   if (platform.brand == SocialPlatform.facebookReels) {
     return problem('FACEBOOK_DURATION_INVALID',
-        'Facebook Reels ต้องใช้คลิปยาวตั้งแต่ 3 วินาทีถึง 1 นาที 30 วินาที');
+        '$name ต้องใช้คลิปยาวตั้งแต่ 3 วินาทีถึง 1 นาที 30 วินาที');
   }
   if (platform == SocialPlatform.threads) {
     return problem(

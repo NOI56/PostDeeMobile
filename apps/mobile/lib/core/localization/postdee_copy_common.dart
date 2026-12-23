@@ -572,11 +572,6 @@ const commonUiTranslations = <String, (String, String)>{
     'Ngắt kết nối {platform}?',
     'Idiskonekta ang {platform}?'
   ),
-  'PostDee cannot send new posts to this channel until you reconnect. Scheduled posts may fail. Review the calendar and cancel any posts you no longer need. Disconnecting does not cancel jobs already submitted.':
-      (
-    'PostDee không thể gửi bài mới đến kênh này cho đến khi bạn kết nối lại. Các bài đã lên lịch có thể không gửi được. Hãy xem lịch và hủy các bài không cần nữa. Ngắt kết nối không hủy các yêu cầu đăng bài đã gửi vào hệ thống.',
-    'Hindi makakapagpadala ng bagong post ang PostDee sa channel na ito hangga’t hindi mo ito ikinokonekta muli. Maaaring hindi maipadala ang mga naka-iskedyul na post. Tingnan ang kalendaryo at kanselahin ang mga hindi na kailangan. Hindi kinakansela ng pagdiskonekta ang mga kahilingang mag-post na naisumite na sa system.'
-  ),
   'Disconnect': ('Ngắt kết nối', 'Idiskonekta'),
   'Could not disconnect. Please try again.': (
     'Không thể ngắt kết nối. Vui lòng thử lại.',

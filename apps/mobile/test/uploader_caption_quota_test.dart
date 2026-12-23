@@ -588,6 +588,48 @@ void main() {
     expect(paywallOpens, 0);
   });
 
+  testWidgets('Basic keeps the rest of the welcome credits after a caption',
+      (tester) async {
+    var generations = 0;
+    var paywallOpens = 0;
+    await pumpUploader(tester,
+        openPaywall: (_) async => paywallOpens++,
+        loadQuota: () async => welcomeQuota(FreeWelcomeStatus.active, 5),
+        loadSubscription: () async => welcomeSubscription(true),
+        generate: (_) async =>
+            _generated(used: ++generations, limit: 5));
+    await _show(tester, find.byKey(_action));
+    expect(find.text('เหลือ 5 เครดิต AI'), findsOneWidget);
+
+    // Every answer leaves one credit less; the last one ends the free use.
+    for (var left = 4; left >= 0; left--) {
+      await tester.tap(find.byKey(_action));
+      await tester.pumpAndSettle();
+      expect(generations, 5 - left);
+      // With a caption already there, the new one is offered in a sheet.
+      final use = find.text('ใช้แคปชั่นนี้');
+      if (use.evaluate().isNotEmpty) {
+        await tester.tap(use);
+        await tester.pumpAndSettle();
+      }
+      await _show(tester, find.byKey(_action));
+      expect(strip(tester).freeWelcome?.isActive, isTrue);
+      expect(find.text('เหลือ $left เครดิต AI'), findsOneWidget);
+      expect(find.text('AI แคปชั่นใช้ได้ตั้งแต่ Starter ขึ้นไป'), findsNothing);
+      expect(
+          find.descendant(
+              of: find.byKey(_action),
+              matching: find.text(left > 0
+                  ? 'สร้างแคปชั่น · 1 เครดิต'
+                  : 'ดูแพ็กเกจเพื่อใช้ AI')),
+          findsOneWidget);
+    }
+    await tester.tap(find.byKey(_action));
+    await tester.pumpAndSettle();
+    expect(generations, 5);
+    expect(paywallOpens, 1);
+  });
+
   testWidgets('Basic with used-up welcome caption credits opens the plans',
       (tester) async {
     var generations = 0;

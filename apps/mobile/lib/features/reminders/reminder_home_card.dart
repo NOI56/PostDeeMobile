@@ -14,8 +14,8 @@ import 'reminder_status.dart';
 const reminderHomeCardMaxRows = 3;
 
 /// The posts of [posts] that wait for the member to post a reminder by
-/// hand, newest reminder first. Home passes the posts it already read, so
-/// the card costs no request of its own.
+/// hand, newest reminder first. Home passes the waiting posts that came
+/// with its latest posts, so the card costs no request of its own.
 List<PostSummaryResult> postsWaitingForMember(
     Iterable<PostSummaryResult> posts) {
   final waiting = posts.where(postWaitsForMember).toList();

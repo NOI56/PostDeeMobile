@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
+import 'package:postdee_mobile/features/platforms/social_platform.dart';
+import 'package:postdee_mobile/features/platforms/social_platform_kinds.dart';
+import 'package:postdee_mobile/features/uploader/platform_publish_preflight.dart';
 import 'package:postdee_mobile/features/uploader/uploader_localizations.dart';
 import 'package:postdee_mobile/features/uploader/video_trim_localizations.dart';
 
@@ -228,6 +231,33 @@ void main() {
       for (final suffix in suffixes.entries) {
         expect(localizeUploaderMessage(context, '${base.key}${suffix.key}'),
             '${base.value}${suffix.value}');
+      }
+    }
+  });
+
+  testWidgets('a reminder channel is named in its own length message',
+      (tester) async {
+    for (final language in ['th', 'en', 'vi', 'tl', 'ja', 'es', 'pt']) {
+      final context = await _context(tester, language);
+      for (final platform in const [
+        SocialPlatform.instagramPersonal,
+        SocialPlatform.facebookProfile,
+        SocialPlatform.facebookGroup,
+      ]) {
+        final problem = validatePlatformVideoDuration(
+            platform: platform, durationSeconds: 1000)!;
+        for (final suffix in const [
+          '',
+          ' กรุณายกเลิกช่องทางนี้หรือเลือกคลิปใหม่',
+        ]) {
+          final message =
+              localizeUploaderMessage(context, '${problem.message}$suffix');
+          expect(message, contains(platform.localizedLabel(language)),
+              reason: language);
+          expect(message, isNot(contains('Reels')), reason: language);
+          expect(RegExp('[ก-๙]').hasMatch(message), language == 'th',
+              reason: '$language: $message');
+        }
       }
     }
   });

@@ -329,6 +329,18 @@ class CaptionQuotaResult {
       : quota.availableGenerations ??
           quota.remainingThisMonth + quota.addonRemaining;
 
+  /// The credits after a caption answered with its own [quota]. What that
+  /// answer does not carry stays, the welcome grant included: without it a
+  /// Basic member's remaining free credits read as none.
+  CaptionQuotaResult afterCaption(String plan, RealClipCaptionQuota quota) =>
+      CaptionQuotaResult(
+        plan: plan,
+        quota: quota,
+        smartTierEnabled: smartTierEnabled,
+        perGenerationPricing: perGenerationPricing,
+        freeWelcome: plan == 'BASIC' ? freeWelcome : null,
+      );
+
   factory CaptionQuotaResult.fromJson(Map<String, Object?> json) {
     final plan = json['plan'];
     final quota = json['quota'];

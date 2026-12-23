@@ -13,12 +13,9 @@ extension _UploaderReviewCredits on _UploaderScreenState {
   /// per channel, reminder channels free on Pro and Business. The review
   /// line and both send checks count with this, so they always agree.
   int _postCreditsCharged(SubscriptionStatusResult subscription,
-      Iterable<SocialPlatform> platforms) {
-    final freeReminders = reminderPostsFreeOnPlan(subscription.plan);
-    return platforms
-        .where((platform) => !(freeReminders && _isReminderChannel(platform)))
-        .length;
-  }
+          Iterable<SocialPlatform> platforms) =>
+      postCreditsCharged(subscription.plan,
+          platforms.map((platform) => platform.apiValue));
 
   /// The send is scheduled, or some of its channels are: the confirm button
   /// then reads "ยืนยันตั้งเวลา" without a channel count (as

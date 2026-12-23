@@ -184,6 +184,7 @@ extension _UploaderClipEditor on _UploaderScreenState {
       tikTokDirectPost:
           _platformSettings.tiktokPublishMode == TikTokPublishMode.directPost,
       tikTokMaxDurationSeconds: _tikTokGuideMaximum,
+      freeReminders: reminderPostsFreeOnPlan(_postQuota?.plan),
       frameSource: widget.trimFrameSource,
       readVideoMetadata: widget.readVideoMetadata,
       openClipEditor: widget.openClipEditor,

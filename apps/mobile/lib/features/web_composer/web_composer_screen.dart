@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:cross_file/cross_file.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import '../../core/auth/auth_session.dart';
@@ -19,6 +20,7 @@ import '../platforms/connections_screen.dart'
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_kinds.dart';
 import '../platforms/social_platform_logo.dart';
+import '../reminders/reminder_status.dart' show postCreditsCharged;
 import '../shared/calendar_days.dart';
 import '../shared/post_schedule_policy.dart';
 import '../shared/postdee_card.dart';
@@ -63,6 +65,7 @@ import 'web_composer_file_drop.dart';
 import 'web_composer_form_memory.dart';
 import 'web_composer_gateway.dart';
 import 'web_composer_header.dart';
+import 'web_composer_open_send.dart';
 import 'web_composer_parts.dart';
 import 'web_composer_submit_parts.dart';
 import 'web_composer_text.dart';
@@ -100,7 +103,8 @@ class _WebComposerOutcome {
 /// leaving with a chosen video or a typed caption asks first. Only the
 /// caption and the chosen channels are kept on this device while they are
 /// written, so a tab closed by accident brings them back
-/// ([WebComposerFormMemory]).
+/// ([WebComposerFormMemory]), and the names of a send without an answer, so
+/// it is not made twice ([WebComposerOpenSend]).
 ///
 /// It pops `true` once a post was accepted, so the shell refreshes Home and
 /// Calendar.
@@ -161,10 +165,17 @@ class WebComposerScreen extends StatefulWidget {
 
 class _WebComposerScreenState extends State<WebComposerScreen> {
   final _caption = TextEditingController();
+  late String _captionSeen = widget.initialCaption ?? '';
 
-  // One id per post: retries after a failure reuse it, so a response lost on
+  // Sends without an answer, the last one first, kept on this device with the
+  // form. Trying one again goes under the same name, so a response lost on
   // the way back can never create a second post or charge twice.
-  late String _requestId = _newRequestId();
+  List<WebComposerOpenSend> _openSends = const [];
+  // The question what became of them, on its way.
+  Future<_OpenSendsAnswer>? _asking;
+  // Those that did arrive, by name, each with the channels it did not reach.
+  // Said above the caption.
+  Map<String, Set<SocialPlatform>> _arrivedSends = const {};
 
   XFile? _file;
   int? _fileSize;
@@ -210,8 +221,14 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   DateTime? _scheduleDate;
   TimeOfDay? _scheduleTime;
   String? _scheduleError;
+  // The time this page brought back. While it still shows, it goes with the
+  // rest of what came back.
+  DateTime? _broughtBackTime;
 
   _SubmitPhase _phase = _SubmitPhase.idle;
+  // The channels and account of the Post under way. A channel list read
+  // meanwhile changes the form, never what was pressed.
+  ({List<SocialPlatform> platforms, int? accountSet})? _pressed;
   double? _uploadFraction;
   bool _cancelRequested = false;
   int _submitGeneration = 0;
@@ -222,12 +239,6 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   _WebComposerOutcome? _result;
   bool _postedSomething = false;
 
-  /// How many times the automatic channels of this mixed send were accepted
-  /// while its reminder channels were not. The accepted channels are unticked,
-  /// and what is left keeps the split send's request ids, so nothing goes out
-  /// twice.
-  int _acceptedParts = 0;
-
   // The account's saved channel sets, applied here and edited on the phone.
   List<ChannelPresetResult> _channelPresets = const [];
   String? _channelSetNotice;
@@ -236,10 +247,15 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   // The caption and channels kept on this device for a tab closed by
   // accident. [_pendingRestore] holds channels brought back before the
   // channel list arrived; [_restoredWithChannels] is non-null while the
-  // "brought back" line shows.
+  // "brought back" line shows. [_formerClipBytes] is the clip this form had
+  // while none is chosen: at the earlier visit, or before a file that could
+  // not be read.
   late final WebComposerFormMemory _formMemory;
   WebComposerSavedForm? _pendingRestore;
   bool? _restoredWithChannels;
+  int? _formerClipBytes;
+  // The page closes, which takes a moment: nothing is kept or told any more.
+  bool _left = false;
 
   @override
   void initState() {
@@ -251,21 +267,14 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     if (widget.initialAccountSetRequired) {
       _requiredAccountSet = widget.initialAccountSet;
     }
-    final requested = widget.initialScheduleDate?.toLocal();
-    if (requested != null) {
-      final day = DateTime(requested.year, requested.month, requested.day);
-      if (!day.isBefore(_today())) _scheduleDate = day;
-    }
+    _scheduleDate = _requestedDay();
     _formMemory = WebComposerFormMemory.forCurrentSession(widget.formStore);
     // "Post again" opens with its own content; a fresh page brings back
     // what an earlier visit left unfinished.
-    if (widget.initialCaption == null &&
-        widget.initialPlatformApiValues.isEmpty &&
-        !widget.initialAccountSetRequired) {
-      unawaited(_restoreForm());
-    } else {
-      _formMemory.skipRead();
-    }
+    unawaited(_restoreForm(
+        bringBack: widget.initialCaption == null &&
+            widget.initialPlatformApiValues.isEmpty &&
+            !widget.initialAccountSetRequired));
     unawaited(_loadConnections());
     unawaited(_loadSubscription());
     unawaited(_loadChannelPresets());
@@ -314,7 +323,9 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   void _update(VoidCallback change) => setState(change);
 
   void _captionChanged() {
-    if (!mounted) return;
+    // The field also reports a click into it or a moved cursor.
+    if (!mounted || _caption.text == _captionSeen) return;
+    _captionSeen = _caption.text;
     setState(() {
       // A changed caption answers an earlier caption error.
       if (_submitError != null && _phase == _SubmitPhase.idle) {
@@ -332,8 +343,23 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     return DateTime(now.year, now.month, now.day);
   }
 
+  /// The day the page was opened for, unless it has passed.
+  DateTime? _requestedDay() {
+    final requested = widget.initialScheduleDate?.toLocal();
+    if (requested == null) return null;
+    final day = DateTime(requested.year, requested.month, requested.day);
+    return day.isBefore(_today()) ? null : day;
+  }
+
   bool get _busy =>
       _phase != _SubmitPhase.idle || _generatingCaption || _result != null;
+
+  List<SocialPlatform> get _chosenPlatforms =>
+      _pressed?.platforms ??
+      [
+        for (final platform in composerChannelOrder)
+          if (_selected.contains(platform)) platform,
+      ];
 
   bool get _dirty =>
       _result == null &&
@@ -632,6 +658,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       }
       setState(() {
         _probe = probe;
+        _formerClipBytes = size;
         _probing = false;
         _selected.removeWhere((platform) => _durationProblem(platform) != null);
       });
@@ -646,6 +673,8 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
             'The browser could not read this video. Try another MP4 file.');
       });
     }
+    // Another clip makes the form another post, also for the next visit.
+    if (_openSends.isNotEmpty) _rememberForm();
   }
 
   /// Why [platform] cannot take this clip, as app copy, or null. Only the
@@ -1101,6 +1130,12 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     return null;
   }
 
+  /// The member's own change of the time, kept for the next visit too.
+  void _changeSchedule(VoidCallback change) {
+    setState(change);
+    _rememberForm();
+  }
+
   Future<void> _startSchedule() async {
     if (_busy) return;
     final problem = await _schedulePlanProblem();
@@ -1109,7 +1144,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       setState(() => _scheduleError = problem);
       return;
     }
-    setState(() {
+    _changeSchedule(() {
       _scheduleError = null;
       _scheduled = true;
       final day = _scheduleDate ?? addCalendarDays(_today(), 1);
@@ -1131,7 +1166,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
 
   void _setScheduleDay(int daysFromToday) {
     if (_busy) return;
-    setState(() {
+    _changeSchedule(() {
       _scheduleDate = addCalendarDays(_today(), daysFromToday);
       _scheduleTime ??= _suggestedTime(_scheduleDate!);
     });
@@ -1139,7 +1174,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
 
   void _setScheduleTime(TimeOfDay time) {
     if (_busy) return;
-    setState(() {
+    _changeSchedule(() {
       _scheduleDate ??= addCalendarDays(_today(), 1);
       _scheduleTime = time;
     });
@@ -1177,7 +1212,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       lastDate: last,
     );
     if (picked == null || !mounted) return;
-    setState(() {
+    _changeSchedule(() {
       _scheduleDate = DateTime(picked.year, picked.month, picked.day);
       _scheduleTime ??= _suggestedTime(_scheduleDate!);
     });
@@ -1251,7 +1286,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     if (subscription != null) {
       final welcomeStop = freeWelcomePostBlockedMessage(subscription);
       final available = subscription.availablePostUnits;
-      final count = _selected.length;
+      final count = _creditsUsed;
       if (subscription.requiresPhoneVerification) {
         problems.add(_phoneText());
       } else if (welcomeStop != null) {
@@ -1266,6 +1301,10 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     }
     return problems;
   }
+
+  /// Post credits this post uses; reminder channels are free on some plans.
+  int get _creditsUsed => postCreditsCharged(_subscription?.plan,
+      _selected.map((platform) => platform.apiValue));
 
   String _phoneText() => _t(
       'ยืนยันเบอร์โทรในแอปมือถือก่อน แล้วโพสต์ด้วยแพ็กเกจฟรีได้',
@@ -1303,12 +1342,14 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     final fileSize = _fileSize!;
     final generation = ++_submitGeneration;
     bool current() => mounted && generation == _submitGeneration;
-    final platforms = [
-      for (final platform in composerChannelOrder)
-        if (_selected.contains(platform)) platform,
-    ];
+    final platforms = _chosenPlatforms;
+    final accountSet = _accountSetForRequest;
     final scheduledAt = _scheduledAt;
-    final accepted = <SocialPlatform>[];
+    _pressed = (platforms: platforms, accountSet: accountSet);
+    // What leaves now, and the send of the same clip it goes on with.
+    WebComposerOpenSend? sending;
+    WebComposerOpenSend? before;
+    final accepted = <WebComposerPostGroup>[];
     setState(() {
       _phase = _SubmitPhase.preparing;
       _submitError = null;
@@ -1316,8 +1357,27 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       _submitNote = null;
       _cancelRequested = false;
       _uploadFraction = null;
+      _arrivedSends = const {};
     });
     try {
+      final answer = await _askAboutOpenSends();
+      if (!current()) return;
+      if (answer.arrived || answer.unsure) {
+        final told = answer.arrived
+            ? _arrivedText()
+            : _t(
+                'ยังตรวจไม่ได้ว่าคลิปนี้ส่งไปแล้วหรือยัง ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง',
+                'Could not check whether this clip was already sent. Check your internet connection and try again.');
+        setState(() {
+          _phase = _SubmitPhase.idle;
+          _submitError = told;
+          _submitErrorOffersCalendar = answer.arrived;
+        });
+        return;
+      }
+      // The same clip for the same channels keeps its name, which the server
+      // takes only once. Any other post gets a name of its own.
+      before = _openSends.where(_wouldRepeat).firstOrNull;
       if (!await _creditsStillAllowPost(current)) return;
       var settings = _settings.resolvedForCaption(_caption.text);
       if (platforms.contains(SocialPlatform.tiktok) &&
@@ -1379,12 +1439,24 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       final sent = settings.copyWith(
           firstCommentAutomaticPlatforms:
               _automaticFirstCommentPlatformsOf(platforms, settings));
-      // Reminder channels chosen with automatic ones go as two posts.
-      final groups = webComposerPostGroups(
-          requestId: _requestId,
-          platforms: platforms,
-          isReminder: (platform) => platform.isReminder,
-          acceptedParts: _acceptedParts);
+      final requestId = before?.requestId ?? _newRequestId();
+      final acceptedParts = before?.acceptedParts ?? 0;
+      final groups = _postsNamed(requestId, acceptedParts);
+      // From here on the answer can get lost, so what is sent stays known.
+      final send = sending = WebComposerOpenSend(
+          requestId: requestId,
+          caption: _caption.text,
+          clipBytes: fileSize,
+          accountSet: accountSet,
+          posts: groups,
+          acceptedParts: acceptedParts,
+          scheduledAt: scheduledAt);
+      _openSends = [
+        send,
+        for (final other in _openSends)
+          if (!identical(other, before)) other,
+      ];
+      _rememberForm();
       for (final group in groups) {
         await widget.gateway.createPost(CreatePostRequest(
           clientRequestId: group.requestId,
@@ -1394,21 +1466,22 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
           platformSettings:
               sent.toApiJson(selectedPlatforms: group.platforms.toSet()),
           scheduledAt: scheduledAt,
-          accountSet: _accountSetForRequest,
-          sendGroupId: groups.length > 1 || _acceptedParts > 0 ? _requestId : null,
+          accountSet: accountSet,
+          sendGroupId: groups.length > 1 || acceptedParts > 0 ? requestId : null,
         ));
         if (!mounted || !current()) return;
-        accepted.addAll(group.platforms);
+        accepted.add(group);
       }
       if (!mounted) return;
       PostDeeHaptics.success(context);
       unawaited(_probe?.controller?.pause());
-      // Sent: nothing is left to bring back.
-      _formMemory.clear();
+      // Sent: nothing is left to bring back but what PostDee has not told.
+      _replaceOpenSend(send, null);
+      _formMemory.save(
+          caption: '', platforms: const [], openSends: _openSends);
       setState(() {
         _phase = _SubmitPhase.idle;
         _postedSomething = true;
-        _acceptedParts = 0;
         _restoredWithChannels = null;
         _result =
             _WebComposerOutcome(platforms: platforms, scheduledAt: scheduledAt);
@@ -1427,26 +1500,50 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     } catch (error) {
       if (!mounted || !current()) return;
       final message = _submitErrorText(error);
+      final send = sending;
+      final code = error is ApiException ? error.code : null;
+      final failed = code == idempotentPostFailedCode;
+      // A name "used already" is an answer too: PostDee has that post, and
+      // perhaps the one after it.
+      final refused =
+          send != null && (failed || code == idempotencyKeyReusedCode);
+      if (refused) {
+        accepted.addAll(
+            await _postsSentBefore(accepted, send: send, before: before));
+        if (!mounted || !current()) return;
+      }
+      String? told;
+      if (send != null && accepted.isNotEmpty) {
+        // Leaves only the rest ticked, for this try and for the form the page
+        // keeps.
+        _takeOff(send, accepted, failed: failed);
+        told = failed
+            ? _t('โพสต์ครั้งก่อนส่งถึง PostDee แล้ว แต่โพสต์ไม่สำเร็จ ดูเหตุผลในปฏิทิน',
+                'Your last post reached PostDee, but posting failed. See why in Calendar.')
+            : refused
+                ? _arrivedText()
+                : '${_halfSentText()}\n$message';
+      }
       setState(() {
         _phase = _SubmitPhase.idle;
         _uploadFraction = null;
-        _submitError = message;
-        if (accepted.isEmpty) return;
-        // Half of a mixed send is done: say so, and leave only the rest
-        // ticked, for this try and for the form the page keeps.
-        _acceptedParts++;
-        _postedSomething = true;
-        _submitErrorOffersCalendar = true;
-        _selected.removeAll(accepted);
-        _submitError = '${_t(
-            'ส่งไปช่องทางอัตโนมัติแล้ว แต่ช่องทางที่ให้แจ้งเตือนยังไม่สำเร็จ กดปุ่มเดิมอีกครั้งเพื่อส่งเฉพาะส่วนที่เหลือ',
-            'Your automatic channels were sent, but the reminder channels were not. Press the same button again to send only the rest.')}'
-            '\n$message';
+        _submitError = told ?? message;
+        if (told != null) _submitErrorOffersCalendar = true;
+        // The half that was accepted just now is said there in full.
+        if (!refused) _arrivedSends = const {};
       });
-      // A page opened again brings back only what is left to send.
-      if (accepted.isNotEmpty) _rememberForm();
+    } finally {
+      _pressed = null;
     }
   }
+
+  String _halfSentText() => _t(
+      'ส่งไปช่องทางอัตโนมัติแล้ว แต่ช่องทางที่ให้แจ้งเตือนยังไม่สำเร็จ กดปุ่มเดิมอีกครั้งเพื่อส่งเฉพาะส่วนที่เหลือ',
+      'Your automatic channels were sent, but the reminder channels were not. Press the same button again to send only the rest.');
+
+  String _alreadySentText() => _t(
+      'โพสต์นี้เคยส่งไปแล้ว ตรวจในปฏิทินก่อนสร้างโพสต์ใหม่',
+      'This post was already sent. Check Calendar before creating a new post.');
 
   /// The server's answer as app copy. Also forgets what the answer made
   /// stale, so the retry starts from the right place; the caller rebuilds.
@@ -1468,8 +1565,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
         case idempotencyKeyReusedCode:
         case idempotentPostFailedCode:
           _submitErrorOffersCalendar = true;
-          return _t('โพสต์นี้เคยส่งไปแล้ว ตรวจในปฏิทินก่อนสร้างโพสต์ใหม่',
-              'This post was already sent. Check Calendar before creating a new post.');
+          return _alreadySentText();
         case uploadMediaExpiredCode:
           // The stored video is gone; the retry uploads it again.
           _uploaded = null;
@@ -1499,14 +1595,12 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     setState(() => _cancelRequested = true);
   }
 
-  /// "สร้างโพสต์ใหม่": an empty form with a new request id. Channels and
-  /// their answers stay; TikTok asks for its confirmations again.
+  /// "สร้างโพสต์ใหม่": an empty form. Channels and their answers stay; TikTok
+  /// asks for its confirmations again.
   void _startNewPost() {
     final previous = _probe?.controller;
     _caption.text = '';
     setState(() {
-      _requestId = _newRequestId();
-      _acceptedParts = 0;
       _videoGeneration++;
       _file = null;
       _fileSize = null;
@@ -1533,6 +1627,8 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       _submitErrorOffersCalendar = false;
       _uploadFraction = null;
       _result = null;
+      _pendingRestore = null;
+      _formerClipBytes = null;
       _restoredWithChannels = null;
       _channelSetNotice = null;
     });
@@ -1565,11 +1661,13 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       );
       if (stay != false || !mounted) return;
       // Leaving stops an upload on its way, and the member chose not to
-      // keep what they wrote.
+      // keep what they wrote. A send without an answer stays known, so the
+      // next visit can say what became of it.
       _cancelRequested = true;
       _submitGeneration++;
       _pendingRestore = null;
-      _formMemory.clear();
+      _formMemory.save(
+          caption: '', platforms: const [], openSends: _openSends);
     }
     if (!mounted) return;
     Navigator.of(context).pop(_postedSomething);
@@ -1599,7 +1697,11 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       // dropping the form and pops `true` after a post was accepted.
       canPop: !_dirty && _phase == _SubmitPhase.idle && !_postedSomething,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) unawaited(_requestClose());
+        if (didPop) {
+          _left = true;
+        } else {
+          unawaited(_requestClose());
+        }
       },
       child: WebComposerDropTarget(
         listen: widget.listenForFileDrops,
@@ -2021,6 +2123,14 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (_arrivedSends.isNotEmpty) ...[
+                  WebComposerReachedLine(
+                      notSentTo: {
+                        for (final missing in _arrivedSends.values) ...missing,
+                      },
+                      onOpenCalendar: _busy ? null : _openCalendar),
+                  const SizedBox(height: AppTheme.spaceXs),
+                ],
                 if (_restoredWithChannels case final withChannels?) ...[
                   WebComposerRestoredLine(
                     withChannels: withChannels,
@@ -2195,7 +2305,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
                 enabled: !_busy,
                 showTitle: false,
                 keyPrefix: 'web-composer',
-                onPostNow: () => setState(() {
+                onPostNow: () => _changeSchedule(() {
                   _scheduled = false;
                   _scheduleError = null;
                 }),
@@ -2262,14 +2372,17 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
                 WebComposerSummaryRow(
                   key: const ValueKey('web-composer-summary-credits'),
                   label: _t('ใช้เครดิตโพสต์', 'Post credits used'),
-                  value: '$count',
+                  value: '$_creditsUsed',
                 ),
             ],
           ),
         ),
         if (subscription != null) ...[
           const SizedBox(height: AppTheme.spaceSm),
-          PostQuotaStrip(subscription: subscription),
+          PostQuotaStrip(
+              subscription: subscription,
+              reminderChannelsOnly: _selected.isNotEmpty &&
+                  _selected.every((platform) => platform.isReminder)),
         ],
         const SizedBox(height: AppTheme.spaceLg),
         if (_phase != _SubmitPhase.idle) ...[

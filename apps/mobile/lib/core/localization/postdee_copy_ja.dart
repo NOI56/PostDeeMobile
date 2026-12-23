@@ -10,6 +10,7 @@ import 'postdee_copy_facebook_page.dart';
 import 'postdee_copy_channel_ready.dart';
 import 'postdee_copy_connect_first_guide.dart';
 import 'postdee_copy_clear_failures.dart';
+import 'postdee_copy_full_check.dart';
 import 'postdee_copy_notice_card.dart';
 import 'postdee_copy_web_post_panel.dart';
 import 'postdee_copy_web_composer_batch2.dart';
@@ -55,6 +56,7 @@ const japaneseUiTranslations = <String, String>{
   ...connectFirstGuideJapaneseUiTranslations,
   ...noticeCardJapaneseUiTranslations,
   ...clearFailureJapaneseUiTranslations,
+  ...fullCheckJapaneseUiTranslations,
   ...webPostPanelJapaneseUiTranslations,
   ...webComposerBatch2JapaneseUiTranslations,
   ...webHomeConnectJapaneseUiTranslations,
@@ -4410,8 +4412,6 @@ const japaneseUiTranslations = <String, String>{
       'アカウントを移動できませんでした。もう一度お試しください。',
   'Disconnect {platform}?':
       '{platform}の連携を解除しますか？',
-  'PostDee cannot send new posts to this channel until you reconnect. Scheduled posts may fail. Review the calendar and cancel any posts you no longer need. Disconnecting does not cancel jobs already submitted.':
-      '再連携するまで、PostDeeはこのチャンネルに新しい投稿を送信できません。予約投稿は失敗する可能性があります。カレンダーを確認し、不要になった投稿はキャンセルしてください。連携を解除しても、送信済みのジョブはキャンセルされません。',
   'Disconnect':
       '連携を解除',
   'Could not disconnect. Please try again.':

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:async';
 import 'dart:math';
 
+import 'package:crypto/crypto.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/auth/auth_session.dart';
@@ -68,6 +69,55 @@ class LinkInBioCustomLink {
   }
 }
 
+/// The account's store page a copy was made from: when it was last changed
+/// and what it said ([linkInBioDraftContent]). Compared with the page the
+/// server has now, it tells the seller's own edits from a page that was
+/// changed on another device.
+class LinkInBioDraftBase {
+  const LinkInBioDraftBase({required this.updatedAt, required this.content});
+
+  /// The account had no page yet.
+  const LinkInBioDraftBase.noPage()
+      : updatedAt = null,
+        content = null;
+
+  final DateTime? updatedAt;
+  final String? content;
+
+  Map<String, Object?> toJson() => {
+        'updatedAt': updatedAt?.toUtc().toIso8601String(),
+        'content': content,
+      };
+
+  /// Null when it was not kept, as in drafts of earlier app versions.
+  static LinkInBioDraftBase? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final updatedAt = json['updatedAt'];
+    final content = json['content'];
+    if (updatedAt == null && content == null) {
+      return const LinkInBioDraftBase.noPage();
+    }
+    final time = updatedAt is String ? DateTime.tryParse(updatedAt) : null;
+    return time == null || content is! String
+        ? null
+        : LinkInBioDraftBase(updatedAt: time, content: content);
+  }
+}
+
+/// A fingerprint of what [draft] publishes: its hidden links are left out,
+/// because no page shows them.
+String linkInBioDraftContent(LinkInBioDraft draft) => sha256
+    .convert(utf8.encode(jsonEncode({
+      'storeName': draft.storeName,
+      'slug': draft.slug,
+      'links': [
+        for (final link in draft.customLinks)
+          if (draft.enabledLinkIds.contains(link.id)) link.toJson(),
+      ],
+      'appearance': draft.appearance.toJson(),
+    })))
+    .toString();
+
 class LinkInBioDraft {
   const LinkInBioDraft({
     required this.storeName,
@@ -76,6 +126,7 @@ class LinkInBioDraft {
     required this.enabledLinkIds,
     required this.customLinks,
     this.appearance = const LinkInBioAppearance(),
+    this.basedOn,
   });
 
   factory LinkInBioDraft.defaults() {
@@ -94,6 +145,9 @@ class LinkInBioDraft {
   final Set<String> enabledLinkIds;
   final List<LinkInBioCustomLink> customLinks;
   final LinkInBioAppearance appearance;
+
+  /// Null when unknown: a draft saved by an earlier app version.
+  final LinkInBioDraftBase? basedOn;
 }
 
 abstract class LinkInBioDraftStore {
@@ -155,6 +209,7 @@ class SharedPreferencesLinkInBioDraftStore implements LinkInBioDraftStore {
             ? LinkInBioAppearance.fromJson(
                 json['appearance'] as Map<String, Object?>)
             : const LinkInBioAppearance(),
+        basedOn: LinkInBioDraftBase.fromJson(json['basedOn']),
       );
     } catch (_) {
       return null;
@@ -181,6 +236,7 @@ class SharedPreferencesLinkInBioDraftStore implements LinkInBioDraftStore {
               .map((link) => jsonEncode(link.toJson()))
               .toList(),
           'appearance': draft.appearance.toJson(),
+          if (draft.basedOn != null) 'basedOn': draft.basedOn!.toJson(),
         }));
     if (!saved) throw StateError('Link in Bio draft could not be saved');
     sessionBinding?.ensureCurrent();

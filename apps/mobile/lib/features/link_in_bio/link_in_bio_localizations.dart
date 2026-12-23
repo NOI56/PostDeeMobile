@@ -85,6 +85,8 @@ String linkInBioErrorMessage(Object error,
             : 'แพ็กเกจนี้แสดงได้สูงสุด $limit ลิงก์ กรุณาซ่อนลิงก์ที่เกินก่อนเผยแพร่ ลิงก์ทั้งหมดยังอยู่';
       case 'LINK_IN_BIO_INVALID_INPUT':
         return 'กรุณาตรวจชื่อร้าน ชื่อ URL และลิงก์ให้ถูกต้อง แล้วลองเผยแพร่อีกครั้ง';
+      case 'LINK_IN_BIO_CHANGED_ELSEWHERE':
+        return 'หน้าร้านถูกเปลี่ยนจากเครื่องอื่นหรือบนเว็บ ตรวจดูแล้วกดเผยแพร่อีกครั้ง';
       case 'LINK_IN_BIO_APPEARANCE_CONFLICT':
         return 'รูปแบบหน้าเว็บเปลี่ยนไป กรุณาโหลดข้อมูลล่าสุดก่อนเผยแพร่';
       case 'LINK_IN_BIO_IMAGE_INVALID':
@@ -130,6 +132,16 @@ class LinkInBioText extends StatelessWidget {
 }
 
 const _englishMessages = <String, String>{
+  // One page edited on several devices (link_in_bio_page_versions.dart).
+  'หน้าร้านที่เผยแพร่ล่าสุดไม่ตรงกับฉบับในเครื่องนี้ อาจถูกแก้จากเครื่องอื่นหรือบนเว็บ เลือกฉบับที่จะใช้ต่อ ถ้าเลือกหน้าที่เผยแพร่ การแก้ไขในเครื่องนี้จะหายไป':
+      'The page published last is different from the copy on this device. It may have been changed on another device or on the website. Choose which one to continue with. If you choose the published page, the changes on this device are lost.',
+  'ใช้หน้าที่เผยแพร่ล่าสุด': 'Use the published page',
+  'ใช้ฉบับในเครื่องนี้': 'Use the copy on this device',
+  'เลือกก่อนว่าจะใช้หน้าร้านฉบับไหน แล้วค่อยเผยแพร่':
+      'Choose which version of the page to use first, then publish.',
+  'หน้าร้านถูกเปลี่ยนจากเครื่องอื่นหรือบนเว็บ ตรวจดูแล้วกดเผยแพร่อีกครั้ง':
+      'The page was changed on another device or on the website. Check it, then publish again.',
+  'ใช้หน้าที่เผยแพร่ล่าสุดแล้ว': 'Now using the published page.',
   'ลิงก์ที่แสดงอยู่เกินจำนวนที่แพ็กเกจให้ กรุณาซ่อนบางลิงก์ก่อนเผยแพร่ ลิงก์ทั้งหมดยังอยู่':
       'More links are shown than your plan allows. Hide some before publishing. All your links are kept.',
   'กรุณาตรวจชื่อร้าน ชื่อ URL และลิงก์ให้ถูกต้อง แล้วลองเผยแพร่อีกครั้ง':

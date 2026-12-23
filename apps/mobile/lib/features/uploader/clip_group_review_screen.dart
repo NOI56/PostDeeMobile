@@ -22,6 +22,7 @@ import '../shared/postdee_time_picker.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_kinds.dart';
 import '../posts/posts_screen.dart';
+import '../reminders/reminder_status.dart' show postCreditsCharged;
 import 'clip_group_draft.dart';
 import 'clip_group_caption_chrome.dart';
 import 'clip_group_display_order.dart';
@@ -322,8 +323,11 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
   /// Parts PostDee said it already has; "Send the rest" keeps them.
   final _retimeReceived = <String>{};
 
-  int get _freshUnits => _pending.where((item) => !_hasReceipt(item)).fold(
-      0, (sum, item) => sum + _group.effectivePlatformApiValues(item).length);
+  /// Post credits the parts PostDee does not have yet use on this plan.
+  int get _freshUnits => postCreditsCharged(_quota?.plan, [
+        for (final item in _pending)
+          if (!_hasReceipt(item)) ..._group.effectivePlatformApiValues(item),
+      ]);
   int get _captionCount => _group.items
       .where((item) =>
           item.isAccepted ||

@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
+import 'package:postdee_mobile/core/layout/postdee_layout.dart';
 import 'package:postdee_mobile/core/localization/language_controller.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
@@ -94,12 +95,13 @@ class _Fixture {
       {String languageCode = 'en',
       bool deleting = false,
       bool dark = false,
-      double scale = 1}) {
+      double scale = 1,
+      TargetPlatform platform = TargetPlatform.android}) {
     language.setLocale(Locale(languageCode));
     return MaterialApp(
       locale: Locale(languageCode),
       theme: (dark ? AppTheme.dark : AppTheme.light)
-          .copyWith(platform: TargetPlatform.android),
+          .copyWith(platform: platform),
       builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(
               disableAnimations: true, textScaler: TextScaler.linear(scale)),
@@ -208,6 +210,26 @@ void main() {
         findsOneWidget);
     expect(fixture.deletions, 0);
     expect(fixture.signOuts, 0);
+  });
+
+  // The website on an iPhone is not the iPhone app: the plan may well have
+  // been paid in Google Play, so both stores are named.
+  testWidgets('the website on an iPhone names both stores', (tester) async {
+    PostDeeLayout.debugIsWebOverride = true;
+    addTearDown(() => PostDeeLayout.debugIsWebOverride = null);
+    fixture.launch = (_) async => false;
+    await tester.pumpWidget(fixture.app(platform: TargetPlatform.iOS));
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Manage subscription'));
+    await _tap(tester,
+        find.byKey(const ValueKey('manage-subscription-google-play')));
+    expect(
+        find.text('Could not open subscription management. Open it from the '
+            'App Store or Google Play.'),
+        findsOneWidget);
+    await _tap(tester, _delete());
+    expect(find.text(_storeWarning), findsOneWidget);
+    expect(fixture.deletions, 0);
   });
 
   for (final choice in [

@@ -582,7 +582,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
           group.effectivePlatformApiValues(item)))) {
         throw const ClipGroupDraftException(reminderMixedSendMessage);
       }
-      var freshUnits = 0;
+      final freshChannels = <String>[];
       var hasReceipt = false;
       for (final item in pending) {
         final draft = await store.loadDraft(item.draftId);
@@ -596,13 +596,13 @@ extension _UploaderClipGroups on _UploaderScreenState {
           }
         }
         if (draft!.uploadedMedia == null) {
-          freshUnits += group.effectivePlatformApiValues(item).length;
+          freshChannels.addAll(group.effectivePlatformApiValues(item));
         } else {
           hasReceipt = true;
         }
       }
-      if (!hasReceipt && freshUnits > 0) {
-        await _requireClipGroupQuota(freshUnits, session);
+      if (!hasReceipt && freshChannels.isNotEmpty) {
+        await _requireClipGroupQuota(freshChannels, session);
         guard();
       }
       for (final item in pending) {
@@ -736,7 +736,8 @@ extension _UploaderClipGroups on _UploaderScreenState {
             throw const ClipGroupDraftException(
                 'คลิปหรือเวลาส่งเปลี่ยนแล้ว กรุณาตรวจชุดคลิปอีกครั้ง');
           }
-          await _requireClipGroupQuota(group.effectivePlatformApiValues(item).length, session);
+          await _requireClipGroupQuota(
+              group.effectivePlatformApiValues(item), session);
           guard();
           _clipGroupAcceptedCheckpoint = checkpoint;
           // Once this clip's files are made and its upload starts, the next
@@ -899,8 +900,10 @@ extension _UploaderClipGroups on _UploaderScreenState {
     );
   }
 
+  /// Stops the set unless the member's credits cover posts to [channels]
+  /// (API values, one entry per part and channel).
   Future<void> _requireClipGroupQuota(
-      int units, AuthSessionBinding session) async {
+      Iterable<String> channels, AuthSessionBinding session) async {
     _guardClipGroup(session, session.userId!);
     final value = await (widget.loadPostQuota ??
         PostDeeApiClient(
@@ -920,7 +923,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
     if (value.userId != session.userId || available == null || available < 0) {
       throw const ClipGroupDraftException('ตรวจเครดิตโพสต์ไม่สำเร็จ กรุณาลองใหม่');
     }
-    if (available < units) {
+    if (available < postCreditsCharged(value.plan, channels)) {
       throw const ClipGroupDraftException(
           'เครดิตโพสต์ไม่พอสำหรับคลิปที่เหลือ');
     }

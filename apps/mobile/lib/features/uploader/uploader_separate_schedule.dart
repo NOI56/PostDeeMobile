@@ -112,6 +112,33 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
     _schedulePlan = plan ?? const PlatformSchedulePlan();
   }
 
+  /// One channel left of separate times is one post at that channel's own
+  /// time, so that becomes the post's time: the shared one behind the rows
+  /// may still say "post now". Done when a step is left, not while channels
+  /// are ticked, so ticking one off and on again keeps both times. A channel
+  /// that may already have been sent keeps the per-channel request ids.
+  void _keepLastChannelTime() {
+    if (!_separateScheduleAvailable || !_separateSchedule) return;
+    final plan = _effectiveSchedulePlan;
+    if (plan.submissionStarted ||
+        plan.hasAccepted ||
+        _scheduleSelection.length != 1) {
+      return;
+    }
+    _setSharedTime(plan.timeFor(_scheduleSelection.single));
+    _resetSeparateSchedule();
+  }
+
+  void _setSharedTime(DateTime? time) {
+    final local = time?.toLocal();
+    _selectedScheduleDate =
+        local == null ? null : DateTime(local.year, local.month, local.day);
+    _selectedScheduleTime = local == null
+        ? null
+        : TimeOfDay(hour: local.hour, minute: local.minute);
+    _syncScheduledAt();
+  }
+
   void _updateSchedulePlan(VoidCallback update) =>
       _updateSeparateScheduleState(() {
         update();
@@ -682,15 +709,7 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
       _schedulePlan = next;
     } else {
       // One channel left is one post at that channel's own time.
-      if (remaining.length == 1) {
-        final local = next.timeFor(remaining.single)?.toLocal();
-        _selectedScheduleDate =
-            local == null ? null : DateTime(local.year, local.month, local.day);
-        _selectedScheduleTime = local == null
-            ? null
-            : TimeOfDay(hour: local.hour, minute: local.minute);
-        _syncScheduledAt();
-      }
+      if (remaining.length == 1) _setSharedTime(next.timeFor(remaining.single));
       _resetSeparateSchedule();
     }
     return restore;

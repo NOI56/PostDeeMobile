@@ -91,6 +91,10 @@ extension _UploaderReminderChannels on _UploaderScreenState {
   bool get _reminderMixBlocked =>
       _selectionMixesReminderChannels && _separateSendPlan == null;
 
+  /// The clip step's answer to "split into parts" for a mixed choice.
+  Future<void> _refuseSplitForReminderMix() => _refuse(
+      const _StepRefusal(UploaderStep.clip, reminderMixedSendMessage));
+
   /// Whether [platformApiValues] (a clip set part's channels) mix reminder
   /// channels and automatic ones.
   bool _platformValuesMixReminderChannels(Iterable<String> platformApiValues) {

@@ -5,22 +5,18 @@ import 'package:postdee_mobile/core/localization/postdee_text.dart';
 import 'package:postdee_mobile/features/legal/postdee_legal_translations.dart';
 
 void main() {
-  test('disconnect warning refers to submitted post requests, not employment',
-      () {
+  test('disconnect warning says scheduled posts are not sent and credits '
+      'come back', () {
     const message =
-        'PostDee cannot send new posts to this channel until you reconnect. '
-        'Scheduled posts may fail. Review the calendar and cancel any posts '
-        'you no longer need. Disconnecting does not cancel jobs already submitted.';
+        'PostDee cannot post to this channel until you connect it again. '
+        'Posts scheduled on this channel will not be sent, and their credits '
+        'come back. If you connect it again later, check Calendar and schedule '
+        'again the posts that were not sent.';
     final vietnamese = translatePostDeeEnglish('vi', message);
     final filipino = translatePostDeeEnglish('tl', message);
 
-    expect(vietnamese,
-        contains('không hủy các yêu cầu đăng bài đã gửi vào hệ thống'));
-    expect(
-        filipino,
-        contains(
-            'Hindi kinakansela ng pagdiskonekta ang mga kahilingang mag-post na naisumite na sa system'));
-    expect(filipino, isNot(contains('trabaho')));
+    expect(vietnamese, contains('sẽ không được gửi và được hoàn lại lượt đăng'));
+    expect(filipino, contains('ibabalik ang credit nila'));
     expect(vietnamese, contains('cho đến khi bạn kết nối lại'));
     expect(filipino, contains('hangga’t hindi mo ito ikinokonekta muli'));
   });

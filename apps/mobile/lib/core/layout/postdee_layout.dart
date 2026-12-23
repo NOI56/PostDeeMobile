@@ -47,6 +47,13 @@ abstract final class PostDeeLayout {
   /// applies to the same account on the website.
   static bool get canBuyPlans => !isWeb;
 
+  /// Whether this is the iPhone app. In a browser the theme's platform is
+  /// the visitor's device, so an iPhone or iPad reports iOS there too, and
+  /// the website must not offer what only the app can do (Sign in with
+  /// Apple) or name Apple's store for a plan that was paid elsewhere.
+  static bool isIphoneApp(BuildContext context) =>
+      !isWeb && Theme.of(context).platform == TargetPlatform.iOS;
+
   /// Web with room for the sidebar layout. Never true on a phone or tablet.
   static bool isWideWeb(double availableWidth) =>
       isWeb && availableWidth >= wideWebMinWidth;

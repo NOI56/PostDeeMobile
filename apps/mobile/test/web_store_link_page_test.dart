@@ -297,12 +297,14 @@ void main() {
   testWidgets('a validation error from publishing shows above the editor',
       (tester) async {
     final fakes = _Fakes()
-      ..drafts.saved = const LinkInBioDraft(
+      ..drafts.saved = LinkInBioDraft(
           storeName: 'ร้านมินา',
           slug: 'mina-shop',
           autoUpdateFromScheduledPosts: false,
-          enabledLinkIds: {},
-          customLinks: [_shop]);
+          enabledLinkIds: const {},
+          customLinks: const [_shop],
+          basedOn: LinkInBioDraftBase(
+              updatedAt: _published().updatedAt, content: 'before the edits'));
     await _pump(tester, fakes.screen());
 
     await tester.tap(_key('link-in-bio-publish'));

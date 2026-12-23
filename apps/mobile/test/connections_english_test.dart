@@ -400,10 +400,17 @@ void main() {
     await tester.pumpAndSettle();
     await _tap(tester, _key('profile-platform-disconnect-TIKTOK'));
     expect(find.text('Disconnect TikTok?'), findsOneWidget);
+    // Full check 2026-12-23: the server cancels them and returns the
+    // credits; the dialog only said that they may fail.
     expect(
         find.textContaining(
-            'Disconnecting does not cancel jobs already submitted.'),
+            'Posts scheduled on this channel will not be sent, and their credits come back.'),
         findsOneWidget);
+    expect(find.textContaining('may fail'), findsNothing);
+    // On the website it does not spread over the whole page.
+    final box = find.descendant(
+        of: find.byType(AlertDialog), matching: find.byType(Material));
+    expect(tester.getSize(box.first).width, lessThanOrEqualTo(480));
     await _tap(tester, _key('disconnect-cancel'));
     expect(api.disconnects, isEmpty);
     expect(api.connects, isEmpty);

@@ -81,6 +81,7 @@ extension _UploaderStepNavigation on _UploaderScreenState {
     if (!mounted) return;
     FocusManager.instance.primaryFocus?.unfocus();
     _updateStepState(() {
+      _keepLastChannelTime();
       _currentStep = step;
       _reviewReturnStep = null;
       _clearCaptionValidation();

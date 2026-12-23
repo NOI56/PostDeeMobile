@@ -82,11 +82,13 @@ class HttpReminderClipDownloader implements ReminderClipDownloader {
       final total = response.contentLength;
       var received = 0;
       onProgress?.call(total > 0 ? 0 : null);
-      await for (final chunk in response.timeout(idleTimeout)) {
-        sink.add(chunk);
+      // addStream reports a failed write (a full phone); after a failed
+      // `add`, `flush` never ends and the screen stayed at 100%.
+      await sink.addStream(response.timeout(idleTimeout).map((chunk) {
         received += chunk.length;
         if (total > 0) onProgress?.call((received / total).clamp(0.0, 1.0));
-      }
+        return chunk;
+      }));
       await sink.flush();
       await sink.close();
       sink = null;

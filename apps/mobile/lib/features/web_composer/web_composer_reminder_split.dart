@@ -14,10 +14,10 @@ typedef WebComposerPostGroup = ({
 /// The posts one website send makes (reminder channels, 2026-12-16). The
 /// server takes reminder channels and automatic ones only as separate
 /// posts, so a mixed choice becomes two posts in one send group: the
-/// automatic channels, then the reminder channels. Each keeps a request id
-/// of its own derived from [requestId], so a retry after one of them was
-/// accepted is answered with that same post instead of a second one. Any
-/// other choice stays the one post it always was, under [requestId].
+/// automatic channels, then the reminder channels. Each has a request id of
+/// its own derived from [requestId], also when it is the only one, so a retry
+/// after it was accepted is answered with that same post instead of a second
+/// one, whatever channels of the other kind were added meanwhile.
 ///
 /// [acceptedParts]: how many automatic posts of this send were accepted while
 /// its reminder post was not; their channels are no longer in [platforms].
@@ -33,10 +33,6 @@ List<WebComposerPostGroup> webComposerPostGroups({
     for (final platform in platforms)
       if (isReminder(platform)) platform,
   ];
-  if (acceptedParts == 0 &&
-      (reminders.isEmpty || reminders.length == platforms.length)) {
-    return [(requestId: requestId, platforms: platforms)];
-  }
   return [
     if (reminders.length < platforms.length)
       (

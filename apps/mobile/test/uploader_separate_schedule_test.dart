@@ -17,6 +17,7 @@ import 'package:postdee_mobile/features/uploader/platform_schedule_plan.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft_store.dart';
 import 'package:postdee_mobile/features/uploader/publish_flow_localizations.dart';
+import 'package:postdee_mobile/features/uploader/publish_schedule_panel.dart';
 import 'package:postdee_mobile/features/uploader/tiktok_video_preparer.dart';
 import 'package:postdee_mobile/features/uploader/uploader_localizations.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
@@ -1097,6 +1098,114 @@ void main() {
         harness.posts.where((request) => request.platforms.contains('TIKTOK')),
         hasLength(1));
     expect(tester.takeException(), isNull);
+  });
+
+  group('with one channel left', () {
+    Future<void> tapChannel(WidgetTester tester, SocialPlatform platform) async {
+      final tile =
+          find.byKey(ValueKey('uploader-platform-${platform.apiValue}'));
+      await tester.ensureVisible(tile);
+      await tester.pumpAndSettle();
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+    }
+
+    PlatformSchedulePlan times(DateTime? instagram, DateTime? facebook) =>
+        PlatformSchedulePlan(times: {
+          _instagram: instagram?.toUtc(),
+          _facebook: facebook?.toUtc(),
+        });
+    const two = {'INSTAGRAM_REELS', 'FACEBOOK_REELS'};
+
+    testWidgets('the post goes out at that channel\'s own time',
+        (tester) async {
+      final harness = await _harness(tester);
+      // The shared time is still "post now", as when each time was picked
+      // on the channels' own rows.
+      final base =
+          await harness.seed(platforms: two, plan: times(_noon, _evening));
+      await harness.mount(tester);
+      await goToUploaderStep(tester, 2);
+      await tapChannel(tester, _facebook);
+      await _openReview(tester);
+      // The one time shows on the ordinary schedule controls.
+      expect(find.byKey(_switchKey), findsNothing);
+      expect(_stickySummary(tester), 'ตั้งเวลา 1 ช่องทาง');
+      final panel = tester
+          .widget<PublishSchedulePanel>(find.byType(PublishSchedulePanel));
+      expect(panel.selectedDate, DateTime(_noon.year, _noon.month, _noon.day));
+      expect(panel.selectedTime, const TimeOfDay(hour: 12, minute: 0));
+
+      await _confirm(tester);
+      expect(harness.posts, hasLength(1));
+      expect(harness.posts.single.platforms, ['INSTAGRAM_REELS']);
+      expect(harness.posts.single.scheduledAt?.toUtc(), _noon.toUtc());
+      expect(harness.posts.single.clientRequestId, base);
+      expect(harness.scheduledPosts, ['post-INSTAGRAM_REELS']);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a channel that posts now is not held to the shared time',
+        (tester) async {
+      final harness = await _harness(tester);
+      await harness.seed(
+          platforms: two,
+          plan: times(null, _evening),
+          scheduledAt: _evening);
+      await harness.mount(tester);
+      await goToUploaderStep(tester, 2);
+      await tapChannel(tester, _facebook);
+      await _openReview(tester);
+      expect(find.text('ยืนยันส่ง 1 ช่องทาง'), findsOneWidget);
+      await _confirm(tester);
+      expect(harness.posts.single.scheduledAt, isNull);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a channel ticked again right away keeps its own time',
+        (tester) async {
+      final harness = await _harness(tester);
+      await harness.seed(platforms: two, plan: times(_noon, _evening));
+      await harness.mount(tester);
+      await goToUploaderStep(tester, 2);
+      await tapChannel(tester, _facebook);
+      await tapChannel(tester, _facebook);
+      await _openReview(tester);
+      expect(await _rowValue(tester, _instagram), _at(_noon));
+      expect(await _rowValue(tester, _facebook), _at(_evening));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a draft closed with one channel left keeps its time',
+        (tester) async {
+      final harness = await _harness(tester);
+      await harness.seed(
+          platforms: {'INSTAGRAM_REELS'}, plan: times(_noon, null));
+      await harness.mount(tester);
+      await _openReview(tester);
+      expect(_stickySummary(tester), 'ตั้งเวลา 1 ช่องทาง');
+      await _confirm(tester);
+      expect(harness.posts.single.scheduledAt?.toUtc(), _noon.toUtc());
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a channel already sent keeps the rest on their own ids',
+        (tester) async {
+      final harness = await _harness(tester);
+      final base = await harness.seed(
+          platforms: two,
+          plan: PlatformSchedulePlan(
+              times: {_instagram: null, _facebook: _evening.toUtc()},
+              acceptedPostIds: const {_instagram: 'post-1'},
+              submissionStarted: true));
+      await harness.mount(tester);
+      await _openReview(tester);
+      expect(_switch(tester).value, isTrue);
+      await _confirm(tester);
+      expect(harness.posts.single.clientRequestId, '$base:FACEBOOK_REELS');
+      expect(harness.posts.single.scheduledAt?.toUtc(), _evening.toUtc());
+      expect(tester.takeException(), isNull);
+    });
   });
 
   testWidgets('the switch is locked once sending started or a receipt exists',

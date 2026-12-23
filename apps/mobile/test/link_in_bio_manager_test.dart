@@ -461,12 +461,14 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     const local = LinkInBioCustomLink(
         id: 'local', title: 'ลิงก์ฉบับร่าง', url: 'https://example.com/draft');
-    await _store.saveDraft(const LinkInBioDraft(
+    await _store.saveDraft(LinkInBioDraft(
         storeName: 'ร้านมินา',
         slug: 'new-draft-slug',
         autoUpdateFromScheduledPosts: false,
-        enabledLinkIds: {'local'},
-        customLinks: [local]));
+        enabledLinkIds: const {'local'},
+        customLinks: const [local],
+        basedOn: LinkInBioDraftBase(
+            updatedAt: _profile().updatedAt, content: 'before the edits')));
     String? copied;
     await _mount(
         tester,

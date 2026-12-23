@@ -147,6 +147,9 @@ class _Fixture extends VideoEnglishFixture {
   /// send the set there.
   bool threadsConnected = false;
 
+  /// Whether a Facebook group is added as a reminder channel too.
+  bool groupReminderConnected = false;
+
   static SubscriptionStatusResult _quota(int remaining) =>
       SubscriptionStatusResult(
         userId: videoEnglishOwner,
@@ -314,6 +317,14 @@ class _Fixture extends VideoEnglishFixture {
                 connectionId: 'owned-threads-connection',
                 connectionRevision: 'threads-revision',
                 firstCommentEnabled: true),
+          if (groupReminderConnected)
+            const SocialConnectionResult(
+                platform: 'FACEBOOK_GROUP',
+                connected: true,
+                displayName: 'My group',
+                connectionId: 'owned-group-connection',
+                deliveryMode: reminderDeliveryMode,
+                accountKind: ReminderAccountKind.group),
         ],
         loadSocialPublishingReadiness: () async => [
           const SocialPublishingConnectionReadiness(
@@ -824,6 +835,27 @@ void main() {
 
   // Package rules 2026-11-24: the parts of a set are separate posts, so
   // their platforms' daily limits are checked together before any upload.
+  // Full check 2026-12-23: reminder posts use no credit on Pro, but a set
+  // counted one per part and stopped when none was left.
+  testWidgets('a set to a reminder channel goes out on Pro without credits',
+      (tester) async {
+    final fixture = _Fixture()
+      ..groupReminderConnected = true
+      ..platforms = const {'FACEBOOK_GROUP'}
+      ..quota = _Fixture._quota(0);
+    addTearDown(fixture.dispose);
+    await fixture.seed();
+    await fixture.mount(tester);
+    await _reviewToFinalConfirmation(tester);
+    expect(find.text('This send uses 0 post credits'), findsOneWidget);
+    await _tap(tester, 'clip-group-confirm');
+    expect([for (final post in fixture.postRequests) post.platforms], [
+      ['FACEBOOK_GROUP'],
+      ['FACEBOOK_GROUP'],
+    ]);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('every part of the set is checked together before the upload',
       (tester) async {
     final fixture = _Fixture();

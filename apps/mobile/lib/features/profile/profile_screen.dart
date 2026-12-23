@@ -570,7 +570,7 @@ class _ProfileScreenState extends State<ProfileScreen>
           icon: Icons.open_in_new_rounded,
           tone: PostDeeToastTone.error,
           // App Store guideline 2.3.10: iPhone copy names only Apple's store.
-          Text(Theme.of(context).platform == TargetPlatform.iOS
+          Text(PostDeeLayout.isIphoneApp(context)
               ? _text('เปิดหน้าจัดการแพ็กเกจที่สมัครไม่ได้ กรุณาเปิดจากการตั้งค่า App Store',
                   'Could not open subscription management. Open it from your App Store settings.')
               : _text(
@@ -2200,8 +2200,7 @@ class _DeleteAccountButton extends StatelessWidget {
                         const SizedBox(width: 10),
                         Expanded(
                           child: PostDeeBalancedWrap(child: Text(
-                            Theme.of(sheetContext).platform ==
-                                    TargetPlatform.iOS
+                            PostDeeLayout.isIphoneApp(sheetContext)
                                 ? (subscription?.isBusiness == true
                                     ? _profileText(
                                         sheetContext,

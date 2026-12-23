@@ -34,7 +34,7 @@ import '../platforms/social_platform.dart';
 import '../platforms/social_platform_kinds.dart';
 import '../billing/free_welcome_copy.dart' show freeWelcomeOfferText;
 import '../reminders/reminder_status.dart'
-    show reminderNameRepeats, reminderPostsFreeOnPlan;
+    show postCreditsCharged, reminderNameRepeats, reminderPostsFreeOnPlan;
 import '../platforms/social_platform_logo.dart';
 import '../posts/posts_screen.dart';
 import '../shared/post_thumbnail_store.dart';
@@ -2365,6 +2365,11 @@ class _UploaderScreenState extends State<UploaderScreen>
     final sourceDuration = _videoDurationSeconds;
     var sourcePath = _localFilePathController.text.trim();
     if (sourceDuration == null || sourcePath.isEmpty) return;
+    // A set cannot hold both kinds (_reminderMixBlocked): said here, before
+    // the seller waits for the parts.
+    if (_selectionMixesReminderChannels) {
+      return _refuseSplitForReminderMix();
+    }
     final session = PostDeeAuthSessionStore.instance.captureSession();
     final owner = session.userId;
     final generation = ++_clipSplitGeneration;
@@ -5257,17 +5262,21 @@ class _UploaderScreenState extends State<UploaderScreen>
           quotaSession.isCurrent &&
           quotaRequestId == _captionQuotaRequestId) {
         setState(() {
-          _captionQuota = CaptionQuotaResult(
-              plan: subscription.plan,
-              quota: caption.quota,
-              perGenerationPricing: _captionQuota?.perGenerationPricing ?? false,
-              smartTierEnabled: _captionQuota?.smartTierEnabled ?? false);
+          _captionQuota = (_captionQuota ??
+                  CaptionQuotaResult(
+                      plan: subscription.plan,
+                      quota: caption.quota,
+                      perGenerationPricing: false))
+              .afterCaption(subscription.plan, caption.quota);
           _captionQuotaLoadFailed = false;
           if (caption.smartAnsweredByBackup) {
             _aiCaptionInfoMessage = aiCaptionSmartBackupMessage;
           }
         });
-        quotaUpdated = !caption.quota.usageRefreshPending;
+        // A caption was just written: a balance that says none can be used
+        // misses something, so the server's own is read again.
+        quotaUpdated = _captionQuota?.canUseCaptions == true &&
+            !caption.quota.usageRefreshPending;
       }
 
       if (!stillCurrent()) {

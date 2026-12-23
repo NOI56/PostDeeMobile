@@ -396,6 +396,12 @@ describe('createPostProxyClient', () => {
       expect(third.messages).toEqual([]);
     });
 
+    it('keeps why a conflict was refused, without the API key', async () => {
+      const { client } = setup({ status: 409, body: { error: `Group is still in use ${apiKey}` } });
+      const conflict = await expectApiError(client.deleteProfileGroup('grp_1'), { status: 409, kind: 'conflict' });
+      expect(conflict.messages).toEqual(['Group is still in use [redacted]']);
+    });
+
     // Staging 2026-11-28: every connect got a 403 because the Free plan's two
     // profile groups were used up, and the logs could not say so.
     it('names the operation and flags a plan limit without keeping the refusal text', async () => {

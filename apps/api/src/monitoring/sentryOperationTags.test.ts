@@ -36,6 +36,13 @@ describe('Sentry operation tags', () => {
     expect(missing).toEqual([]);
   }, 30_000);
 
+  // The group cleanup builds these names from the client method that failed, so
+  // the scan above cannot see them.
+  it.each(['listProfiles', 'getProfileGroup', 'deleteProfileGroup'])(
+    'lists the group cleanup step %s', (step) => {
+      expect(monitoringOperations.has(`postproxy.groupCleanup.${step}`)).toBe(true);
+    });
+
   it('keeps a listed operation and still drops an unknown one', () => {
     const event = (operation: string) => sanitizeSentryEvent({
       type: undefined, tags: { operation }

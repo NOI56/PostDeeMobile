@@ -508,17 +508,13 @@ void main() {
     // was ticked used another id, and the first post went out twice.
     test('one kind of channel is one post, under the id it keeps in a mix',
         () {
-      expect(
-          webComposerPostGroups(
+      final automatic = webComposerPostGroups(
               requestId: 'web-1',
               platforms: const [SocialPlatform.tiktok],
-              isReminder: reminder),
-          [
-            (
-              requestId: 'web-1:automatic',
-              platforms: const [SocialPlatform.tiktok]
-            )
-          ]);
+              isReminder: reminder)
+          .single;
+      expect(automatic.requestId, 'web-1:automatic');
+      expect(automatic.platforms, const [SocialPlatform.tiktok]);
       expect(
           webComposerPostGroups(
                   requestId: 'web-1',

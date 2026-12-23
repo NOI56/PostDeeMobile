@@ -16,11 +16,13 @@
   follows the newer page; when both changed, the seller chooses which to keep
   before anything is published (`link_in_bio_page_versions.dart`).
 - Website, a send whose answer got lost: the clip could go out twice. The page
-  keeps the names of that send with the form and asks the server about them
-  when it opens again. It says that the post arrived, or which channels it was
-  not sent to, and leaves only the rest on the page, at the time it was
-  scheduled for. Without an answer it asks again before the same words leave;
-  other words are a new post (`web_composer_open_send.dart`,
+  keeps every send it got no answer to with the form: its names, words, time,
+  account set and the size of its clip. It asks the server about them when it
+  opens and, unless Post only tries the same again, before anything leaves. It
+  says that the post arrived, or which channels it was not sent to, before the
+  next one goes out, and leaves only the rest on the page, at the time it was
+  scheduled for. While the server cannot say, what may be the same post waits;
+  any other one goes out under a name of its own (`web_composer_open_send.dart`,
   `web_composer_form_and_sets.dart`).
 - Disconnecting a channel says what happens: its scheduled posts are not sent,
   their credits come back, and connecting again does not bring them back.
@@ -32,7 +34,8 @@
   too long for a reminder channel gets "trim to fit" and "split into parts",
   and the free plan is no longer told that reminders are free.
 - Checked with widget and unit tests, and the website in Chrome against the API
-  running on the same computer with made-up accounts: lost answers, a half-sent
+  running on the same computer with made-up accounts: lost answers, the same
+  clip with corrected words, another clip with the same words, a half-sent
   scheduled post, one store page changed on two devices, and the sign-in page
   as an iPhone's browser asks for it. Not yet seen on a phone or a real iPhone.
 

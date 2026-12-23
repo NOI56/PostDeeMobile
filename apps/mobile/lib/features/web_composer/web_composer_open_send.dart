@@ -18,7 +18,9 @@ class WebComposerOpenSend {
   const WebComposerOpenSend({
     required this.requestId,
     required this.caption,
+    required this.clipBytes,
     required this.posts,
+    this.accountSet,
     this.acceptedParts = 0,
     this.scheduledAt,
     this.earlierVisit = false,
@@ -27,8 +29,16 @@ class WebComposerOpenSend {
   /// The name its posts share ([webComposerPostGroups]).
   final String requestId;
 
-  /// The caption as it was sent. A form changed since then is not that post.
+  /// The caption as it was sent.
   final String caption;
+
+  /// The size of its video file, which tells that clip from another one once
+  /// it is chosen again: a browser keeps no file, a seller may use the same
+  /// words for every clip, and a copy has another name.
+  final int clipBytes;
+
+  /// The account set it went to; null while account sets are off.
+  final int? accountSet;
 
   /// The posts of this send without an answer.
   final List<WebComposerPostGroup> posts;
@@ -42,35 +52,37 @@ class WebComposerOpenSend {
   /// time.
   final DateTime? scheduledAt;
 
-  /// Read back from this device: this page has sent nothing under its name.
+  /// Read back from this device, and PostDee has not told about it since.
   final bool earlierVisit;
 
-  /// None of its public posts may still be out there without an answer.
-  bool get onlyReminders => posts.every(_isReminder);
-
-  static bool _isReminder(WebComposerPostGroup post) =>
-      post.platforms.any((platform) => platform.isReminder);
-
-  /// What is left once PostDee has [reached].
+  /// What is left once PostDee has [reached] and is known not to have the
+  /// rest.
   WebComposerOpenSend without(Iterable<WebComposerPostGroup> reached) {
     final names = {for (final post in reached) post.requestId};
     return WebComposerOpenSend(
       requestId: requestId,
       caption: caption,
+      clipBytes: clipBytes,
+      accountSet: accountSet,
       posts: [
         for (final post in posts)
           if (!names.contains(post.requestId)) post,
       ],
       acceptedParts: acceptedParts +
-          reached.where((post) => !_isReminder(post)).length,
+          posts
+              .where((post) =>
+                  names.contains(post.requestId) &&
+                  !post.platforms.any((platform) => platform.isReminder))
+              .length,
       scheduledAt: scheduledAt,
-      earlierVisit: earlierVisit,
     );
   }
 
   Map<String, Object?> toJson() => {
         'requestId': requestId,
         'caption': caption,
+        'clipBytes': clipBytes,
+        if (accountSet != null) 'accountSet': accountSet,
         'acceptedParts': acceptedParts,
         if (scheduledAt case final at?)
           'scheduledAt': at.toUtc().toIso8601String(),
@@ -90,6 +102,8 @@ class WebComposerOpenSend {
     if (raw is! Map<String, Object?>) return null;
     final requestId = raw['requestId'];
     final caption = raw['caption'];
+    final clipBytes = raw['clipBytes'];
+    final accountSet = raw['accountSet'];
     final acceptedParts = raw['acceptedParts'];
     final rawTime = raw['scheduledAt'];
     final scheduledAt = rawTime is String ? DateTime.tryParse(rawTime) : null;
@@ -97,6 +111,8 @@ class WebComposerOpenSend {
     if (requestId is! String ||
         requestId.isEmpty ||
         caption is! String ||
+        clipBytes is! int ||
+        accountSet is! int? ||
         acceptedParts is! int ||
         acceptedParts < 0 ||
         (rawTime != null && scheduledAt == null) ||
@@ -121,6 +137,8 @@ class WebComposerOpenSend {
     return WebComposerOpenSend(
         requestId: requestId,
         caption: caption,
+        clipBytes: clipBytes,
+        accountSet: accountSet,
         posts: List.unmodifiable(posts),
         acceptedParts: acceptedParts,
         scheduledAt: scheduledAt?.toLocal(),
@@ -141,14 +159,14 @@ class WebComposerReachedLine extends StatelessWidget {
   const WebComposerReachedLine({
     super.key,
     required this.onOpenCalendar,
-    this.notSentTo = const [],
+    this.notSentTo = const {},
   });
 
   /// Null while the page is busy.
   final VoidCallback? onOpenCalendar;
 
   /// Channels of that post PostDee did not get.
-  final List<SocialPlatform> notSentTo;
+  final Set<SocialPlatform> notSentTo;
 
   @override
   Widget build(BuildContext context) => Row(

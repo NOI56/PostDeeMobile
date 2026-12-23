@@ -13,7 +13,7 @@ import 'web_composer_text.dart';
 /// What the website's create-post page keeps on this device while a post is
 /// written, so a tab closed by accident does not lose it (competitor study
 /// 2026-12-22): the caption, the chosen channels and the account set they
-/// belong to, and the send PostDee has not answered, if any. Never the video
+/// belong to, and the sends PostDee has not answered, if any. Never the video
 /// (a browser cannot keep a file), TikTok's choices (TikTok asks for them
 /// per clip) or other channel settings.
 @immutable
@@ -22,10 +22,10 @@ class WebComposerSavedForm {
     required this.caption,
     this.platforms = const [],
     this.accountSet,
-    this.openSend,
+    this.openSends = const [],
   });
 
-  /// Empty only when nothing but [openSend] is kept.
+  /// Empty only when nothing but [openSends] is kept.
   final String caption;
 
   /// API values (`TIKTOK`, ...) in the page's channel order.
@@ -35,8 +35,9 @@ class WebComposerSavedForm {
   /// off.
   final int? accountSet;
 
-  /// A send of this form whose answer never came.
-  final WebComposerOpenSend? openSend;
+  /// Sends whose answer never came, the last one first. This form may be one
+  /// of them.
+  final List<WebComposerOpenSend> openSends;
 
   /// This form without the channels [sent], API values.
   WebComposerSavedForm without(Set<String> sent) => WebComposerSavedForm(
@@ -46,7 +47,7 @@ class WebComposerSavedForm {
             if (!sent.contains(platform)) platform,
         ],
         accountSet: accountSet,
-        openSend: openSend,
+        openSends: openSends,
       );
 
   Map<String, Object?> toJson() => {
@@ -54,7 +55,8 @@ class WebComposerSavedForm {
         'caption': caption,
         'platforms': platforms,
         if (accountSet != null) 'accountSet': accountSet,
-        if (openSend case final send?) 'openSend': send.toJson(),
+        if (openSends.isNotEmpty)
+          'openSends': [for (final send in openSends) send.toJson()],
       };
 
   /// Null for anything this page did not write.
@@ -63,8 +65,13 @@ class WebComposerSavedForm {
     final caption = raw['caption'];
     final platforms = raw['platforms'];
     final accountSet = raw['accountSet'];
-    final openSend = WebComposerOpenSend.tryParse(raw['openSend']);
-    if (caption is! String || (caption.trim().isEmpty && openSend == null)) {
+    final rawSends = raw['openSends'];
+    final openSends = [
+      if (rawSends is List)
+        for (final value in rawSends)
+          if (WebComposerOpenSend.tryParse(value) case final send?) send,
+    ];
+    if (caption is! String || (caption.trim().isEmpty && openSends.isEmpty)) {
       return null;
     }
     return WebComposerSavedForm(
@@ -75,7 +82,7 @@ class WebComposerSavedForm {
             if (value is String) value,
       ],
       accountSet: accountSet is int && accountSet > 0 ? accountSet : null,
-      openSend: openSend,
+      openSends: openSends,
     );
   }
 }
@@ -182,17 +189,17 @@ class WebComposerFormMemory {
   }
 
   /// Keeps [caption] and [platforms]; an empty caption keeps nothing, since
-  /// only typed words are worth bringing back. An [openSend] stays either
-  /// way, until PostDee answered it.
+  /// only typed words are worth bringing back. The [openSends] stay either
+  /// way, until PostDee answered them.
   void save({
     required String caption,
     required Iterable<String> platforms,
     int? accountSet,
-    WebComposerOpenSend? openSend,
+    List<WebComposerOpenSend> openSends = const [],
   }) {
     final owner = _currentOwner;
     if (owner == null || !_ready) return;
-    if (caption.trim().isEmpty && openSend == null) {
+    if (caption.trim().isEmpty && openSends.isEmpty) {
       clear();
       return;
     }
@@ -200,7 +207,7 @@ class WebComposerFormMemory {
         caption: caption,
         platforms: List.unmodifiable(platforms),
         accountSet: accountSet,
-        openSend: openSend);
+        openSends: openSends);
     final encoded = jsonEncode(form.toJson());
     if (encoded == _written) return;
     _written = encoded;

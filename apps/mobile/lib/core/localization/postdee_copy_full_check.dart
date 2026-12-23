@@ -34,6 +34,14 @@ const fullCheckUiTranslations = <String, (String, String)>{
     'PostDee đã nhận bài đăng trước của bạn. Xem kết quả trong Lịch.',
     'Natanggap ng PostDee ang huli mong post. Tingnan ang resulta sa Kalendaryo.'
   ),
+  'Could not check whether this clip was already sent. Check your internet connection and try again.': (
+    'Không kiểm tra được clip này đã được gửi hay chưa. Kiểm tra kết nối internet rồi thử lại.',
+    'Hindi masuri kung naipadala na ang clip na ito. Tingnan ang internet connection mo at subukan muli.'
+  ),
+  'Your last post reached PostDee. This one has not been sent yet. Press the same button again to send it.': (
+    'PostDee đã nhận bài đăng trước của bạn. Bài này chưa được gửi. Nhấn lại nút đó để gửi.',
+    'Natanggap ng PostDee ang huli mong post. Hindi pa naipapadala ang isang ito. Pindutin ulit ang parehong button para ipadala.'
+  ),
   'Your last post reached PostDee, but it was not sent to: {platforms}': (
     'PostDee đã nhận bài đăng trước của bạn, nhưng bài chưa được gửi đến: {platforms}',
     'Natanggap ng PostDee ang huli mong post, pero hindi ito naipadala sa: {platforms}'
@@ -57,6 +65,10 @@ const fullCheckJapaneseUiTranslations = <String, String>{
   'Now using the published page.': '公開済みのページに切り替えました。',
   'Your last post reached PostDee. See its result in Calendar.':
       '前回の投稿はPostDeeに届いています。結果はカレンダーで確認できます。',
+  'Could not check whether this clip was already sent. Check your internet connection and try again.':
+      'このクリップがすでに送信されたかどうかを確認できませんでした。インターネット接続を確認して、もう一度お試しください。',
+  'Your last post reached PostDee. This one has not been sent yet. Press the same button again to send it.':
+      '前回の投稿はPostDeeに届いています。この投稿はまだ送信していません。同じボタンをもう一度押すと送信します。',
   'Your last post reached PostDee, but it was not sent to: {platforms}':
       '前回の投稿はPostDeeに届いていますが、{platforms}には送信されていません。',
   'PostDee cannot post to this channel until you connect it again. Posts scheduled on this channel will not be sent, and their credits come back. If you connect it again later, check Calendar and schedule again the posts that were not sent.':
@@ -76,6 +88,10 @@ const fullCheckSpanishUiTranslations = <String, String>{
   'Now using the published page.': 'Ahora usas la página publicada.',
   'Your last post reached PostDee. See its result in Calendar.':
       'Tu última publicación llegó a PostDee. Mira el resultado en el Calendario.',
+  'Could not check whether this clip was already sent. Check your internet connection and try again.':
+      'No se pudo revisar si este clip ya se envió. Revisa tu conexión a internet e intenta de nuevo.',
+  'Your last post reached PostDee. This one has not been sent yet. Press the same button again to send it.':
+      'Tu última publicación llegó a PostDee. Esta todavía no se ha enviado. Presiona el mismo botón de nuevo para enviarla.',
   'Your last post reached PostDee, but it was not sent to: {platforms}':
       'Tu última publicación llegó a PostDee, pero no se envió a: {platforms}',
   'PostDee cannot post to this channel until you connect it again. Posts scheduled on this channel will not be sent, and their credits come back. If you connect it again later, check Calendar and schedule again the posts that were not sent.':
@@ -95,6 +111,10 @@ const fullCheckPortugueseUiTranslations = <String, String>{
   'Now using the published page.': 'Agora você está usando a página publicada.',
   'Your last post reached PostDee. See its result in Calendar.':
       'Seu último post chegou ao PostDee. Veja o resultado no Calendário.',
+  'Could not check whether this clip was already sent. Check your internet connection and try again.':
+      'Não foi possível verificar se este clipe já foi enviado. Confira sua conexão com a internet e tente de novo.',
+  'Your last post reached PostDee. This one has not been sent yet. Press the same button again to send it.':
+      'Seu último post chegou ao PostDee. Este ainda não foi enviado. Toque no mesmo botão de novo para enviar.',
   'Your last post reached PostDee, but it was not sent to: {platforms}':
       'Seu último post chegou ao PostDee, mas não foi enviado para: {platforms}',
   'PostDee cannot post to this channel until you connect it again. Posts scheduled on this channel will not be sent, and their credits come back. If you connect it again later, check Calendar and schedule again the posts that were not sent.':

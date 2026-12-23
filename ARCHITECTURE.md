@@ -406,8 +406,9 @@ Current mobile pieces:
   reminder channels into two posts, `web_composer_reminder_split.dart`, each
   under a request id of its own. It saves those ids with the form right before
   the first request, and when the answer was lost it asks
-  `POST /posts/submissions/recover` about them once the page is open again, at
-  the latest before the same words leave, `web_composer_open_send.dart`). A
+  `POST /posts/submissions/recover` about them once the page is open again and
+  before another post leaves; until it knows, the same clip, told by its size,
+  does not go to the same channels again, `web_composer_open_send.dart`). A
   `post_reminder` push (`shell_push_wiring.dart`, moved out of
   `postdee_shell.dart`), its notification, the Home card
   (`reminder_home_card.dart`, filled from `waitingReminderPosts`) or the

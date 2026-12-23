@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:cross_file/cross_file.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import '../../core/auth/auth_session.dart';
@@ -166,17 +167,14 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   final _caption = TextEditingController();
   late String _captionSeen = widget.initialCaption ?? '';
 
-  // One id per post: retries after a failure reuse it, so a response lost on
-  // the way back can never create a second post or charge twice. While the
-  // send has no answer it is kept on this device with the form.
-  late String _requestId = _newRequestId();
-  WebComposerOpenSend? _openSend;
-  // A send of an earlier visit PostDee has not told about yet, and the
-  // question on its way. The form may or may not be that send.
-  WebComposerOpenSend? _earlierSend;
-  Future<bool>? _asking;
-  // Such a send did arrive, except for these channels; null says nothing.
-  List<SocialPlatform>? _lastPostMissing;
+  // Sends without an answer, the last one first, kept on this device with the
+  // form. Trying one again goes under the same name, so a response lost on
+  // the way back can never create a second post or charge twice.
+  List<WebComposerOpenSend> _openSends = const [];
+  // The question what became of them, on its way.
+  Future<_OpenSendsAnswer>? _asking;
+  // One of them did arrive, except for these channels; null says nothing.
+  Set<SocialPlatform>? _lastPostMissing;
 
   XFile? _file;
   int? _fileSize;
@@ -222,6 +220,8 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   DateTime? _scheduleDate;
   TimeOfDay? _scheduleTime;
   String? _scheduleError;
+  // The time belongs to what this page brought back, and goes with it.
+  bool _timeCameBack = false;
 
   _SubmitPhase _phase = _SubmitPhase.idle;
   double? _uploadFraction;
@@ -343,6 +343,11 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
 
   bool get _busy =>
       _phase != _SubmitPhase.idle || _generatingCaption || _result != null;
+
+  List<SocialPlatform> get _chosenPlatforms => [
+        for (final platform in composerChannelOrder)
+          if (_selected.contains(platform)) platform,
+      ];
 
   bool get _dirty =>
       _result == null &&
@@ -1316,14 +1321,12 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     final fileSize = _fileSize!;
     final generation = ++_submitGeneration;
     bool current() => mounted && generation == _submitGeneration;
-    final platforms = [
-      for (final platform in composerChannelOrder)
-        if (_selected.contains(platform)) platform,
-    ];
+    final platforms = _chosenPlatforms;
     final scheduledAt = _scheduledAt;
-    final accepted = <SocialPlatform>[];
-    // The earlier send this post leaves as while PostDee cannot say.
-    WebComposerOpenSend? unsure;
+    // What leaves now, and the send of the same clip it goes on with.
+    WebComposerOpenSend? sending;
+    WebComposerOpenSend? before;
+    final accepted = <WebComposerPostGroup>[];
     setState(() {
       _phase = _SubmitPhase.preparing;
       _submitError = null;
@@ -1334,16 +1337,24 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       _lastPostMissing = null;
     });
     try {
-      final arrived = await _earlierSendArrived();
+      final answer = await _askAboutOpenSends();
       if (!current()) return;
-      if (arrived) {
+      if (answer.arrived || answer.unsure) {
+        final told = answer.arrived
+            ? _arrivedText()
+            : _t(
+                'ยังตรวจไม่ได้ว่าคลิปนี้ส่งไปแล้วหรือยัง ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง',
+                'Could not check whether this clip was already sent. Check your internet connection and try again.');
         setState(() {
           _phase = _SubmitPhase.idle;
-          _submitError ??= _alreadySentText();
-          _submitErrorOffersCalendar = true;
+          _submitError = told;
+          _submitErrorOffersCalendar = answer.arrived;
         });
         return;
       }
+      // The same clip for the same channels keeps its name, which the server
+      // takes only once. Any other post gets a name of its own.
+      before = _openSends.where(_wouldRepeat).firstOrNull;
       if (!await _creditsStillAllowPost(current)) return;
       var settings = _settings.resolvedForCaption(_caption.text);
       if (platforms.contains(SocialPlatform.tiktok) &&
@@ -1405,22 +1416,23 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       final sent = settings.copyWith(
           firstCommentAutomaticPlatforms:
               _automaticFirstCommentPlatformsOf(platforms, settings));
-      // Reminder channels chosen with automatic ones go as two posts.
-      final acceptedParts = _openSend?.acceptedParts ?? 0;
-      final groups = webComposerPostGroups(
-          requestId: _requestId,
-          platforms: platforms,
-          isReminder: (platform) => platform.isReminder,
-          acceptedParts: acceptedParts);
+      final requestId = before?.requestId ?? _newRequestId();
+      final acceptedParts = before?.acceptedParts ?? 0;
+      final groups = _postsNamed(requestId, acceptedParts);
       // From here on the answer can get lost, so what is sent stays known.
-      unsure = _earlierSend;
-      _earlierSend = null;
-      _openSend = WebComposerOpenSend(
-          requestId: _requestId,
+      final send = sending = WebComposerOpenSend(
+          requestId: requestId,
           caption: _caption.text,
+          clipBytes: fileSize,
+          accountSet: _accountSetForRequest,
           posts: groups,
           acceptedParts: acceptedParts,
           scheduledAt: scheduledAt);
+      _openSends = [
+        send,
+        for (final other in _openSends)
+          if (!identical(other, before)) other,
+      ];
       _rememberForm();
       for (final group in groups) {
         await widget.gateway.createPost(CreatePostRequest(
@@ -1432,20 +1444,21 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
               sent.toApiJson(selectedPlatforms: group.platforms.toSet()),
           scheduledAt: scheduledAt,
           accountSet: _accountSetForRequest,
-          sendGroupId: groups.length > 1 || acceptedParts > 0 ? _requestId : null,
+          sendGroupId: groups.length > 1 || acceptedParts > 0 ? requestId : null,
         ));
         if (!mounted || !current()) return;
-        accepted.addAll(group.platforms);
+        accepted.add(group);
       }
       if (!mounted) return;
       PostDeeHaptics.success(context);
       unawaited(_probe?.controller?.pause());
-      // Sent: nothing is left to bring back.
-      _formMemory.clear();
+      // Sent: nothing is left to bring back but what PostDee has not told.
+      _replaceOpenSend(send, null);
+      _formMemory.save(
+          caption: '', platforms: const [], openSends: _openSends);
       setState(() {
         _phase = _SubmitPhase.idle;
         _postedSomething = true;
-        _openSend = null;
         _restoredWithChannels = null;
         _result =
             _WebComposerOutcome(platforms: platforms, scheduledAt: scheduledAt);
@@ -1463,36 +1476,32 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       });
     } catch (error) {
       if (!mounted || !current()) return;
-      if (unsure != null &&
-          accepted.isEmpty &&
-          error is ApiException &&
-          error.code == idempotencyKeyReusedCode) {
-        // The refusal is the answer PostDee could not give before.
-        final refused = _openSend?.posts.first.requestId;
-        _takeOff(unsure, [
-          for (final post in unsure.posts)
-            if (post.requestId == refused) post,
-        ]);
-      }
       final message = _submitErrorText(error);
+      final send = sending;
+      // A name "used already" is an answer too: PostDee has that post, and
+      // perhaps the one after it.
+      final refused = send != null &&
+          error is ApiException &&
+          (error.code == idempotencyKeyReusedCode ||
+              error.code == idempotentPostFailedCode);
+      if (refused) {
+        accepted.addAll(
+            await _postsSentBefore(accepted, send: send, before: before));
+        if (!mounted || !current()) return;
+      }
+      String? told;
+      if (send != null && accepted.isNotEmpty) {
+        // Leaves only the rest ticked, for this try and for the form the page
+        // keeps.
+        _takeOff(send, accepted);
+        told = refused ? _arrivedText() : '${_halfSentText()}\n$message';
+      }
       setState(() {
         _phase = _SubmitPhase.idle;
         _uploadFraction = null;
-        _submitError ??= message;
-        if (accepted.isEmpty) return;
-        // Half of a mixed send is done: say so, and leave only the rest
-        // ticked, for this try and for the form the page keeps.
-        _openSend = _openSend?.without([
-          for (final post in _openSend!.posts)
-            if (accepted.contains(post.platforms.first)) post,
-        ]);
-        _postedSomething = true;
-        _submitErrorOffersCalendar = true;
-        _selected.removeAll(accepted);
-        _submitError = '${_halfSentText()}\n$message';
+        _submitError = told ?? message;
+        if (told != null) _submitErrorOffersCalendar = true;
       });
-      // A page opened again brings back only what is left to send.
-      if (accepted.isNotEmpty) _rememberForm();
     }
   }
 
@@ -1554,13 +1563,12 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     setState(() => _cancelRequested = true);
   }
 
-  /// "สร้างโพสต์ใหม่": an empty form with a new request id. Channels and
-  /// their answers stay; TikTok asks for its confirmations again.
+  /// "สร้างโพสต์ใหม่": an empty form. Channels and their answers stay; TikTok
+  /// asks for its confirmations again.
   void _startNewPost() {
     final previous = _probe?.controller;
     _caption.text = '';
     setState(() {
-      _startNewSend();
       _videoGeneration++;
       _file = null;
       _fileSize = null;
@@ -1625,9 +1633,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       _submitGeneration++;
       _pendingRestore = null;
       _formMemory.save(
-          caption: '',
-          platforms: const [],
-          openSend: _openSend ?? _earlierSend);
+          caption: '', platforms: const [], openSends: _openSends);
     }
     if (!mounted) return;
     Navigator.of(context).pop(_postedSomething);

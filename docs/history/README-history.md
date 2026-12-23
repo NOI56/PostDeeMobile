@@ -14,6 +14,12 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Four smaller faults from the full code check (2026-12-23, local candidate)
+
+- Home's "waiting" after a long absence, the clip editor's second play, the
+  website bell that asked for a permission it cannot use, and moving a
+  scheduled post on the wide website. See `apps/mobile/README.md`.
+
 ## Fixes from the full code check, app and website part (2026-12-23, local candidate)
 
 - Owner: "แก้เลย". Free AI credits after the first caption, the time of the last

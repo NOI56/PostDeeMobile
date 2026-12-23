@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../../core/layout/postdee_layout.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/localization/postdee_localizations.dart';
 import '../../core/network/api_error_message.dart';
@@ -610,6 +611,12 @@ class _SupportChatScreenState extends State<SupportChatScreen>
                       'ห้ามส่งรหัสผ่าน รหัส OTP หรือข้อมูลบัตร'
                   , 'Dee, the AI helper, answers right away (AI can be wrong). '
                       'Tap "Talk to the team" for a person. Never send passwords, OTP codes or card details.')
+              // The website cannot notify, so it does not say it will.
+              : PostDeeLayout.isWeb
+              ? _text('ทีมงาน PostDee จะตอบกลับในแชทนี้\n'
+                      'ห้ามส่งรหัสผ่าน รหัส OTP หรือข้อมูลบัตร'
+                  , 'The PostDee team replies here. '
+                      'Never send passwords, OTP codes or card details.')
               : _text('ทีมงาน PostDee จะตอบกลับในแชทนี้ และแจ้งเตือนเมื่อมีคำตอบ\n'
                       'ห้ามส่งรหัสผ่าน รหัส OTP หรือข้อมูลบัตร'
                   , 'The PostDee team replies here and notifies you. '

@@ -15,6 +15,10 @@ const notificationUiTranslations = <String, (String, String)>{
     'Kết quả gửi bài đăng nhận trên thiết bị này sẽ xuất hiện ở đây.',
     'Lalabas dito ang mga resulta ng pagpapadala ng post na natanggap sa device na ito.'
   ),
+  'The website does not send notifications. See post results in All posts.': (
+    'Trang web không gửi thông báo. Xem kết quả đăng ở mục Tất cả bài đăng.',
+    'Hindi nagpapadala ng notification ang website. Tingnan ang mga resulta sa Lahat ng post.'
+  ),
   'Just now': ('Vừa xong', 'Ngayon lang'),
   '{count} day ago': ('{count} ngày trước', '{count} araw ang nakalipas'),
   '{count} days ago': ('{count} ngày trước', '{count} araw ang nakalipas'),

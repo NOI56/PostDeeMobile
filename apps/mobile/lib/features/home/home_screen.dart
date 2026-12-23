@@ -161,6 +161,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   // A post result arrived (or a timer came due) while Home could not read:
   // read the latest posts once Home is on screen again.
   bool _refreshPostsWhenVisible = false;
+  // When the read behind the posts on screen started.
+  DateTime? _postsReadAt;
   // Which server reads could not reach PostDee; two or more show one notice.
   final _loadHealth = HomeLoadHealth();
 
@@ -239,6 +241,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _ownerUserId = owner;
     _ownerGeneration++;
     _refreshPostsWhenVisible = false;
+    _postsReadAt = null;
     _sendingRefreshTimer?.cancel();
     _sendingRefreshTimer = null;
     _subscriptionLoadGeneration++;
@@ -266,17 +269,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _appIsResumed = state == AppLifecycleState.resumed;
     _syncSendingRefresh();
-    if (state == AppLifecycleState.resumed &&
-        widget.isActive &&
-        (ModalRoute.of(context)?.isCurrent ?? true)) {
-      _loadSubscription();
-      // A sending post, a scheduled post whose time passed while the app was
-      // away, or a result that arrived meanwhile: read the posts again now.
-      if (_refreshPostsWhenVisible ||
-          postStatusMayHaveChanged(_recentPosts, now: _now())) {
-        _loadRecentPosts(preserveContent: true);
-      }
+    if (state != AppLifecycleState.resumed || !widget.isActive) return;
+    // A sending post, a scheduled post whose time passed while the app was
+    // away, or a result that arrived meanwhile: read the posts again now, or
+    // once the page over Home closes.
+    if (postStatusMayHaveChanged(_recentPosts,
+        now: _now(), lastReadAt: _postsReadAt)) {
+      _refreshPostsWhenVisible = true;
     }
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    _loadSubscription();
+    if (_refreshPostsWhenVisible) _loadRecentPosts(preserveContent: true);
   }
 
   @override
@@ -318,7 +321,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         _ownerUserId == null) {
       return;
     }
-    final wait = postStatusRecheckDelay(_recentPosts, now: _now());
+    final wait = postStatusRecheckDelay(_recentPosts,
+        now: _now(), lastReadAt: _postsReadAt);
     if (wait == null) return;
     _sendingRefreshTimer = Timer(wait, () {
       _sendingRefreshTimer = null;
@@ -334,6 +338,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<bool> _performRecentPostsLoad({required bool preserveContent}) async {
     final ownerGeneration = _ownerGeneration;
+    final startedAt = _now();
     // This read covers any result that arrived before it started.
     _refreshPostsWhenVisible = false;
     setState(() {
@@ -360,6 +365,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ...row.posts,
           ];
           _reminderPosts = postsWaitingForMember(waiting ?? posts);
+          _postsReadAt = startedAt;
           _hasLoadedPosts = true;
           _postsLoadFailed = false;
         });

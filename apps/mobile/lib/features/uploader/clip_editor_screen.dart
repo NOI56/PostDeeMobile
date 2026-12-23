@@ -796,7 +796,6 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     _startingPieceId = piece.id;
     final controller = await _player(source);
     if (stale()) return;
-    _startingPieceId = null;
     if (controller == null) {
       _pause();
       return;
@@ -815,6 +814,10 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
       await controller
           .seekTo(_duration(piece.startSeconds + position.offsetSeconds));
       if (stale()) return;
+      // Only now does the player stand in this piece. Android reports
+      // "buffering" before the seek is done, still at the old place; at the
+      // clip's end that read as this piece having ended.
+      _startingPieceId = null;
       await controller.play();
     } catch (_) {
       if (!stale()) _pause();

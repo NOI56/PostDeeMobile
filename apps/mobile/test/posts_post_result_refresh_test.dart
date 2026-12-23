@@ -251,6 +251,37 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    // Whole-code check 2026-12-23, item 6.
+    testWidgets('back two hours after the post time, under a page: reads once',
+        (tester) async {
+      final clock = _Clock(DateTime(2026, 12, 8, 9));
+      final signal = PostResultSignal();
+      addTearDown(signal.close);
+      final scheduledAt = clock.now.add(const Duration(minutes: 1));
+      final reads = _Reads([_post(scheduledAt)]);
+      await tester.pumpWidget(_posts(reads, signal, clock));
+      await _settle(tester, clock);
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      unawaited(navigator.push(MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('Covering page')))));
+      await _settle(tester, clock);
+
+      _lifecycle(tester, _toBackground);
+      await tester.pump();
+      clock.now = clock.now.add(const Duration(hours: 2));
+      reads.answer = [_post(scheduledAt, status: 'PUBLISHED')];
+      _lifecycle(tester, _toFront);
+      await _settle(tester, clock);
+      expect(reads.count, 1);
+
+      navigator.pop();
+      await _settle(tester, clock);
+      await _settle(tester, clock);
+      expect(reads.count, 2);
+      expect(_rowTone(tester), PostStatusTone.done);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('a page covering the list waits; closing it reads the result',
         (tester) async {
       final clock = _Clock(DateTime(2026, 12, 8, 9));

@@ -141,17 +141,21 @@ extension _WebComposerFormAndSets on _WebComposerScreenState {
     return pending == null ? _accountSetForRequest : pending.accountSet;
   }
 
-  /// What was to go out later must not go out at once. A day the page was
-  /// opened for stays, and a time that has passed is not brought back.
+  /// What was to go out later must not go out at once. It moves to the day
+  /// the page was opened for, unless that time has passed there. A time that
+  /// has passed altogether is not brought back.
   void _bringBackTime(DateTime? at) {
     if (at == null) return;
-    final day = _requestedDay() ?? at;
-    final time = DateTime(day.year, day.month, day.day, at.hour, at.minute);
-    if (!time.isAfter(widget.now())) return;
+    final time = [
+      if (_requestedDay() case final day?)
+        DateTime(day.year, day.month, day.day, at.hour, at.minute),
+      at,
+    ].where((time) => time.isAfter(widget.now())).firstOrNull;
+    if (time == null) return;
     _broughtBackTime = time;
     _scheduled = true;
-    _scheduleDate = DateTime(day.year, day.month, day.day);
-    _scheduleTime = TimeOfDay.fromDateTime(at);
+    _scheduleDate = DateTime(time.year, time.month, time.day);
+    _scheduleTime = TimeOfDay.fromDateTime(time);
   }
 
   /// Asks PostDee, once at a time, what became of the sends without an answer
@@ -230,10 +234,11 @@ extension _WebComposerFormAndSets on _WebComposerScreenState {
 
   /// PostDee has [reached] of [send] and not the rest; the page says so above
   /// the caption. A form that is that send once more loses those channels, and
-  /// is emptied when it came back for nothing else. An AI caption costs a
-  /// credit, so a page with one stays as it is. The reminder half keeps the
-  /// name, so both show as one post; anything else that is left gets a new one,
-  /// since the server takes the name of a reminder post only once.
+  /// is emptied when it came back for nothing else: not with a time the member
+  /// chose since, nor with an AI caption, which costs a credit. The reminder
+  /// half keeps the name, so both show as one post; anything else that is left
+  /// gets a new one, since the server takes the name of a reminder post only
+  /// once.
   void _takeOff(WebComposerOpenSend send, Iterable<WebComposerPostGroup> reached,
       {bool failed = false}) {
     final left = send.without(reached);
@@ -261,7 +266,7 @@ extension _WebComposerFormAndSets on _WebComposerScreenState {
         _aiResult == null &&
         _restoredWithChannels != null &&
         _hasWordsOf(send) &&
-        (at == null || at == send.scheduledAt) &&
+        (at == null || at == send.scheduledAt || at == _broughtBackTime) &&
         !composerChannelOrder.any(_isTicked)) {
       _startNewPost();
       _update(_clearTime);

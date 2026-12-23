@@ -1270,6 +1270,33 @@ void main() {
       await clearAndSend(tester);
     });
 
+    testWidgets('stays itself where it has passed on that day', (tester) async {
+      server.lookupError = TimeoutException('offline');
+      await sendScheduled(tester);
+      await open(tester);
+      await tapKey(tester, 'web-composer-schedule-time-0900');
+      await closeTab(tester);
+      await open(tester, day: now);
+      expect(_timeText(tester), contains('24 Dec · 09:00'),
+          reason: 'never at once although a time was set');
+    });
+
+    testWidgets('does not keep a post that arrived because of the day',
+        (tester) async {
+      server.lostAnswers = 1;
+      await open(tester);
+      await write(tester, 'Mango sticky rice');
+      await toggleChannel(tester, 'INSTAGRAM_REELS');
+      await pickWebVideo(tester, picker, webVideo());
+      await tapKey(tester, 'web-composer-schedule-later');
+      await tapKey(tester, 'web-composer-submit');
+      await closeTab(tester);
+      await open(tester, day: DateTime(2026, 12, 30));
+      expect(findDisplayText(reached), findsOneWidget);
+      expect(_captionText(tester), isEmpty);
+      expect(_timeText(tester), contains('Post now'));
+    });
+
     testWidgets('comes back with a form that was never sent',
         (tester) async {
       await open(tester);

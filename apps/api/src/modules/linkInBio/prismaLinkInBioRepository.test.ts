@@ -16,6 +16,7 @@ const fixture = () => {
     findUnique: vi.fn<PrismaLinkInBioClient['linkInBioProfile']['findUnique']>(async () => row),
     findFirst: vi.fn(async () => row),
     upsert: vi.fn<PrismaLinkInBioClient['linkInBioProfile']['upsert']>(async () => row),
+    create: vi.fn<PrismaLinkInBioClient['linkInBioProfile']['create']>(async () => row),
     updateMany: vi.fn(async () => ({ count: 1 })),
     deleteMany: vi.fn(async () => ({ count: 1 }))
   };
@@ -90,10 +91,27 @@ describe('Prisma link in bio repository', () => {
   ])('refuses a publish made from %s without writing', async (_label, expectedUpdatedAt) => {
     const { store, linkInBioProfile } = fixture();
     linkInBioProfile.updateMany.mockResolvedValueOnce({ count: 0 });
-    await expect(store.publish(input, { expectedUpdatedAt })).rejects.toMatchObject({
+    await expect(store.publish({ ...input, storeName: 'ร้านอื่น' }, { expectedUpdatedAt })).rejects.toMatchObject({
       statusCode: 409, code: 'LINK_IN_BIO_CHANGED_ELSEWHERE'
     });
     expect(linkInBioProfile.upsert).not.toHaveBeenCalled();
+    expect(linkInBioProfile.create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['an older copy', new Date('2026-10-05T09:00:00.000Z')], ['no page seen', null]
+  ])('answers a repeat of the stored page made from %s without writing', async (_label, expectedUpdatedAt) => {
+    const { store, linkInBioProfile } = fixture();
+    linkInBioProfile.updateMany.mockResolvedValueOnce({ count: 0 });
+    // A jsonb column gives an object's keys back in its own order.
+    linkInBioProfile.findUnique.mockResolvedValue({
+      ...row, links: [{ url: input.links[0]!.url, id: 'shop', title: 'ซื้อสินค้า' }]
+    });
+    await expect(store.publish(input, { expectedUpdatedAt })).resolves.toMatchObject({
+      storeName: input.storeName, updatedAt: at.toISOString()
+    });
+    expect(linkInBioProfile.upsert).not.toHaveBeenCalled();
+    expect(linkInBioProfile.create).not.toHaveBeenCalled();
   });
 
   it('creates the first page of a device that saw none', async () => {
@@ -102,7 +120,29 @@ describe('Prisma link in bio repository', () => {
     linkInBioProfile.findFirst.mockResolvedValue(null as never);
     await expect(store.publish(input, { expectedUpdatedAt: null })).resolves.toMatchObject({ slug: 'my-shop' });
     expect(linkInBioProfile.updateMany).not.toHaveBeenCalled();
-    expect(linkInBioProfile.upsert).toHaveBeenCalledOnce();
+    // A plain insert: an upsert would replace a page made in the meantime.
+    expect(linkInBioProfile.upsert).not.toHaveBeenCalled();
+    expect(linkInBioProfile.create).toHaveBeenCalledExactlyOnceWith({
+      data: { ...input, appearance: createDefaultLinkInBioAppearance(), isPublished: true, publishedAt: at, updatedAt: at }
+    });
+  });
+
+  it.each([
+    ['another device made the page first', { ...row, storeName: 'ร้านจากเว็บ' }, 'LINK_IN_BIO_CHANGED_ELSEWHERE'],
+    ['another owner took the name first', null, 'LINK_IN_BIO_SLUG_TAKEN']
+  ])('tells why a first page could not be made: %s', async (_label, madeMeanwhile, code) => {
+    const { store, linkInBioProfile } = fixture();
+    linkInBioProfile.findFirst.mockResolvedValue(null as never);
+    linkInBioProfile.findUnique.mockResolvedValueOnce(null).mockResolvedValue(madeMeanwhile);
+    linkInBioProfile.create.mockRejectedValueOnce({ code: 'P2002' });
+    await expect(store.publish(input, { expectedUpdatedAt: null })).rejects.toMatchObject({ statusCode: 409, code });
+  });
+
+  it('reads a write conflict of two devices as a change made elsewhere', async () => {
+    const { store, linkInBioProfile } = fixture();
+    linkInBioProfile.updateMany.mockRejectedValueOnce({ code: 'P2034' });
+    await expect(store.publish(input, { expectedUpdatedAt: at, validateCurrentAppearance: () => undefined }))
+      .rejects.toMatchObject({ code: 'LINK_IN_BIO_CHANGED_ELSEWHERE' });
   });
 
   it('reads owner data by userId and public data only when published', async () => {

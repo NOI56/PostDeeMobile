@@ -241,9 +241,12 @@ the website (or the other way round). The optional `expectedUpdatedAt` is the
 `updatedAt` of that copy (RFC 3339), or `null` when the device saw no page.
 When the stored page has another `updatedAt` by then, because it was published
 or hidden elsewhere, the answer is `409 LINK_IN_BIO_CHANGED_ELSEWHERE` and
-nothing changes; the client reloads the page and lets the seller choose. The
-check and the write are one transaction, so of two devices publishing from the
-same copy only one succeeds. A value that is not `null` or a full time is
+nothing changes; the client reloads the page and lets the seller choose. A
+request that repeats exactly what the stored page already shows is not a
+conflict: it answers `200` with that page and writes nothing, so sending a
+publish again after its answer was lost works. The check and the write are one
+transaction, so of two devices publishing different content from the same copy
+(or both making the first page) only one succeeds. A value that is not `null` or a full time is
 `400 LINK_IN_BIO_INVALID_INPUT`. A request without the field, as every app
 before 2026-12-23 sends, publishes as before. Deploy the API first: an older
 API ignores the field.

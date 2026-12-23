@@ -233,6 +233,32 @@ describe('link in bio routes', () => {
       await request(app).get('/p/my-shop').expect(404);
     });
 
+    it('answers a repeat of the stored page, whose first answer was lost, without changing it', async () => {
+      let clock = new Date('2026-12-23T08:00:00.000Z');
+      const app = createApp({ now: () => clock });
+      const styled = {
+        storeName: 'ร้านสวย', appearance: { ...createDefaultLinkInBioAppearance(), description: 'เปิดทุกวัน' },
+        links: [{ ...page.links[0]!, category: 'โปร', icon: 'website', textColor: '#112233' }]
+      };
+      // First page: the device still says it saw none.
+      const first = await publishFrom(app, null).expect(200);
+      clock = new Date('2026-12-23T08:01:00.000Z');
+      const firstAgain = await publishFrom(app, null).expect(200);
+      expect(firstAgain.body).toEqual(first.body);
+      // An edit: the device still names the copy before it.
+      const second = await publishFrom(app, first.body.profile.updatedAt, styled).expect(200);
+      expect(second.body.profile.updatedAt).toBe('2026-12-23T08:01:00.000Z');
+      clock = new Date('2026-12-23T08:02:00.000Z');
+      const secondAgain = await publishFrom(app, first.body.profile.updatedAt, styled).expect(200);
+      expect(secondAgain.body).toEqual(second.body);
+      // Any difference is a change made elsewhere again.
+      await publishFrom(app, first.body.profile.updatedAt, { ...styled, storeName: 'ร้านอื่น' }).expect(409)
+        .expect(changedElsewhere);
+      // So is the same page once it was hidden.
+      await request(app).delete('/link-in-bio/publish').set('x-postdee-user-id', 'owner').expect(200);
+      await publishFrom(app, first.body.profile.updatedAt, styled).expect(409).expect(changedElsewhere);
+    });
+
     it('accepts the same moment written with another offset', async () => {
       const app = createApp({ now: () => new Date('2026-12-23T08:00:00.000Z') });
       await publishFrom(app, null).expect(200);

@@ -21,8 +21,9 @@
   opens and, unless Post only tries the same again, before anything leaves. It
   says that the post arrived, or which channels it was not sent to, before the
   next one goes out, and leaves only the rest on the page, at the time it was
-  scheduled for. While the server cannot say, what may be the same post waits;
-  any other one goes out under a name of its own (`web_composer_open_send.dart`,
+  scheduled for. A post the server holds as failed is told as failed and can be
+  sent again. While the server cannot say, what may be the same post waits; any
+  other one goes out under a name of its own (`web_composer_open_send.dart`,
   `web_composer_form_and_sets.dart`).
 - Disconnecting a channel says what happens: its scheduled posts are not sent,
   their credits come back, and connecting again does not bring them back.

@@ -134,6 +134,7 @@ extension _WebComposerFormAndSets on _WebComposerScreenState {
   /// The account set this form posts to, also while its channels wait for
   /// the channel list.
   int? get _formAccountSet {
+    if (_pressed case final pressed?) return pressed.accountSet;
     final pending = _pendingRestore;
     return pending == null ? _accountSetForRequest : pending.accountSet;
   }
@@ -223,7 +224,8 @@ extension _WebComposerFormAndSets on _WebComposerScreenState {
 
   /// PostDee has [reached] of [send] and not the rest; the page says so above
   /// the caption. A form that is that send once more loses those channels, and
-  /// is emptied when it came back for nothing else. The reminder half keeps the
+  /// is emptied when it came back for nothing else and no AI caption is being
+  /// written for it, which costs a credit. The reminder half keeps the
   /// name, so both show as one post; anything else that is left gets a new one,
   /// since the server takes the name of a reminder post only once.
   void _takeOff(WebComposerOpenSend send, Iterable<WebComposerPostGroup> reached,
@@ -249,6 +251,7 @@ extension _WebComposerFormAndSets on _WebComposerScreenState {
     final at = _scheduledAt;
     if (again &&
         !failed &&
+        !_generatingCaption &&
         _restoredWithChannels != null &&
         _hasWordsOf(send) &&
         (at == null || at == send.scheduledAt) &&
@@ -260,7 +263,7 @@ extension _WebComposerFormAndSets on _WebComposerScreenState {
   }
 
   bool _isTicked(SocialPlatform platform) =>
-      (_pressed ?? _selected).contains(platform) ||
+      (_pressed?.platforms ?? _selected).contains(platform) ||
       (_pendingRestore?.platforms.contains(platform.apiValue) ?? false);
 
   /// Inside setState: PostDee has what is not in [left] of an earlier send.

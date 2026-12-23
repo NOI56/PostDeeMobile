@@ -431,6 +431,29 @@ void main() {
       expect(await stored(), isNull);
     });
 
+    testWidgets('an AI caption being written keeps its clip', (tester) async {
+      server.lostAnswers = 1;
+      await open(tester);
+      await send(tester);
+      await closeTab(tester);
+
+      server.lookupGate = Completer<void>();
+      server.captionGate = Completer<void>();
+      await open(tester);
+      await pickWebVideo(tester, picker, webVideo());
+      await tester.tap(_key('web-composer-ai-caption'));
+      await tester.pump(const Duration(milliseconds: 300));
+      server.lookupGate!.complete();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(findDisplayText(reached), findsOneWidget);
+      expect(_switchOn(tester, 'INSTAGRAM_REELS'), isFalse);
+      server.captionGate!.complete();
+      await tester.pumpAndSettle();
+      expect(_key('web-composer-change-video'), findsOneWidget);
+      expect(find.textContaining('Fresh mango sticky rice'), findsWidgets,
+          reason: 'its credit is spent');
+    });
+
     testWidgets('the next clip chosen meanwhile keeps the form',
         (tester) async {
       server.lostAnswers = 1;
@@ -694,6 +717,59 @@ void main() {
     expect(server.posts, hasLength(2));
     expect(
         server.posts.last.platforms, ['INSTAGRAM_REELS', 'FACEBOOK_REELS']);
+  });
+
+  testWidgets('nor does the account the list no longer has', (tester) async {
+    List<SocialConnectionResult> list({required bool withSecond}) =>
+        SocialConnectionList(allWebConnections(),
+            multiAccountEnabled: true,
+            accountSetLimit: 2,
+            accountSets: [
+              SocialAccountSet(
+                  setNumber: 1,
+                  primary: true,
+                  connections: allWebConnections()),
+              if (withSecond)
+                SocialAccountSet(
+                    setNumber: 2,
+                    connections: [webConnection('INSTAGRAM_REELS')]),
+            ]);
+    server.connections = list(withSecond: true);
+    // An earlier post PostDee cannot tell about, so the next ones wait a
+    // moment for that answer.
+    server.lookupError = TimeoutException('offline');
+    server.postErrors.add(TimeoutException('request lost'));
+    await open(tester);
+    await write(tester, 'Coconut pancakes');
+    await toggleChannel(tester, 'FACEBOOK_REELS');
+    await pickWebVideo(tester, picker, otherVideo());
+    await tapKey(tester, 'web-composer-submit');
+
+    server.lostAnswers = 1;
+    await tapKey(tester, 'web-composer-account-set');
+    await tapKey(tester, 'web-composer-account-set-option-2');
+    await write(tester, 'Mango sticky rice');
+    await toggleChannel(tester, 'INSTAGRAM_REELS');
+    await pickWebVideo(tester, picker, webVideo());
+    await tapKey(tester, 'web-composer-submit');
+    expect(server.made.values.single.accountSet, 2);
+
+    server.connectionsGate = Completer<void>();
+    await tester
+        .ensureVisible(_key('web-composer-connect-FACEBOOK_REELS'));
+    await tester.tap(_key('web-composer-connect-FACEBOOK_REELS'));
+    await tester.pump(const Duration(milliseconds: 300));
+    server.lookupGate = Completer<void>();
+    await tester.ensureVisible(_key('web-composer-submit'));
+    await tester.tap(_key('web-composer-submit'));
+    await tester.pump(const Duration(milliseconds: 300));
+    server.connections = list(withSecond: false);
+    server.connectionsGate!.complete();
+    await tester.pump(const Duration(milliseconds: 300));
+    server.lookupGate!.complete();
+    await tester.pumpAndSettle();
+    expect(_key('web-composer-success'), findsOneWidget);
+    expect(server.made, hasLength(1), reason: 'the same post once more');
   });
 
   testWidgets('a post that failed is told so and can be sent again',

@@ -226,9 +226,9 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   DateTime? _broughtBackTime;
 
   _SubmitPhase _phase = _SubmitPhase.idle;
-  // The channels of the Post under way. A channel list read meanwhile changes
-  // the form, never what was pressed.
-  List<SocialPlatform>? _pressed;
+  // The channels and account of the Post under way. A channel list read
+  // meanwhile changes the form, never what was pressed.
+  ({List<SocialPlatform> platforms, int? accountSet})? _pressed;
   double? _uploadFraction;
   bool _cancelRequested = false;
   int _submitGeneration = 0;
@@ -353,7 +353,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       _phase != _SubmitPhase.idle || _generatingCaption || _result != null;
 
   List<SocialPlatform> get _chosenPlatforms =>
-      _pressed ??
+      _pressed?.platforms ??
       [
         for (final platform in composerChannelOrder)
           if (_selected.contains(platform)) platform,
@@ -1334,9 +1334,10 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     final fileSize = _fileSize!;
     final generation = ++_submitGeneration;
     bool current() => mounted && generation == _submitGeneration;
-    final platforms = _pressed = _chosenPlatforms;
+    final platforms = _chosenPlatforms;
     final accountSet = _accountSetForRequest;
     final scheduledAt = _scheduledAt;
+    _pressed = (platforms: platforms, accountSet: accountSet);
     // What leaves now, and the send of the same clip it goes on with.
     WebComposerOpenSend? sending;
     WebComposerOpenSend? before;

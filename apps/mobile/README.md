@@ -35,11 +35,20 @@
   credit on the website and in clip sets either (`postCreditsCharged`). A clip
   too long for a reminder channel gets "trim to fit" and "split into parts",
   and the free plan is no longer told that reminders are free.
+  Posts that read the same there, such as the parts of one split clip, stand
+  together in the order they were made, so part 1 is posted first.
 - Checked with widget and unit tests, and the website in Chrome against the API
   running on the same computer with made-up accounts: lost answers, the same
   clip with corrected words, another clip with the same words, a half-sent
   scheduled post, one store page changed on two devices, and the sign-in page
-  as an iPhone's browser asks for it. Not yet seen on a phone or a real iPhone.
+  as an iPhone's browser asks for it. Then the app on a separate simulated
+  Android phone against the same API: a free member's credits after the first
+  AI caption (5, then 4), the last channel's own time up to the scheduled post,
+  a disconnect that ends a scheduled post and gives its credit back, a store
+  page changed on another device, and a 2:05 clip split for a Facebook group,
+  both parts waiting on Home behind 30 newer posts and opened from Calendar.
+  With 3.5 MB free the clip's download said that the phone is full. Not yet
+  seen on a real phone or a real iPhone.
 
 ## The website's logo is the app's P (2026-12-23)
 

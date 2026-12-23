@@ -13,6 +13,7 @@ import 'package:postdee_mobile/features/calendar/calendar_screen.dart';
 import 'package:postdee_mobile/features/home/home_channel_warning_bar.dart';
 import 'package:postdee_mobile/features/home/home_screen.dart';
 import 'package:postdee_mobile/features/reminders/reminder_clip_downloader.dart';
+import 'package:postdee_mobile/features/reminders/reminder_home_card.dart';
 import 'package:postdee_mobile/features/shared/postdee_publishing_motion.dart';
 
 // Full check 2026-12-23: a reminder post waits for the member for 7 days and
@@ -108,6 +109,77 @@ void main() {
   tearDown(() {
     sessions.clear();
     AppTheme.applyThemeMode(ThemeMode.dark);
+  });
+
+  // The two parts of one split clip, posted now, came up as part 2 above
+  // part 1 with the same words on both rows (simulated phone, 2026-12-23).
+  group('the order of the waiting posts', () {
+    // [made] and [told] in minutes: when the post was made, and when the
+    // seller was reminded of it.
+    PostSummaryResult post(String id, String caption,
+            {required int made,
+            required int told,
+            String platform = 'FACEBOOK_GROUP',
+            int accountSet = 1}) =>
+        PostSummaryResult(
+          id: id,
+          caption: caption,
+          videoS3Key: 'k',
+          platforms: [platform],
+          status: 'PUBLISHING',
+          accountSet: accountSet,
+          createdAt: _created.add(Duration(minutes: made)),
+          platformResults: [
+            PostPlatformResult(
+              postId: id,
+              platform: platform,
+              status: 'PENDING',
+              deliveryMode: reminderDeliveryMode,
+              memberAction: ReminderState.due,
+              memberNotifiedAt: _created.add(Duration(minutes: told)),
+            )
+          ],
+        );
+    List<String> listed(List<PostSummaryResult> posts) =>
+        [for (final post in postsWaitingForMember(posts)) post.id];
+    PostSummaryResult part(int number, {required int told}) =>
+        post('part $number', 'Red shoes\nPart $number',
+            made: number, told: told);
+
+    test('rows that read the same keep the order they were made in', () {
+      // Reminded a moment, a slow upload and an evening apart.
+      for (final apart in [0, 5, 180]) {
+        expect(
+            listed([for (var n = 3; n > 0; n--) part(n, told: n * apart)]),
+            ['part 1', 'part 2', 'part 3'],
+            reason: '$apart minutes apart');
+      }
+    });
+
+    test('any other row stays newest reminder first, however close', () {
+      expect(
+          listed([
+            post('a', 'Hat', made: 1, told: 10),
+            post('b', 'Bag', made: 2, told: 11),
+            post('c', 'Belt', made: 3, told: 12),
+            post('another channel', 'Hat',
+                made: 4, told: 13, platform: 'INSTAGRAM_PERSONAL'),
+            post('another account', 'Hat', made: 5, told: 14, accountSet: 2),
+          ]),
+          ['another account', 'another channel', 'c', 'b', 'a']);
+    });
+
+    test('parts stand where their newest reminder does', () {
+      final parts = [for (var n = 1; n < 4; n++) part(n, told: n * 10)];
+      expect(
+          listed([
+            post('before', 'Hat', made: 40, told: 25),
+            ...parts,
+            post('just now', 'Bag', made: -5, told: 31),
+          ]),
+          // The card shows three rows: the one just reminded is among them.
+          ['just now', 'part 1', 'part 2', 'part 3', 'before']);
+    });
   });
 
   group('Home', () {

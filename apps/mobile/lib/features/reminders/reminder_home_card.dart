@@ -13,9 +13,16 @@ import 'reminder_status.dart';
 /// The most posts the Home card lists; the rest are in All posts.
 const reminderHomeCardMaxRows = 3;
 
+/// The words of [post] the card shows.
+String _captionLine(PostSummaryResult post) =>
+    post.caption.trim().split('\n').first;
+
 /// The posts of [posts] that wait for the member to post a reminder by
-/// hand, newest reminder first. Home passes the waiting posts that came
-/// with its latest posts, so the card costs no request of its own.
+/// hand, newest reminder first. Posts that read the same on the card, such
+/// as the parts of a split clip, stand together where their newest reminder
+/// does and keep the order they were made in: part 1 is posted first. Home
+/// passes the waiting posts that came with its latest posts, so the card
+/// costs no request of its own.
 List<PostSummaryResult> postsWaitingForMember(
     Iterable<PostSummaryResult> posts) {
   final waiting = posts.where(postWaitsForMember).toList();
@@ -28,7 +35,16 @@ List<PostSummaryResult> postsWaitingForMember(
       post.scheduledAt ??
       DateTime.fromMillisecondsSinceEpoch(0);
   waiting.sort((a, b) => notifiedAt(b).compareTo(notifiedAt(a)));
-  return waiting;
+  final alike = <(String, int?, String), List<PostSummaryResult>>{};
+  for (final post in waiting) {
+    alike.putIfAbsent(
+        (post.platforms.join(','), post.accountSet, _captionLine(post)),
+        () => []).add(post);
+  }
+  return [
+    for (final rows in alike.values)
+      ...rows..sort((a, b) => a.createdAt.compareTo(b.createdAt)),
+  ];
 }
 
 /// Home's card of posts waiting for the member to post them by hand
@@ -100,7 +116,7 @@ class ReminderHomeCard extends StatelessWidget {
         .map((row) => row.memberNotifiedAt)
         .whereType<DateTime>()
         .firstOrNull;
-    final caption = post.caption.trim().split('\n').first;
+    final caption = _captionLine(post);
     return PostDeePressFeedback(
       child: InkWell(
         key: ValueKey('reminder-home-row-${post.id}'),

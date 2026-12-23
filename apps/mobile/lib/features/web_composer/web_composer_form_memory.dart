@@ -38,6 +38,17 @@ class WebComposerSavedForm {
   /// A send of this form whose answer never came.
   final WebComposerOpenSend? openSend;
 
+  /// This form without the channels [sent], API values.
+  WebComposerSavedForm without(Set<String> sent) => WebComposerSavedForm(
+        caption: caption,
+        platforms: [
+          for (final platform in platforms)
+            if (!sent.contains(platform)) platform,
+        ],
+        accountSet: accountSet,
+        openSend: openSend,
+      );
+
   Map<String, Object?> toJson() => {
         'version': 1,
         'caption': caption,

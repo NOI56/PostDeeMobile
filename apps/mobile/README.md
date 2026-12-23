@@ -16,8 +16,12 @@
   follows the newer page; when both changed, the seller chooses which to keep
   before anything is published (`link_in_bio_page_versions.dart`).
 - Website, a send whose answer got lost: the clip could go out twice. The page
-  keeps the names of that send with the form, asks the server about them when
-  it opens again, and says the post arrived (`web_composer_open_send.dart`).
+  keeps the names of that send with the form and asks the server about them
+  when it opens again. It says that the post arrived, or which channels it was
+  not sent to, and leaves only the rest on the page, at the time it was
+  scheduled for. Without an answer it asks again before the same words leave;
+  other words are a new post (`web_composer_open_send.dart`,
+  `web_composer_form_and_sets.dart`).
 - Disconnecting a channel says what happens: its scheduled posts are not sent,
   their credits come back, and connecting again does not bring them back.
 - Reminder posts: Home lists every one that waits for the seller, the phone's

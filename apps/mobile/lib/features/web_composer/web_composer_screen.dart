@@ -170,8 +170,12 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   // send has no answer it is kept on this device with the form.
   late String _requestId = _newRequestId();
   WebComposerOpenSend? _openSend;
-  // A send of an earlier visit whose answer never came did arrive.
-  bool _lastPostReached = false;
+  // A send of an earlier visit PostDee has not told about yet, and the
+  // question on its way. The form may or may not be that send.
+  WebComposerOpenSend? _earlierSend;
+  Future<bool>? _asking;
+  // Such a send did arrive, except for these channels; null says nothing.
+  List<SocialPlatform>? _lastPostMissing;
 
   XFile? _file;
   int? _fileSize;
@@ -252,11 +256,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     if (widget.initialAccountSetRequired) {
       _requiredAccountSet = widget.initialAccountSet;
     }
-    final requested = widget.initialScheduleDate?.toLocal();
-    if (requested != null) {
-      final day = DateTime(requested.year, requested.month, requested.day);
-      if (!day.isBefore(_today())) _scheduleDate = day;
-    }
+    _scheduleDate = _requestedDay();
     _formMemory = WebComposerFormMemory.forCurrentSession(widget.formStore);
     // "Post again" opens with its own content; a fresh page brings back
     // what an earlier visit left unfinished.
@@ -328,6 +328,14 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   DateTime _today() {
     final now = widget.now().toLocal();
     return DateTime(now.year, now.month, now.day);
+  }
+
+  /// The day the page was opened for, unless it has passed.
+  DateTime? _requestedDay() {
+    final requested = widget.initialScheduleDate?.toLocal();
+    if (requested == null) return null;
+    final day = DateTime(requested.year, requested.month, requested.day);
+    return day.isBefore(_today()) ? null : day;
   }
 
   bool get _busy =>
@@ -1311,6 +1319,8 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     ];
     final scheduledAt = _scheduledAt;
     final accepted = <SocialPlatform>[];
+    // The earlier send this post leaves as while PostDee cannot say.
+    WebComposerOpenSend? unsure;
     setState(() {
       _phase = _SubmitPhase.preparing;
       _submitError = null;
@@ -1318,9 +1328,19 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       _submitNote = null;
       _cancelRequested = false;
       _uploadFraction = null;
-      _lastPostReached = false;
+      _lastPostMissing = null;
     });
     try {
+      final arrived = await _earlierSendArrived();
+      if (!current()) return;
+      if (arrived) {
+        setState(() {
+          _phase = _SubmitPhase.idle;
+          _submitError ??= _alreadySentText();
+          _submitErrorOffersCalendar = true;
+        });
+        return;
+      }
       if (!await _creditsStillAllowPost(current)) return;
       var settings = _settings.resolvedForCaption(_caption.text);
       if (platforms.contains(SocialPlatform.tiktok) &&
@@ -1390,11 +1410,14 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
           isReminder: (platform) => platform.isReminder,
           acceptedParts: acceptedParts);
       // From here on the answer can get lost, so what is sent stays known.
+      unsure = _earlierSend;
+      _earlierSend = null;
       _openSend = WebComposerOpenSend(
           requestId: _requestId,
           caption: _caption.text,
           posts: groups,
-          acceptedParts: acceptedParts);
+          acceptedParts: acceptedParts,
+          scheduledAt: scheduledAt);
       _rememberForm();
       for (final group in groups) {
         await widget.gateway.createPost(CreatePostRequest(
@@ -1437,15 +1460,29 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       });
     } catch (error) {
       if (!mounted || !current()) return;
+      if (unsure != null &&
+          accepted.isEmpty &&
+          error is ApiException &&
+          error.code == idempotencyKeyReusedCode) {
+        // The refusal is the answer PostDee could not give before.
+        final refused = _openSend?.posts.first.requestId;
+        _takeOff(unsure, [
+          for (final post in unsure.posts)
+            if (post.requestId == refused) post,
+        ]);
+      }
       final message = _submitErrorText(error);
       setState(() {
         _phase = _SubmitPhase.idle;
         _uploadFraction = null;
-        _submitError = message;
+        _submitError ??= message;
         if (accepted.isEmpty) return;
         // Half of a mixed send is done: say so, and leave only the rest
         // ticked, for this try and for the form the page keeps.
-        _openSend = _openSend?.withoutAutomatic();
+        _openSend = _openSend?.without([
+          for (final post in _openSend!.posts)
+            if (accepted.contains(post.platforms.first)) post,
+        ]);
         _postedSomething = true;
         _submitErrorOffersCalendar = true;
         _selected.removeAll(accepted);
@@ -1459,6 +1496,10 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   String _halfSentText() => _t(
       'ส่งไปช่องทางอัตโนมัติแล้ว แต่ช่องทางที่ให้แจ้งเตือนยังไม่สำเร็จ กดปุ่มเดิมอีกครั้งเพื่อส่งเฉพาะส่วนที่เหลือ',
       'Your automatic channels were sent, but the reminder channels were not. Press the same button again to send only the rest.');
+
+  String _alreadySentText() => _t(
+      'โพสต์นี้เคยส่งไปแล้ว ตรวจในปฏิทินก่อนสร้างโพสต์ใหม่',
+      'This post was already sent. Check Calendar before creating a new post.');
 
   /// The server's answer as app copy. Also forgets what the answer made
   /// stale, so the retry starts from the right place; the caller rebuilds.
@@ -1480,8 +1521,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
         case idempotencyKeyReusedCode:
         case idempotentPostFailedCode:
           _submitErrorOffersCalendar = true;
-          return _t('โพสต์นี้เคยส่งไปแล้ว ตรวจในปฏิทินก่อนสร้างโพสต์ใหม่',
-              'This post was already sent. Check Calendar before creating a new post.');
+          return _alreadySentText();
         case uploadMediaExpiredCode:
           // The stored video is gone; the retry uploads it again.
           _uploaded = null;
@@ -1582,7 +1622,9 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       _submitGeneration++;
       _pendingRestore = null;
       _formMemory.save(
-          caption: '', platforms: const [], openSend: _openSend);
+          caption: '',
+          platforms: const [],
+          openSend: _openSend ?? _earlierSend);
     }
     if (!mounted) return;
     Navigator.of(context).pop(_postedSomething);
@@ -2034,8 +2076,9 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (_lastPostReached) ...[
+                if (_lastPostMissing case final missing?) ...[
                   WebComposerReachedLine(
+                      notSentTo: missing,
                       onOpenCalendar: _busy ? null : _openCalendar),
                   const SizedBox(height: AppTheme.spaceXs),
                 ],

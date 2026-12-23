@@ -33,6 +33,9 @@ class _Account {
   final madeFrom = <({DateTime? updatedAt})?>[];
   bool loseNextAnswer = false;
   bool offline = false;
+
+  /// Holds every read of the page back until completed.
+  Completer<void>? readGate;
   var _clock = DateTime.utc(2026, 12, 1);
 
   /// A publish by another device, or the website, unless [published] is
@@ -67,6 +70,7 @@ class _Api extends PostDeeApiClient {
 
   @override
   Future<LinkInBioProfileResult?> loadLinkInBioProfile() async {
+    await account.readGate?.future;
     if (account.offline) throw const ApiException('offline');
     return account.page;
   }
@@ -136,9 +140,13 @@ void main() {
   });
   tearDown(() => sessions.dispose());
 
+  // Whether the Store link is the tab on screen.
+  final active = ValueNotifier(true);
+
   /// Opens the Store link page as a freshly started app does.
   Future<void> open(WidgetTester tester,
       {bool web = false, String language = 'th'}) async {
+    active.value = true;
     PostDeeLayout.debugIsWebOverride = web;
     addTearDown(() => PostDeeLayout.debugIsWebOverride = null);
     tester.view.physicalSize = web ? const Size(1280, 900) : const Size(393, 873);
@@ -161,8 +169,11 @@ void main() {
         builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(disableAnimations: true),
             child: child!),
-        home: LinkInBioScreen(
+        home: ValueListenableBuilder(
+            valueListenable: active,
+            builder: (_, isActive, __) => LinkInBioScreen(
             webLayout: web,
+            isActive: isActive,
             sessionStore: sessions,
             apiClient: _Api(account),
             loadSubscription: () async => const SubscriptionStatusResult(
@@ -175,7 +186,7 @@ void main() {
                 canUseAiCaptions: true,
                 canUseAnalytics: false),
             protectDraftImages: (
-                {required draftId, required keys, required mode}) async {})));
+                {required draftId, required keys, required mode}) async {}))));
     await tester.pumpAndSettle();
   }
 
@@ -356,6 +367,32 @@ void main() {
     await publish(tester);
     expect(account.page!.storeName, 'ชื่อในเครื่องนี้');
   });
+
+  // Review of this fix, 2026-12-23: the same page, read again behind an open
+  // sheet, was taken for another one.
+  for (final changed in [false, true]) {
+    testWidgets(
+        'coming back to the tab with a sheet open '
+        '${changed ? 'asks about a newer page' : 'asks nothing about the same page'}',
+        (tester) async {
+      account.save('ร้านมินา', const [_shop]);
+      await open(tester);
+      await showBioStep(tester, 'links');
+      active.value = false;
+      await tester.pumpAndSettle();
+      if (changed) account.save('ร้านใหม่จากเว็บ', const [_shop, _promo]);
+      account.readGate = Completer<void>();
+      active.value = true;
+      await tester.pumpAndSettle();
+      await tester.tap(_key('link-in-bio-add'));
+      await tester.pumpAndSettle();
+      account.readGate!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('link-in-bio-copy-choice'),
+          skipOffstage: false), changed ? findsOneWidget : findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('hiding the page elsewhere is no reason to ask', (tester) async {
     account.save('ร้านมินา', const [_shop]);

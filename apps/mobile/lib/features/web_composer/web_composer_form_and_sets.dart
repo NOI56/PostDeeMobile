@@ -24,14 +24,14 @@ extension _WebComposerFormAndSets on _WebComposerScreenState {
           : _sets == null
               ? null
               : _postSet?.setNumber,
-      openSend: _openSend,
+      openSend: _openSend ?? _earlierSend,
     );
   }
 
   /// Brings back the caption and channels an earlier visit left unfinished
-  /// (a tab closed by accident), unless the member already started. Without
-  /// [bringBack] ("post again") it only asks about a send that visit had no
-  /// answer to.
+  /// (a tab closed by accident), unless the member already started or the
+  /// page has its own ("post again", no [bringBack]). Only then it asks about
+  /// a send that visit had no answer to: the answer can take its time.
   Future<void> _restoreForm({required bool bringBack}) async {
     final WebComposerSavedForm? saved;
     try {
@@ -40,49 +40,93 @@ extension _WebComposerFormAndSets on _WebComposerScreenState {
       return;
     }
     if (saved == null || !mounted) return;
-    var form = saved;
-    var halfSent = false;
-    if (saved.openSend case final send?) {
-      final reached = await _reachedPosts(send, resume: bringBack);
-      if (!mounted || _phase != _SubmitPhase.idle) return;
-      if (reached.isNotEmpty) {
-        halfSent = bringBack && reached.length < send.posts.length;
-        form = _afterReaching(saved, send, reached, halfSent: halfSent);
+    final send = _earlierSend = saved.openSend;
+    if (bringBack &&
+        saved.caption.trim().isNotEmpty &&
+        !_busy &&
+        _file == null &&
+        _caption.text.isEmpty &&
+        _selected.isEmpty) {
+      // The same words as were sent: this form is that send.
+      if (send != null && send.caption == saved.caption) {
+        _resume(send);
+        _bringBackTime(send.scheduledAt);
       }
+      // Before the caption, so the save it triggers keeps the channels.
+      _pendingRestore = saved;
+      _caption.text = saved.caption;
+      _update(() {
+        _restoredWithChannels = false;
+        if (_connections != null) _applyConnections();
+        // Known without asking, so no channel is ticked and sent twice.
+        if ((_openSend?.acceptedParts ?? 0) > 0) _sayHalfSent(true);
+      });
     }
-    if (!bringBack ||
-        _busy ||
-        _file != null ||
-        _caption.text.isNotEmpty ||
-        _selected.isNotEmpty) {
-      return;
-    }
-    if (form.caption.trim().isEmpty) return;
-    // Before the caption, so the save it triggers keeps the channels.
-    _pendingRestore = form;
-    _caption.text = form.caption;
-    _update(() {
-      _restoredWithChannels = false;
-      if (_connections != null) _applyConnections();
-      if (!halfSent) return;
-      _submitError = _halfSentText();
-      _submitErrorOffersCalendar = true;
-    });
+    if (send != null) await _askAboutEarlierSend();
   }
 
   // ------------------------------------------------- a send without an answer
 
-  /// The posts of [send] PostDee has; none while it cannot be asked. To
-  /// [resume] the send, this page takes over its names first, so even then
-  /// nothing goes out twice: the server refuses a second post under them.
-  Future<List<WebComposerPostGroup>> _reachedPosts(WebComposerOpenSend send,
-      {required bool resume}) async {
-    if (resume && _phase == _SubmitPhase.idle) {
-      _requestId = send.requestId;
-      _openSend = send;
+  bool _says(String caption) => _caption.text.trim() == caption.trim();
+
+  /// The form is [send] again and keeps its name, which the server takes only
+  /// once, so nothing goes out twice.
+  void _resume(WebComposerOpenSend send) {
+    _requestId = send.requestId;
+    _openSend = send;
+  }
+
+  /// The rest of a scheduled post must not go out at once. A time that has
+  /// passed is not brought back.
+  void _bringBackTime(DateTime? at) {
+    if (at == null || !at.isAfter(widget.now())) return;
+    _scheduled = true;
+    _scheduleDate = DateTime(at.year, at.month, at.day);
+    _scheduleTime = TimeOfDay.fromDateTime(at);
+  }
+
+  /// Whether the post about to leave is an earlier visit's send that arrived;
+  /// the page then says so and sends nothing. PostDee is asked again when it
+  /// could not say before. While it cannot, the post leaves as that send.
+  Future<bool> _earlierSendArrived() async {
+    final open = _openSend;
+    // Other words since it was brought back, or since its automatic channels
+    // were sent: a post of its own.
+    if (open != null &&
+        !_says(open.caption) &&
+        (open.earlierVisit || (open.acceptedParts > 0 && open.onlyReminders))) {
+      _startNewSend();
     }
+    final send = _earlierSend;
+    if (send == null || !_says(send.caption)) return false;
+    if (await _askAboutEarlierSend()) return true;
+    if (identical(_earlierSend, send)) _resume(send);
+    return false;
+  }
+
+  /// Asks PostDee, once at a time, what became of [_earlierSend] and takes
+  /// what arrived off the page. True when some of it did.
+  Future<bool> _askAboutEarlierSend() =>
+      _asking ??= _settleEarlierSend().whenComplete(() {
+        _asking = null;
+      });
+
+  Future<bool> _settleEarlierSend() async {
+    final send = _earlierSend;
+    if (send == null) return false;
+    final reached = await _reachedPosts(send);
+    if (!mounted || reached == null || !identical(_earlierSend, send)) {
+      return false;
+    }
+    _takeOff(send, reached);
+    return reached.isNotEmpty;
+  }
+
+  /// The posts of [send] PostDee has; null while it cannot say.
+  Future<List<WebComposerPostGroup>?> _reachedPosts(
+      WebComposerOpenSend send) async {
     final Object gateway = widget.gateway;
-    if (gateway is! WebComposerSendLookup) return const [];
+    if (gateway is! WebComposerSendLookup) return null;
     try {
       final found = await Future.wait([
         for (final post in send.posts) gateway.hasPost(post.requestId),
@@ -92,38 +136,48 @@ extension _WebComposerFormAndSets on _WebComposerScreenState {
           if (found[index]) post,
       ];
     } catch (_) {
-      return const [];
+      return null;
     }
   }
 
-  /// Says that [reached] arrived and returns what of [saved] is still to be
-  /// sent: the reminder channels of a [halfSent] send, or a caption changed
-  /// since. Nothing else of it is brought back.
-  WebComposerSavedForm _afterReaching(WebComposerSavedForm saved,
-      WebComposerOpenSend send, List<WebComposerPostGroup> reached,
-      {required bool halfSent}) {
-    _postedSomething = true;
+  /// PostDee has [reached] of [send] and not the rest. A form that is still
+  /// that send keeps what is left of it, or channels ticked since, and is
+  /// emptied when nothing is. Any other form is a post of its own: the page
+  /// only says what became of the send.
+  void _takeOff(WebComposerOpenSend send, List<WebComposerPostGroup> reached) {
+    _earlierSend = null;
+    final left = send.without(reached);
+    final sent = {for (final post in reached) ...post.platforms};
+    if (sent.isNotEmpty) _postedSomething = true;
+    final resumed = _requestId == send.requestId && _says(send.caption);
+    final halfSent =
+        resumed && left.posts.isNotEmpty && left.acceptedParts > 0;
     _update(() {
-      if (halfSent) {
-        _openSend = send.withoutAutomatic();
-        return;
+      if (sent.isNotEmpty && !halfSent) {
+        _lastPostMissing = [for (final post in left.posts) ...post.platforms];
       }
-      _lastPostReached = true;
-      _startNewSend();
+      if (!resumed) return;
+      _openSend = left;
+      if (sent.isEmpty) return;
+      _selected.removeAll(sent);
+      _pendingRestore = _pendingRestore
+          ?.without({for (final platform in sent) platform.apiValue});
+      _sayHalfSent(halfSent);
     });
+    if (resumed &&
+        left.posts.isEmpty &&
+        _selected.isEmpty &&
+        (_pendingRestore?.platforms.isEmpty ?? true)) {
+      _clearForm();
+    } else if (!resumed || left.posts.isEmpty) {
+      _startNewSend();
+    }
     _rememberForm();
-    final sent = {
-      for (final post in reached)
-        for (final platform in post.platforms) platform.apiValue,
-    };
-    return WebComposerSavedForm(
-      caption: halfSent || saved.caption != send.caption ? saved.caption : '',
-      platforms: [
-        for (final platform in saved.platforms)
-          if (!halfSent || !sent.contains(platform)) platform,
-      ],
-      accountSet: saved.accountSet,
-    );
+  }
+
+  void _sayHalfSent(bool halfSent) {
+    _submitError = halfSent ? _halfSentText() : null;
+    _submitErrorOffersCalendar = halfSent;
   }
 
   /// What is written from now on is a post of its own.
@@ -161,12 +215,19 @@ extension _WebComposerFormAndSets on _WebComposerScreenState {
     }
   }
 
-  /// "ล้าง": an empty caption and no channels, and nothing kept.
+  /// "ล้าง": an empty caption and no channels, and nothing kept but a send
+  /// PostDee has not told about yet.
   void _clearRestoredForm() {
     if (_busy) return;
+    _clearForm();
+    _rememberForm();
+  }
+
+  void _clearForm() {
+    final timeCameBack =
+        _openSend?.earlierVisit == true && _openSend?.scheduledAt != null;
     _pendingRestore = null;
     _startNewSend();
-    _formMemory.clear();
     // Set outside setState: the caption listener rebuilds by itself.
     _caption.text = '';
     _update(() {
@@ -175,6 +236,11 @@ extension _WebComposerFormAndSets on _WebComposerScreenState {
       _channelSetNotice = null;
       _submitError = null;
       _submitErrorOffersCalendar = false;
+      if (!timeCameBack) return;
+      _scheduled = false;
+      _scheduleDate = _requestedDay();
+      _scheduleTime = null;
+      _scheduleError = null;
     });
   }
 

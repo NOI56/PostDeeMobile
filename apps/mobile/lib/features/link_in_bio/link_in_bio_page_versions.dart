@@ -86,7 +86,7 @@ extension _LinkInBioPageVersions on _LinkInBioScreenState {
       }
       final base = _baseOf(page);
       final copy = linkInBioDraftContent(_draft);
-      var choice = !_hasLocalDraft && _editVersion == 0
+      var choice = editorFree && !_hasLocalDraft && _editVersion == 0
           ? LinkInBioCopyChoice.usePage
           : linkInBioCopyChoice(
               base: _draftBase,

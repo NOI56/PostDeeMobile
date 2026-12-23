@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_kinds.dart';
@@ -19,6 +20,8 @@ class WebComposerOpenSend {
     required this.caption,
     required this.posts,
     this.acceptedParts = 0,
+    this.scheduledAt,
+    this.earlierVisit = false,
   });
 
   /// The name its posts share ([webComposerPostGroups]).
@@ -35,22 +38,42 @@ class WebComposerOpenSend {
   /// send's own request ids, so nothing goes out twice.
   final int acceptedParts;
 
-  /// What is left once the automatic post was accepted and the reminder post
-  /// was not.
-  WebComposerOpenSend withoutAutomatic() => WebComposerOpenSend(
-        requestId: requestId,
-        caption: caption,
-        posts: [
-          for (final post in posts)
-            if (post.platforms.any((platform) => platform.isReminder)) post,
-        ],
-        acceptedParts: acceptedParts + 1,
-      );
+  /// When its posts go out; null right away. What is left of it keeps this
+  /// time.
+  final DateTime? scheduledAt;
+
+  /// Read back from this device: this page has sent nothing under its name.
+  final bool earlierVisit;
+
+  /// None of its public posts may still be out there without an answer.
+  bool get onlyReminders => posts.every(_isReminder);
+
+  static bool _isReminder(WebComposerPostGroup post) =>
+      post.platforms.any((platform) => platform.isReminder);
+
+  /// What is left once PostDee has [reached].
+  WebComposerOpenSend without(Iterable<WebComposerPostGroup> reached) {
+    final names = {for (final post in reached) post.requestId};
+    return WebComposerOpenSend(
+      requestId: requestId,
+      caption: caption,
+      posts: [
+        for (final post in posts)
+          if (!names.contains(post.requestId)) post,
+      ],
+      acceptedParts: acceptedParts +
+          reached.where((post) => !_isReminder(post)).length,
+      scheduledAt: scheduledAt,
+      earlierVisit: earlierVisit,
+    );
+  }
 
   Map<String, Object?> toJson() => {
         'requestId': requestId,
         'caption': caption,
         'acceptedParts': acceptedParts,
+        if (scheduledAt case final at?)
+          'scheduledAt': at.toUtc().toIso8601String(),
         'posts': [
           for (final post in posts)
             {
@@ -68,12 +91,15 @@ class WebComposerOpenSend {
     final requestId = raw['requestId'];
     final caption = raw['caption'];
     final acceptedParts = raw['acceptedParts'];
+    final rawTime = raw['scheduledAt'];
+    final scheduledAt = rawTime is String ? DateTime.tryParse(rawTime) : null;
     final rawPosts = raw['posts'];
     if (requestId is! String ||
         requestId.isEmpty ||
         caption is! String ||
         acceptedParts is! int ||
         acceptedParts < 0 ||
+        (rawTime != null && scheduledAt == null) ||
         rawPosts is! List) {
       return null;
     }
@@ -96,7 +122,9 @@ class WebComposerOpenSend {
         requestId: requestId,
         caption: caption,
         posts: List.unmodifiable(posts),
-        acceptedParts: acceptedParts);
+        acceptedParts: acceptedParts,
+        scheduledAt: scheduledAt?.toLocal(),
+        earlierVisit: true);
   }
 }
 
@@ -110,10 +138,17 @@ abstract interface class WebComposerSendLookup {
 /// The one quiet line above the caption when a post whose answer never came
 /// did reach PostDee, with the way to its result.
 class WebComposerReachedLine extends StatelessWidget {
-  const WebComposerReachedLine({super.key, required this.onOpenCalendar});
+  const WebComposerReachedLine({
+    super.key,
+    required this.onOpenCalendar,
+    this.notSentTo = const [],
+  });
 
   /// Null while the page is busy.
   final VoidCallback? onOpenCalendar;
+
+  /// Channels of that post PostDee did not get.
+  final List<SocialPlatform> notSentTo;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -122,7 +157,14 @@ class WebComposerReachedLine extends StatelessWidget {
           Expanded(
             child: PostDeeBalancedWrap(
               child: Text(
-                keepWordsTogether(webComposerText(context, 'โพสต์ครั้งก่อนส่งถึง PostDee แล้ว ดูผลได้ในปฏิทิน', 'Your last post reached PostDee. See its result in Calendar.')),
+                keepWordsTogether(notSentTo.isEmpty
+                    ? webComposerText(context, 'โพสต์ครั้งก่อนส่งถึง PostDee แล้ว ดูผลได้ในปฏิทิน', 'Your last post reached PostDee. See its result in Calendar.')
+                    : webComposerText(context, 'โพสต์ครั้งก่อนส่งถึง PostDee แล้ว แต่ยังไม่ได้ส่งไปที่ {platforms}', 'Your last post reached PostDee, but it was not sent to: {platforms}').replaceAll(
+                        '{platforms}',
+                        [
+                          for (final platform in notSentTo)
+                            platform.localizedLabel(postDeeLanguageCode(context)),
+                        ].join(', '))),
                 key: const ValueKey('web-composer-reached-text'),
                 style: AppTheme.captionText,
               ),

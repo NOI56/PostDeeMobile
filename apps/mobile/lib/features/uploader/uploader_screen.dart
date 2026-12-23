@@ -5257,17 +5257,21 @@ class _UploaderScreenState extends State<UploaderScreen>
           quotaSession.isCurrent &&
           quotaRequestId == _captionQuotaRequestId) {
         setState(() {
-          _captionQuota = CaptionQuotaResult(
-              plan: subscription.plan,
-              quota: caption.quota,
-              perGenerationPricing: _captionQuota?.perGenerationPricing ?? false,
-              smartTierEnabled: _captionQuota?.smartTierEnabled ?? false);
+          _captionQuota = (_captionQuota ??
+                  CaptionQuotaResult(
+                      plan: subscription.plan,
+                      quota: caption.quota,
+                      perGenerationPricing: false))
+              .afterCaption(subscription.plan, caption.quota);
           _captionQuotaLoadFailed = false;
           if (caption.smartAnsweredByBackup) {
             _aiCaptionInfoMessage = aiCaptionSmartBackupMessage;
           }
         });
-        quotaUpdated = !caption.quota.usageRefreshPending;
+        // A caption was just written: a balance that says none can be used
+        // misses something, so the server's own is read again.
+        quotaUpdated = _captionQuota?.canUseCaptions == true &&
+            !caption.quota.usageRefreshPending;
       }
 
       if (!stillCurrent()) {

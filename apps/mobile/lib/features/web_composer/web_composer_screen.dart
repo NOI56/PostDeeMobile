@@ -63,6 +63,7 @@ import 'web_composer_file_drop.dart';
 import 'web_composer_form_memory.dart';
 import 'web_composer_gateway.dart';
 import 'web_composer_header.dart';
+import 'web_composer_open_send.dart';
 import 'web_composer_parts.dart';
 import 'web_composer_submit_parts.dart';
 import 'web_composer_text.dart';
@@ -100,7 +101,8 @@ class _WebComposerOutcome {
 /// leaving with a chosen video or a typed caption asks first. Only the
 /// caption and the chosen channels are kept on this device while they are
 /// written, so a tab closed by accident brings them back
-/// ([WebComposerFormMemory]).
+/// ([WebComposerFormMemory]), and the names of a send without an answer, so
+/// it is not made twice ([WebComposerOpenSend]).
 ///
 /// It pops `true` once a post was accepted, so the shell refreshes Home and
 /// Calendar.
@@ -163,8 +165,12 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   final _caption = TextEditingController();
 
   // One id per post: retries after a failure reuse it, so a response lost on
-  // the way back can never create a second post or charge twice.
+  // the way back can never create a second post or charge twice. While the
+  // send has no answer it is kept on this device with the form.
   late String _requestId = _newRequestId();
+  WebComposerOpenSend? _openSend;
+  // A send of an earlier visit whose answer never came did arrive.
+  bool _lastPostReached = false;
 
   XFile? _file;
   int? _fileSize;
@@ -222,12 +228,6 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   _WebComposerOutcome? _result;
   bool _postedSomething = false;
 
-  /// How many times the automatic channels of this mixed send were accepted
-  /// while its reminder channels were not. The accepted channels are unticked,
-  /// and what is left keeps the split send's request ids, so nothing goes out
-  /// twice.
-  int _acceptedParts = 0;
-
   // The account's saved channel sets, applied here and edited on the phone.
   List<ChannelPresetResult> _channelPresets = const [];
   String? _channelSetNotice;
@@ -259,13 +259,10 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     _formMemory = WebComposerFormMemory.forCurrentSession(widget.formStore);
     // "Post again" opens with its own content; a fresh page brings back
     // what an earlier visit left unfinished.
-    if (widget.initialCaption == null &&
-        widget.initialPlatformApiValues.isEmpty &&
-        !widget.initialAccountSetRequired) {
-      unawaited(_restoreForm());
-    } else {
-      _formMemory.skipRead();
-    }
+    unawaited(_restoreForm(
+        bringBack: widget.initialCaption == null &&
+            widget.initialPlatformApiValues.isEmpty &&
+            !widget.initialAccountSetRequired));
     unawaited(_loadConnections());
     unawaited(_loadSubscription());
     unawaited(_loadChannelPresets());
@@ -1316,6 +1313,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       _submitNote = null;
       _cancelRequested = false;
       _uploadFraction = null;
+      _lastPostReached = false;
     });
     try {
       if (!await _creditsStillAllowPost(current)) return;
@@ -1380,11 +1378,19 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
           firstCommentAutomaticPlatforms:
               _automaticFirstCommentPlatformsOf(platforms, settings));
       // Reminder channels chosen with automatic ones go as two posts.
+      final acceptedParts = _openSend?.acceptedParts ?? 0;
       final groups = webComposerPostGroups(
           requestId: _requestId,
           platforms: platforms,
           isReminder: (platform) => platform.isReminder,
-          acceptedParts: _acceptedParts);
+          acceptedParts: acceptedParts);
+      // From here on the answer can get lost, so what is sent stays known.
+      _openSend = WebComposerOpenSend(
+          requestId: _requestId,
+          caption: _caption.text,
+          posts: groups,
+          acceptedParts: acceptedParts);
+      _rememberForm();
       for (final group in groups) {
         await widget.gateway.createPost(CreatePostRequest(
           clientRequestId: group.requestId,
@@ -1395,7 +1401,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
               sent.toApiJson(selectedPlatforms: group.platforms.toSet()),
           scheduledAt: scheduledAt,
           accountSet: _accountSetForRequest,
-          sendGroupId: groups.length > 1 || _acceptedParts > 0 ? _requestId : null,
+          sendGroupId: groups.length > 1 || acceptedParts > 0 ? _requestId : null,
         ));
         if (!mounted || !current()) return;
         accepted.addAll(group.platforms);
@@ -1408,7 +1414,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       setState(() {
         _phase = _SubmitPhase.idle;
         _postedSomething = true;
-        _acceptedParts = 0;
+        _openSend = null;
         _restoredWithChannels = null;
         _result =
             _WebComposerOutcome(platforms: platforms, scheduledAt: scheduledAt);
@@ -1434,19 +1440,20 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
         if (accepted.isEmpty) return;
         // Half of a mixed send is done: say so, and leave only the rest
         // ticked, for this try and for the form the page keeps.
-        _acceptedParts++;
+        _openSend = _openSend?.withoutAutomatic();
         _postedSomething = true;
         _submitErrorOffersCalendar = true;
         _selected.removeAll(accepted);
-        _submitError = '${_t(
-            'ส่งไปช่องทางอัตโนมัติแล้ว แต่ช่องทางที่ให้แจ้งเตือนยังไม่สำเร็จ กดปุ่มเดิมอีกครั้งเพื่อส่งเฉพาะส่วนที่เหลือ',
-            'Your automatic channels were sent, but the reminder channels were not. Press the same button again to send only the rest.')}'
-            '\n$message';
+        _submitError = '${_halfSentText()}\n$message';
       });
       // A page opened again brings back only what is left to send.
       if (accepted.isNotEmpty) _rememberForm();
     }
   }
+
+  String _halfSentText() => _t(
+      'ส่งไปช่องทางอัตโนมัติแล้ว แต่ช่องทางที่ให้แจ้งเตือนยังไม่สำเร็จ กดปุ่มเดิมอีกครั้งเพื่อส่งเฉพาะส่วนที่เหลือ',
+      'Your automatic channels were sent, but the reminder channels were not. Press the same button again to send only the rest.');
 
   /// The server's answer as app copy. Also forgets what the answer made
   /// stale, so the retry starts from the right place; the caller rebuilds.
@@ -1505,8 +1512,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     final previous = _probe?.controller;
     _caption.text = '';
     setState(() {
-      _requestId = _newRequestId();
-      _acceptedParts = 0;
+      _startNewSend();
       _videoGeneration++;
       _file = null;
       _fileSize = null;
@@ -1565,11 +1571,13 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       );
       if (stay != false || !mounted) return;
       // Leaving stops an upload on its way, and the member chose not to
-      // keep what they wrote.
+      // keep what they wrote. A send without an answer stays known, so the
+      // next visit can say what became of it.
       _cancelRequested = true;
       _submitGeneration++;
       _pendingRestore = null;
-      _formMemory.clear();
+      _formMemory.save(
+          caption: '', platforms: const [], openSend: _openSend);
     }
     if (!mounted) return;
     Navigator.of(context).pop(_postedSomething);
@@ -2021,6 +2029,11 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (_lastPostReached) ...[
+                  WebComposerReachedLine(
+                      onOpenCalendar: _busy ? null : _openCalendar),
+                  const SizedBox(height: AppTheme.spaceXs),
+                ],
                 if (_restoredWithChannels case final withChannels?) ...[
                   WebComposerRestoredLine(
                     withChannels: withChannels,

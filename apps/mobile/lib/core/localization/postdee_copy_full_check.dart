@@ -1,7 +1,8 @@
 /// App-owned copy added with the fixes of the full check (2026-12-23): the
-/// choice between two versions of the store page. Values are Vietnamese and
-/// Filipino (Tagalog). The Japanese, Spanish and Portuguese copy are the
-/// maps below, spread into their catalogs.
+/// choice between two versions of the store page, and a website post whose
+/// answer got lost. Values are Vietnamese and Filipino (Tagalog). The
+/// Japanese, Spanish and Portuguese copy are the maps below, spread into
+/// their catalogs.
 const fullCheckUiTranslations = <String, (String, String)>{
   'The page published last is different from the copy on this device. It may have been changed on another device or on the website. Choose which one to continue with. If you choose the published page, the changes on this device are lost.':
       (
@@ -29,6 +30,10 @@ const fullCheckUiTranslations = <String, (String, String)>{
     'Đang dùng trang đã xuất bản.',
     'Ginagamit na ang na-publish na page.'
   ),
+  'Your last post reached PostDee. See its result in Calendar.': (
+    'PostDee đã nhận bài đăng trước của bạn. Xem kết quả trong Lịch.',
+    'Natanggap ng PostDee ang huli mong post. Tingnan ang resulta sa Kalendaryo.'
+  ),
 };
 
 const fullCheckJapaneseUiTranslations = <String, String>{
@@ -41,6 +46,8 @@ const fullCheckJapaneseUiTranslations = <String, String>{
   'The page was changed on another device or on the website. Check it, then publish again.':
       'ページが別の端末またはウェブサイトで変更されました。確認してから、もう一度公開してください。',
   'Now using the published page.': '公開済みのページに切り替えました。',
+  'Your last post reached PostDee. See its result in Calendar.':
+      '前回の投稿はPostDeeに届いています。結果はカレンダーで確認できます。',
 };
 
 /// Latin-American Spanish, spread into `spanishUiTranslations`.
@@ -54,6 +61,8 @@ const fullCheckSpanishUiTranslations = <String, String>{
   'The page was changed on another device or on the website. Check it, then publish again.':
       'La página se cambió en otro dispositivo o en el sitio web. Revísala y vuelve a publicar.',
   'Now using the published page.': 'Ahora usas la página publicada.',
+  'Your last post reached PostDee. See its result in Calendar.':
+      'Tu última publicación llegó a PostDee. Mira el resultado en el Calendario.',
 };
 
 /// Brazilian Portuguese, spread into `portugueseUiTranslations`.
@@ -67,4 +76,6 @@ const fullCheckPortugueseUiTranslations = <String, String>{
   'The page was changed on another device or on the website. Check it, then publish again.':
       'A página foi alterada em outro dispositivo ou no site. Confira e publique de novo.',
   'Now using the published page.': 'Agora você está usando a página publicada.',
+  'Your last post reached PostDee. See its result in Calendar.':
+      'Seu último post chegou ao PostDee. Veja o resultado no Calendário.',
 };

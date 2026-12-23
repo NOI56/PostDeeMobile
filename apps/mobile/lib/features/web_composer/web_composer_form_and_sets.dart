@@ -24,33 +24,112 @@ extension _WebComposerFormAndSets on _WebComposerScreenState {
           : _sets == null
               ? null
               : _postSet?.setNumber,
+      openSend: _openSend,
     );
   }
 
   /// Brings back the caption and channels an earlier visit left unfinished
-  /// (a tab closed by accident), unless the member already started.
-  Future<void> _restoreForm() async {
+  /// (a tab closed by accident), unless the member already started. Without
+  /// [bringBack] ("post again") it only asks about a send that visit had no
+  /// answer to.
+  Future<void> _restoreForm({required bool bringBack}) async {
     final WebComposerSavedForm? saved;
     try {
       saved = await _formMemory.read();
     } catch (_) {
       return;
     }
-    if (saved == null ||
-        !mounted ||
+    if (saved == null || !mounted) return;
+    var form = saved;
+    var halfSent = false;
+    if (saved.openSend case final send?) {
+      final reached = await _reachedPosts(send, resume: bringBack);
+      if (!mounted || _phase != _SubmitPhase.idle) return;
+      if (reached.isNotEmpty) {
+        halfSent = bringBack && reached.length < send.posts.length;
+        form = _afterReaching(saved, send, reached, halfSent: halfSent);
+      }
+    }
+    if (!bringBack ||
         _busy ||
         _file != null ||
         _caption.text.isNotEmpty ||
         _selected.isNotEmpty) {
       return;
     }
+    if (form.caption.trim().isEmpty) return;
     // Before the caption, so the save it triggers keeps the channels.
-    _pendingRestore = saved;
-    _caption.text = saved.caption;
+    _pendingRestore = form;
+    _caption.text = form.caption;
     _update(() {
       _restoredWithChannels = false;
       if (_connections != null) _applyConnections();
+      if (!halfSent) return;
+      _submitError = _halfSentText();
+      _submitErrorOffersCalendar = true;
     });
+  }
+
+  // ------------------------------------------------- a send without an answer
+
+  /// The posts of [send] PostDee has; none while it cannot be asked. To
+  /// [resume] the send, this page takes over its names first, so even then
+  /// nothing goes out twice: the server refuses a second post under them.
+  Future<List<WebComposerPostGroup>> _reachedPosts(WebComposerOpenSend send,
+      {required bool resume}) async {
+    if (resume && _phase == _SubmitPhase.idle) {
+      _requestId = send.requestId;
+      _openSend = send;
+    }
+    final Object gateway = widget.gateway;
+    if (gateway is! WebComposerSendLookup) return const [];
+    try {
+      final found = await Future.wait([
+        for (final post in send.posts) gateway.hasPost(post.requestId),
+      ]).timeout(const Duration(seconds: 10));
+      return [
+        for (final (index, post) in send.posts.indexed)
+          if (found[index]) post,
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Says that [reached] arrived and returns what of [saved] is still to be
+  /// sent: the reminder channels of a [halfSent] send, or a caption changed
+  /// since. Nothing else of it is brought back.
+  WebComposerSavedForm _afterReaching(WebComposerSavedForm saved,
+      WebComposerOpenSend send, List<WebComposerPostGroup> reached,
+      {required bool halfSent}) {
+    _postedSomething = true;
+    _update(() {
+      if (halfSent) {
+        _openSend = send.withoutAutomatic();
+        return;
+      }
+      _lastPostReached = true;
+      _startNewSend();
+    });
+    _rememberForm();
+    final sent = {
+      for (final post in reached)
+        for (final platform in post.platforms) platform.apiValue,
+    };
+    return WebComposerSavedForm(
+      caption: halfSent || saved.caption != send.caption ? saved.caption : '',
+      platforms: [
+        for (final platform in saved.platforms)
+          if (!halfSent || !sent.contains(platform)) platform,
+      ],
+      accountSet: saved.accountSet,
+    );
+  }
+
+  /// What is written from now on is a post of its own.
+  void _startNewSend() {
+    _requestId = _WebComposerScreenState._newRequestId();
+    _openSend = null;
   }
 
   /// Inside setState, once the channel list is known: the saved account set
@@ -86,6 +165,7 @@ extension _WebComposerFormAndSets on _WebComposerScreenState {
   void _clearRestoredForm() {
     if (_busy) return;
     _pendingRestore = null;
+    _startNewSend();
     _formMemory.clear();
     // Set outside setState: the caption listener rebuilds by itself.
     _caption.text = '';

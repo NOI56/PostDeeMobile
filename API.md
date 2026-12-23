@@ -2768,6 +2768,11 @@ caption and intent stay out of URLs and access logs; responses are
 - Errors: `400 INVALID_POST_SUBMISSION_RECOVERY`, `404 POST_SUBMISSION_NOT_FOUND`,
   `409 IDEMPOTENCY_KEY_REUSED` (a different intent), `409
   ACCOUNT_DELETION_IN_PROGRESS`, and `503 POST_SUBMISSION_RECOVERY_UNAVAILABLE`.
+- The website's create-post page (since 2026-12-23) does not keep the original
+  intent, only the request ids of a send it had no answer to. It asks with
+  placeholder content: `404 POST_SUBMISSION_NOT_FOUND` means that no post was
+  made under the id, `409 IDEMPOTENCY_KEY_REUSED` or `200` that one was. Keep
+  both answers distinct.
 
 ### `DELETE /posts/:id`
 

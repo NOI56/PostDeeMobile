@@ -7,21 +7,25 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/auth/auth_session.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_line_breaks.dart';
+import 'web_composer_open_send.dart';
 import 'web_composer_text.dart';
 
 /// What the website's create-post page keeps on this device while a post is
 /// written, so a tab closed by accident does not lose it (competitor study
 /// 2026-12-22): the caption, the chosen channels and the account set they
-/// belong to. Never the video (a browser cannot keep a file), TikTok's
-/// choices (TikTok asks for them per clip) or other channel settings.
+/// belong to, and the send PostDee has not answered, if any. Never the video
+/// (a browser cannot keep a file), TikTok's choices (TikTok asks for them
+/// per clip) or other channel settings.
 @immutable
 class WebComposerSavedForm {
   const WebComposerSavedForm({
     required this.caption,
     this.platforms = const [],
     this.accountSet,
+    this.openSend,
   });
 
+  /// Empty only when nothing but [openSend] is kept.
   final String caption;
 
   /// API values (`TIKTOK`, ...) in the page's channel order.
@@ -31,11 +35,15 @@ class WebComposerSavedForm {
   /// off.
   final int? accountSet;
 
+  /// A send of this form whose answer never came.
+  final WebComposerOpenSend? openSend;
+
   Map<String, Object?> toJson() => {
         'version': 1,
         'caption': caption,
         'platforms': platforms,
         if (accountSet != null) 'accountSet': accountSet,
+        if (openSend case final send?) 'openSend': send.toJson(),
       };
 
   /// Null for anything this page did not write.
@@ -44,7 +52,10 @@ class WebComposerSavedForm {
     final caption = raw['caption'];
     final platforms = raw['platforms'];
     final accountSet = raw['accountSet'];
-    if (caption is! String || caption.trim().isEmpty) return null;
+    final openSend = WebComposerOpenSend.tryParse(raw['openSend']);
+    if (caption is! String || (caption.trim().isEmpty && openSend == null)) {
+      return null;
+    }
     return WebComposerSavedForm(
       caption: caption,
       platforms: [
@@ -53,6 +64,7 @@ class WebComposerSavedForm {
             if (value is String) value,
       ],
       accountSet: accountSet is int && accountSet > 0 ? accountSet : null,
+      openSend: openSend,
     );
   }
 }
@@ -158,27 +170,26 @@ class WebComposerFormMemory {
     }
   }
 
-  /// The page did not ask for the saved form ("post again"); what the member
-  /// writes now replaces it.
-  void skipRead() => _ready = true;
-
   /// Keeps [caption] and [platforms]; an empty caption keeps nothing, since
-  /// only typed words are worth bringing back.
+  /// only typed words are worth bringing back. An [openSend] stays either
+  /// way, until PostDee answered it.
   void save({
     required String caption,
     required Iterable<String> platforms,
     int? accountSet,
+    WebComposerOpenSend? openSend,
   }) {
     final owner = _currentOwner;
     if (owner == null || !_ready) return;
-    if (caption.trim().isEmpty) {
+    if (caption.trim().isEmpty && openSend == null) {
       clear();
       return;
     }
     final form = WebComposerSavedForm(
         caption: caption,
         platforms: List.unmodifiable(platforms),
-        accountSet: accountSet);
+        accountSet: accountSet,
+        openSend: openSend);
     final encoded = jsonEncode(form.toJson());
     if (encoded == _written) return;
     _written = encoded;

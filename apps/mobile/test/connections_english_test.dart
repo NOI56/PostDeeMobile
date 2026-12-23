@@ -407,6 +407,10 @@ void main() {
             'Posts scheduled on this channel will not be sent, and their credits come back.'),
         findsOneWidget);
     expect(find.textContaining('may fail'), findsNothing);
+    // On the website it does not spread over the whole page.
+    final box = find.descendant(
+        of: find.byType(AlertDialog), matching: find.byType(Material));
+    expect(tester.getSize(box.first).width, lessThanOrEqualTo(480));
     await _tap(tester, _key('disconnect-cancel'));
     expect(api.disconnects, isEmpty);
     expect(api.connects, isEmpty);

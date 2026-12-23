@@ -1742,6 +1742,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         context: context,
         builder: (dialogContext) => AlertDialog(
           scrollable: true,
+          // Long lines would spread it over the whole website page.
+          constraints: const BoxConstraints(minWidth: 280, maxWidth: 480),
           title: PostDeeBalancedWrap(child: Text(_connectionsText(
               dialogContext,
               'ตัดการเชื่อมต่อ ${platform.label}?',

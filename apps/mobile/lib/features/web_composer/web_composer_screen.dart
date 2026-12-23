@@ -164,6 +164,7 @@ class WebComposerScreen extends StatefulWidget {
 
 class _WebComposerScreenState extends State<WebComposerScreen> {
   final _caption = TextEditingController();
+  late String _captionSeen = widget.initialCaption ?? '';
 
   // One id per post: retries after a failure reuse it, so a response lost on
   // the way back can never create a second post or charge twice. While the
@@ -312,7 +313,9 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   void _update(VoidCallback change) => setState(change);
 
   void _captionChanged() {
-    if (!mounted) return;
+    // The field also reports a click into it or a moved cursor.
+    if (!mounted || _caption.text == _captionSeen) return;
+    _captionSeen = _caption.text;
     setState(() {
       // A changed caption answers an earlier caption error.
       if (_submitError != null && _phase == _SubmitPhase.idle) {

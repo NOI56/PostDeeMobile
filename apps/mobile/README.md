@@ -31,8 +31,10 @@
   credit on the website and in clip sets either (`postCreditsCharged`). A clip
   too long for a reminder channel gets "trim to fit" and "split into parts",
   and the free plan is no longer told that reminders are free.
-- Checked with widget and unit tests only; not yet seen on a phone or in an
-  iPhone's browser.
+- Checked with widget and unit tests, and the website in Chrome against the API
+  running on the same computer with made-up accounts: lost answers, a half-sent
+  scheduled post, one store page changed on two devices, and the sign-in page
+  as an iPhone's browser asks for it. Not yet seen on a phone or a real iPhone.
 
 ## The website's logo is the app's P (2026-12-23)
 

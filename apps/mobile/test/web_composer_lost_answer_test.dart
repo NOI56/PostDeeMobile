@@ -640,6 +640,13 @@ void main() {
       server.lookupGate!.complete();
       await tester.pumpAndSettle();
       expect(halfSent, findsOneWidget);
+
+      // A click into the caption changes nothing; other words do.
+      await tapKey(tester, 'web-composer-caption');
+      expect(halfSent, findsOneWidget);
+      await tester.enterText(_key('web-composer-caption'), 'Coconut pancakes');
+      await tester.pumpAndSettle();
+      expect(halfSent, findsNothing);
     });
 
     testWidgets('sending the rest says what went wrong with it',

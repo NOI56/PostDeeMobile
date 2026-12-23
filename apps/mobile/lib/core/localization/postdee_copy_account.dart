@@ -895,6 +895,11 @@ const accountUiTranslations = <String, (String, String)>{
     'Đội hỗ trợ đã được thông báo và sẽ trả lời tại đây. Trong lúc chờ, bạn có thể tiếp tục hỏi Dee.',
     'Naabisuhan na ang team at sasagot dito. Habang naghihintay, maaari ka pa ring magtanong kay Dee.'
   ),
+  'The PostDee team replies here. Never send passwords, OTP codes or card details.':
+      (
+    'Đội ngũ PostDee sẽ trả lời tại đây. Không gửi mật khẩu, mã OTP hoặc thông tin thẻ.',
+    'Sasagot dito ang PostDee team. Huwag magpadala ng password, OTP code, o detalye ng card.'
+  ),
   'The PostDee team replies here and notifies you. Never send passwords, OTP codes or card details.':
       (
     'Đội ngũ PostDee sẽ trả lời tại đây và thông báo cho bạn. Không gửi mật khẩu, mã OTP hoặc thông tin thẻ.',

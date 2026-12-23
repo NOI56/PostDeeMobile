@@ -52,6 +52,22 @@ const _video = PickedVideoFile(
 class _GatedPlatform extends PreviewEnglishPlatform {
   final gates = <int, Completer<void>>{};
 
+  /// Like Android's player: a seek reports "buffering" before it answers.
+  bool buffersOnSeek = false;
+
+  @override
+  Future<void> seekTo(int playerId, Duration position) async {
+    if (buffersOnSeek) {
+      events[playerId]!
+          .add(VideoEvent(eventType: VideoEventType.bufferingStart));
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+    }
+    await super.seekTo(playerId, position);
+    if (buffersOnSeek) {
+      events[playerId]!.add(VideoEvent(eventType: VideoEventType.bufferingEnd));
+    }
+  }
+
   @override
   Future<int?> createWithOptions(VideoCreationOptions options) async {
     final playerId = await super.createWithOptions(options);
@@ -322,6 +338,35 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pump();
+    }
+
+    for (final buffers in [false, true]) {
+      testWidgets(
+          'play again after the end starts at the first piece'
+          '${buffers ? ' on a player that buffers first' : ''}',
+          (tester) async {
+        // Whole-code check 2026-12-23, item 11: Android reports buffering
+        // while the player still stands at the end, which read as the first
+        // piece having ended.
+        final harness = _Harness(tester);
+        await harness.open();
+        await playAcrossCutOutPart(harness);
+        await report(harness, playerOf(harness, _video.path), 59.99);
+        await report(harness, playerOf(harness, _video.path, nth: 1), 59.99);
+        await tester.pumpAndSettle();
+
+        harness.platform.buffersOnSeek = buffers;
+        final before = harness.platform.seeks.length;
+        await tester.tap(harness.key('clip-editor-play'));
+        for (var i = 0; i < 6; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        expect(harness.platform.seeks[before], Duration.zero);
+        expect(harness.time, startsWith('0:00 / '));
+
+        await tester.tap(harness.key('clip-editor-play'));
+        await tester.pumpAndSettle();
+      });
     }
 
     testWidgets('a split plays straight on across the cut, with no seek',

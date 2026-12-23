@@ -13,8 +13,10 @@ import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/calendar/calendar_screen.dart';
 import 'package:postdee_mobile/features/home/home_screen.dart';
 import 'package:postdee_mobile/features/notifications/push_notification.dart';
+import 'package:postdee_mobile/features/posts/post_change_window.dart';
 import 'package:postdee_mobile/features/posts/post_detail_screen.dart';
 import 'package:postdee_mobile/features/posts/posts_screen.dart';
+import 'package:postdee_mobile/features/shared/post_schedule_policy.dart';
 import 'package:postdee_mobile/features/shell/postdee_shell.dart';
 import 'package:postdee_mobile/features/web/web_calendar_page.dart';
 import 'package:postdee_mobile/features/web/web_home_page.dart';
@@ -22,6 +24,7 @@ import 'package:postdee_mobile/features/web/web_post_panel_route.dart';
 import 'package:postdee_mobile/features/web/web_shell_scope.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/line_break_expectations.dart';
 import 'support/test_publish_draft_store.dart';
 
 // Tuesday 10 Nov 2026; the post waits for Thursday the 12th.
@@ -32,7 +35,11 @@ const _sidebar = 248.0;
 final _panel = find.byKey(const ValueKey('web-post-panel'));
 final _panelClose = find.byKey(const ValueKey('post-detail-panel-close'));
 
-CalendarPostResult _post({String id = 'p1', String status = 'QUEUED'}) =>
+CalendarPostResult _post(
+        {String id = 'p1',
+        String status = 'QUEUED',
+        DateTime? scheduledAt,
+        PostChangeRules? changeRules}) =>
     CalendarPostResult(
       id: id,
       caption: 'Caption $id',
@@ -41,13 +48,55 @@ CalendarPostResult _post({String id = 'p1', String status = 'QUEUED'}) =>
       platforms: const ['TIKTOK'],
       status: status,
       createdAt: DateTime(2026, 11, 9, 9),
-      scheduledAt: DateTime(2026, 11, 12, 10),
+      scheduledAt: scheduledAt ?? DateTime(2026, 11, 12, 10),
+      changeRules: changeRules,
     );
 
 /// The panel's details read and post through this.
 class _Api extends PostDeeApiClient {
   PostSummaryResult post = _post();
   final publishedNow = <String>[];
+  final rescheduled = <(String, DateTime)>[];
+  String plan = 'STARTER';
+  Object? rescheduleError;
+
+  /// Holds the save open, as a slow connection does.
+  Completer<void>? rescheduleGate;
+
+  /// The change is saved, but its answer never arrives.
+  bool loseAnswer = false;
+
+  @override
+  Future<SubscriptionStatusResult> loadCurrentSubscription() async =>
+      SubscriptionStatusResult(
+        userId: _owner,
+        plan: plan,
+        status: 'ACTIVE',
+        canSchedule: plan != 'BASIC',
+        canUseAiCaptions: true,
+        canUseAnalytics: false,
+      );
+
+  @override
+  Future<ScheduledPostResult> reschedulePost(
+      String postId, DateTime scheduledAt) async {
+    final error = rescheduleError;
+    if (error != null) throw error;
+    await rescheduleGate?.future;
+    rescheduled.add((postId, scheduledAt));
+    post = _post(id: postId, scheduledAt: scheduledAt);
+    if (loseAnswer) throw TimeoutException('lost');
+    return ScheduledPostResult(
+      id: postId,
+      caption: post.caption,
+      videoS3Key: post.videoS3Key,
+      platforms: post.platforms,
+      scheduledAt: scheduledAt,
+      status: post.status,
+      createdAt: post.createdAt,
+      userId: _owner,
+    );
+  }
 
   @override
   Future<PostSummaryResult?> getPostById(String postId,
@@ -91,10 +140,12 @@ Future<_Shell> _pumpShell(
   WebCalendarPage.debugNow = () => _now;
   final shell = _Shell(_Api());
   WebPostPanel.debugApiClient = shell.api;
+  WebPostPanel.debugNow = () => _now;
   addTearDown(() {
     PostDeeLayout.debugIsWebOverride = null;
     WebCalendarPage.debugNow = null;
     WebPostPanel.debugApiClient = null;
+    WebPostPanel.debugNow = null;
   });
   tester.view.physicalSize = window;
   tester.view.devicePixelRatio = 1;
@@ -350,6 +401,147 @@ void main() {
           _scope(tester, find.byType(WebCalendarPage)).calendarRefreshToken,
           token + 1);
       expect(shell.calendarReads, greaterThan(reads));
+    });
+
+    // Whole-code check 2026-12-23, item 14: only the phone's Calendar could
+    // move a scheduled post.
+    group('another time', () {
+      final button = find.byKey(const ValueKey('post-detail-reschedule'));
+      final dialog = find.byKey(const ValueKey('postdee-web-sheet-dialog'));
+
+      Future<void> pickDay(WidgetTester tester, String day) async {
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        expect(find.byType(DatePickerDialog), findsOneWidget);
+        await tester.tap(find.descendant(
+            of: find.byType(DatePickerDialog), matching: find.text(day)));
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('moves the post and reloads Calendar', (tester) async {
+        const window = Size(1440, 900);
+        final shell = await _pumpShell(tester, window: window);
+        await _openFromCalendar(tester);
+        await pickDay(tester, '14');
+
+        // Centred over the window, not a sheet at its bottom edge.
+        expect(dialog, findsOneWidget);
+        expect(find.byType(BottomSheet), findsNothing);
+        final picker =
+            tester.getRect(find.byKey(const ValueKey('postdee-time-picker')));
+        expect(picker.center.dx, closeTo(window.width / 2, 1));
+        await tester.tap(find.byKey(const ValueKey('postdee-time-confirm')));
+        await tester.pumpAndSettle();
+
+        expect(shell.api.rescheduled, [('p1', DateTime(2026, 11, 14, 10))]);
+        expect(find.textContaining('Rescheduled to'), findsOneWidget);
+        // The panel stays open and shows the new time.
+        expect(_panel, findsOneWidget);
+        expect(
+            tester
+                .widget<PostDetailScreen>(find.byType(PostDetailScreen))
+                .post
+                .id,
+            'p1');
+        expect(
+            find.descendant(
+                of: _panel, matching: find.textContaining('14 Nov')),
+            findsWidgets);
+        final reads = shell.calendarReads;
+        await tester.tap(_panelClose);
+        await tester.pumpAndSettle();
+        expect(shell.calendarReads, greaterThan(reads));
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('closing the panel while saving still reloads the page',
+          (tester) async {
+        for (final open in [_openFromHome, _openFromCalendar]) {
+          final shell = await _pumpShell(tester);
+          final gate = shell.api.rescheduleGate = Completer<void>();
+          await open(tester);
+          await pickDay(tester, '14');
+          await tester.tap(find.byKey(const ValueKey('postdee-time-confirm')));
+          await tester.pumpAndSettle();
+          expect(find.text('Rescheduling...'), findsOneWidget);
+          expect(find.text('Sending...'), findsNothing);
+          await tester.tap(_panelClose);
+          await tester.pumpAndSettle();
+          expect(_panel, findsNothing);
+          final reads = shell.recentReads + shell.calendarReads;
+
+          gate.complete();
+          await tester.pumpAndSettle();
+          expect(shell.recentReads + shell.calendarReads, greaterThan(reads));
+          expect(find.textContaining('Rescheduled to'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          await tester.pumpWidget(const SizedBox.shrink());
+        }
+      });
+
+      testWidgets('a lost answer is checked before it is told as failed',
+          (tester) async {
+        final shell = await _pumpShell(tester);
+        shell.api.loseAnswer = true;
+        await _openFromCalendar(tester);
+        await pickDay(tester, '14');
+        await tester.tap(find.byKey(const ValueKey('postdee-time-confirm')));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Rescheduled to'), findsOneWidget);
+        expect(find.textContaining('Could not reschedule'), findsNothing);
+        final reads = shell.calendarReads;
+        await tester.tap(_panelClose);
+        await tester.pumpAndSettle();
+        expect(shell.calendarReads, greaterThan(reads));
+      });
+
+      testWidgets('closing the time picker changes nothing', (tester) async {
+        final shell = await _pumpShell(tester);
+        await _openFromHome(tester);
+        await pickDay(tester, '14');
+        await tester.tap(find.byKey(const ValueKey('postdee-time-cancel')));
+        await tester.pumpAndSettle();
+        expect(shell.api.rescheduled, isEmpty);
+        expect(tester.widget<OutlinedButton>(button).onPressed, isNotNull);
+      });
+
+      testWidgets('the free plan is told it needs a paid plan',
+          (tester) async {
+        final shell = await _pumpShell(tester);
+        shell.api.plan = 'BASIC';
+        await _openFromHome(tester);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        expect(find.byType(DatePickerDialog), findsNothing);
+        expect(find.text(getSchedulePaidPlanMessage(languageCode: 'en')),
+            findsOneWidget);
+      });
+
+      testWidgets('a refusal by the server says why', (tester) async {
+        final shell = await _pumpShell(tester);
+        shell.api.rescheduleError = const ApiException('Too late',
+            statusCode: 409, code: postEditWindowClosedCode);
+        await _openFromHome(tester);
+        await pickDay(tester, '14');
+        await tester.tap(find.byKey(const ValueKey('postdee-time-confirm')));
+        await tester.pumpAndSettle();
+        expect(find.text(postRescheduleWindowClosedEnglish), findsOneWidget);
+        expect(tester.widget<OutlinedButton>(button).onPressed, isNotNull);
+      });
+
+      testWidgets('is not offered once its window closed', (tester) async {
+        final shell = await _pumpShell(tester);
+        shell.api.post = _post(
+            scheduledAt: _now.add(const Duration(minutes: 5)),
+            changeRules: const PostChangeRules(
+                captionEditLead: Duration(minutes: 1),
+                rescheduleLead: Duration(minutes: 10)));
+        await _openFromHome(tester);
+        expect(button, findsNothing);
+        expect(findDisplayText(postRescheduleWindowClosedEnglish),
+            findsOneWidget);
+      });
     });
 
     testWidgets('a 1024 px window still gets the panel, 360 px wide',

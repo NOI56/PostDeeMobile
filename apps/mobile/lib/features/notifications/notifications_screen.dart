@@ -386,7 +386,10 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                       ? CrossAxisAlignment.end
                       : CrossAxisAlignment.center,
                   children: [
-                    if (largeText)
+                    // The website receives none; the empty list says so.
+                    if (PostDeeLayout.isWeb)
+                      if (largeText) const SizedBox.shrink() else const Spacer()
+                    else if (largeText)
                       const SizedBox(
                           width: double.infinity,
                           child: _NotificationSessionNotice())
@@ -663,10 +666,15 @@ class _NotificationsEmptyState extends StatelessWidget {
             )),
             const SizedBox(height: 6),
             PostDeeBalancedWrap(child: Text(
-              _notificationsText(
-                  context,
-                  'ผลการส่งโพสต์ที่เครื่องนี้ได้รับจะแสดงที่นี่',
-                  'Post delivery results received on this device will appear here.'),
+              PostDeeLayout.isWeb
+                  ? _notificationsText(
+                      context,
+                      'เว็บไซต์ไม่ส่งการแจ้งเตือน ดูผลการโพสต์ได้ที่ "โพสต์ทั้งหมด"',
+                      'The website does not send notifications. See post results in All posts.')
+                  : _notificationsText(
+                      context,
+                      'ผลการส่งโพสต์ที่เครื่องนี้ได้รับจะแสดงที่นี่',
+                      'Post delivery results received on this device will appear here.'),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: AppTheme.fontCaption,

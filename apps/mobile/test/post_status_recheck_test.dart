@@ -105,6 +105,20 @@ void main() {
     });
   });
 
+  group('postStatusMayHaveChanged with the last read', () {
+    final late = _post('QUEUED',
+        scheduledAt: _now.subtract(const Duration(hours: 5)));
+    bool changed(Duration sinceRead) => postStatusMayHaveChanged([late],
+        now: _now, lastReadAt: _now.subtract(sinceRead));
+
+    test('an old waiting post counts until it was read after its time', () {
+      expect(changed(const Duration(hours: 6)), isTrue);
+      // Read at the very minute, before the server had moved it on.
+      expect(changed(const Duration(hours: 5)), isTrue);
+      expect(changed(const Duration(hours: 4)), isFalse);
+    });
+  });
+
   group('PostResultSignal', () {
     test('delivers the post and its account, and ignores a blank id', () async {
       final signal = PostResultSignal();

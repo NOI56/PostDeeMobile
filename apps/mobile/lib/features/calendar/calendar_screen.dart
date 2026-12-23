@@ -19,10 +19,10 @@ import '../platforms/social_platform.dart';
 import '../platforms/social_platform_kinds.dart';
 import '../platforms/social_platform_logo.dart';
 import '../posts/post_change_window.dart';
+import '../posts/post_reschedule.dart';
 import '../reminders/reminder_status.dart' show postWaitsForMember;
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_screen_header.dart';
-import '../shared/post_schedule_policy.dart';
 import '../shared/post_delivery_outcome.dart';
 import '../shared/post_status.dart';
 import '../shared/post_send_group_sheet.dart';
@@ -34,10 +34,8 @@ import '../shared/postdee_publishing_motion.dart';
 import '../shared/postdee_sheet.dart';
 import '../shared/postdee_skeleton.dart';
 import '../shared/postdee_status_sheet.dart';
-import '../shared/postdee_time_picker.dart';
 import '../shared/postdee_notice_card.dart';
 import '../shared/postdee_toast.dart';
-import '../shared/publishing_availability.dart';
 import 'calendar_cover_preview_cache.dart';
 import 'calendar_day_count.dart';
 import 'calendar_layout_view.dart';
@@ -51,10 +49,7 @@ typedef ScheduledPostsLoader = Future<List<ScheduledPostResult>> Function();
 typedef CalendarPostsLoader = Future<List<CalendarPostResult>> Function();
 typedef CalendarHistoryLoader = Future<List<CalendarPostResult>> Function(
     DateTime activeSince);
-typedef ScheduledPostRescheduler = Future<ScheduledPostResult> Function(
-  String postId,
-  DateTime scheduledAt,
-);
+typedef ScheduledPostRescheduler = PostRescheduler;
 typedef ScheduledPostCanceller = Future<void> Function(String postId);
 typedef CalendarTimeConverter = DateTime Function(DateTime value);
 typedef CalendarSubscriptionLoader = Future<SubscriptionStatusResult>
@@ -240,10 +235,10 @@ class _CalendarScreenState extends State<CalendarScreen>
   }
 
   String? get _pendingActionLabel => switch (_pendingAction) {
-        _CalendarPendingAction.checkingPlan =>
-          _text('กำลังตรวจสอบแพ็กเกจ...', 'Checking plan...'),
+        _CalendarPendingAction.checkingPlan => postRescheduleStepLabel(
+            context, PostRescheduleStep.checkingPlan),
         _CalendarPendingAction.rescheduling =>
-          _text('กำลังเลื่อนเวลา...', 'Rescheduling...'),
+          postRescheduleStepLabel(context, PostRescheduleStep.saving),
         _CalendarPendingAction.canceling =>
           _text('กำลังยกเลิก...', 'Canceling...'),
         null => null,
@@ -849,7 +844,7 @@ class _CalendarScreenState extends State<CalendarScreen>
 
   void _addPostForDay() {
     if (_isPastDay) {
-      _showScheduleMessage(_text(
+      showPostScheduleMessage(ScaffoldMessenger.of(context), _text(
           'วันที่ผ่านมาแล้ว กรุณาเลือกวันนี้หรือวันถัดไป',
           'This date has passed. Choose today or a later date.'));
       return;
@@ -906,21 +901,11 @@ class _CalendarScreenState extends State<CalendarScreen>
     return null;
   }
 
-  /// The time can change until the post's reschedule lead before its time;
-  /// without a lead (older servers, earlier publishing path) it never closes.
-  bool _canReschedule(CalendarPostResult post) =>
-      _canEditQueue(post) &&
-      postWindowOpen(
-          post.scheduledAt!, _now(), postRescheduleLead(post.changeRules));
-
   /// A waiting post can be canceled until the post's cancel lead before its
   /// time; without a lead it never closes.
   bool _canCancel(CalendarPostResult post) =>
       _canEditQueue(post) &&
       postWindowOpen(post.scheduledAt!, _now(), postCancelLead(post.changeRules));
-
-  String get _rescheduleClosedMessage =>
-      _text(postRescheduleWindowClosedThai, postRescheduleWindowClosedEnglish);
 
   String get _cancelClosedMessage =>
       _text(postCancelWindowClosedThai, postCancelWindowClosedEnglish);
@@ -929,7 +914,7 @@ class _CalendarScreenState extends State<CalendarScreen>
     if (!_canEditQueue(post)) return;
     final generation = _ownerGeneration;
     final owner = PostDeeAuthSessionStore.instance.session.stableUserId;
-    final canReschedule = _canReschedule(post);
+    final canReschedule = canReschedulePost(post, _now());
     final canCancel = _canCancel(post);
     // Post details show the clip and caption, edit the caption and post now
     // (launch audit 2026-12-08, B13); the time and cancel stay here.
@@ -1005,36 +990,55 @@ class _CalendarScreenState extends State<CalendarScreen>
 
   Future<void> _reschedule(CalendarPostResult post) async {
     if (!_canEditQueue(post) || _pendingActionPostId != null) return;
-    if (!_canReschedule(post)) {
-      _showScheduleMessage(_rescheduleClosedMessage, post: post);
-      return;
-    }
     final ownerUserId = PostDeeAuthSessionStore.instance.session.stableUserId;
     final generation = _ownerGeneration;
+    bool owned() => _loadStillOwned(generation, ownerUserId);
 
-    setState(() {
-      _pendingActionPostId = post.id;
-      _pendingAction = _CalendarPendingAction.checkingPlan;
-    });
     try {
-      final subscription = await _loadScheduleSubscription();
-      if (!mounted || !_loadStillOwned(generation, ownerUserId)) return;
-      final limit = subscription.scheduleAheadLimit;
-      if (!subscription.canSchedule || limit == null) {
-        _showScheduleMessage(
-            getSchedulePaidPlanMessage(languageCode: _languageCode),
-            tone: PostDeeToastTone.info);
-        return;
-      }
-      setState(() => _pendingAction = null);
-      await _rescheduleWhileLocked(post, limit, ownerUserId, generation);
-    } catch (_) {
-      if (mounted && _loadStillOwned(generation, ownerUserId)) {
-        _showScheduleMessage(getScheduleSubscriptionUnavailableMessage(
-            languageCode: _languageCode));
-      }
+      final updated = await reschedulePostWithPickers(
+        context,
+        post: post,
+        currentTime: _toLocalTime(post.scheduledAt!),
+        now: _now,
+        isCurrent: owned,
+        loadSubscription:
+            widget.loadSubscription ?? _apiClient.loadCurrentSubscription,
+        reschedulePost: widget.reschedulePost ?? _apiClient.reschedulePost,
+        readPost: widget.loadPost ?? _apiClient.getPostById,
+        onStep: (step) => setState(() {
+          _pendingActionPostId = post.id;
+          _pendingAction = switch (step) {
+            PostRescheduleStep.checkingPlan =>
+              _CalendarPendingAction.checkingPlan,
+            PostRescheduleStep.choosing => null,
+            PostRescheduleStep.saving => _CalendarPendingAction.rescheduling,
+          };
+        }),
+      );
+      if (updated == null || !mounted || !owned()) return;
+      final updatedPost = rescheduledPost(post, updated);
+      if (updatedPost.userId != null && updatedPost.userId != _ownerId) return;
+      _postMutationGeneration += 1;
+      final updatedTime = _calendarTimeFor(updatedPost);
+      setState(() {
+        _posts = [
+          for (final currentPost in _posts)
+            if (currentPost.id == updatedPost.id) updatedPost else currentPost,
+        ]..sort((left, right) =>
+            _calendarTimeFor(left).compareTo(_calendarTimeFor(right)));
+        _selectedDay =
+            DateTime(updatedTime.year, updatedTime.month, updatedTime.day);
+        _visibleMonth = DateTime(updatedTime.year, updatedTime.month);
+        // Keep the action locked until refresh finishes, but stop the spinner
+        // once the mutation itself has completed.
+        _pendingAction = null;
+      });
+      await _loadPosts();
+      if (!mounted || !owned()) return;
+      showPostRescheduled(ScaffoldMessenger.of(context), post,
+          _toLocalTime(updated.scheduledAt), _languageCode);
     } finally {
-      if (mounted && _loadStillOwned(generation, ownerUserId)) {
+      if (mounted && owned()) {
         setState(() {
           _pendingActionPostId = null;
           _pendingAction = null;
@@ -1043,205 +1047,10 @@ class _CalendarScreenState extends State<CalendarScreen>
     }
   }
 
-  Future<SubscriptionStatusResult> _loadScheduleSubscription() =>
-      (widget.loadSubscription ?? _apiClient.loadCurrentSubscription)();
-
-  /// With [post] the message shows that post's clip.
-  void _showScheduleMessage(String message,
-          {PostDeeToastTone tone = PostDeeToastTone.error,
-          CalendarPostResult? post}) =>
-      ScaffoldMessenger.of(context).showSnackBar(postDeeToast(Text(message),
-          icon: post == null ? Icons.calendar_month_rounded : null,
-          picture: post == null ? null : PostDeeNoticeClip(post: post),
-          tone: tone));
-
-  Future<void> _rescheduleWhileLocked(CalendarPostResult post, Duration limit,
-      String? ownerUserId, int generation) async {
-    final current = _toLocalTime(post.scheduledAt!);
-    final currentNow = _now();
-    final today = DateTime(
-      currentNow.year,
-      currentNow.month,
-      currentNow.day,
-    );
-    final lastDate = today.add(limit);
-    final currentDate = DateTime(current.year, current.month, current.day);
-    final initialDate = currentDate.isBefore(today)
-        ? today
-        : currentDate.isAfter(lastDate)
-            ? lastDate
-            : currentDate;
-    final date = await showDatePicker(
-      context: context,
-      initialDate: initialDate,
-      firstDate: today,
-      lastDate: lastDate,
-    );
-    if (date == null || !mounted || !_loadStillOwned(generation, ownerUserId)) {
-      return;
-    }
-
-    final time = await showPostDeeTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(current),
-      date: date,
-      languageCode: _languageCode,
-    );
-    if (time == null || !mounted || !_loadStillOwned(generation, ownerUserId)) {
-      return;
-    }
-
-    final next =
-        DateTime(date.year, date.month, date.day, time.hour, time.minute);
-    final subscription = await _loadScheduleSubscription();
-    if (!mounted || !_loadStillOwned(generation, ownerUserId)) return;
-    if (!subscription.canSchedule || subscription.scheduleAheadLimit == null) {
-      _showScheduleMessage(
-          getSchedulePaidPlanMessage(languageCode: _languageCode),
-          tone: PostDeeToastTone.info);
-      return;
-    }
-    final validationNow = _now();
-
-    // The pickers may have stayed open until the post was too close to move.
-    if (!_canReschedule(post)) {
-      _showScheduleMessage(_rescheduleClosedMessage, post: post);
-      return;
-    }
-
-    if (!next.isAfter(validationNow)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        postDeeToast(
-            Text(_text('เวลาที่เลื่อนต้องเป็นเวลาในอนาคต',
-                'The rescheduled time must be in the future.')),
-            picture: PostDeeNoticeClip(post: post),
-            tone: PostDeeToastTone.error),
-      );
-      return;
-    }
-
-    if (!subscription.allowsScheduleAt(next, now: validationNow)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        postDeeToast(
-            Text(subscription.scheduleLimitMessage(
-                rescheduling: true, languageCode: _languageCode)),
-            picture: PostDeeNoticeClip(post: post),
-            tone: PostDeeToastTone.info),
-      );
-      return;
-    }
-
-    setState(() {
-      _pendingActionPostId = post.id;
-      _pendingAction = _CalendarPendingAction.rescheduling;
-    });
-
-    try {
-      final reschedulePost = widget.reschedulePost ?? _apiClient.reschedulePost;
-      if (!mounted || !_loadStillOwned(generation, ownerUserId)) return;
-      final updated = await reschedulePost(post.id, next);
-      final updatedPost = CalendarPostResult(
-        id: updated.id,
-        caption: updated.caption,
-        updatedAt: updated.updatedAt,
-        platformSettings: updated.platformSettings,
-        videoS3Key: updated.videoS3Key,
-        platforms: updated.platforms,
-        status: updated.status,
-        createdAt: updated.createdAt,
-        scheduledAt: updated.scheduledAt,
-        publishedAt: updated.publishedAt,
-        platformResults: updated.platformResults,
-        userId: updated.userId,
-        videoUrl: post.videoUrl,
-        coverImageUrl: post.coverImageUrl,
-        coverImageS3Key: post.coverImageS3Key,
-        coverFrameTimeMs: post.coverFrameTimeMs,
-        thumbnailUrl: post.thumbnailUrl,
-        mediaDeletedAt: post.mediaDeletedAt,
-        changeRules: updated.changeRules,
-        // Rescheduling never moves a post to another account set.
-        accountSet: post.accountSet,
-      );
-      if (!mounted || !_loadStillOwned(generation, ownerUserId)) return;
-      if (updatedPost.userId != null && updatedPost.userId != _ownerId) return;
-      _postMutationGeneration += 1;
-      if (mounted) {
-        final updatedTime = _calendarTimeFor(updatedPost);
-        setState(() {
-          _posts = [
-            for (final currentPost in _posts)
-              if (currentPost.id == updatedPost.id)
-                updatedPost
-              else
-                currentPost,
-          ]..sort((left, right) =>
-              _calendarTimeFor(left).compareTo(_calendarTimeFor(right)));
-          _selectedDay = DateTime(
-            updatedTime.year,
-            updatedTime.month,
-            updatedTime.day,
-          );
-          _visibleMonth = DateTime(updatedTime.year, updatedTime.month);
-        });
-      }
-    } on ApiException catch (error) {
-      if (mounted && _loadStillOwned(generation, ownerUserId)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          postDeeToast(
-            Text(
-              isPublishingUnavailable(error)
-                  ? getPublishingUnavailableActionMessage(
-                      languageCode: _languageCode)
-                  : error.code == postEditWindowClosedCode
-                  ? _rescheduleClosedMessage
-                  : postScheduleApiErrorMessage(error,
-                          plan: subscription.plan,
-                          rescheduling: true,
-                          languageCode: _languageCode) ??
-                      _text('เลื่อนเวลาไม่สำเร็จ ลองใหม่อีกครั้ง',
-                          'Could not reschedule. Please try again.'),
-            ),
-            picture: PostDeeNoticeClip(post: post),
-            tone: PostDeeToastTone.error,
-          ),
-        );
-      }
-      return;
-    } catch (_) {
-      if (mounted && _loadStillOwned(generation, ownerUserId)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          postDeeToast(
-              Text(_text('เลื่อนเวลาไม่สำเร็จ ลองใหม่อีกครั้ง',
-                  'Could not reschedule. Please try again.')),
-              picture: PostDeeNoticeClip(post: post),
-              tone: PostDeeToastTone.error),
-        );
-      }
-      return;
-    }
-
-    if (!mounted || !_loadStillOwned(generation, ownerUserId)) return;
-    // Keep the action locked until refresh finishes, but stop the spinner
-    // once the mutation itself has completed.
-    setState(() => _pendingAction = null);
-    await _loadPosts();
-    if (!mounted || !_loadStillOwned(generation, ownerUserId)) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      postDeeToast(
-          Text(_text(
-              'เลื่อนเป็น ${_formatDate(next)} ${_formatTime(next)}',
-              'Rescheduled to ${_formatDate(next)} ${_formatTime(next)}')),
-          picture: PostDeeNoticeClip(post: post),
-          tone: PostDeeToastTone.success),
-    );
-  }
-
   Future<void> _cancel(CalendarPostResult post) async {
     if (!_canEditQueue(post) || _pendingActionPostId != null) return;
     if (!_canCancel(post)) {
-      _showScheduleMessage(_cancelClosedMessage, post: post);
+      showPostScheduleMessage(ScaffoldMessenger.of(context), _cancelClosedMessage, post: post);
       return;
     }
     final generation = _ownerGeneration;
@@ -1273,7 +1082,7 @@ class _CalendarScreenState extends State<CalendarScreen>
     }
     // The dialog may have stayed open until the post was about to go out.
     if (!_canCancel(post)) {
-      _showScheduleMessage(_cancelClosedMessage, post: post);
+      showPostScheduleMessage(ScaffoldMessenger.of(context), _cancelClosedMessage, post: post);
       return;
     }
 

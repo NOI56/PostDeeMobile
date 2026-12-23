@@ -285,6 +285,110 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  // Whole-code check 2026-12-23, item 6: the one-hour limit is for the
+  // repeating timer; back after longer, Home kept saying "waiting".
+  for (final covered in [false, true]) {
+    testWidgets(
+        'back two hours after the post time reads once'
+        '${covered ? ', when the page over Home closes' : ''}',
+        (tester) async {
+      final clock = _Clock(DateTime(2026, 12, 8, 9));
+      final signal = PostResultSignal();
+      addTearDown(signal.close);
+      final scheduledAt = clock.now.add(const Duration(minutes: 1));
+      var answer = [_post(scheduledAt)];
+      var reads = 0;
+      await tester.pumpWidget(_home(
+          loadPosts: () async {
+            reads++;
+            return answer;
+          },
+          signal: signal,
+          clock: clock));
+      await _settle(tester, clock);
+      if (covered) {
+        unawaited(Navigator.of(tester.element(find.byType(HomeScreen))).push(
+            MaterialPageRoute<void>(builder: (_) => const Text('Cover'))));
+        await _settle(tester, clock);
+      }
+      expect(reads, 1);
+
+      Future<void> leaveFor(Duration away) async {
+        for (final state in const [
+          AppLifecycleState.inactive,
+          AppLifecycleState.hidden,
+          AppLifecycleState.paused,
+        ]) {
+          tester.binding.handleAppLifecycleStateChanged(state);
+        }
+        await tester.pump();
+        clock.now = clock.now.add(away);
+        _resume(tester.binding);
+        await _settle(tester, clock);
+      }
+
+      await leaveFor(const Duration(hours: 2));
+      if (covered) {
+        expect(reads, 1);
+        Navigator.of(tester.element(find.text('Cover'))).pop();
+        await _settle(tester, clock);
+      }
+      expect(reads, 2);
+      // Still waiting in that answer: the late post is not read again on
+      // its own, nor each time the app comes back.
+      await _advance(tester, clock, const Duration(minutes: 5));
+      await leaveFor(const Duration(minutes: 5));
+      expect(reads, 2);
+
+      answer = [_post(scheduledAt, status: 'PUBLISHED')];
+      signal.notify(_postId, ownerUserId: _owner);
+      await _settle(tester, clock);
+      expect(_rowTone(tester), PostStatusTone.done);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('back after two hours without internet, the read is retried',
+      (tester) async {
+    final clock = _Clock(DateTime(2026, 12, 8, 9));
+    final signal = PostResultSignal();
+    addTearDown(signal.close);
+    final scheduledAt = clock.now.add(const Duration(minutes: 1));
+    var answer = [_post(scheduledAt)];
+    var offline = false;
+    var reads = 0;
+    await tester.pumpWidget(_home(
+        loadPosts: () async {
+          reads++;
+          if (offline) throw StateError('offline');
+          return answer;
+        },
+        signal: signal,
+        clock: clock));
+    await _settle(tester, clock);
+    for (final state in const [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump();
+    clock.now = clock.now.add(const Duration(hours: 2));
+    offline = true;
+    _resume(tester.binding);
+    await _settle(tester, clock);
+    expect(reads, 2);
+    expect(_rowTone(tester), PostStatusTone.waiting);
+
+    offline = false;
+    answer = [_post(scheduledAt, status: 'PUBLISHED')];
+    await _advance(tester, clock, const Duration(seconds: 31));
+    await _settle(tester, clock);
+    expect(reads, 3);
+    expect(_rowTone(tester), PostStatusTone.done);
+  });
+
   testWidgets(
       'another account ignores the result and a late read never lands',
       (tester) async {

@@ -42,6 +42,14 @@ bool _sendingCounts(PostSummaryResult post, DateTime now,
     now.difference(post.scheduledAt ?? post.createdAt) <
         scheduledPostRecheckLateLimit;
 
+/// Whether a waiting post whose time has passed is worth a read: soon after
+/// its time, or while the list was not read since.
+bool _passedTimeCounts(
+        DateTime scheduledAt, DateTime now, DateTime? lastReadAt) =>
+    now.difference(scheduledAt) < scheduledPostRecheckLateLimit ||
+    (lastReadAt != null &&
+        lastReadAt.isBefore(scheduledAt.add(scheduledPostRecheckSettle)));
+
 /// How long a list that shows these posts' send status should wait before it
 /// reads them again on its own, or null when nothing on it is about to
 /// change (no timer at all).
@@ -51,12 +59,16 @@ bool _sendingCounts(PostSummaryResult post, DateTime now,
 ///   [scheduledPostRecheckSettle] after its time.
 /// - A scheduled post whose time has passed but that still shows as waiting:
 ///   every [postStatusRecheckCadence], until
-///   [scheduledPostRecheckLateLimit] after its time.
+///   [scheduledPostRecheckLateLimit] after its time. Later than that only
+///   while no read since its time succeeded ([lastReadAt], when the last
+///   good read started), so a read that failed when the app came back is
+///   tried again.
 ///
 /// Never shorter than one second.
 Duration? postStatusRecheckDelay(
   Iterable<PostSummaryResult> posts, {
   required DateTime now,
+  DateTime? lastReadAt,
   bool limitSendingAge = false,
 }) {
   Duration? soonest;
@@ -79,7 +91,7 @@ Duration? postStatusRecheckDelay(
     if (untilCheck > scheduledPostRecheckLookahead) continue;
     if (untilCheck > Duration.zero) {
       consider(untilCheck);
-    } else if (now.difference(scheduledAt) < scheduledPostRecheckLateLimit) {
+    } else if (_passedTimeCounts(scheduledAt, now, lastReadAt)) {
       consider(postStatusRecheckCadence);
     }
   }
@@ -88,11 +100,14 @@ Duration? postStatusRecheckDelay(
 
 /// Whether a post on the list may show an old status now: it is sending, or
 /// it is scheduled and its time (plus [scheduledPostRecheckSettle]) has
-/// passed within the last [scheduledPostRecheckLateLimit]. Used when the app
-/// comes back to the front, to read at once instead of at the next timer.
+/// passed, either within the last [scheduledPostRecheckLateLimit] or since
+/// the list was last read ([lastReadAt], when that read started). Used when
+/// the app comes back to the front, to read at once instead of at the next
+/// timer; however long the app was away, a passed time causes one read.
 bool postStatusMayHaveChanged(
   Iterable<PostSummaryResult> posts, {
   required DateTime now,
+  DateTime? lastReadAt,
   bool limitSendingAge = false,
 }) =>
     posts.any((post) {
@@ -101,6 +116,6 @@ bool postStatusMayHaveChanged(
       }
       if (!_isWaitingForItsTime(post)) return false;
       final scheduledAt = post.scheduledAt!;
-      return !scheduledAt.add(scheduledPostRecheckSettle).isAfter(now) &&
-          now.difference(scheduledAt) < scheduledPostRecheckLateLimit;
+      if (scheduledAt.add(scheduledPostRecheckSettle).isAfter(now)) return false;
+      return _passedTimeCounts(scheduledAt, now, lastReadAt);
     });

@@ -11,10 +11,10 @@ typedef _OpenSendsAnswer = ({bool arrived, bool unsure});
 extension _WebComposerFormAndSets on _WebComposerScreenState {
   // ------------------------------------------------------------ form memory
 
-  /// Keeps the caption and channels on this device. Channels brought back
-  /// but not yet shown keep their saved value until the list arrives.
+  /// Keeps the caption, channels and time on this device. Channels brought
+  /// back but not yet shown keep their saved value until the list arrives.
   void _rememberForm() {
-    if (_result != null) return;
+    if (_result != null || _left) return;
     final pending = _pendingRestore;
     _formMemory.save(
       caption: _caption.text,
@@ -28,15 +28,16 @@ extension _WebComposerFormAndSets on _WebComposerScreenState {
           : _sets == null
               ? null
               : _postSet?.setNumber,
+      scheduledAt: _scheduledAt,
       openSends: _openSends,
       clipBytes: _clipBytes,
     );
   }
 
-  /// Brings back the caption and channels an earlier visit left unfinished
-  /// (a tab closed by accident), unless the member already started or the
-  /// page has its own ("post again", no [bringBack]). Only then it asks about
-  /// the sends that visit had no answer to: the answer can take its time.
+  /// Brings back the caption, channels and time an earlier visit left
+  /// unfinished (a tab closed by accident), unless the member already started
+  /// or the page has its own ("post again", no [bringBack]). Only then it asks
+  /// about the sends that visit had no answer to: the answer can take its time.
   Future<void> _restoreForm({required bool bringBack}) async {
     final WebComposerSavedForm? saved;
     try {
@@ -56,12 +57,13 @@ extension _WebComposerFormAndSets on _WebComposerScreenState {
       _pendingRestore = saved;
       _restoredWithChannels = false;
       _formerClipBytes = saved.clipBytes;
+      _bringBackTime(saved.scheduledAt);
       _caption.text = saved.caption;
       _update(() {
-        if (_openSends.where(_isAgain).firstOrNull case final send?) {
-          _bringBackTime(send.scheduledAt);
-          // Known without asking, so no channel is ticked and sent twice.
-          if (send.isReminderHalf) _sayArrived(send);
+        // Known without asking, so no channel is ticked and sent twice.
+        if (_openSends.where(_isAgain).firstOrNull case final send?
+            when send.isReminderHalf) {
+          _sayArrived(send);
         }
         if (_connections != null) _applyConnections();
       });
@@ -139,13 +141,16 @@ extension _WebComposerFormAndSets on _WebComposerScreenState {
     return pending == null ? _accountSetForRequest : pending.accountSet;
   }
 
-  /// The rest of a scheduled post must not go out at once. A time that has
-  /// passed is not brought back.
+  /// What was to go out later must not go out at once. A day the page was
+  /// opened for stays, and a time that has passed is not brought back.
   void _bringBackTime(DateTime? at) {
-    if (at == null || !at.isAfter(widget.now())) return;
-    _broughtBackTime = at;
+    if (at == null) return;
+    final day = _requestedDay() ?? at;
+    final time = DateTime(day.year, day.month, day.day, at.hour, at.minute);
+    if (!time.isAfter(widget.now())) return;
+    _broughtBackTime = time;
     _scheduled = true;
-    _scheduleDate = DateTime(at.year, at.month, at.day);
+    _scheduleDate = DateTime(day.year, day.month, day.day);
     _scheduleTime = TimeOfDay.fromDateTime(at);
   }
 
@@ -165,7 +170,8 @@ extension _WebComposerFormAndSets on _WebComposerScreenState {
     var arrived = false;
     var unsure = false;
     for (final (index, send) in sends.indexed) {
-      if (!mounted) break;
+      // An answer nobody can see any more is for the next visit.
+      if (!mounted || _left) break;
       final reached = answers[index];
       if (reached == null) {
         unsure = unsure || _mayRepeat(send);
@@ -224,8 +230,8 @@ extension _WebComposerFormAndSets on _WebComposerScreenState {
 
   /// PostDee has [reached] of [send] and not the rest; the page says so above
   /// the caption. A form that is that send once more loses those channels, and
-  /// is emptied when it came back for nothing else and no AI caption is being
-  /// written for it, which costs a credit. The reminder half keeps the
+  /// is emptied when it came back for nothing else. An AI caption costs a
+  /// credit, so a page with one stays as it is. The reminder half keeps the
   /// name, so both show as one post; anything else that is left gets a new one,
   /// since the server takes the name of a reminder post only once.
   void _takeOff(WebComposerOpenSend send, Iterable<WebComposerPostGroup> reached,
@@ -252,6 +258,7 @@ extension _WebComposerFormAndSets on _WebComposerScreenState {
     if (again &&
         !failed &&
         !_generatingCaption &&
+        _aiResult == null &&
         _restoredWithChannels != null &&
         _hasWordsOf(send) &&
         (at == null || at == send.scheduledAt) &&

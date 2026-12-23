@@ -13,15 +13,16 @@ import 'web_composer_text.dart';
 /// What the website's create-post page keeps on this device while a post is
 /// written, so a tab closed by accident does not lose it (competitor study
 /// 2026-12-22): the caption, the chosen channels and the account set they
-/// belong to, and the sends PostDee has not answered, if any. Never the video
-/// (a browser cannot keep a file), TikTok's choices (TikTok asks for them
-/// per clip) or other channel settings.
+/// belong to, the posting time, and the sends PostDee has not answered, if
+/// any. Never the video (a browser cannot keep a file), TikTok's choices
+/// (TikTok asks for them per clip) or other channel settings.
 @immutable
 class WebComposerSavedForm {
   const WebComposerSavedForm({
     required this.caption,
     this.platforms = const [],
     this.accountSet,
+    this.scheduledAt,
     this.openSends = const [],
     this.clipBytes,
   });
@@ -35,6 +36,9 @@ class WebComposerSavedForm {
   /// The account set the channels belong to; null while account sets are
   /// off.
   final int? accountSet;
+
+  /// The posting time chosen; null for "post now".
+  final DateTime? scheduledAt;
 
   /// Sends whose answer never came, the last one first.
   final List<WebComposerOpenSend> openSends;
@@ -51,6 +55,7 @@ class WebComposerSavedForm {
             if (!sent.contains(platform)) platform,
         ],
         accountSet: accountSet,
+        scheduledAt: scheduledAt,
         openSends: openSends,
         clipBytes: clipBytes,
       );
@@ -60,6 +65,8 @@ class WebComposerSavedForm {
         'caption': caption,
         'platforms': platforms,
         if (accountSet != null) 'accountSet': accountSet,
+        if (scheduledAt case final at?)
+          'scheduledAt': at.toUtc().toIso8601String(),
         if (openSends.isNotEmpty)
           'openSends': [for (final send in openSends) send.toJson()],
         if (clipBytes != null) 'clipBytes': clipBytes,
@@ -72,6 +79,7 @@ class WebComposerSavedForm {
     final platforms = raw['platforms'];
     final accountSet = raw['accountSet'];
     final clipBytes = raw['clipBytes'];
+    final rawTime = raw['scheduledAt'];
     final rawSends = raw['openSends'];
     final openSends = [
       if (rawSends is List)
@@ -89,6 +97,8 @@ class WebComposerSavedForm {
             if (value is String) value,
       ],
       accountSet: accountSet is int && accountSet > 0 ? accountSet : null,
+      scheduledAt:
+          rawTime is String ? DateTime.tryParse(rawTime)?.toLocal() : null,
       openSends: openSends,
       clipBytes: clipBytes is int ? clipBytes : null,
     );
@@ -203,6 +213,7 @@ class WebComposerFormMemory {
     required String caption,
     required Iterable<String> platforms,
     int? accountSet,
+    DateTime? scheduledAt,
     List<WebComposerOpenSend> openSends = const [],
     int? clipBytes,
   }) {
@@ -216,6 +227,7 @@ class WebComposerFormMemory {
         caption: caption,
         platforms: List.unmodifiable(platforms),
         accountSet: accountSet,
+        scheduledAt: scheduledAt,
         openSends: openSends,
         clipBytes: clipBytes);
     final encoded = jsonEncode(form.toJson());

@@ -254,6 +254,8 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   WebComposerSavedForm? _pendingRestore;
   bool? _restoredWithChannels;
   int? _formerClipBytes;
+  // The page closes, which takes a moment: nothing is kept or told any more.
+  bool _left = false;
 
   @override
   void initState() {
@@ -1128,6 +1130,12 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     return null;
   }
 
+  /// The member's own change of the time, kept for the next visit too.
+  void _changeSchedule(VoidCallback change) {
+    setState(change);
+    _rememberForm();
+  }
+
   Future<void> _startSchedule() async {
     if (_busy) return;
     final problem = await _schedulePlanProblem();
@@ -1136,7 +1144,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       setState(() => _scheduleError = problem);
       return;
     }
-    setState(() {
+    _changeSchedule(() {
       _scheduleError = null;
       _scheduled = true;
       final day = _scheduleDate ?? addCalendarDays(_today(), 1);
@@ -1158,7 +1166,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
 
   void _setScheduleDay(int daysFromToday) {
     if (_busy) return;
-    setState(() {
+    _changeSchedule(() {
       _scheduleDate = addCalendarDays(_today(), daysFromToday);
       _scheduleTime ??= _suggestedTime(_scheduleDate!);
     });
@@ -1166,7 +1174,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
 
   void _setScheduleTime(TimeOfDay time) {
     if (_busy) return;
-    setState(() {
+    _changeSchedule(() {
       _scheduleDate ??= addCalendarDays(_today(), 1);
       _scheduleTime = time;
     });
@@ -1204,7 +1212,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       lastDate: last,
     );
     if (picked == null || !mounted) return;
-    setState(() {
+    _changeSchedule(() {
       _scheduleDate = DateTime(picked.year, picked.month, picked.day);
       _scheduleTime ??= _suggestedTime(_scheduleDate!);
     });
@@ -1689,7 +1697,11 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       // dropping the form and pops `true` after a post was accepted.
       canPop: !_dirty && _phase == _SubmitPhase.idle && !_postedSomething,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) unawaited(_requestClose());
+        if (didPop) {
+          _left = true;
+        } else {
+          unawaited(_requestClose());
+        }
       },
       child: WebComposerDropTarget(
         listen: widget.listenForFileDrops,
@@ -2293,7 +2305,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
                 enabled: !_busy,
                 showTitle: false,
                 keyPrefix: 'web-composer',
-                onPostNow: () => setState(() {
+                onPostNow: () => _changeSchedule(() {
                   _scheduled = false;
                   _scheduleError = null;
                 }),

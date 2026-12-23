@@ -142,6 +142,15 @@ bool _switchOn(WidgetTester tester, String platform) => tester
     .widget<SwitchListTile>(_key('web-composer-channel-$platform'))
     .value;
 
+/// The posting time the summary shows.
+String _timeText(WidgetTester tester) => tester
+    .widgetList<Text>(find.descendant(
+        of: _key('web-composer-summary-time'),
+        matching: find.byType(Text),
+        matchRoot: true))
+    .map((text) => text.data ?? text.textSpan?.toPlainText() ?? '')
+    .join(' ');
+
 /// Another clip than [webVideo]: another number of bytes.
 XFile otherVideo() => webVideo(name: 'pancakes.mp4', bytes: 9 * 1024 * 1024);
 
@@ -166,6 +175,7 @@ void main() {
       Set<String> postAgainChannels = const {'INSTAGRAM_REELS'},
       PlatformPublishSettings? postAgainSettings,
       Future<WebVideoProbe> Function(XFile file)? probe,
+      DateTime? day,
       VoidCallback? onOpenCalendar}) async {
     useWebLayout();
     setWebScreen(tester, const Size(1280, 2600));
@@ -195,6 +205,7 @@ void main() {
         initialPlatformApiValues:
             postAgainCaption == null ? const {} : postAgainChannels,
         initialPlatformSettings: postAgainSettings,
+        initialScheduleDate: day,
       ),
     )));
     await tester.pumpAndSettle();
@@ -356,6 +367,31 @@ void main() {
     expect(await stored(), isNull);
   });
 
+  testWidgets('words thrown away do not come back with a late answer',
+      (tester) async {
+    server.lostAnswers = 1;
+    await open(tester);
+    await send(tester);
+    await closeTab(tester);
+
+    server.lookupGate = Completer<void>();
+    await open(tester);
+    await write(tester, 'Mango sticky rice, fresh');
+    await tapKey(tester, 'web-composer-close');
+    await tester.tap(find.text('Leave'));
+    await tester.pump();
+    expect(_key('web-composer-screen'), findsOneWidget,
+        reason: 'still closing');
+    server.lookupGate!.complete();
+    await tester.pumpAndSettle();
+    expect(await stored(), isNot(contains('fresh')));
+
+    await open(tester);
+    expect(_captionText(tester), isEmpty);
+    expect(findDisplayText(reached), findsOneWidget,
+        reason: 'nobody saw it on the page that closed');
+  });
+
   testWidgets('a post again page tells it too', (tester) async {
     server.lostAnswers = 1;
     await open(tester, postAgainCaption: 'Mango sticky rice');
@@ -450,6 +486,29 @@ void main() {
       server.captionGate!.complete();
       await tester.pumpAndSettle();
       expect(_key('web-composer-change-video'), findsOneWidget);
+      expect(find.textContaining('Fresh mango sticky rice'), findsWidgets,
+          reason: 'its credit is spent');
+    });
+
+    testWidgets('one not chosen yet keeps it too', (tester) async {
+      server.lostAnswers = 1;
+      await open(tester);
+      await send(tester);
+      await closeTab(tester);
+
+      server.lookupError = TimeoutException('offline');
+      await open(tester);
+      await pickWebVideo(tester, picker, webVideo());
+      await tapKey(tester, 'web-composer-ai-caption');
+      expect(find.textContaining('Fresh mango sticky rice'), findsWidgets);
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      server.lookupError = null;
+      await tapKey(tester, 'web-composer-submit');
+      expect(findDisplayText(alreadySent), findsOneWidget);
+      expect(_switchOn(tester, 'INSTAGRAM_REELS'), isFalse);
+      expect(_key('web-composer-change-video'), findsOneWidget);
+      await tapKey(tester, 'web-composer-ai-reopen-result');
       expect(find.textContaining('Fresh mango sticky rice'), findsWidgets,
           reason: 'its credit is spent');
     });
@@ -1186,6 +1245,43 @@ void main() {
       expect(_key('web-composer-success'), findsOneWidget);
       expect(server.made.values.last.scheduledAt, isNull);
     }
+
+    testWidgets('is the one the form had last', (tester) async {
+      server.lookupError = TimeoutException('offline');
+      await sendScheduled(tester);
+      await open(tester);
+      expect(_timeText(tester), contains('18:30'));
+      await tapKey(tester, 'web-composer-schedule-time-0900');
+      await closeTab(tester);
+      await open(tester);
+      expect(_timeText(tester), contains('24 Dec · 09:00'));
+      await tapKey(tester, 'web-composer-schedule-now');
+      await closeTab(tester);
+      await open(tester);
+      expect(_timeText(tester), contains('Post now'));
+    });
+
+    testWidgets('keeps the day the page was opened for', (tester) async {
+      server.lookupError = TimeoutException('offline');
+      await sendScheduled(tester);
+      await open(tester, day: DateTime(2026, 12, 30));
+      expect(_timeText(tester), contains('30 Dec · 18:30'));
+      server.lookupError = null;
+      await clearAndSend(tester);
+    });
+
+    testWidgets('comes back with a form that was never sent',
+        (tester) async {
+      await open(tester);
+      await write(tester, 'Mango sticky rice');
+      await toggleChannel(tester, 'INSTAGRAM_REELS');
+      await tapKey(tester, 'web-composer-schedule-later');
+      await closeTab(tester);
+      await open(tester);
+      expect(_captionText(tester), 'Mango sticky rice');
+      expect(_timeText(tester), contains('24 Dec · 18:30'),
+          reason: 'never at once although a time was set');
+    });
 
     testWidgets('goes with Clear after the words changed', (tester) async {
       await sendScheduled(tester);

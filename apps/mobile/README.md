@@ -20,11 +20,12 @@
   account set and the size of its clip. It asks the server about them when it
   opens and, unless Post only tries the same again, before anything leaves. It
   says that the post arrived, or which channels it was not sent to, before the
-  next one goes out, and leaves only the rest on the page, at the time it was
-  scheduled for. A post the server holds as failed is told as failed and can be
-  sent again. While the server cannot say, what may be the same post waits; any
-  other one goes out under a name of its own (`web_composer_open_send.dart`,
-  `web_composer_form_and_sets.dart`).
+  next one goes out, and leaves only the rest on the page. A post the server
+  holds as failed is told as failed and can be sent again. While the server
+  cannot say, what may be the same post waits; any other one goes out under a
+  name of its own (`web_composer_open_send.dart`,
+  `web_composer_form_and_sets.dart`). A form brought back after a closed tab
+  now has its posting time too; before, it came back as "post now".
 - Disconnecting a channel says what happens: its scheduled posts are not sent,
   their credits come back, and connecting again does not bring them back.
 - Reminder posts: Home lists every one that waits for the seller, the phone's

@@ -90,7 +90,7 @@ a { color: var(--accent); font-weight: 600; overflow-wrap: anywhere; }
 <ul>
 <li><strong>หลักฐานการลบ:</strong> รหัสบัญชีภายใน เวลาที่ยืนยันการลบ
 และกรณีขอลบทางอีเมล บันทึกว่าทีมงานคนใดดำเนินการและเหตุผล
-เก็บไว้ต่อไปเพื่อยืนยันว่าลบครบและกันการทำรายการซ้ำ ไม่มีอีเมล ชื่อ หรือเนื้อหาของคุณ</li>
+เก็บไม่เกิน 3 ปีหลังการลบ เพื่อยืนยันว่าลบครบและกันการทำรายการซ้ำ ไม่มีอีเมล ชื่อ หรือเนื้อหาของคุณ</li>
 <li><strong>เลขรายการซื้อเครดิตเพิ่ม:</strong> เก็บไว้โดยไม่ผูกกับบัญชี
 เพื่อกันไม่ให้นำใบเสร็จเดิมมาใช้ซ้ำ</li>
 <li><strong>รหัสทางเดียวของเบอร์โทรที่ยืนยันแล้ว:</strong> ถ้าคุณใช้แพ็กเกจฟรีและยืนยันเบอร์โทร
@@ -128,7 +128,7 @@ saved channel sets, uploaded videos and covers, Store link page and images, soci
 balances, and the device details used to send you notifications.</p>
 <h3>Kept</h3>
 <p>An internal account ID and deletion timestamp as proof of deletion (for email requests,
-also which team member processed it and why); add-on purchase
+also which team member processed it and why), kept for no longer than 3 years after the deletion; add-on purchase
 transaction IDs, unlinked from you, to prevent receipt reuse; if you verified a phone number
 on the free plan, a one-way code made from that number (not the number itself) and the dates
 and number of your free welcome credits, unlinked from the deleted account, so each number can claim the

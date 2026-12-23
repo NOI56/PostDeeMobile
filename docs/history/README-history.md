@@ -14,6 +14,18 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Terms and Privacy Policy 1.5: every post is public (2026-12-23, local candidate)
+
+- The legal texts still offered private, unlisted and draft posts, which the app
+  dropped on 2026-12-15 (PR #690). Terms section 7, Privacy sections 2 and 6
+  (Thai and English) and the in-app summaries in all seven languages now match
+  the app: public everywhere, the free plan chooses a TikTok post's audience, and
+  a TikTok draft is sent only while Direct Post is closed. Stored-data text still
+  covers older installed apps. Both documents are version 1.5, effective
+  24 December 2026: correct that date before Production if it goes out later.
+- `/account-deletion` said the deletion evidence is kept on without an end; it now
+  says at most 3 years, as Privacy Policy section 8 does. Legal pages regenerated.
+
 ## Four smaller faults from the full code check (2026-12-23, local candidate)
 
 - Home's "waiting" after a long absence, the clip editor's second play, the

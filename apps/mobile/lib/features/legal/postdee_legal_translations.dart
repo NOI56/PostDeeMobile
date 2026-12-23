@@ -55,7 +55,7 @@ Bản nháp trên thiết bị này
 - Bản nháp không đồng bộ giữa các thiết bị, nhưng có thể nằm trong bản sao lưu của hệ điều hành tùy cài đặt: trên iOS có thể được sao lưu cùng thiết bị hoặc iCloud, còn ứng dụng Android đã tắt sao lưu dữ liệu ứng dụng.
 - Ứng dụng lưu ảnh xem trước nhỏ của bài đăng và bản nháp (tạo từ ảnh bìa hoặc một khung hình của clip) trong bộ nhớ của ứng dụng trên thiết bị này, tách theo tài khoản, để danh sách hiển thị ngay mà không phải tải lại clip. Ảnh trên thiết bị này theo cùng quy tắc sao lưu như bản nháp và bị xóa khi bạn xóa tài khoản trong ứng dụng. Khi bạn xác nhận đăng, ứng dụng cũng tải lên một ảnh xem trước nhỏ của bài đăng đó (khoảng 288x512 điểm ảnh) để lưu cùng bài đăng; xem phần Lưu giữ và xóa dữ liệu. Ảnh của bản nháp không được gửi đi đâu.
 - Ứng dụng cố gắng xóa bản nháp sau khi PostDee nhận bài đăng vào hàng đợi gửi. Nếu một bước thất bại trước khi bài đăng được nhận vào hàng đợi, bản nháp được giữ lại. Nếu không xóa được tệp, ứng dụng sẽ cảnh báo rằng tệp có thể vẫn còn trên thiết bị.
-- Gửi bản nháp đến TikTok hoặc lưu bản nháp trên Trang Facebook không phải là lưu bản nháp trong thiết bị. Sau khi bạn xác nhận, video được tải lên, đưa vào hàng đợi, tính vào hạn mức và gửi theo yêu cầu của bạn.
+- Trong thời gian tính năng đăng trực tiếp lên TikTok đang tắt, ứng dụng gửi clip đến TikTok dưới dạng bản nháp. Đây không phải là bản nháp trong thiết bị. Sau khi bạn xác nhận, video được tải lên, đưa vào hàng đợi, tính vào hạn mức và gửi theo yêu cầu của bạn.
 
 Cách chúng tôi sử dụng dữ liệu
 - Để bạn đăng nhập, kiểm tra quyền lợi gói dịch vụ và ngăn truy cập trái phép.
@@ -106,7 +106,7 @@ Thay đổi
 
 Liên hệ: postdee.support@gmail.com
 
-Bản đầy đủ bằng tiếng Anh: https://postdee.link/privacy/en (có hiệu lực từ ngày 11 tháng 12 năm 2026)''';
+Bản đầy đủ bằng tiếng Anh: https://postdee.link/privacy/en (có hiệu lực từ ngày 24 tháng 12 năm 2026)''';
 
 const _privacyFilipino =
     '''Ipinapaliwanag ng maikling patakarang ito kung anong impormasyon ang ginagamit ng PostDee, bakit ito ginagamit, at sino ang tumatanggap nito kapag pumipili ka ng video, gumagawa ng caption gamit ang AI, nagkokonekta ng social account, nagpo-post o nagse-schedule, kumokontak sa team, at namamahala ng plan mo.
@@ -130,7 +130,7 @@ Mga draft sa device na ito
 - Hindi nagsi-sync ang mga draft sa ibang device, pero maaaring maisama sa backup ng operating system depende sa mga setting mo: sa iOS, maaaring kasama sa backup ng device o iCloud, samantalang naka-off ang app backup sa Android app.
 - Nag-iimbak ang app ng maliliit na preview image ng iyong mga post at draft (mula sa cover o isang frame ng clip) sa sarili nitong storage sa device na ito, hiwalay bawat account, para agad lumabas ang mga ito sa listahan nang hindi na muling nilo-load ang clip. Sumusunod ang mga image sa device na ito sa parehong patakaran sa backup gaya ng mga draft, at binubura kapag binura mo ang iyong account sa app. Kapag kinumpirma mo ang isang post, ina-upload din ng app ang isang maliit na preview image ng post na iyon (mga 288x512 pixel) para itago kasama ng post; tingnan ang Pag-iingat at pagbura ng data. Hindi ipinapadala kahit saan ang mga image ng draft.
 - Sinusubukan ng app na burahin ang draft matapos tanggapin ng PostDee ang post sa pila ng pagpapadala. Kapag may hakbang na hindi nagtagumpay bago tanggapin sa pila ang post, mananatili ang draft. Kapag hindi mabura ang file, babalaan ka ng app na maaaring nasa device pa ito.
-- Ang pagpapadala ng draft sa TikTok o pag-save ng draft sa Facebook Page ay hindi lokal na draft. Kapag kinumpirma mo, ina-upload ang video, ipinipila, gumagamit ng quota, at ipinapadala ayon sa utos mo.
+- Habang naka-off ang direktang pag-post sa TikTok, ipinapadala ng app ang clip sa TikTok bilang draft. Hindi ito lokal na draft. Kapag kinumpirma mo, ina-upload ang video, ipinipila, gumagamit ng quota, at ipinapadala ayon sa utos mo.
 
 Paano namin ginagamit ang data mo
 - Para makapag-sign in ka, masuri ang mga benepisyong kasama sa plan mo, at maiwasan ang paggamit nang walang pahintulot.
@@ -181,7 +181,7 @@ Mga pagbabago
 
 Makipag-ugnayan: postdee.support@gmail.com
 
-Buong bersyon sa Ingles: https://postdee.link/privacy/en (may bisa mula 11 Disyembre 2026)''';
+Buong bersyon sa Ingles: https://postdee.link/privacy/en (may bisa mula 24 Disyembre 2026)''';
 
 const _termsVietnamese =
     '''Khi sử dụng PostDee, bạn đồng ý với các điều khoản dưới đây và chính sách quyền riêng tư. Nếu không đồng ý, vui lòng không sử dụng dịch vụ.
@@ -202,9 +202,9 @@ Sử dụng dịch vụ
 - Chỉ dùng ứng dụng để đăng nội dung bạn có quyền công bố.
 - Tuân thủ pháp luật và chính sách của từng nền tảng mạng xã hội đã kết nối.
 - Bạn phải tự chọn kênh và kiểm tra chế độ gửi của từng kênh trước khi xác nhận. Ứng dụng không chọn kênh thay bạn.
-- Với TikTok, bạn có thể gửi bản nháp để tiếp tục sửa trong TikTok hoặc, khi PostDee cho phép, đăng trực tiếp theo các tùy chọn đối tượng mới nhất của tài khoản. Khi đăng trực tiếp, bạn chọn đối tượng và việc cho phép bình luận, Duet, Stitch từ các tùy chọn TikTok cung cấp cho tài khoản tại thời điểm đó, cho biết nội dung có mang tính thương mại hay không và phải xác nhận quyền sử dụng nhạc cùng các điều khoản liên quan trước khi gửi. Kết quả đăng có thể cần thời gian trong khi TikTok xử lý bài đăng.
-- Với YouTube Shorts, bạn chọn chế độ hiển thị Private, Unlisted hoặc Public và trả lời các câu hỏi về nội dung dành cho trẻ em và hình ảnh hoặc âm thanh do AI tạo trông như thật.
-- Instagram đăng lên tài khoản đã kết nối, với tùy chọn chia sẻ lên bảng tin. Với Facebook Page Reels, bạn có thể chọn đăng hoặc lưu làm bản nháp. Threads (gói trả phí) không có tùy chọn lưu bản nháp. Nếu chưa xác định được chế độ gửi, đừng xác nhận bài đăng.
+- Bài đăng TikTok được đăng trực tiếp khi PostDee cho phép. Với gói trả phí, bài đăng ở chế độ công khai. Với gói miễn phí, bạn tự chọn ai có thể xem từng bài đăng vì TikTok yêu cầu như vậy. Sau khi gói trả phí kết thúc, bài đăng vẫn ở chế độ công khai cho đến khi bạn kết nối lại tài khoản. Bạn chọn việc cho phép bình luận, Duet, Stitch từ các tùy chọn TikTok cung cấp cho tài khoản tại thời điểm đó, cho biết nội dung có mang tính thương mại hay không và phải xác nhận quyền sử dụng nhạc cùng các điều khoản liên quan trước khi gửi. Kết quả đăng có thể cần thời gian trong khi TikTok xử lý bài đăng. Trong thời gian tính năng đăng trực tiếp đang tắt, ứng dụng gửi clip dưới dạng bản nháp để bạn tự hoàn tất trong TikTok.
+- Bài đăng YouTube Shorts ở chế độ công khai. Bạn trả lời các câu hỏi về nội dung dành cho trẻ em và hình ảnh hoặc âm thanh do AI tạo trông như thật.
+- Instagram, Facebook Page Reels và Threads (gói trả phí) đăng công khai lên tài khoản đã kết nối. Instagram có tùy chọn chia sẻ lên bảng tin. Nếu chưa xác định được chế độ gửi, đừng xác nhận bài đăng.
 - Kênh nhắc đăng (khi được bật) dành cho tài khoản Instagram cá nhân, trang cá nhân Facebook và nhóm Facebook mà PostDee không thể tự động đăng, ở mọi gói. Khi đến giờ, PostDee chỉ nhắc bạn: bạn tự đăng trong ứng dụng đó và chịu trách nhiệm về nội dung đã đăng, rồi trả lời trong PostDee trong vòng 7 ngày là đã đăng hay chưa đăng. PostDee không kiểm tra bài đăng có thực sự lên hay không, và không thể đổi câu trả lời sau đó.
 - Kết quả phụ thuộc vào tài khoản, nền tảng đích và sự phê duyệt mà nền tảng đó cấp cho PostDee. PostDee không bảo đảm nền tảng sẽ phê duyệt, hiển thị hoặc giữ nội dung của bạn.
 - Bài đăng lên lịch phải có thời gian trong tương lai: Starter cho phép tối đa 10 ngày, Pro tối đa 15 ngày, Business tối đa 30 ngày. Đặt thời gian mới hoặc đổi lịch sử dụng quyền lợi của gói hiện tại. Bài đăng đã được nhận vào hàng đợi giữ thời gian ban đầu nếu quy định thay đổi hoặc bạn chuyển xuống gói thấp hơn.
@@ -217,7 +217,7 @@ AI
 Bản nháp trong thiết bị
 - Bản nháp bài đăng chỉ được lưu trong vùng lưu trữ của ứng dụng trên thiết bị. Đây không phải bài đăng trên máy chủ, không đồng bộ giữa thiết bị và không dùng lượt đăng.
 - Trên iOS, hệ điều hành có thể sao lưu tệp bản nháp tùy cài đặt; ứng dụng Android đã tắt sao lưu ứng dụng. Xóa tài khoản có thể không xóa bản sao chỉ lưu trên thiết bị hoặc trong bản sao lưu.
-- “Bản nháp” trên TikTok hoặc Facebook nghĩa là bài đăng được gửi đến nền tảng để lưu làm bản nháp sau khi bạn xác nhận, nên sẽ được tải lên, đưa vào hàng đợi, dùng hạn mức và gửi đến nhà cung cấp, khác với bản nháp PostDee trong thiết bị.
+- “Bản nháp” trên TikTok nghĩa là clip được gửi đến TikTok để lưu làm bản nháp sau khi bạn xác nhận, nên sẽ được tải lên, đưa vào hàng đợi, dùng hạn mức và gửi đến nhà cung cấp, khác với bản nháp PostDee trong thiết bị.
 
 Gói dịch vụ và thanh toán
 - PostDee cung cấp các gói Basic, Starter, Pro và Business. Quyền lợi, hạn mức và giá áp dụng được hiển thị trong ứng dụng hoặc cửa hàng tại thời điểm mua.
@@ -252,7 +252,7 @@ Thay đổi
 
 Liên hệ: postdee.support@gmail.com
 
-Bản đầy đủ bằng tiếng Anh: https://postdee.link/terms/en (có hiệu lực từ ngày 10 tháng 12 năm 2026)''';
+Bản đầy đủ bằng tiếng Anh: https://postdee.link/terms/en (có hiệu lực từ ngày 24 tháng 12 năm 2026)''';
 
 const _termsFilipino =
     '''Sa paggamit ng PostDee, sumasang-ayon ka sa mga sumusunod na tuntunin at sa patakaran sa privacy. Kung hindi ka sang-ayon, huwag gamitin ang serbisyo.
@@ -273,9 +273,9 @@ Paggamit ng serbisyo
 - Gamitin lamang ang app para mag-post ng nilalamang may karapatan kang i-publish.
 - Sundin ang batas at mga patakaran ng bawat nakakonektang social platform.
 - Ikaw mismo ang dapat pumili ng mga channel at suriin ang paraan ng pagpapadala sa bawat channel bago magkumpirma. Hindi pumipili ng mga channel ang app para sa iyo.
-- Para sa TikTok, maaari kang magpadala ng draft para ipagpatuloy ang pag-edit sa TikTok o, kung ginawang available ng PostDee, direktang mag-post gamit ang pinakabagong pagpipilian ng audience para sa account mo. Para sa direktang post, pipiliin mo ang audience at kung papayagan ang comment, Duet, at Stitch mula sa mga opsyong ibinibigay ng TikTok sa account sa oras na iyon, sasabihin kung komersyal na content ito, at dapat kumpirmahin ang mga karapatan sa musika at kaugnay na tuntunin bago ipadala. Maaaring matagalan ang resulta habang pinoproseso ng TikTok ang post.
-- Para sa YouTube Shorts, pipili ka ng Private, Unlisted, o Public na visibility at sasagot sa mga tanong tungkol sa content para sa mga bata at mga larawan o audio na gawa ng AI na mukhang totoo.
-- Nagpo-post ang Instagram sa nakakonektang account at may opsyong i-share sa feed. Para sa Facebook Page Reels, maaari mong piliing i-publish o i-save bilang draft. Walang opsyong draft ang Threads (para sa mga bayad na plan). Kung hindi pa matukoy ang paraan ng pagpapadala, huwag kumpirmahin ang post.
+- Direktang napo-post ang mga TikTok post kung ginawang available ng PostDee. Sa mga bayad na plan, pampubliko ang post. Sa libreng plan, ikaw ang pipili kung sino ang makakakita ng bawat post dahil hinihingi ito ng TikTok. Pagkatapos ng bayad na plan, mananatiling pampubliko ang mga post hanggang ikonekta mong muli ang account. Pipiliin mo kung papayagan ang comment, Duet, at Stitch mula sa mga opsyong ibinibigay ng TikTok sa account sa oras na iyon, sasabihin kung komersyal na content ito, at dapat kumpirmahin ang mga karapatan sa musika at kaugnay na tuntunin bago ipadala. Maaaring matagalan ang resulta habang pinoproseso ng TikTok ang post. Habang naka-off ang direktang pag-post, ipinapadala ng app ang clip bilang draft para ikaw ang tumapos sa TikTok.
+- Pampubliko ang mga YouTube Shorts post. Sasagot ka sa mga tanong tungkol sa content para sa mga bata at mga larawan o audio na gawa ng AI na mukhang totoo.
+- Pampublikong nagpo-post ang Instagram, Facebook Page Reels, at Threads (para sa mga bayad na plan) sa nakakonektang account. May opsyon ang Instagram na i-share sa feed. Kung hindi pa matukoy ang paraan ng pagpapadala, huwag kumpirmahin ang post.
 - Ang mga reminder channel (kapag naka-on) ay para sa mga personal na Instagram account, Facebook profile at Facebook group na hindi kayang i-post ng PostDee nang awtomatiko, sa bawat plan. Kapag oras na, nagpapaalala lang ang PostDee: ikaw mismo ang magpo-post sa app na iyon at responsable ka sa ipino-post mo, saka sumagot sa PostDee sa loob ng 7 araw kung nai-post mo o hindi. Hindi sinusuri ng PostDee kung talagang lumabas ang post, at hindi na mababago ang sagot pagkatapos.
 - Nakadepende ang resulta sa account, sa platform na patutunguhan, at sa mga pag-aprubang ibinibigay ng platform na iyon sa PostDee. Hindi ipinapangako ng PostDee na aaprubahan, ipapakita, o pananatilihin ng platform ang content mo.
 - Dapat nasa hinaharap ang oras ng naka-iskedyul na post: hanggang 10 araw para sa Starter, hanggang 15 araw para sa Pro, at hanggang 30 araw para sa Business. Ang pagtatakda ng bagong oras o pagbabago ng iskedyul ay batay sa mga benepisyong kasama sa kasalukuyang plan mo. Mananatili ang orihinal na oras ng mga post na natanggap na sa pila kahit magbago ang mga tuntunin o lumipat ka sa mas mababang plan.
@@ -288,7 +288,7 @@ AI
 Mga lokal na draft
 - Nasa lokal na storage lamang ng app ang mga draft ng post. Hindi sila mga post sa server, hindi nagsi-sync sa ibang device, at hindi gumagamit ng post credit.
 - Sa iOS, maaaring i-back up ng operating system ang mga draft file depende sa mga setting; naka-off ang app backup sa Android app. Maaaring hindi mabura ng pagbura ng account ang mga kopyang nasa device lamang o nasa backup.
-- Ang “draft” sa TikTok o Facebook ay nangangahulugang ipinapadala ang post sa platform para itago bilang draft matapos mong kumpirmahin, kaya ina-upload ito, ipinipila, gumagamit ng quota, at ipinapadala sa mga provider, na iba sa lokal na PostDee draft.
+- Ang “draft” sa TikTok ay nangangahulugang ipinapadala ang clip sa TikTok para itago bilang draft matapos mong kumpirmahin, kaya ina-upload ito, ipinipila, gumagamit ng quota, at ipinapadala sa mga provider, na iba sa lokal na PostDee draft.
 
 Mga plan at pagbabayad
 - May Basic, Starter, Pro, at Business plan ang PostDee. Ang mga benepisyo, quota, at presyong nalalapat ay makikita sa app o store sa oras ng pagbili.
@@ -323,7 +323,7 @@ Mga pagbabago
 
 Makipag-ugnayan: postdee.support@gmail.com
 
-Buong bersyon sa Ingles: https://postdee.link/terms/en (may bisa mula 10 Disyembre 2026)''';
+Buong bersyon sa Ingles: https://postdee.link/terms/en (may bisa mula 24 Disyembre 2026)''';
 
 const _privacyJapanese =
     '''この簡潔なポリシーでは、お客様が動画を選ぶとき、AIでキャプションを作成するとき、SNSアカウントを連携するとき、投稿や予約投稿を行うとき、チームに問い合わせるとき、プランを管理するときに、PostDeeがどのような情報を、なぜ使用し、誰がそれを受け取るのかを説明します。
@@ -347,7 +347,7 @@ const _privacyJapanese =
 - 下書きはデバイス間で同期されませんが、設定によってはオペレーティングシステムのバックアップに含まれる場合があります。iOSではデバイスまたはiCloudのバックアップに含まれる場合がありますが、Androidアプリではアプリのバックアップがオフになっています。
 - アプリは、投稿と下書きの小さなプレビュー画像（カバーまたはクリップのフレームから作成）を、このデバイス上のアプリのストレージにアカウントごとに分けて保存します。これにより、クリップを再度読み込まなくても一覧にすぐ表示されます。このデバイス上の画像は下書きと同じバックアップのルールに従い、アプリでアカウントを削除すると削除されます。投稿を確定すると、アプリはその投稿の小さなプレビュー画像（約288x512ピクセル）も、投稿とともに保存するためにアップロードします。「データの保持と削除」をご覧ください。下書きの画像はどこにも送信されません。
 - アプリは、PostDeeが投稿を送信キューに受け付けた後に下書きの削除を試みます。投稿がキューに受け付けられる前にいずれかの手順が失敗した場合、下書きは保持されます。ファイルを削除できない場合、アプリはそのファイルがデバイス上に残っている可能性があることを警告します。
-- TikTokに下書きを送ることや、Facebookページに下書きを保存することは、ローカルの下書きではありません。お客様が確定すると、動画はアップロードされ、キューに追加され、利用枠を消費し、お客様の指示どおりに送信されます。
+- TikTokへの直接投稿がオフになっている間は、代わりにアプリが動画を下書きとしてTikTokに送信します。これはローカルの下書きではありません。お客様が確定すると、動画はアップロードされ、キューに追加され、利用枠を消費し、お客様の指示どおりに送信されます。
 
 データの利用目的
 - お客様のログイン、プランの利用権限の確認、不正アクセスの防止のため
@@ -398,7 +398,7 @@ AIと外部事業者
 
 お問い合わせ：postdee.support@gmail.com
 
-ポリシー全文：https://postdee.link/privacy/en（2026年12月11日発効）''';
+ポリシー全文：https://postdee.link/privacy/en（2026年12月24日発効）''';
 
 const _termsJapanese =
     '''PostDeeを利用することにより、お客様は以下の規約およびプライバシーポリシーに同意するものとします。同意されない場合は、サービスを利用しないでください。
@@ -419,9 +419,9 @@ PostDeeを利用できる方
 - アプリは、お客様が公開する権利を有するコンテンツの投稿にのみ使用してください。
 - 法令および連携している各SNSプラットフォームのポリシーに従ってください。
 - チャンネルはお客様自身が選択し、確定する前に各チャンネルの配信方法を確認する必要があります。アプリがお客様の代わりにチャンネルを選択することはありません。
-- TikTokでは、TikTokで編集を続けるために下書きを送信するか、PostDeeが提供している場合は、お客様のアカウントで利用できる最新の公開範囲の選択肢を使って直接投稿することができます。直接投稿の場合、お客様は、その時点でTikTokがそのアカウントに提供する選択肢の中から、公開範囲と、コメント、デュエット、スティッチを許可するかどうかを選択し、商用コンテンツかどうかを示し、送信前に音楽の権利と関連する規約を確認する必要があります。TikTokが投稿を処理している間、投稿結果が出るまでに時間がかかる場合があります。
-- YouTube Shortsでは、非公開、限定公開、公開のいずれかの公開設定を選択し、子ども向けのコンテンツと、本物のように見えるAI生成の画像や音声に関する質問に回答します。
-- Instagramでは、連携済みのアカウントに投稿され、フィードにもシェアするオプションがあります。Facebook Reels（Facebookページ）では、公開するか下書きとして保存するかを選択できます。Threads（有料プラン）には下書きのオプションはありません。配信方法がまだ確定できない場合は、投稿を確定しないでください。
+- TikTokへの投稿は、PostDeeが提供している場合、直接投稿されます。有料プランでは公開で投稿されます。無料プランでは、TikTokの要件により、投稿ごとに誰が見られるかをお客様が選択します。有料プランの終了後は、アカウントを再度連携するまで、投稿は公開のままです。お客様は、その時点でTikTokがそのアカウントに提供する選択肢の中から、コメント、デュエット、スティッチを許可するかどうかを選択し、商用コンテンツかどうかを示し、送信前に音楽の権利と関連する規約を確認する必要があります。TikTokが投稿を処理している間、投稿結果が出るまでに時間がかかる場合があります。直接投稿がオフになっている間は、アプリが動画を下書きとして送信し、お客様がTikTokで投稿を完了します。
+- YouTube Shortsへの投稿は公開されます。お客様は、子ども向けのコンテンツと、本物のように見えるAI生成の画像や音声に関する質問に回答します。
+- Instagram、Facebook Reels（Facebookページ）、Threads（有料プラン）では、連携済みのアカウントに公開で投稿されます。Instagramには、フィードにもシェアするオプションがあります。配信方法がまだ確定できない場合は、投稿を確定しないでください。
 - リマインダーチャンネル（有効な場合）は、PostDeeが自動で投稿できないInstagramの個人アカウント、Facebookのプロフィール、Facebookグループ向けで、すべてのプランで使えます。時間になるとPostDeeはお知らせするだけで、お客様がそのアプリでご自身で投稿し、投稿内容に責任を負います。その後、リマインダーから7日以内に、投稿したか投稿しなかったかをPostDeeで回答してください。PostDeeは投稿が実際に公開されたかを確認せず、回答は後から変更できません。
 - 結果は、アカウント、投稿先のプラットフォーム、そのプラットフォームがPostDeeに与える承認によって異なります。PostDeeは、プラットフォームがお客様のコンテンツを承認、表示、または保持することを約束するものではありません。
 - 予約投稿は将来の日時に設定する必要があります。Starterでは最大10日先まで、Proでは最大15日先まで、Businessでは最大30日先まで設定できます。新しい日時の設定や予約の変更には、現在のプランの利用権限が適用されます。すでにキューに受け付けられた投稿は、ルールが変わった場合や下位のプランに移行した場合でも、元の日時が維持されます。
@@ -434,7 +434,7 @@ AI
 ローカルの下書き
 - 投稿の下書きは、端末内のアプリのストレージにのみ保存されます。下書きはサーバー上の投稿ではなく、デバイス間で同期されず、投稿クレジットも消費しません。
 - iOSでは、設定によってはオペレーティングシステムが下書きファイルをバックアップする場合があります。Androidアプリではアプリのバックアップがオフになっています。アカウントを削除しても、デバイスにのみ保存されたコピーやバックアップ内のコピーは削除されない場合があります。
-- TikTokまたはFacebookでの「下書き」とは、お客様が確定した後に投稿がそのプラットフォームに送信され、下書きとして保管されることを意味します。そのため、PostDeeのローカルの下書きとは異なり、アップロードされ、キューに追加され、利用枠を消費し、事業者に送信されます。
+- TikTokでの「下書き」とは、お客様が確定した後に動画がTikTokに送信され、下書きとして保管されることを意味します。そのため、PostDeeのローカルの下書きとは異なり、アップロードされ、キューに追加され、利用枠を消費し、事業者に送信されます。
 
 プランと支払い
 - PostDeeはBasic、Starter、Pro、Businessのプランを提供しています。適用される利用権限、利用枠、価格は、購入時にアプリまたはストアに表示されます。
@@ -469,7 +469,7 @@ AI
 
 お問い合わせ：postdee.support@gmail.com
 
-規約全文：https://postdee.link/terms/en（2026年12月10日発効）''';
+規約全文：https://postdee.link/terms/en（2026年12月24日発効）''';
 
 const _privacySpanish =
     '''Esta política resumida explica qué información usa PostDee, por qué y quién la recibe cuando eliges videos, escribes descripciones con IA, conectas cuentas de redes sociales, publicas o programas publicaciones, contactas al equipo y administras tu plan.
@@ -493,7 +493,7 @@ Borradores en este dispositivo
 - Los borradores no se sincronizan entre dispositivos, pero pueden incluirse en las copias de seguridad del sistema operativo según tu configuración: en iOS pueden formar parte de una copia de seguridad del dispositivo o de iCloud, mientras que la app de Android tiene desactivada la copia de seguridad de la app.
 - La app guarda imágenes de vista previa pequeñas de tus publicaciones y borradores (hechas a partir de la portada o de un fotograma del clip) en su almacenamiento en este dispositivo, separadas por cuenta, para que las listas las muestren de inmediato sin volver a cargar el clip. Las imágenes en este dispositivo siguen las mismas reglas de copia de seguridad que los borradores y se eliminan cuando eliminas tu cuenta en la app. Cuando confirmas una publicación, la app también sube una imagen de vista previa pequeña de esa publicación (de unos 288x512 píxeles) para guardarla con la publicación; consulta Conservación y eliminación de datos. Las imágenes de los borradores no se envían a ningún lado.
 - La app intenta eliminar el borrador después de que PostDee acepta la publicación en la cola de envío. Si un paso falla antes de que la publicación se acepte en la cola, el borrador se conserva. Si no se puede eliminar un archivo, la app te avisa que puede seguir en el dispositivo.
-- Enviar un borrador a TikTok o guardar un borrador en una página de Facebook no es un borrador local. Una vez que confirmas, el video se sube, entra en la cola, usa cuota y se envía según tus instrucciones.
+- Mientras la publicación directa en TikTok está desactivada, la app envía el clip a TikTok como borrador. No es un borrador local. Una vez que confirmas, el video se sube, entra en la cola, usa cuota y se envía según tus instrucciones.
 
 Cómo usamos tus datos
 - Para iniciar tu sesión, verificar los beneficios de tu plan y evitar accesos no autorizados
@@ -544,7 +544,7 @@ Cambios
 
 Contacto: postdee.support@gmail.com
 
-Política completa (en inglés): https://postdee.link/privacy/en (vigente desde el 11 de diciembre de 2026)''';
+Política completa (en inglés): https://postdee.link/privacy/en (vigente desde el 24 de diciembre de 2026)''';
 
 const _termsSpanish =
     '''Al usar PostDee, aceptas los siguientes términos y la política de privacidad. Si no estás de acuerdo, por favor no uses el servicio.
@@ -565,9 +565,9 @@ Uso del servicio
 - Usa la app solo para publicar contenido que tengas derecho a publicar.
 - Cumple la ley y las políticas de cada plataforma social conectada.
 - Debes elegir tú los canales y revisar el modo de envío de cada canal antes de confirmar. La app no elige los canales por ti.
-- En TikTok, puedes enviar un borrador para seguir editándolo en TikTok o, cuando PostDee lo haya habilitado, publicar directamente con las opciones de audiencia más recientes de tu cuenta. En una publicación directa, eliges la audiencia y si se permiten los comentarios, Dúo y Stitch entre las opciones que TikTok le da a esa cuenta en ese momento, indicas si es contenido comercial y debes confirmar los derechos de la música y los términos correspondientes antes de enviar. Los resultados de la publicación pueden tardar mientras TikTok la procesa.
-- En YouTube Shorts, eliges la visibilidad Privado, No listado o Público y respondes preguntas sobre contenido para niños y sobre imágenes o audio hechos con IA que parecen reales.
-- Instagram publica en la cuenta conectada, con la opción de compartir en el feed. En los Reels de una página de Facebook, puedes elegir publicar o guardar como borrador. Threads (planes de pago) no tiene opción de borrador. Si todavía no se puede determinar el modo de envío, no confirmes la publicación.
+- Las publicaciones de TikTok salen directamente cuando PostDee lo haya habilitado. En los planes de pago son públicas. En el plan gratis, eliges quién puede ver cada publicación, porque TikTok lo exige. Cuando termina un plan de pago, las publicaciones siguen siendo públicas hasta que vuelvas a conectar la cuenta. Eliges si se permiten los comentarios, Dúo y Stitch entre las opciones que TikTok le da a esa cuenta en ese momento, indicas si es contenido comercial y debes confirmar los derechos de la música y los términos correspondientes antes de enviar. Los resultados de la publicación pueden tardar mientras TikTok la procesa. Mientras la publicación directa está desactivada, la app envía el clip como borrador para que termines de publicarlo en TikTok.
+- Las publicaciones de YouTube Shorts son públicas. Respondes preguntas sobre contenido para niños y sobre imágenes o audio hechos con IA que parecen reales.
+- Instagram, los Reels de una página de Facebook y Threads (planes de pago) publican de forma pública en la cuenta conectada. Instagram tiene la opción de compartir en el feed. Si todavía no se puede determinar el modo de envío, no confirmes la publicación.
 - Los canales de recordatorio (cuando están activados) son para cuentas personales de Instagram, perfiles de Facebook y grupos de Facebook en los que PostDee no puede publicar automáticamente, en todos los planes. Cuando es la hora, PostDee solo te lo recuerda: tú publicas en esa app y eres responsable de lo que publicas, y luego respondes en PostDee dentro de los 7 días si publicaste o no. PostDee no comprueba si la publicación salió, y la respuesta no se puede cambiar después.
 - Los resultados dependen de la cuenta, la plataforma de destino y las aprobaciones que esa plataforma da a PostDee. PostDee no promete que una plataforma vaya a aprobar, mostrar o conservar tu contenido.
 - Las publicaciones programadas deben configurarse para una hora futura: Starter permite hasta 10 días de anticipación, Pro hasta 15 días y Business hasta 30 días. Configurar una nueva hora o reprogramar usa los beneficios de tu plan actual. Las publicaciones ya aceptadas en la cola conservan su hora original si las reglas cambian o si cambias a un plan inferior.
@@ -580,7 +580,7 @@ IA
 Borradores locales
 - Los borradores de publicaciones se guardan solo en el almacenamiento local de la app. No son publicaciones en el servidor, no se sincronizan entre dispositivos y no usan créditos de publicación.
 - En iOS, el sistema operativo puede hacer copias de seguridad de los archivos de borradores según tu configuración; la app de Android tiene desactivada la copia de seguridad de la app. Eliminar tu cuenta puede no eliminar las copias guardadas solo en tu dispositivo o en copias de seguridad.
-- Un "borrador" en TikTok o Facebook significa que la publicación se envía a esa plataforma para guardarse como borrador después de que confirmas, así que se sube, entra en la cola, usa cuota y se envía a proveedores, a diferencia de un borrador local de PostDee.
+- Un "borrador" en TikTok significa que el clip se envía a TikTok para guardarse como borrador después de que confirmas, así que se sube, entra en la cola, usa cuota y se envía a proveedores, a diferencia de un borrador local de PostDee.
 
 Planes y pagos
 - PostDee ofrece los planes Basic, Starter, Pro y Business. Los beneficios, las cuotas y los precios que aplican se muestran en la app o en la tienda al momento de la compra.
@@ -615,7 +615,7 @@ Cambios
 
 Contacto: postdee.support@gmail.com
 
-Términos completos (en inglés): https://postdee.link/terms/en (vigentes desde el 10 de diciembre de 2026)''';
+Términos completos (en inglés): https://postdee.link/terms/en (vigentes desde el 24 de diciembre de 2026)''';
 
 const _privacyPortuguese =
     '''Esta política resumida explica quais informações a PostDee usa, por quê e quem as recebe quando você escolhe vídeos, escreve legendas com IA, conecta contas de redes sociais, publica ou agenda posts, fala com a equipe e gerencia seu plano.
@@ -639,7 +639,7 @@ Rascunhos neste dispositivo
 - Os rascunhos não são sincronizados entre dispositivos, mas podem ser incluídos nos backups do sistema operacional, dependendo das suas configurações: no iOS, podem fazer parte de um backup do dispositivo ou do iCloud, enquanto o app para Android desativa o backup do app.
 - O app guarda pequenas imagens de prévia dos seus posts e rascunhos (feitas a partir da capa ou de um quadro do clipe) no armazenamento dele neste dispositivo, separadas por conta, para que as listas as mostrem na hora sem carregar o clipe de novo. As imagens neste dispositivo seguem as mesmas regras de backup dos rascunhos e são excluídas quando você exclui sua conta no app. Quando você confirma um post, o app também envia uma pequena imagem de prévia desse post (cerca de 288x512 pixels) para ser guardada com o post; veja Retenção e exclusão de dados. As imagens dos rascunhos não são enviadas para lugar nenhum.
 - O app tenta excluir o rascunho depois que a PostDee aceita o post na fila de envio. Se uma etapa falhar antes de o post ser aceito na fila, o rascunho é mantido. Se um arquivo não puder ser excluído, o app avisa que ele ainda pode estar no dispositivo.
-- Enviar um rascunho para o TikTok ou salvar um rascunho em uma página do Facebook não é um rascunho local. Depois que você confirma, o vídeo é enviado, entra na fila, usa cota e é enviado conforme você instruiu.
+- Enquanto a postagem direta no TikTok está desativada, o app envia o clipe para o TikTok como rascunho. Isso não é um rascunho local. Depois que você confirma, o vídeo é enviado, entra na fila, usa cota e é enviado conforme você instruiu.
 
 Como usamos seus dados
 - Para fazer seu login, verificar os benefícios do seu plano e impedir acessos não autorizados
@@ -690,7 +690,7 @@ Alterações
 
 Contato: postdee.support@gmail.com
 
-Política completa (em inglês): https://postdee.link/privacy/en (em vigor desde 11 de dezembro de 2026)''';
+Política completa (em inglês): https://postdee.link/privacy/en (em vigor desde 24 de dezembro de 2026)''';
 
 const _termsPortuguese =
     '''Ao usar a PostDee, você concorda com os termos a seguir e com a política de privacidade. Se você não concorda, não use o serviço.
@@ -711,9 +711,9 @@ Uso do serviço
 - Use o app apenas para postar conteúdo que você tem o direito de publicar.
 - Siga a lei e as políticas de cada plataforma social conectada.
 - É você quem precisa escolher os canais e revisar o modo de envio de cada canal antes de confirmar. O app não escolhe os canais por você.
-- No TikTok, você pode enviar um rascunho para continuar editando no TikTok ou, quando a PostDee tiver disponibilizado, postar diretamente usando as opções de público mais recentes da sua conta. Em um post direto, você escolhe o público e se comentários, Dueto e Costura são permitidos, entre as opções que o TikTok oferece para essa conta no momento, informa se é conteúdo comercial e precisa confirmar os direitos da música e os termos relacionados antes de enviar. Os resultados da publicação podem demorar enquanto o TikTok processa o post.
-- No YouTube Shorts, você escolhe a visibilidade Privado, Não listado ou Público e responde a perguntas sobre conteúdo para crianças e sobre imagens ou áudio feitos com IA que parecem reais.
-- O Instagram posta na conta conectada, com uma opção de compartilhar no feed. Nos Reels de uma página do Facebook, você pode escolher publicar ou salvar como rascunho. O Threads (planos pagos) não tem opção de rascunho. Se o modo de envio ainda não puder ser determinado, não confirme o post.
+- Os posts do TikTok saem diretamente quando a PostDee tiver disponibilizado essa opção. Nos planos pagos, eles são públicos. No plano grátis, você escolhe quem pode ver cada post, porque o TikTok exige isso. Quando um plano pago termina, os posts continuam públicos até você conectar a conta de novo. Você escolhe se comentários, Dueto e Costura são permitidos, entre as opções que o TikTok oferece para essa conta no momento, informa se é conteúdo comercial e precisa confirmar os direitos da música e os termos relacionados antes de enviar. Os resultados da publicação podem demorar enquanto o TikTok processa o post. Enquanto a postagem direta está desativada, o app envia o clipe como rascunho para você terminar de postar no TikTok.
+- Os posts do YouTube Shorts são públicos. Você responde a perguntas sobre conteúdo para crianças e sobre imagens ou áudio feitos com IA que parecem reais.
+- O Instagram, os Reels de uma página do Facebook e o Threads (planos pagos) postam de forma pública na conta conectada. O Instagram tem uma opção de compartilhar no feed. Se o modo de envio ainda não puder ser determinado, não confirme o post.
 - Os canais de lembrete (quando ativados) são para contas pessoais do Instagram, perfis do Facebook e grupos do Facebook em que a PostDee não consegue publicar automaticamente, em todos os planos. Na hora certa, a PostDee só lembra você: você mesmo publica nesse app e é responsável pelo que publica, depois responde na PostDee em até 7 dias se publicou ou não. A PostDee não verifica se o post foi ao ar, e a resposta não pode ser mudada depois.
 - Os resultados dependem da conta, da plataforma de destino e das aprovações que essa plataforma dá à PostDee. A PostDee não promete que uma plataforma vai aprovar, mostrar ou manter seu conteúdo.
 - Os posts agendados precisam ser definidos para um horário futuro: o Starter permite até 10 dias de antecedência, o Pro até 15 dias e o Business até 30 dias. Definir um novo horário ou reagendar usa os benefícios do seu plano atual. Os posts já aceitos na fila mantêm o horário original se as regras mudarem ou se você mudar para um plano inferior.
@@ -726,7 +726,7 @@ IA
 Rascunhos locais
 - Os rascunhos de posts ficam guardados apenas no armazenamento local do app. Eles não são posts no servidor, não são sincronizados entre dispositivos e não usam créditos de post.
 - No iOS, o sistema operacional pode fazer backup dos arquivos de rascunho, dependendo das suas configurações; o app para Android desativa o backup do app. Excluir sua conta pode não excluir cópias guardadas só no seu dispositivo ou em backups.
-- Um "rascunho" no TikTok ou no Facebook significa que o post é enviado para essa plataforma para ser guardado como rascunho depois que você confirma, então ele é enviado, entra na fila, usa cota e é enviado aos provedores, diferente de um rascunho local da PostDee.
+- Um "rascunho" no TikTok significa que o clipe é enviado para o TikTok para ser guardado como rascunho depois que você confirma, então ele é enviado, entra na fila, usa cota e é enviado aos provedores, diferente de um rascunho local da PostDee.
 
 Planos e pagamentos
 - A PostDee oferece os planos Basic, Starter, Pro e Business. Os benefícios, cotas e preços que valem são mostrados no app ou na loja no momento da compra.
@@ -761,4 +761,4 @@ Alterações
 
 Contato: postdee.support@gmail.com
 
-Termos completos (em inglês): https://postdee.link/terms/en (em vigor desde 10 de dezembro de 2026)''';
+Termos completos (em inglês): https://postdee.link/terms/en (em vigor desde 24 de dezembro de 2026)''';

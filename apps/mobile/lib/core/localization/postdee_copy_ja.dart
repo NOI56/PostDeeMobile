@@ -4412,8 +4412,6 @@ const japaneseUiTranslations = <String, String>{
       'アカウントを移動できませんでした。もう一度お試しください。',
   'Disconnect {platform}?':
       '{platform}の連携を解除しますか？',
-  'PostDee cannot send new posts to this channel until you reconnect. Scheduled posts may fail. Review the calendar and cancel any posts you no longer need. Disconnecting does not cancel jobs already submitted.':
-      '再連携するまで、PostDeeはこのチャンネルに新しい投稿を送信できません。予約投稿は失敗する可能性があります。カレンダーを確認し、不要になった投稿はキャンセルしてください。連携を解除しても、送信済みのジョブはキャンセルされません。',
   'Disconnect':
       '連携を解除',
   'Could not disconnect. Please try again.':

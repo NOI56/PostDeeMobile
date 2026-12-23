@@ -450,8 +450,6 @@ const portugueseUiTranslations = <String, String>{
       'Não foi possível mover a conta. Tente de novo.',
   'Disconnect {platform}?':
       'Desconectar o {platform}?',
-  'PostDee cannot send new posts to this channel until you reconnect. Scheduled posts may fail. Review the calendar and cancel any posts you no longer need. Disconnecting does not cancel jobs already submitted.':
-      'A PostDee não vai conseguir enviar novos posts para este canal até você reconectar. Os posts agendados podem falhar. Confira o calendário e cancele os posts de que não precisa mais. Desconectar não cancela os envios já feitos.',
   'Disconnect':
       'Desconectar',
   'Could not disconnect. Please try again.':

@@ -1,8 +1,8 @@
 /// App-owned copy added with the fixes of the full check (2026-12-23): the
-/// choice between two versions of the store page, and a website post whose
-/// answer got lost. Values are Vietnamese and Filipino (Tagalog). The
-/// Japanese, Spanish and Portuguese copy are the maps below, spread into
-/// their catalogs.
+/// choice between two versions of the store page, a website post whose answer
+/// got lost, and what disconnecting a channel does. Values are Vietnamese and
+/// Filipino (Tagalog). The Japanese, Spanish and Portuguese copy are the maps
+/// below, spread into their catalogs.
 const fullCheckUiTranslations = <String, (String, String)>{
   'The page published last is different from the copy on this device. It may have been changed on another device or on the website. Choose which one to continue with. If you choose the published page, the changes on this device are lost.':
       (
@@ -34,6 +34,11 @@ const fullCheckUiTranslations = <String, (String, String)>{
     'PostDee đã nhận bài đăng trước của bạn. Xem kết quả trong Lịch.',
     'Natanggap ng PostDee ang huli mong post. Tingnan ang resulta sa Kalendaryo.'
   ),
+  'PostDee cannot post to this channel until you connect it again. Posts scheduled on this channel will not be sent, and their credits come back. If you connect it again later, check Calendar and schedule again the posts that were not sent.':
+      (
+    'PostDee không thể đăng lên kênh này cho đến khi bạn kết nối lại. Các bài đã lên lịch trên kênh này sẽ không được gửi và được hoàn lại lượt đăng. Nếu sau này bạn kết nối lại, hãy xem Lịch và lên lịch lại những bài chưa được gửi.',
+    'Hindi makakapag-post ang PostDee sa channel na ito hangga’t hindi mo ito ikinokonekta muli. Hindi na ipapadala ang mga post na naka-iskedyul sa channel na ito, at ibabalik ang credit nila. Kung ikokonekta mo ito ulit, tingnan ang Kalendaryo at i-iskedyul muli ang mga post na hindi naipadala.'
+  ),
 };
 
 const fullCheckJapaneseUiTranslations = <String, String>{
@@ -48,6 +53,8 @@ const fullCheckJapaneseUiTranslations = <String, String>{
   'Now using the published page.': '公開済みのページに切り替えました。',
   'Your last post reached PostDee. See its result in Calendar.':
       '前回の投稿はPostDeeに届いています。結果はカレンダーで確認できます。',
+  'PostDee cannot post to this channel until you connect it again. Posts scheduled on this channel will not be sent, and their credits come back. If you connect it again later, check Calendar and schedule again the posts that were not sent.':
+      '再連携するまで、PostDeeはこのチャンネルに投稿できません。このチャンネルの予約投稿は送信されず、クレジットが戻ります。あとで再連携した場合は、カレンダーを確認し、送信されなかった投稿をもう一度予約してください。',
 };
 
 /// Latin-American Spanish, spread into `spanishUiTranslations`.
@@ -63,6 +70,8 @@ const fullCheckSpanishUiTranslations = <String, String>{
   'Now using the published page.': 'Ahora usas la página publicada.',
   'Your last post reached PostDee. See its result in Calendar.':
       'Tu última publicación llegó a PostDee. Mira el resultado en el Calendario.',
+  'PostDee cannot post to this channel until you connect it again. Posts scheduled on this channel will not be sent, and their credits come back. If you connect it again later, check Calendar and schedule again the posts that were not sent.':
+      'PostDee no podrá publicar en este canal hasta que lo vuelvas a conectar. Las publicaciones programadas en este canal no se enviarán y se devolverán sus créditos. Si lo vuelves a conectar más tarde, revisa el Calendario y programa de nuevo las publicaciones que no se enviaron.',
 };
 
 /// Brazilian Portuguese, spread into `portugueseUiTranslations`.
@@ -78,4 +87,6 @@ const fullCheckPortugueseUiTranslations = <String, String>{
   'Now using the published page.': 'Agora você está usando a página publicada.',
   'Your last post reached PostDee. See its result in Calendar.':
       'Seu último post chegou ao PostDee. Veja o resultado no Calendário.',
+  'PostDee cannot post to this channel until you connect it again. Posts scheduled on this channel will not be sent, and their credits come back. If you connect it again later, check Calendar and schedule again the posts that were not sent.':
+      'O PostDee não vai conseguir postar neste canal até você conectá-lo de novo. Os posts agendados neste canal não serão enviados, e os créditos deles voltam. Se você conectar de novo mais tarde, confira o Calendário e agende outra vez os posts que não foram enviados.',
 };
